@@ -27,7 +27,7 @@ import { catalogFormsFor } from "../Catalog/CatalogForms.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { vendorsCell } from "./CellDrafts.rules.ts"
 import { vendorSentences } from "./Vendors.rules.ts"
-import { VendorDraft, emptyVendor } from "./values/VendorDraft.value.ts"
+import { VendorDraft } from "./values/VendorDraft.value.ts"
 
 /** The most vendor lines the popover offers: an item has at most three vendors (`ItemFields`). */
 export const maxVendors = 3
@@ -40,7 +40,7 @@ export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique 
   S.Struct({
     vendors: S.Array(VendorDraft).pipe(
       S.annotateKey({ description: "The vendor lines as typed, at most three" }),
-      S.withConstructorDefault(Effect.succeed([emptyVendor]))
+      S.withConstructorDefault(Effect.succeed([VendorDraft.empty]))
     )
   }).pipe($I.annotate("VendorsForm", { description: "The vendors popover's lines of boxes" }))
 ) {}

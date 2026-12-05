@@ -56,7 +56,9 @@ export class AddPersonProblem extends S.Opaque<AddPersonProblem, { readonly bran
       description: "Why a person could not be added, as data the form shows beside the email typed"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 /** The encoded value of `AddPersonProblem`, written out. */
 export declare namespace AddPersonProblem {
   export interface Encoded {

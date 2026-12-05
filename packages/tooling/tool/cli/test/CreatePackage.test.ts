@@ -12,7 +12,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -25,14 +24,12 @@ import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage
 import {
   beepOf,
   createPackageSentence,
-  folderOf,
   moduleOf,
-  packageNameOf,
   pathFrom,
   takesModules,
   targetOf
 } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { PackageTarget, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { ModuleName } from "../src/commands/Laws/internal/moduleFoldersCode.ts"
@@ -53,8 +50,8 @@ const request = (encoded: PackageRequest.Encoded): PackageRequest =>
 // What a request derives: the package's name and folder.
 const derived = (encoded: PackageRequest.Encoded) =>
   Result.map(targetOf(request(encoded)), (target) => ({
-    name: packageNameOf(target),
-    folder: folderOf(target)
+    name: PackageTarget.packageNameOf(target),
+    folder: PackageTarget.folderOf(target)
   }))
 
 // The sentence a refused request prints.
@@ -184,8 +181,8 @@ describe("create-package's first module", () => {
 
   it("names a module by a name that generates only names the law accepts", () => {
     new TestSchema.Asserts(ModuleName).arbitrary().verifyGeneration()
-    expect(S.is(ModuleName)("Notices")).toBe(true)
-    expect(S.is(ModuleName)("values")).toBe(false)
+    expect(ModuleName.is("Notices")).toBe(true)
+    expect(ModuleName.is("values")).toBe(false)
   })
 
   it("is listed in beep.modules, and the identity test sits in its test folder", () => {

@@ -65,8 +65,9 @@ class LaunchRefused extends S.Opaque<LaunchRefused, { readonly brand: unique sym
     syscall: S.Literal("spawn").pipe(S.annotateKey({ description: "The system call that refused" })),
     code: S.String.pipe(S.annotateKey({ description: "The system's error code, as ENOTDIR" }))
   }).pipe($I.annotate("LaunchRefused", { description: "A spawn the system refused to start" }))
-) {}
-const isLaunchRefused = S.is(LaunchRefused)
+) {
+  static readonly is = S.is(this)
+}
 
 /** A run takes under a second. One that hangs is stopped and counted failed, as a Java that did not start is. */
 const runLimit = Duration.minutes(5)
@@ -111,7 +112,7 @@ const machine = Effect.gen(function* () {
           .pipe(
             Effect.result,
             Effect.catchDefect((defect) =>
-              isLaunchRefused(defect) ? Effect.succeed(Result.fail(defect)) : Effect.die(defect)
+              LaunchRefused.is(defect) ? Effect.succeed(Result.fail(defect)) : Effect.die(defect)
             )
           )
         return yield* Result.match(spawned, {
@@ -156,10 +157,10 @@ const machine = Effect.gen(function* () {
     Effect.flatMap(run(where, ["-version"], here), (asked) =>
       ProcessResult.match(asked, {
         Exited: ({ code, stderr }) =>
-          code === 0 ? S.decodeEffect(JavaVersionFromProbe)(stderr) : Effect.succeed(O.none<string>()),
+          code === 0 ? JavaVersionFromProbe.decodeEffect(stderr) : Effect.succeed(O.none<string>()),
         Stopped: () => Effect.succeed(O.none<string>())
       }).pipe(
-        Effect.flatMap((version) => S.decodeEffect(JavaFound)({ where, version })),
+        Effect.flatMap((version) => JavaFound.decodeEffect({ where, version })),
         Effect.catchTag("SchemaError", () =>
           Effect.die(
             Invariant.make({ message: "a Java's version, or the place it was found, did not read as a probe" })

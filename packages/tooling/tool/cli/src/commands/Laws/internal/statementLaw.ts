@@ -17,7 +17,7 @@ import type { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { isCoveredBy } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./budget.ts"
+import { LawRead, Unread } from "./budget.ts"
 import { silencings } from "./directives.ts"
 import { codeFiles } from "./listed.ts"
 import type { StatementAt, StatementsRead } from "./tryCode.ts"
@@ -119,7 +119,7 @@ const findingsIn: {
     const said = LawRead.$match(statements, {
       Read: ({ found }): ReadonlyArray<Finding> => A.flatMap(found, (statement) => law.found({ file, statement })),
       Stopped: ({ line, unread }): ReadonlyArray<Finding> =>
-        A.of(law.make.unread({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+        A.of(law.make.unread({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) }))
     })
     return A.appendAll(comments, said)
   }

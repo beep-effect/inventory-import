@@ -8,6 +8,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { DecisionFlags, decisionFromFlags, flagsFromDecision } from "./DecisionFlags.value.ts"
 import { ReviewDecision } from "./ReviewDecision.value.ts"
@@ -28,7 +30,11 @@ export const ReviewDecisionFromFlags = DecisionFlags.pipe(
       )
     })
   ),
-  $I.annotate("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" })
+  $I.annotate("ReviewDecisionFromFlags", { description: "A decision, stored as the flags drafts hold" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 /**

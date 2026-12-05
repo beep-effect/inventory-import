@@ -11,6 +11,7 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
@@ -74,7 +75,17 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
       description: "The plain values one item should have after an edit, and the revision it was made on"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  static readonly FromJson = this.pipe(
+    S.toCodecJson,
+    S.fromJsonString,
+    withStatics((schema) => ({ encodeOption: S.encodeOption(schema) }))
+  )
+}
 /** `ItemEdit` on the wire. */
 export declare namespace ItemEdit {
   export interface Encoded {

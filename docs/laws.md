@@ -384,6 +384,7 @@ copied tests included, with no override.
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`bun run beep hook idioms`, beside `hook defaults`).
+  `bun run beep laws schema-operations` checks schema-owned operations across maintained source and tests. The idioms edit hook gives ownership guidance on the edited file. See [SF-8](standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
   The idioms edit hook also advises when code performs arithmetic or comparisons on projected epoch or duration values (ID-4 in [the idioms standard](standards/idioms.md)).
   These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a

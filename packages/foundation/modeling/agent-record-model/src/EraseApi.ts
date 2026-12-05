@@ -10,6 +10,8 @@ import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Sha256 } from "./Common.schema.ts"
 import { Erased, Manifest } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -51,7 +53,14 @@ export class EraseBatch extends S.Opaque<EraseBatch, { readonly brand: unique sy
     reason: S.NonEmptyString,
     edits: S.NonEmptyArray(EraseEdit)
   }).pipe($I.annotate("EraseBatch", { description: "The evidence changes for one recoverable erase" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(EraseBatch).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 export declare namespace EraseBatch {
   /**
    * The request body that identifies an erase and lists the checked edits to apply.

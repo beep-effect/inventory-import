@@ -123,7 +123,10 @@ export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefi
       encode: ({ prefix, local }) => `${prefix}:${local}`
     })
   ),
-  $I.annotate("Curie", { description: "A qualified name decoded as its prefix and local name" })
+  $I.annotate("Curie", { description: "A qualified name decoded as its prefix and local name" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 /** Runtime type of {@link Curie}. */
 export type Curie = typeof Curie.Type
@@ -137,7 +140,7 @@ export const localOf =
   (prefix: string) =>
   (curie: string): O.Option<string> =>
     O.map(
-      O.filter(S.decodeOption(Curie)(curie), (parts) => parts.prefix === prefix),
+      O.filter(Curie.decodeOption(curie), (parts) => parts.prefix === prefix),
       (parts) => parts.local
     )
 

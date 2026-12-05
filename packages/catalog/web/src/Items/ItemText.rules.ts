@@ -15,6 +15,9 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { costText } from "@inventory/catalog-domain/Review/ValueText.rules"
@@ -79,7 +82,7 @@ export const vendorsText = (vendors: ReadonlyArray<VendorShown>): string => {
 }
 
 /** The cell's JSON, or nothing where it is not JSON: the cell then stays as the file has it. */
-const parsed = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
+
 const DisplayUnit = S.Unknown.pipe(
   S.decodeTo(
     S.String,
@@ -120,7 +123,11 @@ class DisplayVendor extends S.Opaque<DisplayVendor, { readonly brand: unique sym
   }).pipe($I.annotate("DisplayVendor", { description: "A vendor's name and exact preference for display" }))
 ) {}
 
-const DisplayVendors = S.NonEmptyArray(DisplayVendor)
+const DisplayVendors = S.NonEmptyArray(DisplayVendor).pipe(
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /**
  * A file's dimensions cell (JSON in one cell) as the Items table shows dimensions. A cell that is not three numbers
@@ -141,7 +148,7 @@ export const dimensionsCellText = (text: string): string =>
  */
 export const vendorsCellText = (text: string): string =>
   O.match(
-    O.filter(parsed(text), (value): value is Array<unknown> => A.isArray(value)),
+    O.filter(UnknownValue.FromJson.decodeUnknownOption(text), (value): value is Array<unknown> => A.isArray(value)),
     {
       onNone: () => {
         const names = A.filterMap(
@@ -153,7 +160,7 @@ export const vendorsCellText = (text: string): string =>
           : text
       },
       onSome: (values) =>
-        O.match(S.decodeUnknownOption(DisplayVendors)(values), {
+        O.match(DisplayVendors.decodeUnknownOption(values), {
           onNone: () => text,
           onSome: (vendors) =>
             vendorsText(

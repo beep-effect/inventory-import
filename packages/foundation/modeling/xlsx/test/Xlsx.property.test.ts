@@ -58,7 +58,7 @@ describe("a workbook written and read back", () => {
     > {
       const bytes = yield* Xlsx.stringify(workbook, XlsxWriteOptions.default)
       const read = yield* Xlsx.parse(bytes, XlsxReadOptions.default)
-      expect(S.is(XlsxWorkbook)(read.workbook)).toBe(true)
+      expect(XlsxWorkbook.is(read.workbook)).toBe(true)
       expect(read.workbook).toEqual(XlsxWorkbook.canonical(workbook))
     }),
     runs
@@ -216,7 +216,7 @@ describe("a workbook written and read back", () => {
 
   it.prop("has a canonical form that canonical leaves alone", [workbooks], ([workbook]) => {
     const canonical = XlsxWorkbook.canonical(workbook)
-    expect(S.is(XlsxWorkbook)(canonical)).toBe(true)
+    expect(XlsxWorkbook.is(canonical)).toBe(true)
     expect(XlsxWorkbook.canonical(canonical)).toEqual(canonical)
   })
 })
@@ -345,7 +345,7 @@ describe("the codecs", () => {
   it.effect(
     "refuses bytes that are no workbook as a schema issue",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxWorkbook> {
-      const error = yield* Effect.flip(S.decodeEffect(Xlsx.XlsxFromBytes)(new Uint8Array([1, 2, 3])))
+      const error = yield* Effect.flip(Xlsx.XlsxFromBytes.decodeEffect(new Uint8Array([1, 2, 3])))
       expect(error.message).toContain("not an .xlsx workbook")
     })
   )
@@ -531,7 +531,7 @@ describe("sheet comparison keys", () => {
       S.SchemaError | XlsxWorkbook | XlsxStringifyError | XlsxParseError
     > {
       const name = "MiXeD İ Σ"
-      const key = yield* S.decodeEffect(XlsxSheetNameKey)(name)
+      const key = yield* XlsxSheetNameKey.decodeEffect(name)
       expect(key).toBe("mixed i̇ σ")
       const workbook = XlsxWorkbook.make({ sheets: [XlsxWorksheet.make({ info: XlsxSheetInfo.make({ name }) })] })
       const sheet = XlsxWorkbook.sheet(workbook, "MIXED İ Σ")

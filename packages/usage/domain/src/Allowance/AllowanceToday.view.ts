@@ -51,6 +51,8 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
   } = dual(2, (s: AllowanceTodayState, day: UtcDay): AllowanceTodayState =>
     AllowanceTodayState.make(DateTime.Equivalence(day, s.day) ? { day: s.day, taken: s.taken + 1 } : { day, taken: 1 })
   )
+
+  static readonly decodeEffect = S.decodeEffect(this)
 }
 /** `AllowanceTodayState` on the wire. */
 export declare namespace AllowanceTodayState {

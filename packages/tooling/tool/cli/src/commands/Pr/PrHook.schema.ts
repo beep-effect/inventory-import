@@ -4,6 +4,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -22,7 +24,13 @@ export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique 
       S.annotateKey({ description: "The folder the command starts in, when Claude Code gives it" })
     )
   }).pipe($I.annotate("PrHookInput", { description: "A PreToolUse payload for a Bash call: its command and folder" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(PrHookInput).pipe(
+    withStatics((codec) => ({
+      decodeUnknownOption: S.decodeUnknownOption(codec)
+    }))
+  )
+}
 
 /**
  * `PrHookInput` as it is written.
@@ -47,7 +55,21 @@ export const KeptRef = S.TaggedUnion({
   Main: {},
   ReleaseBranch: { branch: S.String.pipe(S.annotateKey({ description: "The release branch, release/…" })) },
   Tag: { name: S.String.pipe(S.annotateKey({ description: "The tag's name" })) }
-}).pipe($I.annotate("KeptRef", { description: "A ref kept for Benjamin: main, a release branch or a tag" }))
+}).pipe(
+  $I.annotate("KeptRef", { description: "A ref kept for Benjamin: main, a release branch or a tag" }),
+  withStatics((schema) => ({
+    /**
+     * A kept ref, said for a refusal.
+     *
+     * @category rendering
+     */
+    keptRefWords: schema.match({
+      Main: () => "`main`",
+      ReleaseBranch: ({ branch }) => `the release branch \`${branch}\``,
+      Tag: ({ name }) => `the tag \`${name}\``
+    })
+  }))
+)
 
 /** A ref kept for Benjamin. */
 export type KeptRef = typeof KeptRef.Type
@@ -92,14 +114,3 @@ export const keptRef = (name: string): O.Option<KeptRef> => {
   if (O.isSome(Str.match(/^v\d/)(name))) return O.some(KeptRef.cases.Tag.make({ name }))
   return O.none()
 }
-
-/**
- * A kept ref, said for a refusal.
- *
- * @category rendering
- */
-export const keptRefWords: (ref: KeptRef) => string = KeptRef.match({
-  Main: () => "`main`",
-  ReleaseBranch: ({ branch }) => `the release branch \`${branch}\``,
-  Tag: ({ name }) => `the tag \`${name}\``
-})

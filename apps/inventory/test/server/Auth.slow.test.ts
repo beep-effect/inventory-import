@@ -204,7 +204,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       expect(people.json).toMatchObject([{ name: "Ada Park", email: "ada@example.test", role: "admin" }])
       const first = yield* Effect.map(answerAs(people, S.Array(Person)), A.head)
       assertTrue(O.isSome(first), "expected Ada on the People page")
-      yield* S.decodeUnknownEffect(Instant)(first.value.joinedAt).pipe(Effect.orDie)
+      yield* Instant.decodeUnknownEffect(first.value.joinedAt).pipe(Effect.orDie)
     })
   )
 
@@ -328,12 +328,12 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(write.status).toBe(403)
-      const writeRefused = yield* S.decodeUnknownEffect(Forbidden)(write.json)
+      const writeRefused = yield* Forbidden.decodeUnknownEffect(write.json)
       expect(writeRefused.required).toBe("editor")
       // The model check spends the key: the same rule as a write.
       const spend = yield* priya.send("/api/v1/system/ai-check", { method: "POST", body: O.none(), extra: {} })
       expect(spend.status).toBe(403)
-      const spendRefused = yield* S.decodeUnknownEffect(Forbidden)(spend.json)
+      const spendRefused = yield* Forbidden.decodeUnknownEffect(spend.json)
       expect(spendRefused.required).toBe("editor")
       const role = yield* priya.send("/api/v1/people/mem_priya/role", {
         method: "POST",
@@ -506,7 +506,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       const read = yield* tabs.send("/api/v1/imports/open", { method: "GET", body: O.none(), extra: dana })
       expect([write.status, read.status]).toEqual([401, 401])
-      const refused = yield* S.decodeUnknownEffect(NotSignedIn)(write.json)
+      const refused = yield* NotSignedIn.decodeUnknownEffect(write.json)
       expect(refused.reason).toBe("This page was opened for somebody else than is signed in now. Load the page again.")
       // Nothing of hers was made as him, and his own page is served as before.
       const his = { "x-page-member": "mem_marcus/org_prairie" }
@@ -580,7 +580,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: { "x-acting-as": "mem_dana" }
       })
       expect(me.status).toBe(401)
-      const notSignedIn = yield* S.encodeEffect(S.toCodecJson(NotSignedIn))(
+      const notSignedIn = yield* NotSignedIn.JsonValue.encodeEffect(
         NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       )
       expect(me.json).toEqual(notSignedIn)
@@ -619,9 +619,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         extra: {}
       })
       expect(view.status).toBe(200)
-      const answer = yield* S.decodeUnknownEffect(S.toCodecJson(ViewOutcome))(view.json).pipe(
-        Effect.flatMap(Effect.fromResult)
-      )
+      const answer = yield* ViewOutcome.JsonValue.decodeUnknownEffect(view.json).pipe(Effect.flatMap(Effect.fromResult))
       expect(AnsweredBy.guards.Rules(answer.answeredBy)).toBe(true)
       expect(answer.changes).toMatchObject([{ kind: "Sort", column: "name", direction: "Asc" }])
       expect(
@@ -645,7 +643,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       expect(crossSite.status).toBe(403)
       // The answer is the typed refusal: it decodes as one, or the test stops here.
-      yield* S.decodeUnknownEffect(CrossSiteRequest)(crossSite.json)
+      yield* CrossSiteRequest.decodeUnknownEffect(crossSite.json)
       assertNone(elsewhere.cookie())
       // Better Auth's own checks, on under test: a callback to another origin is refused...
       const callback = yield* browser("10.0.0.16").send("/api/auth/sign-in/email", {
@@ -677,7 +675,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         }
       })
       expect(write.status).toBe(403)
-      yield* S.decodeUnknownEffect(CrossSiteRequest)(write.json)
+      yield* CrossSiteRequest.decodeUnknownEffect(write.json)
     })
   )
 

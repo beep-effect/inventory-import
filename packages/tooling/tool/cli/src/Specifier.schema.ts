@@ -22,6 +22,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -221,7 +222,7 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
     Match.whenFilter(
       Filter.fromPredicateOption((name: string) =>
         O.flatMap(Str.match(/^([a-z]+):(.+)$/)(name), (found) =>
-          O.all([O.filter(A.get(found, 1), S.is(BuiltinScheme)), A.get(found, 2)])
+          O.all([O.filter(A.get(found, 1), BuiltinScheme.is), A.get(found, 2)])
         )
       ),
       ([scheme, name]) => ({ kind: "Builtin", written: text, scheme, name })
@@ -248,7 +249,10 @@ export const ModuleSpecifier = S.String.pipe(
     decode: SchemaGetter.transform(specifierPartsOf),
     encode: SchemaGetter.transform(({ written }: ModuleSpecifierParts.Encoded) => written)
   }),
-  $I.annotate("ModuleSpecifier", { description: "A module specifier, read into what it names" })
+  $I.annotate("ModuleSpecifier", { description: "A module specifier, read into what it names" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `ModuleSpecifier`. */
@@ -265,7 +269,7 @@ export declare namespace ModuleSpecifier {
  *
  * @example readModuleSpecifier("@beep/schema/LiteralKit") // Some(PackageSpecifier { name: "@beep/schema", subpath: Some("LiteralKit") })
  */
-export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => S.decodeOption(ModuleSpecifier)(text)
+export const readModuleSpecifier = (text: string): O.Option<ModuleSpecifier> => ModuleSpecifier.decodeOption(text)
 
 /**
  * The package a specifier names, by its name with its scope; none for a path, a built-in, an alias or anything else.
@@ -488,7 +492,7 @@ const specPartsOf = (text: string): DependencySpecParts.Encoded => {
   const version = pipe(
     Str.match(versionText)(text),
     O.flatMap((found) =>
-      O.map(A.get(found, 2), (number) => ({ lead: O.filter(A.get(found, 1), S.is(VersionLead)), number }))
+      O.map(A.get(found, 2), (number) => ({ lead: O.filter(A.get(found, 1), VersionLead.is), number }))
     )
   )
   if (O.isSome(version)) {

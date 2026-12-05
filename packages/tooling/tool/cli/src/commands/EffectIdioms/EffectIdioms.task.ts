@@ -30,12 +30,7 @@ import type {
   EffectModuleTables,
   EffectNeed
 } from "./EffectIdioms.schema.ts"
-import {
-  EffectModuleEntry,
-  EffectModuleExclusion,
-  EffectModuleIndex,
-  tableProblemSentence
-} from "./EffectIdioms.schema.ts"
+import { EffectModuleEntry, EffectModuleExclusion, EffectModuleIndex, TableProblem } from "./EffectIdioms.schema.ts"
 import {
   EFFECT_MODULE_INDEX_DIRECTORY,
   needSliceFile,
@@ -109,7 +104,7 @@ export const classifyEffectModules: {
             message: A.join(
               [
                 `the curated module tables do not match the modules installed with effect ${SemVer.format(installed.effectVersion)}; edit ${TABLES_FILE}:`,
-                ...A.map(problems, tableProblemSentence)
+                ...A.map(problems, TableProblem.tableProblemSentence)
               ],
               "\n"
             )

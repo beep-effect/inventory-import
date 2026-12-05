@@ -6,7 +6,6 @@
 
 import { expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
-import * as S from "effect/Schema"
 
 import { englishEvidence, storedEvidence } from "@inventory/catalog-contract/Import/ProposalEvidence.catalog"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
@@ -114,7 +113,6 @@ const peers = c.CategoryPeers.make({ ...category, agree: 1, peers: 2, first: "br
 const heading = c.ColumnExamples.make({ ...column, examples: ["Bolt", "Nut"] })
 const spaces = c.TrimSpaces.make({ cell: "  Bolt  ", rows: 1 })
 const stock = c.ThousandsCount.make({ cell: "1,023", rows: 2, clippedDigits: "1023", field: "quantityOnHand" })
-const decodeEvidence = S.decodeUnknownOption(ProposalEvidence)
 
 it.each([
   { ...preferred, names: [] },
@@ -131,5 +129,5 @@ it.each([
   { ...c.ColumnEvidence.make(column), filled: 5 },
   { ...stock, field: "name" }
 ])("refuses inconsistent evidence %j", (evidence) => {
-  assertNone(decodeEvidence(evidence))
+  assertNone(ProposalEvidence.decodeUnknownOption(evidence))
 })

@@ -121,7 +121,7 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
 /** Strictly decode the canonical vocabulary and construct the field-allow-listed browser snapshot. */
 export const publicIndex = Effect.gen(function* () {
   const parseOptions = { onExcessProperty: "error", errors: "all" } as const
-  const source = yield* S.decodeEffect(Vocabulary, parseOptions)(vocabulary)
+  const source = yield* Vocabulary.decodeEffect(vocabulary, parseOptions)
   return yield* S.decodeEffect(
     Taxonomy,
     parseOptions

@@ -43,6 +43,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
@@ -238,7 +239,10 @@ const wrappers = Wrapper.literals
  * @category schemas
  */
 export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
-  $I.annotate("CapitalName", { description: "A name that starts with a capital letter" })
+  $I.annotate("CapitalName", { description: "A name that starts with a capital letter" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type CapitalName = typeof CapitalName.Type
 export declare namespace CapitalName {
@@ -246,7 +250,6 @@ export declare namespace CapitalName {
 }
 
 /** Whether a name is a component's: it starts with a capital letter. */
-const isCapitalised = S.is(CapitalName)
 
 /** Whether a node is a function: an arrow, a function expression or a declaration. */
 const isFunction = (node: Node): boolean =>
@@ -389,7 +392,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
   }): O.Option<Declared> => {
     const name = idOf(declarator)
     const init = O.flatMap(child(declarator, "init"), (value) => O.liftPredicate(bare(value), isNode))
-    if (!isCapitalised(name) || O.isNone(init)) return O.none()
+    if (!CapitalName.is(name) || O.isNone(init)) return O.none()
     const value = init.value
     if (isFunction(value))
       return isComponent({ fn: value, name, top })
@@ -471,7 +474,7 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
         ]
       if (declaration.type === "FunctionDeclaration") {
         const name = idOf(declaration)
-        return isCapitalised(name) && isComponent({ fn: declaration, name, top })
+        return CapitalName.is(name) && isComponent({ fn: declaration, name, top })
           ? [
               {
                 name,

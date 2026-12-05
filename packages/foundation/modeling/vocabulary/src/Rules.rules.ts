@@ -33,6 +33,7 @@ import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { ClassTerm, Vocabulary } from "./Model.schema.ts"
 import {
@@ -49,9 +50,6 @@ import {
   XsdDatatype
 } from "./Model.schema.ts"
 import { $I } from "./internal/identity.ts"
-
-const equivalentDefinition = S.toEquivalence(Definition)
-const equivalentDatatype = S.toEquivalence(XsdDatatype)
 
 // ---------------------------------------------------------------------------------------------------------------
 // The inputs and the finding
@@ -83,7 +81,13 @@ export declare namespace ParentException {
 /** The committed list of classes allowed no gist parent, in the order it is written. */
 export const ExceptionList = S.Array(
   ParentException.annotateKey({ description: "One class allowed no gist parent" }).pipe(S.Opaque<ParentException>())
-).pipe($I.annotate("ExceptionList", { description: "The classes allowed no gist parent" }))
+).pipe(
+  $I.annotate("ExceptionList", { description: "The classes allowed no gist parent" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 /** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
 
@@ -378,7 +382,7 @@ const c4: {
         O.match(MutableHashMap.get(firstExceptions, key), {
           onNone: () => [finding("C4", "Class", key, "It has no parent and no entry on the exception list.")],
           onSome: (entry) =>
-            equivalentDefinition(entry.reason, reason)
+            Definition.equivalence(entry.reason, reason)
               ? []
               : [finding("C4", "Class", key, "Its reason differs from its entry on the exception list.")]
         })
@@ -488,17 +492,6 @@ const identityByTag: { readonly [Tag in KindTag]: keyof typeof identityWord } = 
 }
 
 // The word a finding reads for each tag.
-const tagWord = KindTag.match({
-  Kind: () => "kind",
-  Subkind: () => "subkind",
-  Role: () => "role",
-  Phase: () => "phase",
-  Relator: () => "relator",
-  Event: () => "event",
-  Information: () => "information",
-  Category: () => "category",
-  Value: () => "value"
-})
 
 /**
  * C7: a class's identity criterion agrees with its tag, and an inherited one has a local parent to inherit it from.
@@ -522,7 +515,7 @@ const c7 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
           "C7",
           "Class",
           key,
-          `It is tagged ${tagWord(term.tag)}, so its identity criterion is ${identityWord[expected]}, not ${identityWord[actual]}.`
+          `It is tagged ${KindTag.tagWord(term.tag)}, so its identity criterion is ${identityWord[expected]}, not ${identityWord[actual]}.`
         )
       ]
     }
@@ -687,7 +680,7 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
                   ...domainCheck(vocabulary, "DatatypeProperty", key, term.domain, attribute),
                   ...(O.match(attribute.range, {
                     onNone: () => true,
-                    onSome: (datatype) => equivalentDatatype(datatype, term.datatype)
+                    onSome: (datatype) => XsdDatatype.equivalence(datatype, term.datatype)
                   })
                     ? []
                     : [

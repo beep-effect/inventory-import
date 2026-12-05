@@ -20,7 +20,6 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -53,8 +52,6 @@ import { MemberRef } from "./values/MemberRef.value.ts"
 import type { Named } from "./values/Named.value.ts"
 import type { StoredWaiting } from "./values/StoredWaiting.value.ts"
 import type { Waiting } from "./values/Waiting.value.ts"
-
-const sameMember = S.toEquivalence(MemberRef)
 
 /** One import's draft in one registry: what the helpers below look at. */
 interface DraftIn {
@@ -219,7 +216,7 @@ const sends = (waits: Waiting): boolean => !R.isEmptyReadonlyRecord(waits.rows)
 
 /** The members whose rows of one import this page may hold: the person signed in now, and `also`. */
 const membersHere = ({ also, registry }: DraftIn & { readonly also: O.Option<MemberRef> }): ReadonlyArray<MemberRef> =>
-  A.dedupeWith(A.getSomes([O.map(registry.get(member), MemberRef.of), also]), sameMember)
+  A.dedupeWith(A.getSomes([O.map(registry.get(member), MemberRef.of), also]), MemberRef.equivalence)
 
 /** Rows let go with their import: whose they were, and what was kept of them. */
 interface LetGo {
@@ -333,7 +330,7 @@ export const entriesOfThisTab = (input: {
     keys.value,
     Filter.fromPredicateOption((key) =>
       O.flatMap(screenParts(key), ([kind, id, entry, owner, ...rest]) =>
-        kind === "import" && entry === "waiting" && owner === tab && A.isReadonlyArrayEmpty(rest) && S.is(ImportId)(id)
+        kind === "import" && entry === "waiting" && owner === tab && A.isReadonlyArrayEmpty(rest) && ImportId.is(id)
           ? O.some({
               key,
               id,
@@ -370,7 +367,7 @@ export const forgetIfRemoved = ({ id, of, registry }: DraftIn & { readonly of: M
         O.match(
           cause.pipe(
             Cause.findErrorOption,
-            O.filter(S.is(ImportNotFound)),
+            O.filter(ImportNotFound.is),
             O.filter((error) => error.organizationId === of.organizationId)
           ),
           {

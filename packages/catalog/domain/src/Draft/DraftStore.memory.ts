@@ -92,7 +92,9 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
       description: "The draft projection's in-memory records and write marks."
     })
   )
-) {}
+) {
+  static readonly empty = this.make({})
+}
 export declare namespace DraftRowsState {
   /**
    * The `DraftRowsState` shape as it is encoded.
@@ -126,7 +128,7 @@ export declare namespace DraftRowsState {
  *
  * @category constructors
  */
-export const emptyDrafts: DraftRowsState = DraftRowsState.make({})
+export const emptyDrafts: DraftRowsState = DraftRowsState.empty
 
 /** What an import the test gave nothing for is compared against: no file, and nothing beside it. */
 const noFile: DraftCompared = {
@@ -355,7 +357,7 @@ export class DraftRowsMemory extends Context.Service<DraftRowsMemory, DraftRowsM
   static readonly layer: Layer.Layer<DraftRowsMemory> = Layer.effect(
     DraftRowsMemory,
     Effect.gen(function* () {
-      const ref: DraftRowsMemoryShape["ref"] = yield* Ref.make(emptyDrafts)
+      const ref: DraftRowsMemoryShape["ref"] = yield* Ref.make(DraftRowsState.empty)
       return DraftRowsMemory.of({ ref })
     })
   )

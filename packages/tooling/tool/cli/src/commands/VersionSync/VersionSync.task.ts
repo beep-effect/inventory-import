@@ -38,6 +38,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -115,7 +116,10 @@ const TypesLead = LiteralKit(["^", "~", ""]).pipe(
 
 /** A spec that names no registry version: a workspace's own package, or the catalog's. */
 const ReferenceSpec = S.String.check(S.isPattern(/^(?:workspace|catalog):/)).pipe(
-  $I.annotate("ReferenceSpec", { description: "A dependency spec that is a workspace or catalog reference" })
+  $I.annotate("ReferenceSpec", { description: "A dependency spec that is a workspace or catalog reference" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -207,7 +211,7 @@ const blocks = ["dependencies", "devDependencies", "peerDependencies", "optional
 const nothing = Plan.make({ checked: 0 })
 const inside = (block: FoundBlock) => (found: Found) => found.start > block.start && found.end < block.end
 const numbered = (spec: string) => writtenVersionOf(spec).version
-const isRegistryVersion = (spec: string) => !S.is(ReferenceSpec)(spec)
+const isRegistryVersion = (spec: string) => !ReferenceSpec.is(spec)
 
 /**
  * The one version the package.json files state for a dependency: the spec they agree on, the problem of their
@@ -569,7 +573,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     const typesProblems = A.flatMap(types, ({ at, found }) => {
       // Their major is read from a version led by `^`, `~` or nothing, as `bun add` writes one.
       const written = writtenVersionOf(found.value)
-      const typesMajor = S.is(TypesLead)(written.lead)
+      const typesMajor = TypesLead.is(written.lead)
         ? O.map(Str.match(/^(\d+)\./)(written.version), (parts) => `${parts[1]}`)
         : O.none()
       return O.contains(typesMajor, major.value)

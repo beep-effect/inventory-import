@@ -331,7 +331,7 @@ describe("the package reads what SheetJS writes", () => {
       )
       const bytes = new Uint8Array(buffer)
       const found = yield* Xlsx.parse(bytes, large)
-      expect(S.is(XlsxWorkbook)(found.workbook)).toBe(true)
+      expect(XlsxWorkbook.is(found.workbook)).toBe(true)
       expect(found.workbook.dateSystem).toBe(book.dateSystem)
       expect(A.map(found.workbook.sheets, (sheet) => [sheet.info.name, sheet.info.state])).toEqual(
         A.map(named(book), (name, index) => [name, index === 0 ? "visible" : book.state])

@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Cells } from "../../Region/values/Cells.value.ts"
 import { Problem } from "../../Region/values/Problem.value.ts"
@@ -110,7 +111,13 @@ export const RowView = RowStatus.toTaggedUnion("status")({
     )
   },
   Stored: { ...viewFields }
-}).pipe($I.annotate("RowView", { description: "A row as it stands after the person's decisions" }))
+}).pipe(
+  $I.annotate("RowView", { description: "A row as it stands after the person's decisions" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `RowView`. */
 export type RowView = typeof RowView.Type

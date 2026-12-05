@@ -44,6 +44,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
@@ -52,7 +53,7 @@ import { Line, err, out } from "../../Report.schema.ts"
 import { syncSpan } from "../../Sync.rules.ts"
 import { fits, lineAt, objectOf, stringsIn } from "../../Sync.rules.ts"
 import type { Mode, SyncFinding } from "../../Sync.schema.ts"
-import { Drift, Plan, settle, syncSentence } from "../../Sync.schema.ts"
+import { Drift, Plan, settle, SyncFinding as SyncFindingSchema } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { patchesFolder } from "../Patches/Patches.schema.ts"
@@ -118,7 +119,9 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
     )
   },
   { description: "The dependencies .syncpackrc.json holds back, each group with its reason" }
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(SyncpackFile)
+}
 
 /** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
@@ -190,7 +193,12 @@ export const versionOf = (text: string): O.Option<Version> => S.decodeOption(dep
 
 const versionPattern = new RegExp(String.raw`^(\d+)\.(\d+)\.(\d+)(?:-(${prereleasePattern.source}))?$`)
 const VersionText = S.String.check(S.isPattern(versionPattern))
-const RegistryVersion = S.Trim.pipe(S.decodeTo(VersionText))
+const RegistryVersion = S.Trim.pipe(
+  S.decodeTo(VersionText),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 const plainDigits = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 0 })
 const DependencyVersion = VersionText.pipe(
   S.decodeTo(
@@ -224,7 +232,10 @@ export const dependencyVersion = { parts: Version, fromString: DependencyVersion
 
 /** An identifier of a pre-release that is all digits. */
 const NumericIdentifier = S.String.check(S.isPattern(/^\d+$/)).pipe(
-  $I.annotate("NumericIdentifier", { description: "A pre-release identifier that is all digits" })
+  $I.annotate("NumericIdentifier", { description: "A pre-release identifier that is all digits" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** One identifier of a pre-release, read once: a number when it is all digits, its text otherwise. */
@@ -237,7 +248,7 @@ const Identifier = Data.taggedEnum<Identifier>()
 /** A pre-release's identifiers, in order: `beta.4` is the text `beta`, then the number 4. */
 const identifiersOf = (pre: string): ReadonlyArray<Identifier> =>
   A.map(Str.split(".")(pre), (part) =>
-    S.is(NumericIdentifier)(part) ? Identifier.Numeric({ value: Number(part) }) : Identifier.Text({ text: part })
+    NumericIdentifier.is(part) ? Identifier.Numeric({ value: Number(part) }) : Identifier.Text({ text: part })
   )
 
 /** Numbers by their value, before any text; texts by their characters. */
@@ -375,7 +386,53 @@ export const DepsFinding = S.TaggedUnion({
   Synced: {
     line: Line.pipe(S.annotateKey({ description: "A line version-sync printed after the move" }))
   }
-}).pipe($I.annotate("DepsFinding", { description: "A dependency that moves, is held, is skipped, or waits" }))
+}).pipe(
+  $I.annotate("DepsFinding", { description: "A dependency that moves, is held, is skipped, or waits" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    depsSentence: schema.match({
+      Summary: ({ packages, dependencies, moving, held, skipped, written }) =>
+        out(
+          `deps:update  ${plural(packages, "package.json", "package.json files")}, ${plural(dependencies, "dependency", "dependencies")}: ${moving} ${
+            written ? "moved" : "to move"
+          }, ${held} held, ${skipped} not compared${written ? "" : " (nothing written)"}`
+        ),
+      Held: ({ name, spec, latest }) =>
+        out(
+          `  held  ${name} ${spec}${O.match(latest, { onNone: () => "", onSome: (newest) => ` (newest ${newest})` })}`
+        ),
+      HeldBecause: ({ reason }) => out(`        why: ${reason}`),
+      HeldMoves: ({ how }) => out(`        to move: ${how}`),
+      Skipped: ({ name, spec, why }) => out(`  skip  ${name} ${spec}: ${why}`),
+      Together: ({ family, versions }) =>
+        out(
+          `  wait  ${family} are not at one newest version (${A.join(versions, ", ")}): none of them moves until they are`
+        ),
+      Move: ({ name, from, to, files, written }) =>
+        out(
+          `  ${written ? "moved" : "move "}  ${name} ${from} -> ${to} (${plural(files, "package.json", "package.json files")})`
+        ),
+      Patched: ({ name, to, appliesTo, folder }) =>
+        err(
+          `deps:update STOP  ${name} would move to ${to}, and ${folder} holds patches made for ${appliesTo}. Nothing was moved: bun would install ${name} unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run \`bun run beep deps update\` again`
+        ),
+      PatchesUnread: ({ folder }) =>
+        err(
+          `deps:update STOP  ${folder}: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run \`bun run beep patches check\`, finish the headers, then run \`bun run beep deps update\` again`
+        ),
+      Installed: () => out("deps:update  bun install ran: bun.lock and node_modules follow the new versions"),
+      InstallFailed: ({ files, output }) =>
+        err(
+          `deps:update FAIL  bun install did not finish, so the ${files} files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: \`bun install\` puts it back. Fix what bun said, then run \`bun run beep deps update\` again. bun said:\n${output}`
+        ),
+      Synced: ({ line }) => line
+    })
+  }))
+)
 
 /**
  * The decoded value of `DepsFinding`.
@@ -731,47 +788,6 @@ const plural: {
   (number: number, one: string, many: string): string
 } = dual(3, (number: number, one: string, many: string): string => `${number} ${number === 1 ? one : many}`)
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const depsSentence: (finding: DepsFinding) => Line = DepsFinding.match({
-  Summary: ({ packages, dependencies, moving, held, skipped, written }) =>
-    out(
-      `deps:update  ${plural(packages, "package.json", "package.json files")}, ${plural(dependencies, "dependency", "dependencies")}: ${moving} ${
-        written ? "moved" : "to move"
-      }, ${held} held, ${skipped} not compared${written ? "" : " (nothing written)"}`
-    ),
-  Held: ({ name, spec, latest }) =>
-    out(`  held  ${name} ${spec}${O.match(latest, { onNone: () => "", onSome: (newest) => ` (newest ${newest})` })}`),
-  HeldBecause: ({ reason }) => out(`        why: ${reason}`),
-  HeldMoves: ({ how }) => out(`        to move: ${how}`),
-  Skipped: ({ name, spec, why }) => out(`  skip  ${name} ${spec}: ${why}`),
-  Together: ({ family, versions }) =>
-    out(
-      `  wait  ${family} are not at one newest version (${A.join(versions, ", ")}): none of them moves until they are`
-    ),
-  Move: ({ name, from, to, files, written }) =>
-    out(
-      `  ${written ? "moved" : "move "}  ${name} ${from} -> ${to} (${plural(files, "package.json", "package.json files")})`
-    ),
-  Patched: ({ name, to, appliesTo, folder }) =>
-    err(
-      `deps:update STOP  ${name} would move to ${to}, and ${folder} holds patches made for ${appliesTo}. Nothing was moved: bun would install ${name} unpatched. Re-make each patch for the new version or drop it (docs/patches.md, "When a patched dependency moves"), then run \`bun run beep deps update\` again`
-    ),
-  PatchesUnread: ({ folder }) =>
-    err(
-      `deps:update STOP  ${folder}: its patches do not say which package and version they are for (a header with a field missing or empty, or two that disagree), so a dependency they patch could move and be installed unpatched. Nothing was moved. Run \`bun run beep patches check\`, finish the headers, then run \`bun run beep deps update\` again`
-    ),
-  Installed: () => out("deps:update  bun install ran: bun.lock and node_modules follow the new versions"),
-  InstallFailed: ({ files, output }) =>
-    err(
-      `deps:update FAIL  bun install did not finish, so the ${files} files written (the package.json files, what version-sync brought along, bun.lock) are put back as they were. node_modules may be half installed: \`bun install\` puts it back. Fix what bun said, then run \`bun run beep deps update\` again. bun said:\n${output}`
-    ),
-  Synced: ({ line }) => line
-})
-
 // literal-case: package.json's own field names
 const blocks = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies", "catalog"] as const
 
@@ -819,7 +835,7 @@ export const bun: PackageManager = {
   newest: Effect.fn("Deps.bun.newest")(function* (name: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
     const repo = yield* Repo
     const answer = yield* repo.run("bun", ["info", name, "version"])
-    return answer.code === 0 ? S.decodeOption(RegistryVersion)(answer.stdout) : O.none<string>()
+    return answer.code === 0 ? RegistryVersion.decodeOption(answer.stdout) : O.none<string>()
   }),
   install: Effect.gen(function* () {
     const repo = yield* Repo
@@ -958,7 +974,9 @@ export const depsUpdate: {
     }
     return A.flatten<ReadonlyArray<ReadonlyArray<DepsFinding>>>([
       plan.findings,
-      A.map(synced, (finding: SyncFinding) => DepsFinding.cases.Synced.make({ line: syncSentence(finding) })),
+      A.map(synced, (finding: SyncFinding) =>
+        DepsFinding.cases.Synced.make({ line: SyncFindingSchema.syncSentence(finding) })
+      ),
       [DepsFinding.cases.Installed.make({})]
     ])
   })

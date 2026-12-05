@@ -26,6 +26,7 @@
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/redaction": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "@noble/hashes": "catalog:",
     "effect": "catalog:",

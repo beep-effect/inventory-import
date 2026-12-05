@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
 import { ParserVersion, RunSettings, SessionKey, WitnessUnread } from "@beep/agent-record-model/Witness"
@@ -27,9 +26,8 @@ export const t3ParserVersion = ParserVersion.make("t3-code@1")
 const unknown = UnknownSetting.make({})
 const recorded = (value: O.Option<string>) =>
   O.match(value, { onNone: () => unknown, onSome: (value) => KnownText.make({ value }) })
-const decodePage = S.decodeUnknownOption(T3Page)
 
-const readPage = (part: TranscriptPart) => O.flatMap(decodeEvidenceText(part.bytes), decodePage)
+const readPage = (part: TranscriptPart) => O.flatMap(decodeEvidenceText(part.bytes), T3Page.decodeUnknownOption)
 
 /**
  * Read session identity and git context from captured T3 Code evidence.

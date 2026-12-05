@@ -47,7 +47,9 @@ export class ChangeRecord extends S.Opaque<ChangeRecord, { readonly brand: uniqu
         "True when the import was taken back and the item this value went into was removed with it, or, for a stored item it replaced, put back as it was"
     })
   }).pipe($I.annotate("ChangeRecord", { description: "One value an import wrote that differs from its file" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 /** `ChangeRecord` on the wire. */
 export declare namespace ChangeRecord {
   export interface Encoded {

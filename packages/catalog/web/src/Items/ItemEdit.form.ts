@@ -169,7 +169,9 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
     firstReceivedOn: FirstReceivedField.annotateKey({ description: "The received date, blank for none" }),
     discontinuedOn: DiscontinuedField.annotateKey({ description: "The discontinued date, blank for none" })
   }).pipe($I.annotate("ItemBoxes", { description: "The item editor's boxes, each read as the import reads a cell" }))
-) {}
+) {
+  static readonly encodeResult = S.encodeResult(this)
+}
 
 /** What the item editor holds as typed: the text of each box and the choices as they are. */
 export declare namespace ItemBoxes {
@@ -265,7 +267,7 @@ export const itemAcross = [
  * @example boxesOf(item) // succeeds with unitCost "12.5" for a cost of 12.50
  */
 export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded, S.SchemaError> =>
-  S.encodeResult(ItemBoxes)(
+  ItemBoxes.encodeResult(
     ItemBoxes.make({
       name: item.name,
       description: item.description,

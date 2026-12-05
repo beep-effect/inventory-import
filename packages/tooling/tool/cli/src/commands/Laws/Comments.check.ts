@@ -39,9 +39,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { baseName, isDecisionFile, isNamed, slugOfFile } from "../Decisions/Decisions.rules.ts"
@@ -144,7 +145,7 @@ const lists = (input: {
   readonly at: number
 }): boolean =>
   A.some(input.decision.governs, ({ written }) =>
-    O.exists(S.decodeOption(GovernsLine)(written), (entry) =>
+    O.exists(GovernsLine.decodeOption(written), (entry) =>
       entry.file === input.file
         ? O.match(entry.declaration, {
             onNone: () => true,
@@ -250,7 +251,7 @@ const entryProblem = Effect.fn("Comments.entryProblem")(function* (input: {
 }): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const place = `${input.decision.file}:${input.line}`
-  const decoded = S.decodeOption(GovernsLine)(input.written)
+  const decoded = GovernsLine.decodeOption(input.written)
   if (O.isNone(decoded))
     return O.some(`${place}  governs ${input.written}, which is no file: write <file> or <file>#<name>`)
   const entry = decoded.value
@@ -382,7 +383,23 @@ export const LedgerWritten = S.TaggedUnion({
   Unlisted: {
     why: S.String.pipe(S.annotateKey({ description: "What git or the ledger said, so nothing was written" }))
   }
-}).pipe($I.annotate("LedgerWritten", { description: "What the comment-ledgers command did with a law's ledger." }))
+}).pipe(
+  $I.annotate("LedgerWritten", { description: "What the comment-ledgers command did with a law's ledger." }),
+  withStatics((schema) => ({
+    /**
+     * The line each answer of `laws comment-ledgers` prints.
+     *
+     * @category rendering
+     */
+    ledgerWrittenSentence: schema.match({
+      Wrote: ({ check, ledger, files, places }) =>
+        out(`${check}  wrote ${ledger} in each package: ${places} places in ${files} files, which may only fall now`),
+      Written: ({ check, ledger }) =>
+        out(`${check}  ${ledger} is on main already, and only falls: lower a number by hand to what its file holds`),
+      Unlisted: ({ why }) => err(`nothing was written: ${why}`)
+    })
+  }))
+)
 
 /**
  * The decoded value of `LedgerWritten`.
@@ -408,19 +425,6 @@ export declare namespace LedgerWritten {
     | { readonly _tag: "Written"; readonly check: string; readonly ledger: string }
     | { readonly _tag: "Unlisted"; readonly why: string }
 }
-
-/**
- * The line each answer of `laws comment-ledgers` prints.
- *
- * @category rendering
- */
-export const ledgerWrittenSentence: (found: LedgerWritten) => Line = LedgerWritten.match({
-  Wrote: ({ check, ledger, files, places }) =>
-    out(`${check}  wrote ${ledger} in each package: ${places} places in ${files} files, which may only fall now`),
-  Written: ({ check, ledger }) =>
-    out(`${check}  ${ledger} is on main already, and only falls: lower a number by hand to what its file holds`),
-  Unlisted: ({ why }) => err(`nothing was written: ${why}`)
-})
 
 /**
  * One law's ledger written from the places its law finds in every file it reads, over what the tree holds of it. Until

@@ -58,7 +58,9 @@ export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique 
         "An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the review needs"
     })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /** `StagedTable` on the wire. */
 export declare namespace StagedTable {
   export interface Encoded {

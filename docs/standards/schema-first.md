@@ -305,17 +305,21 @@ new codec test imports `effect/testing/TestSchema`, uses none of its promise for
 
 Judged: the reviewer (`.claude/agents/reviewer.md`)
 
-## SF-8. Behaviour sits with the data it reads
+## SF-8. Call pure data operations on the owning schema
 
-Pure functions over a schema's values (a fold over a union, a derived position, a rendering) live in the schema's
-file, as statics on its class or exports beside it, derived from the schema where Effect offers it (`S.is`,
-`S.toEquivalence`, `.match`). No module-level wall of `decodeX`/`isX`/`toX` helpers; large algorithms go in their own
-module and take the schema's types.
+A named schema owns the operations a caller needs for its data. Put them on the class as `static readonly` members, or attach them to the final, distinct schema value with `withStatics`. Use the Effect factory's name for a codec, guard or assertion. For example, read `yield* Row.decodeUnknownEffect(input)` and pass `Row.is` directly to a filter. A schema's structural equivalence is `Row.equivalence = S.toEquivalence(Row)`. Use `equals` for an equality operation with those semantics. A union supplies its own matcher and case guards. A literal kit supports both `Status.is(value)` and `Status.is.Ready(value)`.
 
-A business module's first lines read as intent; `rg -n 'const (is|decode)\w+ = S\.(is|decodeUnknown)'` finds no
-helper wall.
+Use `Row.Collection.decodeUnknownEffect` for an ordinary array of rows. It preserves order and duplicates and accepts an empty sequence. Its JSON text view is `Row.Collection.FromJson`. A nonempty, unique or otherwise constrained collection gets a name that carries that distinction.
 
-Judged: the reviewer (`.claude/agents/reviewer.md`) and the trait `behaviour-sits-on-its-schema`
+A named view owns the operations on that representation. `Row.FromJson.decodeEffect(text)` parses JSON and validates a row if its view is `S.fromJsonString(Row)`. A JSON codec over `S.Unknown` accepts any valid JSON. Preserve the input contract, parse options, error mapping and synchronous or asynchronous behavior of each caller. Application-specific recovery stays at the boundary. Use only the operations a caller needs. The choice of a throwing codec still requires a throwing boundary.
+
+Use field-level constructor and decoding defaults according to SF-5. Give a distinct complete value a short name on the schema, such as `State.empty`. It can differ from what `State.make({})` produces. A factory or getter supplies a fresh value when callers mutate it. An intrinsic preset requires no request, service, clock or user context.
+
+Attach statics to a schema the module owns. Decorating an imported singleton would change it for all importers. A reader that accepts its schema as a parameter still derives the requested operation from that parameter. A fold that chooses actions using several models or a service belongs with that workflow.
+
+See the [worked pattern](schema-first-development-prompt.md#pattern-6-schema-owned-operations-and-values), the [ownership inventory](../../goals/schema-owned-operations/INVENTORY.md) and the [view and preset trait](../../.agents/traits/schema-owns-its-views-and-presets.md).
+
+Check: `bun run beep laws schema-operations`
 
 ## SF-9. Which schema form, and its types under its own name
 

@@ -13,7 +13,6 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
@@ -65,7 +64,7 @@ const exporters = Layer.mergeAll(
  */
 export const pageRoute = (path: string): string => {
   const page = O.map(A.get(Str.split("/")(path), 1), (segment) => `/${segment}`)
-  return O.isSome(page) && S.is(AppPath)(page.value) ? page.value : "other"
+  return O.isSome(page) && AppPath.is(page.value) ? page.value : "other"
 }
 
 /** The exporters built into `scope`, plugged into the browser's runtime, and one line that says so. */

@@ -11,7 +11,6 @@ import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { Fix } from "../Region/values/Fix.value.ts"
 import { Problem } from "../Region/values/Problem.value.ts"
@@ -26,9 +25,8 @@ import { WorkItem } from "./values/WorkItem.value.ts"
 
 // Resolve Fix only after the modules in the review schema cycle have loaded.
 let fixEquivalence = () => {
-  const compare = S.toEquivalence(Fix)
-  fixEquivalence = () => compare
-  return compare
+  fixEquivalence = () => Fix.equivalence
+  return Fix.equivalence
 }
 
 /**

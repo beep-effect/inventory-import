@@ -39,6 +39,7 @@ import {
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import type { SourceFiles } from "@beep/agent-record-model/SourceReader"
 import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CaptureInvariant, LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
 import {
@@ -49,8 +50,7 @@ import {
   lastCapture,
   record
 } from "./CaptureLedger.schema.ts"
-import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
-import { toEnrollment } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 const $Natural = S.Natural
@@ -97,8 +97,18 @@ export const captureSentence = (self: CaptureSummary): string =>
   `Sources: ${self.covered} covered, ${self.idle} idle, ${self.unparsed} could not be read, ${self.absent} absent. ` +
   `Sessions left out because their repository could not be told: ${self.unjudged}. Nothing left the machine.`
 
-const ReceiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
-const ManifestJson = S.fromJsonString(Manifest)
+const ReceiptsJson = Receipt.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
+const ManifestJson = S.fromJsonString(Manifest).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /** What capturing one source gave: its receipt, segments, redaction counts, ledger entries and unjudged sessions. */
 interface SourceCapture {
@@ -147,7 +157,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       })
   const sha256 = (bytes: Uint8Array) =>
     Effect.flatMap(digest.digestHex(Digest.sha256, bytes), (hex) =>
-      S.decodeEffect(Sha256)(hex).pipe(
+      Sha256.decodeEffect(hex).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.die(CaptureInvariant.make({ message: `the digest ${hex} is not 64 hex digits` }))
         )
@@ -157,7 +167,7 @@ export const capture = Effect.fn("capture")(function* (input: {
   const ledgerFile = path.join(input.data, "ledger.json")
   const ledger = (yield* fs.exists(ledgerFile).pipe(Effect.mapError(unwritable(ledgerFile))))
     ? yield* fs.readFileString(ledgerFile).pipe(
-        Effect.flatMap(S.decodeEffect(CaptureLedgerFromJson)),
+        Effect.flatMap(CaptureLedgerFromJson.decodeEffect),
         Effect.mapError((error) => LedgerUnreadable.make({ file: ledgerFile, reason: error.message }))
       )
     : CaptureLedger.make({ entries: [] })
@@ -286,7 +296,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     return { segments, redactions, entries, receipt: receipt(coverage), unjudged: listed.success.unjudged }
   })
 
-  const sources = yield* reader.sources(toEnrollment(input.enrollment))
+  const sources = yield* reader.sources(LocalEnrollment.toEnrollment(input.enrollment))
   const bySource = yield* Effect.forEach(sources, captureSource, { concurrency: 1 })
 
   const receipts = A.map(bySource, (one) => one.receipt)
@@ -298,7 +308,7 @@ export const capture = Effect.fn("capture")(function* (input: {
   )
 
   const receiptsFile = path.join(staging, "receipts.json")
-  const receiptsText = yield* S.encodeEffect(ReceiptsJson)(receipts).pipe(
+  const receiptsText = yield* ReceiptsJson.encodeEffect(receipts).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ReceiptsJson" }))
     )
@@ -312,7 +322,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       redactions: A.map(A.fromIterable(totals), ([kind, count]) => RedactionCount.make({ kind, count }))
     })
     const manifestFile = path.join(staging, "manifest.json")
-    const manifestText = yield* S.encodeEffect(ManifestJson)(manifest).pipe(
+    const manifestText = yield* ManifestJson.encodeEffect(manifest).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(CaptureInvariant.make({ message: "a record of the capture did not encode as ManifestJson" }))
       )
@@ -325,7 +335,7 @@ export const capture = Effect.fn("capture")(function* (input: {
 
   // The ledger moves on last, written whole beside itself and then renamed over the old one.
   const nextLedger = record(index)(A.flatMap(bySource, (one) => one.entries))
-  const ledgerText = yield* S.encodeEffect(CaptureLedgerFromJson)(nextLedger).pipe(
+  const ledgerText = yield* CaptureLedgerFromJson.encodeEffect(nextLedger).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(CaptureInvariant.make({ message: "the capture ledger did not encode" }))
     )

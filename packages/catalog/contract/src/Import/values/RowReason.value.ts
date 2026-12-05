@@ -8,6 +8,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
@@ -153,7 +155,12 @@ export const RowReason = S.TaggedUnion({
   KeptStored: { sku },
   AlreadyThere: { sku },
   UnreadableValue: {}
-}).pipe($I.annotate("RowReason", { description: "The facts behind one reason in a row review" }))
+}).pipe(
+  $I.annotate("RowReason", { description: "The facts behind one reason in a row review" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
+)
 export type RowReason = typeof RowReason.Type
 export declare namespace RowReason {
   export type NoColumn = Extract<RowReason, { readonly _tag: "NoColumn" }>

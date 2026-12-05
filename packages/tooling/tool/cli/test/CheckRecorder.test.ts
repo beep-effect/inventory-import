@@ -134,7 +134,7 @@ const linesOf = Effect.fnUntraced(function* (
   const text = yield* fs.readFileString(file)
   return yield* Effect.forEach(
     A.filter(Str.split("\n")(text), Str.isNonEmpty),
-    (line) => S.decodeEffect(CheckRecordText)(line),
+    (line) => CheckRecordText.decodeEffect(line),
     { concurrency: 1 }
   )
 })

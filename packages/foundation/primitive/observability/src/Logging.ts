@@ -27,6 +27,7 @@ import * as Tracer from "effect/Tracer"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import * as Meter from "./Meter.rules.ts"
 import { refusals } from "./Refusals.metrics.ts"
@@ -206,17 +207,18 @@ export const RequestLogPath = Context.Reference<(path: string) => O.Option<strin
 
 /** A trace id as OpenTelemetry writes one: 32 small hex digits. */
 const TraceId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/, { expected: "a trace id of 32 small hex digits" })).pipe(
-  $I.annotate("TraceId", { description: "A trace id as OpenTelemetry writes one: 32 small hex digits" })
+  $I.annotate("TraceId", { description: "A trace id as OpenTelemetry writes one: 32 small hex digits" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-
-const isTraceId = S.is(TraceId)
 
 /** The trace id of the request a fiber serves, as the `reference` a defect's line carries; nothing where no span is. */
 const referenceOf = (context: Context.Context<never>): { readonly reference?: string } =>
   O.match(
     O.filter(
       O.map(Context.getOption(context, Tracer.ParentSpan), (span) => span.traceId),
-      isTraceId
+      TraceId.is
     ),
     { onNone: () => ({}), onSome: (reference) => ({ reference }) }
   )

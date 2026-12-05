@@ -25,7 +25,9 @@ export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly br
       .check(S.isMaxLength(50))
       .pipe(S.annotateKey({ description: "The test accounts this copy's database holds" }))
   }).pipe($I.annotate("TestAccountsOffer", { description: "The test accounts to offer and their password." }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 /** The encoded value of `TestAccountsOffer`, written out. */
 export declare namespace TestAccountsOffer {

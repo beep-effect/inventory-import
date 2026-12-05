@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { globFits } from "../Laws/ModelInputs.check.ts"
@@ -62,7 +63,17 @@ export const AlwaysRunPath = S.TaggedUnion({
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The file's name, in whichever folder it is" })),
     kind
   }
-}).pipe($I.annotate("AlwaysRunPath", { description: "A path whose change runs every job" }))
+}).pipe(
+  $I.annotate("AlwaysRunPath", { description: "A path whose change runs every job" }),
+  withStatics((schema) => ({
+    /** The path an entry names, as a person reads it. */
+    alwaysRunLabel: schema.match({
+      File: (entry) => entry.path,
+      Folder: (entry) => entry.path,
+      Named: (entry) => `a ${entry.name}`
+    })
+  }))
+)
 
 /**
  * The decoded value of `AlwaysRunPath`.
@@ -144,18 +155,11 @@ const holds: (path: string) => (entry: AlwaysRunPath) => boolean = (path) =>
     Named: (entry) => baseName(path) === entry.name
   })
 
-/** The path an entry names, as a person reads it. */
-export const alwaysRunLabel: (entry: AlwaysRunPath) => string = AlwaysRunPath.match({
-  File: (entry) => entry.path,
-  Folder: (entry) => entry.path,
-  Named: (entry) => `a ${entry.name}`
-})
-
 /** Why a change to an entry's path runs everything, as a person reads it: every install reads it, or it decides a skip. */
 export const alwaysRunWhy = (entry: AlwaysRunPath): string =>
   AlwaysRunKind.match(entry.kind, {
-    Install: () => `every install reads ${alwaysRunLabel(entry)}`,
-    Rules: () => `a skip is decided by ${alwaysRunLabel(entry)}`
+    Install: () => `every install reads ${AlwaysRunPath.alwaysRunLabel(entry)}`,
+    Rules: () => `a skip is decided by ${AlwaysRunPath.alwaysRunLabel(entry)}`
   })
 
 /** The first entry of the always-run list that holds a path. */
@@ -229,7 +233,12 @@ export const ProfileJob = LiteralKit([
   "two-reviewers",
   "preview",
   "fallow"
-]).pipe($I.annotate("ProfileJob", { description: "A job that runs or skips by the change's profile" }))
+]).pipe(
+  $I.annotate("ProfileJob", { description: "A job that runs or skips by the change's profile" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 
 /**
  * The decoded value of `ProfileJob`.
@@ -278,7 +287,19 @@ export const ChangeKind = S.TaggedUnion({
   },
   Documents: { files },
   Code: { files }
-}).pipe($I.annotate("ChangeKind", { description: "What a change is, for the checks" }))
+}).pipe(
+  $I.annotate("ChangeKind", { description: "What a change is, for the checks" }),
+  withStatics((schema) => ({
+    /** True for the kinds that run every job whatever it is. */
+    runsEverything: schema.match({
+      Unreadable: () => true,
+      Rules: () => true,
+      Unknown: () => true,
+      Documents: () => false,
+      Code: () => false
+    })
+  }))
+)
 
 /**
  * The decoded value of `ChangeKind`.
@@ -329,15 +350,6 @@ export declare namespace ChangeKind {
   export type Encoded = Unreadable.Encoded | Rules.Encoded | Unknown.Encoded | Documents.Encoded | Code.Encoded
 }
 
-/** True for the kinds that run every job whatever it is. */
-export const runsEverything: (change: ChangeKind) => boolean = ChangeKind.match({
-  Unreadable: () => true,
-  Rules: () => true,
-  Unknown: () => true,
-  Documents: () => false,
-  Code: () => false
-})
-
 /**
  * The answer a job is given: what the change is, whether the job's own work runs, and the sentence it prints. A job
  * skips only on `run` false, which only a change that was read and understood can give.
@@ -351,7 +363,11 @@ export class ChangeProfile extends S.Opaque<ChangeProfile, { readonly brand: uni
     run: S.Boolean.pipe(S.annotateKey({ description: "Whether the job's own work runs" })),
     sentence: S.String.pipe(S.annotateKey({ description: "What the job prints before it runs or skips" }))
   }).pipe($I.annotate("ChangeProfile", { description: "A change's kind and what one job does about it" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(ChangeProfile)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(ChangeProfile)
+  static readonly encodeEffect = S.encodeEffect(ChangeProfile)
+}
 
 /** The encoded value of `ChangeProfile`, written out. */
 export declare namespace ChangeProfile {
@@ -375,7 +391,9 @@ export class ProfilePackage extends S.Opaque<ProfilePackage, { readonly brand: u
     ),
     scripts: S.Array(S.String).pipe(S.annotateKey({ description: "The names of its scripts" }))
   }).pipe($I.annotate("ProfilePackage", { description: "A workspace's folder, scripts and dependency edges" }))
-) {}
+) {
+  static readonly is = S.is(ProfilePackage)
+}
 
 /** The encoded value of `ProfilePackage`, written out. */
 export declare namespace ProfilePackage {
@@ -616,7 +634,7 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
   const listed = A.findFirst(input.changedFiles, (path) => O.map(alwaysRunMatch(path), (entry) => ({ path, entry })))
   if (O.isSome(listed)) {
     const { path, entry } = listed.value
-    const label = alwaysRunLabel(entry)
+    const label = AlwaysRunPath.alwaysRunLabel(entry)
     return answer(
       ChangeKind.cases.Rules.make({ file: path, entry: label, kind: entry.kind }),
       true,

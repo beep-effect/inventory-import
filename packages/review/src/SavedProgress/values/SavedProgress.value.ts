@@ -16,6 +16,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { ProgressStep } from "./ProgressStep.value.ts"
 import { StoredFile } from "./StoredFile.value.ts"
@@ -65,6 +67,12 @@ export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: uni
 ) {
   /** Progress at its first save: the upload step, nothing chosen or decided yet. */
   static readonly first = (savedAt: DateTime.Utc): SavedProgress => SavedProgress.make({ savedAt })
+
+  static readonly decodeEffect = S.decodeEffect(this)
+
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
 }
 /** `SavedProgress` as it is stored. */
 export declare namespace SavedProgress {

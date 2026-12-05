@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { docsRetype, retypeSentence, retyped } from "../src/commands/Docs/Retype.task.ts"
+import { docsRetype, retyped, RetypeFinding } from "../src/commands/Docs/Retype.task.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 const tree = {
@@ -40,7 +40,10 @@ const runTwice = inTree(
     const repo = yield* Repo
     const once = yield* Layer.build(CorpusLive)
     const first = yield* Effect.provideContext(
-      Effect.map(docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }), render(retypeSentence)),
+      Effect.map(
+        docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }),
+        render(RetypeFinding.retypeSentence)
+      ),
       once
     )
     const files = yield* Effect.forEach(
@@ -60,7 +63,10 @@ const runTwice = inTree(
     )
     const again = yield* Layer.build(CorpusLive)
     const second = yield* Effect.provideContext(
-      Effect.map(docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }), render(retypeSentence)),
+      Effect.map(
+        docsRetype({ from: ["Tooling Guide", "Playbook"], to: "Guide" }),
+        render(RetypeFinding.retypeSentence)
+      ),
       again
     )
     return { first, files, second }
@@ -113,7 +119,7 @@ describe("docs retype", () => {
         const again = yield* Layer.build(CorpusLive)
         const result = yield* docsRetype({ from: ["Guide"], to: "Guide" }).pipe(
           Effect.provideContext(again),
-          Effect.map(render(retypeSentence))
+          Effect.map(render(RetypeFinding.retypeSentence))
         )
         expect(printed(result)).toEqual([
           "out: docs retype  no document needs retyping from Guide to Guide; nothing changed"

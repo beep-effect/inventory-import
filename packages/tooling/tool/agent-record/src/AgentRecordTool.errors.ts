@@ -69,6 +69,8 @@ export class LedgerUnreadable extends S.TaggedError<LedgerUnreadable, { readonly
   override get [CliError.userMessage](): string {
     return this.message
   }
+
+  static readonly is = S.is(LedgerUnreadable)
 }
 
 /** `LedgerUnreadable` on the wire. */

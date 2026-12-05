@@ -10,7 +10,7 @@ import {
   depsLockfile,
   fileTargets,
   lockfileScratch,
-  lockfileSentence
+  LockfileFinding
 } from "../src/commands/Deps/DepsLockfile.task.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
@@ -32,7 +32,7 @@ const run = (addDependency: boolean) =>
       const frozen = yield* repo.run("bun", ["install", "--lockfile-only", "--frozen-lockfile", "--offline"], {
         cwd: repo.root
       })
-      const report = yield* Effect.map(depsLockfile(), render(lockfileSentence))
+      const report = yield* Effect.map(depsLockfile(), render(LockfileFinding.lockfileSentence))
       const after = yield* repo.text(repo.join(repo.root, "bun.lock"))
       const scratchLeft = yield* repo.exists(repo.join(repo.root, lockfileScratch))
       return { report, frozen: frozen.code, untouched: before === after, scratchLeft }

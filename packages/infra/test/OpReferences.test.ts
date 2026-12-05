@@ -21,7 +21,6 @@ import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -135,7 +134,7 @@ describe("the references a stack asks 1Password for", () => {
   })
 
   it.each(["op://vault/item/field", '"op://A Vault/An Item/ field "'])("writes %s back as it was read", (text) => {
-    assertSuccess(Result.flatMap(S.decodeResult(ReferenceValue)(text), S.encodeResult(ReferenceValue)), text)
+    assertSuccess(Result.flatMap(ReferenceValue.decodeResult(text), ReferenceValue.encodeResult), text)
   })
 
   it("a stage is asked only for what its plan reads: a test stage for nothing, production for its key and sign-up list, a preview for its gate", () => {

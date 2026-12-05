@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 /** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */
@@ -31,7 +33,11 @@ export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
   S.brand("RowId"),
   $I.annotate("RowId", {
     description: "One item of a file: its row's number, and its part when the row holds several"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
 /** The decoded value of `RowId`. */
 export type RowId = typeof RowId.Type

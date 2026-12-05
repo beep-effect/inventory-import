@@ -24,7 +24,6 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -1153,7 +1152,7 @@ describe("a model call refused for want of a member", () => {
         t.answer(memberOf("mem_dana", "org_northline"))
         yield* settle
         const failed = yield* failureOf(t.registry, press)
-        expect([S.is(NotSentElsewhere)(failed), MutableRef.get(sent)]).toEqual([true, 1])
+        expect([NotSentElsewhere.is(failed), MutableRef.get(sent)]).toEqual([true, 1])
       })
     )
   )
@@ -1218,7 +1217,7 @@ describe("the kit's atoms on a real model in process", () => {
           const now = registry.get(take)
           return AsyncResult.isFailure(now) ? O.some(now.cause) : O.none()
         })
-        expect([S.is(BelowZero)(refused), Cause.hasDies(cause), commitsOn(control, CounterIds.overdrawn)]).toEqual([
+        expect([BelowZero.is(refused), Cause.hasDies(cause), commitsOn(control, CounterIds.overdrawn)]).toEqual([
           true,
           false,
           []
@@ -1241,7 +1240,7 @@ describe("the kit's atoms on a real model in process", () => {
         t.answer(memberOf("mem_dana", "org_prairie"))
         yield* settle
         const refused = yield* failureOf(t.registry, take)
-        expect([S.is(NotSignedIn)(refused), commitsOn(control, CounterIds.nobody)]).toEqual([true, []])
+        expect([NotSignedIn.is(refused), commitsOn(control, CounterIds.nobody)]).toEqual([true, []])
       })
     )
   )

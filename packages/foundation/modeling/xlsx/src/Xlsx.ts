@@ -23,6 +23,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { MAX_COLUMN, MAX_ROW } from "./XlsxAddress.schema.ts"
 import { XlsxBlank, XlsxCell, XlsxText, XlsxValue, recordHeading } from "./XlsxCell.schema.ts"
 import type { XlsxContainer, XlsxFatal, XlsxWarning } from "./XlsxDiagnostic.schema.ts"
@@ -44,7 +46,7 @@ import { bodiesOf, sniffContainer, stop } from "./internal/container.ts"
 import { $I } from "./internal/identity.ts"
 import { eventsOf } from "./internal/ooxml.ts"
 import type { ReadRow } from "./internal/sheet.ts"
-import { SheetReader, emptyLayout, toRow } from "./internal/sheet.ts"
+import { SheetLayout, SheetReader, toRow } from "./internal/sheet.ts"
 import type { Opened, SheetEntry } from "./internal/workbookPart.ts"
 import { open } from "./internal/workbookPart.ts"
 import { archiveOf, partsOf } from "./internal/writer.ts"
@@ -106,14 +108,12 @@ interface Stopped {
 /** A stop before any sheet was read: nothing was read past. */
 const alone = (fatal: XlsxFatal): Stopped => ({ fatal, warnings: [] })
 
-const isReadOptions = S.is(S.toType(XlsxReadOptions))
-
 /**
  * The read options, held to the bounds `XlsxReadOptions` sets before any cap is taken from them: options built
  * without the schema (from JavaScript, or a cast) are refused with `InvalidOptions`, never read past their bounds.
  */
 const checkedOptions = (options: AnyReadOptions): Effect.Effect<ReadOptions, XlsxFatal> =>
-  isReadOptions(options) ? Effect.succeed(options) : Effect.fail(stop(InvalidOptions.make({})))
+  XlsxReadOptions.Decoded.is(options) ? Effect.succeed(options) : Effect.fail(stop(InvalidOptions.make({})))
 
 interface SheetRead {
   readonly reader: SheetReader
@@ -184,8 +184,8 @@ const chosen: {
     All: () => opened.sheets,
     First: () => A.take(opened.sheets, 1),
     Named: (choice) => {
-      const names = MutableHashSet.fromIterable(A.map(choice.names, (name) => S.decodeOption(XlsxSheetNameKey)(name)))
-      return A.filter(opened.sheets, (sheet) => MutableHashSet.has(names, S.decodeOption(XlsxSheetNameKey)(sheet.name)))
+      const names = MutableHashSet.fromIterable(A.map(choice.names, (name) => XlsxSheetNameKey.decodeOption(name)))
+      return A.filter(opened.sheets, (sheet) => MutableHashSet.has(names, XlsxSheetNameKey.decodeOption(sheet.name)))
     }
   })
 )
@@ -205,9 +205,8 @@ const infoOf: {
  * A read put together as plain data, checked once with every check of `XlsxRead`, its rows' and its cells'. The
  * reader built each part within its bounds, so a refusal is the reader's own fault: a defect, as a checked `make`'s was.
  */
-const decodeRead = S.decodeUnknownEffect(S.toType(XlsxRead))
 const readOf = (plain: unknown): Effect.Effect<XlsxRead> =>
-  decodeRead(plain).pipe(Effect.catchTag("SchemaError", Effect.die))
+  XlsxRead.Decoded.decodeUnknownEffect(plain).pipe(Effect.catchTag("SchemaError", Effect.die))
 
 const readWorkbook: {
   (options: AnyReadOptions): (bytes: Uint8Array) => Effect.Effect<XlsxRead, Stopped>
@@ -257,8 +256,6 @@ const issue: {
     new SchemaIssue.InvalidValue({ message: error.message }, actual)
 )
 
-const isWorkbook = S.is(S.toType(XlsxWorkbook))
-
 /** The runtime could not deflate: what `stringify` says, with the way to write the file anyway. */
 class NoDeflate extends S.TaggedError<NoDeflate, { readonly brand: unique symbol }>($I.id("NoDeflate"))(
   "NoDeflate",
@@ -302,7 +299,7 @@ const write: {
     Effect.suspend(() => {
       // What is written is held to the workbook's own schema first (two sheets of one name, a cell past its
       // bounds), then to the number format ids there are, so neither reaches a constructor that throws.
-      if (!isWorkbook({ dateSystem: workbook.dateSystem, sheets: workbook.sheets, dropped: [] })) {
+      if (!XlsxWorkbook.Decoded.is({ dateSystem: workbook.dateSystem, sheets: workbook.sheets, dropped: [] })) {
         return Effect.fail(XlsxStringifyError.make({ reason: "the workbook is not one XlsxWorkbook allows" }))
       }
       if (!XlsxWorkbook.formatsFit(workbook)) {
@@ -354,8 +351,6 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
     }
   })
 
-const isText = S.is(S.toType(XlsxText))
-
 /**
  * Records as one sheet: the headings of the first record in the first row, a date under Excel's short date. What the
  * sheet could not hold, or a read of it could not give back, is refused in words: an empty heading (the read refuses
@@ -386,7 +381,7 @@ const fromRecords: {
   }
   for (const [column, heading] of headings.entries()) {
     if (Str.isEmpty(heading)) return Result.fail(`the heading in column ${column + 1} is empty, which a read refuses`)
-    if (!isText({ kind: "Text", text: heading })) {
+    if (!XlsxText.Decoded.is({ kind: "Text", text: heading })) {
       return Result.fail(`the heading in column ${column + 1} is not text a cell can hold`)
     }
   }
@@ -501,7 +496,7 @@ export const outline: {
         const layout = O.flatMap(MutableHashMap.get(reads, entry.path), (found) => found.layout.current)
         const { rows, rowsWithValues, cellsWithValues, lastRow, merges, hiddenColumns } = O.getOrElse(
           layout,
-          () => emptyLayout
+          () => SheetLayout.empty
         )
         return XlsxSheetOutline.make({
           count: XlsxSheetCount.make({
@@ -662,8 +657,11 @@ export const fromBytes = (options: CodecOptions): S.Codec<XlsxWorkbook, Uint8Arr
  *
  * @category models
  */
-export const XlsxFromBytes: S.Codec<XlsxWorkbook, Uint8Array> = fromBytes(XlsxCodecOptions.default).pipe(
-  $I.annotate("XlsxFromBytes", { description: "A workbook encoded as XLSX bytes with the default workbook options." })
+export const XlsxFromBytes = fromBytes(XlsxCodecOptions.default).pipe(
+  $I.annotate("XlsxFromBytes", { description: "A workbook encoded as XLSX bytes with the default workbook options." }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type XlsxFromBytes = typeof XlsxFromBytes.Type

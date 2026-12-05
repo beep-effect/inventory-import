@@ -24,8 +24,7 @@ import { readerVendorsForm } from "./CellForms.atoms.ts"
 import { firstSentence } from "./CellForms.rules.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { maxVendors } from "./Vendors.form.ts"
-import type { VendorDraft } from "./values/VendorDraft.value.ts"
-import { emptyVendor } from "./values/VendorDraft.value.ts"
+import { VendorDraft } from "./values/VendorDraft.value.ts"
 
 export type VendorsFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
@@ -119,7 +118,7 @@ export function VendorsForm(props: VendorsFormProps) {
                 variant="outline"
                 size="sm"
                 className="max-md:h-11"
-                onClick={() => lines.handleChange(A.append(form.state.values.vendors, emptyVendor))}
+                onClick={() => lines.handleChange(A.append(form.state.values.vendors, VendorDraft.empty))}
               >
                 <PlusIcon aria-hidden />
                 {say(c.AddVendor.make({}))}

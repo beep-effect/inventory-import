@@ -11,6 +11,9 @@ import * as FileSystem from "effect/FileSystem"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -22,7 +25,13 @@ class FindingReplacement extends S.Opaque<FindingReplacement, { readonly brand: 
   }).pipe($I.annotate("FindingReplacement", { description: "Replacement text for one confirmed finding" }))
 ) {}
 
-const replacementsFromJson = FindingReplacement.pipe(S.Array, S.fromJsonString)
+const replacementsFromJson = FindingReplacement.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 
 /**
  * One confirmed finding with enough source and documentation to compose a replacement.
@@ -69,7 +78,7 @@ export const proposeDocFixes = Effect.fn("Docs.proposeDocFixes")(function* (
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const refuse = (message: string) => RepoError.make({ path: "docs loop fixer", message })
-  const body = yield* S.encodeUnknownEffect(S.fromJsonString(S.Unknown))(findings).pipe(
+  const body = yield* UnknownValue.FromJson.encodeUnknownEffect(findings).pipe(
     Effect.mapError(() => refuse("Could not encode the confirmed findings"))
   )
   return yield* Effect.scoped(
@@ -115,9 +124,9 @@ export const proposeDocFixes = Effect.fn("Docs.proposeDocFixes")(function* (
         )
       if (answer.code !== 0) return yield* refuse(`Codex exited ${answer.code} while preparing replacements`)
       const raw = yield* repo.text(output)
-      const replacements = yield* S.decodeEffect(replacementsFromJson)(Str.trim(raw)).pipe(
-        Effect.mapError(() => refuse("Codex did not return the expected JSON replacements"))
-      )
+      const replacements = yield* replacementsFromJson
+        .decodeEffect(Str.trim(raw))
+        .pipe(Effect.mapError(() => refuse("Codex did not return the expected JSON replacements")))
       const ids = A.map(findings, (finding) => finding.id)
       if (
         replacements.length !== ids.length ||
@@ -126,5 +135,5 @@ export const proposeDocFixes = Effect.fn("Docs.proposeDocFixes")(function* (
         return yield* refuse("Codex did not give exactly one replacement for each confirmed finding")
       return replacements
     })
-  ).pipe(Effect.mapError((error) => (S.is(RepoError)(error) ? error : refuse(error.message))))
+  ).pipe(Effect.mapError((error) => (RepoError.is(error) ? error : refuse(error.message))))
 })

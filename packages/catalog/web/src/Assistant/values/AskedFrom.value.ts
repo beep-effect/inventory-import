@@ -19,7 +19,9 @@ export class AskedFrom extends S.Opaque<AskedFrom, { readonly brand: unique symb
       description: "The member and drawing in effect when the assistant was asked"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace AskedFrom {
   export interface Encoded {
     readonly member: string

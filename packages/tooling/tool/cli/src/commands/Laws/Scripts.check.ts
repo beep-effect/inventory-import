@@ -38,6 +38,8 @@ import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -90,16 +92,24 @@ const isExcepted =
 /** A workflow, by its path from the root. */
 const WorkflowFile = S.String.check(
   S.isPattern(/^\.github\/workflows\/[^/]+\.ya?ml$/, { expected: "a workflow of .github/workflows" })
-).pipe($I.annotate("WorkflowFile", { description: "A workflow, by its path from the root" }))
+).pipe(
+  $I.annotate("WorkflowFile", { description: "A workflow, by its path from the root" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
-const isWorkflow = (file: string): boolean => S.is(WorkflowFile)(file)
+const isWorkflow = (file: string): boolean => WorkflowFile.is(file)
 
 /** A `package.json`, wherever it is. */
 const ManifestFile = S.String.check(S.isPattern(/(?:^|\/)package\.json$/, { expected: "a package.json" })).pipe(
-  $I.annotate("ManifestFile", { description: "A package.json, wherever it is" })
+  $I.annotate("ManifestFile", { description: "A package.json, wherever it is" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
-const isManifest = (file: string): boolean => S.is(ManifestFile)(file)
+const isManifest = (file: string): boolean => ManifestFile.is(file)
 
 /**
  * What `laws scripts` and its hook find: nothing; a refusal and each place, with its kind and what it runs; that git
@@ -311,7 +321,13 @@ export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly bran
       file_path: S.String.pipe(S.annotateKey({ description: "The file it is about to write, absolute" }))
     }).pipe(S.annotateKey({ description: "The arguments of the Write call" }))
   }).pipe($I.annotate("ScriptsHookInput", { description: "A PreToolUse payload for a Write call: its file" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ScriptsHookInput).pipe(
+    withStatics((codec) => ({
+      decodeUnknownOption: S.decodeUnknownOption(codec)
+    }))
+  )
+}
 
 /**
  * `ScriptsHookInput` as it is written.
@@ -324,8 +340,6 @@ export declare namespace ScriptsHookInput {
     readonly tool_input: { readonly file_path: string }
   }
 }
-
-const decodeHookInput = S.decodeUnknownOption(S.fromJsonString(ScriptsHookInput))
 
 /** The nearest folder at or above `dir` that is there: a file about to be written may be in a folder not made yet. */
 const nearestFolder: (dir: string) => Effect.Effect<string, RepoError, Repo> = Effect.fn("Scripts.nearestFolder")(
@@ -360,7 +374,7 @@ export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
     readonly exceptions: ReadonlyArray<ScriptsException>
   }): Effect.fn.Return<ReadonlyArray<ScriptsFinding>, RepoError, Repo> {
     const none = A.empty<ScriptsFinding>()
-    const payload = decodeHookInput(input.stdin)
+    const payload = ScriptsHookInput.FromJson.decodeUnknownOption(input.stdin)
     if (O.isNone(payload)) return none
     const repo = yield* Repo
     const file = repo.resolve(payload.value.tool_input.file_path)
@@ -368,7 +382,7 @@ export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
     const root = yield* checkoutOf(folder)
     if (O.isNone(root)) return none
     const path = repo.relative(root.value)(file)
-    if (!S.is(InsideCheckout)(path)) return none
+    if (!InsideCheckout.is(path)) return none
     const kind = scriptFileKind(path)
     if (O.isNone(kind) || isExcepted(input.exceptions)(path)) return none
     const ignored = yield* repo.run("git", ["-C", root.value, "check-ignore", "-q", "--", path])

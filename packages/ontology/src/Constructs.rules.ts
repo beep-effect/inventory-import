@@ -58,7 +58,9 @@ export class Difference extends S.Opaque<Difference, { readonly brand: unique sy
     ),
     committed: S.String.pipe(S.annotateKey({ description: "The line as committed; empty past its end" }))
   }).pipe($I.annotate("Difference", { description: "The first line at which two texts differ" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 /** `Difference` on the wire. */
 export declare namespace Difference {
   export interface Encoded {

@@ -37,6 +37,8 @@ export class CommandFailed extends S.TaggedError<CommandFailed, { readonly brand
   ): CommandFailed {
     return super.make({ message: diagnosticPath({ text: fields.message, file: fields.file }) }, options)
   }
+
+  static readonly is = S.is(CommandFailed)
 }
 
 /**

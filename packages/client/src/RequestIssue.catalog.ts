@@ -20,16 +20,28 @@ import { modelEntry } from "@beep/locale/Entry"
 import type { LocatedIssue } from "@beep/locale/Issue"
 import { Issue } from "@beep/locale/Issue"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
 const Label = S.String.annotateKey({ description: "The field and its location in the request" })
 const Bound = S.Finite.annotateKey({ description: "A numeric limit specified by the schema" })
-const Row = S.String.check(S.isPattern(/^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/))
-const Field = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,47}$/))
+const Row = S.String.check(S.isPattern(/^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
+const Field = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,47}$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 const ReadableField = Field.pipe(
   S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
-  S.decode(SchemaTransformation.toLowerCase())
+  S.decode(SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 const RequestIssueText = S.TaggedUnion({
@@ -284,9 +296,9 @@ const labelOf = ({
   readonly fields: Readonly<Record<string, string>>
 }): string => {
   const within = A.drop(path, 1)
-  const row = A.findFirst(within, S.is(Row))
-  const key = A.findLast(within, S.is(Field))
-  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => S.decodeOption(ReadableField)(key)))
+  const row = A.findFirst(within, Row.is)
+  const key = A.findLast(within, Field.is)
+  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => ReadableField.decodeOption(key)))
   const label = O.match(named, {
     onNone: () => say(text.Value.make({})),
     onSome: Str.capitalize
@@ -324,7 +336,7 @@ const sayCheck = ({
       : say(text.InvalidValue.make({ label }))
   return Match.value(id).pipe(
     Match.when("inventory/import/setAndClear", () =>
-      P.hasProperty(payload, "row") && S.is(Row)(payload.row)
+      P.hasProperty(payload, "row") && Row.is(payload.row)
         ? say(text.SetAndClear.make({ row: Str.slice(payload.row, 4) }))
         : say(text.InvalidValue.make({ label }))
     ),

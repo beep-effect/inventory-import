@@ -54,6 +54,8 @@ export class AgentRun extends S.Opaque<AgentRun, { readonly brand: unique symbol
     "agent.name": run.agent,
     "agent.max_role": run.maxRole
   })
+
+  static readonly decodeEffect = S.decodeEffect(this)
 }
 
 /**

@@ -18,7 +18,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import type { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { placesOf, silenced, silencedLeftOut, silencedSentence } from "../src/commands/Laws/Silenced.check.ts"
+import { placesOf, silenced, silencedLeftOut, SilencedFinding } from "../src/commands/Laws/Silenced.check.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 /** A line comment: built, so the law does not read this file's own text as one. */
@@ -50,7 +50,7 @@ const silencedSource = A.join(
 const inRepository = Effect.fnUntraced(function* (): Effect.fn.Return<Report, RepoError, Repo> {
   yield* onMain()
   const found = yield* silenced()
-  return render(silencedSentence)(found)
+  return render(SilencedFinding.silencedSentence)(found)
 })
 
 const notRead = `apps/ and packages/ are read, tests included, but ${silencedLeftOut}`

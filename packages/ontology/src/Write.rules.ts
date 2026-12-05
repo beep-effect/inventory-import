@@ -26,6 +26,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { Iri } from "./Graph.schema.ts"
 import { ObjectNode, byCodePoint, quoted } from "./Graph.schema.ts"
@@ -53,12 +54,18 @@ export declare namespace WriteRefused {
 
 /** A local name written after a prefix without escaping: a letter or `_`, then letters, digits, `_` and `-`. */
 const LocalName = S.String.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_-]*$/)).pipe(
-  $I.annotate("LocalName", { description: "A local name that can be written without escaping" })
+  $I.annotate("LocalName", { description: "A local name that can be written without escaping" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** A prefix Turtle reads before the colon. `_` is not one: `_:x` is a blank node. */
 const PrefixName = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9]*$/)).pipe(
-  $I.annotate("PrefixName", { description: "A letter followed by letters and digits" })
+  $I.annotate("PrefixName", { description: "A letter followed by letters and digits" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 const HeaderLine = S.String.check(
@@ -66,7 +73,12 @@ const HeaderLine = S.String.check(
     title: "Single comment line",
     description: "The comment must hold neither a line feed nor a carriage return."
   })
-).pipe($I.annotate("HeaderLine", { description: "One line of a Turtle file header" }))
+).pipe(
+  $I.annotate("HeaderLine", { description: "One line of a Turtle file header" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 type Rendering = { readonly text: string; readonly prefix: O.Option<string> }
 
@@ -78,7 +90,7 @@ const renderIri: {
   O.match(
     A.findFirst(
       prefixes,
-      ([, namespace]) => Str.startsWith(namespace)(iri) && S.is(LocalName)(Str.slice(namespace.length)(iri))
+      ([, namespace]) => Str.startsWith(namespace)(iri) && LocalName.is(Str.slice(namespace.length)(iri))
     ),
     {
       onNone: () => ({ text: `<${iri}>`, prefix: O.none() }),
@@ -97,14 +109,18 @@ export const NfcText = S.String.check(
     title: "Composed words",
     description: "The words must be in Unicode's composed form, NFC."
   })
-).pipe($I.annotate("NfcText", { description: "Words in Unicode normalization form C" }))
+).pipe(
+  $I.annotate("NfcText", { description: "Words in Unicode normalization form C" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 /** Runtime type of {@link NfcText}. */
 export type NfcText = typeof NfcText.Type
 /** `NfcText` on the wire. */
 export declare namespace NfcText {
   export type Encoded = string
 }
-const isNfc = S.is(NfcText)
 
 /** The one spelling of each boolean the files write; XSD's `1` and `0` are refused, so a value has one text. */
 // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
@@ -122,7 +138,12 @@ export declare namespace BooleanLexical {
 /** A boolean value as the word the files write for it: `true` is `true`, `false` is `false`. */
 export const BooleanText = S.Literals([true, false])
   .transform(["true", "false"])
-  .pipe($I.annotate("BooleanText", { description: "A boolean read as its Turtle keyword" }))
+  .pipe(
+    $I.annotate("BooleanText", { description: "A boolean read as its Turtle keyword" }),
+    withStatics((schema) => ({
+      decodeUnknownOption: S.decodeUnknownOption(schema)
+    }))
+  )
 /** Runtime type of {@link BooleanText}. */
 export type BooleanText = typeof BooleanText.Type
 /** `BooleanText` on the wire. */
@@ -173,7 +194,12 @@ export const DateTimeLexical = S.String.check(
     title: "Calendar day",
     description: "The day must fit the month, including February 29 in leap years."
   })
-).pipe($I.annotate("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }))
+).pipe(
+  $I.annotate("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 /** Runtime type of {@link DateTimeLexical}. */
 export type DateTimeLexical = typeof DateTimeLexical.Type
 /** `DateTimeLexical` on the wire. */
@@ -192,10 +218,10 @@ export const misread: {
   (datatype: Iri): (value: string) => O.Option<string>
   (value: string, datatype: Iri): O.Option<string>
 } = dual(2, (value: string, datatype: Iri): O.Option<string> => {
-  if (datatype === term("xsd", "boolean") && !S.is(BooleanLexical)(value)) {
+  if (datatype === term("xsd", "boolean") && !BooleanLexical.is(value)) {
     return O.some(`is no boolean the files write: "${value}" is neither true nor false`)
   }
-  if (datatype === term("xsd", "dateTime") && !S.is(DateTimeLexical)(value)) {
+  if (datatype === term("xsd", "dateTime") && !DateTimeLexical.is(value)) {
     return O.some(`is no xsd:dateTime: "${value}"`)
   }
   return O.none()
@@ -239,10 +265,10 @@ export const writeTurtle = Effect.fnUntraced(function* (
       },
       Text: (words) => `"${quoted(words.value)}"@${words.language}`
     })
-  if (O.isSome(A.findFirst(projection.header, (line) => !S.is(HeaderLine)(line)))) {
+  if (O.isSome(A.findFirst(projection.header, (line) => !HeaderLine.is(line)))) {
     return yield* WriteRefused.make({ reason: "a header line holds a line break" })
   }
-  const badPrefix = A.findFirst(prefixes, ([prefix]) => !S.is(PrefixName)(prefix))
+  const badPrefix = A.findFirst(prefixes, ([prefix]) => !PrefixName.is(prefix))
   if (O.isSome(badPrefix)) {
     const [prefix] = badPrefix.value
     return yield* WriteRefused.make({
@@ -256,7 +282,7 @@ export const writeTurtle = Effect.fnUntraced(function* (
         if (!A.contains(projection.predicates, triple.predicate)) {
           return O.some(`${triple.predicate} is not a predicate this file writes`)
         }
-        if (!ObjectNode.guards.Iri(triple.object) && !isNfc(triple.object.value)) {
+        if (!ObjectNode.guards.Iri(triple.object) && !NfcText.is(triple.object.value)) {
           return O.some(`a value of ${triple.subject} is not NFC`)
         }
         return ObjectNode.guards.Literal(triple.object)

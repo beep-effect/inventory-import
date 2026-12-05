@@ -7,6 +7,8 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { StoredDecision } from "./StoredDecision.value.ts"
 
@@ -38,7 +40,11 @@ export const OlderHold = S.Union([
   })
 ]).pipe(
   $I.annotate("OlderHold", { description: "Why one of the person's rows was held, as an older page kept it" }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 /** The decoded value of `OlderHold`. */
 export type OlderHold = typeof OlderHold.Type

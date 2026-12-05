@@ -10,7 +10,6 @@ import type * as Cause from "effect/Cause"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { toast } from "sonner"
 
@@ -46,7 +45,7 @@ export const toastError: {
     const said = sayError(error, { fields: {}, reader, refusal: options.refusal })
     // A chunk that did not load carries its Reload button, unless the screen gave a button of its own.
     const action = O.orElse(O.fromUndefinedOr(options.action), () =>
-      S.is(ChunkNotLoaded)(error)
+      ChunkNotLoaded.is(error)
         ? O.some({ ...reloadAction, label: reader.say(FailureText.cases.ReloadButton.make({}), failures) })
         : O.none()
     )

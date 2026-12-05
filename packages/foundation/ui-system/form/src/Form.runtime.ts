@@ -125,7 +125,9 @@ export class Unreadable extends S.TaggedError<Unreadable, { readonly brand: uniq
     )
   },
   { description: "A submission whose draft could not be read" }
-) {}
+) {
+  static readonly is = S.is(Unreadable)
+}
 
 /** `Unreadable` as it is encoded. */
 export declare namespace Unreadable {
@@ -283,7 +285,7 @@ const define =
         : O.match(Cause.findErrorOption(cause), {
             onNone: () => saidOfCause(cause),
             onSome: (error) =>
-              S.is(Unreadable)(error)
+              Unreadable.is(error)
                 ? error.problems
                 : O.match(
                     O.orElse(O.map(O.filter(words.issues(error), A.isReadonlyArrayNonEmpty), problemsOf), () =>

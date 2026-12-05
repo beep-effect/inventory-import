@@ -11,6 +11,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ModelCallPurpose } from "@inventory/usage-contract/Allowance/values/ModelCallPurpose.value"
 
@@ -61,7 +63,14 @@ export class Event extends Domain.Event(
     purpose: recordedPurpose.pipe(S.annotateKey({ description: "What the call was for" }))
   },
   $I.named("CallTaken", { description: "One model call was taken from an organization's allowance for the day" })
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
+}
 
 /**
  * What an allowance is after `CallTaken`: one more call on the day it holds, or the event's day with its first.

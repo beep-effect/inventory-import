@@ -10,7 +10,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { modeOf, syncSentence } from "../../Sync.schema.ts"
+import { modeOf, SyncFinding } from "../../Sync.schema.ts"
 import { versionSync } from "./VersionSync.task.ts"
 
 const write = Flag.Boolean("write").pipe(
@@ -24,7 +24,7 @@ const dryRun = Flag.Boolean("dry-run").pipe(
 
 /** `version-sync [--write | --dry-run]`: names every place that differs from its source, or rewrites it. */
 export const versionSyncCommand = Command.make("version-sync", { write, dryRun }, (flags) =>
-  Effect.flatMap(versionSync(modeOf(flags)), emit(syncSentence))
+  Effect.flatMap(versionSync(modeOf(flags)), emit(SyncFinding.syncSentence))
 ).pipe(
   Command.withShortDescription(
     "Every version and date written in more than one place equals its one source: bun, Node, Effect, the tools, Alchemy, the compatibility date"

@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -90,7 +91,13 @@ export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique
     versions: S.Record(S.String, NpmVersion).pipe(S.annotateKey({ description: "Every version published" }))
   },
   { description: "A package as npm's registry lists it" }
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(NpmPackument).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /** `NpmPackument` as it is written. */
 export declare namespace NpmPackument {

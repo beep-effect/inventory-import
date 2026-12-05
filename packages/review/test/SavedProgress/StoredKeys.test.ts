@@ -541,7 +541,7 @@ describe("the row height kept in this browser", () => {
       const words = new TestSchema.Asserts(Density)
       yield* words.decoding().succeedEffect("Compact")
       yield* words.decoding().succeedEffect("Comfortable")
-      const refused = yield* Effect.flip(S.decodeUnknownEffect(Density)("tall"))
+      const refused = yield* Effect.flip(Density.decodeUnknownEffect("tall"))
       expect(S.isSchemaError(refused)).toBe(true)
     })
   )

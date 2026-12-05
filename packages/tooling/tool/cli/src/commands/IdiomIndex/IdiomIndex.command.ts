@@ -16,7 +16,7 @@ import * as Flag from "effect/cli/Flag"
 import { CheckFailed } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { IdiomIndexDrift, IdiomIndexFile } from "./IdiomIndex.schema.ts"
-import { idiomIndexDriftWords } from "./IdiomIndex.schema.ts"
+import { IdiomIndexDriftChange } from "./IdiomIndex.schema.ts"
 
 /**
  * What one generated idiom index gives the shared `index` handler. The text fields only fill the handler's fixed
@@ -113,7 +113,7 @@ const indexModeOf = (flags: { readonly write: boolean; readonly check: boolean }
  */
 export const idiomIndexHandler = <E, R>(options: IdiomIndexCommandOptions<E, R>) => {
   const driftLine = (drift: IdiomIndexDrift): string =>
-    `${idiomIndexDriftWords(drift.change)}: ${options.directory}/${drift.file}`
+    `${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}: ${options.directory}/${drift.file}`
   const summaryLines = (files: ReadonlyArray<IdiomIndexFile>): ReadonlyArray<string> =>
     A.map(
       A.filter(files, (file) => file.file !== "README.md"),

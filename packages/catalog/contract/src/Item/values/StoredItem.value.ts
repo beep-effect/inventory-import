@@ -40,6 +40,8 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     // Checked again: a stored item's fields are `ItemFields`' own, so nothing the item held is refused here.
     return ItemFields.make(fields)
   }
+
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 /** `StoredItem` on the wire. */
 export declare namespace StoredItem {

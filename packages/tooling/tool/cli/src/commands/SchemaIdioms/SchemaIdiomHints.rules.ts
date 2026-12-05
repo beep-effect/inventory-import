@@ -144,7 +144,7 @@ type BindingNode = BindingPattern | BindingRestElement | ParamPattern
  * @returns `true` when hints may be computed for the file.
  * @category predicates
  */
-export const isSchemaIdiomHintPath = (file: string): boolean => S.is(HintablePath)(file)
+export const isSchemaIdiomHintPath = (file: string): boolean => HintablePath.is(file)
 
 const unwrap = (expression: Expression): Expression =>
   Match.type<Expression>().pipe(

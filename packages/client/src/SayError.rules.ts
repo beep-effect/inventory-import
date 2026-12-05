@@ -29,6 +29,7 @@ import * as Socket from "effect/socket/Socket"
 import * as English from "@beep/locale/English"
 import { RequestRejected } from "@beep/locale/RequestValidation"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { AccessReason, Forbidden, NotSignedIn, NotSignedInCause, accessReasons } from "@inventory/kernel/AccessError"
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
@@ -141,7 +142,9 @@ class Unexpected extends S.Opaque<Unexpected, { readonly brand: unique symbol }>
       description: "The whole cause the defect came in"
     })
   }).pipe($I.annotate("Unexpected", { description: "A defect met in the browser, with the cause it came in." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 class FileNotKept extends S.Opaque<FileNotKept, { readonly brand: unique symbol }>()(
   S.TaggedStruct("FileNotKept", {}).pipe(
     $I.annotate("FileNotKept", { description: "The browser could not keep or read the chosen file." })
@@ -162,34 +165,60 @@ const KnownFailure = S.Union([
   ConsistencyTimeout,
   ChunkNotLoaded,
   FileMoved
-]).pipe(S.annotate({ description: "A failure said first, by its tag." }), S.toTaggedUnion("_tag"))
+]).pipe(
+  S.annotate({ description: "A failure said first, by its tag." }),
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The page's own failures said last, each by its tag: a defect met in the browser, and the reader's failures. */
 const PageFailure = S.Union([Unexpected, FileProblem, ReadFailed, FileNotKept]).pipe(
   S.annotate({ description: "A failure of the page's own, said by its tag." }),
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
-const NonblankReason = S.String.check(S.isPattern(/\S/)).annotate({
-  description: "A failure's sentence for the person, preserving its original whitespace when nonblank."
-})
+const NonblankReason = S.String.check(S.isPattern(/\S/))
+  .annotate({
+    description: "A failure's sentence for the person, preserving its original whitespace when nonblank."
+  })
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
 // Read by `hasProperty`, not a struct: an array or a function can carry a reason too, and a struct refuses both.
 const reasonOf =
   (reader: WordsShape) =>
   (error: unknown): O.Option<string> =>
-    P.hasProperty(error, "detail") && S.is(AccessReason)(error.detail)
+    P.hasProperty(error, "detail") && AccessReason.is(error.detail)
       ? O.some(reader.say(error.detail, accessReasons))
       : P.hasProperty(error, "reason")
-        ? S.is(FailureText.cases.MissingImport)(error.reason)
+        ? FailureText.guards.MissingImport(error.reason)
           ? O.some(reader.say(error.reason, failures))
-          : O.liftPredicate(error.reason, S.is(NonblankReason))
+          : O.liftPredicate(error.reason, NonblankReason.is)
         : O.none()
 
 const ReadableFieldKey = S.String.pipe(
   S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
   S.decode(SchemaTransformation.toLowerCase())
-).annotate({ description: "A request field key in readable words." })
-const ProblemLabel = S.String.pipe(S.decode(SchemaTransformation.capitalize()))
+)
+  .annotate({ description: "A request field key in readable words." })
+  .pipe(
+    withStatics((schema) => ({
+      decodeOption: S.decodeOption(schema)
+    }))
+  )
+const ProblemLabel = S.String.pipe(
+  S.decode(SchemaTransformation.capitalize()),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * The sentence of one problem of a refused request, by the path the server gave it: `fields` names the screen's
@@ -205,10 +234,10 @@ export const sayRequestIssue: {
   const key = A.findLast(path, P.isString)
   const label = O.orElse(
     O.match(key, { onNone: () => R.get(options.fields, ""), onSome: (key) => R.get(options.fields, key) }),
-    () => O.flatMap(key, S.decodeOption(ReadableFieldKey))
+    () => O.flatMap(key, ReadableFieldKey.decodeOption)
   )
   const sayFailure = renderForReader((reader) => reader.say(failures))(options)
-  return O.match(O.flatMap(label, S.decodeOption(ProblemLabel)), {
+  return O.match(O.flatMap(label, ProblemLabel.decodeOption), {
     onNone: () => sayFailure(FailureText.cases.ValueRefused.make({})),
     onSome: (label) => sayFailure(FailureText.cases.FieldRefused.make({ label }))
   })
@@ -221,7 +250,9 @@ class RequestIssues extends S.Opaque<RequestIssues, { readonly brand: unique sym
       description: "The issues a refused request's problem document lists."
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 /** One issue of a refused request, by the path to the value refused. */
 class IssuePath extends S.Opaque<IssuePath, { readonly brand: unique symbol }>()(
   S.Struct({ path: S.Array(S.Union([S.String, S.Int])) }).pipe(
@@ -229,14 +260,16 @@ class IssuePath extends S.Opaque<IssuePath, { readonly brand: unique symbol }>()
       description: "The path to the value one issue of a refused request names."
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 // Effect's legacy problem can carry entries without a path. Only its located issues are shown.
 const legacyRequestPaths = (error: unknown): ReadonlyArray<ReadonlyArray<string | number>> =>
-  A.flatMap(A.fromOption(S.decodeUnknownOption(RequestIssues)(error)), (problem) =>
+  A.flatMap(A.fromOption(RequestIssues.decodeUnknownOption(error)), (problem) =>
     A.filterMap(
       problem.errors,
-      Filter.fromPredicateOption((issue) => O.map(S.decodeUnknownOption(IssuePath)(issue), (one) => one.path))
+      Filter.fromPredicateOption((issue) => O.map(IssuePath.decodeUnknownOption(issue), (one) => one.path))
     )
   )
 
@@ -258,7 +291,7 @@ export const formIssuesOfRequest = (
       onNone: A.empty,
       onSome: (slot) => (slot === "payload" ? A.drop(path, 1) : A.empty())
     })
-  const typed = S.is(RequestRejected)(error)
+  const typed = RequestRejected.is(error)
   const issues = typed
     ? A.map(error.errors, (issue) => ({ path: pathOf(issue.path), message: sayLocatedIssue(issue, {}) }))
     : S.is(HttpApiError.BadRequestProblem)(error)
@@ -303,12 +336,14 @@ class ReasonWithHeaders extends S.Opaque<ReasonWithHeaders, { readonly brand: un
       description: "The reason of an HTTP client's error, holding the answer's headers."
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 /** The reference a 5xx answer carries in `referenceHeader`, read from the reason of an HTTP client's error. */
 const referenceOfReason = (reason: unknown): O.Option<TraceId> =>
-  O.flatMap(S.decodeUnknownOption(ReasonWithHeaders)(reason), (answered) =>
-    O.flatMap(Headers.get(answered.response.headers, referenceHeader), S.decodeOption(TraceId))
+  O.flatMap(ReasonWithHeaders.decodeUnknownOption(reason), (answered) =>
+    O.flatMap(Headers.get(answered.response.headers, referenceHeader), TraceId.decodeOption)
   )
 
 /** The original reason of an HTTP error, including a missing cause on an RPC wrapper. */
@@ -330,7 +365,7 @@ const answeredReference = (error: unknown): O.Option<TraceId> => O.flatMap(httpR
  */
 const report = (error: unknown): O.Option<TraceId> => {
   const reporting = installedReporting()
-  if (S.is(Unexpected)(error)) return reporting.defect(error.cause)
+  if (Unexpected.is(error)) return reporting.defect(error.cause)
   if (isUndeclared(error)) return reporting.defect(Cause.die(error))
   reporting.failure(error)
   return answeredReference(error)
@@ -409,7 +444,7 @@ const problemSaid =
     const sayFailure = reader.say(failures)
     return S.is(HttpApiError.InternalServerErrorProblem)(error)
       ? O.some({ ...serverFailure(reader), reference: options.reference })
-      : S.is(RequestRejected)(error)
+      : RequestRejected.is(error)
         ? O.some(rejectedRequest({ rejected: error, reader, fields }))
         : O.map(O.liftPredicate(error, S.is(HttpApiError.BadRequestProblem)), (refused) =>
             A.match(requestProblems(options)(refused), {
@@ -442,7 +477,7 @@ const worded =
         Filter.fromPredicateOption((error) => O.flatMap(O.fromUndefinedOr(options.refusal), (render) => render(error))),
         ({ title, sentence }) => O.some(said(title, sentence))
       ),
-      Match.when(S.is(KnownFailure), (known) =>
+      Match.when(KnownFailure.is, (known) =>
         O.some(
           KnownFailure.match(known, {
             // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
@@ -506,7 +541,7 @@ const worded =
       Match.whenFilter(Filter.fromPredicateOption(metOf), (met) => O.some(metDecision(met).words(options))),
       // The model's server failed with an error its Api does not declare: the library sends one defect in its place.
       Match.when(isUndeclared, () => O.some({ ...serverFailure(reader), reference: options.reference })),
-      Match.when(S.is(PageFailure), (failure) =>
+      Match.when(PageFailure.is, (failure) =>
         O.some(
           PageFailure.match(failure, {
             // A defect met in the browser (`failureOf`): it may not have gone through, so it is said as a server error is.
@@ -645,9 +680,9 @@ type Met = typeof Met.Type
 
 /** What an HTTP status says: too many requests (429), a server's failure of its own (from 500), or any other. */
 export const httpStatusKind = (status: number): HttpStatusKind =>
-  S.is(TooManyStatus)(status)
+  TooManyStatus.is(status)
     ? HttpStatusKind.Enum.TooMany
-    : S.is(ServerStatus)(status)
+    : ServerStatus.is(status)
       ? HttpStatusKind.Enum.ServerFailed
       : HttpStatusKind.Enum.Other
 
@@ -676,9 +711,15 @@ const metDecision = Met.match({
 })
 
 /** The message of the defect a live read fails with once it could not reconnect. */
-const LostLiveRead = S.String.check(S.isPattern(/^Live read \S+ lost its connection$/)).annotate({
-  description: "The message of the defect a live read fails with once it could not reconnect."
-})
+const LostLiveRead = S.String.check(S.isPattern(/^Live read \S+ lost its connection$/))
+  .annotate({
+    description: "The message of the defect a live read fails with once it could not reconnect."
+  })
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
 
 /** The reason of an HTTP client's error that holds an answer: its status. */
 class ReasonWithStatus extends S.Opaque<ReasonWithStatus, { readonly brand: unique symbol }>()(
@@ -687,13 +728,15 @@ class ReasonWithStatus extends S.Opaque<ReasonWithStatus, { readonly brand: uniq
       description: "The reason of an HTTP client's error, holding the answer's status."
     })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 /** What an HTTP client's reason met: no answer for a transport's failure, else the status of an answer it holds. */
 const metOfReason = (reason: unknown): Met =>
   reason instanceof HttpClientError.TransportError
     ? Met.cases.Unreached.make({})
-    : O.match(S.decodeUnknownOption(ReasonWithStatus)(reason), {
+    : O.match(ReasonWithStatus.decodeUnknownOption(reason), {
         onNone: () => Met.cases.Unreadable.make({}),
         onSome: (answered) => Met.cases.Answered.make({ status: answered.response.status })
       })
@@ -703,7 +746,10 @@ const RpcReason = S.Union([Socket.SocketErrorReason, RpcClientError.RpcClientDef
   S.annotate({
     description: "A model call's failure that is not its HTTP request's: a socket's, or a protocol defect."
   }),
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -720,11 +766,11 @@ const metOf = (error: unknown): O.Option<Met> => {
   if (O.isSome(http)) return O.map(http, metOfReason)
   if (!S.is(RpcClientError.RpcClientError)(error)) return O.none()
   return O.map(
-    O.liftPredicate(error.reason, S.is(RpcReason)),
+    O.liftPredicate(error.reason, RpcReason.is),
     RpcReason.matchOrElse(
       {
         RpcClientDefect: (defect): Met =>
-          S.is(LostLiveRead)(defect.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({})
+          LostLiveRead.is(defect.message) ? Met.cases.LiveReadLost.make({}) : Met.cases.Unreadable.make({})
       },
       (): Met => Met.cases.Unreached.make({})
     )
@@ -744,8 +790,10 @@ class Undeclared extends S.Opaque<Undeclared, { readonly brand: unique symbol }>
       description: "The defect a model's server sends for a failure its Api does not declare."
     })
   )
-) {}
-const isUndeclared = (error: unknown): boolean => error instanceof Error && S.is(Undeclared)(error)
+) {
+  static readonly is = S.is(this)
+}
+const isUndeclared = (error: unknown): boolean => error instanceof Error && Undeclared.is(error)
 
 /**
  * True for a failure that asking again may fix: the network, a server error, "too many requests". A typed refusal

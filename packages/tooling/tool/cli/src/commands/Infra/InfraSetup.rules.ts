@@ -15,6 +15,8 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { Call, ReferenceState, SetupSize } from "./InfraSetup.schema.ts"
 import {
   EnvLine,
@@ -162,9 +164,11 @@ export const linesOf = (text: string) => A.map(Str.split("\n")(text), Str.trim)
 const OpReference = S.Union([
   S.String.check(S.isPattern(/^op:\/\/[^\s<>"/]+\/[^\s<>"/]+\/[^\s<>"]+$/)),
   S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\/[^<>"]+"$/))
-])
-
-export const isReference = S.is(OpReference)
+]).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /**
  * What `op.env` holds for one variable. A line still holding the template's `<vault>` is not a reference.
@@ -175,7 +179,9 @@ export const isReference = S.is(OpReference)
 export const referenceState = (input: { readonly text: string; readonly name: string }): ReferenceState => {
   const given = A.filter(linesOf(input.text), Str.startsWith(`${input.name}=`))
   if (!A.isReadonlyArrayNonEmpty(given)) return "Missing"
-  return A.every(given, (line) => isReference(Str.slice(input.name.length + 1)(line))) ? "Reference" : "NotAReference"
+  return A.every(given, (line) => OpReference.is(Str.slice(input.name.length + 1)(line)))
+    ? "Reference"
+    : "NotAReference"
 }
 
 /**
@@ -203,7 +209,7 @@ export const referenceGiven = (input: {
   return O.match(taken, {
     onNone: () => TakenLine.cases.Missing.make({}),
     onSome: ({ line, file }) =>
-      isReference(Str.slice(input.name.length + 1)(line))
+      OpReference.is(Str.slice(input.name.length + 1)(line))
         ? TakenLine.cases.Reference.make({ file })
         : TakenLine.cases.NotAReference.make({ file })
   })
@@ -384,7 +390,7 @@ export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'",
 export const strayLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(linesOf(text), (line, index) => {
     if (Str.isEmpty(line) || Str.startsWith("#")(line)) return []
-    const reference = O.exists(Str.match(/^[A-Z][A-Z0-9_]*=(.*)$/)(line), (found) => isReference(`${found[1]}`))
+    const reference = O.exists(Str.match(/^[A-Z][A-Z0-9_]*=(.*)$/)(line), (found) => OpReference.is(`${found[1]}`))
     return reference ? [] : [index + 1]
   })
 
@@ -413,7 +419,7 @@ export const namesIn = (dotenv: string): ReadonlyArray<string> =>
 export const envFilesFor = (mode: string): ReadonlyArray<string> => [
   ".env",
   `.env.${mode}`,
-  ...(S.is(TestMode)(mode) ? [] : [".env.local"])
+  ...(TestMode.is(mode) ? [] : [".env.local"])
 ]
 
 /** The providers a profile line names, each as `<provider> (<how>)` with a comma between: their names. */

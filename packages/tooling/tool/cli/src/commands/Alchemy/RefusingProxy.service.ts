@@ -27,6 +27,8 @@ import * as Str from "effect/String"
 import * as NetAddress from "effect/net/NetAddress"
 import type * as Socket from "effect/socket/Socket"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 import type { ProxyVerdict } from "./Alchemy.schema.ts"
@@ -91,8 +93,11 @@ const RegistryHost = S.String.check(
   S.makeFilter((host: string) => host === registryHost || Str.endsWith(`.${registryHost}`)(host), {
     expected: `${registryHost} or a host under it`
   })
+).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-const isRegistry = S.is(RegistryHost)
 
 /** A port as a request writes it: digits with an optional sign, spaces around them allowed, read as a whole number. */
 const PortText = S.String.check(S.isPattern(/^\s*[+-]?\d+\s*$/)).pipe(
@@ -102,7 +107,10 @@ const PortText = S.String.check(S.isPattern(/^\s*[+-]?\d+\s*$/)).pipe(
       decode: (text: string) => Number.parseInt(text, 10),
       encode: (port: number) => `${port}`
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -122,7 +130,7 @@ const requestOf = (head: string) => {
   const colon = Str.lastIndexOf(":")(target)
   return Request.cases.Connect.make({
     host: O.match(colon, { onNone: () => "", onSome: (at) => Str.slice(0, at)(target) }),
-    port: S.decodeOption(PortText)(Str.slice(O.match(colon, { onNone: () => 0, onSome: (at) => at + 1 }))(target))
+    port: PortText.decodeOption(Str.slice(O.match(colon, { onNone: () => 0, onSome: (at) => at + 1 }))(target))
   })
 }
 
@@ -162,7 +170,7 @@ export class RefusingProxy extends Context.Service<RefusingProxy, RefusingProxyS
             return yield* writer.write(refusal)
           }
           const { host } = asks
-          if (isRegistry(host)) {
+          if (RegistryHost.is(host)) {
             yield* remember("Refused", host)
             return yield* writer.write(refusal)
           }

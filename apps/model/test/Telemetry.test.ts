@@ -31,6 +31,8 @@ import * as Output from "alchemy/Output"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import * as State from "alchemy/State"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { Collector, ModelWorkerCollector } from "@inventory/model-app/Worker"
 
 import { ModelTelemetry, exporterFor } from "../src/Telemetry.layer.ts"
@@ -61,7 +63,11 @@ const BoundFromScalar = S.Union([S.String, Bound.cases.Secret.fields.text]).pipe
         Secret: ({ text }) => text
       })
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 /** Every key `layer` binds onto the Worker while it is built, with its value resolved as a deploy resolves it. */
@@ -92,7 +98,7 @@ const boundBy = Effect.fnUntraced(
       HashMap.toEntries(outputs),
       ([key, output]) =>
         Output.evaluate<unknown, never>(output, {}).pipe(
-          Effect.flatMap(S.decodeUnknownEffect(BoundFromScalar)),
+          Effect.flatMap(BoundFromScalar.decodeUnknownEffect),
           Effect.map((value): readonly [string, Bound] => [key, value])
         ),
       { concurrency: 1 }
@@ -109,7 +115,10 @@ const Destinations = S.Array(
     logs: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) }),
     metrics: S.Struct({ url: S.String, headers: S.Record(S.String, S.String) })
   })
-).pipe(S.fromJsonString)
+).pipe(
+  S.fromJsonString,
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 /** The decoded value of `Destinations`. */
 type Destinations = typeof Destinations.Type
@@ -134,7 +143,7 @@ const exportersOf = Effect.fnUntraced(function* (
   const exporters = yield* HashMap.get(bound, "ALCHEMY_OTEL_EXPORTERS").pipe(Effect.fromOption)
   return {
     kind: exporters._tag,
-    destinations: yield* S.decodeEffect(Destinations)(
+    destinations: yield* Destinations.decodeEffect(
       Bound.match(exporters, { Secret: ({ text }) => Redacted.value(text), Plain: ({ text }) => text })
     )
   }
@@ -158,7 +167,7 @@ describe("the model Worker's exporter", () => {
 
   it.effect("decodes a secret binding without unwrapping its credential", () => {
     const text = Redacted.make("Basic abc")
-    return S.decodeEffect(BoundFromScalar)(text).pipe(
+    return BoundFromScalar.decodeEffect(text).pipe(
       Effect.map((bound) => expect(bound).toEqual(Bound.cases.Secret.make({ text })))
     )
   })

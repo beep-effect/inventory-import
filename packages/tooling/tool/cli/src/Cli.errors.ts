@@ -22,7 +22,9 @@ export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: un
   "CheckFailed",
   {},
   { description: "A rule found problems and printed them: exit with 1" }
-) {}
+) {
+  static readonly is = S.is(CheckFailed)
+}
 
 /** The encoded value of `CheckFailed`, written out. */
 export declare namespace CheckFailed {
@@ -130,6 +132,8 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
       options
     )
   }
+
+  static readonly is = S.is(RepoError)
 }
 
 /** The encoded value of `RepoError`, written out. */

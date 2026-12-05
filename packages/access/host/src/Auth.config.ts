@@ -68,13 +68,13 @@ const optionalSecret = ({
   readonly value: typeof S.String
   readonly nonBlank: typeof S.String
 }) => {
-  const redactedNonBlank = S.Redacted(nonBlank)
+  const redactedNonBlank = S.Redacted(nonBlank).pipe(withStatics((schema) => ({ is: S.is(schema) })))
   return value.pipe(
     S.Redacted,
     S.decodeTo(
       S.Option(redactedNonBlank),
       SchemaTransformation.transform({
-        decode: O.liftPredicate(S.is(redactedNonBlank)),
+        decode: O.liftPredicate(redactedNonBlank.is),
         encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
       })
     )
@@ -137,3 +137,4 @@ export const authSettings = (build: { readonly production: boolean }) =>
  * @category settings
  */
 export type AuthSettings = Config.Success<ReturnType<typeof authSettings>>
+import { withStatics } from "@beep/schema/SchemaUtils"

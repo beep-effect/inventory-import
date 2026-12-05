@@ -44,6 +44,8 @@ export class SecretReferencesError extends S.TaggedError<SecretReferencesError, 
   override get message(): string {
     return `1Password did not load the secrets this stage reads by the references in packages/infra/${opEnvFile} and packages/infra/${ownEnvFile}. Unlock the 1Password app and check that each reference names an item it has, or export the variable in the shell, then run again.`
   }
+
+  static readonly is = S.is(this)
 }
 
 /**

@@ -9,7 +9,6 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import * as React from "react"
 import * as ReactDOM from "react-dom"
@@ -76,7 +75,6 @@ const steps: ReadonlyArray<{ readonly value: ImportStep; readonly title: string 
 ]
 
 /** The server says there is no such import where the person is: removed, or another organization's. */
-const isGone = S.is(ImportNotFound)
 
 /**
  * Bringing a file in, as steps. The import and the step are in the address, and the file is staged on the server,
@@ -94,8 +92,8 @@ export function ImportPage() {
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: readAgainWhenBackOf }))
   const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importViewShownOf }))
   const tableRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importTableOf }))
-  const view = openedOf({ read: viewRead, isGone })
-  const table = openedOf({ read: tableRead, isGone })
+  const view = openedOf({ read: viewRead, isGone: ImportNotFound.is })
+  const table = openedOf({ read: tableRead, isGone: ImportNotFound.is })
   const wanted = stepInAddress(params)
   // Confirmed, or confirmed and taken back: either way the result screen is where it stands.
   const imported = O.exists(view.data, (value) => !ImportStatus.is.Open(value.status))
@@ -127,7 +125,7 @@ export function ImportPage() {
 
   // The stepper hands back the value of one of `steps`, as text.
   const go = (value: string) =>
-    O.map(S.decodeUnknownOption(ImportStep)(value), (to) => {
+    O.map(ImportStep.decodeUnknownOption(value), (to) => {
       if (ImportStep.is.upload(to))
         navigate(O.isNone(importId) ? "/" : importAddress(importId.value, to), { replace: false })
       else if (O.isSome(importId)) navigate(importAddress(importId.value, to), { replace: false })

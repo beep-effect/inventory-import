@@ -42,7 +42,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -65,7 +65,9 @@ import { upload } from "./support/upload.ts"
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
 class AnswerLost extends S.TaggedError<AnswerLost, { readonly brand: unique symbol }>()("AnswerLost", {
   message: S.String
-}) {}
+}) {
+  static readonly is = S.is(AnswerLost)
+}
 declare namespace AnswerLost {
   export interface Encoded {
     readonly _tag: "AnswerLost"
@@ -239,7 +241,7 @@ const Around = Layer.effect(
 const App = testAppAround(Around)
 
 /** The refusal an exit fails with: what the caller receives when the batch itself failed in D1. */
-const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pipe(O.filter(S.is(StorageUnavailable)))
+const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pipe(O.filter(StorageUnavailable.is))
 
 /** A new press of Confirm on what `view` shows, naming `revision`. */
 const confirmOf: {
@@ -342,7 +344,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       expect(
         Exit.findDefect(exit).pipe(
           Result.getSuccess,
-          O.filter(S.is(AnswerLost)),
+          O.filter(AnswerLost.is),
           O.map((lost) => lost.message)
         )
       ).toEqual(O.some("the batch's answer was lost"))
@@ -433,13 +435,13 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
       const params = { id: staged.id }
       // Dana decides a row Marcus's screen has not shown: the import's record moves on by one act.
-      const set = { "row-2": decisionFromFlags({ out: true }) }
+      const set = { "row-2": RowDecision.fromFlags({ out: true }) }
       yield* savedBy({ who: Members.dana, id: staged.id, set })
       const before = yield* client.activity.recent().pipe(marcus)
       const moved = yield* Effect.flip(
         client.imports.commit({ params, payload: confirmOf(staged, staged.revision) }).pipe(marcus)
       )
-      expect(S.is(DraftMoved)(moved)).toBe(true)
+      expect(DraftMoved.is(moved)).toBe(true)
       const viewer = as("mem_priya")
       const forbidden = yield* Effect.flip(
         client.imports.commit({ params, payload: confirmOf(staged, staged.revision + 1) }).pipe(viewer)
@@ -447,7 +449,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const backForbidden = yield* Effect.flip(
         client.imports.takeBack({ params, payload: takeBackOf(staged) }).pipe(viewer)
       )
-      expect([S.is(Forbidden)(forbidden), S.is(Forbidden)(backForbidden)]).toEqual([true, true])
+      expect([Forbidden.is(forbidden), Forbidden.is(backForbidden)]).toEqual([true, true])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(trail.length).toBe(before.length)
     })

@@ -12,14 +12,13 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -75,12 +74,12 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
             ...pressed(preview),
             revision: preview.revision,
             madeOn: { "row-2": preview.revision },
-            set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
+            set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
             clear: []
           })
         })
         .pipe(marcus, Effect.flip)
-      assertTrue(S.is(DraftMoved)(refused), "expected the confirm refused as DraftMoved")
+      assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")
       // The other 24 rows are already there, so the digest covered their items too: the item is named for a look.
       expect(refused.reason).toBe(
         "An item this import would replace, or one it compares with, changed since this review, so nothing was changed. Look again at SHH-9574 (Oak Foam Insert, edited) before you confirm."

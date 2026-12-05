@@ -23,6 +23,8 @@ import type * as Scope from "effect/Scope"
 
 import { API } from "typescript/unstable/sync"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 /** The project of the one file that hands the middleware to a Node handler, written as its tsconfig.json. */
 const HandlerProject = S.fromJsonString(
   S.Struct({
@@ -36,7 +38,7 @@ const HandlerProject = S.fromJsonString(
       typeRoots: S.Array(S.String)
     })
   })
-)
+).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 layer(NodeServices.layer)("compression's middleware, as its typings say it", (it) => {
   it.effect(
@@ -69,7 +71,7 @@ layer(NodeServices.layer)("compression's middleware, as its typings say it", (it
         )
       )
       const config = path.join(dir, "tsconfig.json")
-      const written = yield* S.encodeEffect(HandlerProject)({
+      const written = yield* HandlerProject.encodeEffect({
         files: [probe],
         compilerOptions: {
           noEmit: true,

@@ -29,6 +29,7 @@ import { is } from "drizzle-orm"
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { declaredShape } from "@beep/d1/DrizzleShape"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { tableSources } from "../../../../drizzle.config.ts"
 import { $I } from "../../../../src/internal/identity.ts"
@@ -47,7 +48,7 @@ const Snapshot = S.fromJsonString(
     ddl: S.Array(S.JsonObject)
   }),
   { space: 2 }
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) })))
 type Snapshot = typeof Snapshot.Type
 
 const fail = (message: string) => CommandFailed.make({ message })
@@ -166,9 +167,9 @@ const make = Effect.gen(function* () {
         const file = path.join(path.dirname(result.migration_path), "snapshot.json")
         yield* Effect.gen(function* () {
           const raw = yield* fs.readFileString(file)
-          const snapshot = yield* S.decodeEffect(Snapshot)(raw)
+          const snapshot = yield* Snapshot.decodeEffect(raw)
           const temporary = yield* fs.makeTempFileScoped({ directory: path.dirname(file) })
-          const content = yield* S.encodeEffect(Snapshot)({ ...snapshot, ddl: current.ddl })
+          const content = yield* Snapshot.encodeEffect({ ...snapshot, ddl: current.ddl })
           yield* fs.writeFileString(temporary, content)
           yield* fs.rename(temporary, file)
         }).pipe(Effect.scoped, Effect.mapError(failed(`Record the declarations in ${file}`)))
@@ -202,7 +203,7 @@ const make = Effect.gen(function* () {
       const file = app.file("migrations", folder, "snapshot.json")
       if (folder < baseline && !(yield* fs.exists(file))) continue
       const raw = yield* fs.readFileString(file)
-      const stored = yield* S.decodeEffect(Snapshot)(raw)
+      const stored = yield* Snapshot.decodeEffect(raw)
       const parents = stored.prevIds
       if (stored.id === origin || MutableHashSet.has(known, stored.id))
         return yield* fail(`Give the snapshot in ${folder} a unique ID.`)
@@ -308,7 +309,7 @@ const make = Effect.gen(function* () {
     return "The declared tables match the snapshot and the migrated database."
   }).pipe(
     Effect.scoped,
-    Effect.mapError((e) => (S.is(CommandFailed)(e) ? e : failed("Check the migration folders")(e)))
+    Effect.mapError((e) => (CommandFailed.is(e) ? e : failed("Check the migration folders")(e)))
   )
 
   const studio: MigrationsShape["studio"] = Effect.fn("Migrations.studio")(
@@ -345,7 +346,7 @@ const make = Effect.gen(function* () {
       })
       return yield* Effect.never
     },
-    Effect.mapError((e) => (S.is(CommandFailed)(e) ? e : failed("Open Studio")(e)))
+    Effect.mapError((e) => (CommandFailed.is(e) ? e : failed("Open Studio")(e)))
   )
   return { generate, check, studio }
 })

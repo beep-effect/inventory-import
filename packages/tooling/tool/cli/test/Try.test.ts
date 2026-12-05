@@ -8,7 +8,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { trySentence, tryStatements } from "../src/commands/Laws/Try.check.ts"
+import { tryStatements, TryFinding } from "../src/commands/Laws/Try.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -16,7 +16,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* tryStatements()
-  return render(trySentence)(found)
+  return render(TryFinding.trySentence)(found)
 })
 
 // The same, with `paths` tracked: added to git's index, as a committed file is.
@@ -27,7 +27,7 @@ const tracking = Effect.fn("tracking")(function* (
   yield* repo.run("git", ["init", "-q"])
   yield* repo.run("git", ["add", "--", ...paths])
   const found = yield* tryStatements()
-  return render(trySentence)(found)
+  return render(TryFinding.trySentence)(found)
 })
 
 const notRead = ".agents/, scratchpad/ and apps/inventory/public/theme-init.js are not read"
@@ -511,7 +511,7 @@ try { go() } catch {}
           )
           yield* repo.run("git", ["update-index", "--index-info"], { stdin: stages })
           const found = yield* tryStatements()
-          return render(trySentence)(found)
+          return render(TryFinding.trySentence)(found)
         })
       )
       expect(printed(report)).toEqual([refused, `err: ${both}:2  ${caught}`])
@@ -523,7 +523,7 @@ try { go() } catch {}
     Effect.fnUntraced(
       function* (): Effect.fn.Return<Report, RepoError, Repo> {
         const found = yield* tryStatements()
-        return render(trySentence)(found)
+        return render(TryFinding.trySentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.ts": script }, rule),
       Effect.map((report) => {

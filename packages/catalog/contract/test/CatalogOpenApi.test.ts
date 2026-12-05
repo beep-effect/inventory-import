@@ -120,8 +120,8 @@ describe("the catalog groups' API document", () => {
         true
       )
       assertSome(at("components", "schemas", decisions, "examples"), [wire])
-      const decoded = yield* S.decodeEffect(SavedDecisions)(wire)
-      const written = yield* S.encodeEffect(SavedDecisions)(decoded)
+      const decoded = yield* SavedDecisions.decodeEffect(wire)
+      const written = yield* SavedDecisions.encodeEffect(decoded)
       expect(written).toStrictEqual(wire)
     })
   )

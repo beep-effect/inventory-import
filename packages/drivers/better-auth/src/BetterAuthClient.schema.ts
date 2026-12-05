@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -19,6 +21,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
+
+/**
+ * The managed widget response for a single sign-in request.
+ *
+ * @category services
+ */
+export const ChallengeResponse = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("ChallengeResponse"), {
+  defaultValue: O.none
+})
 
 /**
  * Text a person typed into a form, sent as it is: Better Auth checks and bounds it on the server, and its refusal
@@ -39,6 +50,12 @@ export class Credentials extends S.Opaque<Credentials, { readonly brand: unique 
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
   static readonly decodeResult = S.decodeResult(this)
+
+  /** The sign-in request as JSON text. */
+  static readonly FromJson = this.pipe(
+    S.fromJsonString,
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
 }
 
 /**
@@ -66,6 +83,12 @@ export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique sy
   }).pipe($I.annotate("NewAccount", { description: "A new account, as typed on the sign-up form" }))
 ) {
   static readonly decodeResult = S.decodeResult(this)
+
+  /** The sign-up request as JSON text. */
+  static readonly FromJson = this.pipe(
+    S.fromJsonString,
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+  )
 }
 
 /**

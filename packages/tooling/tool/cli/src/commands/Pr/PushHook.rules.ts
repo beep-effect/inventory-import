@@ -26,7 +26,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { program, simpleCommands } from "./PrHook.rules.ts"
-import { keptRef, keptRefWords } from "./PrHook.schema.ts"
+import { keptRef, KeptRef } from "./PrHook.schema.ts"
 
 /** A simple command's words, quotes taken off. */
 type Words = ReadonlyArray<string>
@@ -166,7 +166,7 @@ const deletes = (word: string): boolean => word === "--delete" || holds(word, "d
  *
  * @category formatting
  */
-export const keptPushTarget = (name: string): O.Option<string> => O.map(keptRef(name), keptRefWords)
+export const keptPushTarget = (name: string): O.Option<string> => O.map(keptRef(name), KeptRef.keptRefWords)
 
 const isHead = (name: string) => name === "HEAD" || name === "@"
 

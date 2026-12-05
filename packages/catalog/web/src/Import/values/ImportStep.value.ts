@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -13,7 +16,10 @@ import { $I } from "../../internal/identity.ts"
 export const ImportStep = LiteralKit(["upload", "match", "review", "result"]).pipe(
   $I.annotate("ImportStep", {
     description: "The step of an import an address names"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 /** One of the four `ImportStep` names. */
 export type ImportStep = typeof ImportStep.Type

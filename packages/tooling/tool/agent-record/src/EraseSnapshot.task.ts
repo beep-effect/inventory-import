@@ -20,6 +20,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import { GitHubLogin, MachineName, Sha256 } from "@beep/agent-record-model/Common"
 import { EvidenceSender, Manifest } from "@beep/agent-record-model/Evidence"
 import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { StoredCapture } from "./Erase.rules.ts"
@@ -50,8 +51,16 @@ const stopped = (location: string) =>
   RebuildStopped.make({
     reason: `Evidence could not be fully read or decoded at ${location}. No erase started; coverage is incomplete.`
   })
-const manifestJson = S.fromJsonString(Manifest)
-const location = S.Tuple([GitHubLogin, MachineName, RunName, EvidenceFile])
+const manifestJson = S.fromJsonString(Manifest).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
+const location = S.Tuple([GitHubLogin, MachineName, RunName, EvidenceFile]).pipe(
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 
 /** Read all pages and verify segment content names before using a manifest to join chunks. */
 export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
@@ -77,12 +86,9 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
     for (const key of page.keys) {
       const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
       if (prefix !== "evidence") return yield* stopped("an unrecognized evidence key")
-      const [person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
-        personPart,
-        machinePart,
-        runPart,
-        A.join(rest, "/")
-      ]).pipe(Effect.mapError(() => stopped("an unrecognized evidence key")))
+      const [person, machine, run, file] = yield* location
+        .decodeUnknownEffect([personPart, machinePart, runPart, A.join(rest, "/")])
+        .pipe(Effect.mapError(() => stopped("an unrecognized evidence key")))
       const bytes = yield* client
         .read({ query: { person, machine, run, file } })
         .pipe(Effect.mapError(() => stopped(key)))
@@ -93,9 +99,9 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
       yield* fs.writeFile(stored, bytes)
       objects = HashMap.set(objects, key, { key, path: stored, digest })
       if (file === "manifest.json") {
-        const manifest = yield* S.decodeEffect(manifestJson)(new TextDecoder().decode(bytes)).pipe(
-          Effect.mapError(() => stopped(key))
-        )
+        const manifest = yield* manifestJson
+          .decodeEffect(new TextDecoder().decode(bytes))
+          .pipe(Effect.mapError(() => stopped(key)))
         captures.push({ sender: EvidenceSender.make({ person, machine }), run, manifest })
       }
     }

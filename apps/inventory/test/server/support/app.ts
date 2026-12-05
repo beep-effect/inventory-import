@@ -49,6 +49,7 @@ import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { withAuthReference } from "@inventory/access-host/AuthReference"
@@ -588,7 +589,9 @@ export const textOf = (response: Response): Effect.Effect<string> => Effect.prom
 
 /** A response's body as JSON, or its text when it is not JSON. */
 export const jsonOf = (response: Response): Effect.Effect<unknown> =>
-  Effect.flatMap(textOf(response), (text) => fromJson(text).pipe(Effect.orElseSucceed(() => text)))
+  Effect.flatMap(textOf(response), (text) =>
+    UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
+  )
 
 /**
  * What a request hands the platform after its answer, started at once as `waitUntil` starts it, and kept in `pending`
@@ -600,9 +603,6 @@ export const afterAnswerInto =
     Effect.map(Effect.forkDetach(work), (fiber) => {
       pending.push(fiber)
     })
-
-const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-const fromJson = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
 
 /** The address the tests send to. Its origin is the app's own. */
 export const testOrigin = "http://localhost:5320"
@@ -617,7 +617,7 @@ export const settled = (pending: ReadonlyArray<Fiber.Fiber<void>>): Effect.Effec
 interface TestResponse {
   readonly status: number
   readonly headers: Headers
-  readonly json: Effect.Success<ReturnType<typeof fromJson>>
+  readonly json: Effect.Success<ReturnType<typeof UnknownValue.FromJson.decodeUnknownEffect>>
   readonly text: string
 }
 
@@ -647,7 +647,9 @@ export const send = Effect.fn("test.send")(function* (options: {
   readonly headers: Record<string, string>
 }): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
-  const body = yield* Effect.transposeOption(O.map(options.body, (value) => Effect.orDie(toJson(value))))
+  const body = yield* Effect.transposeOption(
+    O.map(options.body, (value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value)))
+  )
   const headers = new Headers({
     ...options.headers,
     ...R.getSomes({ "x-acting-as": options.actingAs, "content-type": O.as(body, "application/json") })
@@ -660,7 +662,9 @@ export const send = Effect.fn("test.send")(function* (options: {
     })
   )
   const text = yield* textOf(response)
-  const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+  const json = Str.isEmpty(text)
+    ? undefined
+    : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
   return { status: response.status, headers: response.headers, json, text }
 })
 
@@ -756,7 +760,9 @@ export const browser = (address: string) => {
         ...R.getSomes({ "content-type": O.as(body, "application/json") }),
         ...extra
       }
-      const payload = yield* Effect.transposeOption(O.map(body, (value) => Effect.orDie(toJson(value))))
+      const payload = yield* Effect.transposeOption(
+        O.map(body, (value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value)))
+      )
       const response = yield* handle(
         new Request(`${testOrigin}${path}`, {
           method,
@@ -775,7 +781,9 @@ export const browser = (address: string) => {
         )
       )
       const text = yield* textOf(response)
-      const json = Str.isEmpty(text) ? undefined : yield* fromJson(text).pipe(Effect.orElseSucceed(() => text))
+      const json = Str.isEmpty(text)
+        ? undefined
+        : yield* UnknownValue.FromJson.decodeUnknownEffect(text).pipe(Effect.orElseSucceed(() => text))
       return { status: response.status, json, setCookie, headers: response.headers }
     })
   )

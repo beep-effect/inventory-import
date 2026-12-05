@@ -323,9 +323,11 @@ class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly bra
     ),
     kept: S.Natural.pipe(S.annotateKey({ description: "Number of items kept by the take-back" }), S.OptionFromNullOr)
   }).pipe($I.annotate("ImportBatchRowFields", { description: "A row of `importBatchRow` under its stored names." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 type ImportBatchRowValues = S.Struct.Type<typeof ImportBatchRowFields.fields>
-const GeneratedImportBatchRow = S.declare<ImportBatchRowValues>(S.is(ImportBatchRowFields), {
+const GeneratedImportBatchRow = S.declare<ImportBatchRowValues>(ImportBatchRowFields.is, {
   description: "A projected batch with complete confirmation and take-back groups",
   toCodecArbitrary: () =>
     S.link<ImportBatchRowValues>()(ImportBatchRowFields, {
@@ -390,9 +392,11 @@ class ImportChangeRowFields extends S.Opaque<ImportChangeRowFields, { readonly b
     ),
     at: D1Instant.pipe(S.annotateKey({ description: "When the change was written" }))
   }).pipe($I.annotate("ImportChangeRowFields", { description: "A row of `importChangeRow` under its stored names." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 type ImportChangeRowValues = S.Struct.Type<typeof ImportChangeRowFields.fields>
-const GeneratedImportChangeRow = S.declare<ImportChangeRowValues>(S.is(ImportChangeRowFields), {
+const GeneratedImportChangeRow = S.declare<ImportChangeRowValues>(ImportChangeRowFields.is, {
   description: "A projected change indexed by its own field and method",
   toCodecArbitrary: () =>
     S.link<ImportChangeRowValues>()(ImportChangeRowFields, {

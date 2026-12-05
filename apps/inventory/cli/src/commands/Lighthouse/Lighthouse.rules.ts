@@ -12,6 +12,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { CommandFailed } from "../../Cli.errors.ts"
 
 /**
@@ -83,26 +85,27 @@ const Report = S.fromJsonString(
       })
     ).pipe(S.annotateKey({ description: "Every audit, by its id" }))
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /**
  * An audit's items, when they are a list (some audits keep an object there): each item's element, when it names one.
  * Only the summary reads them, and an audit whose items are not a list names no element.
  */
-const itemsOf = S.decodeUnknownOption(
-  S.Struct({
-    node: S.OptionFromOptionalKey(
-      S.Struct({
-        snippet: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The element's HTML" }))
-      })
-    ).pipe(S.annotateKey({ description: "The element the item names" }))
-  }).pipe(S.Array)
+const AuditItems = S.Struct({
+  node: S.OptionFromOptionalKey(
+    S.Struct({
+      snippet: S.OptionFromOptionalKey(S.String).pipe(S.annotateKey({ description: "The element's HTML" }))
+    })
+  ).pipe(S.annotateKey({ description: "The element the item names" }))
+}).pipe(
+  S.Array,
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
 /** The HTML of the first element an audit's items name, or nothing when they name none. */
 const elementOf = (items: O.Option<unknown>): string =>
   items.pipe(
-    O.flatMap(itemsOf),
+    O.flatMap(AuditItems.decodeUnknownOption),
     O.flatMap((list) => A.findFirst(list, (item) => O.isSome(item.node))),
     O.flatMap((item) => O.flatMap(item.node, (node) => node.snippet)),
     O.getOrElse(() => "")
@@ -134,7 +137,7 @@ export const summaryLines = Effect.fn("lighthouse.summaryLines")(function* (inpu
   readonly preset: string
   readonly text: string
 }): Effect.fn.Return<ReadonlyArray<string>, CommandFailed> {
-  const report = yield* S.decodeEffect(Report)(input.text).pipe(
+  const report = yield* Report.decodeEffect(input.text).pipe(
     Effect.mapError((cause) =>
       CommandFailed.make({
         file: reportFolder,

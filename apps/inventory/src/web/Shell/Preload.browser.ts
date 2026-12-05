@@ -9,7 +9,6 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as UrlParams from "effect/http/UrlParams"
 
 import { importInAddress, stepInAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
@@ -49,7 +48,7 @@ const pageCode: {
   (step: O.Option<ImportStep>): (path: string) => ReadonlyArray<ChunkLoad<unknown>>
   (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>>
 } = dual(2, (path: string, step: O.Option<ImportStep>): ReadonlyArray<ChunkLoad<unknown>> =>
-  AppPath.match(S.is(AppPath)(path) ? path : "/", {
+  AppPath.match(AppPath.is(path) ? path : "/", {
     "/": () => importCode(step),
     "/items": () => [() => import("@inventory/catalog-web/Items/ItemsPage.screen")],
     "/activity": () => [() => import("@/Activity/ActivityPage.screen")],

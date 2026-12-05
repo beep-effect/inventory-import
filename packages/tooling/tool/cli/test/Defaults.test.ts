@@ -18,10 +18,10 @@ import {
   baselineFile,
   defaults,
   defaultsReads,
-  defaultsSentence,
-  exemptions
+  exemptions,
+  DefaultsFinding
 } from "../src/commands/Laws/Defaults.check.ts"
-import { complaintOf, placesIn, readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
+import { readDefaults, whatIsCounted, DefaultsRead } from "../src/commands/Laws/internal/defaultsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -31,7 +31,7 @@ const places: {
   (options: PlacesOptions): (source: string) => ReadonlyArray<string>
   (source: string, options: PlacesOptions): ReadonlyArray<string>
 } = dual(2, (source: string, { file = "a.tsx" }: PlacesOptions): ReadonlyArray<string> =>
-  A.map(placesIn(readDefaults({ file, source })), (place) => `${place.line} ${place.kind} ${place.code}`)
+  A.map(DefaultsRead.placesIn(readDefaults({ file, source })), (place) => `${place.line} ${place.kind} ${place.code}`)
 )
 
 // git answers "every file git would commit", "what the file held when it was committed" and "what main's baseline
@@ -72,7 +72,7 @@ const run: {
       discard: true
     })
     const found = yield* defaults(only, { write, exempt })
-    return printed(render(defaultsSentence)(found))
+    return printed(render(DefaultsFinding.defaultsSentence)(found))
   })
 )
 
@@ -448,10 +448,10 @@ const q = S.optionalKey(S.String).pipe(S.check(() => S.withDecodingDefaultKey(Ef
   })
 
   it("says why a file was not read", () => {
-    assertNone(complaintOf(readDefaults({ file: "a.ts", source: "export const a = 1" })))
+    assertNone(DefaultsRead.complaintOf(readDefaults({ file: "a.ts", source: "export const a = 1" })))
     const broken = readDefaults({ file: "a.ts", source: "export const = (x ?? 1" })
-    strictEqual(placesIn(broken).length, 0)
-    strictEqual(O.isSome(complaintOf(broken)), true)
+    strictEqual(DefaultsRead.placesIn(broken).length, 0)
+    strictEqual(O.isSome(DefaultsRead.complaintOf(broken)), true)
   })
 })
 
@@ -518,7 +518,7 @@ describe("the baseline", () => {
             `export const b = 1\n${twoFallbacks}export const c = (z?: string) => z ?? ""\n`
           )
           const found = yield* defaults([held], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(said.length, 3)
@@ -587,7 +587,7 @@ describe("new places still only fall", () => {
         yield* onMain()
         yield* repo.write(repo.join(repo.root, file), "\n\n" + twice + "export const c = (x?: number) => x ?? 0\n")
         const findings = yield* defaults([], { write: false, exempt: [] })
-        const lines = printed(render(defaultsSentence)(findings))
+        const lines = printed(render(DefaultsFinding.defaultsSentence)(findings))
         deepStrictEqual(A.filter(lines, Str.startsWith(`err:   ${file}:`)), [`err:   ${file}:5  x ?? 0`])
       })
     )
@@ -619,7 +619,7 @@ describe("new places still only fall", () => {
               yield* repo.write(repo.join(repo.root, file), source + Str.replace("const a", "const b")(source))
               const refused = yield* defaults([], { write: true, exempt: [] })
               yield* repo.write(repo.join(repo.root, file), source)
-              return printed(render(defaultsSentence)(refused))
+              return printed(render(DefaultsFinding.defaultsSentence)(refused))
             }),
             { concurrency: 1 }
           )
@@ -631,10 +631,10 @@ describe("new places still only fall", () => {
           return { wrote, initial, grew, lowered, final }
         })
       )
-      deepStrictEqual(printed(render(defaultsSentence)(said.wrote)), [
+      deepStrictEqual(printed(render(DefaultsFinding.defaultsSentence)(said.wrote)), [
         "out: defaults:check OK  defaults-baseline.json lowered: it names 4 files"
       ])
-      deepStrictEqual(printed(render(defaultsSentence)(said.initial)), [
+      deepStrictEqual(printed(render(DefaultsFinding.defaultsSentence)(said.initial)), [
         "out: defaults:check OK  4 files hold to the baseline (still held: 3 fallback, 2 absence, 0 unwrap, 0 normalise)"
       ])
       for (const refused of said.grew)
@@ -642,10 +642,10 @@ describe("new places still only fall", () => {
           A.some(refused, (line) => Str.startsWith("err: defaults:check FAIL")(line)),
           true
         )
-      deepStrictEqual(printed(render(defaultsSentence)(said.lowered)), [
+      deepStrictEqual(printed(render(DefaultsFinding.defaultsSentence)(said.lowered)), [
         "out: defaults:check OK  defaults-baseline.json lowered: it names 0 files"
       ])
-      deepStrictEqual(printed(render(defaultsSentence)(said.final)), [
+      deepStrictEqual(printed(render(DefaultsFinding.defaultsSentence)(said.final)), [
         "out: defaults:check OK  4 files hold to the baseline (still held: 0 fallback, 0 absence, 0 unwrap, 0 normalise)"
       ])
     })
@@ -741,7 +741,7 @@ describe("the exemptions", () => {
           yield* onMain()
           yield* repo.run("rm", [reader], { cwd: repo.root })
           const found = yield* defaults([], { write: true, exempt })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -800,7 +800,7 @@ describe("against main", () => {
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }, {}))
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       // A line for a file that is gone would hand its allowance to the next file at that path.
@@ -826,11 +826,11 @@ describe("against main", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", held, moved])
           const checkFound = yield* defaults([], { write: false, exempt: [] })
-          const check = printed(render(defaultsSentence)(checkFound))
+          const check = printed(render(DefaultsFinding.defaultsSentence)(checkFound))
           const wroteFound = yield* defaults([], { write: true, exempt: [] })
-          const wrote = printed(render(defaultsSentence)(wroteFound))
+          const wrote = printed(render(DefaultsFinding.defaultsSentence)(wroteFound))
           const afterFound = yield* defaults([], { write: false, exempt: [] })
-          const after = printed(render(defaultsSentence)(afterFound))
+          const after = printed(render(DefaultsFinding.defaultsSentence)(afterFound))
           const stored = yield* repo.text(repo.join(repo.root, baselineFile))
           return { check, wrote, after, stored }
         })
@@ -852,7 +852,7 @@ describe("against main", () => {
           yield* onMain()
           yield* repo.run("git", ["mv", held, "packages/a/src/held.d.ts"])
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -871,7 +871,7 @@ describe("against main", () => {
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, held), twoFallbacks)
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -909,7 +909,7 @@ describe("against main", () => {
               ])
             }
             const found = yield* defaults([], { write: false, exempt: [] })
-            return printed(render(defaultsSentence)(found))
+            return printed(render(DefaultsFinding.defaultsSentence)(found))
           })
         )
       const notTwice = `err: ${moved}  is in ${baselineFile} but not on main:`
@@ -940,15 +940,15 @@ describe("--write", () => {
           const repo = yield* Repo
           yield* onMain()
           const firstFound = yield* defaults([], { write: true, exempt: [] })
-          const first = printed(render(defaultsSentence)(firstFound))
+          const first = printed(render(DefaultsFinding.defaultsSentence)(firstFound))
           const stored = yield* repo.text(repo.join(repo.root, baselineFile))
           yield* repo.write(repo.join(repo.root, held), `export const a = (x?: number) => x ?? 0\n`)
           const loweredFound = yield* defaults([], { write: true, exempt: [] })
-          const lowered = printed(render(defaultsSentence)(loweredFound))
+          const lowered = printed(render(DefaultsFinding.defaultsSentence)(loweredFound))
           const after = yield* repo.text(repo.join(repo.root, baselineFile))
           yield* repo.write(repo.join(repo.root, held), `${twoFallbacks}export const c = (z?: string) => z ?? ""\n`)
           const raisedFound = yield* defaults([], { write: true, exempt: [] })
-          const raised = printed(render(defaultsSentence)(raisedFound))
+          const raised = printed(render(DefaultsFinding.defaultsSentence)(raisedFound))
           const kept = yield* repo.text(repo.join(repo.root, baselineFile))
           return { first, stored, lowered, after, raised, kept }
         })
@@ -982,12 +982,12 @@ describe("--write", () => {
           const repo = yield* Repo
           yield* onMain()
           const beforeFound = yield* defaults([], { write: false, exempt: [] })
-          const before = printed(render(defaultsSentence)(beforeFound))
+          const before = printed(render(DefaultsFinding.defaultsSentence)(beforeFound))
           const wroteFound = yield* defaults([], { write: true, exempt: [] })
-          const wrote = printed(render(defaultsSentence)(wroteFound))
+          const wrote = printed(render(DefaultsFinding.defaultsSentence)(wroteFound))
           const stored = yield* repo.text(repo.join(repo.root, baselineFile))
           const afterFound = yield* defaults([], { write: false, exempt: [] })
-          const after = printed(render(defaultsSentence)(afterFound))
+          const after = printed(render(DefaultsFinding.defaultsSentence)(afterFound))
           return { before, wrote, stored, after }
         })
       )
@@ -1084,7 +1084,7 @@ describe("main's baseline written for a reader that counted less", () => {
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }, {}))
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       deepStrictEqual(said, [
@@ -1106,7 +1106,7 @@ describe("main's baseline written for a reader that counted less", () => {
           yield* repo.run("git", ["mv", registry, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }, {}))
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -1155,7 +1155,7 @@ describe("main's baseline written for a reader that counted less", () => {
             )
           })
           const found = yield* Effect.provideService(defaults([], { write: false, exempt: [] }), Repo, failing)
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -1198,7 +1198,7 @@ describe("what git lists", () => {
           yield* repo.run("git", ["config", "color.ui", "always"])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [quoted]: [2, 0, 0, 0] }, {}))
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       deepStrictEqual(said, [
@@ -1220,7 +1220,7 @@ describe("what git lists", () => {
           yield* repo.run("git", ["rm", "-q", "packages/k/vendor.json"])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [kept]: [2, 0, 0, 0] }, {}))
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -1263,7 +1263,7 @@ describe("what git lists", () => {
           yield* repo.run("git", ["mv", held, moved])
           yield* repo.write(repo.join(repo.root, held), twoFallbacks)
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -1296,7 +1296,7 @@ describe("what git says of a move, and when it cannot say", () => {
           yield* repo.run("git", ["mv", quoted, moved])
           yield* repo.write(repo.join(repo.root, baselineFile), baseline({ [moved]: [2, 0, 0, 0] }, {}))
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       deepStrictEqual(said, [
@@ -1322,7 +1322,7 @@ describe("what git says of a move, and when it cannot say", () => {
             baseline({ [held]: [2, 0, 0, 0], [moved]: [2, 0, 0, 0] }, {})
           )
           const found = yield* defaults([], { write: false, exempt: [] })
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -1371,7 +1371,7 @@ describe("what git says of a move, and when it cannot say", () => {
             )
           })
           const found = yield* Effect.provideService(defaults([], { write: false, exempt: [] }), Repo, failing)
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       strictEqual(
@@ -1420,7 +1420,7 @@ describe("when git cannot list today's files", () => {
             )
           })
           const found = yield* Effect.provideService(defaults([], { write: false, exempt: [] }), Repo, failing)
-          return printed(render(defaultsSentence)(found))
+          return printed(render(DefaultsFinding.defaultsSentence)(found))
         })
       )
       deepStrictEqual(said, [
@@ -1461,7 +1461,7 @@ describe("a carried line", () => {
       json({ counts: ["Fallback", "Absence", "Unwrap", "Normalise"], reads: whatIsCounted, files: lines })
     )
     const checked = yield* defaults([], { write: false, exempt: [] })
-    const check = printed(render(defaultsSentence)(checked))
+    const check = printed(render(DefaultsFinding.defaultsSentence)(checked))
     yield* defaults([], { write: true, exempt: [] })
     const stored = yield* repo.text(repo.join(repo.root, baselineFile))
     return { check, stored }

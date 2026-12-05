@@ -24,6 +24,7 @@ import type { StoryFailure } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -123,10 +124,8 @@ export const reviewColumns: ReadonlyArray<ReviewColumn> = []
 // undone, where the region can list a field under both.
 export type GroupUnit = ReviewFold.GroupUnit
 export const { GroupUnit } = ReviewFold
-const samePatch = S.toEquivalence(Patch)
 
 const undecided = ReviewDecision.make({})
-const sameStored = S.toEquivalence(RowDecision)
 
 /** One decision as the server holds it. */
 const toServer = (decision: ReviewDecision): RowDecision =>
@@ -137,7 +136,9 @@ const toRegion = (decision: RowDecision): ReviewDecision =>
 const sameDecision: {
   (other: ReviewDecision): (one: ReviewDecision) => boolean
   (one: ReviewDecision, other: ReviewDecision): boolean
-} = dual(2, (one: ReviewDecision, other: ReviewDecision): boolean => sameStored(toServer(one), toServer(other)))
+} = dual(2, (one: ReviewDecision, other: ReviewDecision): boolean =>
+  RowDecision.equivalence(toServer(one), toServer(other))
+)
 
 /** A value typed in a column, as the model's patch: the answer for a stored item is a patch of its own. */
 const typedIn: {
@@ -365,7 +366,7 @@ const isGroupAct: {
 export const partsOf = (unit: Unit): ReadonlyArray<Part> =>
   A.reduce(unit, A.empty<Part>(), (parts, written) =>
     O.match(
-      A.findFirstIndex(parts, (part) => samePatch(part.patch, written.patch)),
+      A.findFirstIndex(parts, (part) => Patch.equivalence(part.patch, written.patch)),
       {
         onNone: () => A.append(parts, Part.make({ patch: written.patch, rows: [written.row] })),
         onSome: (at) =>
@@ -424,10 +425,18 @@ export const ana: Actor = Actor.make({
 })
 
 /** Every decided row's decision as the text the model holds: the flags the contract's `RowDecision` is stored as. */
-const Texts = S.Record(S.String, S.fromJsonString(RowDecision))
-const Flags = S.fromJsonString(RowDecision)
+const Texts = S.Record(S.String, S.fromJsonString(RowDecision)).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
+const Flags = S.fromJsonString(RowDecision).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 const textsOf = (decisions: SavedDecisions): Effect.Effect<Readonly<Record<string, string>>> =>
-  Effect.orDie(S.encodeEffect(Texts)(decisions))
+  Effect.orDie(Texts.encodeEffect(decisions))
 /** Both sides of one independent-oracle comparison; an unwritten decision is the existing empty decision text. */
 class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -1021,8 +1030,8 @@ export const modelSide = (input: {
       { actor, step, screen }: GroupActOptions
     ): Effect.fn.Return<Extract<Sent, { readonly _tag: "GroupAct" }>, S.SchemaError> {
       as(actor)
-      const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, (part) => part.patch))
-      const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, (part) => part.rows))
+      const patch = yield* GroupPatches.encodeEffect(A.map(parts, (part) => part.patch))
+      const rows = yield* GroupRows.encodeEffect(A.map(parts, (part) => part.rows))
       const count = A.reduce(parts, 0, (n, part) => n + part.rows.length)
       const command = (seen: number) =>
         DecideGroup.Command.make({ importId, step, opening: 0, seen, madeOn: 0, patch, rows, count, label: "group" })
@@ -1258,7 +1267,7 @@ export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn
     R.toEntries(reading.rows),
     Effect.fnUntraced(function* ([row, state]): Effect.fn.Return<O.Option<readonly [string, Own]>, never> {
       if (!RowState.guards.Decided(state)) return O.none<readonly [string, Own]>()
-      const decision = yield* Effect.orDie(S.decodeEffect(Flags)(state.flags))
+      const decision = yield* Effect.orDie(Flags.decodeEffect(state.flags))
       return O.map(
         R.get(toRegionDecisions({ [row]: decision }), row),
         (region) => [row, { change: state.change, decision: region }] as const
@@ -1270,11 +1279,11 @@ export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn
     R.values(reading.groups),
     Effect.fnUntraced(function* (state): Effect.fn.Return<O.Option<GroupUnit>, S.SchemaError> {
       if (!GroupState.guards.Decided(state)) return O.none<GroupUnit>()
-      const patches = yield* S.decodeEffect(GroupPatches)(state.patch)
-      const rows = yield* S.decodeEffect(GroupRows)(state.rows)
+      const patches = yield* GroupPatches.decodeEffect(state.patch)
+      const rows = yield* GroupRows.decodeEffect(state.rows)
       const parts = A.zipWith(patches, rows, (patch, named): Part => Part.make({ patch, rows: named }))
       // The group's standing as the fold's unit says it: 0 in force, else the change that undid it.
-      const undoneAt = yield* S.encodeEffect(ActStandingFromUndoneAt)(state.standing)
+      const undoneAt = yield* ActStandingFromUndoneAt.encodeEffect(state.standing)
       return O.some<GroupUnit>(GroupUnit.make({ change: state.change, undoneAt, parts }))
     }, Effect.orDie),
     { concurrency: 1 }
@@ -1814,7 +1823,7 @@ export const screenReads = Effect.fnUntraced(function* (input: {
             return yield* O.match(holds, {
               onNone: () => Effect.succeed({ ...held, own: R.remove(held.own, row) }),
               onSome: (change) =>
-                Effect.map(S.decodeEffect(FlagsText)(flags), (decision) => ({
+                Effect.map(FlagsText.decodeEffect(flags), (decision) => ({
                   ...held,
                   own: R.set(held.own, row, ReviewFold.Own.make({ change, decision }))
                 }))
@@ -1826,8 +1835,8 @@ export const screenReads = Effect.fnUntraced(function* (input: {
             patch,
             rows
           }): Effect.fn.Return<typeof initial, S.SchemaError> {
-            const patches = yield* S.decodeEffect(GroupPatches)(patch)
-            const named = yield* S.decodeEffect(GroupRows)(rows)
+            const patches = yield* GroupPatches.decodeEffect(patch)
+            const named = yield* GroupRows.decodeEffect(rows)
             const parts = A.zipWith(patches, named, (patch, rows) => Part.make({ patch, rows }))
             return { ...held, groups: R.set(held.groups, step, GroupUnit.make({ change, parts, undoneAt: 0 })) }
           }, Effect.orDie),

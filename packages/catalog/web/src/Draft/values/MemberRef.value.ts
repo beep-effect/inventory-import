@@ -23,6 +23,8 @@ export class MemberRef extends S.Opaque<MemberRef, { readonly brand: unique symb
   /** The member signed in, as the records of this browser are kept for them. */
   static readonly of = (member: Member): MemberRef =>
     MemberRef.make({ organizationId: member.organizationId, id: member.id })
+
+  static readonly equivalence = S.toEquivalence(this)
 }
 export declare namespace MemberRef {
   export interface Encoded {

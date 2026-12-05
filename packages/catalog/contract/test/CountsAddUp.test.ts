@@ -35,7 +35,7 @@ const resultWith = Effect.fnUntraced(function* (fixed: {
   readonly cells: number
 }): Effect.fn.Return<ImportResult.Encoded, S.SchemaError> {
   const row = { rowNumber: 1, part: O.none<number>(), sku: "AB-3", name: "Bolts" }
-  const importedAt = yield* S.decodeEffect(Instant)(at)
+  const importedAt = yield* Instant.decodeEffect(at)
   const result = ImportResult.make({
     importedBy: "Stock editor",
     importedAt,
@@ -47,7 +47,7 @@ const resultWith = Effect.fnUntraced(function* (fixed: {
     fixed: { rows: 1, cells: 1 },
     rows: [RowOutcome.cases.Created.make(row), ...A.replicate(RowOutcome.cases.Updated.make(row), 2)]
   })
-  const wire = yield* S.encodeEffect(ImportResult)(result)
+  const wire = yield* ImportResult.encodeEffect(result)
   return { ...wire, fixed }
 })
 
@@ -55,8 +55,8 @@ const resultWith = Effect.fnUntraced(function* (fixed: {
 const confirmedWith = Effect.fnUntraced(function* (
   created: number
 ): Effect.fn.Return<ImportEvent.Confirmed.Encoded, S.SchemaError> {
-  const batchId = yield* S.decodeEffect(ConfirmId)(confirm)
-  const confirmedAt = yield* S.decodeEffect(Instant)(at)
+  const batchId = yield* ConfirmId.decodeEffect(confirm)
+  const confirmedAt = yield* Instant.decodeEffect(at)
   const event = ImportEvent.cases.Confirmed.make({
     batchId,
     by: "Marcus Oyelaran",
@@ -75,7 +75,7 @@ describe("an import's result", () => {
     "reads fixed values in rows that were written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const wire = yield* resultWith({ rows: 3, cells: 5 })
-      const result = yield* S.decodeEffect(ImportResult)(wire)
+      const result = yield* ImportResult.decodeEffect(wire)
       expect(result.fixed).toStrictEqual({ rows: 3, cells: 5 })
     })
   )
@@ -122,9 +122,9 @@ describe("the import's counts", () => {
   it.effect(
     "read a range over one item with one end, and a take-back whose lists are within their totals",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const facets = yield* S.decodeEffect(ItemFacets)(facetsOfOne({ quantity: [17, 17], cost: [1.25, 1.25] }))
+      const facets = yield* ItemFacets.decodeEffect(facetsOfOne({ quantity: [17, 17], cost: [1.25, 1.25] }))
       expect(facets.total).toBe(1)
-      const state = yield* S.decodeEffect(TakeBackState)(takeBack)
+      const state = yield* TakeBackState.decodeEffect(takeBack)
       expect(state.changedCount).toBe(1)
     })
   )
@@ -132,50 +132,50 @@ describe("the import's counts", () => {
   it.effect.each([
     {
       refused: "values fixed in no row",
-      decode: Effect.flatMap(resultWith({ rows: 0, cells: 1 }), S.decodeEffect(ImportResult))
+      decode: Effect.flatMap(resultWith({ rows: 0, cells: 1 }), ImportResult.decodeEffect)
     },
     {
       refused: "more rows fixed than were written",
-      decode: Effect.flatMap(resultWith({ rows: 4, cells: 4 }), S.decodeEffect(ImportResult))
+      decode: Effect.flatMap(resultWith({ rows: 4, cells: 4 }), ImportResult.decodeEffect)
     },
     {
       refused: "a negative row count of a past import",
-      decode: S.decodeEffect(PastImport)({ ...pastImport, rowCount: -1 })
+      decode: PastImport.decodeEffect({ ...pastImport, rowCount: -1 })
     },
-    { refused: "a negative count of items imported", decode: S.decodeEffect(PastImport)({ ...pastImport, items: -1 }) },
+    { refused: "a negative count of items imported", decode: PastImport.decodeEffect({ ...pastImport, items: -1 }) },
     {
       refused: "a negative count of older past imports",
-      decode: S.decodeEffect(PastImports)({ imports: [pastImport], older: -1 })
+      decode: PastImports.decodeEffect({ imports: [pastImport], older: -1 })
     },
     {
       refused: "a negative count of older open imports",
-      decode: S.decodeEffect(OpenImports)({ views: [], older: -1 })
+      decode: OpenImports.decodeEffect({ views: [], older: -1 })
     },
     {
       refused: "a confirm that created a negative number of items",
-      decode: Effect.flatMap(confirmedWith(-1), S.decodeEffect(ImportEvent))
+      decode: Effect.flatMap(confirmedWith(-1), ImportEvent.decodeEffect)
     },
-    { refused: "a negative page count", decode: S.decodeEffect(ItemPage)({ data: [], pageCount: -1, total: 0 }) },
-    { refused: "a negative total of items", decode: S.decodeEffect(ItemPage)({ data: [], pageCount: 0, total: -1 }) },
+    { refused: "a negative page count", decode: ItemPage.decodeEffect({ data: [], pageCount: -1, total: 0 }) },
+    { refused: "a negative total of items", decode: ItemPage.decodeEffect({ data: [], pageCount: 0, total: -1 }) },
     {
       refused: "a quantity range over one item with two ends",
-      decode: S.decodeEffect(ItemFacets)(facetsOfOne({ quantity: [0, 17], cost: [1.25, 1.25] }))
+      decode: ItemFacets.decodeEffect(facetsOfOne({ quantity: [0, 17], cost: [1.25, 1.25] }))
     },
     {
       refused: "a cost range over one item with two ends",
-      decode: S.decodeEffect(ItemFacets)(facetsOfOne({ quantity: [17, 17], cost: [1.25, 3] }))
+      decode: ItemFacets.decodeEffect(facetsOfOne({ quantity: [17, 17], cost: [1.25, 3] }))
     },
     {
       refused: "a changed item named with a total of none",
-      decode: S.decodeEffect(TakeBackState)({ ...takeBack, changedCount: 0 })
+      decode: TakeBackState.decodeEffect({ ...takeBack, changedCount: 0 })
     },
     {
       refused: "a kept item named with a total of none",
-      decode: S.decodeEffect(TakeBackState)({ ...takeBack, kept: [changed("SHH-9574")], keptCount: 0 })
+      decode: TakeBackState.decodeEffect({ ...takeBack, kept: [changed("SHH-9574")], keptCount: 0 })
     },
     {
       refused: "21 changed items named, over the 20 a view lists",
-      decode: S.decodeEffect(TakeBackState)({
+      decode: TakeBackState.decodeEffect({
         ...takeBack,
         changed: A.makeBy(21, (n) => changed(`SHH-${String(1000 + n)}`)),
         changedCount: 30
@@ -183,7 +183,7 @@ describe("the import's counts", () => {
     },
     {
       refused: "a negative number of removable items",
-      decode: S.decodeEffect(TakeBackState)({ ...takeBack, removable: -1 })
+      decode: TakeBackState.decodeEffect({ ...takeBack, removable: -1 })
     }
   ])("refuses $refused", ({ decode }: { readonly decode: Effect.Effect<object, S.SchemaError> }) => Effect.flip(decode))
 })

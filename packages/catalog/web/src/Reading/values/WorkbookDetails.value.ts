@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { SheetChoice } from "@inventory/catalog-domain/Reading/values/SheetChoice.value"
 import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSummary.value"
 
@@ -20,7 +22,9 @@ export class WorkbookDetails extends S.Opaque<WorkbookDetails, { readonly brand:
   }).pipe(
     $I.annotate("WorkbookDetails", { description: "The sheets in an uploaded workbook and the sheet the reader chose" })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 export declare namespace WorkbookDetails {
   export interface Encoded {
     readonly sheets: ReadonlyArray<SheetSummary.Encoded>
@@ -32,7 +36,11 @@ export const ReaderWorkbook = WorkbookDetails.pipe(
   S.OptionFromNullOr,
   $I.annotate("ReaderWorkbook", {
     description: "Workbook metadata, or null on the worker wire for a CSV"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type ReaderWorkbook = typeof ReaderWorkbook.Type
 export declare namespace ReaderWorkbook {

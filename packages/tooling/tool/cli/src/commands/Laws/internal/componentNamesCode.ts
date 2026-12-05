@@ -51,6 +51,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
@@ -153,7 +154,10 @@ export const NamedFilePath = S.String.check(
     decode: SchemaGetter.transform(namedPartsOf),
     encode: SchemaGetter.forbidden(() => "a file is not written back from its stem")
   }),
-  $I.annotate("NamedFilePath", { description: "A screen or component file, read for its kind and stem" })
+  $I.annotate("NamedFilePath", { description: "A screen or component file, read for its kind and stem" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `NamedFilePath`. */
@@ -188,7 +192,7 @@ export type ComponentNamesRead = LawRead<ComponentNamesAt>
  *
  * @example namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // O.some({ kind: "component", stem: "KeptNotices" })
  */
-export const namedFileOf = (file: string): O.Option<NamedFile> => S.decodeOption(NamedFilePath)(file)
+export const namedFileOf = (file: string): O.Option<NamedFile> => NamedFilePath.decodeOption(file)
 
 /** The names a component leaves its file under: the names it is exported as, its default export none. */
 const exportedNames = (component: UiComponent): ReadonlyArray<string> =>

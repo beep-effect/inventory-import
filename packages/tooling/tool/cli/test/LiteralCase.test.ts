@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { literalCase, literalCaseSentence } from "../src/commands/Laws/LiteralCase.check.ts"
+import { literalCase, LiteralCaseFinding } from "../src/commands/Laws/LiteralCase.check.ts"
 import { pascalWord, quoted, readLiteralCase } from "../src/commands/Laws/internal/literalCaseCode.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 
@@ -25,7 +25,7 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
 const inRepository = Effect.fn("inRepository")(function* (): Effect.fn.Return<Report, RepoError, Repo> {
   yield* onMain()
   const found = yield* literalCase()
-  return render(literalCaseSentence)(found)
+  return render(LiteralCaseFinding.literalCaseSentence)(found)
 })
 
 /** Each printed line up to its place: the stream and the file, with its line where there is one. */

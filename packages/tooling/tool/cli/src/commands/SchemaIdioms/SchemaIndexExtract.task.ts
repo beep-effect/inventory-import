@@ -252,7 +252,7 @@ const probeKind: {
   pipe(
     propertyType(type, "kind", at),
     O.map((kind) => kind.getLiteralValue()),
-    O.filter(S.is(ProbeKind))
+    O.filter(ProbeKind.is)
   )
 )
 

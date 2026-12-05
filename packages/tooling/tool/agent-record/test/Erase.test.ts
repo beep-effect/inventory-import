@@ -20,7 +20,7 @@ import type { SessionEraseChanges } from "../src/Erase.rules.ts"
 import { eraseSession, sessionErasePlan } from "../src/Erase.rules.ts"
 
 const segment = (file: string) => (sha256: string) =>
-  S.decodeEffect(Segment)({
+  Segment.decodeEffect({
     source: { harness: "ClaudeCode", repository: "sample/repo", root: "/invented", capture: { kind: "AppendOnly" } },
     writer: { person: "sample", machine: "fixture", account: { kind: "Unknown" } },
     file,
@@ -74,8 +74,8 @@ describe("sender-scoped erase transaction", () => {
       const first = yield* segment("sample.jsonl")(unique)
       const companion = yield* segment("sample/subagents/a.jsonl")(shared)
       const sibling = yield* segment("sibling.jsonl")(shared)
-      const sender = yield* S.decodeEffect(EvidenceSender)({ person: "fixture-a", machine: "north" })
-      const other = yield* S.decodeEffect(EvidenceSender)({ person: "fixture-b", machine: "south" })
+      const sender = yield* EvidenceSender.decodeEffect({ person: "fixture-a", machine: "north" })
+      const other = yield* EvidenceSender.decodeEffect({ person: "fixture-b", machine: "south" })
       const run = RunName.make("2031-01-01T00-00-00-000Z-000001")
       const manifest = Manifest.make({
         writer: first.writer,
@@ -89,7 +89,7 @@ describe("sender-scoped erase transaction", () => {
       ]
       const located = (owner: EvidenceSender) => (file: string) =>
         `evidence/${owner.person}/${owner.machine}/${run}/${file}`
-      const contents = yield* S.encodeEffect(S.fromJsonString(Manifest))(manifest)
+      const contents = yield* Manifest.FromJson.encodeEffect(manifest)
       const before = HashMap.fromIterable(
         A.flatMap(captures, (capture) => [
           [located(capture.sender)("manifest.json"), contents] as const,
@@ -104,11 +104,11 @@ describe("sender-scoped erase transaction", () => {
           for (const key of update.blobs) changed = HashMap.remove(changed, key)
           if (O.isNone(update.retained)) changed = HashMap.remove(changed, update.manifestKey)
           else {
-            const encoded = yield* S.encodeEffect(S.fromJsonString(Manifest))(update.retained.value)
+            const encoded = yield* Manifest.FromJson.encodeEffect(update.retained.value)
             changed = HashMap.set(changed, update.manifestKey, encoded)
           }
         }
-        const record = yield* S.encodeEffect(S.fromJsonString(Tombstone))(changes.tombstone)
+        const record = yield* Tombstone.FromJson.encodeEffect(changes.tombstone)
         objects = HashMap.set(changed, "tombstone", record)
       })
       const erase = (target: ErasedSession) =>
@@ -130,13 +130,11 @@ describe("sender-scoped erase transaction", () => {
       expect(HashMap.has(objects, located(sender)(`segments/${shared}.seg`))).toBe(true)
       expect(HashMap.get(objects, located(other)("manifest.json"))).toEqual(O.some(contents))
       expect(HashMap.has(objects, located(other)(`segments/${unique}.seg`))).toBe(true)
-      const kept = yield* S.decodeEffect(S.fromJsonString(Manifest))(
+      const kept = yield* Manifest.FromJson.decodeEffect(
         O.getOrElse(HashMap.get(objects, located(sender)("manifest.json")), () => "")
       )
       expect(A.map(kept.segments, (entry) => entry.file)).toEqual(["sibling.jsonl"])
-      const receipt = yield* S.decodeEffect(S.fromJsonString(Tombstone))(
-        O.getOrElse(HashMap.get(objects, "tombstone"), () => "")
-      )
+      const receipt = yield* Tombstone.FromJson.decodeEffect(O.getOrElse(HashMap.get(objects, "tombstone"), () => ""))
       expect(receipt.erased).toEqual(ErasedSession.make({ ...target, sender }))
       expect(receipt.objects).toBe(1)
       expect(receipt.by).toEqual(first.writer)

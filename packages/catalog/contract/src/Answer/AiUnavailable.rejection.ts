@@ -106,6 +106,8 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
   get reason(): string {
     return English.words.say(this.kind, modelTroubles)
   }
+
+  static readonly is = S.is(this)
 }
 /** `AiUnavailable` on the wire. */
 export declare namespace AiUnavailable {

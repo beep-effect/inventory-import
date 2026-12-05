@@ -39,6 +39,8 @@ import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { readRemoteRefs, readStatusEntries } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -69,7 +71,6 @@ import type { RefusingProxy } from "./RefusingProxy.service.ts"
 const cli = "packages/tooling/tool/cli/src/bin.main.ts"
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-const json = S.fromJsonString(S.Unknown)
 
 /** Everything a move needs. */
 type Needs =
@@ -125,7 +126,7 @@ const fetchOne = Effect.fn("AlchemyRepin.fetchOne")(function* ({
   if (O.isNone(member) || O.isNone(member.value.content))
     return yield* stop(`${name}: its archive holds no package/package.json`)
   const raw = decoder.decode(member.value.content.value)
-  const manifest = yield* S.decodeEffect(json)(raw).pipe(
+  const manifest = yield* UnknownValue.FromJson.decodeEffect(raw).pipe(
     Effect.mapError(() => stop(`${name}: its package.json is not JSON`))
   )
   return { name, address, data, members, raw, manifest }
@@ -239,7 +240,7 @@ const fetchPin = Effect.fn("AlchemyRepin.fetchPin")(function* ({
     concurrency: 1,
     discard: true
   })
-  const encoded = yield* S.encodeEffect(Pin)(pin).pipe(
+  const encoded = yield* Pin.encodeEffect(pin).pipe(
     Effect.mapError(() => stop("sources.json: the pin does not encode"))
   )
   yield* repo.write(sourcesFile, `${pythonJson({ value: encoded, indent: 2 })}\n`)
@@ -282,7 +283,9 @@ const wire = Effect.fn("AlchemyRepin.wire")(function* (pin: Pin): Effect.fn.Retu
       const raw = yield* repo.text(file)
       const changed = workspaceWritten({ raw, pin })
       if (changed === raw) return
-      yield* S.decodeEffect(json)(changed).pipe(Effect.mapError(() => stop(`${path}: not JSON once rewritten`)))
+      yield* UnknownValue.FromJson.decodeEffect(changed).pipe(
+        Effect.mapError(() => stop(`${path}: not JSON once rewritten`))
+      )
       yield* repo.write(file, changed)
       yield* Console.error(`  ${path}: asks for the new build`)
     }),
@@ -569,7 +572,7 @@ export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
   const sourcesFile = repo.join(repo.root, vendorFolder, "sources.json")
   const pinned = (yield* repo.exists(sourcesFile)) ? O.some((yield* readPin).commit) : O.none()
   const named = asked === "main" ? yield* headOfMain : asked
-  if (!S.is(CommitSha)(named))
+  if (!CommitSha.is(named))
     return yield* stop(`${pythonRepr(named)} is not a commit: give at least its first seven characters, or "main"`)
   const commit = Str.slice(0, 7)(named)
   if (O.isSome(pinned) && pinned.value !== commit)

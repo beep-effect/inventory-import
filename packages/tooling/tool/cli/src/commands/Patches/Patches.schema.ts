@@ -19,6 +19,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -51,7 +52,11 @@ const HeaderField = LiteralKit(["Package", "Applies-to", "Upstream", "Why", "Rem
  */
 export const headerFields = HeaderField.literals
 
-const HeaderText = S.Trim.check(S.isNonEmpty())
+const HeaderText = S.Trim.check(S.isNonEmpty()).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * A patch's header: the lines above its first `diff --git`.
@@ -199,7 +204,7 @@ const patchReadOf = (text: string): PatchRead => {
     return state
   })
   const values = R.fromEntries(
-    A.map(headerFields, (name) => [name, O.flatMap(R.get(read.fields, name), S.decodeOption(HeaderText))] as const)
+    A.map(headerFields, (name) => [name, O.flatMap(R.get(read.fields, name), HeaderText.decodeOption)] as const)
   )
   const valueOf = (name: (typeof headerFields)[number]) => O.flatten(R.get(values, name))
   const touched = A.dedupe(
@@ -339,7 +344,10 @@ export const PatchKey = S.String.pipe(
     ),
     encode: SchemaGetter.transform(patchKeyText)
   }),
-  $I.annotate("PatchKey", { description: "A patchedDependencies key, read into its package and resolution" })
+  $I.annotate("PatchKey", { description: "A patchedDependencies key, read into its package and resolution" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `PatchKey`. */
@@ -361,7 +369,11 @@ export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec
     decode: SchemaGetter.transform(Str.slice("file:".length)),
     encode: SchemaGetter.transform((path: string) => `file:${path}`)
   }),
-  $I.annotate("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" })
+  $I.annotate("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The decoded value of `FileSpec`. */

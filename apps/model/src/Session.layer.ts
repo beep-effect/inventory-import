@@ -25,7 +25,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
@@ -45,8 +44,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 
-import type { HostedModel } from "./HostedModel.schema.ts"
-import { addressedMemberHeader, memberPathOf } from "./HostedModel.schema.ts"
+import { HostedModel, addressedMemberHeader } from "./HostedModel.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 const AddressedMember = Context.Reference<
@@ -74,7 +72,7 @@ export const serveMemberRequest = Effect.fnUntraced(function* <A, E, R>({
   return yield* Effect.provideService(
     fetch,
     AddressedMember,
-    O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: memberPathOf(model) }) }))
+    O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: HostedModel.memberPath(model) }) }))
   )
 })
 
@@ -250,7 +248,7 @@ export const asCatalogServerCall: {
   ): Effect.fn.Return<A, E | NotSignedIn | StorageUnavailable, SessionLookup | Exclude<R, CatalogActor.CurrentActor>> {
     const named = Headers.get(headers, actingAgentHeader)
     if (O.isNone(named)) return yield* asCatalogMember(self, headers)
-    const agent = yield* S.decodeUnknownEffect(ActingAgent)(named.value).pipe(
+    const agent = yield* ActingAgent.decodeUnknownEffect(named.value).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(Invariant.make({ message: "A call to the catalog's server Api named an agent the server has not" }))
       )

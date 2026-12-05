@@ -32,6 +32,8 @@ export class Problems extends S.Opaque<Problems, { readonly brand: unique symbol
   static readonly hasFields = (problems: Problems): boolean => !R.isEmptyRecord(problems.fields)
 
   static readonly hasProblems = (problems: Problems): boolean => O.isSome(problems.form) || Problems.hasFields(problems)
+
+  static readonly decodeUnknownOption = S.decodeUnknownOption(Problems)
 }
 
 /** `Problems` as it is encoded. */

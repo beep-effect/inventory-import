@@ -26,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import { bare, isNamed, isTest } from "./idiomsCode.ts"
@@ -82,7 +83,12 @@ export const BrowserCode = S.String.check(
   S.makeFilter((file: string) => A.some(browserFolders, (folder) => folder.test(file)), {
     expected: "a file whose code runs in the browser"
   })
-).pipe($I.annotate("BrowserCode", { description: "A file whose code runs in the browser, by its folder" }))
+).pipe(
+  $I.annotate("BrowserCode", { description: "A file whose code runs in the browser, by its folder" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `BrowserCode`. */
 export type BrowserCode = typeof BrowserCode.Type
@@ -97,7 +103,7 @@ export declare namespace BrowserCode {
  *
  * @example isBrowserCode("packages/client/src/Api.atoms.ts") // true
  */
-export const isBrowserCode = (file: string): boolean => S.is(BrowserCode)(file)
+export const isBrowserCode = (file: string): boolean => BrowserCode.is(file)
 
 /** Effect's runners on the default runtime: the page's own runtime, its loggers and its reporter, are not behind them. */
 const globalRunners: ReadonlyArray<string> = [
@@ -187,7 +193,12 @@ export const replacedLoggers: {
 /** Where the span helpers live: the one place that calls Effect's own annotators, under the registry's types. */
 const SpanHelpers = S.String.check(
   S.isPattern(/^packages\/foundation\/primitive\/observability\/src\//, { expected: "a file of the span helpers" })
-).pipe($I.annotate("SpanHelpers", { description: "A file of @beep/observability, where the span helpers live" }))
+).pipe(
+  $I.annotate("SpanHelpers", { description: "A file of @beep/observability, where the span helpers live" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** Effect's calls that write attributes on a span from a plain record, which no registry holds to its keys. */
 const spanAnnotators: ReadonlyArray<string> = ["annotateCurrentSpan", "annotateSpans"]
@@ -230,7 +241,7 @@ export const handWrittenAttributes: {
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file) || S.is(SpanHelpers)(read.file)) return []
+  if (isTest(read.file) || SpanHelpers.is(read.file)) return []
   return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
     if (node.type !== "CallExpression") return []
     const callee = bare(node["callee"])
@@ -255,13 +266,19 @@ const metricMakers: ReadonlyArray<string> = [
 
 /** A file of the kind that declares instruments. */
 const MetricsFile = S.String.check(S.isPattern(/\.metrics\.ts$/, { expected: "a .metrics.ts file" })).pipe(
-  $I.annotate("MetricsFile", { description: "A file of the kind that declares instruments" })
+  $I.annotate("MetricsFile", { description: "A file of the kind that declares instruments" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** The one module that labels a metric, under the allowed subset's type. */
 // literal-case: a path in the repository, compared with the paths git lists
 const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/Meter.rules.ts").pipe(
-  $I.annotate("MeterHelpers", { description: "The one module that labels a metric" })
+  $I.annotate("MeterHelpers", { description: "The one module that labels a metric" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -280,8 +297,8 @@ export const strayMetrics: {
     if (node.type !== "CallExpression") return []
     const callee = bare(node["callee"])
     if (!isNode(callee) || callee.type !== "MemberExpression" || !isNamed(bare(callee["object"]), ["Metric"])) return []
-    const made = isMemberNamed(callee, metricMakers) && !S.is(MetricsFile)(read.file)
-    const labelled = isMemberNamed(callee, ["withAttributes"]) && !S.is(MeterHelpers)(read.file)
+    const made = isMemberNamed(callee, metricMakers) && !MetricsFile.is(read.file)
+    const labelled = isMemberNamed(callee, ["withAttributes"]) && !MeterHelpers.is(read.file)
     return made || labelled ? [node.start] : []
   })
 })
@@ -408,7 +425,10 @@ const literalOf = (value: unknown): O.Option<unknown> => {
 
 /** A refusal's status: a whole number from 400 to 499. */
 const RefusalStatus = S.Int.check(S.isBetween({ minimum: 400, maximum: 499 })).pipe(
-  $I.annotate("RefusalStatus", { description: "An HTTP status that refuses a request: 400 to 499" })
+  $I.annotate("RefusalStatus", { description: "An HTTP status that refuses a request: 400 to 499" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The 4xx status a class's heritage declares, as an `httpApiStatus` with a number, anywhere in its annotations. */
@@ -416,7 +436,7 @@ const refusalStatus = (heritage: unknown): O.Option<number> =>
   isNode(heritage)
     ? A.findFirst(nodesOf(heritage), (node) =>
         node.type === syntaxNodeTypes.Property && isNamed(node["key"], ["httpApiStatus"])
-          ? O.flatMap(literalOf(node["value"]), S.decodeUnknownOption(RefusalStatus))
+          ? O.flatMap(literalOf(node["value"]), RefusalStatus.decodeUnknownOption)
           : O.none()
       )
     : O.none()

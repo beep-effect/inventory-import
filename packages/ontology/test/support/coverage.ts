@@ -18,6 +18,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { Vocabulary } from "@beep/vocabulary/Model"
 
 import report from "../../../../explorations/erp-ontology/research/18-party-slice-terms.md?raw"
@@ -71,7 +72,12 @@ const Cells = S.Tuple([
   S.String.annotateKey({ description: "The Sutton type cell" }),
   S.String.annotateKey({ description: "The field cell" }),
   S.String.annotateKey({ description: "The placement cell" })
-]).pipe($I.annotate("Cells", { description: "The three cells of a coverage table row" }))
+]).pipe(
+  $I.annotate("Cells", { description: "The three cells of a coverage table row" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /** The names a cell gives in backticks, in order. */
 const namesIn = (cell: string): ReadonlyArray<string> =>
@@ -104,7 +110,7 @@ export const coverageRows = (text: string): ReadonlyArray<Row> =>
     (line: string) => {
       const cells = Str.split(Str.slice(2, -2)(line), " | ")
       return A.fromOption(
-        O.map(S.decodeUnknownOption(Cells, { onExcessProperty: "error" })(cells), ([types, field, placedAs]) =>
+        O.map(Cells.decodeUnknownOption(cells, { onExcessProperty: "error" }), ([types, field, placedAs]) =>
           Row.make([namesIn(types), field, namesIn(field), placedAs])
         )
       )

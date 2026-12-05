@@ -10,6 +10,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 import { UploadKey } from "../values/UploadKey.id.ts"
@@ -100,11 +101,13 @@ class UploadStartWire extends S.Opaque<UploadStartWire, { readonly brand: unique
         description: "The upload description and piece counts sent to start staging a file."
       })
     )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 // A start as plain values, not the wire class: what `UploadStart` decodes to, so a screen builds one as it is.
 type UploadStartShape = S.Struct.Type<typeof UploadStartWire.fields>
 
-const isStartWire: (input: unknown) => input is UploadStartShape = S.is(UploadStartWire)
+const isStartWire: (input: unknown) => input is UploadStartShape = UploadStartWire.is
 
 /**
  * True when the pieces can carry the rows: each piece one row at least and `chunkRows` at most.
@@ -156,7 +159,12 @@ export const UploadStart = UploadStartWire.pipe(
   S.decodeTo(PiecedStart),
   $I.annotate("UploadStart", {
     description: "The start of an upload: the file without its rows, and how many rows will follow in how many pieces"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
 /** The decoded value of `UploadStart`: the start of an upload. */
 export type UploadStart = typeof UploadStart.Type
@@ -184,7 +192,9 @@ export class UploadChunk extends S.Opaque<UploadChunk, { readonly brand: unique 
       .check(S.isMinLength(1), S.isMaxLength(chunkRows))
       .annotateKey({ description: `The piece's rows, in file order: 1 to ${chunkRows}` })
   }).pipe($I.annotate("UploadChunk", { description: "One piece of an upload's rows, in file order" }))
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 /** `UploadChunk` on the wire. */
 export declare namespace UploadChunk {
   export interface Encoded {

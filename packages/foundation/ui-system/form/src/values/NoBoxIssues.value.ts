@@ -21,7 +21,9 @@ export class NoBoxIssues extends S.Opaque<NoBoxIssues, { readonly brand: unique 
       S.annotateKey({ description: "The issues a form-level validator said of no box" })
     )
   }).pipe($I.annotate("NoBoxIssues", { description: "A form-level validator's issues, grouped by path" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(NoBoxIssues)
+}
 
 /** `NoBoxIssues` as it is encoded. */
 export declare namespace NoBoxIssues {

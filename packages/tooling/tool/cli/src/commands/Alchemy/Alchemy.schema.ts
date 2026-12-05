@@ -16,6 +16,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { CivilDay } from "../../internal/time.ts"
@@ -72,7 +73,14 @@ export class Pin extends S.Class<Pin, { readonly brand: unique symbol }>($I.id("
     packages: S.Array(PinnedPackage).pipe(S.annotateKey({ description: "Every file kept, by package name" }))
   },
   { description: "The commit the Alchemy packages are pinned to, and every file kept" }
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(Pin)
+  static readonly FromJson = S.fromJsonString(Pin).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /** `Pin` as it is written. */
 export declare namespace Pin {
@@ -173,7 +181,19 @@ export declare namespace TarMember {
  * @category schemas
  */
 export const ProxyVerdict = LiteralKit(["Reached", "Refused", "RefusedPlainHttp"]).pipe(
-  $I.annotate("ProxyVerdict", { description: "What the refusing proxy did with one request" })
+  $I.annotate("ProxyVerdict", { description: "What the refusing proxy did with one request" }),
+  withStatics((schema) => ({
+    /**
+     * What the run prints for each verdict.
+     *
+     * @category models
+     */
+    proxyVerdictWords: schema.match({
+      Reached: () => "reached",
+      Refused: () => "refused",
+      RefusedPlainHttp: () => "refused, plain HTTP"
+    })
+  }))
 )
 
 /** The decoded value of `ProxyVerdict`. */
@@ -183,17 +203,6 @@ export type ProxyVerdict = typeof ProxyVerdict.Type
 export declare namespace ProxyVerdict {
   export type Encoded = "Reached" | "Refused" | "RefusedPlainHttp"
 }
-
-/**
- * What the run prints for each verdict.
- *
- * @category models
- */
-export const proxyVerdictWords: (verdict: ProxyVerdict) => string = ProxyVerdict.match({
-  Reached: () => "reached",
-  Refused: () => "refused",
-  RefusedPlainHttp: () => "refused, plain HTTP"
-})
 
 /**
  * One request the proxy was sent: what it did, and the host (or, for plain HTTP, the target) asked for.
@@ -206,7 +215,9 @@ export class ProxyAsked extends S.Class<ProxyAsked, { readonly brand: unique sym
     host: text("The host asked for, or a plain request's target")
   },
   { description: "One request the refusing proxy was sent" }
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(ProxyAsked)
+}
 
 /** `ProxyAsked` as it is written. */
 export declare namespace ProxyAsked {
@@ -285,7 +296,10 @@ export const RegistryAddress = S.String.pipe(
       (file: RegistryFile.Encoded) => `https://pkg.alchemy.run/${file.package}/-/${file.sha256}.tgz`
     )
   }),
-  $I.annotate("RegistryAddress", { description: "An address of the registry, read into its package and SHA-256" })
+  $I.annotate("RegistryAddress", { description: "An address of the registry, read into its package and SHA-256" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The decoded value of `RegistryAddress`. */
@@ -303,7 +317,12 @@ export declare namespace RegistryAddress {
  */
 export const PinnedSpec = S.String.check(
   S.isPattern(/^.+-[0-9a-f]{7}$/, { expected: "a version of the form <version>-<seven hex>" })
-).pipe($I.annotate("PinnedSpec", { description: "A pinned version asked for, <version>-<seven hex>" }))
+).pipe(
+  $I.annotate("PinnedSpec", { description: "A pinned version asked for, <version>-<seven hex>" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `PinnedSpec`. */
 export type PinnedSpec = typeof PinnedSpec.Type
@@ -320,7 +339,12 @@ export declare namespace PinnedSpec {
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{7,40}$/, { expected: "seven to forty lowercase hex characters" })
-).pipe($I.annotate("CommitSha", { description: "A commit of the library, seven to forty hex characters" }))
+).pipe(
+  $I.annotate("CommitSha", { description: "A commit of the library, seven to forty hex characters" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
@@ -32,7 +33,10 @@ export const Field = LiteralKit([
 ]).pipe(
   $I.annotate("Field", {
     description: "One field of an item that a file column can be matched to"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The fields of an item, in the order the screens list them. */
@@ -75,7 +79,9 @@ export class FieldInfo extends S.Opaque<FieldInfo, { readonly brand: unique symb
       description: "One field's label, its word in a sentence, and whether an item must have it"
     })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /** `FieldInfo` in memory: the same fields. */
 export declare namespace FieldInfo {
   export interface Encoded {

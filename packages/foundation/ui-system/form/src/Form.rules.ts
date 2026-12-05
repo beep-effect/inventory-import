@@ -30,6 +30,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { AnyFormApi, DeepKeys, StandardSchemaV1Issue } from "@tanstack/react-form"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ErrorMessage } from "./values/ErrorMessage.value.ts"
 import { FormSentence } from "./values/FormSentence.value.ts"
 import { NoBoxIssues } from "./values/NoBoxIssues.value.ts"
@@ -74,10 +76,8 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
         })
       )
 
-const sentenceOf = S.decodeUnknownOption(ErrorMessage)
-
 /** The sentence a raw error of TanStack's carries, when it carries one: text, or the text of its `message`. */
-export const errorSentence = (error: unknown): O.Option<string> => sentenceOf(error)
+export const errorSentence = (error: unknown): O.Option<string> => ErrorMessage.decodeUnknownOption(error)
 
 /** A raw error of TanStack's read as what it says of the whole form: a `FormSentence`, or the text it carries. */
 const SaidOfForm = S.Union([
@@ -88,17 +88,21 @@ const SaidOfForm = S.Union([
       SchemaTransformation.transform({ decode: plainSentence, encode: (said: FormSentence) => said.sentence })
     )
   )
-]).annotate({ description: "What a raw form error says of the whole form" })
-
-const noBoxIssues = S.decodeUnknownOption(NoBoxIssues)
+])
+  .annotate({ description: "What a raw form error says of the whole form" })
+  .pipe(
+    withStatics((schema) => ({
+      decodeUnknownOption: S.decodeUnknownOption(schema)
+    }))
+  )
 
 /**
  * What a raw error of TanStack's says of the whole form: a `FormSentence` as it is, a plain one from its text, or the
  * first issue a form-level validator said of no box, as TanStack groups a validator's issues by path.
  */
 export const formSentence = (error: unknown): O.Option<FormSentence> =>
-  O.orElse(S.decodeUnknownOption(SaidOfForm)(error), () =>
-    O.map(noBoxIssues(error), (grouped) => plainSentence(A.headNonEmpty(grouped[""])))
+  O.orElse(SaidOfForm.decodeUnknownOption(error), () =>
+    O.map(NoBoxIssues.decodeUnknownOption(error), (grouped) => plainSentence(A.headNonEmpty(grouped[""])))
   )
 
 /**

@@ -142,7 +142,7 @@ const written = Effect.fnUntraced(function* ({
       O.match(
         A.findFirst(
           A.map(A.filter(cause.reasons, Cause.isDieReason), (reason) => reason.defect),
-          S.is(D1CheckRefused)
+          D1CheckRefused.is
         ),
         { onNone: () => Effect.failCause(cause), onSome: Effect.succeedSome }
       )
@@ -249,7 +249,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
     > {
       const outcome = yield* written({ target: unit, value })
       expect(outcome).toEqual(
-        expected({ accepts: S.is(Unit)(value), check: { table: "helpedUnit", column: "uom", rule: "known" } })
+        expected({ accepts: Unit.is(value), check: { table: "helpedUnit", column: "uom", rule: "known" } })
       )
     }),
     runs
@@ -265,7 +265,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
     > {
       const outcome = yield* written({ target: count, value })
       expect(outcome).toEqual(
-        expected({ accepts: S.is(Count)(value), check: { table: "helpedCount", column: "count", rule: "count" } })
+        expected({ accepts: Count.is(value), check: { table: "helpedCount", column: "count", rule: "count" } })
       )
     }),
     runs
@@ -300,7 +300,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
     > {
       const outcome = yield* written({ target: ratio, value })
       expect(outcome).toEqual(
-        expected({ accepts: S.is(Ratio)(value), check: { table: "helpedRatio", column: "ratio", rule: "range" } })
+        expected({ accepts: Ratio.is(value), check: { table: "helpedRatio", column: "ratio", rule: "range" } })
       )
     }),
     runs
@@ -316,7 +316,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
     > {
       const outcome = yield* written({ target: label, value })
       expect(outcome).toEqual(
-        expected({ accepts: S.is(Label)(value), check: { table: "helpedLabel", column: "label", rule: "length" } })
+        expected({ accepts: Label.is(value), check: { table: "helpedLabel", column: "label", rule: "length" } })
       )
     }),
     runs
@@ -331,7 +331,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
       D1 | SqlClient.SqlClient
     > {
       const outcome = yield* written({ target: label, value })
-      if (S.is(Label)(value)) {
+      if (Label.is(value)) {
         expect(outcome).toEqual(O.none())
       }
     }),
@@ -387,7 +387,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
     > {
       const outcome = yield* written({ target: quoted, value })
       expect(outcome).toEqual(
-        expected({ accepts: S.is(Quoted)(value), check: { table: "helpedQuoted", column: "weird", rule: "known" } })
+        expected({ accepts: Quoted.is(value), check: { table: "helpedQuoted", column: "weird", rule: "known" } })
       )
     }),
     runs
@@ -403,7 +403,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
     > {
       const outcome = yield* written({ target: whole, value })
       expect(outcome).toEqual(
-        expected({ accepts: S.is(Whole)(value), check: { table: "helpedReal", column: "whole", rule: "count" } })
+        expected({ accepts: Whole.is(value), check: { table: "helpedReal", column: "whole", rule: "count" } })
       )
     }),
     runs
@@ -419,7 +419,7 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
     > {
       const outcome = yield* written({ target: raw, value })
       expect(outcome).toEqual(
-        expected({ accepts: S.is(Mixed)(value), check: { table: "helpedReal", column: "raw", rule: "known" } })
+        expected({ accepts: Mixed.is(value), check: { table: "helpedReal", column: "raw", rule: "known" } })
       )
     }),
     runs
@@ -479,10 +479,10 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
       const farValues = [2 ** 62, 2 ** 62 + 1024, 2 ** 63, 1e300, 2 ** 62 - 512, 0, -(2 ** 63)]
       const writes = A.appendAll(
         A.flatMap(listValues, (value) => [
-          { target: big, value, accepts: S.is(Huge)(value), rule: "known" },
-          { target: amount, value, accepts: S.is(Huge)(value), rule: "known" }
+          { target: big, value, accepts: Huge.is(value), rule: "known" },
+          { target: amount, value, accepts: Huge.is(value), rule: "known" }
         ]),
-        A.map(farValues, (value) => ({ target: far, value, accepts: S.is(Far)(value), rule: "range" }))
+        A.map(farValues, (value) => ({ target: far, value, accepts: Far.is(value), rule: "range" }))
       )
       const outcomes = yield* Effect.forEach(writes, (write) => written(write), { concurrency: 1 })
       expect(A.map(writes, (write) => write.accepts)).toEqual([

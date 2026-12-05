@@ -87,7 +87,9 @@ class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("RunOptions", { description: "Settings supplied when starting a tool" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(RunOptions)
+}
 
 interface RunOptionsInput {
   readonly cwd?: string
@@ -348,7 +350,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
             ReadonlyArray<string>,
             RunOptionsInput?
           ]): Effect.fn.Return<ToolAnswer, RepoError | PlatformError.PlatformError, Scope.Scope> {
-            const runOptions = yield* S.decodeEffect(RunOptions)(input).pipe(
+            const runOptions = yield* RunOptions.decodeEffect(input).pipe(
               Effect.mapError((cause) => failure({ path: command, message: cause.message }))
             )
             const handle = yield* spawner.spawn(

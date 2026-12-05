@@ -11,7 +11,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -120,7 +120,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const gone = yield* client.imports
         .get({ query: { row: [] }, params: { id: staged.id } })
         .pipe(marcus, Effect.flip)
-      expect(S.is(ImportNotFound)(gone)).toBe(true)
+      expect(ImportNotFound.is(gone)).toBe(true)
       const after = yield* statusOf({ importId: staged.id, memberId: "mem_marcus" })
       assertNone(after)
     })

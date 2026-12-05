@@ -15,13 +15,20 @@ import * as Str from "effect/String"
 
 import type { RowData, Row as TableRow } from "@tanstack/react-table"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { searchTextOf } from "./values/SearchText.value.ts"
 
-const SearchKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase())).annotate({
-  description: "Case-insensitive list search comparison key."
-})
-const readSearchKey = S.decodeOption(SearchKey)
+const SearchKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+  .annotate({
+    description: "Case-insensitive list search comparison key."
+  })
+  .pipe(
+    withStatics((schema) => ({
+      decodeOption: S.decodeOption(schema)
+    }))
+  )
 
 const SearchTokens = SearchKey.pipe(
   S.decodeTo(
@@ -32,8 +39,13 @@ const SearchTokens = SearchKey.pipe(
     })
   ),
   S.catchDecoding(() => Effect.succeedSome(A.empty<string>()))
-).annotate({ description: "Lowercase words from a held-list query, or no words for a non-string query." })
-const readSearchTokens = S.decodeUnknownResult(SearchTokens)
+)
+  .annotate({ description: "Lowercase words from a held-list query, or no words for a non-string query." })
+  .pipe(
+    withStatics((schema) => ({
+      decodeUnknownResult: S.decodeUnknownResult(schema)
+    }))
+  )
 
 const matchTokens: {
   (
@@ -51,7 +63,7 @@ const matchTokens: {
     if (A.isReadonlyArrayEmpty(words)) return true
     // The row's text is put together each time it is asked for, and nothing of it is kept: these lists are held whole
     // and are short (the server sends at most a few thousand rows), and the table keeps each cell's value itself.
-    const found = readSearchKey(
+    const found = SearchKey.decodeOption(
       A.join(
         A.map(
           A.filter(row.table.getVisibleLeafColumns(), (column) => column.getCanGlobalFilter()),
@@ -66,5 +78,5 @@ const matchTokens: {
 
 /** Matches each query word against the visible, searchable cells of a held list. */
 export const everyWord = Object.assign(matchTokens, {
-  resolveFilterValue: (value: unknown) => Result.getOrThrowWith(readSearchTokens(value), identity)
+  resolveFilterValue: (value: unknown) => Result.getOrThrowWith(SearchTokens.decodeUnknownResult(value), identity)
 })

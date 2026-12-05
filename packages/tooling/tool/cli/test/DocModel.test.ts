@@ -16,6 +16,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { DocLinkResolution, DocModel, DocModelJson, DocModuleKind } from "../src/commands/Docs/DocModel.schema.ts"
 import { kinds } from "../src/commands/Laws/Kinds.schema.ts"
 import fixture from "./fixtures/DocModel.fixture.json" with { type: "json" }
@@ -146,7 +148,7 @@ describe("DocModel", () => {
   it.effect(
     "decodes a hand-written model",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const model = yield* S.decodeUnknownEffect(DocModel)(fixture)
+      const model = yield* DocModel.decodeUnknownEffect(fixture)
       expect(A.map(model.modules, (module) => module.id)).toEqual(["module:@inventory/kernel/Role"])
       const [schema, dual] = model.apis
       // A schema and its twins are one record, with its annotation and its generated role.
@@ -172,11 +174,10 @@ describe("DocModel", () => {
   it.effect(
     "encodes back to the JSON it was read from",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const Json = S.fromJsonString(S.Unknown)
-      const text = yield* S.encodeEffect(Json)(fixture)
-      const model = yield* S.decodeEffect(DocModelJson)(text)
-      const again = yield* S.encodeEffect(DocModelJson)(model)
-      const read = yield* S.decodeEffect(Json)(again)
+      const text = yield* UnknownValue.FromJson.encodeEffect(fixture)
+      const model = yield* DocModelJson.decodeEffect(text)
+      const again = yield* DocModelJson.encodeEffect(model)
+      const read = yield* UnknownValue.FromJson.decodeEffect(again)
       expect(read).toEqual(fixture)
     })
   )
@@ -184,14 +185,14 @@ describe("DocModel", () => {
   it("types a file's kind from the registry's closed list", () => {
     // @ts-expect-error: an ending the registry does not know is no kind, to the type-check as to decoding
     const unknown: DocModuleKind = "helpers"
-    assertNone(S.decodeOption(DocModuleKind)(unknown))
+    assertNone(DocModuleKind.decodeOption(unknown))
     expect(DocModuleKind.literals).toEqual([...Struct.keys(kinds), "module"])
   })
 
   it.effect.each(refusals)(
     "refuses %s",
     Effect.fnUntraced(function* ([, input]): Effect.fn.Return<void, DocModel> {
-      const refusal = yield* Effect.flip(S.decodeUnknownEffect(DocModel)(input))
+      const refusal = yield* Effect.flip(DocModel.decodeUnknownEffect(input))
       expect(refusal).toBeInstanceOf(S.SchemaError)
     })
   )

@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 
 import { englishReason, englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -290,7 +290,7 @@ describe("the screen and the server apply decisions the same way", () => {
               ),
               (rival) => {
                 // The rival holds no decision, so the screen offers it no keep: the second keep is another person's.
-                const both = { ...s.decisions, [rival]: decisionFromFlags({ kept: true }) }
+                const both = { ...s.decisions, [rival]: RowDecision.fromFlags({ kept: true }) }
                 const clash = review({
                   formatters: englishReviewFormatters,
                   ...noHistory,
@@ -563,7 +563,7 @@ describe("what the review screen is handed for a pick, for spaces and for a stor
         s.press({ type: "Edit" as const, rowId: "row-2", column: storedChoice, value: answer })
         // As the server stores it: the one flag, and nothing else said about the row.
         const sent = s.decisions["row-2"]
-        expect(sent).toEqual(decisionFromFlags({ stored: answer }))
+        expect(sent).toEqual(RowDecision.fromFlags({ stored: answer }))
         const { current } = s.agree()
         expect(current.rows[0]?.status).toBe(answer === "Keep" ? "Already" : "Ready")
         expect(current.rows[0]?.update).toBe(answer === "Replace")

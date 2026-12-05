@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { XlsxColumn } from "./XlsxAddress.schema.ts"
 import type { XlsxDateSystem } from "./XlsxSerial.schema.ts"
@@ -289,7 +290,13 @@ export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol
     kind: S.tag("Text"),
     text: cellText.pipe(S.annotateKey({ description: "The text, never trimmed or coerced" }))
   }).pipe($I.annotate("XlsxText", { description: "Text" }))
-) {}
+) {
+  static readonly Decoded = S.toType(XlsxText).pipe(
+    withStatics((codec) => ({
+      is: S.is(codec)
+    }))
+  )
+}
 
 /** `XlsxText` on the wire. */
 export declare namespace XlsxText {
@@ -369,7 +376,7 @@ export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: u
     kind: S.tag("Unreadable"),
     raw: cellText
       .check(
-        S.makeFilter((raw: string) => !S.is(XlsxErrorCode)(raw), {
+        S.makeFilter((raw: string) => !XlsxErrorCode.is(raw), {
           title: "Unreadable cell text",
           description: "Raw text that cannot be mistaken for a recognized Excel error code",
           expected: "text that is not an error code"
@@ -443,7 +450,10 @@ export const recordHeading = (value: XlsxValue): O.Option<string> =>
   )
 
 const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pipe(
-  $I.annotate("FormulaText", { description: "XML-safe formula text without its equals sign" })
+  $I.annotate("FormulaText", { description: "XML-safe formula text without its equals sign" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -483,7 +493,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
   }).pipe($I.annotate("XlsxCell", { description: "One cell of a worksheet" }))
 ) {
   /** Whether text can be kept as a cell formula. */
-  static readonly isFormulaText = S.is(FormulaText)
+  static readonly isFormulaText = FormulaText.is
 
   /**
    * The cell as a file gives it back: a date under a format that is not a date format gets Excel's short date
@@ -496,7 +506,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
     if (XlsxValue.guards.Date(cell.value) && !dated) {
       return XlsxCell.make({ ...cell, format: XlsxNumberFormat.shortDate })
     }
-    if (XlsxValue.guards.Number(cell.value) && dated && S.is(XlsxSerial)(cell.value.value)) {
+    if (XlsxValue.guards.Number(cell.value) && dated && XlsxSerial.is(cell.value.value)) {
       return XlsxCell.make({ ...cell, value: XlsxDate.make({ serial: cell.value.value }) })
     }
     return cell

@@ -22,7 +22,6 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -32,7 +31,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries, readLine } from "../../Text.schema.ts"
 import type { Pin } from "./Alchemy.schema.ts"
-import { InstalledManifest, ProxyAsked, proxyVerdictWords } from "./Alchemy.schema.ts"
+import { InstalledManifest, ProxyAsked, ProxyVerdict } from "./Alchemy.schema.ts"
 import { lockEntry, registryHost } from "./AlchemyPin.rules.ts"
 import { RefusingProxy } from "./RefusingProxy.service.ts"
 
@@ -110,7 +109,6 @@ const copied = Effect.fn("AlchemyInstall.copied")(function* (
 
 /** A value an installed manifest holds, as the script's f-string printed it. */
 /** Two requests the proxy was sent alike: the same verdict, for the same host. */
-const sameAsked = S.toEquivalence(ProxyAsked)
 
 /** The requests in the order the run lists them: by verdict, then by host. */
 const byVerdictThenHost: Order.Order<ProxyAsked> = Order.combine(
@@ -158,12 +156,12 @@ export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRe
     }
   })
   const asked = yield* proxy.asked
-  const counted = A.sort(A.dedupeWith(asked, sameAsked), byVerdictThenHost)
+  const counted = A.sort(A.dedupeWith(asked, ProxyAsked.equivalence), byVerdictThenHost)
   yield* Effect.forEach(
     counted,
     (one) => {
-      const count = A.length(A.filter(asked, (other) => sameAsked(one, other)))
-      return Console.error(`  ${proxyVerdictWords(one.verdict)}: ${one.host} (${count})`)
+      const count = A.length(A.filter(asked, (other) => ProxyAsked.equivalence(one, other)))
+      return Console.error(`  ${ProxyVerdict.proxyVerdictWords(one.verdict)}: ${one.host} (${count})`)
     },
     { concurrency: 1, discard: true }
   )

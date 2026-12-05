@@ -173,11 +173,6 @@ const factsThrough: {
   (facts: ReadonlyArray<DraftFact>, change: number): ReadonlyArray<DraftFact>
 } = dual(2, (facts: ReadonlyArray<DraftFact>, change: number) => A.filter(facts, (fact) => changeOf(fact) <= change))
 
-const readColumns = S.decodeOption(ColumnsText)
-const readFlags = S.decodeOption(FlagsText)
-const readPatches = S.decodeOption(GroupPatches)
-const readRows = S.decodeOption(GroupRows)
-
 /** A value read, or left out. */
 const kept = <A>(read: O.Option<A>): Result.Result<A, void> =>
   O.match(read, { onNone: () => Result.failVoid, onSome: Result.succeed })
@@ -193,7 +188,7 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
   )
   const columnsAt = A.filterMap(matched, (fact) =>
     kept(
-      O.map(readColumns(fact.columns), (columns) =>
+      O.map(ColumnsText.decodeOption(fact.columns), (columns) =>
         MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })
       )
     )
@@ -203,7 +198,7 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
     kept(
       O.flatMap(fact.holds, (change) =>
         O.map(
-          readFlags(fact.flags),
+          FlagsText.decodeOption(fact.flags),
           (decision) => [fact.row, { made: { change, madeOn: fact.madeOn, decision }, by: fact.by }] as const
         )
       )
@@ -214,19 +209,23 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
     A.dedupeWith(groupOf(facts), (a, b) => a.step === b.step),
     (fact) =>
       kept(
-        O.zipWith(readPatches(fact.patch), readRows(fact.rows), (patches, rows): GroupKnown => ({
-          step: fact.step,
-          by: fact.by,
-          change: fact.change,
-          madeOn: fact.madeOn,
-          // 0 while it is in force, as the group's own state holds it.
-          undoneAt: A.reduce(
-            A.filter(undone, (one) => one.step === fact.step),
-            0,
-            (latest, one) => Math.max(latest, one.change)
-          ),
-          parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }))
-        }))
+        O.zipWith(
+          GroupPatches.decodeOption(fact.patch),
+          GroupRows.decodeOption(fact.rows),
+          (patches, rows): GroupKnown => ({
+            step: fact.step,
+            by: fact.by,
+            change: fact.change,
+            madeOn: fact.madeOn,
+            // 0 while it is in force, as the group's own state holds it.
+            undoneAt: A.reduce(
+              A.filter(undone, (one) => one.step === fact.step),
+              0,
+              (latest, one) => Math.max(latest, one.change)
+            ),
+            parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }))
+          })
+        )
       )
   )
   return { columnsAt, own: R.fromEntries(own), groups }
@@ -475,8 +474,6 @@ const standingAt: {
     ).standing
 )
 
-const noticeFromEvent = S.encodeOption(ActionNoticeText)
-
 /** The facts one input adds, read from its event; `before` is what the import held before it. */
 const factsOf: {
   (before: ReadonlyArray<DraftFact>): (input: DraftRowsInput) => ReadonlyArray<DraftFact>
@@ -508,7 +505,7 @@ const factsOf: {
         act: event.change,
         step: event.step,
         label: event.label,
-        notice: noticeFromEvent(event.notice),
+        notice: ActionNoticeText.encodeOption(event.notice),
         actor: event.actor,
         actorName: event.actorName,
         redoes: event.redoes,
@@ -538,7 +535,7 @@ const factsOf: {
         byName: event.byName,
         madeOn: event.madeOn,
         label: event.label,
-        notice: noticeFromEvent(event.notice),
+        notice: ActionNoticeText.encodeOption(event.notice),
         patch: event.patch,
         rows: event.rows
       })
@@ -628,13 +625,13 @@ const matchedLineOf = (input: {
       byMatching
     )
   )
-  const before = O.flatMap(earlier, (fact) => readColumns(fact.columns))
+  const before = O.flatMap(earlier, (fact) => ColumnsText.decodeOption(fact.columns))
   return O.flatMap(
     O.all({
       id: matchedLineId({ importId: input.importId, matching: match.matching }),
       by: match.by,
       before,
-      after: readColumns(match.columns)
+      after: ColumnsText.decodeOption(match.columns)
     }),
     ({ id, by, before, after }) => {
       const byName = O.match(

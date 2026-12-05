@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ContextLayer, Family, FamilyName, UiSystemLayer } from "../../Repo.schema.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
@@ -85,7 +86,10 @@ export declare namespace PackageRuns {
  * @category schemas
  */
 export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40)).pipe(
-  $I.annotate("PackageName", { description: "A package's or a context's name: pricing, stock-count" })
+  $I.annotate("PackageName", { description: "A package's or a context's name: pricing, stock-count" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 /** The decoded value of `PackageName`. */
 export type PackageName = typeof PackageName.Type
@@ -268,7 +272,70 @@ export const PackageTarget = Family.mapMembers(() =>
   Tuple.make(ContextPackage, DriversPackage, FoundationPackage, ToolingPackage, UiSystemPackage)
 ).pipe(
   S.toTaggedUnion("family"),
-  $I.annotate("PackageTarget", { description: "The package a run makes, by its family" })
+  $I.annotate("PackageTarget", { description: "The package a run makes, by its family" }),
+  withStatics((schema) => ({
+    /**
+     * Whether a package is a context's domain: it gets the multi-project vitest config and a `turbo.json`, and its proof
+     * scripts come with its first proof.
+     *
+     * @category models
+     */
+    isDomain: schema.match({
+      context: ({ layer }) => layer === "domain",
+      drivers: () => false,
+      foundation: () => false,
+      tooling: () => false,
+      "ui-system": () => false
+    })
+  })),
+  withStatics((schema) => ({
+    flagsOf: schema.match({
+      context: ({ layer }) => `--family context --layer ${layer}`,
+      drivers: () => "--family drivers",
+      foundation: ({ kind }) => `--family foundation --kind ${kind}`,
+      tooling: () => "--family tooling",
+      "ui-system": ({ layer }) => `--family ui-system --layer ${layer}`
+    })
+  })),
+  withStatics((schema) => ({
+    /**
+     * What a package is, in the words a description and a header start from.
+     *
+     * @category rules
+     */
+    wordsOf: schema.match({
+      context: ({ context, layer }) => `the ${context} context's ${layer}`,
+      drivers: ({ name }) => `the ${name} driver`,
+      foundation: ({ name, kind }) => `the ${name} library (${kind})`,
+      tooling: ({ name }) => `the ${name} tool`,
+      "ui-system": ({ name, layer }) => `the ${name} package of the design system (${layer})`
+    }),
+    /**
+     * A package's name: `@inventory/<context>-<layer>` for a context's layer and `@inventory/<name>` for a ui-system
+     * package; `@beep/<name>` for a driver, a foundation library and a tool.
+     *
+     * @category rules
+     */
+    packageNameOf: schema.match({
+      context: ({ context, layer }) => `@inventory/${context}-${layer}`,
+      drivers: ({ name }) => `@beep/${name}`,
+      foundation: ({ name }) => `@beep/${name}`,
+      tooling: ({ name }) => `@beep/${name}`,
+      "ui-system": ({ name }) => `@inventory/${name}`
+    }),
+    /**
+     * A package's folder, from the root.
+     *
+     * @category rules
+     */
+    folderOf: schema.match({
+      context: ({ context, layer }) => `packages/${context}/${layer}`,
+      drivers: ({ name }) => `packages/drivers/${name}`,
+      foundation: ({ name, kind }) => `packages/foundation/${kind}/${name}`,
+      tooling: ({ name }) => `packages/tooling/tool/${name}`,
+      "ui-system": ({ name }) => `packages/foundation/ui-system/${name}`
+    })
+  }))
 )
 /** The decoded value of `PackageTarget`. */
 export type PackageTarget = typeof PackageTarget.Type
@@ -281,20 +348,6 @@ export declare namespace PackageTarget {
     | ToolingPackage.Encoded
     | UiSystemPackage.Encoded
 }
-
-/**
- * Whether a package is a context's domain: it gets the multi-project vitest config and a `turbo.json`, and its proof
- * scripts come with its first proof.
- *
- * @category models
- */
-export const isDomain: (target: PackageTarget) => boolean = PackageTarget.match({
-  context: ({ layer }) => layer === "domain",
-  drivers: () => false,
-  foundation: () => false,
-  tooling: () => false,
-  "ui-system": () => false
-})
 
 const names = S.Record(S.String, S.String)
 
@@ -366,7 +419,9 @@ export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique 
     ),
     beep: BeepMeta.pipe(S.annotateKey({ description: "What kind of package it is" }))
   }).pipe($I.annotate("PackageJson", { description: "A new package's package.json" }))
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(PackageJson)
+}
 /** The encoded value of `PackageJson`, written out. */
 export declare namespace PackageJson {
   export interface Encoded {
@@ -392,7 +447,10 @@ export declare namespace PackageJson {
  * @category schemas
  */
 export const PackageJsonText = S.fromJsonString(PackageJson, { space: 2 }).pipe(
-  $I.annotate("PackageJsonText", { description: "A new package's package.json as its text" })
+  $I.annotate("PackageJsonText", { description: "A new package's package.json as its text" }),
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 /** The decoded value of `PackageJsonText`. */
 export type PackageJsonText = typeof PackageJsonText.Type

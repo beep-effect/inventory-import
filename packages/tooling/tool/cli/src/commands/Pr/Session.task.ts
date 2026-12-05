@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -64,10 +65,6 @@ const variable: {
 } = dual(2, <A>(name: string, schema: S.Codec<A, string>): Effect.Effect<O.Option<A>, never, never> =>
   Config.option(Config.schema(schema, name)).pipe(Effect.orElseSucceed(() => O.none<A>()))
 )
-
-const title = S.decodeOption(Title)
-const slug = S.decodeOption(NamedSlug)
-const key = S.decodeOption(SessionKey)
 
 /**
  * A lookup bounded by {@link LOOKUP_BUDGET} that never fails: its answer, or `empty` and a sentence saying what
@@ -142,9 +139,9 @@ const t3Part = Effect.fn("Session.t3Part")(function* (
     onNone: () => ({ found: own, notes: walked.notes }),
     onSome: (root) => ({
       found: {
-        threadId: O.orElse(key(root.threadId), () => own.threadId),
-        title: O.flatMap(root.title, title),
-        model: O.flatMap(root.model, slug)
+        threadId: O.orElse(SessionKey.decodeOption(root.threadId), () => own.threadId),
+        title: O.flatMap(root.title, Title.decodeOption),
+        model: O.flatMap(root.model, NamedSlug.decodeOption)
       },
       notes: walked.notes
     })
@@ -188,16 +185,16 @@ const claudePart = Effect.fn("Session.claudePart")(function* (
   const model = yield* bounded(sources.claudeModel(id), O.none(), "the Claude session's model was not read")
   return {
     found: {
-      sessionId: key(id),
+      sessionId: SessionKey.decodeOption(id),
       name: O.flatMap(
         O.orElse(indexName, () => sidecar.found),
-        title
+        Title.decodeOption
       ),
       entrypoint: O.flatMap(
         O.orElse(variables.claudeEntrypoint, () => O.flatMap(index.found, (found) => found.entrypoint)),
-        slug
+        NamedSlug.decodeOption
       ),
-      model: O.flatMap(model.found, slug)
+      model: O.flatMap(model.found, NamedSlug.decodeOption)
     },
     notes: [...index.notes, ...sidecar.notes, ...model.notes]
   }
@@ -208,14 +205,16 @@ const claudePart = Effect.fn("Session.claudePart")(function* (
  * word Codex adds later names no entrypoint instead of refusing the row.
  */
 // literal-case: Codex's thread sources
-const CodexSource = LiteralKit(["cli", "exec", "vscode"])
-
-/** The entrypoint each way of starting Codex is named by in a footer. */
-const codexEntrypoint = CodexSource.match({
-  cli: () => "codex-tui",
-  exec: () => "codex-exec",
-  vscode: () => "codex-app"
-})
+const CodexSource = LiteralKit(["cli", "exec", "vscode"]).pipe(
+  withStatics((schema) => ({
+    /** The entrypoint each way of starting Codex is named by in a footer. */
+    codexEntrypoint: schema.match({
+      cli: () => "codex-tui",
+      exec: () => "codex-exec",
+      vscode: () => "codex-app"
+    })
+  }))
+)
 
 /** Codex: the root thread of the spawn chain, its `name` (never its `title`), its model, how it was started. */
 const codexPart = Effect.fn("Session.codexPart")(function* (
@@ -233,24 +232,24 @@ const codexPart = Effect.fn("Session.codexPart")(function* (
       : yield* bounded(sources.codexIndexName(rootId), O.none(), "the Codex thread's name was not read from its index")
   return {
     found: {
-      sessionId: key(rootId),
+      sessionId: SessionKey.decodeOption(rootId),
       name: O.flatMap(
         O.orElse(named, () => indexed.found),
-        title
+        Title.decodeOption
       ),
       entrypoint: O.flatMap(
         O.map(
           O.filter(
             O.flatMap(root.found, (row) => row.source),
-            S.is(CodexSource)
+            CodexSource.is
           ),
-          codexEntrypoint
+          CodexSource.codexEntrypoint
         ),
-        slug
+        NamedSlug.decodeOption
       ),
       model: O.flatMap(
         O.flatMap(root.found, (row) => row.model),
-        slug
+        NamedSlug.decodeOption
       )
     },
     notes: [...root.notes, ...indexed.notes]

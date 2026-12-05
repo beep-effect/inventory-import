@@ -184,7 +184,7 @@ describe("Drizzle without a database", () => {
       })
       expect(reasonsOf(cause)).toEqual({ defects: [refused], failures: [] })
       expect(refused.message).toBe("D1 refused a write by the check item_quantityOnHand_count on item")
-      const encoded = yield* S.encodeEffect(D1CheckRefused)(refused)
+      const encoded = yield* D1CheckRefused.encodeEffect(refused)
       expect(encoded.check).toBe("item_quantityOnHand_count")
       expect(encoded.table).toBe("item")
     })

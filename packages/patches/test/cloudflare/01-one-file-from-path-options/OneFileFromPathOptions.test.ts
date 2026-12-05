@@ -22,13 +22,15 @@ import type * as Scope from "effect/Scope"
 
 import { API } from "typescript/unstable/sync"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 /** TypeScript's code for a name declared twice in one scope. */
 const duplicateIdentifier = 2300
 
 /** The project that holds the shims and nothing else, written as its tsconfig.json. */
 const ShimsProject = S.fromJsonString(
   S.Struct({ files: S.Array(S.String), compilerOptions: S.Struct({ noEmit: S.Boolean }) })
-)
+).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
 layer(NodeServices.layer)("the Cloudflare SDK's file shims, read by TypeScript's binder", (it) => {
   it.effect(
@@ -44,7 +46,7 @@ layer(NodeServices.layer)("the Cloudflare SDK's file shims, read by TypeScript's
       const shims = path.join(path.dirname(createRequire(import.meta.url).resolve("cloudflare")), "_shims/index.d.ts")
       const dir = yield* fs.makeTempDirectoryScoped()
       const config = path.join(dir, "tsconfig.json")
-      const written = yield* S.encodeEffect(ShimsProject)({ files: [shims], compilerOptions: { noEmit: true } })
+      const written = yield* ShimsProject.encodeEffect({ files: [shims], compilerOptions: { noEmit: true } })
       yield* fs.writeFileString(config, written)
       const api = yield* Effect.acquireRelease(
         Effect.sync(() => new API({ cwd: dir })),

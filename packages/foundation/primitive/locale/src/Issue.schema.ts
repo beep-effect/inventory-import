@@ -12,6 +12,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as SchemaIssue from "effect/SchemaIssue"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /** A check's stable representation, or a leaf of Effect's issue tree. */
@@ -92,7 +94,19 @@ export class LocatedIssue extends S.Opaque<LocatedIssue, { readonly brand: uniqu
       .annotateKey({ description: "The location of the rejected value in the request" }),
     issue: Issue.annotateKey({ description: "The check or leaf at this location" })
   }).pipe($I.annotate("LocatedIssue", { description: "One validation issue at the location of its value" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(LocatedIssue).pipe(
+    withStatics((codec) => ({
+      encodeResult: S.encodeResult(codec)
+    }))
+  )
+
+  static readonly Collection = S.Array(LocatedIssue).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ encodeResult: S.encodeResult(codec) })))
+    }))
+  )
+}
 export declare namespace LocatedIssue {
   export interface Encoded {
     readonly path: ReadonlyArray<string | number>
@@ -105,7 +119,6 @@ export const maxRequestIssues = 32
 /** The maximum UTF-8 size in bytes of a request rejection body. */
 export const maxRequestRejectionBytes = 8192
 
-const encodeIssue = S.encodeResult(S.fromJsonString(LocatedIssue))
 const utf8 = new TextEncoder()
 
 /** Collect a bounded prefix in Effect's issue order, keeping the outer check and the path of each leaf. */
@@ -138,7 +151,7 @@ export const locatedIssues = ({
     }
     const leaf = (kind: Issue) => {
       const located = LocatedIssue.make({ path, issue: O.isSome(check) ? check.value : kind })
-      const encoded = encodeIssue(located)
+      const encoded = LocatedIssue.FromJson.encodeResult(located)
       if (Result.isFailure(encoded)) {
         more = true
         return

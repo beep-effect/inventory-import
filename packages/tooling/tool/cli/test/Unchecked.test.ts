@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { unchecked, uncheckedLedger, uncheckedSentence } from "../src/commands/Laws/Unchecked.check.ts"
+import { unchecked, uncheckedLedger, UncheckedFinding } from "../src/commands/Laws/Unchecked.check.ts"
 import { readUnchecked } from "../src/commands/Laws/internal/uncheckedCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -36,7 +36,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* unchecked()
-  return render(uncheckedSentence)(found)
+  return render(UncheckedFinding.uncheckedSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})

@@ -10,11 +10,11 @@ import { dual, flow, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as S from "effect/Schema"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
@@ -53,15 +53,17 @@ const SINGLE_MEMBER = /^\{ readonly ([A-Za-z_$][\w$]*): [^;]+;? \}$/
 
 /** The checker's text of the encoded types that have a slice of their own. */
 // literal-case: the TypeScript checker's text of an encoded type
-const WireType = LiteralKit(["string", "number", "bigint", "Date"])
-
-/** The slice of each encoded type that has one. */
-const wireSliceOf = WireType.match({
-  string: () => SchemaIndexSlice.Enum["wire-string"],
-  number: () => SchemaIndexSlice.Enum["wire-number"],
-  bigint: () => SchemaIndexSlice.Enum["wire-bigint"],
-  Date: () => SchemaIndexSlice.Enum["wire-date"]
-})
+const WireType = LiteralKit(["string", "number", "bigint", "Date"]).pipe(
+  withStatics((schema) => ({
+    /** The slice of each encoded type that has one. */
+    wireSliceOf: schema.match({
+      string: () => SchemaIndexSlice.Enum["wire-string"],
+      number: () => SchemaIndexSlice.Enum["wire-number"],
+      bigint: () => SchemaIndexSlice.Enum["wire-bigint"],
+      Date: () => SchemaIndexSlice.Enum["wire-date"]
+    })
+  }))
+)
 
 const SLICE_TITLES: Readonly<Record<SchemaIndexSlice, string>> = {
   "wire-string": "string on the wire",
@@ -85,15 +87,8 @@ const SLICE_HOLDS: Readonly<Record<SchemaIndexSlice, string>> = {
   getters: "Named `effect/SchemaGetter` and `effect/SchemaTransformation` values for `S.decodeTo` and friends."
 }
 
-/** Where each kind of entry sorts: codecs, then checks, then combinators. */
-const kindRank: (entry: SchemaIndexEntry) => number = SchemaIndexEntry.match({
-  Codec: () => 0,
-  Check: () => 1,
-  Combinator: () => 2
-})
-
 const byKindThenName: Order.Order<SchemaIndexEntry> = Order.combine(
-  Order.mapInput(Order.Number, kindRank),
+  Order.mapInput(Order.Number, SchemaIndexEntry.kindRank),
   Order.mapInput(Order.String, (entry: SchemaIndexEntry) => entry.name)
 )
 
@@ -115,7 +110,7 @@ export const shortTypeText = (text: string): string => {
 }
 
 const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> =>
-  O.map(O.filter(O.some(encoded), S.is(WireType)), wireSliceOf)
+  O.map(O.filter(O.some(encoded), WireType.is), WireType.wireSliceOf)
 
 /**
  * The slice an index entry renders into, or none for a combinator outside the

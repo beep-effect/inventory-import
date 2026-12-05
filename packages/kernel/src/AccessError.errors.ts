@@ -14,6 +14,7 @@ import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -31,7 +32,12 @@ export const AccessReason = S.TaggedUnion({
   AgentRole: { agent: S.String, maxRole: Role, required: Role },
   NeedsEditor: { organization: S.String },
   FinishUpload: { organization: S.String }
-}).pipe($I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }))
+}).pipe(
+  $I.annotate("AccessReason", { description: "The access decision explained to the person making the request" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 export type AccessReason = typeof AccessReason.Type
 export declare namespace AccessReason {
   export type Encoded =
@@ -235,6 +241,14 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
       })
     }
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
+
+  /** The refusal as a JSON value for the API. */
+  static readonly JsonValue = S.toCodecJson(this).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
 }
 
 /**
@@ -281,6 +295,9 @@ export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
 }
 
 /**
@@ -322,6 +339,8 @@ export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
 /**
@@ -359,6 +378,8 @@ export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly b
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
 /**

@@ -31,9 +31,7 @@ export const accessFormsFor = (words: WordsShape) =>
     // alone would not say why.
     say: (cause) =>
       O.map(sayCause(cause, { fields: {} }), (said) =>
-        O.exists(failureOf(cause), S.is(ChunkNotLoaded))
-          ? { ...said, sentence: `${said.title}. ${said.sentence}` }
-          : said
+        O.exists(failureOf(cause), ChunkNotLoaded.is) ? { ...said, sentence: `${said.title}. ${said.sentence}` } : said
       ),
     issues: formIssuesOfRequest
   })

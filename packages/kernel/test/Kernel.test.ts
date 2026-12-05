@@ -56,7 +56,7 @@ describe("requireRole", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SchemaIssue.Issue | Member> {
       const run = yield* AgentRun.makeEffect({ agent: "Proposer", maxRole: "viewer" })
       const refused = yield* attempt("admin", O.some(run), "editor")
-      expect(S.is(Forbidden)(refused)).toBe(true)
+      expect(Forbidden.is(refused)).toBe(true)
       expect(refused.required).toBe("editor")
       expect(refused.reason).toBe(
         "Proposer acts for you with at most the viewer role. This needs the editor role. Do this yourself to continue."
@@ -155,10 +155,10 @@ describe("RequestSource codec", () => {
   it.effect(
     "round-trips omitted headers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(RequestSource)(request)
+      const decoded = yield* RequestSource.decodeEffect(request)
       assertNone(decoded.fetchSite)
       assertNone(decoded.origin)
-      const encoded = yield* S.encodeEffect(RequestSource)(decoded)
+      const encoded = yield* RequestSource.encodeEffect(decoded)
       expect(encoded).toStrictEqual(request)
     })
   )
@@ -169,7 +169,7 @@ describe("RequestSource codec", () => {
   ])(
     "refuses explicit undefined at $header",
     Effect.fnUntraced(function* ({ header, input }): Effect.fn.Return<void, RequestSource> {
-      const refused = yield* S.decodeUnknownEffect(RequestSource)(input).pipe(Effect.flip)
+      const refused = yield* RequestSource.decodeUnknownEffect(input).pipe(Effect.flip)
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: [header] }])
     })
   )
@@ -178,7 +178,7 @@ describe("RequestSource codec", () => {
     "accepts a method of length %i",
     Effect.fnUntraced(function* (length): Effect.fn.Return<void, S.SchemaError> {
       const method = Str.repeat(length)("x")
-      const decoded = yield* S.decodeEffect(RequestSource)({ ...request, method })
+      const decoded = yield* RequestSource.decodeEffect({ ...request, method })
       expect(decoded.method).toBe(method)
     })
   )
@@ -186,7 +186,7 @@ describe("RequestSource codec", () => {
   it.effect.each([0, 17])(
     "refuses a method of length %i",
     Effect.fnUntraced(function* (length): Effect.fn.Return<void, RequestSource> {
-      const refused = yield* S.decodeEffect(RequestSource)({ ...request, method: Str.repeat(length)("x") }).pipe(
+      const refused = yield* RequestSource.decodeEffect({ ...request, method: Str.repeat(length)("x") }).pipe(
         Effect.flip
       )
       expect(SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues).toMatchObject([{ path: ["method"] }])
@@ -276,7 +276,7 @@ describe("RequestSource.allows", () => {
   it.effect.each(allowed)(
     "allows %j",
     Effect.fnUntraced(function* (source): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      const decoded = yield* RequestSource.decodeEffect(source)
       expect(RequestSource.allows(decoded)).toBe(true)
     })
   )
@@ -284,7 +284,7 @@ describe("RequestSource.allows", () => {
   it.effect.each(refused)(
     "refuses %j",
     Effect.fnUntraced(function* (source): Effect.fn.Return<void, S.SchemaError> {
-      const decoded = yield* S.decodeEffect(RequestSource)(source)
+      const decoded = yield* RequestSource.decodeEffect(source)
       expect(RequestSource.allows(decoded)).toBe(false)
     })
   )
@@ -303,11 +303,11 @@ describe("Activity", () => {
   it.effect(
     "reads a stored NULL agent as None and stores None as NULL",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const stored = yield* S.decodeEffect(Activity)({ ...row, agent: null, reference: null })
+      const stored = yield* Activity.decodeEffect({ ...row, agent: null, reference: null })
       assertNone(stored.agent)
       assertNone(stored.reference)
       expect(stored.id).toBe(ActivityId.make(row.id))
-      const back = yield* S.encodeEffect(Activity)(stored)
+      const back = yield* Activity.encodeEffect(stored)
       expect([back.agent, back.reference]).toEqual([null, null])
     })
   )
@@ -341,9 +341,9 @@ describe("Activity", () => {
     "round-trips a stored named agent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const named = { ...row, agent: "Assistant", reference: null }
-      const stored = yield* S.decodeEffect(Activity)(named)
+      const stored = yield* Activity.decodeEffect(named)
       assertSome(stored.agent, "Assistant")
-      const encoded = yield* S.encodeEffect(Activity)(stored)
+      const encoded = yield* Activity.encodeEffect(stored)
       expect(encoded).toStrictEqual(named)
     })
   )

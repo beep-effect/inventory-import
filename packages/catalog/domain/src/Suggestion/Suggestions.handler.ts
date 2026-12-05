@@ -69,8 +69,6 @@ export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor"
  */
 export const asSuggester = (actor: Actor): Actor => Actor.make({ ...actor, agent: O.some(suggester) })
 
-const toJson = S.encodeEffect(S.fromJsonString(SuggestDigest))
-
 // What the model is told. It picks and names; it is never asked to count or to rate itself.
 const system = A.join(
   [
@@ -154,7 +152,9 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     )
   }
   if (AllowanceAnswer.guards.Uncounted(call)) return byRules(fallback.AllowanceUnavailable.make({}))
-  const sent = yield* toJson(asked).pipe(ownValue("Suggestions.propose: the question to the model did not encode"))
+  const sent = yield* SuggestDigest.FromJson.encodeEffect(asked).pipe(
+    ownValue("Suggestions.propose: the question to the model did not encode")
+  )
   const answer = yield* answerer
     .ask(
       ModelQuestion.make({

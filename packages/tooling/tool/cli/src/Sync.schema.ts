@@ -17,10 +17,10 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "./Cli.errors.ts"
 import { Repo } from "./Repo.service.ts"
-import type { Line } from "./Report.schema.ts"
 import { err, out } from "./Report.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -109,7 +109,9 @@ export class Drift extends S.Class<Drift, { readonly brand: unique symbol }>($I.
     })
   ),
   { description: "A place whose text differs from its source, and the text that repairs it" }
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(Drift)
+}
 
 /** The encoded value of `Drift`, written out. */
 export declare namespace Drift {
@@ -188,7 +190,9 @@ export class Plan extends S.Class<Plan, { readonly brand: unique symbol }>($I.id
     )
   },
   { description: "The places a sync command compared, those that differ, and what it cannot repair" }
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(Plan)
+}
 
 /** The encoded value of `Plan`, written out. */
 export declare namespace Plan {
@@ -255,7 +259,43 @@ export const SyncFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file the problem is in" })),
     message: S.String.pipe(S.annotateKey({ description: "What is wrong and what a person does about it" }))
   }
-}).pipe($I.annotate("SyncFinding", { description: "What a sync command found, wrote or would write" }))
+}).pipe(
+  $I.annotate("SyncFinding", { description: "What a sync command found, wrote or would write" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    syncSentence: schema.match({
+      Agrees: ({ command: name, checked }) =>
+        out(
+          `${name} OK  ${plural(checked, "place agrees with what it is", "places agree with what they are")} derived from`
+        ),
+      Refused: ({ command: name, places, problems, repair }) => {
+        const differing = `${plural(places, "place differs from what it is", "places differ from what they are")} derived from (\`${repair}\` writes ${places === 1 ? "it" : "them"})`
+        const needing = `${plural(problems, "problem needs", "problems need")} a person, and no command repairs ${problems === 1 ? "it" : "them"}`
+        return err(
+          `${name} FAIL  ${places > 0 && problems > 0 ? `${differing}; ${needing}` : places > 0 ? differing : needing}`
+        )
+      },
+      Differs: (at) => err(`${placed(at)}: found ${at.found}, expected ${at.expected}`),
+      Wrote: ({ command: name, places, files }) =>
+        out(`${name}  wrote ${plural(places, "place", "places")} in ${plural(files, "file", "files")}`),
+      Written: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
+      WouldWrite: ({ command: name, places, files }) =>
+        out(`${name}  would write ${plural(places, "place", "places")} in ${plural(files, "file", "files")} (dry run)`),
+      Pending: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
+      Installed: ({ command: name }) =>
+        out(`${name}  a package.json changed, so bun install ran: bun.lock follows what the package.json files say`),
+      InstallFailed: ({ command: name, output }) =>
+        err(
+          `${name} FAIL  a package.json changed and bun install did not finish, so bun.lock may not follow it: run \`bun install\` and commit bun.lock with the change. bun said:\n${output}`
+        ),
+      Unrepaired: ({ file, message }) => err(`  ${file}: ${message}`)
+    })
+  }))
+)
 
 /**
  * The decoded value of `SyncFinding`.
@@ -377,39 +417,6 @@ const plural: {
   (one: string, many: string): (count: number) => string
   (count: number, one: string, many: string): string
 } = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const syncSentence: (finding: SyncFinding) => Line = SyncFinding.match({
-  Agrees: ({ command: name, checked }) =>
-    out(
-      `${name} OK  ${plural(checked, "place agrees with what it is", "places agree with what they are")} derived from`
-    ),
-  Refused: ({ command: name, places, problems, repair }) => {
-    const differing = `${plural(places, "place differs from what it is", "places differ from what they are")} derived from (\`${repair}\` writes ${places === 1 ? "it" : "them"})`
-    const needing = `${plural(problems, "problem needs", "problems need")} a person, and no command repairs ${problems === 1 ? "it" : "them"}`
-    return err(
-      `${name} FAIL  ${places > 0 && problems > 0 ? `${differing}; ${needing}` : places > 0 ? differing : needing}`
-    )
-  },
-  Differs: (at) => err(`${placed(at)}: found ${at.found}, expected ${at.expected}`),
-  Wrote: ({ command: name, places, files }) =>
-    out(`${name}  wrote ${plural(places, "place", "places")} in ${plural(files, "file", "files")}`),
-  Written: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
-  WouldWrite: ({ command: name, places, files }) =>
-    out(`${name}  would write ${plural(places, "place", "places")} in ${plural(files, "file", "files")} (dry run)`),
-  Pending: (at) => out(`${placed(at)}: ${at.found} -> ${at.expected}`),
-  Installed: ({ command: name }) =>
-    out(`${name}  a package.json changed, so bun install ran: bun.lock follows what the package.json files say`),
-  InstallFailed: ({ command: name, output }) =>
-    err(
-      `${name} FAIL  a package.json changed and bun install did not finish, so bun.lock may not follow it: run \`bun install\` and commit bun.lock with the change. bun said:\n${output}`
-    ),
-  Unrepaired: ({ file, message }) => err(`  ${file}: ${message}`)
-})
 
 const fromTheEnd = Order.mapInput(Order.flip(Order.Number), (drift: Drift) => drift.start)
 const byPlace = Order.combine(

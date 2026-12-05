@@ -51,6 +51,7 @@ import {
 } from "lucide-react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { readBrowserDateText } from "@inventory/ui/Dates.rules"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
@@ -80,9 +81,6 @@ const CELL_KEY_SEPARATOR = "\u001f"
 const SCROLLBAR_HITBOX_SIZE = 16
 
 // JSON read and written through Schema: a value JSON cannot write, or text that is not JSON, is `None`.
-const JsonText = S.fromJsonString(S.Unknown)
-const readJson = S.decodeUnknownOption(JsonText)
-const writeJson = S.encodeUnknownOption(JsonText)
 
 const isNonEmptyText = (text: string | undefined): text is string => text !== undefined && Str.isNonEmpty(text)
 
@@ -107,7 +105,7 @@ export function stringifyUnknown(value: unknown): string {
   }
   if (value instanceof Date) return value.toISOString()
   // Local change: Schema's JSON writer where upstream has a `try` statement; a value JSON cannot write is "".
-  return O.getOrElse(writeJson(value), () => "")
+  return O.getOrElse(UnknownValue.FromJson.encodeUnknownOption(value), () => "")
 }
 
 /**
@@ -180,7 +178,9 @@ class FileCellEntry extends S.Opaque<FileCellEntry, { readonly brand: unique sym
       description: "Where the file is, when it has a URL"
     })
   }).pipe($I.annotate("FileCellEntry", { description: "One file of a file cell, as the grid reads it" }))
-) {}
+) {
+  static readonly is = S.is(FileCellEntry)
+}
 
 /** `FileCellEntry` as it is encoded. */
 declare namespace FileCellEntry {
@@ -193,10 +193,8 @@ declare namespace FileCellEntry {
   }
 }
 
-const isFileCellEntry = S.is(FileCellEntry)
-
 export function getIsFileCellData(item: unknown): item is FileCellData {
-  return isFileCellEntry(item)
+  return FileCellEntry.is(item)
 }
 
 export function getTextCellValue(value: unknown): string {
@@ -277,7 +275,7 @@ export const serializeCellValue: {
   (value: unknown, variant: ColumnVariant | undefined): string
 } = dual(2, (value: unknown, variant: ColumnVariant | undefined): string => {
   if (variant === "file" || variant === "multi-select") {
-    return P.isTruthy(value) ? O.getOrElse(writeJson(value), () => "") : ""
+    return P.isTruthy(value) ? O.getOrElse(UnknownValue.FromJson.encodeUnknownOption(value), () => "") : ""
   }
   return stringifyUnknown(value)
 })
@@ -389,7 +387,7 @@ export const parsePastedCellValue: {
     Match.when({ variant: "file" }, (): PastedValue => {
       if (Str.isEmpty(text)) return { value: [] }
       // Local change: Schema's JSON reader where upstream has a `try` statement; text that is not JSON is refused.
-      const read = readJson(text)
+      const read = UnknownValue.FromJson.decodeUnknownOption(text)
       if (O.isNone(read)) return null
       const parsed = read.value
       if (!A.isArray(parsed)) return null
@@ -898,7 +896,7 @@ const matchSelectOption: {
 
 function parseMultiSelectValues(text: string): string[] {
   // Local change: Schema's JSON reader where upstream has a `try` statement.
-  const parsed = O.getOrUndefined(readJson(text))
+  const parsed = O.getOrUndefined(UnknownValue.FromJson.decodeUnknownOption(text))
   if (A.isArray(parsed)) {
     return A.filter(parsed, P.isString)
   }
@@ -918,7 +916,7 @@ function parseTextValue(text: string): unknown {
   }
 
   // Local change: Schema's JSON reader where upstream has a `try` statement.
-  const read = readJson(text)
+  const read = UnknownValue.FromJson.decodeUnknownOption(text)
   if (O.isNone(read)) {
     const lower = Str.toLowerCase(text)
     if (lower === "true" || lower === "false") {

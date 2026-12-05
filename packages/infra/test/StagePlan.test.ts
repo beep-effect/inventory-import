@@ -405,8 +405,8 @@ describe("the plan of a stage", () => {
   it("requires encoded seeds and telemetry even when construction supplies defaults", () => {
     const { seeds, ...preview } = planOf("pr-42")
     const { telemetry, ...production } = planOf("prod")
-    assertNone(S.decodeUnknownOption(StagePlan)(preview))
-    assertNone(S.decodeUnknownOption(StagePlan)(production))
+    assertNone(StagePlan.decodeUnknownOption(preview))
+    assertNone(StagePlan.decodeUnknownOption(production))
     expect(seeds).toEqual(["organizations", "accounts"])
     expect(telemetry).toEqual(collector)
   })
@@ -420,7 +420,7 @@ describe("the plan of a stage", () => {
   })
 
   it.prop("every plan a stage name gives is a valid plan", [StageName], ([name]) => {
-    expect(S.is(StagePlan)(planOf(name))).toBe(true)
+    expect(StagePlan.is(planOf(name))).toBe(true)
   })
 
   // A plan the schema allows is exactly the plan its own stage name gives: no kind can hold another's values, so

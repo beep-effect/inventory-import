@@ -7,7 +7,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { privatePaths, privatePathsSentence } from "../src/commands/Laws/PrivatePaths.check.ts"
+import { privatePaths, PrivatePathsFinding } from "../src/commands/Laws/PrivatePaths.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -15,7 +15,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* privatePaths()
-  return render(privatePathsSentence)(found)
+  return render(PrivatePathsFinding.privatePathsSentence)(found)
 })
 
 // Put together at run time, so this file names no such path itself.

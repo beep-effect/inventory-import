@@ -11,7 +11,6 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 
 import type * as React from "react"
 
@@ -84,7 +83,7 @@ export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTab
       disabled={saving}
       onChange={(event) => {
         const role = event.target.value
-        if (S.is(Role)(role)) onRole(role)
+        if (Role.is(role)) onRole(role)
       }}
     >
       {A.map(roles, (entry) => (

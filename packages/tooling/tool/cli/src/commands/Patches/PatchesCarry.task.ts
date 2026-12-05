@@ -22,9 +22,10 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { FileSpec, PatchedManifest, patchKeyText, patchesFolder, withAppliesTo } from "./Patches.schema.ts"
@@ -54,7 +55,29 @@ export const PatchesCarryFinding = S.TaggedUnion({
     said: S.String.pipe(S.annotateKey({ description: "What git said" }))
   },
   Unread: { folder: S.String.pipe(S.annotateKey({ description: "The package's folder of patches, from the root" })) }
-}).pipe($I.annotate("PatchesCarryFinding", { description: "A package's patches carried to its new kept file" }))
+}).pipe(
+  $I.annotate("PatchesCarryFinding", { description: "A package's patches carried to its new kept file" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patchesCarrySentence: schema.match({
+      Nothing: () => out("patches:carry OK  every patch of a kept package names the file the package is redirected to"),
+      Carried: ({ folder, patches, from: old, to: now }) =>
+        out(
+          `patches:carry  ${folder}: ${patches} patch${patches === 1 ? "" : "es"} carried from ${old} to ${now}. Whether each is still needed is \`bun run beep patches prove\`'s to say`
+        ),
+      Stopped: ({ patch, from: old, to: now, said }) =>
+        err(
+          `${patch}: was made for ${old} and does not apply to ${now} (${said}). On the old pin, re-make the patch for the new code or drop it (docs/patches.md), then move the pin again`
+        ),
+      Unread: ({ folder }) =>
+        err(`${folder}: its patches cannot be read as one package's: run \`bun run beep patches check\` on the old pin`)
+    })
+  }))
+)
 
 /**
  * The decoded value of `PatchesCarryFinding`.
@@ -101,25 +124,6 @@ export declare namespace PatchesCarryFinding {
   export type Encoded = Nothing.Encoded | Carried.Encoded | Stopped.Encoded | Unread.Encoded
 }
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const patchesCarrySentence: (finding: PatchesCarryFinding) => Line = PatchesCarryFinding.match({
-  Nothing: () => out("patches:carry OK  every patch of a kept package names the file the package is redirected to"),
-  Carried: ({ folder, patches, from: old, to: now }) =>
-    out(
-      `patches:carry  ${folder}: ${patches} patch${patches === 1 ? "" : "es"} carried from ${old} to ${now}. Whether each is still needed is \`bun run beep patches prove\`'s to say`
-    ),
-  Stopped: ({ patch, from: old, to: now, said }) =>
-    err(
-      `${patch}: was made for ${old} and does not apply to ${now} (${said}). On the old pin, re-make the patch for the new code or drop it (docs/patches.md), then move the pin again`
-    ),
-  Unread: ({ folder }) =>
-    err(`${folder}: its patches cannot be read as one package's: run \`bun run beep patches check\` on the old pin`)
-})
-
 const { cases } = PatchesCarryFinding
 
 /** A kept package whose file has changed: its name, the file its patches name and the one it is redirected to. */
@@ -151,7 +155,7 @@ export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* ():
   const { sets } = yield* readPatches()
   const manifestFile = repo.join(repo.root, "package.json")
   const manifest = yield* repo.json(PatchedManifest)(manifestFile)
-  const redirected = (name: string) => O.flatMap(R.get(manifest.overrides, name), S.decodeOption(FileSpec))
+  const redirected = (name: string) => O.flatMap(R.get(manifest.overrides, name), FileSpec.decodeOption)
 
   const judged = yield* Effect.forEach(
     sets,

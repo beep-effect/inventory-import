@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { Cursor } from "@beep/agent-record-model/Evidence"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -64,7 +65,11 @@ export declare namespace CaptureLedger {
  * @category models
  */
 export const CaptureLedgerFromJson = S.fromJsonString(CaptureLedger).pipe(
-  $I.annotate("CaptureLedgerFromJson", { description: "The ledger file's text" })
+  $I.annotate("CaptureLedgerFromJson", { description: "The ledger file's text" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 export type CaptureLedgerFromJson = typeof CaptureLedgerFromJson.Type
 export declare namespace CaptureLedgerFromJson {

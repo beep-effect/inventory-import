@@ -22,6 +22,8 @@ import { betterAuth } from "better-auth"
 import type { MemoryDB } from "better-auth/adapters/memory"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
@@ -86,7 +88,9 @@ export class SignUp extends S.Opaque<SignUp, { readonly brand: unique symbol }>(
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "The organization active at sign-in" })),
     role: Role.pipe(S.annotateKey({ description: "The member's role in that organization" }))
   }).annotate({ description: "An account to sign up on the site's test construction" })
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(SignUp)
+}
 
 /** The sign-up fields as they are supplied at the boundary. */
 export declare namespace SignUp {
@@ -107,11 +111,13 @@ class SignedIn extends S.Opaque<SignedIn, { readonly brand: unique symbol }>()(
   }).annotate({ description: "The site's sign-in result for the model Worker tests" })
 ) {}
 
-const SiteExpiry = S.OptionFromNullOr(S.Struct({ session: S.Struct({ expiresAt: S.DateTimeUtcFromDate }) }))
+const SiteExpiry = S.OptionFromNullOr(S.Struct({ session: S.Struct({ expiresAt: S.DateTimeUtcFromDate }) })).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 /** The site's own session expiry, decoded independently of the model adapter. */
 export const siteExpiry = (answer: { readonly session: { readonly expiresAt: Date } } | null) =>
-  S.decodeEffect(SiteExpiry)(answer).pipe(Effect.map(O.map(({ session }) => session.expiresAt)), Effect.orDie)
+  SiteExpiry.decodeEffect(answer).pipe(Effect.map(O.map(({ session }) => session.expiresAt)), Effect.orDie)
 
 /** A rejected SDK operation in the site's test construction. */
 class SiteAuthError extends S.TaggedError<SiteAuthError, { readonly brand: unique symbol }>()(

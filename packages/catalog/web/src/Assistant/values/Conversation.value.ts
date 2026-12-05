@@ -9,6 +9,8 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { Entry } from "./Entry.value.ts"
 
@@ -20,7 +22,16 @@ export class Conversation extends S.Opaque<Conversation, { readonly brand: uniqu
     entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
     visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
   }).pipe($I.annotate("Conversation", { description: "The saved conversation and current column visibility" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ encodeOption: S.encodeOption(schema) }))
+  )
+
+  /** A conversation before anything was asked. */
+  static readonly empty = this.make({})
+}
 export declare namespace Conversation {
   export interface Encoded {
     readonly version: 2
@@ -30,4 +41,4 @@ export declare namespace Conversation {
 }
 
 /** A conversation before anything was asked. */
-export const emptyConversation: Conversation = Conversation.make({})
+export const emptyConversation: Conversation = Conversation.empty

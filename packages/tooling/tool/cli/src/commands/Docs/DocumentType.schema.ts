@@ -20,6 +20,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import {
@@ -71,7 +72,12 @@ export const DocumentTypeName = LiteralKit([
   "Note",
   "Glossary",
   "Term"
-]).pipe($I.annotate("DocumentTypeName", { description: "A document type: the value of a document's `type`" }))
+]).pipe(
+  $I.annotate("DocumentTypeName", { description: "A document type: the value of a document's `type`" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /** The decoded value of `DocumentTypeName`. */
 export type DocumentTypeName = typeof DocumentTypeName.Type
@@ -98,16 +104,20 @@ export declare namespace DocumentTypeName {
 }
 
 const slug = S.String.check(S.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
-const termFile = S.TemplateLiteralParser(["docs/terms/", slug, ".md"])
+const termFile = S.TemplateLiteralParser(["docs/terms/", slug, ".md"]).pipe(
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /** Whether the file has the address a term identifier resolves to. */
-export const isTermFile = (path: string): boolean => O.isSome(S.decodeUnknownOption(termFile)(path))
+export const isTermFile = (path: string): boolean => O.isSome(termFile.decodeUnknownOption(path))
 
 const number = S.String.check(S.isPattern(/^(?:0|[1-9]\d*)$/))
 const decisionFields = {
   ...DecisionReference.fields,
   decision: DecisionId.check(
-    S.makeFilter((decision) => S.is(DecisionFile)(decisionFile({ decision })), {
+    S.makeFilter((decision) => DecisionFile.is(decisionFile({ decision })), {
       arbitraryConstraint: { patterns: [{ source: "^decisions/[a-z]+$", flags: "" }] }
     })
   )
@@ -172,7 +182,13 @@ export const DocumentIdentifier = S.Union([
   )
 ]).pipe(
   $I.annotate("DocumentIdentifier", { description: "A goal, exploration, numbered step, term or decision" }),
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeOption: S.encodeOption(schema),
+    is: S.is(schema)
+  }))
 )
 
 /** The decoded value of `DocumentIdentifier`. */
@@ -754,7 +770,10 @@ export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand:
       ),
     $I.annotate("TermFrontmatter", { description: "The label, definition and section of a glossary term" })
   )
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(TermFrontmatter)
+  static readonly encodeEffect = S.encodeEffect(TermFrontmatter)
+}
 
 /** The encoded value of TermFrontmatter. */
 export declare namespace TermFrontmatter {
@@ -796,7 +815,11 @@ export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
   )
 ).pipe(
   S.toTaggedUnion("type"),
-  $I.annotate("DocumentFrontmatter", { description: "A document's frontmatter, decoded by the schema of its type" })
+  $I.annotate("DocumentFrontmatter", { description: "A document's frontmatter, decoded by the schema of its type" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The decoded value of `DocumentFrontmatter`. */

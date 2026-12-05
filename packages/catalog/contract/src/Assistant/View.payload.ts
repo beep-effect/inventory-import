@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { maxPrompt } from "./View.read.ts"
 import { ColumnCatalog } from "./values/ColumnCatalog.value.ts"
@@ -31,7 +33,9 @@ export class ViewRequest extends S.Opaque<ViewRequest, { readonly brand: unique 
     columns: ColumnCatalog,
     searchable: S.Boolean.annotateKey({ description: "The table has a search box over every column" })
   }).pipe($I.annotate("ViewRequest", { description: "A request for a view of a table, with the table's columns" }))
-) {}
+) {
+  static readonly Prompt = this.fields.prompt.pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
+}
 /** `ViewRequest` on the wire. */
 export declare namespace ViewRequest {
   export interface Encoded {

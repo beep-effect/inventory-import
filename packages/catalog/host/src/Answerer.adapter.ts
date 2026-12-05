@@ -90,7 +90,7 @@ export const askModel: {
   requestAnswer({
     router: self,
     name: options.name,
-    prompt: S.decodeEffect(ModelPrompt)(options).pipe(
+    prompt: ModelPrompt.decodeEffect(options).pipe(
       ownValue(`askModel: the question "${options.name}" did not read as the model's prompt`)
     ),
     schema: options.schema

@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
@@ -16,8 +15,7 @@ import { WorkflowDrift, WorkflowFingerprint } from "../src/commands/Ci/PrePushWo
 import {
   WorkflowFingerprintsFinding,
   workflowDrift,
-  workflowFingerprints,
-  workflowFingerprintsSentence
+  workflowFingerprints
 } from "../src/commands/Laws/WorkflowFingerprints.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
@@ -93,14 +91,14 @@ describe("laws workflow-fingerprints", () => {
   it.effect(
     "prints OK naming the count, or FAIL and one line per drift with the hash to write, and fails the command",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const matched = render(workflowFingerprintsSentence)([
+      const matched = render(WorkflowFingerprintsFinding.workflowFingerprintsSentence)([
         WorkflowFingerprintsFinding.cases.Matched.make({ count: 5 })
       ])
       expect(printed(matched)).toEqual([
         "out: workflow-fingerprints:check OK  the 5 workflow files match the fingerprints the pre-push plan was reviewed against (PrePushWorkflows.data.ts)"
       ])
       const actual = Str.repeat("a", 64)
-      const refused = render(workflowFingerprintsSentence)([
+      const refused = render(WorkflowFingerprintsFinding.workflowFingerprintsSentence)([
         WorkflowFingerprintsFinding.cases.Refused.make({}),
         WorkflowFingerprintsFinding.cases.Changed.make({
           file: "ci.yml",
@@ -124,8 +122,8 @@ describe("laws workflow-fingerprints", () => {
         ...A.map(plannedWorkflows, ({ file }) => WorkflowFingerprintsFinding.cases.Missing.make({ file })),
         WorkflowFingerprintsFinding.cases.Unplanned.make({ file: "new.yml" })
       ])
-      const emitted = yield* Effect.result(emit(workflowFingerprintsSentence)(found))
-      expect(Result.isFailure(emitted) && S.is(CheckFailed)(emitted.failure)).toBe(true)
+      const emitted = yield* Effect.result(emit(WorkflowFingerprintsFinding.workflowFingerprintsSentence)(found))
+      expect(Result.isFailure(emitted) && CheckFailed.is(emitted.failure)).toBe(true)
     })
   )
 
@@ -144,8 +142,8 @@ describe("laws workflow-fingerprints", () => {
         })
       )
       expect(drifts).toContainEqual(WorkflowDrift.cases.Changed.make({ file: "ci.yml", planned: ciPlanned, actual }))
-      expect(Result.isFailure(refused) && S.is(RepoError)(refused.failure)).toBe(true)
-      const message = Result.isFailure(refused) && S.is(RepoError)(refused.failure) ? refused.failure.message : ""
+      expect(Result.isFailure(refused) && RepoError.is(refused.failure)).toBe(true)
+      const message = Result.isFailure(refused) && RepoError.is(refused.failure) ? refused.failure.message : ""
       expect(message).toContain(`Review ci.yml against the publication plan and update its fingerprint to ${actual}`)
       // Every drift the law reports, the hook names, with the fingerprint to write.
       const named = A.filter(drifts, (drift) => Str.includes(drift.file)(message))

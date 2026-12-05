@@ -23,7 +23,6 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -306,7 +305,7 @@ describe("a model command's predicted change", () => {
         expect(showing(registry, counter)).toEqual(O.some({ total: 2, pending: 2, waiting: true }))
         const refused = yield* outcome(registry, take)
         assertTrue(Exit.isFailure(refused))
-        expect(O.exists(Cause.findErrorOption(refused.cause), S.is(BelowZero))).toBe(true)
+        expect(O.exists(Cause.findErrorOption(refused.cause), BelowZero.is)).toBe(true)
         // At once: the refused one is off, the bump still on its way still shows.
         expect([showing(registry, counter), registry.get(totals.pending(counter))]).toEqual([
           O.some({ total: 7, pending: 1, waiting: true }),

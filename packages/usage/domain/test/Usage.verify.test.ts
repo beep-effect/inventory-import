@@ -30,6 +30,7 @@ import { Story } from "@alchemy.run/domain/Story"
 import * as Verify from "@alchemy.run/domain/Verify"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { Usage } from "@inventory/usage-domain/Usage.model"
@@ -62,7 +63,6 @@ const RuleKind = LiteralKit([
 
 /** The kinds of rule a proof covers: an aggregate's invariant and transition, a decision's rule, a relation. */
 const provedKinds = RuleKind.pick(["invariant", "transition", "relation"])
-const isProvedKind = S.is(provedKinds)
 
 const Rules = S.Record(
   S.String,
@@ -79,7 +79,7 @@ const LockFile = S.fromJsonString(
     rules: S.StructWithRest(
       S.Struct({
         Usage: Rules.check(
-          S.makeFilter((rules) => R.some(rules, (rule) => isProvedKind(rule.kind)), {
+          S.makeFilter((rules) => R.some(rules, (rule) => provedKinds.is(rule.kind)), {
             identifier: "UsageHasProvedRules",
             title: "Usage has rules a proof covers",
             description: "At least one locked usage rule has a kind covered by a proof",
@@ -90,7 +90,13 @@ const LockFile = S.fromJsonString(
       [S.Record(S.String, Rules)]
     ).pipe(S.annotateKey({ description: "The locked rules by model name" }))
   })
-).annotate({ description: "The lock file Verify keeps beside this test" })
+)
+  .annotate({ description: "The lock file Verify keeps beside this test" })
+  .pipe(
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema)
+    }))
+  )
 
 /** The rules the lock keeps that must stay proved, by the names the report gives them. */
 const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -101,9 +107,9 @@ const lockedProved = Effect.fnUntraced(function* (): Effect.fn.Return<
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = yield* path.fromFileUrl(new URL("./Usage.lock.json", import.meta.url))
-  const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(LockFile)))
+  const lock = yield* fs.readFileString(file).pipe(Effect.flatMap(LockFile.decodeEffect))
   return A.map(
-    A.filter(R.toEntries(lock.rules.Usage), ([, rule]) => isProvedKind(rule.kind)),
+    A.filter(R.toEntries(lock.rules.Usage), ([, rule]) => provedKinds.is(rule.kind)),
     ([name]) => name
   )
 }, Effect.orDie)
@@ -129,7 +135,7 @@ layer(NodeServices.layer)("Usage", (it) => {
   ])(
     "refuses a lock with $issue",
     Effect.fnUntraced(function* ({ input }): Effect.fn.Return<void> {
-      const decoded = yield* Effect.result(S.decodeEffect(LockFile)(input))
+      const decoded = yield* Effect.result(LockFile.decodeEffect(input))
       expect(Result.isFailure(decoded)).toBe(true)
     })
   )

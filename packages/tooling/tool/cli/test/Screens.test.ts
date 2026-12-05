@@ -5,7 +5,7 @@ import { dual } from "effect/Function"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { screens, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+import { screens, ScreensFinding } from "../src/commands/Laws/Screens.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type ScreenTree = {
@@ -42,7 +42,7 @@ describe("laws screens", () => {
   it.effect(
     "passes when every package with screens is in both lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(tree(css, vite), Effect.map(screens(), render(screensSentence)))
+      const report = yield* inTree(tree(css, vite), Effect.map(screens(), render(ScreensFinding.screensSentence)))
       expect(printed(report)).toEqual(["out: check-screens OK  1 packages with screens, each in both lists: @x/ui"])
     })
   )
@@ -55,7 +55,7 @@ describe("laws screens", () => {
           '@source "../../../../packages/gone/src";\n',
           'const screenPackages = {\n  "@x/ghost": fileURLToPath(new URL("../../packages/ghost", import.meta.url))\n}\n'
         ),
-        Effect.map(screens(), render(screensSentence))
+        Effect.map(screens(), render(ScreensFinding.screensSentence))
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
@@ -71,7 +71,10 @@ describe("laws screens", () => {
   it.effect(
     "says so when the build file has no list to read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* inTree(tree(css, "export default {}\n"), Effect.map(screens(), render(screensSentence)))
+      const report = yield* inTree(
+        tree(css, "export default {}\n"),
+        Effect.map(screens(), render(ScreensFinding.screensSentence))
+      )
       expect(A.take(printed(report), 2)).toEqual([
         "err: check-screens FAIL",
         "err:   apps/inventory/vite.config.ts has no `const screenPackages = { ... }` to read"

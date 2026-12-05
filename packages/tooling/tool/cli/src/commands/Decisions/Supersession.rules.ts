@@ -91,7 +91,7 @@ export const referencesOf = (input: {
 }): Result.Result<ReadonlyArray<DecisionReference>, string> =>
   O.match(R.get(input.fields, input.key), {
     onNone: () => Result.succeed(A.empty<DecisionReference>()),
-    onSome: (value) => Result.mapError(S.decodeUnknownResult(DecisionReferences)(value), saidOf)
+    onSome: (value) => Result.mapError(DecisionReferences.decodeUnknownResult(value), saidOf)
   })
 
 /**
@@ -100,7 +100,7 @@ export const referencesOf = (input: {
  * @category rules
  */
 export const stateOf = (fields: { readonly [key: string]: unknown }): O.Option<DecisionState> =>
-  O.flatMap(R.get(fields, "state"), S.decodeUnknownOption(DecisionState))
+  O.flatMap(R.get(fields, "state"), DecisionState.decodeUnknownOption)
 
 /** The line of a key, the frontmatter's first when the key is not there. */
 const lineOf = (input: { readonly linked: Linked; readonly key: string }): number =>

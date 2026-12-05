@@ -21,7 +21,6 @@ import { RdfVocab } from "@beep/vocabulary/Rdf"
 import type { Curie } from "@beep/vocabulary/Vocab"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
-const decodeStrict = S.decodeUnknownEffect(Vocabulary, strict)
 
 const book = {
   prefLabel: "Book",
@@ -61,7 +60,7 @@ describe("Vocabulary", () => {
   it.effect(
     "decodes a two-term literal written against its encoded side",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const vocabulary = yield* decodeStrict(twoTerms)
+      const vocabulary = yield* Vocabulary.decodeUnknownEffect(twoTerms, strict)
       expect(R.keys(vocabulary.classes)).toEqual(["Book"])
       expect(R.keys(vocabulary.datatypeProperties)).toEqual(["publishedAt"])
       const decodedBook = R.get(vocabulary.classes, "Book")
@@ -103,7 +102,10 @@ describe("Vocabulary", () => {
         datatype: "xsd:boolean",
         ratification: { decision: 3 }
       } as const
-      const vocabulary = yield* decodeStrict({ ...twoTerms, datatypeProperties: { isLent: flag } })
+      const vocabulary = yield* Vocabulary.decodeUnknownEffect(
+        { ...twoTerms, datatypeProperties: { isLent: flag } },
+        strict
+      )
       assertSome(
         O.map(R.get(vocabulary.datatypeProperties, "isLent"), (term) => term.datatype),
         "xsd:boolean"
@@ -114,10 +116,13 @@ describe("Vocabulary", () => {
   it.effect(
     "defaults storesId on an omitted key and preserves an explicit false",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const vocabulary = yield* decodeStrict({
-        ...twoTerms,
-        classes: { Book: book, Periodical: { ...book, storesId: false } }
-      })
+      const vocabulary = yield* Vocabulary.decodeUnknownEffect(
+        {
+          ...twoTerms,
+          classes: { Book: book, Periodical: { ...book, storesId: false } }
+        },
+        strict
+      )
       assertSome(
         O.map(R.get(vocabulary.classes, "Book"), (term) => term.storesId),
         true
@@ -133,12 +138,14 @@ describe("Vocabulary", () => {
     "refuses an RDF keyword as a property table key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
       const { publishedAt } = twoTerms.datatypeProperties
-      const vocabulary = yield* decodeStrict(twoTerms)
+      const vocabulary = yield* Vocabulary.decodeUnknownEffect(twoTerms, strict)
       assertSome(
         O.map(R.get(vocabulary.datatypeProperties, "publishedAt"), (term) => term.datatype),
         "xsd:dateTime"
       )
-      const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, datatypeProperties: { range: publishedAt } }))
+      const refusal = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect({ ...twoTerms, datatypeProperties: { range: publishedAt } }, strict)
+      )
       expect(refusal.message).toContain('["datatypeProperties"]["range"]')
     })
   )
@@ -147,7 +154,9 @@ describe("Vocabulary", () => {
     "refuses an unregistered XSD datatype",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const publishedAt = { ...twoTerms.datatypeProperties.publishedAt, datatype: "xsd:integer" }
-      const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, datatypeProperties: { publishedAt } }))
+      const refusal = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect({ ...twoTerms, datatypeProperties: { publishedAt } }, strict)
+      )
       expect(refusal.message).toContain('["datatypeProperties"]["publishedAt"]["datatype"]')
     })
   )
@@ -155,11 +164,10 @@ describe("Vocabulary", () => {
   it.effect(
     "keeps the reserved-key diagnostic for all six RDF keywords",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string | S.SchemaError> {
-      const decode = S.decodeUnknownEffect(PropertyKey)
-      const ordinary = yield* decode("publishedAt")
+      const ordinary = yield* PropertyKey.decodeUnknownEffect("publishedAt")
       expect(ordinary).toBe("publishedAt")
       for (const key of ["domain", "range", "label", "type", "comment", "subClassOf"]) {
-        const refusal = yield* Effect.flip(decode(key))
+        const refusal = yield* Effect.flip(PropertyKey.decodeUnknownEffect(key))
         expect(refusal.message).toBe("Expected a key that is not an RDF keyword")
       }
       expect(PropertyKey.ast.checks).toMatchObject([
@@ -182,7 +190,7 @@ describe("Vocabulary", () => {
     "refuses a ratification that names a rat- record",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const named: unknown = { ...twoTerms, classes: { Book: { ...book, ratification: "rat-x" } } }
-      const refusal = yield* Effect.flip(decodeStrict(named))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(named, strict))
       expect(refusal.message).toContain("ratification")
     })
   )
@@ -194,7 +202,7 @@ describe("Vocabulary", () => {
         ...twoTerms,
         classes: { Book: { ...book, scopeNote: "Read in the reading room only." } }
       }
-      const refusal = yield* Effect.flip(decodeStrict(extra))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(extra, strict))
       expect(refusal.message).toContain("scopeNote")
     })
   )
@@ -203,7 +211,7 @@ describe("Vocabulary", () => {
     "refuses a class key in the wrong case instead of dropping it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const misspelt: unknown = { ...twoTerms, classes: { Book: book, periodical: book } }
-      const refusal = yield* Effect.flip(decodeStrict(misspelt))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(misspelt, strict))
       expect(refusal.message).toContain("periodical")
     })
   )
@@ -222,7 +230,7 @@ describe("Vocabulary", () => {
           }
         }
       }
-      const refusal = yield* Effect.flip(decodeStrict(unranged))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(unranged, strict))
       expect(refusal.message).toContain("range")
     })
   )
@@ -231,7 +239,7 @@ describe("Vocabulary", () => {
     "refuses a ratification that is not a whole number",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const fraction: unknown = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 3.5 } } } }
-      const refusal = yield* Effect.flip(decodeStrict(fraction))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(fraction, strict))
       expect(refusal.message).toContain("decision")
     })
   )
@@ -240,11 +248,11 @@ describe("Vocabulary", () => {
     "requires a ratification decision of at least one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
       const zero = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 0 } } } }
-      const refusal = yield* Effect.flip(decodeStrict(zero))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(zero, strict))
       expect(refusal.message).toContain('["classes"]["Book"]["ratification"]["decision"]')
 
       const one = { ...twoTerms, classes: { Book: { ...book, ratification: { decision: 1 } } } }
-      const vocabulary = yield* decodeStrict(one)
+      const vocabulary = yield* Vocabulary.decodeUnknownEffect(one, strict)
       assertSome(
         O.map(R.get(vocabulary.classes, "Book"), (term) => term.ratification.decision),
         1
@@ -256,7 +264,7 @@ describe("Vocabulary", () => {
     "refuses a short definition",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const short = { ...twoTerms, classes: { Book: { ...book, definition: "A book" } } }
-      const refusal = yield* Effect.flip(decodeStrict(short))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(short, strict))
       expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
     })
   )
@@ -265,7 +273,7 @@ describe("Vocabulary", () => {
     "refuses a padded definition",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const padded = { ...twoTerms, classes: { Book: { ...book, definition: ` ${book.definition}` } } }
-      const refusal = yield* Effect.flip(decodeStrict(padded))
+      const refusal = yield* Effect.flip(Vocabulary.decodeUnknownEffect(padded, strict))
       expect(refusal.message).toContain('["classes"]["Book"]["definition"]')
     })
   )
@@ -274,7 +282,7 @@ describe("Vocabulary", () => {
     "requires a final slash on the namespace IRI",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const refusal = yield* Effect.flip(
-        decodeStrict({ ...twoTerms, namespace: "https://example.org/library/ontology" })
+        Vocabulary.decodeUnknownEffect({ ...twoTerms, namespace: "https://example.org/library/ontology" }, strict)
       )
       expect(refusal.message).toContain('["namespace"]')
     })
@@ -284,13 +292,18 @@ describe("Vocabulary", () => {
     "refuses a namespace, base or gist release IRI whose host does not parse, naming the field",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
       const host = "https://999.999.999.999"
-      const namespace = yield* Effect.flip(decodeStrict({ ...twoTerms, namespace: `${host}/library/ontology/` }))
+      const namespace = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect({ ...twoTerms, namespace: `${host}/library/ontology/` }, strict)
+      )
       expect(namespace.message).toContain('["namespace"]')
       expect(namespace.message).toContain("an https IRI that parses as a URL")
-      const base = yield* Effect.flip(decodeStrict({ ...twoTerms, base: `${host}/library` }))
+      const base = yield* Effect.flip(Vocabulary.decodeUnknownEffect({ ...twoTerms, base: `${host}/library` }, strict))
       expect(base.message).toContain('["base"]')
       const gist = yield* Effect.flip(
-        decodeStrict({ ...twoTerms, gist: { ...twoTerms.gist, versionIri: `${host}/ontology/gistCore14.1.0` } })
+        Vocabulary.decodeUnknownEffect(
+          { ...twoTerms, gist: { ...twoTerms.gist, versionIri: `${host}/ontology/gistCore14.1.0` } },
+          strict
+        )
       )
       expect(gist.message).toContain('["gist"]["versionIri"]')
     })
@@ -299,7 +312,9 @@ describe("Vocabulary", () => {
   it.effect(
     "refuses a final slash on the base IRI",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Vocabulary> {
-      const refusal = yield* Effect.flip(decodeStrict({ ...twoTerms, base: `${twoTerms.base}/` }))
+      const refusal = yield* Effect.flip(
+        Vocabulary.decodeUnknownEffect({ ...twoTerms, base: `${twoTerms.base}/` }, strict)
+      )
       expect(refusal.message).toContain('["base"]')
     })
   )
@@ -307,14 +322,17 @@ describe("Vocabulary", () => {
   it.effect(
     "requires an HTTPS gist release IRI and preserves it after decoding",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Vocabulary> {
-      const vocabulary = yield* decodeStrict(twoTerms)
+      const vocabulary = yield* Vocabulary.decodeUnknownEffect(twoTerms, strict)
       expect(vocabulary.gist.versionIri).toBe(twoTerms.gist.versionIri)
 
       const refusal = yield* Effect.flip(
-        decodeStrict({
-          ...twoTerms,
-          gist: { ...twoTerms.gist, versionIri: "http://w3id.org/semanticarts/ontology/gistCore14.1.0" }
-        })
+        Vocabulary.decodeUnknownEffect(
+          {
+            ...twoTerms,
+            gist: { ...twoTerms.gist, versionIri: "http://w3id.org/semanticarts/ontology/gistCore14.1.0" }
+          },
+          strict
+        )
       )
       expect(refusal.message).toContain('["gist"]["versionIri"]')
     })
@@ -325,7 +343,7 @@ describe("the types a vocabulary module leans on", () => {
   it("rejects a rat- string on the encoded side at compile time", () => {
     // @ts-expect-error a ratification is { decision }, never the name of a rat- record
     const wrong: Ratification.Encoded = "rat-x"
-    expect(S.is(Ratification)(wrong)).toBe(false)
+    expect(Ratification.is(wrong)).toBe(false)
   })
 
   it.effect(

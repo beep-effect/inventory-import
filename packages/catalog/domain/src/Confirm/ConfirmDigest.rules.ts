@@ -12,6 +12,9 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -95,7 +98,14 @@ export const ConfirmPictureRow = RowOutcome.mapMembers(() =>
   Tuple.make(ReadyPictureRow, DecisionPictureRow, CannotPictureRow, OutPictureRow, AlreadyPictureRow)
 ).pipe(
   $I.annotate("ConfirmPictureRow", { description: "One reviewed row captured for the confirm digest." }),
-  S.toTaggedUnion("outcome")
+  S.toTaggedUnion("outcome"),
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema),
+    Collection: schema.pipe(
+      S.Array,
+      withStatics((rows) => ({ encodeEffect: S.encodeEffect(rows) }))
+    )
+  }))
 )
 export type ConfirmPictureRow = typeof ConfirmPictureRow.Type
 
@@ -126,8 +136,6 @@ export declare namespace ConfirmPictureRow {
 
 type ConfirmPicture = ReadonlyArray<ConfirmPictureRow>
 const byRow = Order.mapInput(Order.String, (entry: ConfirmPictureRow) => entry.row)
-const encodePicture = S.encodeEffect(S.Array(ConfirmPictureRow))
-const encodeJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 // Active tabs and staged plans already hold this hash. Keep the exact v1 words
 // at the hash boundary so the same picture keeps the same digest across releases.
@@ -149,7 +157,6 @@ const digestItem = (item: ItemFields.Encoded) => ({
   category: categoryWords[item.category],
   stocking: { ...item.stocking, kind: digestStocking[item.stocking.kind] }
 })
-const encodeHex = S.encodeEffect(S.Uint8ArrayFromHex)
 
 /**
  * Capture what the review shows and the exact stored items used for replacements and skips.
@@ -206,7 +213,7 @@ export const confirmPicture = (input: {
 export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPicture): Effect.fn.Return<Digest> {
   // Each stage fails only when our own code is wrong: the picture is ours, and SHA-256 over bytes cannot refuse. No
   // caller can recover, so each is a defect named at its place, never an error a caller is asked to handle.
-  const picture = yield* encodePicture(A.sort(plan, byRow)).pipe(
+  const picture = yield* ConfirmPictureRow.Collection.encodeEffect(A.sort(plan, byRow)).pipe(
     ownValue("Confirm.digestOf: the confirm picture could not be encoded")
   )
   const legacyPicture = A.map(picture, (row) => ({
@@ -218,14 +225,14 @@ export const digestOf = Effect.fn("Confirm.digestOf")(function* (plan: ConfirmPi
       onSome: ([replacement, item]) => [replacement, digestItem(item)]
     })
   }))
-  const json = yield* encodeJson(legacyPicture).pipe(
+  const json = yield* UnknownValue.FromJson.encodeEffect(legacyPicture).pipe(
     ownValue("Confirm.digestOf: the confirm picture could not be encoded")
   )
   const bytes = yield* Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(json)),
     catch: () => Invariant.make({ message: "Confirm.digestOf: the confirm picture could not be hashed" })
   }).pipe(Effect.catchTag("Invariant", (invariant) => Effect.die(invariant)))
-  const hex = yield* encodeHex(new Uint8Array(bytes)).pipe(
+  const hex = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(bytes)).pipe(
     ownValue("Confirm.digestOf: the confirm hash could not be encoded as hex")
   )
   return Digest.make(hex)

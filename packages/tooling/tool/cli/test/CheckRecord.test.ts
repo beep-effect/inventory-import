@@ -35,8 +35,6 @@ import {
 import { Width } from "../src/commands/Check/HostBudget.schema.ts"
 import { json } from "./support/tree.ts"
 
-const decodeLine = S.decodeUnknownOption(CheckRecordText)
-
 /** A run's id. */
 const idOf = (text: string) => RecordId.make(text)
 
@@ -130,7 +128,7 @@ describe("a width in a record", () => {
       })),
       laterKey: { anything: true }
     })
-    const decoded = decodeLine(line)
+    const decoded = CheckRecordText.decodeUnknownOption(line)
     expect(O.map(decoded, CheckRecordLine.guards.Ended)).toEqual(O.some(true))
     const width = O.flatMap(O.filter(decoded, CheckRecordLine.guards.Ended), (ended) =>
       O.flatMap(A.head(ended.turbo), (note) => note.turbo)
@@ -152,7 +150,7 @@ describe("a width in a record", () => {
       '"mostMemoryPressure10":0},"besideMost":0,"turbo":[{"words":["check","lint"],' +
       '"turbo":{"text":"4","count":4,"source":"Caller"},' +
       '"vitest":{"text":"auto","source":"SomethingLater"},"runs":1,"counts":{"attempted":474,"cached":0,"failed":0}}]}'
-    const decoded = O.filter(decodeLine(line), CheckRecordLine.guards.Ended)
+    const decoded = O.filter(CheckRecordText.decodeUnknownOption(line), CheckRecordLine.guards.Ended)
     const note = O.flatMap(decoded, (ended) => A.head(ended.turbo))
     expect(O.map(decoded, (ended) => ended.id)).toEqual(O.some("mx8xmf5y-mbs6hz"))
     expect(O.map(note, (kept) => O.map(kept.turbo, (width) => [width.text, width.count, width.source]))).toEqual(
@@ -192,7 +190,7 @@ describe("a width in a record", () => {
       'ions:check","and 81 more"],"turbo":{"text":"3","count":3,"source":"Shared","runs":2},"vitest":{"text' +
       '":"2","count":2,"source":"Shared","runs":2},"runs":2,"counts":{"attempted":474,"cached":0,"failed":0' +
       "}}]}"
-    const decoded = A.map([started, ended], (line) => decodeLine(line))
+    const decoded = A.map([started, ended], (line) => CheckRecordText.decodeUnknownOption(line))
     expect(A.map(decoded, (line) => O.map(line, (each) => [each._tag, each.id]))).toEqual([
       O.some(["Started", "mx9dej6l-y5on0u"]),
       O.some(["Ended", "mx9dej6l-y5on0u"])
@@ -224,10 +222,10 @@ describe("a width in a record", () => {
   })
 
   it("passes over a broken line and a line of a later version, never failing on them", () => {
-    expect(decodeLine("{ not json")).toEqual(O.none())
-    const written = Result.getOrThrow(S.encodeResult(CheckRecordLine)(endedOf("a-b")))
-    expect(decodeLine(json({ ...written, v: 2 }))).toEqual(O.none())
-    expect(decodeLine(json(written))).toEqual(O.some(endedOf("a-b")))
+    expect(CheckRecordText.decodeUnknownOption("{ not json")).toEqual(O.none())
+    const written = Result.getOrThrow(CheckRecordLine.encodeResult(endedOf("a-b")))
+    expect(CheckRecordText.decodeUnknownOption(json({ ...written, v: 2 }))).toEqual(O.none())
+    expect(CheckRecordText.decodeUnknownOption(json(written))).toEqual(O.some(endedOf("a-b")))
   })
 })
 

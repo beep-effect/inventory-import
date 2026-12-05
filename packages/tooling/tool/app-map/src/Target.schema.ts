@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 const text = S.NonEmptyString
@@ -118,6 +120,12 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
    * @category models
    */
   static readonly action = action
+
+  static readonly FromJson = S.fromJsonString(Target).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
 }
 
 /**

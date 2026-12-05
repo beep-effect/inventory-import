@@ -30,7 +30,6 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
@@ -176,7 +175,6 @@ const nativeArrayMethods: ReadonlyArray<string> = [
 const nativeArrayStatics: ReadonlyArray<string> = ["from", "of"]
 
 /** A TypeScript file, the only kind ID-3 reads: the `.mjs` scripts are outside the type-check. */
-const isTypeScript = S.is(TypeScriptFile)
 
 /**
  * The offsets of every call of a native array method `@effect/tsgo` does not flag (ID-3): `xs.includes(x)`,
@@ -190,7 +188,7 @@ export const nativeArrayCalls: {
   (read: ListedSource): (program: Node) => ReadonlyArray<number>
   (program: Node, read: ListedSource): ReadonlyArray<number>
 } = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (!isTypeScript(read.file)) return []
+  if (!TypeScriptFile.is(read.file)) return []
   const modules = namespaceImports(program)
   return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
     A.some(memberCallees(node), (callee) => isNativeArrayMember(callee, modules)) ? [node.start] : []
@@ -277,10 +275,9 @@ const isDirectiveStatement = (statement: Node): boolean => P.isString(statement[
  *
  * @example isTest("packages/client/test/SayError.test.ts") // true
  */
-export const isTest = S.is(TestFile)
+export const isTest = TestFile.is
 
 /** A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like. */
-const isConfig = S.is(ConfigFile)
 
 /**
  * Whether a file is one of our own source modules, which must open with a header (I3): not a test, a config file or
@@ -288,7 +285,7 @@ const isConfig = S.is(ConfigFile)
  *
  * @example isSourceModule("packages/catalog/domain/src/Import/Imports.handler.ts") // true
  */
-export const isSourceModule = (file: string): boolean => !isTest(file) && !isConfig(file) && !isVendoredUi(file)
+export const isSourceModule = (file: string): boolean => !isTest(file) && !ConfigFile.is(file) && !isVendoredUi(file)
 
 /**
  * The offset of a file's header that breaks I3, of its first line when a source module has none, or of the header's

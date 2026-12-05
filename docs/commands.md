@@ -656,6 +656,7 @@ Sign-in's tables
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
+| `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |
 
 ### `bun run beep app dev`
 

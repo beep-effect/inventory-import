@@ -29,6 +29,7 @@ import { Harness as HarnessKind, Sha256, TextSetting, Writer, harnessNames } fro
 import { Segment } from "@beep/agent-record-model/Evidence"
 import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
 import { ParserVersion, WitnessRow, WitnessTable, WitnessUnread } from "@beep/agent-record-model/Witness"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { ObservedFile } from "./Claims.rules.ts"
@@ -56,9 +57,25 @@ const offset = ({ segment }: Located) =>
   })
 const byOffset = Order.mapInput(Num.Order, offset)
 type ObserveUnread = (input: { readonly repository: RepositoryName; readonly source: string }) => void
-const manifestJson = S.fromJsonString(Manifest)
-const receiptsJson = Receipt.pipe(S.Array, S.fromJsonString)
-const rowsJson = WitnessRow.pipe(S.Array, S.fromJsonString)
+const manifestJson = S.fromJsonString(Manifest).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
+const receiptsJson = Receipt.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
+const rowsJson = WitnessRow.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const encodeKey = (values: ReadonlyArray<string>) =>
   A.join(
     A.map(values, (s) => `${s.length}:${s}`),
@@ -198,10 +215,10 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const names = yield* fs.readDirectory(folder)
   const manifest = yield* fs
     .readFileString(path.join(folder, "manifest.json"))
-    .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(manifestJson))))
+    .pipe(Effect.option, Effect.map(O.flatMap(manifestJson.decodeOption)))
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
-    .pipe(Effect.option, Effect.map(O.flatMap(S.decodeOption(receiptsJson))))
+    .pipe(Effect.option, Effect.map(O.flatMap(receiptsJson.decodeOption)))
   for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
     if (!Coverage.guards.Unparsed(receipt.coverage)) continue
     const { repository, harness, root } = receipt.source
@@ -230,7 +247,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
     unread({ file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] })
   for (const name of entries) {
     if (HashSet.has(known, name)) continue
-    const digest = S.decodeOption(Sha256)(Str.replace(/\.seg$/, "")(name))
+    const digest = Sha256.decodeOption(Str.replace(/\.seg$/, "")(name))
     unread({ file: `segments/${name}`, reason: "segment has no manifest entry", evidence: O.toArray(digest) })
   }
   return { segments, notice: { day: captureDay({ manifest, receipts, run }), rows: MutableList.takeAll(rows) } }
@@ -336,7 +353,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       if (rows === undefined) continue
       const directory = path.join(tables, table, `date=${batch.day}`)
       yield* fs.makeDirectory(directory, { recursive: true })
-      const json = yield* S.encodeEffect(rowsJson)(rows)
+      const json = yield* rowsJson.encodeEffect(rows)
       const suffix = yield* hash(new TextEncoder().encode(encodeKey([key, json])))
       const file = path.join(directory, `part-${suffix}.parquet`)
       yield* writePartition({ connection, table, json, file })
@@ -409,7 +426,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   const { claims, unmatched } = relateFiles(observations)
   for (const [day, entries] of R.toEntries(A.groupBy(claims, (entry) => entry.day))) {
     const rows = A.map(entries, (entry) => entry.claim)
-    const json = yield* S.encodeEffect(Claim.pipe(S.Array, S.fromJsonString))(rows)
+    const json = yield* Claim.Collection.FromJson.encodeEffect(rows)
     const directory = path.join(tables, "claim", `date=${day}`)
     yield* fs.makeDirectory(directory, { recursive: true })
     yield* writePartition({

@@ -36,7 +36,10 @@ export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique 
       description: "A vendor recovered into its complete form, even when its file cell was cut short"
     })
   )
-) {}
+) {
+  /** A new vendor's opening form. */
+  static readonly empty = this.make({})
+}
 export declare namespace VendorDraft {
   export interface Encoded {
     readonly name: string
@@ -47,4 +50,4 @@ export declare namespace VendorDraft {
   }
 }
 
-export const emptyVendor = VendorDraft.make({})
+export const emptyVendor = VendorDraft.empty

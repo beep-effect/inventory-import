@@ -18,7 +18,6 @@ import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -276,7 +275,7 @@ const newCounts = Effect.fnUntraced(function* (input: {
     appeared,
     (name) =>
       fs.readFileString(`${folder}/${name}`).pipe(
-        Effect.map((text) => O.map(S.decodeOption(S.fromJsonString(TurboRunCounts))(text), (run) => run.execution)),
+        Effect.map((text) => O.map(TurboRunCounts.FromJson.decodeOption(text), (run) => run.execution)),
         Effect.orElseSucceed(() => O.none<TurboCounts>())
       ),
     { concurrency: 1 }

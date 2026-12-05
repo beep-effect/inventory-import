@@ -30,7 +30,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -368,7 +367,7 @@ export const makeModelAtoms: {
       kept: { readonly keys: Reactivity.KeysInput; readonly answer: unknown; readonly at: DateTime.Utc }
     ): void => {
       const { keys, answer, at } = kept
-      if (!S.is(Committed)(answer)) return
+      if (!Committed.is(answer)) return
       const receipts = A.map(answer.commits, (receipt) => {
         receiptsKept += 1
         return Owed.make({ id: receiptsKept, keys, receipt, at })
@@ -516,7 +515,7 @@ export const makeModelAtoms: {
           Stream.provide(Layer.fresh(live.liveClient(who)))
         )
         return reading.pipe(
-          Stream.catchIf(S.is(NotSignedIn), (refused) =>
+          Stream.catchIf(NotSignedIn.is, (refused) =>
             Stream.unwrap(
               Effect.gen(function* () {
                 yield* refusedForWantOfAMember(refused)
@@ -673,7 +672,7 @@ export const makeModelAtoms: {
           if (Exit.isFailure(exit)) return takeOff(registry, keyOf(input), [sent.commandId])
           // Taken: what it committed, so a press the server recorded nothing for is settled once the view has applied
           // its stream's version.
-          O.map(O.liftPredicate(exit.value, S.is(Committed)), (receipt) =>
+          O.map(O.liftPredicate(exit.value, Committed.is), (receipt) =>
             registry.update(
               changes(keyOf(input)),
               A.map((change) =>

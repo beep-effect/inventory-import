@@ -5,8 +5,6 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-
 import { makeEnding } from "@beep/cli-help/Ending"
 
 import { GateFailed } from "./Reason.service.ts"
@@ -19,4 +17,4 @@ import { GateFailed } from "./Reason.service.ts"
  *
  * @category rules
  */
-export const { endingText, sayEnding } = makeEnding({ alsoSaid: S.is(GateFailed) })
+export const { endingText, sayEnding } = makeEnding({ alsoSaid: GateFailed.is })

@@ -101,6 +101,8 @@ export class MatchTakeBack extends S.Opaque<MatchTakeBack, { readonly brand: uni
    * new, read old leniently").
    */
   static readonly toWrite = MatchTakeBack.check(namesItsRowsOnce)
+
+  static readonly decodeEffect = S.decodeEffect(this)
 }
 /** `MatchTakeBack` on the wire. */
 export declare namespace MatchTakeBack {

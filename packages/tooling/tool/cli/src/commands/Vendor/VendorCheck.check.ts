@@ -21,10 +21,12 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { JsonValue } from "@beep/schema/Wire"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Unencodable } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { emptyExamplesFile } from "../Docs/Examples.task.ts"
@@ -73,7 +75,39 @@ export const VendorCheckFinding = S.TaggedUnion({
   },
   ExportsDiffer: { where: S.String.pipe(S.annotateKey({ description: "The package's folder, from the root" })) },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
-}).pipe($I.annotate("VendorCheckFinding", { description: "The kit matching its record, or each way a file does not" }))
+}).pipe(
+  $I.annotate("VendorCheckFinding", { description: "The kit matching its record, or each way a file does not" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    vendorCheckSentence: schema.match({
+      Matched: ({ files, packages, againstSource }) =>
+        out(
+          `vendor:check: ${files} vendored files in ${packages} packages match their recorded hashes` +
+            (againstSource ? " and beep-effect" : "")
+        ),
+      Patched: ({ file, patches, commit }) =>
+        out(
+          `vendor:check: patched on purpose: ${file} (${patches} patch${patches === 1 ? "" : "es"}, against beep-effect ${commit})`
+        ),
+      Missing: ({ file }) => err(`${file}: listed in vendor.json but missing`),
+      NoProvenance: ({ file, expected }) => err(`${file}: the first line is not its provenance line (${expected} …)`),
+      Changed: ({ file, sha256 }) => err(`${file}: changed since it was vendored (sha256 ${sha256})`),
+      HashDiffers: ({ file }) => err(`${file}: copied without rewrites, yet its hash differs from its source hash`),
+      PatchEqualsUpstream: ({ file }) => err(`${file}: lists a patch, yet equals upstream`),
+      PatchWithoutReason: ({ file }) => err(`${file}: a patch has no reason`),
+      PatchUnsaid: ({ file }) => err(`${file}: patched, but its first line does not say so`),
+      SourceHashWrong: ({ file, commit }) =>
+        err(`${file}: the recorded source hash is not that of beep-effect ${commit}`),
+      Stray: ({ file }) => err(`${file}: not vendored and not a local file`),
+      ExportsDiffer: ({ where }) => err(`${where}/package.json: exports differ from those recorded in vendor.json`),
+      Failed: ({ problems }) => err(`vendor:check failed: ${problems} problem${problems === 1 ? "" : "s"}`)
+    })
+  }))
+)
 
 /**
  * The decoded value of `VendorCheckFinding`.
@@ -197,36 +231,7 @@ export declare namespace VendorCheckFinding {
     | Failed.Encoded
 }
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const vendorCheckSentence: (finding: VendorCheckFinding) => Line = VendorCheckFinding.match({
-  Matched: ({ files, packages, againstSource }) =>
-    out(
-      `vendor:check: ${files} vendored files in ${packages} packages match their recorded hashes` +
-        (againstSource ? " and beep-effect" : "")
-    ),
-  Patched: ({ file, patches, commit }) =>
-    out(
-      `vendor:check: patched on purpose: ${file} (${patches} patch${patches === 1 ? "" : "es"}, against beep-effect ${commit})`
-    ),
-  Missing: ({ file }) => err(`${file}: listed in vendor.json but missing`),
-  NoProvenance: ({ file, expected }) => err(`${file}: the first line is not its provenance line (${expected} …)`),
-  Changed: ({ file, sha256 }) => err(`${file}: changed since it was vendored (sha256 ${sha256})`),
-  HashDiffers: ({ file }) => err(`${file}: copied without rewrites, yet its hash differs from its source hash`),
-  PatchEqualsUpstream: ({ file }) => err(`${file}: lists a patch, yet equals upstream`),
-  PatchWithoutReason: ({ file }) => err(`${file}: a patch has no reason`),
-  PatchUnsaid: ({ file }) => err(`${file}: patched, but its first line does not say so`),
-  SourceHashWrong: ({ file, commit }) => err(`${file}: the recorded source hash is not that of beep-effect ${commit}`),
-  Stray: ({ file }) => err(`${file}: not vendored and not a local file`),
-  ExportsDiffer: ({ where }) => err(`${where}/package.json: exports differ from those recorded in vendor.json`),
-  Failed: ({ problems }) => err(`vendor:check failed: ${problems} problem${problems === 1 ? "" : "s"}`)
-})
-
 const decoder = new TextDecoder()
-const asJson = S.encodeEffect(S.fromJsonString(S.Json))
 
 interface Checked {
   readonly problems: ReadonlyArray<VendorCheckFinding>
@@ -376,12 +381,12 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
 
       const own = yield* repo.json(ExportsOnly)(repo.join(dir, "package.json"))
       // Compared as written, since key order matters; a package.json with no exports key differs from any record.
-      const ownExports = yield* Effect.transposeOption(O.map(own.exports, asJson)).pipe(
+      const ownExports = yield* Effect.transposeOption(O.map(own.exports, JsonValue.FromJson.encodeEffect)).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.die(Unencodable.make({ message: "the package's own exports did not encode" }))
         )
       )
-      const recorded = yield* asJson(manifest.exports).pipe(
+      const recorded = yield* JsonValue.FromJson.encodeEffect(manifest.exports).pipe(
         Effect.catchTag("SchemaError", () =>
           Effect.die(Unencodable.make({ message: "the exports vendor.json records did not encode" }))
         )

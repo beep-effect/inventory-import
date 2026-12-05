@@ -20,9 +20,9 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { corpusCheck, corpusSentence } from "../src/commands/Docs/Corpus.check.ts"
+import { corpusCheck, CorpusFinding } from "../src/commands/Docs/Corpus.check.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { docsGraph, graphSentence } from "../src/commands/Docs/Graph.task.ts"
+import { docsGraph, GraphFinding } from "../src/commands/Docs/Graph.task.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -43,7 +43,7 @@ const checked = (input: {
       yield* onMain()
       yield* input.then
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(corpusCheck(), render(corpusSentence)), corpus)
+      return yield* Effect.provideContext(Effect.map(corpusCheck(), render(CorpusFinding.corpusSentence)), corpus)
     })
   )
 
@@ -253,7 +253,7 @@ describe("docs check, the corpus", () => {
         Effect.gen(function* () {
           yield* onMain()
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* Effect.provideContext(Effect.map(docsGraph(), render(graphSentence)), corpus)
+          return yield* Effect.provideContext(Effect.map(docsGraph(), render(GraphFinding.graphSentence)), corpus)
         })
       )
       const check = yield* checked({ tree, then: Effect.void })

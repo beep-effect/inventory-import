@@ -52,7 +52,9 @@ export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique 
       description: "A file that cannot be staged, said for the person: what is wrong, and what to do about it"
     })
   )
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /** The encoded value of `FileProblem`, written out. */
 export declare namespace FileProblem {

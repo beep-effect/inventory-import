@@ -7,6 +7,8 @@
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -20,7 +22,13 @@ export const NewEntry = S.TaggedUnion({
   Applied: { id, prompt, answeredBy, note, applied },
   Refused: { id, prompt, answeredBy, note, reason: S.String },
   Failed: { id, prompt, reason: S.NonEmptyString }
-}).pipe($I.annotate("NewEntry", { description: "One newly answered table-assistant request" }))
+}).pipe(
+  $I.annotate("NewEntry", { description: "One newly answered table-assistant request" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 export type NewEntry = typeof NewEntry.Type
 export declare namespace NewEntry {
   /**

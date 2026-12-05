@@ -30,12 +30,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { ComponentNamesAt, NameFault, namedFileOf, readComponentNames } from "./internal/componentNamesCode.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -103,7 +104,33 @@ export const ComponentNamesFinding = S.TaggedUnion({
   $I.annotate("ComponentNamesFinding", {
     description:
       "A screen declares one component named for its stem and a component file's exports start with its stem, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    componentNamesSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `component-names:check OK  every screen declares one component, named for its file, and every component a component file exports starts with its stem (${notRead})`
+            : `component-names:check OK  no new component is named against its file: ${componentNamesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${notRead}):`
+        ),
+      Unheld: () => err(`component-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: (at) => err(`${at.place}  ${insteadOf(at)}`),
+      Standing: ({ file, words }) => err(`${file}  ${words}`),
+      Ledger: ({ said }) => err(said),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 /**
@@ -185,31 +212,6 @@ const insteadOf = ({
 
 const notRead = `every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${componentNamesLedger} are listed`
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const componentNamesSentence: (finding: ComponentNamesFinding) => Line = ComponentNamesFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `component-names:check OK  every screen declares one component, named for its file, and every component a component file exports starts with its stem (${notRead})`
-        : `component-names:check OK  no new component is named against its file: ${componentNamesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${notRead}):`
-    ),
-  Unheld: () => err(`component-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: (at) => err(`${at.place}  ${insteadOf(at)}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
-
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
   readonly problems: ReadonlyArray<ComponentNamesFinding>
@@ -274,7 +276,7 @@ const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
       ),
     Stopped: ({ line, unread }) =>
       A.of<ComponentNamesFinding>(
-        ComponentNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+        ComponentNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 })

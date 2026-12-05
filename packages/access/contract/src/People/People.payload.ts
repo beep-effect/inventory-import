@@ -7,6 +7,8 @@
 import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../internal/identity.ts"
@@ -31,7 +33,10 @@ export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symb
       })
     )
   }).pipe($I.annotate("AddPerson", { description: "Add the person who signed up with this email, with this role" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownResult = S.decodeUnknownResult(this)
+}
 /** The encoded value of `AddPerson`, written out. */
 export declare namespace AddPerson {
   export interface Encoded {
@@ -54,7 +59,11 @@ export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique sy
       })
     )
   }).pipe($I.annotate("ChangeRole", { description: "Give a member this role" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+  )
+}
 /** The encoded value of `ChangeRole`, written out. */
 export declare namespace ChangeRole {
   export interface Encoded {

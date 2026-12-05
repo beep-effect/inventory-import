@@ -22,7 +22,12 @@ export class FileMoved extends S.TaggedError<FileMoved, { readonly brand: unique
     cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the read with" })
   },
   { description: "A chosen file that the browser could no longer read" }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly encodeOption = S.encodeOption(this)
+  static readonly is = S.is(this)
+}
 /** `FileMoved` as it is encoded. */
 export declare namespace FileMoved {
   export interface Encoded {

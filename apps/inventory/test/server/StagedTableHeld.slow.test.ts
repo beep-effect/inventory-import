@@ -126,7 +126,7 @@ layer(testAppOn(host.models))("The staged table while DraftRows is held back, on
       expect(behind).toEqual([Drafts.make({ n: 0 })])
       // Asked for in that window, the table is not there, for the uploader too: why the finish must not answer yet.
       const early = yield* Effect.flip(client.imports.table({ params: { id } }).pipe(marcus))
-      assertTrue(S.is(ImportNotFound)(early))
+      assertTrue(ImportNotFound.is(early))
 
       // DraftRows delivered: the finish answers with the import, whose table is there for the uploader as staged.
       yield* host.draftRows.open
@@ -139,7 +139,7 @@ layer(testAppOn(host.models))("The staged table while DraftRows is held back, on
 
       // A member of the other organization asks for the same import: no such import, nothing of the file.
       const elsewhere = yield* Effect.flip(client.imports.table({ params: { id: staged.id } }).pipe(as("mem_tom")))
-      assertTrue(S.is(ImportNotFound)(elsewhere))
+      assertTrue(ImportNotFound.is(elsewhere))
     })
   )
 })

@@ -17,6 +17,7 @@ import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
@@ -48,7 +49,6 @@ export const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
 
 // What the stored `stored` flag can say. Left out, the person has not said (`undecided`).
 const StoredFlag = StoredChoiceKind.pick(["Keep", "Replace"])
-const isStoredFlag = S.is(StoredFlag)
 const storedFlag = S.optionalKey(
   StoredFlag.annotateKey({
     description:
@@ -57,7 +57,7 @@ const storedFlag = S.optionalKey(
 ).pipe(
   S.decodeTo(StoredChoiceKind.pick(StoredChoiceKind.literals), {
     decode: SchemaGetter.withDefault<StoredChoiceKind>(Effect.succeed("Undecided")),
-    encode: SchemaGetter.transformOptional(O.filter(isStoredFlag))
+    encode: SchemaGetter.transformOptional(O.filter(StoredFlag.is))
   }),
   S.withConstructorDefault(Effect.succeed<StoredChoiceKind>("Undecided"))
 )
@@ -115,7 +115,10 @@ export class RowDecisionFlags extends S.Opaque<RowDecisionFlags, { readonly bran
         "What the person has decided about one row: left out, kept over another row with the same SKU, proposals accepted or undone by field, values typed by field, and stored item kept or replaced"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 /** A row's flags as they are written and sent: only the flags that say something. */
 export declare namespace RowDecisionFlags {
   export interface Encoded {
@@ -272,7 +275,20 @@ export const RowDecision = RowDecisionFlags.pipe(
   $I.annotate("RowDecision", {
     description:
       "What the person has decided about one row: where it stands, what happens to a stored item with its SKU, the proposals accepted or undone by field, and the values typed by field."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    empty: RowDecisionParts.make({}),
+    encodeEffect: S.encodeEffect(schema),
+    equivalence: S.toEquivalence(schema),
+    /** Build a decision from typed or accepted values. The unspecified parts start empty. */
+    fromParts: (parts: (typeof RowDecisionParts)["~type.make.in"]): RowDecisionParts => RowDecisionParts.make(parts),
+    /** Build the decision named by stored flags. Omitted flags start empty. */
+    fromFlags: (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecisionParts =>
+      RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags))),
+    /** The decision as its stored flags, with typed fields in item field order. */
+    toFlags: (decision: RowDecisionParts): RowDecisionFlags => flagsOf(decision)
+  }))
 )
 /** The decoded value of `RowDecision`: what the person decided about one row. */
 export type RowDecision = typeof RowDecision.Type
@@ -281,29 +297,5 @@ export declare namespace RowDecision {
   export type Encoded = RowDecisionFlags.Encoded
 }
 
-/**
- * A decision from the parts that say something; the rest start empty.
- *
- * @example decisionOf({ accepted: ["uom"] }).place.kind // "Open"
- */
-export const decisionOf = (parts: (typeof RowDecisionParts)["~type.make.in"]): RowDecision =>
-  RowDecisionParts.make(parts)
-
 /** The decision of a row the person has said nothing about. */
-export const nothingDecided: RowDecision = decisionOf({})
-
-/**
- * A decision as its stored flags: the inverse of `decisionFromFlags`.
- *
- * @example decisionToFlags(decisionOf({ accepted: ["uom"] })).accepted // ["uom"]
- */
-export const decisionToFlags = (decision: RowDecision): RowDecisionFlags => flagsOf(decision)
-
-/**
- * The decision the flags say, read as the wire's are (`partsOfFlags`): for the browser's code that builds a decision
- * in the wire's form, and for tests. A flag left out starts empty.
- *
- * @example decisionFromFlags({ out: true, Kept: true }).place // { kind: "LeftOut", wasKept: true }
- */
-export const decisionFromFlags = (flags: (typeof RowDecisionFlags)["~type.make.in"]): RowDecision =>
-  RowDecisionParts.make(partsOfFlags(RowDecisionFlags.make(flags)))
+export const nothingDecided: RowDecision = RowDecision.empty

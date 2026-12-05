@@ -28,9 +28,9 @@ import { supersedeDecisions, supersedeSentence } from "../src/commands/Decisions
 import { markedText, referencesOf, supersession, wantedMarks } from "../src/commands/Decisions/Supersession.rules.ts"
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
 import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
-import { corpusCheck, corpusSentence } from "../src/commands/Docs/Corpus.check.ts"
+import { corpusCheck, CorpusFinding } from "../src/commands/Docs/Corpus.check.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { planChanges, planChangesSentence } from "../src/commands/Docs/PlanChanges.check.ts"
+import { planChanges, PlanChangesFinding } from "../src/commands/Docs/PlanChanges.check.ts"
 import { inGitTree, inTree, mergedTwice, onMain, printed, queuedBehind } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines between the fences, then its body. */
@@ -1013,7 +1013,7 @@ describe("the comparison with main the plan law and the freeze share", () => {
           yield* repo.run("git", ["init", "-q", "-b", "work"])
           yield* commitAll("work")
           const frozen = yield* Effect.map(freeze(), render(freezeSentence))
-          const plans = yield* Effect.map(planChanges(), render(planChangesSentence))
+          const plans = yield* Effect.map(planChanges(), render(PlanChangesFinding.planChangesSentence))
           return { frozen, plans }
         })
       )
@@ -1136,7 +1136,7 @@ describe("the comparison with main the plan law and the freeze share", () => {
       const source = "docs/guide.md"
       const link = (target: string) => `[The decision](/${target})\n`
       const check = Effect.flatMap(Layer.build(CorpusLive), (context) =>
-        corpusCheck().pipe(Effect.provideContext(context), Effect.map(render(corpusSentence)))
+        corpusCheck().pipe(Effect.provideContext(context), Effect.map(render(CorpusFinding.corpusSentence)))
       )
       const reports = yield* inTree(
         { [file]: answered, [source]: link(file) },

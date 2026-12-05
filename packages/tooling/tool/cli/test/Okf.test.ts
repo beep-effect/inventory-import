@@ -21,7 +21,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { okfCheck, okfSentence } from "../src/commands/Docs/Okf.check.ts"
+import { okfCheck, OkfFinding } from "../src/commands/Docs/Okf.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
@@ -48,7 +48,7 @@ const checked = (tree: Tree) =>
     Effect.gen(function* () {
       yield* onMain()
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(okfCheck(), render(okfSentence)), corpus)
+      return yield* Effect.provideContext(Effect.map(okfCheck(), render(OkfFinding.okfSentence)), corpus)
     })
   )
 

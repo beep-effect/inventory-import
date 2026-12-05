@@ -8,24 +8,20 @@ import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
-import type { Relation } from "@beep/vocabulary/Taxonomy"
-import { RelationKind, Term, TermKind } from "@beep/vocabulary/Taxonomy"
+import { Relation, RelationKind, Term, TermKind } from "@beep/vocabulary/Taxonomy"
 
 type Endpoint = Pick<Term, "id" | "label"> & { readonly kind: Term["kind"] | "Datatype" }
 
 const PropertyTarget = RelationKind.pick(["Range", "ValueScheme", "Datatype"])
 type PropertyTarget = typeof PropertyTarget.Type
-const isTargetKind = S.is(PropertyTarget)
 
 type Edge = {
   readonly from: Endpoint
   readonly to: Endpoint
 } & ({ readonly kind: "Parent" } | { readonly kind: PropertyTarget; readonly property: Term })
 
-const isPropertyTarget = (relation: Relation): relation is Relation & { readonly kind: PropertyTarget } =>
-  isTargetKind(relation.kind)
+const isPropertyTarget = Relation.isAnyOf(PropertyTarget.literals)
 
 /** Immediate relationships of the selected class, in their asserted direction. */
 export const classEdges = ({ term, terms }: { readonly term: Term; readonly terms: ReadonlyArray<Term> }) => {

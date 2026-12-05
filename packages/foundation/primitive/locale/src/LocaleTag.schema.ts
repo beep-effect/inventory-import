@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -23,7 +26,10 @@ export const LocaleTag = LiteralKit(["en", "es", "es-MX", "en-XA"]).pipe(
   $I.annotate("LocaleTag", {
     description:
       "A language the app can be read in: English, Spanish, Spanish as written in Mexico, or the pseudo-locale made from the English"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type LocaleTag = typeof LocaleTag.Type
 export declare namespace LocaleTag {
@@ -40,7 +46,10 @@ export const Shipped = LocaleTag.pick(["en", "es", "es-MX"]).pipe(
   $I.annotate("Shipped", {
     description:
       "A language a person can choose to read the app in: every language but the pseudo-locale, which only the development switch offers"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type Shipped = typeof Shipped.Type
 export declare namespace Shipped {

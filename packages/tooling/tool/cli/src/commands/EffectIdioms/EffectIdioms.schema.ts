@@ -15,6 +15,7 @@ import type * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -274,7 +275,9 @@ export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly 
       description: "The installed effect version and public export map."
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(EffectRootManifest)
+}
 export declare namespace EffectRootManifest {
   export interface Encoded {
     readonly version: string
@@ -354,7 +357,10 @@ export const ExportPattern = S.String.check(
     decode: SchemaGetter.transform(patternPartsOf),
     encode: SchemaGetter.transform(({ base, trailer }: ExportPatternParts.Encoded) => `${base}*${trailer}`)
   }),
-  $I.annotate("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" })
+  $I.annotate("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `ExportPattern`. */
@@ -378,7 +384,23 @@ export const TableProblem = S.TaggedUnion({
   Doubled: { specifier: tableSpecifier },
   Stale: { specifier: tableSpecifier },
   StaleOverlay: { specifier: tableSpecifier }
-}).pipe($I.annotate("TableProblem", { description: "One way the curated tables disagree with what is installed" }))
+}).pipe(
+  $I.annotate("TableProblem", { description: "One way the curated tables disagree with what is installed" }),
+  withStatics((schema) => ({
+    /**
+     * The line a table problem is said in.
+     *
+     * @example TableProblem.tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // "stale: effect/Gone is not installed"
+     * @category formatting
+     */
+    tableProblemSentence: schema.match({
+      Unplaced: ({ specifier }) => `unplaced: ${specifier} is in neither the needs nor the exclusion table`,
+      Doubled: ({ specifier }) => `doubled: ${specifier} is in both the needs and the exclusion table`,
+      Stale: ({ specifier }) => `stale: ${specifier} is not installed`,
+      StaleOverlay: ({ specifier }) => `stale overlay: ${specifier} is not a listed module`
+    })
+  }))
+)
 
 /** The decoded value of `TableProblem`. */
 export type TableProblem = typeof TableProblem.Type
@@ -415,16 +437,3 @@ export declare namespace TableProblem {
   }
   export type Encoded = Unplaced.Encoded | Doubled.Encoded | Stale.Encoded | StaleOverlay.Encoded
 }
-
-/**
- * The line a table problem is said in.
- *
- * @example tableProblemSentence(TableProblem.cases.Stale.make({ specifier: "effect/Gone" })) // "stale: effect/Gone is not installed"
- * @category formatting
- */
-export const tableProblemSentence = TableProblem.match({
-  Unplaced: ({ specifier }) => `unplaced: ${specifier} is in neither the needs nor the exclusion table`,
-  Doubled: ({ specifier }) => `doubled: ${specifier} is in both the needs and the exclusion table`,
-  Stale: ({ specifier }) => `stale: ${specifier} is not installed`,
-  StaleOverlay: ({ specifier }) => `stale overlay: ${specifier} is not a listed module`
-})

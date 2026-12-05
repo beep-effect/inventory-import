@@ -94,7 +94,6 @@ export const headerSearchRows = 20
  *
  * @category constructors
  */
-export const emptyCell: Cell = Cell.make({ type: "Empty", text: "" })
 
 const plainNumber = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 15 })
 
@@ -467,7 +466,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
 
     // A row that stops before the last column reads as empty cells there, as a spreadsheet shows it.
     const cells: Array<Cell> = A.makeBy(width, (k) =>
-      O.match(A.get(row.cells, firstColumn + k), { onNone: () => emptyCell, onSome: identity })
+      O.match(A.get(row.cells, firstColumn + k), { onNone: () => Cell.empty, onSome: identity })
     )
     const extra: Array<ExtraCell> = []
     A.forEach(row.cells, (cell, c) => {

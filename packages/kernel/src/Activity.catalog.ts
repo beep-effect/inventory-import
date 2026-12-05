@@ -11,6 +11,7 @@ import type { Book } from "@beep/locale/Catalog"
 import { SourceHash, modelEntry } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 import type { WordsShape } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Role } from "./Role.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -217,7 +218,10 @@ export declare namespace ActivityFact {
  */
 export const DownloadFact = S.Union([ActivityFact.cases.Downloaded, ActivityFact.cases.ReviewDownload]).pipe(
   S.toTaggedUnion("_tag"),
-  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" })
+  $I.annotate("DownloadFact", { description: "The facts recorded for a browser-prepared or server-issued CSV" }),
+  withStatics((schema) => ({
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 export type DownloadFact = typeof DownloadFact.Type
 export declare namespace DownloadFact {

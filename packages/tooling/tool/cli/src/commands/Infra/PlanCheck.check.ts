@@ -26,11 +26,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { PositiveIntegerText } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -58,7 +59,10 @@ export const modelWorkerResource = "ModelWorker"
  */
 // literal-case: Alchemy's plan writes these actions
 export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", "delete", "orphaned", "noop"]).pipe(
-  $I.annotate("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" })
+  $I.annotate("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /**
@@ -102,7 +106,34 @@ export const PlanFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("PlanFinding", {
     description: "Whether a printed plan keeps the database's rows and the models' records"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * What each finding prints.
+     *
+     * @category rendering
+     */
+    planSentence: schema.match({
+      Keeps: ({ resources }) =>
+        out(`infra plan-check OK  the plan names ${resources} resources and keeps the database's rows`),
+      LosesDatabase: ({ action }) =>
+        err(
+          PlanAction.is.create(action) || PlanAction.is.adopted(action)
+            ? "infra plan-check REFUSED  the plan must keep the existing database in staging's Alchemy state. Verify the staged data and state before retrying. Nothing was deployed."
+            : `infra plan-check REFUSED  the plan would ${action} the database, and the app would then hold none of its rows. Nothing was deployed. If this is meant, take a dump first (docs/operations.md, "A dump of a stage's database") and deploy from a workstation.`
+        ),
+      LosesModels: ({ action }) =>
+        err(
+          PlanAction.is.create(action) || PlanAction.is.adopted(action)
+            ? "infra plan-check REFUSED  the plan must keep the existing model Worker in staging's Alchemy state. Verify its Durable Objects and state before retrying. Nothing was deployed."
+            : `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
+        ),
+      Unreadable: ({ why }) =>
+        err(
+          `infra plan-check REFUSED  this is not a plan as \`alchemy deploy --dry-run\` prints one: ${why}. Nothing was deployed.`
+        )
+    })
+  }))
 )
 
 /**
@@ -154,19 +185,18 @@ const colourCodes = new RegExp(String.raw`${escapeCharacter}\[[0-9;]*m`, "g")
 /** One resource's line: `[<resource>] <action>`, after the time and level a log line starts with. */
 const resourceLine = new RegExp(String.raw`\[([^\]\s]+)\] (${A.join(A.map(PlanAction.literals, Regex.escape), "|")})\b`)
 
-const decodeAction = S.decodeUnknownOption(PlanAction)
-
 /** The resource and the action a line names, when it is a resource's line. */
 const named = (line: string) =>
   pipe(
     Str.match(resourceLine)(line),
-    O.flatMap((found) => O.all({ resource: O.fromUndefinedOr(found[1]), action: decodeAction(found[2]) }))
+    O.flatMap((found) =>
+      O.all({ resource: O.fromUndefinedOr(found[1]), action: PlanAction.decodeUnknownOption(found[2]) })
+    )
   )
 
 const planPrefix = /^\[\d{2}:\d{2}:\d{2}\.\d{3}\] INFO: /
 const changes = A.filter(PlanAction.literals, (action) => !PlanAction.is.noop(action))
 const countLabel = new RegExp(String.raw`^([1-9]\d*) (to (?:${A.join(changes, "|")})|binding changes|tasks)$`)
-const readCount = S.decodeUnknownOption(S.NumberFromString.check(S.isInt(), S.isGreaterThan(0)))
 
 const bareLine = (line: string): string => pipe(line, Str.replace(/\r$/, ""), Str.replace(planPrefix, ""))
 
@@ -176,7 +206,7 @@ const readSummary = (summary: string) => {
   const parsed = A.map(Str.split(", ")(Str.slice(6)(summary)), (part) =>
     pipe(
       Str.match(countLabel)(part),
-      O.flatMap((match) => O.all([O.fromUndefinedOr(match[2]), readCount(match[1])]))
+      O.flatMap((match) => O.all([O.fromUndefinedOr(match[2]), PositiveIntegerText.decodeUnknownOption(match[1])]))
     )
   )
   const counts = A.getSomes(parsed)
@@ -312,7 +342,7 @@ const strictRows = (lines: ReadonlyArray<string>) => {
     A.filterMap(
       rows,
       Filter.fromPredicateOption(({ resource, action }) =>
-        O.map(decodeAction(action), (decoded) => ({ resource, action: decoded }))
+        O.map(PlanAction.decodeUnknownOption(action), (decoded) => ({ resource, action: decoded }))
       )
     )
   )
@@ -378,32 +408,6 @@ const inspectPlan = (input: { readonly printed: string; readonly requireExisting
  * @category rules
  */
 export const planFinding = (printed: string): PlanFinding => inspectPlan({ printed, requireExistingData: false })
-
-/**
- * What each finding prints.
- *
- * @category rendering
- */
-export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
-  Keeps: ({ resources }) =>
-    out(`infra plan-check OK  the plan names ${resources} resources and keeps the database's rows`),
-  LosesDatabase: ({ action }) =>
-    err(
-      PlanAction.is.create(action) || PlanAction.is.adopted(action)
-        ? "infra plan-check REFUSED  the plan must keep the existing database in staging's Alchemy state. Verify the staged data and state before retrying. Nothing was deployed."
-        : `infra plan-check REFUSED  the plan would ${action} the database, and the app would then hold none of its rows. Nothing was deployed. If this is meant, take a dump first (docs/operations.md, "A dump of a stage's database") and deploy from a workstation.`
-    ),
-  LosesModels: ({ action }) =>
-    err(
-      PlanAction.is.create(action) || PlanAction.is.adopted(action)
-        ? "infra plan-check REFUSED  the plan must keep the existing model Worker in staging's Alchemy state. Verify its Durable Objects and state before retrying. Nothing was deployed."
-        : `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
-    ),
-  Unreadable: ({ why }) =>
-    err(
-      `infra plan-check REFUSED  this is not a plan as \`alchemy deploy --dry-run\` prints one: ${why}. Nothing was deployed.`
-    )
-})
 
 /**
  * Reads the file a workflow step wrote the plan to.

@@ -23,15 +23,15 @@ import {
   scratchEnd,
   scratchList,
   scratchNew,
-  scratchSentence,
-  scratchTest
+  scratchTest,
+  ScratchFinding
 } from "./Scratch.task.ts"
-import { Template, templates } from "./ScratchTemplates.data.ts"
+import { Template } from "./ScratchTemplates.data.ts"
 
 const name = Argument.String("name").pipe(
   Argument.withDescription("The experiment's name: small letters, digits and hyphens (stock-count)")
 )
-const template = Flag.Literals("template", templates).pipe(
+const template = Flag.Literals("template", Template.literals).pipe(
   Flag.withDescription(
     "What it starts from: a probe, a service with a test layer, a screen, a Verify model, or a served model (a view, a policy and an outside system behind its Api)"
   ),
@@ -44,7 +44,7 @@ const question = Flag.String("question").pipe(
 
 /** `scratch new <name> [--template probe|service|screen|verify|served]`: an experiment whose test already passes. */
 export const scratchNewCommand = Command.make("new", { name, template, question }, (flags) =>
-  Effect.flatMap(scratchNew(flags), emit(scratchSentence))
+  Effect.flatMap(scratchNew(flags), emit(ScratchFinding.scratchSentence))
 ).pipe(
   Command.withShortDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"),
   Command.withDescription(
@@ -63,7 +63,7 @@ const testedName = Argument.String("name").pipe(
 
 /** `scratch test [name]`: the experiments' tests, or one experiment's only. */
 export const scratchTestCommand = Command.make("test", { name: testedName }, (flags) =>
-  Effect.flatMap(scratchTest(flags.name, bunTests), emit(scratchSentence))
+  Effect.flatMap(scratchTest(flags.name, bunTests), emit(ScratchFinding.scratchSentence))
 ).pipe(
   Command.withDescription("Run every experiment's tests, or one experiment's only"),
   examples([
@@ -74,7 +74,7 @@ export const scratchTestCommand = Command.make("test", { name: testedName }, (fl
 
 /** `scratch list`: what is open, what is past a limit, and what the ended ones taught. */
 export const scratchListCommand = Command.make("list", {}, () =>
-  Effect.flatMap(scratchList(), emit(scratchSentence))
+  Effect.flatMap(scratchList(), emit(ScratchFinding.scratchSentence))
 ).pipe(
   Command.withDescription("The open experiments with their age and size, and the log of the ended ones"),
   example({ does: "Lists the open experiments with their age and size, and the log of the ended ones" })
@@ -82,7 +82,7 @@ export const scratchListCommand = Command.make("list", {}, () =>
 
 /** `scratch check`: the scratchpad's own rules, then the type-checker with the Effect diagnostics. */
 export const scratchCheckCommand = Command.make("check", {}, () =>
-  Effect.flatMap(scratchCheck(bunTypes, bunFiles), emit(scratchSentence))
+  Effect.flatMap(scratchCheck(bunTypes, bunFiles), emit(ScratchFinding.scratchSentence))
 ).pipe(
   Command.withDescription(
     "No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them"
@@ -99,7 +99,7 @@ const to = Flag.String("to").pipe(
 export const scratchGraduateCommand = Command.make("graduate", { name, to, learned }, (flags) =>
   Effect.flatMap(
     scratchEnd({ name: flags.name, to: O.some(flags.to), learned: flags.learned }, bunInstall),
-    emit(scratchSentence)
+    emit(ScratchFinding.scratchSentence)
   )
 ).pipe(
   Command.withDescription("End an experiment whose code moved into a package: delete its folder and log it"),
@@ -113,7 +113,7 @@ export const scratchGraduateCommand = Command.make("graduate", { name, to, learn
 export const scratchDropCommand = Command.make("drop", { name, learned }, (flags) =>
   Effect.flatMap(
     scratchEnd({ name: flags.name, to: O.none(), learned: flags.learned }, bunInstall),
-    emit(scratchSentence)
+    emit(ScratchFinding.scratchSentence)
   )
 ).pipe(
   Command.withDescription("End an experiment that is not pursued: delete its folder and log what it taught"),

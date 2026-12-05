@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { CellText } from "./CellText.value.ts"
@@ -80,7 +81,12 @@ export const Action = ActionType.toTaggedUnion("type")({
   Revert: { rowId: S.String, column: S.String, how: RevertHow },
   Undo: {},
   Redo: {}
-}).pipe($I.annotate("Action", { description: "One thing the person did on the review" }))
+}).pipe(
+  $I.annotate("Action", { description: "One thing the person did on the review" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `Action`. */
 export type Action = typeof Action.Type

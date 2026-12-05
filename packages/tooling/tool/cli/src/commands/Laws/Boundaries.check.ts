@@ -78,11 +78,12 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { ContextLayer, FamilyName, UiSystemLayer, scratchpadFolder } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier, relativePathOf } from "../../Specifier.schema.ts"
 import { objectOf, stringsIn } from "../../Sync.rules.ts"
@@ -96,19 +97,30 @@ import { child, children, isNode, nodes, stringValueOf } from "./internal/tryCod
 
 /** A TypeScript module the boundaries law reads in a package's `src/` and `test/`: `.ts`, `.mts` or `.tsx`. */
 const ModuleFile = S.String.check(S.isPattern(/\.(m?ts|tsx)$/, { expected: "a .ts, .mts or .tsx file" })).pipe(
-  $I.annotate("ModuleFile", { description: "A TypeScript module the boundaries law reads in src/ and test/" })
+  $I.annotate("ModuleFile", { description: "A TypeScript module the boundaries law reads in src/ and test/" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** A code file at the repository's root: JavaScript or TypeScript, of any module kind. */
 const RootCodeFile = S.String.check(
   S.isPattern(/\.(c?m?[jt]s|tsx)$/, { expected: "a JavaScript or TypeScript file" })
-).pipe($I.annotate("RootCodeFile", { description: "A code file at the repository's root, of any module kind" }))
+).pipe(
+  $I.annotate("RootCodeFile", { description: "A code file at the repository's root, of any module kind" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** A code file of a package read beside its `src/` and `test/` modules: JavaScript or TypeScript, of any module kind. */
 const BesideCodeFile = S.String.check(
   S.isPattern(/\.(c?m?[jt]sx?)$/, { expected: "a JavaScript or TypeScript file" })
 ).pipe(
-  $I.annotate("BesideCodeFile", { description: "A code file of a package outside what is read as src/ and test/" })
+  $I.annotate("BesideCodeFile", { description: "A code file of a package outside what is read as src/ and test/" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -241,7 +253,115 @@ export const BoundariesFinding = S.TaggedUnion({
     word: S.Option(S.String).pipe(S.annotateKey({ description: "The layer it names, or none when it names none" })),
     accepted: S.Array(S.String).pipe(S.annotateKey({ description: "The layers its family takes, none for most" }))
   }
-}).pipe($I.annotate("BoundariesFinding", { description: "Every workspace within its row, or each import against it" }))
+}).pipe(
+  $I.annotate("BoundariesFinding", { description: "Every workspace within its row, or each import against it" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    boundariesSentence: schema.match({
+      Held: ({ workspaces }) => out(`check-boundaries OK  ${workspaces} workspaces`),
+      Refused: () => err("check-boundaries FAIL"),
+      DeclaredAgainstRow: ({ name, dependency }) =>
+        err(`  ${name} declares ${dependency}, which its layer may not use`),
+      IntoApps: ({ where, specifier }) => err(`  ${where} imports "${specifier}": a package never reaches into apps/`),
+      OutOfPackage: ({ where, specifier }) =>
+        err(
+          `  ${where} imports "${specifier}": a relative path never reaches into another package. Import it by that package's name, from what that package exports (imports.md, IM-6)`
+        ),
+      Undeclared: ({ where, imported, name }) => err(`  ${where} imports ${imported}, which ${name} does not declare`),
+      UndeclaredThirdParty: ({ where, imported, name }) =>
+        err(`  ${where} imports ${imported}, which ${name} does not declare (add it where it is used)`),
+      TestOnly: ({ where, imported, name }) =>
+        err(
+          `  ${where} imports ${imported}, which ${name} declares only for its tests (devDependencies): declare it in dependencies, or keep it in test`
+        ),
+      ImportedAgainstRow: ({ where, imported }) => err(`  ${where} imports ${imported}, which its layer may not use`),
+      ClosedKind: ({ where, specifier, ending, from, importedBy }) =>
+        err(
+          `  ${where} imports ${specifier}, a .${ending}.ts file: ${importerName(from)} never loads one (${A.join(importedBy, ", ")} may; Kinds.schema.ts). Write \`import type\` if only its types are read`
+        ),
+      ForeignHostFile: ({ where, specifier }) =>
+        err(
+          `  ${where} imports ${specifier}, which is not a .table.ts file: a host imports another context's host for its tables alone, so a foreign key across contexts is typed (docs/standards/tables.md, TB-3). Reach the rest through that context's contract`
+        ),
+      DrizzleOutside: ({ where, imported }) =>
+        err(
+          `  ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
+        ),
+      DeclaresDrizzle: ({ name, dependency }) =>
+        err(
+          `  ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
+        ),
+      TableOutside: ({ where, specifier, ending }) =>
+        err(
+          `  ${where} imports ${specifier}, a .${ending}.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)`
+        ),
+      TableReexport: ({ where, specifier }) =>
+        err(
+          `  ${where} re-exports ${specifier}, which is not a .table.ts file: a table file hands on tables alone, since another context's host may import it (docs/standards/tables.md, TB-2 and TB-3)`
+        ),
+      DriverServerHalf: ({ where, specifier }) =>
+        err(
+          `  ${where} imports ${specifier}: a web package imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)`
+        ),
+      HostOutside: ({ where, specifier }) =>
+        err(
+          `  ${where} imports ${specifier}, an entry of a host, which loads Drizzle: the app imports a host, a type included, only on its server side, ${serverSide} (docs/standards/tables.md, TB-4). Move this file there, or reach the context through its contract, its domain or its web package`
+        ),
+      BrowserServerHalf: ({ where, specifier }) =>
+        err(
+          `  ${where} imports ${specifier}: the app's browser code, outside its server side (${serverSide}), imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries`
+        ),
+      OneFileKey: ({ where, key, layer }) =>
+        err(
+          `  ${where} exports ${key}, a key that names one file: a ${layer} exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
+        ),
+      NotAKindPattern: ({ where, key, layer }) =>
+        err(
+          `  ${where} exports ${key}: a ${layer}'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a ${layer} (Kinds.schema.ts)`
+        ),
+      DeclaresScratchpad: ({ name, dependency }) =>
+        err(`  ${name} declares ${dependency}: nothing depends on the scratchpad. Move what it needs into a package`),
+      IntoScratchpad: ({ where, specifier }) =>
+        err(
+          `  ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
+        ),
+      IntoTests: ({ where, specifier }) =>
+        err(
+          `  ${where} reaches "${specifier}", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (${srcAloneDecision})`
+        ),
+      TestGlobal: ({ where }) =>
+        err(
+          `  ${where} declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (${srcAloneDecision}). Declare it in src if the source may use it, or give the tests a module that exports it`
+        ),
+      TestAugments: ({ where, module }) =>
+        err(
+          `  ${where} declares the module "${module}": the source is type-checked in one program with its tests and would see the declaration too (${srcAloneDecision}). Declare it in src if the source may use it`
+        ),
+      TestPatternOnly: ({ where, specifier, pattern, declaredIn }) =>
+        err(
+          `  ${where} imports "${specifier}", which only ${declaredIn}'s declare module "${pattern}" types: the source is type-checked in one program with its tests (${srcAloneDecision}). Declare "${pattern}" in src as well`
+        ),
+      UnknownFamily: ({ name, word, accepted }) =>
+        err(
+          `  ${name} ${O.match(word, { onNone: () => "names no family", onSome: (family) => `names the family "${family}", which the boundaries law does not know` })} (beep.family in its package.json): name one of ${A.join(accepted, ", ")}`
+        ),
+      UnknownLayer: ({ name, family, word, accepted }) =>
+        err(
+          `  ${name} ${O.match(word, { onNone: () => "names no layer", onSome: (layer) => `names the layer "${layer}"` })} (beep.layer in its package.json), ${A.match(
+            accepted,
+            {
+              onEmpty: () => `and a ${family} package names none: take it out`,
+              onNonEmpty: (layers) => `and a ${family} package names one of ${A.join(layers, ", ")}`
+            }
+          )}`
+        )
+    })
+  }))
+)
 
 /**
  * The decoded value of `BoundariesFinding`.
@@ -569,110 +689,6 @@ const srcAloneDecision =
 const importerName = (from: Importer): string => (from === "app" ? "the app" : `a ${from} package`)
 
 /**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const boundariesSentence: (finding: BoundariesFinding) => Line = BoundariesFinding.match({
-  Held: ({ workspaces }) => out(`check-boundaries OK  ${workspaces} workspaces`),
-  Refused: () => err("check-boundaries FAIL"),
-  DeclaredAgainstRow: ({ name, dependency }) => err(`  ${name} declares ${dependency}, which its layer may not use`),
-  IntoApps: ({ where, specifier }) => err(`  ${where} imports "${specifier}": a package never reaches into apps/`),
-  OutOfPackage: ({ where, specifier }) =>
-    err(
-      `  ${where} imports "${specifier}": a relative path never reaches into another package. Import it by that package's name, from what that package exports (imports.md, IM-6)`
-    ),
-  Undeclared: ({ where, imported, name }) => err(`  ${where} imports ${imported}, which ${name} does not declare`),
-  UndeclaredThirdParty: ({ where, imported, name }) =>
-    err(`  ${where} imports ${imported}, which ${name} does not declare (add it where it is used)`),
-  TestOnly: ({ where, imported, name }) =>
-    err(
-      `  ${where} imports ${imported}, which ${name} declares only for its tests (devDependencies): declare it in dependencies, or keep it in test`
-    ),
-  ImportedAgainstRow: ({ where, imported }) => err(`  ${where} imports ${imported}, which its layer may not use`),
-  ClosedKind: ({ where, specifier, ending, from, importedBy }) =>
-    err(
-      `  ${where} imports ${specifier}, a .${ending}.ts file: ${importerName(from)} never loads one (${A.join(importedBy, ", ")} may; Kinds.schema.ts). Write \`import type\` if only its types are read`
-    ),
-  ForeignHostFile: ({ where, specifier }) =>
-    err(
-      `  ${where} imports ${specifier}, which is not a .table.ts file: a host imports another context's host for its tables alone, so a foreign key across contexts is typed (docs/standards/tables.md, TB-3). Reach the rest through that context's contract`
-    ),
-  DrizzleOutside: ({ where, imported }) =>
-    err(
-      `  ${where} imports ${imported}: Drizzle is imported only in @beep/d1, @beep/better-auth, a host, an app's src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4). Here a stored row is its row schema, an Effect Schema; its table goes in its context's host, as <Name>.table.ts`
-    ),
-  DeclaresDrizzle: ({ name, dependency }) =>
-    err(
-      `  ${name} declares ${dependency}: only @beep/d1, @beep/better-auth, a host and an app declare Drizzle (docs/standards/tables.md, TB-4). Take it out, and name a stored row by its row schema, an Effect Schema`
-    ),
-  TableOutside: ({ where, specifier, ending }) =>
-    err(
-      `  ${where} imports ${specifier}, a .${ending}.ts file, which loads Drizzle: the app reads a host's tables only in its src/server/ and cli/, its drizzle.config.ts, apps/inventory/test/server/ and apps/model/src/ (docs/standards/tables.md, TB-4)`
-    ),
-  TableReexport: ({ where, specifier }) =>
-    err(
-      `  ${where} re-exports ${specifier}, which is not a .table.ts file: a table file hands on tables alone, since another context's host may import it (docs/standards/tables.md, TB-2 and TB-3)`
-    ),
-  DriverServerHalf: ({ where, specifier }) =>
-    err(
-      `  ${where} imports ${specifier}: a web package imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4)`
-    ),
-  HostOutside: ({ where, specifier }) =>
-    err(
-      `  ${where} imports ${specifier}, an entry of a host, which loads Drizzle: the app imports a host, a type included, only on its server side, ${serverSide} (docs/standards/tables.md, TB-4). Move this file there, or reach the context through its contract, its domain or its web package`
-    ),
-  BrowserServerHalf: ({ where, specifier }) =>
-    err(
-      `  ${where} imports ${specifier}: the app's browser code, outside its server side (${serverSide}), imports only a driver's browser half (${A.join(webDriverEntries, ", ")}), since the rest of @beep/d1 and @beep/better-auth runs on Drizzle (docs/standards/tables.md, TB-4). Move this file to the server side, or in the browser write one of the browser half's entries`
-    ),
-  OneFileKey: ({ where, key, layer }) =>
-    err(
-      `  ${where} exports ${key}, a key that names one file: a ${layer} exports one pattern key for each kind it opens, as "./*.port": "./src/*.port.ts" (decision 25b)`
-    ),
-  NotAKindPattern: ({ where, key, layer }) =>
-    err(
-      `  ${where} exports ${key}: a ${layer}'s pattern key is "./*.<kind>": "./src/*.<kind>.ts", for a kind whose exportedBy names a ${layer} (Kinds.schema.ts)`
-    ),
-  DeclaresScratchpad: ({ name, dependency }) =>
-    err(`  ${name} declares ${dependency}: nothing depends on the scratchpad. Move what it needs into a package`),
-  IntoScratchpad: ({ where, specifier }) =>
-    err(
-      `  ${where} imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
-    ),
-  IntoTests: ({ where, specifier }) =>
-    err(
-      `  ${where} reaches "${specifier}", in its package's test folder: a package's source never leans on its tests, since one program type-checks the two together (${srcAloneDecision})`
-    ),
-  TestGlobal: ({ where }) =>
-    err(
-      `  ${where} declares a global (a declare global block, or a file with no import or export, whose declarations are all global): the source is type-checked in one program with its tests and would see it too (${srcAloneDecision}). Declare it in src if the source may use it, or give the tests a module that exports it`
-    ),
-  TestAugments: ({ where, module }) =>
-    err(
-      `  ${where} declares the module "${module}": the source is type-checked in one program with its tests and would see the declaration too (${srcAloneDecision}). Declare it in src if the source may use it`
-    ),
-  TestPatternOnly: ({ where, specifier, pattern, declaredIn }) =>
-    err(
-      `  ${where} imports "${specifier}", which only ${declaredIn}'s declare module "${pattern}" types: the source is type-checked in one program with its tests (${srcAloneDecision}). Declare "${pattern}" in src as well`
-    ),
-  UnknownFamily: ({ name, word, accepted }) =>
-    err(
-      `  ${name} ${O.match(word, { onNone: () => "names no family", onSome: (family) => `names the family "${family}", which the boundaries law does not know` })} (beep.family in its package.json): name one of ${A.join(accepted, ", ")}`
-    ),
-  UnknownLayer: ({ name, family, word, accepted }) =>
-    err(
-      `  ${name} ${O.match(word, { onNone: () => "names no layer", onSome: (layer) => `names the layer "${layer}"` })} (beep.layer in its package.json), ${A.match(
-        accepted,
-        {
-          onEmpty: () => `and a ${family} package names none: take it out`,
-          onNonEmpty: (layers) => `and a ${family} package names one of ${A.join(layers, ", ")}`
-        }
-      )}`
-    )
-})
-
-/**
  * The families with no layer and nothing of their own to tell apart: the foundation, the kernel, a driver, the web kit,
  * the repository's tools, its infrastructure and its ontology.
  */
@@ -697,7 +713,25 @@ const WorkspaceKind = S.TaggedUnion({
   Plain: {
     family: PlainFamily.pipe(S.annotateKey({ description: "Its family" }))
   }
-}).pipe($I.annotate("WorkspaceKind", { description: "What a workspace is, for the boundaries table" }))
+}).pipe(
+  $I.annotate("WorkspaceKind", { description: "What a workspace is, for the boundaries table" }),
+  withStatics((schema) => ({
+    /** The family a kind is, as `beep.family` names it. */
+    familyOf: schema.match({
+      App: (): FamilyName => "app",
+      Context: (): FamilyName => "context",
+      UiSystem: (): FamilyName => "ui-system",
+      Plain: ({ family }): FamilyName => family
+    }),
+    /** Who a workspace is to the registry of kinds: the app, a layer of a context, or nobody it has a row for. */
+    importerOf: schema.match({
+      App: () => O.some<Importer>("app"),
+      Context: ({ layer }) => O.some<Importer>(layer),
+      UiSystem: () => O.none<Importer>(),
+      Plain: () => O.none<Importer>()
+    })
+  }))
+)
 
 /** The decoded value of `WorkspaceKind`. */
 type WorkspaceKind = typeof WorkspaceKind.Type
@@ -732,14 +766,6 @@ declare namespace WorkspaceKind {
   export type Encoded = App.Encoded | Context.Encoded | UiSystem.Encoded | Plain.Encoded
 }
 
-/** The family a kind is, as `beep.family` names it. */
-const familyOf: (kind: WorkspaceKind) => FamilyName = WorkspaceKind.match({
-  App: (): FamilyName => "app",
-  Context: (): FamilyName => "context",
-  UiSystem: (): FamilyName => "ui-system",
-  Plain: ({ family }): FamilyName => family
-})
-
 /** The layer of a context a kind is, when it is a context's package. */
 const contextLayerOf = (kind: WorkspaceKind): O.Option<ContextLayer> =>
   WorkspaceKind.guards.Context(kind) ? O.some(kind.layer) : O.none()
@@ -770,13 +796,13 @@ const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => 
     O.isSome(layer)
       ? Result.fail(Unknown.Layer({ family: named, word: layer, accepted: [] }))
       : Result.succeed(WorkspaceKind.cases.Plain.make({ family: named }))
-  return O.match(O.filter(family, S.is(FamilyName)), {
+  return O.match(O.filter(family, FamilyName.is), {
     onNone: () => Result.fail(Unknown.Family({ word: family })),
     onSome: (named) =>
       FamilyName.match(named, {
         app: () => Result.succeed(WorkspaceKind.cases.App.make({})),
         context: () =>
-          O.match(O.filter(layer, S.is(ContextLayer)), {
+          O.match(O.filter(layer, ContextLayer.is), {
             onNone: () => Result.fail(Unknown.Layer({ family: named, word: layer, accepted: ContextLayer.literals })),
             onSome: (contextLayer) => Result.succeed(WorkspaceKind.cases.Context.make({ context, layer: contextLayer }))
           }),
@@ -784,7 +810,7 @@ const kindOf = (workspace: Workspace): Result.Result<WorkspaceKind, Unknown> => 
           O.match(layer, {
             onNone: () => Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.none() })),
             onSome: (word) =>
-              S.is(UiSystemLayer)(word)
+              UiSystemLayer.is(word)
                 ? Result.succeed(WorkspaceKind.cases.UiSystem.make({ layer: O.some(word) }))
                 : Result.fail(Unknown.Layer({ family: named, word: layer, accepted: UiSystemLayer.literals }))
           }),
@@ -820,7 +846,7 @@ const contextMay: {
   (b: WorkspaceKind): (a: WorkspaceKind.Context) => boolean
   (a: WorkspaceKind.Context, b: WorkspaceKind): boolean
 } = dual(2, (a: WorkspaceKind.Context, b: WorkspaceKind): boolean => {
-  const to = familyOf(b)
+  const to = WorkspaceKind.familyOf(b)
   const toLayer = contextLayerOf(b)
   // Two packages of one context: the same context, or both of none, as the table read it before it was typed.
   const own = WorkspaceKind.guards.Context(b) && O.makeEquivalence(Str.Equivalence)(a.context, b.context)
@@ -864,7 +890,7 @@ const contextMay: {
 export const allowed =
   (a: WorkspaceKind) =>
   (b: WorkspaceKind): boolean => {
-    const to = familyOf(b)
+    const to = WorkspaceKind.familyOf(b)
     if (FamilyName.is.tooling(to) || FamilyName.is.infra(to)) return false
     if (FamilyName.is.ontology(to)) return false
     if (WorkspaceKind.guards.App(a)) return true
@@ -1033,14 +1059,6 @@ export const hostAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server
 /** Whether a workspace is a context's host. */
 const isHost = (kind: WorkspaceKind): boolean => WorkspaceKind.guards.Context(kind) && ContextLayer.is.host(kind.layer)
 
-/** Who a workspace is to the registry of kinds: the app, a layer of a context, or nobody it has a row for. */
-const importerOf: (kind: WorkspaceKind) => O.Option<Importer> = WorkspaceKind.match({
-  App: () => O.some<Importer>("app"),
-  Context: ({ layer }) => O.some<Importer>(layer),
-  UiSystem: () => O.none<Importer>(),
-  Plain: () => O.none<Importer>()
-})
-
 /**
  * Whether the registry closes the file an entry of a context's package names to an importer: the finding's parts when
  * it does. The ending of a kind under an older name (`renamed`) is asked as that kind.
@@ -1085,11 +1103,14 @@ const PatternKeyText = S.String.check(S.isPattern(/^[^*]*\*[^*]*$/, { expected: 
       return KeyPattern.make({ prefix: A.headNonEmpty(parts), suffix: A.lastNonEmpty(parts) })
     }),
     encode: SchemaGetter.transform(({ prefix, suffix }: KeyPattern.Encoded) => `${prefix}*${suffix}`)
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** A key of `exports` written as a pattern, split at its one `*`. */
-const patternOf = (key: string): O.Option<KeyPattern> => S.decodeOption(PatternKeyText)(key)
+const patternOf = (key: string): O.Option<KeyPattern> => PatternKeyText.decodeOption(key)
 
 /**
  * The target an entry of `exports` gives a subpath, as node resolves it: the key as written, else the pattern whose
@@ -1231,7 +1252,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
     const files = yield* repo.files(dir)
     return A.filter(
       files,
-      (file) => !Str.includes("/node_modules/")(file) && !isWrittenExample(file) && S.is(ModuleFile)(file)
+      (file) => !Str.includes("/node_modules/")(file) && !isWrittenExample(file) && ModuleFile.is(file)
     )
   })
   // The scratchpad: its folder, and its package's name when it is there.
@@ -1311,7 +1332,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   // The repository's own files at its root (alchemy.run.ts is what a deploy runs) and its own package.json.
   const rootEntries = yield* repo.entries(repo.root)
   const rootFiles = A.map(
-    A.filter(rootEntries, (entry) => !entry.directory && S.is(RootCodeFile)(entry.name)),
+    A.filter(rootEntries, (entry) => !entry.directory && RootCodeFile.is(entry.name)),
     (entry) => entry.path
   )
   // Drizzle's rule holds at the root too: no file of it imports Drizzle, and its package.json neither declares nor maps it.
@@ -1371,12 +1392,12 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       const declared = A.filter(forTests, (dependency) => R.has(byName, dependency))
       // The stack test's exception (`localStackEntry`): an infra package, declared by an app for its tests only.
       const isInfra = (other: string): boolean =>
-        O.exists(kindIn(other), (found) => FamilyName.is.infra(familyOf(found)))
+        O.exists(kindIn(other), (found) => FamilyName.is.infra(WorkspaceKind.familyOf(found)))
       const forStackTest = (dependency: string): boolean =>
         O.exists(kind, WorkspaceKind.guards.App) && isInfra(dependency) && !A.contains(forCode, dependency)
       // The model Worker's exception (`workerEntry`): the one app it names, declared by an infra package.
       const forStack = (dependency: string): boolean =>
-        O.exists(kind, (own) => FamilyName.is.infra(familyOf(own))) &&
+        O.exists(kind, (own) => FamilyName.is.infra(WorkspaceKind.familyOf(own))) &&
         dependency === modelApp &&
         O.exists(kindIn(dependency), WorkspaceKind.guards.App)
       // The file an entry of a context's package names, through its `exports`. An entry written as conditions names no
@@ -1447,7 +1468,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
                     : A.empty<BoundariesFinding>()
             })
           ),
-          (a, b) => boundariesSentence(a).text === boundariesSentence(b).text
+          (a, b) => BoundariesFinding.boundariesSentence(a).text === BoundariesFinding.boundariesSentence(b).text
         )
       }
       const drizzleFindings = ({
@@ -1545,7 +1566,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         readonly where: string
       }): ReadonlyArray<BoundariesFinding> =>
         O.all({
-          from: O.flatMap(kind, importerOf),
+          from: O.flatMap(kind, WorkspaceKind.importerOf),
           target: contextTarget({ imported, specifier })
         }).pipe(
           O.flatMap(({ from, target }) =>
@@ -1593,11 +1614,11 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       )
       const underOthers = yield* Effect.forEach(otherFolders, (entry) => repo.files(entry.path), { concurrency: 1 })
       const codeBeside = (file: string): boolean =>
-        !Str.includes("/node_modules/")(file) && S.is(BesideCodeFile)(file) && !S.is(ModuleFile)(file)
+        !Str.includes("/node_modules/")(file) && BesideCodeFile.is(file) && !ModuleFile.is(file)
       const beside = A.flatten([
-        A.filter(A.flatten(underOthers), (file) => !Str.includes("/node_modules/")(file) && S.is(BesideCodeFile)(file)),
+        A.filter(A.flatten(underOthers), (file) => !Str.includes("/node_modules/")(file) && BesideCodeFile.is(file)),
         A.map(
-          A.filter(atRoot, (entry) => !entry.directory && S.is(BesideCodeFile)(entry.name)),
+          A.filter(atRoot, (entry) => !entry.directory && BesideCodeFile.is(entry.name)),
           (entry) => entry.path
         ),
         A.filter(A.appendAll(underSrc, underTest), codeBeside)
@@ -1808,7 +1829,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   // One line per problem, as the person reads it: the same import twice in a file is said once.
   const problems = A.dedupeWith(
     A.flatten([fromRootManifest, A.flatten(fromRootFiles), A.flatten(perWorkspace)]),
-    (a, b) => boundariesSentence(a).text === boundariesSentence(b).text
+    (a, b) => BoundariesFinding.boundariesSentence(a).text === BoundariesFinding.boundariesSentence(b).text
   )
   return A.isArrayNonEmpty(problems)
     ? A.prepend<BoundariesFinding, BoundariesFinding>(problems, BoundariesFinding.cases.Refused.make({}))

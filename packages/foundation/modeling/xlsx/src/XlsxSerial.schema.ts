@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 import { DAYS_1904, partsOf, serialOf } from "./internal/serial.ts"
@@ -69,7 +70,10 @@ export const maxSerialOf = (system: XlsxDateSystem): number =>
  * @category schemas
  */
 export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_SERIAL })).pipe(
-  $I.annotate("XlsxSerial", { description: "A date or time as a count of days; the fraction is the time of day" })
+  $I.annotate("XlsxSerial", { description: "A date or time as a count of days; the fraction is the time of day" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**

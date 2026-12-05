@@ -12,7 +12,6 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -65,11 +64,11 @@ const readTerms = Effect.fn("Glossary.readTerms")(function* (): Effect.fn.Return
   for (const doc of HashMap.values(graph.documents)) {
     if (!isTermFile(doc.path)) continue
     if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
-    const parsed = S.decodeUnknownOption(TermFrontmatter)(doc.frontmatter.fields)
+    const parsed = TermFrontmatter.decodeUnknownOption(doc.frontmatter.fields)
     if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")
     terms.push({
       slug: Str.slice("docs/terms/".length, -3)(doc.path),
-      term: yield* S.encodeEffect(TermFrontmatter)(parsed.value).pipe(
+      term: yield* TermFrontmatter.encodeEffect(parsed.value).pipe(
         Effect.mapError((cause) => problem(doc.path, cause.message))
       )
     })

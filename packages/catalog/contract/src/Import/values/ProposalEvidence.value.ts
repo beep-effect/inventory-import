@@ -7,6 +7,8 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
@@ -150,7 +152,10 @@ export const ProposalEvidence = S.Union([
   })
 ]).pipe(
   $I.annotate("ProposalEvidence", { description: "Evidence and alternative readings for a proposal" }),
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type ProposalEvidence = typeof ProposalEvidence.Type
 export declare namespace ProposalEvidence {

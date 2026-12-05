@@ -14,6 +14,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CsvDiagnostic, RaggedRecord, StrayQuote, TextAfterClosingQuote } from "./CsvDiagnostic.schema.ts"
 import { CsvRecordEnd, MAX_TEXT_UNITS } from "./CsvPosition.schema.ts"
@@ -29,7 +30,15 @@ import { $I } from "./internal/identity.ts"
  */
 // literal-case: the delimiter characters themselves, written into and read from the file
 export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
-  $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" })
+  $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" }),
+  withStatics((schema) => ({
+    delimiterName: schema.match({
+      ",": () => "commas",
+      ";": () => "semicolons",
+      "\t": () => "tabs",
+      "|": () => "vertical bars"
+    })
+  }))
 )
 
 /**
@@ -44,18 +53,6 @@ export declare namespace CsvDelimiter {
   // literal-case: the delimiter characters themselves, written into and read from the file
   export type Encoded = "," | ";" | "\t" | "|"
 }
-
-/**
- * The plural a person reads for each delimiter ("Columns are separated by semicolons").
- *
- * @category utilities
- */
-export const delimiterName = CsvDelimiter.match({
-  ",": () => "commas",
-  ";": () => "semicolons",
-  "\t": () => "tabs",
-  "|": () => "vertical bars"
-})
 
 const defaultCandidates: readonly [CsvDelimiter, ...Array<CsvDelimiter>] = [",", "\t", "|", ";"]
 
@@ -593,6 +590,8 @@ export class CsvWriteOptions extends S.Opaque<CsvWriteOptions, { readonly brand:
 ) {
   /** Every default. */
   static readonly default: CsvWriteOptions = CsvWriteOptions.make({})
+
+  static readonly decodeUnknownOption = S.decodeUnknownOption(CsvWriteOptions)
 }
 
 /** `CsvWriteOptions` on the wire. */

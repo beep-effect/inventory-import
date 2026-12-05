@@ -27,10 +27,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { PositiveIntegerText } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { CheckTier, RootRun } from "./CheckTier.schema.ts"
-import { Width, widthText } from "./HostBudget.schema.ts"
+import { Width } from "./HostBudget.schema.ts"
 
 /** A count of zero or more. */
 const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -83,7 +85,13 @@ export const RunLabel = S.String.check(
   S.isPattern(/^[a-z0-9][a-z0-9-]{0,63}$/, {
     expected: "a label of lower-case letters, digits and dashes, at most 64, such as baseline-2026-12-05"
   })
-).pipe($I.annotate("RunLabel", { description: "A label a person gives runs" }))
+).pipe(
+  $I.annotate("RunLabel", { description: "A label a person gives runs" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 export type RunLabel = typeof RunLabel.Type
 
@@ -560,9 +568,6 @@ export declare namespace RecordWidth {
   }
 }
 
-/** A width's text as a count, when it is one. */
-const countOfText = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(1)))
-
 /**
  * A width as a record keeps it: the one place a `Width` becomes a `RecordWidth`, so a case `Width` gains is one more
  * line here. A ceiling keeps the variable that named it; a shared width keeps its lanes only when its run's part was
@@ -571,10 +576,10 @@ const countOfText = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreat
  * @category converting
  */
 export const recordWidthOf = (width: Width): RecordWidth => {
-  const text = widthText(width)
+  const text = Width.widthText(width)
   const base = {
     text,
-    count: countOfText(text),
+    count: PositiveIntegerText.decodeOption(text),
     source: width._tag,
     variable: O.none<string>(),
     runs: O.none<number>(),
@@ -638,7 +643,13 @@ export class TurboRunCounts extends S.Opaque<TurboRunCounts, { readonly brand: u
   S.Struct({
     execution: TurboCounts.pipe(S.annotateKey({ description: "The run's counts" }))
   }).pipe($I.annotate("TurboRunCounts", { description: "A turbo run summary's counts" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(TurboRunCounts).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec)
+    }))
+  )
+}
 
 export declare namespace TurboRunCounts {
   /**
@@ -1218,7 +1229,12 @@ export const CheckRecordLine = S.TaggedUnion({
     ),
     turbo: S.Array(TurboNote).pipe(S.annotateKey({ description: "Each turbo run it made, in order" }))
   }
-}).pipe($I.annotate("CheckRecordLine", { description: "One line of a host's check records" }))
+}).pipe(
+  $I.annotate("CheckRecordLine", { description: "One line of a host's check records" }),
+  withStatics((schema) => ({
+    encodeResult: S.encodeResult(schema)
+  }))
+)
 
 export type CheckRecordLine = typeof CheckRecordLine.Type
 
@@ -1307,7 +1323,13 @@ export declare namespace CheckRecordLine {
  * @category models
  */
 export const CheckRecordText = S.fromJsonString(CheckRecordLine).pipe(
-  $I.annotate("CheckRecordText", { description: "One line of a host's check records, as JSON text" })
+  $I.annotate("CheckRecordText", { description: "One line of a host's check records, as JSON text" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 export type CheckRecordText = typeof CheckRecordText.Type
@@ -1346,7 +1368,17 @@ export const HistoryRun = S.TaggedUnion({
       S.annotateKey({ description: "The run's first line; its process is gone and wrote no last line" })
     )
   }
-}).pipe($I.annotate("HistoryRun", { description: "A recorded run as history shows it" }))
+}).pipe(
+  $I.annotate("HistoryRun", { description: "A recorded run as history shows it" }),
+  withStatics((schema) => ({
+    FromJson: S.fromJsonString(schema).pipe(
+      withStatics((codec) => ({
+        decodeUnknownEffect: S.decodeUnknownEffect(codec),
+        encodeEffect: S.encodeEffect(codec)
+      }))
+    )
+  }))
+)
 
 export type HistoryRun = typeof HistoryRun.Type
 

@@ -24,6 +24,8 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 import { Project, ts } from "ts-morph"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 import type { AlchemyRelease, BlockMissing } from "./AlchemyCeiling.schema.ts"
@@ -269,7 +271,13 @@ class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol }>()(
     exports: S.Unknown.pipe(S.optionalKey),
     types: S.String.pipe(S.optionalKey)
   }).pipe($I.annotate("CeilingManifest", { description: "The part of a package's manifest the ceiling reads" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(Manifest).pipe(
+    withStatics((codec) => ({
+      decodeUnknownOption: S.decodeUnknownOption(codec)
+    }))
+  )
+}
 
 /** `Manifest` as it is written. */
 declare namespace Manifest {
@@ -278,8 +286,6 @@ declare namespace Manifest {
     readonly types?: string
   }
 }
-
-const decodeManifest = S.decodeUnknownOption(S.fromJsonString(Manifest))
 
 /** Whether a file of a package is one the ceiling reads: declarations, sources and manifests. */
 export const isDeclarationFile = (path: string): boolean =>
@@ -314,7 +320,10 @@ export const gapsIn = ({
   for (const { release, files } of releases)
     for (const [path, text] of R.toEntries(files)) fs.writeFileSync(`/node_modules/${release.name}/${path}`, text)
   const manifests = R.fromEntries(
-    A.map(releases, ({ release, files }) => [release.name, O.flatMap(R.get(files, "package.json"), decodeManifest)])
+    A.map(releases, ({ release, files }) => [
+      release.name,
+      O.flatMap(R.get(files, "package.json"), Manifest.FromJson.decodeUnknownOption)
+    ])
   )
   /** The file of a package a block's module opens, from the root of the files in memory. */
   const targetOf = (block: AlchemyBlock): O.Option<string> =>

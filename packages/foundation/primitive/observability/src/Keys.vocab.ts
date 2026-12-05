@@ -9,6 +9,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -159,7 +160,10 @@ export declare namespace LogKey {
  * @category schemas
  */
 export const SpanValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
-  $I.annotate("SpanValue", { description: "An attribute value: a string, a finite number or a boolean" })
+  $I.annotate("SpanValue", { description: "An attribute value: a string, a finite number or a boolean" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**

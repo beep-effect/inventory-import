@@ -541,7 +541,7 @@ describe("an upload whose reader failed", () => {
     "crashed: the page logs the failure type once and says the reader's sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
-      const crash = yield* S.encodeEffect(ReaderCause)(
+      const crash = yield* ReaderCause.encodeEffect(
         Cause.die(new DOMException("The reader broke on a cell", "InvalidStateError"))
       )
       const lines = yield* logged(
@@ -609,7 +609,7 @@ describe("an upload whose reader failed", () => {
     "a chunk of its code did not load: the same, from the worker's own word",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
-      const error = yield* S.encodeEffect(Chunk.ChunkNotLoaded)(
+      const error = yield* Chunk.ChunkNotLoaded.encodeEffect(
         Chunk.ChunkNotLoaded.make({
           cause: new DOMException("Failed to fetch dynamically imported module", "NetworkError")
         })
@@ -624,7 +624,7 @@ describe("an upload whose reader failed", () => {
     "the file moved on disk: said in its own words, and not kept to continue",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const t = yield* world
-      const error = yield* S.encodeEffect(FileMoved)(
+      const error = yield* FileMoved.encodeEffect(
         FileMoved.make({ cause: new DOMException("The requested file could not be read", "NotReadableError") })
       )
       t.says(ReadMessage.Moved({ error }))
@@ -750,8 +750,8 @@ it.effect(
     const t = yield* world
     const first = StagedRow.make({ rowNumber: 2, cells: [] })
     const last = StagedRow.make({ rowNumber: 4, cells: [] })
-    const firstWire = yield* S.encodeEffect(StagedRows)([first])
-    const lastWire = yield* S.encodeEffect(StagedRows)([last])
+    const firstWire = yield* StagedRows.encodeEffect([first])
+    const lastWire = yield* StagedRows.encodeEffect([last])
     t.says(ReadMessage.Head({ head, chunkSizes: [1, 1], workbook: null }))
     t.says(ReadMessage.Chunk({ seq: 1, rows: lastWire }))
     t.says(ReadMessage.Chunk({ seq: 0, rows: firstWire }))
@@ -778,7 +778,7 @@ it.effect(
         explanation: "Chosen sheet"
       })
     })
-    const wire = yield* S.encodeEffect(WorkbookDetails)(workbook)
+    const wire = yield* WorkbookDetails.encodeEffect(workbook)
     t.says(ReadMessage.Head({ head: { ...head, kind: "Xlsx", sheet: "Items" }, chunkSizes: [1], workbook: wire }))
     t.chunk(0)
     t.says(ReadMessage.Done())

@@ -22,7 +22,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -56,10 +55,6 @@ const bySpecifier: Order.Order<EffectInstalledModule> = Order.mapInput(
 
 type ExportsMap = EffectRootManifest["exports"]
 
-const decodeTrimmed = S.decodeUnknownOption(S.Trim)
-const trimText = (text: string): string =>
-  O.match(decodeTrimmed(text), { onNone: () => text, onSome: (trimmed) => trimmed })
-
 type PatternMatch = {
   readonly key: string
   readonly base: string
@@ -92,7 +87,7 @@ export const moduleDocSummary = (text: string): O.Option<string> =>
     O.map(
       flow(
         Str.split("\n"),
-        A.map(flow(Str.replace(DOC_LINE_PREFIX, ""), trimText)),
+        A.map(flow(Str.replace(DOC_LINE_PREFIX, ""), Str.trim)),
         A.takeWhile((line) => !Str.startsWith("@")(line)),
         A.join("\n")
       )
@@ -104,7 +99,7 @@ const patternMatchOf =
   (subpath: string) =>
   (key: string): O.Option<PatternMatch> =>
     pipe(
-      S.decodeOption(ExportPattern)(key),
+      ExportPattern.decodeOption(key),
       O.filter(
         ({ base, trailer }) =>
           Str.length(subpath) >= Str.length(key) && Str.startsWith(base)(subpath) && Str.endsWith(trailer)(subpath)

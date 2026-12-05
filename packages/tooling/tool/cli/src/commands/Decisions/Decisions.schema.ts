@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 
 import { Agreement } from "@beep/agent-record-model/Outcome"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import {
@@ -41,7 +42,16 @@ const lineKey = S.Int.pipe(S.annotateKey({ description: "The line, counted from 
  */
 // literal-case: the file names of the frozen logs
 export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
-  $I.annotate("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
+  $I.annotate("LogName", { description: "The file name of a frozen log: decisions or field verdicts" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  })),
+  withStatics((schema) => ({
+    logEntries: schema.match({
+      "DECISIONS.md": () => ({ folder: "decisions", type: "Decision" }),
+      "VERDICTS.md": () => ({ folder: "verdicts", type: "Verdict" })
+    })
+  }))
 )
 
 /** The decoded value of `LogName`. */
@@ -63,7 +73,10 @@ export const PacketFolder = S.String.pipe(
     decode: SchemaGetter.transform(Str.replace(/\/+$/, "")),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annotate("PacketFolder", { description: "A packet's folder, without a closing slash" })
+  $I.annotate("PacketFolder", { description: "A packet's folder, without a closing slash" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 /** The decoded value of `PacketFolder`. */
@@ -81,7 +94,10 @@ export declare namespace PacketFolder {
  */
 // literal-case: the state words people write in a decision file
 export const DecisionState = LiteralKit(["open", "answered", "superseded"]).pipe(
-  $I.annotate("DecisionState", { description: "Open, answered, or superseded by a later decision" })
+  $I.annotate("DecisionState", { description: "Open, answered, or superseded by a later decision" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /**
@@ -118,7 +134,12 @@ export const DecisionId = S.String.check(
   S.makeFilter((id: string) => !Str.endsWith(".md")(id), {
     expected: "a decision's path without its .md"
   })
-).pipe($I.annotate("DecisionId", { description: "A decision's path from the repository's root, without .md" }))
+).pipe(
+  $I.annotate("DecisionId", { description: "A decision's path from the repository's root, without .md" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /** The decoded value of `DecisionId`. */
 export type DecisionId = typeof DecisionId.Type
@@ -136,7 +157,10 @@ export const ConfirmedDecisions = S.NonEmptyArray(
   .pipe(
     $I.annotate("ConfirmedDecisions", {
       description: "One or more distinct whole decisions confirmed by this answer"
-    })
+    }),
+    withStatics((schema) => ({
+      decodeUnknownOption: S.decodeUnknownOption(schema)
+    }))
   )
 
 /** The decoded value of `ConfirmedDecisions`. */
@@ -248,7 +272,10 @@ export const DecisionReferences = S.NonEmptyArray(
   $I.annotate("DecisionReferences", {
     description: "A list of one decision named or more",
     message: "Expected a YAML list of decisions, one a line, each its path from the root without .md"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema)
+  }))
 )
 
 /** The decoded value of `DecisionReferences`. */
@@ -413,7 +440,10 @@ export const OfferedOptions = S.NonEmptyArray(
   $I.annotate("OfferedOptions", {
     description: "The labels of the options offered, each different",
     message: "Expected a YAML list of the labels offered, one a line, each different and not blank"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /** The decoded value of `OfferedOptions`. */
@@ -601,7 +631,9 @@ export class Decision extends S.Class<Decision, { readonly brand: unique symbol 
     state: DecisionFrontmatter.fields.state
   },
   { description: "One decision file: its title, date and state" }
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(Decision)
+}
 
 /**
  * `Decision` as it is written.
@@ -1133,7 +1165,12 @@ export const ChoiceFinding = S.TaggedUnion({
       S.annotateKey({ description: "How many decisions carry a who-chose field, each in shape" })
     )
   }
-}).pipe($I.annotate("ChoiceFinding", { description: "What docs check finds of the who-chose fields" }))
+}).pipe(
+  $I.annotate("ChoiceFinding", { description: "What docs check finds of the who-chose fields" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /**
  * The decoded value of `ChoiceFinding`.
@@ -1384,7 +1421,12 @@ export const DecisionFile = S.String.check(
   S.isPattern(/^(?:(?:explorations|goals)\/[^/]+\/)?decisions\/(?!index\.md$)[^/]+\.md$/, {
     expected: "a file of a decisions/ folder, not its index.md"
   })
-).pipe($I.annotate("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))
+).pipe(
+  $I.annotate("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `DecisionFile`. */
 export type DecisionFile = typeof DecisionFile.Type
@@ -1403,7 +1445,12 @@ export declare namespace DecisionFile {
  */
 export const DecisionFileName = S.String.check(
   S.isPattern(/^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/, { expected: "a name of the form <date>-<slug>.md" })
-).pipe($I.annotate("DecisionFileName", { description: "A decision file's name: `<date>-<slug>.md`" }))
+).pipe(
+  $I.annotate("DecisionFileName", { description: "A decision file's name: `<date>-<slug>.md`" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `DecisionFileName`. */
 export type DecisionFileName = typeof DecisionFileName.Type

@@ -16,6 +16,7 @@ import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { LinkField } from "./DocumentType.schema.ts"
@@ -68,7 +69,10 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
  */
 // literal-case: the names of the repository's document folders
 export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisions"]).pipe(
-  $I.annotate("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" })
+  $I.annotate("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The decoded value of `CorpusFolder`. */
@@ -85,7 +89,14 @@ export declare namespace CorpusFolder {
  * @category schemas
  */
 export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
-  $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
+  $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" }),
+  withStatics((schema) => ({
+    holdsSentence: schema.match({
+      Empty: () => "it is empty",
+      Scalar: () => "YAML reads it as one value",
+      List: () => "YAML reads it as a list"
+    })
+  }))
 )
 
 /** The decoded value of `FrontmatterHolds`. */
@@ -489,7 +500,12 @@ export const Edge = S.TaggedUnion({
     line: lineKey,
     anchor: anchorKey
   }
-}).pipe($I.annotate("Edge", { description: "One document pointing at another" }))
+}).pipe(
+  $I.annotate("Edge", { description: "One document pointing at another" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** The decoded value of `Edge`. */
 export type Edge = typeof Edge.Type

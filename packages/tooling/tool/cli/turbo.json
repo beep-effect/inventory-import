@@ -994,6 +994,20 @@
       "outputs": []
     },
     "schema-messages:check": { "cache": false },
+    // Symbol resolution reads workspace package exports and their schemas, including maintained test code.
+    "schema-operations:check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/**",
+        "$TURBO_ROOT$/packages/**",
+        "$TURBO_ROOT$/.agents/**/*.ts",
+        "$TURBO_ROOT$/.agents/**/*.tsx",
+        "$TURBO_ROOT$/*.ts",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "outputs": []
+    },
     // Every exported schema exports its types under its own name (`beep laws schema-types`).
     "schema-types:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.

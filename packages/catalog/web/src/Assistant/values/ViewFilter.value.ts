@@ -24,7 +24,9 @@ export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique sy
     operator: FilterOperator.annotateKey({ description: "The comparison applied by the table" }),
     filterId: S.String.annotateKey({ description: "The table filter instance identifier" })
   }).pipe($I.annotate("ViewFilter", { description: "A table filter captured for the assistant and its undo patches" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 export declare namespace ViewFilter {
   export interface Encoded {
     readonly id: string

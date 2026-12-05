@@ -22,7 +22,6 @@ import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -242,7 +241,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
         function* (name): Effect.fn.Return<NpmPackument, RepoError> {
           const address = `${npmRegistry}/${name}`
           const body = yield* download({ address, name })
-          return yield* S.decodeEffect(S.fromJsonString(NpmPackument))(new TextDecoder().decode(body)).pipe(
+          return yield* NpmPackument.FromJson.decodeEffect(new TextDecoder().decode(body)).pipe(
             Effect.mapError((issue) =>
               stopped({
                 address,

@@ -8,7 +8,7 @@
 
 /**
  * The forwarding route's prefix: `/api/model/<model>/member` (`/api/model/usage/member`), and a live read's address
- * under it. Past this prefix, a path is the model Worker's own (`memberPathOf`).
+ * under it. Past this prefix, a path is the model Worker's own (`HostedModel.memberPath`).
  */
 export const modelRoutePrefix = "/api/model"
 

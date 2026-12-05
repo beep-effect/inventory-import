@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { RowDecision, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -70,9 +70,9 @@ export const queueReviewPress = (input: {
       notice,
       decision
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
-      const rowId = yield* S.decodeEffect(RowId)(row)
-      const flags = yield* S.encodeEffect(FlagsText)(toServerDecision(decision))
-      const noticeText = yield* Effect.transposeOption(O.map(notice, S.decodeEffect(ActionNoticeText)))
+      const rowId = yield* RowId.decodeEffect(row)
+      const flags = yield* FlagsText.encodeEffect(toServerDecision(decision))
+      const noticeText = yield* Effect.transposeOption(O.map(notice, ActionNoticeText.decodeEffect))
       const command = yield* DecideRow.Command.makeEffect({
         importId: input.importId,
         row: rowId,
@@ -97,9 +97,9 @@ export const queueReviewPress = (input: {
       parts,
       count
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
-      const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, ({ patch }) => modelPatch(patch)))
-      const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, ({ rows }) => rows))
-      const noticeText = yield* Effect.transposeOption(O.map(notice, S.decodeEffect(ActionNoticeText)))
+      const patch = yield* GroupPatches.encodeEffect(A.map(parts, ({ patch }) => modelPatch(patch)))
+      const rows = yield* GroupRows.encodeEffect(A.map(parts, ({ rows }) => rows))
+      const noticeText = yield* Effect.transposeOption(O.map(notice, ActionNoticeText.decodeEffect))
       const command = yield* DecideGroup.Command.makeEffect({
         importId: input.importId,
         step,
@@ -141,8 +141,6 @@ export const coveredAfter: {
   A.some(read.groups, (group) => group.change > change && A.some(group.parts, (part) => A.contains(part.rows, row)))
 )
 
-const sameDecision = S.toEquivalence(RowDecision)
-
 /** Capture what the Review snapshot showed when the member pressed. */
 export const queuePressOnReview = (input: {
   readonly importId: ImportId
@@ -172,7 +170,7 @@ export const queuePressOnReview = (input: {
       })
       const covered = ReviewFold.coveredIn(instances, row)
       const shown = O.match(ReviewFold.foldRow(instances, row), {
-        onNone: () => nothingDecided,
+        onNone: () => RowDecision.empty,
         onSome: (value) => value
       })
       return queueReviewPress({
@@ -180,7 +178,7 @@ export const queuePressOnReview = (input: {
         saw: O.match(own, { onNone: () => 0, onSome: ({ change }) => change }),
         sawUndone: undoneAt(read, row),
         covered,
-        asItReads: covered && sameDecision(shown, toServerDecision(decision))
+        asItReads: covered && RowDecision.equivalence(shown, toServerDecision(decision))
       })
     }
   })

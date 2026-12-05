@@ -22,6 +22,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
@@ -140,7 +141,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         readonly body?: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
         const encoded = yield* Effect.transposeOption(
-          O.map(O.fromUndefinedOr(body), S.encodeEffect(S.fromJsonString(S.Unknown)))
+          O.map(O.fromUndefinedOr(body), UnknownValue.FromJson.encodeEffect)
         )
         return yield* site.serve(
           new Request(testOrigin + "/api/auth/scim/v2/" + resource, {
@@ -166,7 +167,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         new Request(testOrigin + "/api/auth/sign-up/email", {
           method: "POST",
           headers: { "content-type": "application/json", origin: testOrigin },
-          body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+          body: yield* UnknownValue.FromJson.encodeEffect({
             name: "Trial Editor",
             email: "editor@example.test",
             password: SecureRandom.uuidV4Unsafe()

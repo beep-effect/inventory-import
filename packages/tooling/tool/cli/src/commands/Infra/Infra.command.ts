@@ -35,7 +35,7 @@ import type { SetupStopped } from "./InfraSetup.schema.ts"
 import { setupOptions } from "./InfraSetup.schema.ts"
 import type { SetupSize } from "./InfraSetup.task.ts"
 import { setup } from "./InfraSetup.task.ts"
-import { planCheck, planSentence } from "./PlanCheck.check.ts"
+import { planCheck, PlanFinding } from "./PlanCheck.check.ts"
 import type { Workstation } from "./Workstation.service.ts"
 
 const size: {
@@ -148,7 +148,7 @@ export const infraPlanCheckCommand = Command.make(
       Flag.withDefault(false)
     )
   },
-  (args) => Effect.flatMap(planCheck(args), emit(planSentence))
+  (args) => Effect.flatMap(planCheck(args), emit(PlanFinding.planSentence))
 ).pipe(
   Command.withDescription(
     "Check that a printed plan keeps the database and model Worker. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy."

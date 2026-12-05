@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CommandExample, HelpTree } from "./HelpTree.schema.ts"
 import { helpTreeOf } from "./Walk.rules.ts"
 
@@ -50,7 +52,11 @@ export const examplesAt = (door: string) => ({
 })
 
 /** The tree as JSON text. */
-const json = S.fromJsonString(HelpTree)
+const json = S.fromJsonString(HelpTree).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /**
  * `help-tree`: prints the CLI's help as a `HelpTree` in JSON on one line. Unlisted: it is for `beep`, which reads the
@@ -63,7 +69,7 @@ const json = S.fromJsonString(HelpTree)
  */
 export const helpTreeCommand = (options: { readonly root: () => Command.Command.Any; readonly door: string }) =>
   Command.make("help-tree", {}, () =>
-    Effect.flatMap(S.encodeEffect(json)(helpTreeOf({ root: options.root(), door: options.door })), Console.log)
+    Effect.flatMap(json.encodeEffect(helpTreeOf({ root: options.root(), door: options.door })), Console.log)
   ).pipe(
     Command.withDescription("Print this CLI's help, every command with its flags, arguments and examples, as JSON"),
     withExamplesAt({

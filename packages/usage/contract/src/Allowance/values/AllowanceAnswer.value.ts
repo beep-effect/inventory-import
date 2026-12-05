@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Sentence } from "@inventory/kernel/Text"
 
@@ -115,7 +116,10 @@ export const AllowanceAnswer = AllowanceAnswerKind.mapMembers(() => Tuple.make(T
   S.toTaggedUnion("kind"),
   $I.annotate("AllowanceAnswer", {
     description: "A call was taken, the day's calls are used up, or they could not be counted"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
 )
 
 /**

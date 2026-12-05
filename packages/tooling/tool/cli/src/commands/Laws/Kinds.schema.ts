@@ -30,6 +30,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -59,7 +60,32 @@ export const Layer = LiteralKit([
   $I.annotate("Layer", {
     description:
       "What a package is to the registry: a layer of a context (contract, domain, host, web), or the kernel, a driver, the client, the review kit, the infrastructure, the ontology, a tool, an app or a library"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  })),
+  withStatics((schema) => ({
+    /**
+     * A layer as a refusal names it: "a domain", "an app", "the kernel".
+     *
+     * @category models
+     */
+    layerWords: schema.match({
+      contract: () => "a contract",
+      domain: () => "a domain",
+      host: () => "a host",
+      web: () => "a web",
+      kernel: () => "the kernel",
+      driver: () => "a driver",
+      client: () => "the client",
+      review: () => "the review kit",
+      infra: () => "the infrastructure",
+      ontology: () => "the ontology",
+      tool: () => "a tool",
+      app: () => "an app",
+      library: () => "a library"
+    })
+  }))
 )
 
 /**
@@ -86,27 +112,6 @@ export declare namespace Layer {
     | "app"
     | "library"
 }
-
-/**
- * A layer as a refusal names it: "a domain", "an app", "the kernel".
- *
- * @category models
- */
-export const layerWords: (layer: Layer) => string = Layer.match({
-  contract: () => "a contract",
-  domain: () => "a domain",
-  host: () => "a host",
-  web: () => "a web",
-  kernel: () => "the kernel",
-  driver: () => "a driver",
-  client: () => "the client",
-  review: () => "the review kit",
-  infra: () => "the infrastructure",
-  ontology: () => "the ontology",
-  tool: () => "a tool",
-  app: () => "an app",
-  library: () => "a library"
-})
 
 /**
  * Who imports a file from another package: a layer of a context, or the app that composes the contexts.
@@ -995,7 +1000,10 @@ export const KindKey = S.String.check(
     decode: SchemaGetter.transform(Str.slice(4)),
     encode: SchemaGetter.transform((kind: string) => `./*.${kind}`)
   }),
-  $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
+  $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `KindKey`. */
@@ -1028,7 +1036,10 @@ export const SpecifierKind = S.String.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an import specifier is not written from the kind it names")
   }),
-  $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
+  $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `SpecifierKind`. */
@@ -1078,7 +1089,7 @@ export const layerOf = ({
 }): O.Option<Layer> =>
   /(^|\/)apps\//.test(`${dir}/`)
     ? O.some<Layer>("app")
-    : O.orElse(O.flatMap(layer, S.decodeUnknownOption(Layer)), () => O.flatMap(family, (name) => R.get(families, name)))
+    : O.orElse(O.flatMap(layer, Layer.decodeUnknownOption), () => O.flatMap(family, (name) => R.get(families, name)))
 
 /**
  * The first line of a file vendored from beep-effect, which `vendor check` holds to its upstream name and text. Such
@@ -1174,7 +1185,7 @@ export declare namespace Placement {
  * @category rules
  */
 export const endingOf = (file: string): O.Option<string> =>
-  O.flatMap(S.decodeOption(RepoPath)(file), (parts) => parts.ending)
+  O.flatMap(RepoPath.decodeOption(file), (parts) => parts.ending)
 
 /**
  * The one file `internal/` holds in a UI package: the package's identity strings, which `beep create-package` writes

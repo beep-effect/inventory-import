@@ -11,14 +11,13 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 
-import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
 import { Side } from "./values/Side.value.ts"
-import type { RowDecision } from "./values/State.value.ts"
 import { State } from "./values/State.value.ts"
 
 // -- The parts of a decision a match takes back, and when each was made ----------------------------------------------
@@ -45,7 +44,7 @@ export const withParts: {
   (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
 } = dual(2, (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision> =>
   O.map(change, (decision) =>
-    decisionOf({
+    RowDecision.fromParts({
       ...decision,
       accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
       reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),

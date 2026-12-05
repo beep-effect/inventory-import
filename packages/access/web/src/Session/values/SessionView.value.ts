@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { SessionStatus } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -95,7 +97,11 @@ const answeredViews = SessionStatus.mapMembers(
 /** The shell's view of the session, with a refresh error kept independently of the displayed answer. */
 export const SessionView = S.Union([LoadingView, ...answeredViews.members]).pipe(
   S.toTaggedUnion("status"),
-  $I.annotate("SessionView", { description: "The session state as the shell draws it, including loading." })
+  $I.annotate("SessionView", { description: "The session state as the shell draws it, including loading." }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 /** The session as the shell draws it. */

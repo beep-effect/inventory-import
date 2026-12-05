@@ -16,10 +16,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { arrayOf, fits, renderArray, stringsIn } from "../../Sync.rules.ts"
-import { syncSentence } from "../../Sync.schema.ts"
+import { SyncFinding } from "../../Sync.schema.ts"
 import { ModuleName, hasModuleFolders } from "../Laws/internal/moduleFoldersCode.ts"
 import { uiPackageOf } from "../Laws/internal/uiPackages.ts"
 import type { PackageRequest, PackageRuns } from "./CreatePackage.schema.ts"
@@ -86,7 +88,7 @@ const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, s
         )
     )
   )
-  const named: Result.Result<string, string> = S.is(PackageName)(request.name)
+  const named: Result.Result<string, string> = PackageName.is(request.name)
     ? Result.succeed(request.name)
     : Result.fail(
         `"${request.name}" cannot name a package: use small letters and digits in words joined by single hyphens, starting with a letter, at most 40 characters (pricing, stock-count)`
@@ -173,7 +175,7 @@ export const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
 export const takesModules = (target: PackageTarget): boolean => {
   const beep = beepOf(target)
   return O.exists(
-    uiPackageOf({ dir: folderOf(target), family: O.some(beep.family), layer: beep.layer }),
+    uiPackageOf({ dir: PackageTarget.folderOf(target), family: O.some(beep.family), layer: beep.layer }),
     (ui) => ui.layer !== "app" && hasModuleFolders(ui)
   )
 }
@@ -209,16 +211,11 @@ const NewModuleName = ModuleName.check(
   S.makeFilter((module: string) => new TextEncoder().encode(`${module}.data.ts`).length <= nameBytes, {
     expected: `a name whose data file fits ${nameBytes} bytes`
   })
+).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-
-/** The flags that name a package's family, as a person writes them: `--family context --layer web`. */
-const flagsOf: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ layer }) => `--family context --layer ${layer}`,
-  drivers: () => "--family drivers",
-  foundation: ({ kind }) => `--family foundation --kind ${kind}`,
-  tooling: () => "--family tooling",
-  "ui-system": ({ layer }) => `--family ui-system --layer ${layer}`
-})
 
 /** A package with its first module. */
 const withModule = (module: ModuleName): ((target: PackageTarget) => PackageTarget) =>
@@ -242,14 +239,14 @@ const placeModule =
       ? O.match(module, {
           onNone: () =>
             Result.fail(
-              `${flagsOf(target)} makes a package with module folders, so it needs --module: the folder name of its first module, named for what the person sees there (Notices, Items). Its package.json lists it in beep.modules and its first test sits in test/<Module>/`
+              `${PackageTarget.flagsOf(target)} makes a package with module folders, so it needs --module: the folder name of its first module, named for what the person sees there (Notices, Items). Its package.json lists it in beep.modules and its first test sits in test/<Module>/`
             ),
           onSome: (name) =>
-            !S.is(ModuleName)(name)
+            !ModuleName.is(name)
               ? Result.fail(
                   `--module "${name}" cannot name a module's folder, and laws module-folders would refuse it in beep.modules: write one name with no slash, dot or space, never values or internal (Notices, Items)`
                 )
-              : S.is(NewModuleName)(name)
+              : NewModuleName.is(name)
                 ? Result.succeed(withModule(name)(target))
                 : Result.fail(
                     `--module "${name}" is too long for the module's first file: ${moduleDataPathOf(name)} needs a file name of at most ${nameBytes} bytes, so write a shorter name (Notices, Items)`
@@ -259,7 +256,7 @@ const placeModule =
           onNone: () => Result.succeed(target),
           onSome: (name) =>
             Result.fail(
-              `${flagsOf(target)} takes no --module (${name}): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off`
+              `${PackageTarget.flagsOf(target)} takes no --module (${name}): only a package with module folders does, a context's web layer and a ui-system review package. Take --module off`
             )
         })
 
@@ -274,33 +271,6 @@ const placeModule =
  */
 export const targetOf = (request: PackageRequest): Result.Result<PackageTarget, string> =>
   Result.flatMap(familyTargetOf(request), placeModule(request.module))
-
-/**
- * A package's name: `@inventory/<context>-<layer>` for a context's layer and `@inventory/<name>` for a ui-system
- * package; `@beep/<name>` for a driver, a foundation library and a tool.
- *
- * @category rules
- */
-export const packageNameOf: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ context, layer }) => `@inventory/${context}-${layer}`,
-  drivers: ({ name }) => `@beep/${name}`,
-  foundation: ({ name }) => `@beep/${name}`,
-  tooling: ({ name }) => `@beep/${name}`,
-  "ui-system": ({ name }) => `@inventory/${name}`
-})
-
-/**
- * A package's folder, from the root.
- *
- * @category rules
- */
-export const folderOf: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ context, layer }) => `packages/${context}/${layer}`,
-  drivers: ({ name }) => `packages/drivers/${name}`,
-  foundation: ({ name, kind }) => `packages/foundation/${kind}/${name}`,
-  tooling: ({ name }) => `packages/tooling/tool/${name}`,
-  "ui-system": ({ name }) => `packages/foundation/ui-system/${name}`
-})
 
 /**
  * Where a package's code runs: `screens` for a context's web layer and every ui-system package, `browser` for a
@@ -460,7 +430,7 @@ export const createPackageSentence: (finding: CreatePackageFinding) => Line = Cr
     err(
       `create-package FAIL  the formatter did not finish on the new files: run \`bun run format\`. It said:\n${output}`
     ),
-  Synced: ({ finding }) => syncSentence(finding),
+  Synced: ({ finding }) => SyncFinding.syncSentence(finding),
   Installed: () => out("  installed  bun install ran: the workspace is linked and bun.lock names it"),
   InstallFailed: ({ output }) =>
     err(

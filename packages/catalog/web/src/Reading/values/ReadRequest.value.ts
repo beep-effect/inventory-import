@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { BrowserFile } from "./BrowserFile.value.ts"
 
@@ -18,7 +20,16 @@ export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique 
       description: "Chosen sheet, or null on the wire for the first read"
     })
   }).pipe($I.annotate("ReadRequest", { description: "A file and sheet crossing to the reader worker" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  /** The file name that can still be shown if the worker refuses the rest of the request. */
+  static readonly FileNameHint = S.Struct({ file: S.Struct({ name: S.NonEmptyString }) }).pipe(
+    withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+  )
+}
 export declare namespace ReadRequest {
   export interface Encoded {
     readonly file: File

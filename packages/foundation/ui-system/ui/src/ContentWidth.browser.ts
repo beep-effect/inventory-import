@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 const SidebarPreference = S.String.pipe(
   S.decodeTo(
     S.Boolean,
@@ -20,8 +22,14 @@ const SidebarPreference = S.String.pipe(
       encode: (open) => (open ? "sidebar_state=true" : "sidebar_state=false")
     })
   )
-).annotate({ description: "The sidebar starts open unless the cookie text contains an exact closed preference." })
-const readSidebarPreference = S.decodeResult(SidebarPreference)
+)
+  .annotate({ description: "The sidebar starts open unless the cookie text contains an exact closed preference." })
+  .pipe(
+    withStatics((schema) => ({
+      decodeResult: S.decodeResult(schema)
+    }))
+  )
 
 /** Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled. */
-export const sidebarWasOpen = (): boolean => Result.getOrThrowWith(readSidebarPreference(document.cookie), identity)
+export const sidebarWasOpen = (): boolean =>
+  Result.getOrThrowWith(SidebarPreference.decodeResult(document.cookie), identity)

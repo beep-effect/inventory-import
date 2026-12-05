@@ -49,7 +49,10 @@ export class ReaderProgress extends S.Opaque<ReaderProgress, { readonly brand: u
       ),
       $I.annotate("ReaderProgress", { description: "Progress decoded from the reader worker" })
     )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 export declare namespace ReaderProgress {
   export interface Encoded {
     readonly rowsRead: number

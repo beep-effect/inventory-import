@@ -10,6 +10,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 import { storedTag } from "./internal/storedTag.ts"
@@ -22,7 +23,14 @@ import { storedTag } from "./internal/storedTag.ts"
  */
 export const Sha256 = S.String.check(
   S.isPattern(/^[0-9a-f]{64}$/, { expected: "a SHA-256 digest as 64 lower-case hex digits" })
-).pipe(S.brand("Sha256"), $I.annotate("Sha256", { description: "A SHA-256 digest as 64 lower-case hex digits" }))
+).pipe(
+  S.brand("Sha256"),
+  $I.annotate("Sha256", { description: "A SHA-256 digest as 64 lower-case hex digits" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 export type Sha256 = typeof Sha256.Type
 export declare namespace Sha256 {
   export type Encoded = string
@@ -99,7 +107,13 @@ export declare namespace StoredHarness {
  */
 export const RepositoryName = S.String.check(
   S.isPattern(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, { expected: "a repository as owner/name" })
-).pipe(S.brand("RepositoryName"), $I.annotate("RepositoryName", { description: "A repository as owner/name" }))
+).pipe(
+  S.brand("RepositoryName"),
+  $I.annotate("RepositoryName", { description: "A repository as owner/name" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 export type RepositoryName = typeof RepositoryName.Type
 export declare namespace RepositoryName {
   export type Encoded = string
@@ -233,7 +247,9 @@ export class Writer extends S.Opaque<Writer, { readonly brand: unique symbol }>(
     machine: MachineName.pipe(S.annotateKey({ description: "The machine the record came from" })),
     account: TextSetting.pipe(S.annotateKey({ description: "The harness account, when the harness records it" }))
   }).pipe($I.annotate("Writer", { description: "The person, machine and account behind a record" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Writer)
+}
 
 /** `Writer` on the wire. */
 export declare namespace Writer {

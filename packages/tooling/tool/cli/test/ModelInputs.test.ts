@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { globFits, modelInputs, modelInputsSentence } from "../src/commands/Laws/ModelInputs.check.ts"
+import { globFits, modelInputs, ModelInputsFinding } from "../src/commands/Laws/ModelInputs.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // A domain package whose model reaches an aggregate, a view through it, and a rule through the view (no extension).
@@ -33,7 +33,7 @@ describe("laws model-inputs", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree('"src/**/*.model.ts", "src/**/*.aggregate.ts"'),
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
@@ -49,7 +49,7 @@ describe("laws model-inputs", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree('"src/**/*.{model,aggregate,view}.ts", "src/Sum.ts"'),
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(printed(report)).toEqual([
         "out: model-inputs:check OK  4 starts reach 4 files (the models, Apis, aggregates and decisions, and the code each task reads), each an input of every task of its package that reads it"
@@ -63,7 +63,7 @@ describe("laws model-inputs", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         tree('"src/**", "!src/**/*.view.ts"'),
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/shop/src/Basket/Totals.view.ts, which packages/shop/src/Shop.model.ts imports, is taken out of the inputs of verify in packages/shop/turbo.json by "!src/**/*.view.ts": remove that glob, or narrow it so it leaves this file in'
@@ -87,7 +87,7 @@ describe("laws model-inputs", () => {
           "packages/shop/lib/B.ts": "export const b = 1\n",
           "packages/shop/src/D.ts": "export const d = 1\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/shop/src/Shop.model.ts imports "./Missing.ts", which names no file: write the path of the file it means',
@@ -119,7 +119,7 @@ describe("laws model-inputs", () => {
           "packages/shop/src/Shop.api.ts": 'import { own } from "./Api/Own.ts"\n',
           "packages/shop/src/Api/Own.ts": "export const own = 1\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/shop/src/Api/Own.ts, which packages/shop/src/Shop.api.ts imports, is in no input of mutants in packages/shop/turbo.json: add "src/Api/Own.ts" to its inputs',
@@ -166,7 +166,7 @@ describe("laws model-inputs", () => {
           "packages/plain/test/Other.test.ts": 'import { x } from "../lib/X.ts"\n',
           "packages/plain/lib/X.ts": "export const x = 1\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/rules/test/Sku.test.ts, which packages/rules/mutants/mutants.json names, is in no input of mutants in packages/rules/turbo.json: add "test/**/*.test.ts" to its inputs',
@@ -188,7 +188,7 @@ describe("laws model-inputs", () => {
           "packages/shop/src/A.ts": "export const a = 1\n",
           "packages/lib/B.ts": "export const b = 1\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/lib/B.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "$TURBO_ROOT$/packages/lib/B.ts" to its inputs'
@@ -221,7 +221,7 @@ describe("laws model-inputs", () => {
           "packages/helpers/T.ts": "export const t = 1\n",
           "packages/helpers/Story.ts": "export const s = 1\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/lib/src/B.ts, which packages/shop/src/Shop.model.ts imports, is outside packages/shop, and verify in packages/shop/turbo.json names no inputs, so it reads only the package\'s own files: write its inputs as "$TURBO_DEFAULT$" and "$TURBO_ROOT$/packages/lib/src/B.ts"',
@@ -257,7 +257,7 @@ describe("laws model-inputs", () => {
             'import { pay } from "../src/Pay.decision.ts"\nimport { cut } from "../lib/Cut.cts"\n',
           "packages/shop/lib/Cut.cts": "export const cut = 1\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/shop/lib/Cut.cts, which packages/shop/mutants/Flip.ts imports, is in no input of prove in packages/shop/turbo.json: add "lib/Cut.cts" to its inputs',
@@ -301,7 +301,7 @@ describe("laws model-inputs", () => {
             ]
           })
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         "err:   packages/shop/mutants/mutants.json names test/Gone.story.test.ts, which is no file of packages/shop: write the path of the test it means",
@@ -325,7 +325,7 @@ describe("laws model-inputs", () => {
           "packages/shop/public/a.csv": "sku\n",
           "packages/shop/public/b.csv": "sku\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/shop/src/Shop.model.ts imports "./Missing.ts?raw", which names no file: write the path of the file it means',
@@ -346,7 +346,7 @@ describe("laws model-inputs", () => {
           "packages/shop/src/Lazy.ts": "export const lazy = 1\n",
           "packages/shop/src/C.cts": "export const c = 1\n"
         },
-        Effect.map(modelInputs(), render(modelInputsSentence))
+        Effect.map(modelInputs(), render(ModelInputsFinding.modelInputsSentence))
       )
       expect(A.drop(printed(report), 1)).toEqual([
         'err:   packages/shop/src/Lazy.ts, which packages/shop/src/Shop.model.ts imports, is in no input of verify in packages/shop/turbo.json: add "src/Lazy.ts" to its inputs',

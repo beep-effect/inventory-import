@@ -11,7 +11,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Str from "effect/String"
 
-import { RepairLeft, faultSentence, leftSentence } from "../src/commands/Laws/EffectImports.schema.ts"
+import { RepairLeft, ImportFault } from "../src/commands/Laws/EffectImports.schema.ts"
 import type { Layout } from "../src/commands/Laws/internal/importPathsCode.ts"
 import { judgePaths, repairPaths } from "../src/commands/Laws/internal/importPathsCode.ts"
 
@@ -56,7 +56,7 @@ const said: {
   (source: string): (file: string) => ReadonlyArray<string>
   (file: string, source: string): ReadonlyArray<string>
 } = dual(2, (file: string, source: string): ReadonlyArray<string> =>
-  A.map(judgePaths(layout)(file, source), (hit) => faultSentence(hit.fault))
+  A.map(judgePaths(layout)(file, source), (hit) => ImportFault.faultSentence(hit.fault))
 )
 type Written = { readonly text: string; readonly left: ReadonlyArray<RepairLeft> }
 
@@ -158,7 +158,7 @@ describe("laws imports, IM-7: React and react-dom whole", () => {
 
   it("leaves a name declared again, and a comment inside the import, for a person", () => {
     const again = lines([from("{ useId }", "react"), "export const f = () => { const useId = 1; return useId }"])
-    expect(A.map(written(file, again).left, leftSentence)).toEqual([
+    expect(A.map(written(file, again).left, RepairLeft.leftSentence)).toEqual([
       "useId is declared again inside the file: rename its uses to React.useId by hand"
     ])
     const commented = lines([

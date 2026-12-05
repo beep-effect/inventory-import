@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -31,4 +29,4 @@ export declare namespace StoredAnswer {
 }
 
 /** Whether a value the region holds under `storedChoice` is a keep-or-replace answer. */
-export const isStoredAnswer = S.is(StoredAnswer)
+export const isStoredAnswer = StoredAnswer.is

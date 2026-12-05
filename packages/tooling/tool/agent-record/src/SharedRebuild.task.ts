@@ -25,6 +25,7 @@ import type { RepositoryName } from "@beep/agent-record-model/Common"
 import { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
 import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
 import { GenerationTable } from "@beep/agent-record-model/RebuildApi"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { rebuild } from "./Rebuild.task.ts"
@@ -39,7 +40,11 @@ type Services =
   | HttpClient.HttpClient
 type Failure = Config.ConfigError | PlatformError.PlatformError | S.SchemaError | RebuildStopped
 // literal-case: the bucket key starts with the existing evidence prefix.
-const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
+const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile]).pipe(
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 const stopped = (reason: string) => () => RebuildStopped.make({ reason })
 
 const uploadWitnessTables = Effect.fn("agents.uploadWitnessTables")(function* (input: {
@@ -97,7 +102,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
       .pipe(Effect.mapError(stopped("Could not list shared evidence.")))
     for (const key of page.keys) {
       const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-      const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+      const [, person, machine, run, file] = yield* location.decodeUnknownEffect([
         prefix,
         personPart,
         machinePart,

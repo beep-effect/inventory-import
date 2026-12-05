@@ -23,7 +23,7 @@ import { err, out } from "../../../Report.schema.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadSentence, unreadable } from "./budget.ts"
+import { LawRead, Unread, unreadable } from "./budget.ts"
 import { hashedKitFiles } from "./kit.ts"
 import type { Ledger } from "./ledger.ts"
 import { Standing, ledgerAgainst, readLedger, standingOf, standingWords } from "./ledger.ts"
@@ -457,7 +457,7 @@ export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
         const read = readListed({ file, source }, spec.offsets)
         return LawRead.$match(read, {
           Stopped: ({ line, unread }) =>
-            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })),
+            A.of(ListedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })),
           Read: ({ found }) => {
             const excepted = exceptedIn(spec)(file)
             if (A.length(found) < excepted) {

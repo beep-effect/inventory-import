@@ -13,7 +13,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { DocExtractor, DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
@@ -339,7 +338,7 @@ const extracted = inTree(
           packages: A.filter(packages, (pkg) => pkg.dir === "packages/fixture"),
           generatedAt: O.none()
         })
-        return yield* S.encodeEffect(DocModel)(model).pipe(Effect.orDie)
+        return yield* DocModel.encodeEffect(model).pipe(Effect.orDie)
       }),
       built
     )

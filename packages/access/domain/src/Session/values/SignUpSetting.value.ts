@@ -12,6 +12,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { SignUpRule } from "./SignUpRule.value.ts"
 
@@ -44,7 +46,10 @@ const SignUpCodec = SignUpWords.pipe(
         : { kind: "Invited", emails: words.length === 1 && words[0] === "closed" ? [] : A.dedupe(words) }
     ),
     encode: SchemaGetter.transformEffect(encodeWords)
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 const GeneratedSettingText = S.Union([
@@ -56,17 +61,22 @@ const GeneratedSettingText = S.Union([
 /** Decodes the SIGN_UP setting into its complete admission rule. */
 export const SignUpSetting = SignUpCodec.pipe(
   S.decodeTo(
-    S.declare(S.is(SignUpRule), {
+    S.declare(SignUpRule.is, {
       toCodecArbitrary: () =>
         S.link<SignUpRule>()(GeneratedSettingText, {
           decode: SchemaGetter.transformEffect((text) =>
-            S.decodeEffect(SignUpCodec)(text).pipe(Effect.mapError((error) => error.issue))
+            SignUpCodec.decodeEffect(text).pipe(Effect.mapError((error) => error.issue))
           ),
           encode: SchemaGetter.forbiddenEncoding
         })
     })
   ),
-  $I.annotate("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" })
+  $I.annotate("SignUpSetting", { description: "The SIGN_UP setting decoded into an account admission rule" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeResult: S.decodeResult(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 /** The decoded value of `SignUpSetting`: a `SignUpRule`. */

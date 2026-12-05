@@ -243,15 +243,18 @@ describe("gate 1, byte-compare", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const context = yield* Effect.map(threadContext, ProjectContext.make)
       const { classes, datatypeProperties } = kernelVocabulary
-      const variant = yield* S.decodeEffect(Vocabulary, { onExcessProperty: "error", errors: "all" })({
-        ...kernelVocabulary,
-        classes: {
-          ...classes,
-          Grant: { ...classes.Grant, storesId: false },
-          Member: { ...classes.Member, identity: { ...classes.Member.identity, restsOn: ["membershipIn"] } }
+      const variant = yield* Vocabulary.decodeEffect(
+        {
+          ...kernelVocabulary,
+          classes: {
+            ...classes,
+            Grant: { ...classes.Grant, storesId: false },
+            Member: { ...classes.Member, identity: { ...classes.Member.identity, restsOn: ["membershipIn"] } }
+          },
+          datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "Name" } }
         },
-        datatypeProperties: { ...datatypeProperties, action: { ...datatypeProperties.action, designation: "Name" } }
-      })
+        { onExcessProperty: "error", errors: "all" }
+      )
       const varied = ProjectContext.make({ ...context, vocabulary: variant })
       const owl = yield* writeTurtle(owlProjection(context, source))
       const skos = yield* writeTurtle(skosProjection(context, source))
@@ -271,7 +274,7 @@ describe("gate 1, byte-compare", () => {
     "Difference refuses zero and negative line numbers",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Difference> {
       const difference = { projected: "a", committed: "b" }
-      const decode = S.decodeEffect(Difference)
+      const decode = Difference.decodeEffect
       const zero = yield* decode({ ...difference, line: 0 }).pipe(Effect.flip)
       const negative = yield* decode({ ...difference, line: -1 }).pipe(Effect.flip)
       expect(zero).toBeInstanceOf(S.SchemaError)
@@ -296,7 +299,7 @@ describe("gate 1, byte-compare", () => {
   it.effect(
     "refuses an OWL file with the SKOS destination",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GeneratedFile> {
-      const failure = yield* S.decodeUnknownEffect(GeneratedFile)({
+      const failure = yield* GeneratedFile.decodeUnknownEffect({
         kind: "Owl",
         path: skosPath,
         triples: [],
@@ -671,7 +674,7 @@ describe("the writer", () => {
   })
 
   it("an IRI holds no control character, and a language tag is lower case", () => {
-    const iri = S.decodeUnknownOption(Iri)
+    const iri = Iri.decodeUnknownOption
     expect(S.toJsonSchemaDocument(S.toEncoded(TextNode), { referencePolicy: () => undefined }).schema).toMatchObject({
       properties: {
         language: {
@@ -679,14 +682,13 @@ describe("the writer", () => {
         }
       }
     })
-    const words = S.decodeUnknownOption(TextNode)
     expect(O.isNone(iri("https://example.org/a\u0001b"))).toBe(true)
     expect(O.isSome(iri("https://example.org/a-b"))).toBe(true)
-    expect(O.map(words({ kind: "Text", value: "Hi", language: "en-US" }), (text) => text.language)).toStrictEqual(
-      O.some("en-us")
-    )
-    expect(O.isSome(words({ kind: "Text", value: "Hi", language: "en-us" }))).toBe(true)
-    expect(O.isNone(words({ kind: "Text", value: "Hi", language: "english_us" }))).toBe(true)
+    expect(
+      O.map(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "en-US" }), (text) => text.language)
+    ).toStrictEqual(O.some("en-us"))
+    expect(O.isSome(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "en-us" }))).toBe(true)
+    expect(O.isNone(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "english_us" }))).toBe(true)
   })
 
   it.effect(
@@ -769,7 +771,7 @@ describe("the writer", () => {
 const strict = { onExcessProperty: "error", errors: "all" } as const
 
 /** The copy decoded strictly, with the prefix the files write its terms with. */
-const constructsContext = Effect.map(S.decodeEffect(Vocabulary, strict)(constructsVocabulary), (vocabulary) =>
+const constructsContext = Effect.map(Vocabulary.decodeEffect(constructsVocabulary, strict), (vocabulary) =>
   ProjectContext.make({ vocabulary, prefix: "inv" })
 )
 
@@ -819,20 +821,20 @@ describe("the projector, for the party slice's constructs", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | WriteRefused> {
       const before = yield* constructsContext
       const { Workspace } = constructsVocabulary.classes
-      const withMetadata = yield* S.decodeEffect(
-        Vocabulary,
-        strict
-      )({
-        ...constructsVocabulary,
-        version: `${constructsVocabulary.version}-rc.1+build.2`,
-        classes: {
-          ...constructsVocabulary.classes,
-          Workspace: {
-            ...Workspace,
-            deprecation: { ...Workspace.deprecation, since: `${Workspace.deprecation.since}-rc.1+build.2` }
+      const withMetadata = yield* Vocabulary.decodeEffect(
+        {
+          ...constructsVocabulary,
+          version: `${constructsVocabulary.version}-rc.1+build.2`,
+          classes: {
+            ...constructsVocabulary.classes,
+            Workspace: {
+              ...Workspace,
+              deprecation: { ...Workspace.deprecation, since: `${Workspace.deprecation.since}-rc.1+build.2` }
+            }
           }
-        }
-      })
+        },
+        strict
+      )
       const after = ProjectContext.make({ ...before, vocabulary: withMetadata })
       const core = yield* writeTurtle(owlProjection(before, source))
       const withVersionMetadata = yield* writeTurtle(owlProjection(after, source))
@@ -986,25 +988,25 @@ describe("the projector, for the party slice's constructs", () => {
       expect(declared(Projection.triplesOf(owlProjection(thread, source)))).toStrictEqual([])
       // A vocabulary whose only retired term is a scheme: the OWL file writes no scheme, so it declares neither, and
       // the SKOS file alone states the retirement.
-      const schemeOnly = yield* S.decodeEffect(
-        Vocabulary,
-        strict
-      )({
-        ...kernelVocabulary,
-        schemes: {
-          ...kernelVocabulary.schemes,
-          AccessLevelScheme: {
-            ...constructsVocabulary.schemes.AccessLevelScheme,
-            concepts: {
-              full: {
-                prefLabel: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.prefLabel,
-                definition: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.definition,
-                ratification: { decision: 33 }
+      const schemeOnly = yield* Vocabulary.decodeEffect(
+        {
+          ...kernelVocabulary,
+          schemes: {
+            ...kernelVocabulary.schemes,
+            AccessLevelScheme: {
+              ...constructsVocabulary.schemes.AccessLevelScheme,
+              concepts: {
+                full: {
+                  prefLabel: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.prefLabel,
+                  definition: constructsVocabulary.schemes.AccessLevelScheme.concepts.full.definition,
+                  ratification: { decision: 33 }
+                }
               }
             }
           }
-        }
-      })
+        },
+        strict
+      )
       const retiredScheme = ProjectContext.make({ ...thread, vocabulary: schemeOnly })
       expect(declared(Projection.triplesOf(owlProjection(retiredScheme, source)))).toStrictEqual([])
       expect(
@@ -1368,7 +1370,7 @@ describe("ParsedTriple subjects on the wire", () => {
   it.effect(
     "refuses typed literals and language-tagged text as subjects",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ParsedTriple> {
-      const decode = S.decodeUnknownEffect(ParsedTriple)
+      const decode = ParsedTriple.decodeUnknownEffect
       const subjects = [
         { kind: "Literal", value: "words", datatype: term("xsd", "string") },
         { kind: "Text", value: "words", language: "en" }

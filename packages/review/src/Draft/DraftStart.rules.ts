@@ -17,7 +17,7 @@ import { ReviewDraft } from "./values/ReviewDraft.value.ts"
 import { ReviewState } from "./values/ReviewState.value.ts"
 import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
 
-export const emptyState: ReviewState = ReviewState.make({ decisions: HashMap.empty() })
+export const emptyState: ReviewState = ReviewState.empty
 
 /**
  * Where a review starts when the rules' own fixes must be asked first (the default): every `row.applied` fix is

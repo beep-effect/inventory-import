@@ -9,6 +9,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -82,19 +83,20 @@ export const IdiomIndexDriftChange = LiteralKit(["Missing", "Changed", "Extra"])
   $I.annotate("IdiomIndexDriftChange", {
     description:
       "How a committed idiom index file differs from the generated one: missing, changed, or extra (committed but no longer generated)."
-  })
+  }),
+  withStatics((schema) => ({
+    /** What a drift line says of a change. */
+    idiomIndexDriftWords: schema.match({
+      Missing: () => "missing",
+      Changed: () => "changed",
+      Extra: () => "extra"
+    })
+  }))
 )
 export type IdiomIndexDriftChange = typeof IdiomIndexDriftChange.Type
 export declare namespace IdiomIndexDriftChange {
   export type Encoded = "Missing" | "Changed" | "Extra"
 }
-
-/** What a drift line says of a change. */
-export const idiomIndexDriftWords: (change: IdiomIndexDriftChange) => string = IdiomIndexDriftChange.match({
-  Missing: () => "missing",
-  Changed: () => "changed",
-  Extra: () => "extra"
-})
 
 /**
  * One difference between a committed index folder and what its generator produces.

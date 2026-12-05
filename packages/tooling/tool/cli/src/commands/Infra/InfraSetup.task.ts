@@ -44,6 +44,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -80,16 +81,8 @@ import {
   stop,
   withReference
 } from "./InfraSetup.rules.ts"
-import type { Call, Found, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
-import {
-  BunEnv,
-  PreviewAccount,
-  initialFound,
-  previewChosen,
-  roleWords,
-  takenState,
-  toolCall
-} from "./InfraSetup.schema.ts"
+import type { Call, ReferenceState, SetupOptions, SetupStopped } from "./InfraSetup.schema.ts"
+import { BunEnv, Found, PreviewAccount, toolCall } from "./InfraSetup.schema.ts"
 import {
   Account,
   CloudflareId,
@@ -355,9 +348,9 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
   const [only, ...others] = accounts
   if (O.isNone(wanted) && !A.isReadonlyArrayNonEmpty(others)) {
     const yes = yield* workstation.confirm(
-      `Use the Cloudflare account "${only.name}" for ${roleWords(role)}?${shared(only) ? note : ""}`
+      `Use the Cloudflare account "${only.name}" for ${Role.roleWords(role)}?${shared(only) ? note : ""}`
     )
-    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${roleWords(role)}.`)
+    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${Role.roleWords(role)}.`)
     return only
   }
   const chosen = yield* O.match(wanted, {
@@ -366,14 +359,14 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
         A.findFirst(accounts, (account) => account.id === name || account.name === name),
         {
           onNone: () =>
-            stop(`No Cloudflare account named "${name}" for ${roleWords(role)}: cf sees ${named(accounts)}.`),
+            stop(`No Cloudflare account named "${name}" for ${Role.roleWords(role)}: cf sees ${named(accounts)}.`),
           onSome: (account) => Effect.succeed(account)
         }
       ),
     onNone: () =>
       workstation
         .choose(
-          `Which Cloudflare account is for ${roleWords(role)}?`,
+          `Which Cloudflare account is for ${Role.roleWords(role)}?`,
           A.map(accounts, (account) =>
             promptChoice({
               title: holds(account) ? `${account.name} (holds ${productionZone})` : account.name,
@@ -391,8 +384,10 @@ const pick = Effect.fn("InfraSetup.pick")(function* (input: {
         )
   })
   if (shared(chosen)) {
-    const yes = yield* workstation.confirm(`Use the Cloudflare account "${chosen.name}" for ${roleWords(role)}?${note}`)
-    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${roleWords(role)}.`)
+    const yes = yield* workstation.confirm(
+      `Use the Cloudflare account "${chosen.name}" for ${Role.roleWords(role)}?${note}`
+    )
+    if (!yes) return yield* stop(`Stopped: no Cloudflare account for ${Role.roleWords(role)}.`)
   }
   return chosen
 })
@@ -528,7 +523,7 @@ const cloudflare: {
     }
     const preview = A.contains(roles, "Preview")
       ? yield* pick({ role: "Preview", wanted: options.previewAccount, accounts, holder }).pipe(Effect.asSome)
-      : previewChosen(found.preview)
+      : PreviewAccount.previewChosen(found.preview)
     const production = A.contains(roles, "Production")
       ? yield* pick({ role: "Production", wanted: options.productionAccount, accounts, holder }).pipe(Effect.asSome)
       : found.production
@@ -621,7 +616,34 @@ const Subdomain = S.TaggedUnion({
   Missing: {},
   Unauthorized: {},
   Failed: { errors: Answered.fields.errors }
-}).pipe($I.annotate("Subdomain", { description: "The result of asking for the previews' workers.dev subdomain" }))
+}).pipe(
+  $I.annotate("Subdomain", { description: "The result of asking for the previews' workers.dev subdomain" }),
+  withStatics((schema) => ({
+    saySubdomain: schema.match({
+      Named: ({ subdomain }) => {
+        const hostname = `${subdomain}.workers.dev`
+        return Result.succeed({
+          sentence: `Cloudflare: the previews' account has its workers.dev subdomain, ${hostname}.`,
+          hostname
+        })
+      },
+      Missing: () =>
+        Result.fail(
+          "The previews' account has no workers.dev subdomain yet, and Alchemy's state store and every preview and test stage live on one; without it the state store says only that the account cannot be accessed. Pick one in the Cloudflare dashboard: open the previews' account, Workers & Pages, and choose its workers.dev subdomain. Then run this again. Nothing was changed."
+        ),
+      Unauthorized: () =>
+        Result.fail(
+          `Cloudflare answered ${notAuthorized} (not authorized): the previews' token may not read the account's workers.dev subdomain, which takes the Workers Scripts permission (Read, or the Write a deploy needs) on that account. Give the token Workers Scripts Write on the previews' account in the dashboard, then run this again. Nothing was changed.`
+        ),
+      Failed: ({ errors }) => {
+        const words = A.map(errors, (error) => `${error.code}: ${error.message}`)
+        return Result.fail(
+          `Cloudflare would not give the previews' account's workers.dev subdomain: ${A.isReadonlyArrayNonEmpty(words) ? A.join(words, "; ") : "no reason given"}. Nothing was changed.`
+        )
+      }
+    })
+  }))
+)
 
 const SubdomainAnswer = Answered.pipe(
   S.decodeTo(
@@ -642,38 +664,17 @@ const SubdomainAnswer = Answered.pipe(
         Failed: ({ errors }) => Answered.make({ success: false, errors })
       })
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
 )
-
-const saySubdomain = Subdomain.match({
-  Named: ({ subdomain }) => {
-    const hostname = `${subdomain}.workers.dev`
-    return Result.succeed({
-      sentence: `Cloudflare: the previews' account has its workers.dev subdomain, ${hostname}.`,
-      hostname
-    })
-  },
-  Missing: () =>
-    Result.fail(
-      "The previews' account has no workers.dev subdomain yet, and Alchemy's state store and every preview and test stage live on one; without it the state store says only that the account cannot be accessed. Pick one in the Cloudflare dashboard: open the previews' account, Workers & Pages, and choose its workers.dev subdomain. Then run this again. Nothing was changed."
-    ),
-  Unauthorized: () =>
-    Result.fail(
-      `Cloudflare answered ${notAuthorized} (not authorized): the previews' token may not read the account's workers.dev subdomain, which takes the Workers Scripts permission (Read, or the Write a deploy needs) on that account. Give the token Workers Scripts Write on the previews' account in the dashboard, then run this again. Nothing was changed.`
-    ),
-  Failed: ({ errors }) => {
-    const words = A.map(errors, (error) => `${error.code}: ${error.message}`)
-    return Result.fail(
-      `Cloudflare would not give the previews' account's workers.dev subdomain: ${A.isReadonlyArrayNonEmpty(words) ? A.join(words, "; ") : "no reason given"}. Nothing was changed.`
-    )
-  }
-})
 
 /** What a run says of the previews' workers.dev subdomain, from Cloudflare's answer. */
 export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, string> =>
-  S.decodeResult(SubdomainAnswer)(answer).pipe(
+  SubdomainAnswer.decodeResult(answer).pipe(
     Result.mapError((cause) => cause.message),
-    Result.flatMap(saySubdomain),
+    Result.flatMap(Subdomain.saySubdomain),
     Result.map(({ sentence }) => sentence)
   )
 
@@ -731,7 +732,7 @@ const tokenChecked = Effect.gen(function* () {
       `Cloudflare could not be asked for the previews' account's workers.dev subdomain: ${subdomain.failure}. Nothing was changed.`
     )
   }
-  const said = saySubdomain(subdomain.success)
+  const said = Subdomain.saySubdomain(subdomain.success)
   if (Result.isFailure(said)) return yield* stop(said.failure)
   yield* workstation.say(said.success.sentence)
   return O.some(said.success.hostname)
@@ -944,7 +945,7 @@ const deployModelKey = Effect.fnUntraced(function* (
       return yield* stop(`${fileSaid(password)} names no reference for ${previewPasswordName}.`)
     }
   }
-  return takenState(key)
+  return TakenLine.takenState(key)
 })
 
 const deploy: {
@@ -1073,14 +1074,14 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   // Nobody asked for a test stage, so a name this machine's user does not make is shown as the placeholder.
   const options: SetupOptions =
     unsized && given.dryRun
-      ? { ...given, sizes: SetupSize.literals, user: S.is(StageName)(given.user) ? given.user : "<user>" }
+      ? { ...given, sizes: SetupSize.literals, user: StageName.is(given.user) ? given.user : "<user>" }
       : given
   if (!A.isReadonlyArrayNonEmpty(options.sizes)) {
     return yield* stop(
       "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
     )
   }
-  if (has(options.sizes, "test-stage") && !S.is(StageName)(options.user) && !(unsized && options.dryRun)) {
+  if (has(options.sizes, "test-stage") && !StageName.is(options.user) && !(unsized && options.dryRun)) {
     return yield* stop(
       `"test_${options.user}" is not a stage name (lower-case letters, digits, - and _). Pass \`--user <name>\`.`
     )
@@ -1105,7 +1106,7 @@ export const setup = Effect.fn("InfraSetup.setup")(function* (
   const steps = stepsFor(options.sizes)
   yield* Effect.reduce(
     steps,
-    () => initialFound({ preview }),
+    () => Found.initial({ preview }),
     (found, step, index) =>
       workstation.say(`\nStep ${index + 1} of ${steps.length}: ${stepTitle(step)}.`).pipe(
         Effect.andThen(perform(found, options)(step)),

@@ -18,7 +18,11 @@ export class ViewState extends S.Opaque<ViewState, { readonly brand: unique symb
     visibility: S.Record(S.String, S.Boolean),
     search: S.String
   }).pipe($I.annotate("ViewState", { description: "The sorting, filters, visibility and search of the table" }))
-) {}
+) {
+  static readonly sameVisibility = S.toEquivalence(this.fields.visibility)
+  static readonly sameSorting = S.toEquivalence(this.fields.sorting)
+  static readonly sameFilters = S.toEquivalence(this.fields.filters)
+}
 export declare namespace ViewState {
   export interface Encoded {
     readonly sorting: ReadonlyArray<Sort.Encoded>

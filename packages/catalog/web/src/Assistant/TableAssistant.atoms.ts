@@ -18,8 +18,7 @@ import { ofMember } from "@inventory/client/Member.atoms"
 import { catalogApi } from "../Catalog.runtime.ts"
 import { readConversation, writeConversation } from "./Conversation.browser.ts"
 import { AssistantScreen } from "./values/AssistantScreen.value.ts"
-import type { Conversation } from "./values/Conversation.value.ts"
-import { emptyConversation } from "./values/Conversation.value.ts"
+import { Conversation } from "./values/Conversation.value.ts"
 
 /** One person's conversation with the assistant about one table, kept in this browser (`writeConversation`). */
 export const conversationOf = perKey((key: string) =>
@@ -33,7 +32,7 @@ export const conversationOf = perKey((key: string) =>
 )
 
 /** The conversation while nobody is known yet: nothing to keep. */
-export const noConversation = Atom.make<Conversation>(emptyConversation)
+export const noConversation = Atom.make<Conversation>(Conversation.empty)
 
 /** One table's assistant on screen: open or not, and what the person signed in has typed. */
 interface AssistantUi {

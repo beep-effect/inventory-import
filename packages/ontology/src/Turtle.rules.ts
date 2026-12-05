@@ -108,6 +108,9 @@ export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: uniqu
     ParsedSubject.guards.Iri(triple.subject) && !ParsedNode.guards.Blank(triple.object)
       ? Triple.makeOption({ subject: triple.subject.iri, predicate: triple.predicate, object: triple.object })
       : O.none()
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 /** `ParsedTriple` on the wire. */
 export declare namespace ParsedTriple {
@@ -170,7 +173,7 @@ export const parseTurtle: {
           return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
         }
         return yield* Effect.mapError(
-          S.decodeEffect(ParsedTriple)({
+          ParsedTriple.decodeEffect({
             subject: subject.value,
             predicate: quad.predicate.value,
             object: object.value

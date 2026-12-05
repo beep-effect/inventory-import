@@ -11,7 +11,6 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { createColumnHelper } from "@tanstack/react-table"
 
@@ -123,7 +122,7 @@ const valuesOf = (listed: Counted) =>
     A.map(O.match(listed, { onNone: A.empty, onSome: (entries) => entries }), (entry) => entry.value),
     100
   )
-export const categoryLabel = (value: string): string => (S.is(Category)(value) ? categoryWords[value] : value)
+export const categoryLabel = (value: string): string => (Category.is(value) ? categoryWords[value] : value)
 
 export const itemsCatalog = (facets: O.Option<ItemFacets>): ColumnCatalog => [
   catalogColumn("name", "Name", "Text", { sortable: true, hideable: false, filterable: true, values: [] }),

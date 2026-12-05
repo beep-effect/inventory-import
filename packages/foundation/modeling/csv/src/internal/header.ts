@@ -14,13 +14,19 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CsvFatal, DuplicateHeader, EmptyHeader } from "../CsvDiagnostic.schema.ts"
 import type { CsvHeaderRow, CsvRecord } from "../CsvTable.schema.ts"
 import { $I } from "./identity.ts"
 
 /** A heading that can name a cell in the header view. */
-const Heading = S.NonEmptyString.pipe($I.annotate("Heading", { description: "A nonempty CSV column heading" }))
-const decodeHeading = S.decodeUnknownOption(Heading)
+const Heading = S.NonEmptyString.pipe(
+  $I.annotate("Heading", { description: "A nonempty CSV column heading" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 const emptyCell = Effect.succeed("")
 
@@ -33,13 +39,13 @@ class CsvWrittenCell extends S.Opaque<CsvWrittenCell, { readonly brand: unique s
       S.withDecodingDefaultTypeKey(emptyCell)
     )
   }).pipe($I.annotate("CsvWrittenCell", { description: "A cell in a potentially sparse CSV header row" }))
-) {}
+) {
+  /** The text for an omitted cell in a written header row. */
+  static readonly empty = CsvWrittenCell.make({}).text
+}
 
 /** Schemas for heading validation and sparse written cells. */
 export const headerSchemas = { Heading, CsvWrittenCell }
-
-/** The schema's text for an omitted cell in either header projection. */
-export const emptyHeaderCell = CsvWrittenCell.make({}).text
 
 /** The table as objects keyed by its first record, or the fatal findings about the header. */
 export const toHeaderRows = (table: {
@@ -52,7 +58,7 @@ export const toHeaderRows = (table: {
       const headings: Array<string> = []
       const firstFields = MutableHashMap.empty<string, number>()
       A.forEach(header, (raw, field) => {
-        const heading = decodeHeading(raw)
+        const heading = Heading.decodeUnknownOption(raw)
         if (O.isNone(heading)) {
           problems.push(CsvFatal.make({ finding: EmptyHeader.make({ field }) }))
           return
@@ -73,7 +79,7 @@ export const toHeaderRows = (table: {
             A.map(headings, (name, index): readonly [string, string] => [
               name,
               O.match(O.fromNullishOr(record[index]), {
-                onNone: () => emptyHeaderCell,
+                onNone: () => CsvWrittenCell.empty,
                 onSome: (text) => text
               })
             ])

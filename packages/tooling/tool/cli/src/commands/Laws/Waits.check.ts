@@ -37,7 +37,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { isCoveredBy } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import {
@@ -224,7 +224,9 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
     Read: ({ found }) =>
       A.map(found, ({ kind, line }) => WaitsFinding.cases.At.make({ place: `${file}:${line}`, kind })),
     Stopped: ({ line, unread }) =>
-      A.of<WaitsFinding>(WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+      A.of<WaitsFinding>(
+        WaitsFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
+      )
   })
 })
 

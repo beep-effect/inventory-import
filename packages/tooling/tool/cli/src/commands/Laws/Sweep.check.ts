@@ -16,9 +16,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -91,7 +92,26 @@ export const SweepFinding = S.TaggedUnion({
   Done: {
     said: S.String.pipe(S.annotateKey({ description: "What the tool did, in words" }))
   }
-}).pipe($I.annotate("SweepFinding", { description: "What the sweep's tools find" }))
+}).pipe(
+  $I.annotate("SweepFinding", { description: "What the sweep's tools find" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    sweepSentence: schema.match({
+      Place: ({ check, place }) => out(`${place}  ${check}`),
+      Lowered: ({ file, from, ledger, to }) => out(`lowered ${ledger}  ${file}  ${from} -> ${to}`),
+      Rose: ({ file, held, ledger, now }) =>
+        err(`${ledger}  ${file}  rose from ${held} to ${now}: the law refuses it; write what its lines say instead`),
+      Unlisted: ({ why }) => err(why),
+      Broke: ({ check, file, held, instead, lines, now }) =>
+        err(`${file}  ${check}: ${now} places where ${held} are allowed, at lines ${lines}; write ${instead}`),
+      Done: ({ said }) => out(said)
+    })
+  }))
+)
 
 /**
  * The decoded value of `SweepFinding`.
@@ -134,22 +154,6 @@ export declare namespace SweepFinding {
       }
     | { readonly _tag: "Done"; readonly said: string }
 }
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const sweepSentence: (finding: SweepFinding) => Line = SweepFinding.match({
-  Place: ({ check, place }) => out(`${place}  ${check}`),
-  Lowered: ({ file, from, ledger, to }) => out(`lowered ${ledger}  ${file}  ${from} -> ${to}`),
-  Rose: ({ file, held, ledger, now }) =>
-    err(`${ledger}  ${file}  rose from ${held} to ${now}: the law refuses it; write what its lines say instead`),
-  Unlisted: ({ why }) => err(why),
-  Broke: ({ check, file, held, instead, lines, now }) =>
-    err(`${file}  ${check}: ${now} places where ${held} are allowed, at lines ${lines}; write ${instead}`),
-  Done: ({ said }) => out(said)
-})
 
 /** A file and the lines in it that break a law's rule. */
 interface FileLines {
@@ -255,8 +259,6 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
   ]
 })
 
-const isCode = S.is(CodeFile)
-
 /**
  * `laws shapes <file…>`: each file that now holds more places than its ledger (none once deleted) and exceptions allow
  * in a swept law,
@@ -271,7 +273,7 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
   const hashed = yield* hashedKitFiles()
   const asked = A.filter(
     A.map(files, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root)),
-    (file) => isCode(file) && !A.contains(hashed, file)
+    (file) => CodeFile.is(file) && !A.contains(hashed, file)
   )
   const read = yield* Effect.forEach(
     asked,

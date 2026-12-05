@@ -232,16 +232,14 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
     (follows: boolean): (offset: number | undefined) => boolean
     (offset: number | undefined, follows: boolean): boolean
   } = dual(2, (offset: number | undefined, follows: boolean): boolean => {
-    if (stopped !== undefined) return false
-    if (offset !== undefined) at = offset
-    if (!tick({})) return false
+    if (!tick(offset === undefined ? {} : { at: offset })) return false
     if (follows && depth >= maxDepth) return stop(Unread.cases.Names.make({}))
     if (nesting >= maxNesting) return stop(Unread.cases.Nested.make({}))
     nesting += 1
-    if (nesting > nestedMost) nestedMost = nesting
+    nestedMost = Math.max(nesting, nestedMost)
     if (follows) {
       depth += 1
-      if (depth > deepest) deepest = depth
+      deepest = Math.max(depth, deepest)
     }
     return true
   })
@@ -287,13 +285,9 @@ export const parseFailure = (
 // What the scan tells apart.
 const operators = A.fromIterable("+-*/%&|^!~<>=?:.")
 const isOperator = (char: string): boolean => A.contains(operators, char)
+const isAsciiLetter = (char: string): boolean => (char >= "A" && char <= "Z") || (char >= "a" && char <= "z")
 const isWordChar = (char: string): boolean =>
-  (char >= "0" && char <= "9") ||
-  (char >= "A" && char <= "Z") ||
-  (char >= "a" && char <= "z") ||
-  char === "_" ||
-  char === "$" ||
-  char > "\x7f"
+  (char >= "0" && char <= "9") || isAsciiLetter(char) || char === "_" || char === "$" || char > "\x7f"
 const isSpace = (char: string): boolean =>
   char === " " || char === "\t" || char === "\r" || char === "\n" || char === "﻿"
 /** The words that join what is before them to what is after: a line end beside one ends nothing. */
@@ -348,6 +342,11 @@ const beforeRegex = [
 export const unreadable = (source: string): Stopped | undefined => {
   const length = source.length
   if (length > maxFileSize) return { at: 0, unread: Unread.cases.Large.make({}) }
+  return scanNesting(source)
+}
+
+const scanNesting = (source: string): Stopped | undefined => {
+  const length = source.length
   const charAt = (offset: number): string => source[offset] ?? ""
   const nested = (offset: number): Stopped => ({ at: offset, unread: Unread.cases.Nested.make({}) })
   // For each bracket open, whether it is a template's `${`, and whether it is a statement's head (`if (`); what each
@@ -395,141 +394,192 @@ export const unreadable = (source: string): Stopped | undefined => {
     elements.push([])
     return opened.length <= maxBrackets
   })
-  while (at < length) {
-    const char = charAt(at)
-    if (inTemplate) {
-      // A template's text, to its end or its next `${`.
-      if (char === "\\") at += 2
-      else if (char === "`") {
-        at += 1
-        inTemplate = false
-        joins = false
-        regexNext = false
-      } else if (char === "$" && charAt(at + 1) === "{") {
-        if (!count() || !open(true, false)) return nested(at)
-        at += 2
-        inTemplate = false
-        joins = true
-        regexNext = true
-      } else at += 1
-      continue
+  const joinNext = (joinsNext: boolean): void => {
+    joins = joinsNext
+    regexNext = joinsNext
+  }
+
+  const templateText = (char: string): Stopped | undefined => {
+    if (char === "\\") at += 2
+    else if (char === "`") {
+      at += 1
+      inTemplate = false
+      joinNext(false)
+    } else if (char === "$" && charAt(at + 1) === "{") {
+      if (!count() || !open(true, false)) return nested(at)
+      at += 2
+      inTemplate = false
+      joinNext(true)
+    } else at += 1
+    return undefined
+  }
+
+  const skipBlockComment = (): void => {
+    at += 2
+    while (at < length && !(charAt(at) === "*" && charAt(at + 1) === "/")) {
+      if (charAt(at) === "\n") lineEnded = true
+      at += 1
     }
+    at += 2
+  }
+
+  const skipLineComment = (): void => {
+    while (at < length && charAt(at) !== "\n") at += 1
+  }
+
+  const skipTrivia = (char: string): boolean => {
     if (isSpace(char)) {
       if (char === "\n") lineEnded = true
       at += 1
-      continue
+      return true
     }
+    if (char !== "/") return false
     const next = charAt(at + 1)
-    if (char === "/" && next === "/") {
-      while (at < length && charAt(at) !== "\n") at += 1
-      continue
-    }
-    if (char === "/" && next === "*") {
-      at += 2
-      while (at < length && !(charAt(at) === "*" && charAt(at + 1) === "/")) {
-        if (charAt(at) === "\n") lineEnded = true
-        at += 1
-      }
-      at += 2
-      continue
-    }
-    let after = at
-    while (after < length && isWordChar(charAt(after))) after += 1
-    const word = Str.slice(at, after)(source)
-    // A statement a `;` ended goes on in an `else` (an else-if chain is one statement nested in another), and else
-    // ended there.
+    if (next === "*") skipBlockComment()
+    else if (next === "/") skipLineComment()
+    else return false
+    return true
+  }
+
+  const startToken = (word: string): void => {
+    // An else continues the statement ended by a semicolon. A newline between two non-joining words ends a chain.
     if (endPending && word !== "else") end()
     endPending = false
-    // A line ended between two words neither of which joins the other: what was before it has ended.
-    if (lineEnded && !joins && !isOperator(char) && !A.contains(joiningWords, word)) end()
+    if (lineEnded && !joins && !isOperator(charAt(at)) && !A.contains(joiningWords, word)) end()
     lineEnded = false
-    if (Str.isNonEmpty(word)) {
-      at = after
-      const chains = A.contains(joiningWords, word) || A.contains(leadingWords, word)
-      if (chains && !count()) return nested(at)
-      joins = chains
-      regexNext = A.contains(beforeRegex, word)
-      headNext = A.contains(headWords, word) || (headNext && word === "await")
-      // A quote straight after a letter is part of the text it is in.
-      while (charAt(at) === "'" || charAt(at) === '"') at += 1
-      continue
+  }
+
+  const isQuote = (char: string): boolean => char === "'" || char === '"'
+  const wordToken = (word: string): Stopped | undefined => {
+    at += word.length
+    const chains = A.contains(joiningWords, word) || A.contains(leadingWords, word)
+    if (chains && !count()) return nested(at)
+    joins = chains
+    regexNext = A.contains(beforeRegex, word)
+    headNext = A.contains(headWords, word) || (headNext && word === "await")
+    // A quote straight after a letter is part of the text it is in.
+    while (isQuote(charAt(at))) at += 1
+    return undefined
+  }
+
+  const takeLiteralChar = (): string => {
+    const inner = charAt(at)
+    at += inner === "\\" ? 2 : 1
+    return inner
+  }
+
+  const quotedText = (quote: string): void => {
+    while (at < length && charAt(at) !== "\n") {
+      if (takeLiteralChar() === quote) break
     }
+    joinNext(false)
+  }
+
+  const regexText = (): void => {
+    let inClass = false
+    while (at < length && charAt(at) !== "\n") {
+      const inner = takeLiteralChar()
+      if (inner === "/" && !inClass) break
+      if (inner === "[") inClass = true
+      if (inner === "]") inClass = false
+    }
+    joinNext(false)
+  }
+
+  const closeBracket = (): void => {
+    const template = opened.pop()
+    const closedHead = heads.pop() === true
+    if (template !== undefined) {
+      // What a bracket chained is chained by what holds it.
+      const inner = chained.pop() ?? 0
+      elements.pop()
+      chained[chained.length - 1] = (chained[chained.length - 1] ?? 0) + inner
+    }
+    inTemplate = template === true
+    joinNext(closedHead)
+  }
+
+  const closeTag = (): void => {
+    while (at < length && charAt(at) !== ">" && charAt(at) !== "\n") at += 1
+    at += 1
+    closeElement()
+    joinNext(false)
+  }
+
+  const slash = (): Stopped | undefined => {
+    if (charAt(at) === ">" && A.isReadonlyArrayNonEmpty(elements[elements.length - 1] ?? [])) {
+      at += 1
+      closeElement()
+      joinNext(false)
+    } else if (regexNext) regexText()
+    else return operator("/")
+    return undefined
+  }
+
+  const rememberElement = (): void => {
+    if (isWordChar(charAt(at)) || charAt(at) === ">") {
+      elements[elements.length - 1]?.push(chained[chained.length - 1] ?? 0)
+    }
+  }
+
+  const operator = (char: string): Stopped | undefined => {
+    if (char === "<" && charAt(at) === "/") {
+      closeTag()
+      return undefined
+    }
+    if (char === "<") rememberElement()
+    if (!count()) return nested(at - 1)
+    joinNext(true)
+    return undefined
+  }
+
+  const openBracket = (head: boolean): Stopped | undefined => {
+    if (!count() || !open(false, head)) return nested(at - 1)
+    joinNext(true)
+    return undefined
+  }
+
+  const separator = (char: string): void => {
+    if (char === ",") end()
+    else endPending = true
+    joinNext(true)
+  }
+
+  const otherToken = (char: string): Stopped | undefined => {
+    if (char === "/") return slash()
+    if (isOperator(char)) return operator(char)
+    if (char === "," || char === ";") separator(char)
+    else joinNext(false)
+    return undefined
+  }
+
+  const isOpeningBracket = (char: string): boolean => char === "(" || char === "[" || char === "{"
+  const isClosingBracket = (char: string): boolean => char === ")" || char === "]" || char === "}"
+  const punctuation = (char: string): Stopped | undefined => {
     at += 1
     const head = headNext && char === "("
     headNext = false
-    if (char === "'" || char === '"') {
-      while (at < length) {
-        const inner = charAt(at)
-        if (inner === "\n") break
-        at += inner === "\\" ? 2 : 1
-        if (inner === char) break
-      }
-      joins = false
-      regexNext = false
-    } else if (char === "`") inTemplate = true
-    else if (char === "(" || char === "[" || char === "{") {
-      if (!count() || !open(false, head)) return nested(at - 1)
-      joins = true
-      regexNext = true
-    } else if (char === ")" || char === "]" || char === "}") {
-      const template = opened.pop()
-      const closedHead = heads.pop() === true
-      if (template !== undefined) {
-        // What a bracket chained is chained by what holds it.
-        const inner = chained.pop() ?? 0
-        elements.pop()
-        chained[chained.length - 1] = (chained[chained.length - 1] ?? 0) + inner
-      }
-      inTemplate = template === true
-      // A head's parentheses join the statement it governs to them: a line end after them ends nothing.
-      joins = closedHead
-      regexNext = closedHead
-    } else if (char === ",") {
-      end()
-      joins = true
-      regexNext = true
-    } else if (char === ";") {
-      // What it ends is ended at the next word, unless that word is `else`.
-      endPending = true
-      joins = true
-      regexNext = true
-    } else if (char === "<" && charAt(at) === "/") {
-      // A closing tag, read whole.
-      while (at < length && charAt(at) !== ">" && charAt(at) !== "\n") at += 1
-      at += 1
-      closeElement()
-      joins = false
-      regexNext = false
-    } else if (char === "/" && charAt(at) === ">" && A.isReadonlyArrayNonEmpty(elements[elements.length - 1] ?? [])) {
-      at += 1
-      closeElement()
-      joins = false
-      regexNext = false
-    } else if (char === "/" && regexNext) {
-      // A regular expression, its classes and escapes skipped, to its end or the line's.
-      let inClass = false
-      while (at < length) {
-        const inner = charAt(at)
-        if (inner === "\n") break
-        at += inner === "\\" ? 2 : 1
-        if (inner === "[") inClass = true
-        else if (inner === "]") inClass = false
-        else if (inner === "/" && !inClass) break
-      }
-      joins = false
-      regexNext = false
-    } else if (isOperator(char)) {
-      // An element, or a type's arguments, opened.
-      if (char === "<" && (isWordChar(charAt(at)) || charAt(at) === ">")) {
-        elements[elements.length - 1]?.push(chained[chained.length - 1] ?? 0)
-      }
-      if (!count()) return nested(at - 1)
-      joins = true
-      regexNext = true
-    } else {
-      joins = false
-      regexNext = false
-    }
+    if (isOpeningBracket(char)) return openBracket(head)
+    if (isClosingBracket(char)) closeBracket()
+    else if (isQuote(char)) quotedText(char)
+    else if (char === "`") inTemplate = true
+    else return otherToken(char)
+    return undefined
+  }
+
+  const token = (char: string): Stopped | undefined => {
+    if (inTemplate) return templateText(char)
+    if (skipTrivia(char)) return undefined
+    let after = at
+    while (after < length && isWordChar(charAt(after))) after += 1
+    const word = Str.slice(at, after)(source)
+    startToken(word)
+    return Str.isNonEmpty(word) ? wordToken(word) : punctuation(char)
+  }
+
+  while (at < length) {
+    const stopped = token(charAt(at))
+    if (stopped !== undefined) return stopped
   }
   return undefined
 }

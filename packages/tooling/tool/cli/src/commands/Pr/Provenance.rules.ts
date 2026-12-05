@@ -22,6 +22,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import {
@@ -34,9 +35,7 @@ import {
   Session,
   SessionFacts,
   footerWord,
-  harnessOwnName,
-  harnessWords,
-  roleWords
+  Harness
 } from "./Provenance.schema.ts"
 
 /** The line that opens the footer. */
@@ -60,11 +59,12 @@ const commentSafe = (json: string): string =>
  */
 const FooterTwin = S.String.pipe(
   S.decodeTo(S.String, SchemaTransformation.transform({ decode: identity, encode: commentSafe })),
-  S.decodeTo(S.fromJsonString(Footer, { space: 2 }))
+  S.decodeTo(S.fromJsonString(Footer, { space: 2 })),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
-const encodeTwin = S.encodeEffect(FooterTwin)
-const decodeTwin = S.decodeUnknownOption(FooterTwin)
-const sameSession = S.toEquivalence(Session)
 
 /** A body as GitHub may hand it back after an edit in the browser: one kind of line ending. */
 export const normalised = (body: string): string => Str.replace(/\r\n?/g, "\n")(body)
@@ -135,13 +135,13 @@ const sessionItem = (session: Session): ReadonlyArray<string> => {
     pipe(
       session.sessionName,
       O.filter((name) => name !== title),
-      O.map((name) => `${harnessOwnName(session.harness)} "${inlineText(name)}"`)
+      O.map((name) => `${Harness.harnessOwnName(session.harness)} "${inlineText(name)}"`)
     ),
     O.some(
-      `${code(harnessWords(session.harness))} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`
+      `${code(Harness.harnessWords(session.harness))} (${session.entrypoint.pipe(footerWord, entrypointText, inlineText)})`
     ),
     O.some(session.model.pipe(footerWord, code)),
-    O.some(roleWords(session.role))
+    O.some(Role.roleWords(session.role))
   ])
   // The backslash is a hard line break: GitHub shows the second line under the title, inside the same item.
   return [`  - **${inlineText(title)}**\\`, `    ${A.join(parts, " · ")}`]
@@ -181,7 +181,7 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
 export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
   footer: Footer
 ): Effect.fn.Return<string, S.SchemaError> {
-  const twin = yield* encodeTwin(footer)
+  const twin = yield* FooterTwin.encodeEffect(footer)
   return `${RULE}${START_MARKER}\n${A.join(visibleLines(footer), "\n")}\n\n${TWIN_OPEN}${twin}${TWIN_CLOSE}\n${END_MARKER}\n`
 })
 
@@ -238,7 +238,7 @@ export const findFooter = (raw: string): O.Option<FooterPlace> => {
 }
 
 /** The footer's value from its JSON twin; none when there is no footer, no twin, or a twin that does not decode. */
-export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, decodeTwin)
+export const readTwin = (place: FooterPlace): O.Option<Footer> => O.flatMap(place.twin, FooterTwin.decodeUnknownOption)
 
 /** A body with its footer taken out: the text before it, then whatever followed the end marker. */
 export const withoutFooter = (raw: string): string =>
@@ -283,9 +283,9 @@ export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =
   pipe(
     A.filterMap(
       paths,
-      Filter.fromPredicateOption((path) => S.decodeOption(PacketFromPath)(path))
+      Filter.fromPredicateOption((path) => PacketFromPath.decodeOption(path))
     ),
-    A.dedupeWith(S.toEquivalence(Packet)),
+    A.dedupeWith(Packet.equivalence),
     A.sort(Order.mapInput(Order.String, packetText))
   )
 
@@ -352,7 +352,7 @@ export const merged: {
         role: old.role === "Opened" ? "Opened" : context.role,
         stampedAt: old.stampedAt
       })
-      return sameSession(refreshed, old)
+      return Session.equivalence(refreshed, old)
         ? existing
         : A.prepend(A.remove(existing, index), Session.make({ ...refreshed, stampedAt: context.now }))
     }

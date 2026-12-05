@@ -17,9 +17,10 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { PatchKey, PatchedManifest } from "./Patches.schema.ts"
@@ -40,7 +41,32 @@ export const PatchesInstalledFinding = S.TaggedUnion({
   },
   NotInPlace: { name: S.String.pipe(S.annotateKey({ description: "The package" })), built },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many packages are not installed patched" })) }
-}).pipe($I.annotate("PatchesInstalledFinding", { description: "A patched package, as it is installed" }))
+}).pipe(
+  $I.annotate("PatchesInstalledFinding", { description: "A patched package, as it is installed" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patchesInstalledSentence: schema.match({
+      Held: ({ packages }) =>
+        out(
+          packages === 0
+            ? "patches:installed OK  no dependency is patched"
+            : `patches:installed OK  ${packages} patched package${packages === 1 ? " is" : "s are"} installed with what the patches write`
+        ),
+      NoFile: ({ key, built: file }) =>
+        err(`package.json: patchedDependencies gives "${key}" the file "${file}", which is not there`),
+      NotInPlace: ({ name, built: file }) =>
+        err(
+          `node_modules/${name}: does not hold what ${file} writes, so nothing was run: a test or a proof would run on the package as it was before and be replayed later as if it had run with the patch. Run \`bun install\``
+        ),
+      Failed: ({ problems }) =>
+        err(`patches:installed failed: ${problems} package${problems === 1 ? "" : "s"} not installed as patched`)
+    })
+  }))
+)
 
 /**
  * The decoded value of `PatchesInstalledFinding`.
@@ -85,28 +111,6 @@ export declare namespace PatchesInstalledFinding {
 }
 
 /**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Line = PatchesInstalledFinding.match({
-  Held: ({ packages }) =>
-    out(
-      packages === 0
-        ? "patches:installed OK  no dependency is patched"
-        : `patches:installed OK  ${packages} patched package${packages === 1 ? " is" : "s are"} installed with what the patches write`
-    ),
-  NoFile: ({ key, built: file }) =>
-    err(`package.json: patchedDependencies gives "${key}" the file "${file}", which is not there`),
-  NotInPlace: ({ name, built: file }) =>
-    err(
-      `node_modules/${name}: does not hold what ${file} writes, so nothing was run: a test or a proof would run on the package as it was before and be replayed later as if it had run with the patch. Run \`bun install\``
-    ),
-  Failed: ({ problems }) =>
-    err(`patches:installed failed: ${problems} package${problems === 1 ? "" : "s"} not installed as patched`)
-})
-
-/**
  * The package a key of `patchedDependencies` names: what is before the `@` that starts its resolution.
  *
  * @example
@@ -115,7 +119,7 @@ export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Lin
  * @category rules
  */
 export const packageOf = (key: string): string =>
-  O.match(S.decodeOption(PatchKey)(key), { onNone: () => key, onSome: (target) => target.package })
+  O.match(PatchKey.decodeOption(key), { onNone: () => key, onSome: (target) => target.package })
 
 /**
  * Reads every package the root's `patchedDependencies` names as it is installed.

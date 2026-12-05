@@ -19,6 +19,8 @@ import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { AppShape, ToolRun } from "../src/App.service.ts"
 import { ToolExited } from "../src/Cli.errors.ts"
 import { lighthouseCommand } from "../src/commands/Lighthouse/Lighthouse.command.ts"
@@ -53,7 +55,6 @@ const reportOf = (preset: string): unknown => ({
 })
 
 /** A report as Lighthouse writes it: JSON text. */
-const asText = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 /** What the stand-ins were asked: every tool run, the preview started, and what was written to standard error. */
 interface Asked {
@@ -85,7 +86,7 @@ const standIns = (input: { readonly asked: Asked; readonly built: number }) =>
     ): Effect.fn.Return<number, S.SchemaError | PlatformError.PlatformError> {
       MutableRef.update(input.asked.runs, A.append(tool))
       const preset = A.contains(tool.args, "--preset=desktop") ? "desktop" : "mobile"
-      const text = yield* asText(reportOf(preset))
+      const text = yield* UnknownValue.FromJson.encodeEffect(reportOf(preset))
       yield* fs.writeFileString(`${root}/.scratch/lighthouse/${preset}.report.json`, text)
       return 0
     }, Effect.orDie)

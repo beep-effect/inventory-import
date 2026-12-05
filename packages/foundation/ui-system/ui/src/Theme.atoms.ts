@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 import { sharedStorage } from "@beep/browser/Storage"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Theme } from "./values/Theme.value.ts"
 
@@ -38,7 +39,11 @@ const StoredTheme = S.Union([Theme, EarlierTheme])
     description:
       "Read a stored choice in its word or the word used before, and use Light when it is missing, refused or unrecognized."
   })
-const readStored = S.decodeUnknownResult(StoredTheme)
+  .pipe(
+    withStatics((schema) => ({
+      decodeUnknownResult: S.decodeUnknownResult(schema)
+    }))
+  )
 
 /**
  * What the person chose, kept in localStorage as the bare word. Not `Atom.kvs`: it stores JSON (`"dark"` in quotes),
@@ -50,7 +55,11 @@ export const theme: Atom.Writable<Theme> = Atom.writable(
   () =>
     sharedStorage
       .read(storageKey)
-      .pipe(O.match({ onNone: () => null, onSome: identity }), readStored, Result.getOrThrowWith(identity)),
+      .pipe(
+        O.match({ onNone: () => null, onSome: identity }),
+        StoredTheme.decodeUnknownResult,
+        Result.getOrThrowWith(identity)
+      ),
   (ctx, next: Theme) => {
     // Storage can be refused in private windows. The choice then lasts until reload.
     sharedStorage.write(storageKey, next)

@@ -153,8 +153,6 @@ interface Located {
   readonly machine: boolean
 }
 
-const decodeLeaseName = S.decodeOption(PrePushLeaseName)
-
 const make = Effect.fnUntraced(function* (input: {
   readonly machineId: string
 }): Effect.fn.Return<
@@ -365,7 +363,7 @@ const make = Effect.fnUntraced(function* (input: {
     const folderLeases = yield* Effect.forEach(
       names,
       Effect.fnUntraced(function* (name: string): Effect.fn.Return<FolderEntry> {
-        const lease = decodeLeaseName(name)
+        const lease = PrePushLeaseName.decodeOption(name)
         if (O.isNone(lease))
           return {
             lease: O.none<string>(),
@@ -389,19 +387,19 @@ const make = Effect.fnUntraced(function* (input: {
       refs,
       Filter.fromPredicateOption((ref: string) => {
         const name = Str.slice(refFolder.length)(ref)
-        return O.isSome(decodeLeaseName(name)) || A.contains(baseRefs, ref)
+        return O.isSome(PrePushLeaseName.decodeOption(name)) || A.contains(baseRefs, ref)
           ? O.none<Stray>()
           : O.some(Stray.make({ place: ref, reason: "not a lease name" }))
       })
     )
     const leaseNames = A.dedupe([
       ...A.getSomes(A.map(folderLeases, (each) => each.lease)),
-      ...A.filter(refNames, (name) => O.isSome(decodeLeaseName(name)))
+      ...A.filter(refNames, (name) => O.isSome(PrePushLeaseName.decodeOption(name)))
     ])
     const leases = A.filterMap(
       leaseNames,
       Filter.fromPredicateOption((name: string): O.Option<FoundLease> =>
-        O.map(decodeLeaseName(name), (lease) => ({
+        O.map(PrePushLeaseName.decodeOption(name), (lease) => ({
           name,
           lease,
           folder: A.contains(A.getSomes(A.map(folderLeases, (each) => each.lease)), name)

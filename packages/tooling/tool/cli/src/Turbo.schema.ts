@@ -17,6 +17,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -91,7 +93,10 @@ export const TurboTaskKey = S.String.pipe(
       })
     )
   }),
-  $I.annotate("TurboTaskKey", { description: "A turbo.json task key, read into the task it names" })
+  $I.annotate("TurboTaskKey", { description: "A turbo.json task key, read into the task it names" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `TurboTaskKey`. */
@@ -112,7 +117,17 @@ export const TurboGlob = S.TaggedUnion({
   Default: {},
   FromRoot: { glob: S.String.pipe(S.annotateKey({ description: "The glob after $TURBO_ROOT$/" })) },
   Local: { glob: S.String.pipe(S.annotateKey({ description: "The glob, from the package's folder" })) }
-}).pipe($I.annotate("TurboGlob", { description: "The files an input of a turbo task names" }))
+}).pipe(
+  $I.annotate("TurboGlob", { description: "The files an input of a turbo task names" }),
+  withStatics((schema) => ({
+    /** A glob written as turbo reads it. */
+    globText: schema.match({
+      Default: () => defaultMark,
+      FromRoot: ({ glob }) => `${fromRootMark}${glob}`,
+      Local: ({ glob }) => glob
+    })
+  }))
+)
 
 /** The files an input of a turbo task names. */
 export type TurboGlob = typeof TurboGlob.Type
@@ -187,13 +202,6 @@ const globOf = (glob: string): TurboGlob =>
       ? TurboGlob.cases.FromRoot.make({ glob: Str.slice(fromRootMark.length)(glob) })
       : TurboGlob.cases.Local.make({ glob })
 
-/** A glob written as turbo reads it. */
-const globText = TurboGlob.match({
-  Default: () => defaultMark,
-  FromRoot: ({ glob }) => `${fromRootMark}${glob}`,
-  Local: ({ glob }) => glob
-})
-
 /**
  * An input of a turbo task as `turbo.json` writes it, read into what it does. Every string is an input, so it always
  * decodes.
@@ -209,12 +217,16 @@ export const TurboInputText = S.String.pipe(
     ),
     encode: SchemaGetter.transform(
       TurboInput.match({
-        Reads: ({ files }) => globText(files),
-        TakesOut: ({ files }) => `${takeOutMark}${globText(files)}`
+        Reads: ({ files }) => TurboGlob.globText(files),
+        TakesOut: ({ files }) => `${takeOutMark}${TurboGlob.globText(files)}`
       })
     )
   }),
-  $I.annotate("TurboInputText", { description: "An input of a turbo task, read into what it does" })
+  $I.annotate("TurboInputText", { description: "An input of a turbo task, read into what it does" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
 
 /** The decoded value of `TurboInputText`. */
@@ -231,7 +243,7 @@ export declare namespace TurboInputText {
  * @category rules
  */
 export const rootTaskOf = (key: string): O.Option<string> =>
-  O.map(O.filter(S.decodeOption(TurboTaskKey)(key), TurboTask.guards.Root), ({ name }) => name)
+  O.map(O.filter(TurboTaskKey.decodeOption(key), TurboTask.guards.Root), ({ name }) => name)
 
 /**
  * The name of the task every package that has it runs (`name`, no `//#` and no `#`), or nothing for a root task or one
@@ -240,7 +252,7 @@ export const rootTaskOf = (key: string): O.Option<string> =>
  * @category rules
  */
 export const everyTaskOf = (key: string): O.Option<string> =>
-  O.map(O.filter(S.decodeOption(TurboTaskKey)(key), TurboTask.guards.Every), ({ task }) => task)
+  O.map(O.filter(TurboTaskKey.decodeOption(key), TurboTask.guards.Every), ({ task }) => task)
 
 /**
  * A task's name without where it runs: `//#words:check` and `@beep/repo-cli#words:check` are both `words:check`.
@@ -248,7 +260,7 @@ export const everyTaskOf = (key: string): O.Option<string> =>
  * @category rules
  */
 export const taskNameOf = (key: string): string =>
-  O.match(S.decodeOption(TurboTaskKey)(key), {
+  O.match(TurboTaskKey.decodeOption(key), {
     onNone: () => key,
     onSome: TurboTask.match({
       Root: ({ name }) => name,

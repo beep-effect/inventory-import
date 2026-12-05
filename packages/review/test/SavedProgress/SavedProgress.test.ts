@@ -32,11 +32,10 @@ import { localStore } from "@beep/browser/Storage"
 import { throwInTest } from "@beep/test-throw"
 
 import { act } from "@inventory/review/Draft/Act.rules"
-import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
-import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { density } from "@inventory/review/Grid/Density.atoms"
 import { storedJson } from "@inventory/review/Kept/Kept.browser"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
@@ -172,14 +171,13 @@ describe("saved progress", () => {
         needed: 3,
         savedAt: "2026-11-29T12:00:00.000Z"
       }
-      const decoded = yield* S.decodeEffect(SavedProgress)(old)
+      const decoded = yield* SavedProgress.decodeEffect(old)
       expect(decoded.unticked).toEqual({})
 
       const unticked = { "unit:each": ["row-1", "row-3"], "cost:30.46": ["row-2"] }
       const withTicks = SavedProgress.make({ ...decoded, unticked })
-      const codec = S.fromJsonString(SavedProgress)
-      const text = yield* S.encodeEffect(codec)(withTicks)
-      const read = yield* S.decodeEffect(codec)(text)
+      const text = yield* SavedProgress.FromJson.encodeEffect(withTicks)
+      const read = yield* SavedProgress.FromJson.decodeEffect(text)
       expect(read).toEqual(withTicks)
       expect(read.unticked).toEqual(unticked)
     })
@@ -393,8 +391,6 @@ describe("saved progress", () => {
     })
   ) {}
 
-  const asText = S.fromJsonString(StoredReview)
-
   it.effect.prop(
     "brings back every decision and the whole undo and redo history after a trip through storage",
     {
@@ -402,7 +398,7 @@ describe("saved progress", () => {
       undos: S.Int.check(S.isBetween({ minimum: 0, maximum: 3 }))
     },
     Effect.fnUntraced(function* ({ steps, undos }): Effect.fn.Return<void, S.SchemaError> {
-      let state: ReviewState = emptyState
+      let state: ReviewState = ReviewState.empty
       for (const step of steps) {
         const row = rows[step.row]
         assertDefined(row)
@@ -441,8 +437,8 @@ describe("saved progress", () => {
           action: Action.cases.Redo.make({})
         }).state
       // What a refresh does: the decisions handed out, kept as JSON text, decoded and handed back.
-      const text = yield* S.encodeEffect(asText)(storedReview(state))
-      const stored = yield* S.decodeEffect(asText)(text)
+      const text = yield* StoredReview.FromJson.encodeEffect(storedReview(state))
+      const stored = yield* StoredReview.FromJson.decodeEffect(text)
       const back = restoredReview(stored)
       const plainOf = (decisions: ReviewState["decisions"]) => R.fromEntries(decisions)
       const history = (of: ReviewState) =>

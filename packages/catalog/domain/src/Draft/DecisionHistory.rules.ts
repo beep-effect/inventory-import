@@ -11,7 +11,6 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { GroupPatches } from "../Review/values/GroupPatches.value.ts"
 import { GroupRows } from "../Review/values/GroupRows.value.ts"
@@ -19,7 +18,7 @@ import { Row } from "../Row/Row.aggregate.ts"
 import * as RowState from "../Row/Row.state.ts"
 import * as RowDecided from "../Row/events/RowDecided.event.ts"
 import * as StepUndone from "../Row/events/StepUndone.event.ts"
-import { isCut } from "../values/Below.value.ts"
+import { CutText } from "../values/Below.value.ts"
 import { FlagsText } from "../values/FlagsText.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { letGo, noLevel } from "../values/Level.value.ts"
@@ -37,10 +36,6 @@ type Act = RowAct | GroupAct
 type HistoryInput = RowAct | GroupAct | DraftFact.Undone | DraftFact.Stood
 
 const actorOf = (act: Act): string => (DraftFact.guards.Own(act) ? act.actor : act.by)
-
-const readRows = S.decodeOption(GroupRows)
-const readFlags = S.decodeOption(FlagsText)
-const readPatches = S.decodeOption(GroupPatches)
 
 const addressedBy = (act: Act): ReadonlyArray<string> => (DraftFact.guards.Own(act) ? [act.row] : act.targets)
 
@@ -62,7 +57,7 @@ const noBelow = ""
 const notUndone = 0
 
 const underOf = (row: RowHistory): UndoLevel["next"] =>
-  isCut(row.state.below)
+  CutText.is(row.state.below)
     ? letGo
     : O.match(row.under, {
         onNone: () => noLevel,
@@ -70,7 +65,7 @@ const underOf = (row: RowHistory): UndoLevel["next"] =>
       })
 
 const belowOf = (row: RowHistory): string =>
-  isCut(row.state.below)
+  CutText.is(row.state.below)
     ? noBelow
     : O.match(row.under, {
         onNone: () => noBelow,
@@ -92,8 +87,8 @@ const inputsOf: {
     if (DraftFact.isAnyOf(["Own", "Undone", "Stood"])(fact)) return [fact]
     if (!DraftFact.guards.Group(fact)) return []
     const counted = HashMap.get(counts, fact.change)
-    const rows = readRows(fact.rows)
-    if (O.isNone(counted) || O.isNone(rows) || O.isNone(readPatches(fact.patch))) return []
+    const rows = GroupRows.decodeOption(fact.rows)
+    if (O.isNone(counted) || O.isNone(rows) || O.isNone(GroupPatches.decodeOption(fact.patch))) return []
     const { redoes } = counted.value
     const targets = A.flatten(rows.value)
     return [{ ...fact, targets, redoes }]
@@ -218,7 +213,7 @@ export const decisionHistoryOf = ({
     const rows = RowState.guards.Decided(state)
       ? HashMap.set(replay.rows, act.row, {
           state,
-          under: isCut(prior.state.below) ? O.none() : O.flatMap(prior.under, (row) => row.under)
+          under: CutText.is(prior.state.below) ? O.none() : O.flatMap(prior.under, (row) => row.under)
         })
       : HashMap.remove(replay.rows, act.row)
     return { ...next, rows }
@@ -245,7 +240,7 @@ export const decisionHistoryOf = ({
         })
       )
     }
-    if (O.isNone(readFlags(act.flags))) return Result.failVoid
+    if (O.isNone(FlagsText.decodeOption(act.flags))) return Result.failVoid
     const row = O.filter(HashMap.get(rows, act.row), (row) => row.state.change === change)
     return Result.succeed(
       DecisionHistory.make({

@@ -23,6 +23,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -41,7 +42,7 @@ const services = Layer.mergeAll(
 /** The part of the app's `package.json` the CLI reads: the version `--version` prints. */
 const Manifest = S.fromJsonString(
   S.Struct({ version: S.String.pipe(S.annotateKey({ description: "The app's version" })) })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** The app's version, from its `package.json`. */
 const version = Effect.gen(function* () {
@@ -55,7 +56,7 @@ const version = Effect.gen(function* () {
         Effect.die(Invariant.make({ message: "The app's own package.json could not be read" }))
       )
     )
-  const manifest = yield* S.decodeEffect(Manifest)(text).pipe(
+  const manifest = yield* Manifest.decodeEffect(text).pipe(
     Effect.catchTag("SchemaError", () =>
       Effect.die(Invariant.make({ message: "The app's own package.json has no version" }))
     )

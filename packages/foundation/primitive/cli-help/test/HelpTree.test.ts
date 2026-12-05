@@ -15,7 +15,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { CommandExample, HelpTree, gapSentence } from "@beep/cli-help/HelpTree"
+import { CommandExample, HelpTree, HelpGap } from "@beep/cli-help/HelpTree"
 import { helpTreeCommand, withExamplesAt } from "@beep/cli-help/Mount"
 import { gapsOf, helpTreeOf } from "@beep/cli-help/Walk"
 
@@ -61,10 +61,9 @@ describe("helpTreeOf", () => {
   it.effect(
     "a tree comes back whole from its JSON",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const json = S.fromJsonString(HelpTree)
       const tree = helpTreeOf({ root: tool, door })
-      const text = yield* S.encodeEffect(json)(tree)
-      const back = yield* S.decodeEffect(json)(text)
+      const text = yield* HelpTree.FromJson.encodeEffect(tree)
+      const back = yield* HelpTree.FromJson.decodeEffect(text)
       expect(back).toEqual(tree)
     })
   )
@@ -72,7 +71,7 @@ describe("helpTreeOf", () => {
 
 describe("gapsOf", () => {
   it("names each command, flag and argument with no description and each command with no example", () => {
-    expect(A.map(gapsOf(helpTreeOf({ root: tool, door })), gapSentence)).toEqual([
+    expect(A.map(gapsOf(helpTreeOf({ root: tool, door })), HelpGap.gapSentence)).toEqual([
       "`bun run tool bare` has no description: give it one with Command.withDescription",
       "`bun run tool bare`'s flag --loud has no description: give it one with Flag.withDescription",
       "`bun run tool bare`'s argument <name> has no description: give it one with Argument.withDescription",

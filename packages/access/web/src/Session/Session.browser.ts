@@ -19,6 +19,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { sharedStorage, tabStorage } from "@beep/browser/Storage"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { forgetReads } from "@inventory/client/Api.runtime"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -46,16 +47,18 @@ const StoredFlag = S.Option(S.String).pipe(
       encode: (set: boolean): O.Option<string> => (set ? O.some("yes") : O.none())
     })
   ),
-  $I.annotate("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." })
+  $I.annotate("StoredFlag", { description: "A flag kept in storage: yes while set, no key while not." }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
-const readFlag = S.decodeOption(StoredFlag)
-const flagText = S.encodeOption(StoredFlag)
 
 /**
  * Whether this browser was signed in when it last asked. It decides only what is drawn before the session answer
  * comes (the sign-in page at once, or a placeholder for the app); it grants nothing, and the answer always wins.
  */
-export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read(signedInKey)), true)
+export const wasSignedIn = (): boolean => O.contains(StoredFlag.decodeOption(sharedStorage.read(signedInKey)), true)
 
 /**
  * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
@@ -63,7 +66,7 @@ export const wasSignedIn = (): boolean => O.contains(readFlag(sharedStorage.read
  * through the atoms.
  */
 export const rememberSignedIn = (signedIn: boolean) =>
-  O.match(O.flatten(flagText(signedIn)), {
+  O.match(O.flatten(StoredFlag.encodeOption(signedIn)), {
     onNone: () => sharedStorage.remove(signedInKey),
     onSome: (text) => sharedStorage.write(signedInKey, text)
   })
@@ -72,11 +75,11 @@ export const rememberSignedIn = (signedIn: boolean) =>
  * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
  * (the app's sign-in gate); after a sign-out it does not, so the sign-in page can be seen and another account chosen there.
  */
-export const signedOutHere = (): boolean => O.contains(readFlag(tabStorage.read(signedOutKey)), true)
+export const signedOutHere = (): boolean => O.contains(StoredFlag.decodeOption(tabStorage.read(signedOutKey)), true)
 
 // Without storage a sign-out in development is followed by the first test account again: nothing is lost.
 const rememberSignedOut = (signedOut: boolean) =>
-  O.match(O.flatten(flagText(signedOut)), {
+  O.match(O.flatten(StoredFlag.encodeOption(signedOut)), {
     onNone: () => tabStorage.remove(signedOutKey),
     onSome: (text) => tabStorage.write(signedOutKey, text)
   })
@@ -112,11 +115,17 @@ const EndedSession = S.String.pipe(
       encode: ({ of, at }) => `${O.getOrElse(of, () => "")}\n${at}`
     })
   ),
-  $I.annotate("EndedSession", { description: "The two lines kept when a session ends." })
+  $I.annotate("EndedSession", { description: "The two lines kept when a session ends." }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    encodeOption: S.encodeOption(schema)
+  }))
 )
-const readEnded = S.decodeOption(EndedSession)
-const writeEnded = S.encodeOption(EndedSession)
-const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/))
+const ReturnPath = S.String.check(S.isPattern(/^\/(?!\/)/)).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * A member's session was found ended on this page: kept for the sign-in page of this tab, which says so, with where
@@ -127,7 +136,7 @@ export const rememberEnded = (who: O.Option<Member>) => {
   // Without storage the sign-in page says nothing, and signing in again lands on the first screen. Where the page has
   // no address to read (no window), nothing is kept either.
   O.liftThrowable(() => `${window.location.pathname}${window.location.search}`)().pipe(
-    O.flatMap((at) => writeEnded({ of: keyOfMember(who), at })),
+    O.flatMap((at) => EndedSession.encodeOption({ of: keyOfMember(who), at })),
     O.map((stored) => tabStorage.write(endedKey, stored))
   )
 }
@@ -144,10 +153,10 @@ export const takeEnded = (who: O.Option<Member>): O.Option<string> => {
   // Where the browser refuses to forget it, it is not taken: nothing is said, and the first screen is the landing.
   if (O.isNone(tabStorage.remove(endedKey))) return O.none()
   return kept.pipe(
-    O.flatMap(readEnded),
+    O.flatMap(EndedSession.decodeOption),
     // Kept for a member, and that member is `who`: an ending kept for nobody leads nowhere, whoever signs in.
     O.filter(({ of }) => O.exists(keyOfMember(who), (mine) => O.contains(of, mine))),
-    O.flatMap(({ at }) => S.decodeOption(ReturnPath)(at))
+    O.flatMap(({ at }) => ReturnPath.decodeOption(at))
   )
 }
 

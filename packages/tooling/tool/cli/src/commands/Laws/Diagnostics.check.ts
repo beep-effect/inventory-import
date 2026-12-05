@@ -27,10 +27,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
@@ -103,7 +104,28 @@ export const DiagnosticsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("DiagnosticsFinding", {
     description: "Whether a diagnostic directive was found, and each place it appears."
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    diagnosticsSentence: schema.match({
+      Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
+      Refused: ({ directive }) =>
+        directive
+          ? err(
+              `diagnostics:check FAIL  an ${diagnosticDirective} directive turns a rule off. Change the code until it holds (${notRead}):`
+            )
+          : err(`diagnostics:check FAIL  its ledger does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place }) =>
+        err(`${place}  an ${diagnosticDirective} directive: remove it and write the code the rule asks for`),
+      Standing: ({ file, words }) => err(`${file}  ${words}`),
+      Ledger: ({ said }) => err(said)
+    })
+  }))
 )
 
 /**
@@ -166,26 +188,6 @@ export declare namespace DiagnosticsFinding {
     | Standing.Encoded
     | Ledger.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = DiagnosticsFinding.match({
-  Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
-  Refused: ({ directive }) =>
-    directive
-      ? err(
-          `diagnostics:check FAIL  an ${diagnosticDirective} directive turns a rule off. Change the code until it holds (${notRead}):`
-        )
-      : err(`diagnostics:check FAIL  its ledger does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place }) =>
-    err(`${place}  an ${diagnosticDirective} directive: remove it and write the code the rule asks for`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said)
-})
 
 /**
  * Reads every code file git would commit, from the repository's root, but what `diagnosticsLeftOut` names.

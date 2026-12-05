@@ -11,6 +11,8 @@ import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Instant } from "@inventory/kernel/Text"
 
 import { personName } from "../../internal/described.ts"
@@ -78,11 +80,13 @@ class ImportResultWire extends S.Opaque<ImportResultWire, { readonly brand: uniq
     }),
     rows: resultFields.rows
   }).pipe($I.annotate("ImportResultWire", { description: "The counts and row outcomes sent for a completed import." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 // A result as plain values, not the wire class: what `ImportResult` decodes to, so a store builds one as it is.
 type ImportResultShape = S.Struct.Type<typeof ImportResultWire.fields>
 
-const isWire: (input: unknown) => input is ImportResultShape = S.is(ImportResultWire)
+const isWire: (input: unknown) => input is ImportResultShape = ImportResultWire.is
 
 /**
  * True when the counts are the rows of their outcomes, and the values a rule changed fill at least their rows: rows and
@@ -161,7 +165,12 @@ export const ImportResult = ImportResultWire.pipe(
   S.decodeTo(CountedResult),
   $I.annotate("ImportResult", {
     description: "What the confirms of an import did with each row of its file"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
 /** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
 export type ImportResult = typeof ImportResult.Type

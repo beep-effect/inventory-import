@@ -17,6 +17,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CandidateStoreFailed } from "./AgentRecord.errors.ts"
 import type { RepositoryName } from "./Common.schema.ts"
@@ -68,9 +69,12 @@ export interface CandidateStoreShape {
  */
 export class CandidateStore extends Context.Service<CandidateStore, CandidateStoreShape>()($I.id("CandidateStore")) {}
 
-const CandidateJson = S.fromJsonString(ReplayCandidate)
-const encodeCandidate = S.encodeEffect(CandidateJson)
-const decodeCandidate = S.decodeEffect(CandidateJson)
+const CandidateJson = S.fromJsonString(ReplayCandidate).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /**
  * A store kept in memory for the length of one run, each candidate held as the JSON text a bucket would hold: the
@@ -87,14 +91,14 @@ export const layerMemory: Layer.Layer<CandidateStore> = Layer.sync(CandidateStor
   > {
     const key = candidateKey(candidate)
     if (MutableHashMap.has(objects, key)) return PutResult.Enum.AlreadyStored
-    const text = yield* encodeCandidate(candidate).pipe(Effect.mapError(failed(key)))
+    const text = yield* CandidateJson.encodeEffect(candidate).pipe(Effect.mapError(failed(key)))
     MutableHashMap.set(objects, key, text)
     return PutResult.Enum.Written
   })
   const get: CandidateStoreShape["get"] = (key) =>
     O.match(MutableHashMap.get(objects, key), {
       onNone: () => Effect.succeedNone,
-      onSome: (text) => decodeCandidate(text).pipe(Effect.asSome, Effect.mapError(failed(key)))
+      onSome: (text) => CandidateJson.decodeEffect(text).pipe(Effect.asSome, Effect.mapError(failed(key)))
     })
   const keys: CandidateStoreShape["keys"] = (repository) =>
     Effect.sync(() =>

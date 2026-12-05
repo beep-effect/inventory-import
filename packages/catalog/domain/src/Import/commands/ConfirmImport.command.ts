@@ -43,7 +43,9 @@ export class PlanBehind extends Domain.Rejection(
   "PlanBehind",
   { last: Change },
   $I.named("PlanBehind", { description: "The confirm's plan was built before the import's last change" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The confirm would do something else than its button said

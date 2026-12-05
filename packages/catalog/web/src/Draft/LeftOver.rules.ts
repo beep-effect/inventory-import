@@ -11,7 +11,6 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { WordsShape } from "@beep/locale/Words"
@@ -19,7 +18,7 @@ import type { WordsShape } from "@beep/locale/Words"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import { decisionFromFlags, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision, editsInFieldOrder } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
@@ -39,7 +38,6 @@ import { LinePick } from "./values/LinePick.value.ts"
 import { LinesAction } from "./values/LinesAction.value.ts"
 import type { Named } from "./values/Named.value.ts"
 import { Side } from "./values/Side.value.ts"
-import type { RowDecision } from "./values/State.value.ts"
 
 const c = ReviewScreen.cases
 
@@ -54,7 +52,7 @@ const decided: {
   (decision: RowDecision, words: WordsShape): string
 } = dual(2, (decision: RowDecision, words: WordsShape): string => {
   const say = words.say(reviewScreen)
-  const fieldLabel = (field: string) => (S.is(Field)(field) ? reviewFieldLabel(words)(field) : field)
+  const fieldLabel = (field: string) => (Field.is(field) ? reviewFieldLabel(words)(field) : field)
   const parts = [
     ...(RowPlace.guards.LeftOut(decision.place)
       ? [say(c.DecisionLeftOut.make({}))]
@@ -88,7 +86,7 @@ const decisionSentenceFor =
   (words: WordsShape) =>
   (change: O.Option<RowDecision>): string =>
     O.match(
-      O.filter(change, (decision) => !Eq.equals(decision, decisionFromFlags({}))),
+      O.filter(change, (decision) => !Eq.equals(decision, RowDecision.fromFlags({}))),
       { onNone: () => words.say(c.NoDecision.make({}), reviewScreen), onSome: decided(words) }
     )
 

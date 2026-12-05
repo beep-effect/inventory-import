@@ -39,7 +39,6 @@ import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
@@ -65,7 +64,7 @@ import type {
 export const kindOfFile = (file: string): O.Option<DocModuleKind.Encoded> =>
   O.match(endingOf(file), {
     onNone: () => O.some("module" as const),
-    onSome: (ending) => O.liftPredicate(ending, S.is(KindEnding))
+    onSome: (ending) => O.liftPredicate(ending, KindEnding.is)
   })
 
 // What a local name of a file is bound to by an import: the module, and the name it imports (none for a namespace).

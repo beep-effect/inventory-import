@@ -37,12 +37,10 @@ const scrubCommand = Command.make(
   > {
     const fs = yield* FileSystem.FileSystem
     const file = yield* fs.readFileString(target)
-    yield* S.decodeEffect(S.fromJsonString(Target))(file).pipe(Effect.mapError(() => "Invalid target file"))
+    yield* Target.FromJson.decodeEffect(file).pipe(Effect.mapError(() => "Invalid target file"))
     const stdio = yield* Stdio.Stdio
     const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
-    const input = yield* S.decodeEffect(S.fromJsonString(CaptureInput))(text).pipe(
-      Effect.mapError(() => "Invalid capture input")
-    )
+    const input = yield* CaptureInput.FromJson.decodeEffect(text).pipe(Effect.mapError(() => "Invalid capture input"))
     const bundle = yield* scrub(input)
     yield* Console.log(bundle)
   })

@@ -19,6 +19,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../internal/identity.ts"
@@ -59,7 +60,9 @@ export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol
       description: "One page of items, and how many pages and items the same filters give in all"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 /** `ItemPage` on the wire. */
 export declare namespace ItemPage {
   export interface Encoded {
@@ -140,13 +143,15 @@ class ItemFacetsWire extends S.Opaque<ItemFacetsWire, { readonly brand: unique s
     quantityOnHand: range(quantityEnd, "The lowest and highest quantity on hand; null with no items"),
     unitCost: range(costEnd, "The lowest and highest unit cost, in dollars; null with no items")
   }).pipe($I.annotate("ItemFacetsWire", { description: "The counts and ranges sent with a filtered item list." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 // The facets as plain values, not the wire class: what `ItemFacets` decodes to, so a store builds them as they are.
 type ItemFacetsShape = S.Struct.Type<typeof ItemFacetsWire.fields>
 type Listed = ItemFacetsShape["category"]
 type Range = ItemFacetsShape["unitCost"]
 
-const isFacetsWire: (input: unknown) => input is ItemFacetsShape = S.is(ItemFacetsWire)
+const isFacetsWire: (input: unknown) => input is ItemFacetsShape = ItemFacetsWire.is
 
 /** True when the list counts every one of `total` items once, each value once. */
 const countsAll: {
@@ -249,7 +254,11 @@ export const ItemFacets = ItemFacetsWire.pipe(
   $I.annotate("ItemFacets", {
     description:
       "What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    is: S.is(schema)
+  }))
 )
 /** The decoded value of `ItemFacets`: what the filters can offer for this organization's items. */
 export type ItemFacets = typeof ItemFacets.Type

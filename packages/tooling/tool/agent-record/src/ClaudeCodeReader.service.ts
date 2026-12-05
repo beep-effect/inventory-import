@@ -27,6 +27,7 @@ import type { Enrollment } from "@beep/agent-record-model/Evidence"
 import { AppendOnly, CaptureMethod, Cursor, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { readLines } from "./CaptureFile.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
@@ -43,8 +44,11 @@ const cwdWindow = 1024 * 1024
 export const projectFolder = (directory: string): string => Str.replace(/[^A-Za-z0-9]/g, "-")(directory)
 
 /** A line that records the working directory; every other key is read past. */
-const CwdLine = S.fromJsonString(S.Struct({ cwd: S.NonEmptyString }))
-const readCwd = S.decodeUnknownOption(CwdLine)
+const CwdLine = S.fromJsonString(S.Struct({ cwd: S.NonEmptyString })).pipe(
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /**
  * The working directory a transcript's first lines record, if one does within the window read.
@@ -52,7 +56,7 @@ const readCwd = S.decodeUnknownOption(CwdLine)
  * @category combinators
  */
 export const recordedCwd = (text: string): O.Option<string> =>
-  A.findFirst(Str.split(text, "\n"), (line) => O.map(readCwd(line), (decoded) => decoded.cwd))
+  A.findFirst(Str.split(text, "\n"), (line) => O.map(CwdLine.decodeUnknownOption(line), (decoded) => decoded.cwd))
 
 /**
  * Whether a working directory is a clone or a folder under one.

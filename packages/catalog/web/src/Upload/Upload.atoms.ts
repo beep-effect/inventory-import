@@ -79,15 +79,18 @@ class ReadFailed extends S.TaggedError<ReadFailed, { readonly brand: unique symb
   "ReadFailed",
   { message: S.String },
   { description: "The reader itself failed while reading the file" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /** The person switched organization while the file was on its way: it was for the one they left. */
 class LeftBehind extends S.TaggedError<LeftBehind, { readonly brand: unique symbol }>($I.id("LeftBehind"))(
   "LeftBehind",
   {},
   { description: "The person switched organizations while uploading a file" }
-) {}
-const isLeftBehind = S.is(LeftBehind)
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What the upload can end in short of an import: the file's own problem (from the reader or the server's answer), the
@@ -219,7 +222,7 @@ const program: {
     const handle = (message: ReadMessage): Effect.Effect<void, UploadError> =>
       ReadMessage.$match(message, {
         Progress: Effect.fn("Upload.progress")(function* (progress): Effect.fn.Return<void, never> {
-          const read = yield* S.decodeEffect(ReaderProgress)(progress).pipe(
+          const read = yield* ReaderProgress.decodeEffect(progress).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's progress did not decode" }))
             )
@@ -234,12 +237,12 @@ const program: {
           FileProblem | LeftBehind | Refused<"beginUpload">
         > {
           // The head crossed in its schema's encoded form; decode once after structured clone, as for chunks.
-          const read = yield* S.decodeEffect(StagedHead)(message.head).pipe(
+          const read = yield* StagedHead.decodeEffect(message.head).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's head did not decode" }))
             )
           )
-          const workbook = yield* S.decodeEffect(ReaderWorkbook)(message.workbook).pipe(
+          const workbook = yield* ReaderWorkbook.decodeEffect(message.workbook).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's workbook did not decode" }))
             )
@@ -274,7 +277,7 @@ const program: {
         > {
           // The rows crossed the threads in the wire's form (`StagedRows`): decoded once here.
           // Our own reader made them, so rows that do not decode are a defect, not the file's problem.
-          const decoded = yield* S.decodeEffect(StagedRows)(message.rows).pipe(
+          const decoded = yield* StagedRows.decodeEffect(message.rows).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's rows did not decode" }))
             )
@@ -307,7 +310,7 @@ const program: {
           Effect.fail(FileProblem.make({ kind, fileName: name, problem, todo })),
         // The file's own: said, and never retried.
         Moved: ({ error }) =>
-          S.decodeEffect(FileMoved)(error).pipe(
+          FileMoved.decodeEffect(error).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's FileMoved did not decode" }))
             ),
@@ -315,7 +318,7 @@ const program: {
           ),
         // A typed failure, not a bug: one Warn line with what the browser rejected, and the person's words.
         Outdated: ({ error }) =>
-          S.decodeEffect(ChunkNotLoaded)(error).pipe(
+          ChunkNotLoaded.decodeEffect(error).pipe(
             Effect.catchTag("SchemaError", () =>
               Effect.die(Invariant.make({ message: "The file reader's ChunkNotLoaded did not decode" }))
             ),
@@ -539,7 +542,7 @@ const start = (input: {
     if (O.isNone(current) || (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause))) return
     const { onEnd, stop, uploadId, leaving, ended } = current.value
     // Nothing of it could be sent any more: who is signed in is another organization of the person's.
-    if (Exit.isFailure(exit) && O.exists(Cause.findErrorOption(exit.cause), isLeftBehind)) {
+    if (Exit.isFailure(exit) && O.exists(Cause.findErrorOption(exit.cause), LeftBehind.is)) {
       leftBehind()
       return
     }
@@ -562,31 +565,31 @@ const start = (input: {
       discard({ registry, startedAs, uploadId }).pipe(onceEnded(() => Deferred.doneUnsafe(ended, Exit.void)))
     )
     // Nobody is signed in: the page's idea of who is signed in is out of date. The chosen file stays kept, to continue.
-    if (S.is(NotSignedIn)(error)) askWhoIsSignedIn(registry)
+    if (NotSignedIn.is(error)) askWhoIsSignedIn(registry)
     // Its own reason, said where the person is next when they are leaving its organization: what the screen holds of
     // it is that organization's, and is let go with it.
     if (leaving || !sameMemberKey(registry.get(memberKey), startedAs)) {
       void toast.error(`${file.name} was not uploaded`, { description: sayError(error, { fields: {} }).sentence })
     }
     // The file's own problem is said as data: what is wrong with it and what to do.
-    if (S.is(FileProblem)(error)) {
+    if (FileProblem.is(error)) {
       onEnd(UploadEnd.cases.Refused.make({}))
       send(registry, UploadState.Message.cases.Refused.make({ problem: error }))
       return
     }
     // The page is older than the server: said with a Reload button, and the chosen file kept, so saved progress offers
     // Continue once the person has reloaded. The page never reloads by itself.
-    if (S.is(ChunkNotLoaded)(error)) {
+    if (ChunkNotLoaded.is(error)) {
       onEnd(UploadEnd.cases.Outdated.make({}))
       send(registry, UploadState.Message.cases.Outdated.make({ fileName: file.name }))
       return
     }
     // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
-    const read = S.is(ReadFailed)(error) || S.is(FileMoved)(error)
+    const read = ReadFailed.is(error) || FileMoved.is(error)
     // The server refused the save for good (a bad request, a missing upload, a role): sending it again gets the same
     // answer, so the file is not kept to continue. Signed out still keeps it, for after signing in.
     const rejected =
-      !read && !S.is(NotSignedIn)(error) && !isTransient(error) && exit.cause.pipe(Cause.findErrorOption, O.isSome)
+      !read && !NotSignedIn.is(error) && !isTransient(error) && exit.cause.pipe(Cause.findErrorOption, O.isSome)
     onEnd(
       rejected
         ? UploadEnd.cases.Rejected.make({})
@@ -597,7 +600,7 @@ const start = (input: {
       UploadState.Message.cases.Failed.make({
         fileName: file.name,
         step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save,
-        message: S.is(ReadFailed)(error) ? error.message : sayError(error, { fields: {} }).sentence
+        message: ReadFailed.is(error) ? error.message : sayError(error, { fields: {} }).sentence
       })
     )
   })

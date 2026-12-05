@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { GitHubLogin, MachineName, RepositoryName, Sha256, StoredHarness, Writer } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -211,7 +212,10 @@ export class Segment extends S.Opaque<Segment, { readonly brand: unique symbol }
     size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "How many bytes were kept" })),
     capturedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When they were captured" }))
   }).pipe($I.annotate("Segment", { description: "A captured segment of a harness's own bytes" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Segment)
+  static readonly equivalence = S.toEquivalence(Segment)
+}
 
 /** `Segment` on the wire. */
 export declare namespace Segment {
@@ -311,7 +315,17 @@ export class Manifest extends S.Opaque<Manifest, { readonly brand: unique symbol
       S.annotateKey({ description: "The secrets replaced, by kind; a kind not listed had none" })
     )
   }).pipe($I.annotate("Manifest", { description: "A manifest for one upload" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Manifest)
+  static readonly encodeEffect = S.encodeEffect(Manifest)
+  static readonly equivalence = S.toEquivalence(Manifest)
+  static readonly FromJson = S.fromJsonString(Manifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /** `Manifest` on the wire. */
 export declare namespace Manifest {
@@ -432,7 +446,16 @@ export class Receipt extends S.Opaque<Receipt, { readonly brand: unique symbol }
     ranAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the run looked" })),
     coverage: Coverage.pipe(S.annotateKey({ description: "What it found" }))
   }).pipe($I.annotate("Receipt", { description: "What one collector run found at one source" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Receipt)
+  static readonly encodeEffect = S.encodeEffect(Receipt)
+
+  static readonly Collection = S.Array(Receipt).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+    }))
+  )
+}
 
 /** `Receipt` on the wire. */
 export declare namespace Receipt {
@@ -454,7 +477,10 @@ export class EvidenceSender extends S.Opaque<EvidenceSender, { readonly brand: u
     person: GitHubLogin.pipe(S.annotateKey({ description: "The person stamped by the Worker" })),
     machine: MachineName.pipe(S.annotateKey({ description: "The machine stamped by the Worker" }))
   }).pipe($I.annotate("EvidenceSender", { description: "The stamped owner of an evidence object" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(EvidenceSender)
+  static readonly equivalence = S.toEquivalence(EvidenceSender)
+}
 
 export declare namespace EvidenceSender {
   /**
@@ -546,7 +572,15 @@ export class Tombstone extends S.Opaque<Tombstone, { readonly brand: unique symb
       })
     )
   }).pipe($I.annotate("Tombstone", { description: "What was erased and why, never the value" }))
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(Tombstone)
+  static readonly FromJson = S.fromJsonString(Tombstone).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /** `Tombstone` on the wire. */
 export declare namespace Tombstone {
@@ -567,7 +601,16 @@ export declare namespace Tombstone {
  */
 export const ObjectKey = S.String.check(
   S.isPattern(/^[a-z]+\/[A-Za-z0-9._/=-]+$/, { expected: "an object key: a prefix, a slash and a path" })
-).pipe(S.brand("ObjectKey"), $I.annotate("ObjectKey", { description: "The key of one stored object" }))
+).pipe(
+  S.brand("ObjectKey"),
+  $I.annotate("ObjectKey", { description: "The key of one stored object" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  })),
+  withStatics((schema) => ({
+    Collection: S.Array(schema).pipe(withStatics((collection) => ({ decodeEffect: S.decodeEffect(collection) })))
+  }))
+)
 export type ObjectKey = typeof ObjectKey.Type
 export declare namespace ObjectKey {
   export type Encoded = string

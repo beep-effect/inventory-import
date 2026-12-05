@@ -34,7 +34,6 @@ import * as Random from "effect/Random"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
@@ -277,7 +276,7 @@ export const RequestMetrics = HttpRouter.middleware(
 
 /** The trace id of the request this fiber serves, and none where no span is there: never a made-up id. */
 export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
-  Effect.map((span) => S.decodeOption(TraceId)(span.traceId)),
+  Effect.map((span) => TraceId.decodeOption(span.traceId)),
   Effect.orElseSucceed(O.none)
 )
 

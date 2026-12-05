@@ -13,7 +13,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -292,7 +291,7 @@ it.live(
         })
       })
     })
-    const encoded = yield* S.encodeEffect(S.fromJsonString(StoredReviewQueue))(O.some([entry])).pipe(Effect.orDie)
+    const encoded = yield* StoredReviewQueue.FromJson.encodeEffect(O.some([entry])).pipe(Effect.orDie)
     const kept = {
       [upload]: "synthetic upload",
       [queue]: encoded,

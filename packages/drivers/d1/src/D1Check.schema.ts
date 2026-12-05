@@ -14,6 +14,8 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /** One part of a check's name: a letter, then letters and digits, as a camelCase table or column name is written. */
@@ -78,7 +80,11 @@ export const CheckName = WrittenName.pipe(
   ),
   $I.annotate("CheckName", {
     description: "A check's name, <table>_<column>_<rule>, as its table, column and rule"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 /**
@@ -106,7 +112,7 @@ const refusal = /CHECK constraint failed: ([^\s:]+)(?::|$)/
  *
  * @category rules
  */
-export const checkNameOf: (name: string) => O.Option<CheckName> = S.decodeUnknownOption(CheckName)
+export const checkNameOf: (name: string) => O.Option<CheckName> = CheckName.decodeUnknownOption
 
 /** The check a message names, if it names one of ours. */
 const namedIn = (message: string): O.Option<CheckName> =>

@@ -110,8 +110,8 @@ describe("byte input", () => {
   }
 
   it("accepts Windows-1252 only for given encoding provenance", () => {
-    expect(S.is(CsvEncodingFromBom)({ how: "Bom", encoding: "windows-1252" })).toBe(false)
-    expect(S.is(CsvEncodingGiven)({ how: "Given", encoding: "windows-1252", bom: false })).toBe(true)
+    expect(CsvEncodingFromBom.is({ how: "Bom", encoding: "windows-1252" })).toBe(false)
+    expect(CsvEncodingGiven.is({ how: "Given", encoding: "windows-1252", bom: false })).toBe(true)
   })
 
   it("reports the byte offset after an ASCII prefix in fixed UTF-8", () => {
@@ -295,7 +295,7 @@ describe("parser policies", () => {
           outcome: CsvClean.make({})
         })
       )
-      expect((yield* S.encodeEffect(CsvRead)(read)).outcome).toEqual({ outcome: "Clean" })
+      expect((yield* CsvRead.encodeEffect(read)).outcome).toEqual({ outcome: "Clean" })
     })
   )
 
@@ -686,16 +686,15 @@ describe("canonical writing", () => {
   it("quotes a singleton empty record and preserves two empty cells", () => {
     const table = CsvTable.make({ records: [[""], ["", ""]] })
     expect(Csv.stringify(table, CsvWriteOptions.make({ terminator: "Lf" }))).toBe('""\n,\n')
-    const writeOptions = S.decodeUnknownOption(CsvWriteOptions)
-    assertNone(writeOptions({ terminator: "CR" }))
-    assertNone(writeOptions({ terminator: "EndOfInput" }))
+    assertNone(CsvWriteOptions.decodeUnknownOption({ terminator: "CR" }))
+    assertNone(CsvWriteOptions.decodeUnknownOption({ terminator: "EndOfInput" }))
   })
 })
 
 describe("the machine's rules", () => {
   it("takes only a separator the reader knows", () => {
     const rules = { quotes: "Lenient", ragged: "Keep", blankLines: "Keep", trim: "None" }
-    const decode = S.decodeUnknownResult(MachineConfig)
+    const decode = MachineConfig.decodeUnknownResult
     // On main any text was a delimiter.
     assertFailure(
       Result.mapError(decode({ ...rules, delimiter: "x" }), () => "refused"),

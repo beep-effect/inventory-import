@@ -27,7 +27,6 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
@@ -70,14 +69,11 @@ const namespace = 4026531836
 const statOf = (input: { readonly pid: number; readonly start: number }): ProcStat =>
   O.getOrThrow(procStatOf(statLine({ pid: input.pid, name: "bun", ppid: 1, start: input.start })))
 
-const decodeName = S.decodeOption(PrePushLeaseName)
-const encodeName = S.encodeOption(PrePushLeaseName)
-
 describe("a lease's name", () => {
   it("round-trips its owner, and nothing else is taken for a lease", () => {
-    const lease = O.getOrThrow(decodeName("a9c2f0cf-4026531836-1234-98765-k3"))
+    const lease = O.getOrThrow(PrePushLeaseName.decodeOption("a9c2f0cf-4026531836-1234-98765-k3"))
     expect(lease).toEqual(PrePushLease.make({ boot, namespace, pid: 1234, startTicks: 98765, nonce: "k3" }))
-    expect(encodeName(lease)).toEqual(O.some("a9c2f0cf-4026531836-1234-98765-k3"))
+    expect(PrePushLeaseName.encodeOption(lease)).toEqual(O.some("a9c2f0cf-4026531836-1234-98765-k3"))
     expect(
       A.map(
         [
@@ -90,7 +86,7 @@ describe("a lease's name", () => {
           "a9c2f0cf-4026531836-01234-98765-k3",
           "a9c2f0cf-4026531836-1234-98765-k3/x"
         ],
-        (name) => O.isSome(decodeName(name))
+        (name) => O.isSome(PrePushLeaseName.decodeOption(name))
       )
     ).toEqual([false, false, false, false, false, false, false, false])
   })
@@ -525,7 +521,7 @@ describe("a lease's folder", () => {
         const failed = yield* opened({ fails: true })
         expect([passed.there, passed.after, passed.refs]).toEqual([true, false, ""])
         expect([failed.there, failed.after, failed.refs]).toEqual([true, false, ""])
-        const owner = O.getOrThrow(decodeName(passed.name))
+        const owner = O.getOrThrow(PrePushLeaseName.decodeOption(passed.name))
         expect([owner.pid, owner.startTicks, owner.boot, owner.namespace]).toEqual([100, 5000, boot, namespace])
       })
     })

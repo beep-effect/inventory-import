@@ -53,8 +53,7 @@ import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
 import { makeGrokReader } from "./GrokReader.service.ts"
-import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
-import { LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LoopAssessment, assessLoop, loopSpanDays, witnessedLoopCases } from "./LoopProposal.task.ts"
 import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
 import { workerStore } from "./LoopStore.service.ts"
@@ -98,7 +97,7 @@ const readEnrollment = Effect.fn("agents.readEnrollment")(function* (
   const text = yield* fs
     .readFileString(file)
     .pipe(Effect.mapError((error) => EnrollmentUnreadable.make({ file, reason: error.message })))
-  return yield* S.decodeEffect(LocalEnrollmentFromJson)(text).pipe(
+  return yield* LocalEnrollment.FromJson.decodeEffect(text).pipe(
     Effect.mapError((error) => EnrollmentUnreadable.make({ file, reason: error.message }))
   )
 })
@@ -453,7 +452,7 @@ const readLoopAssessment = Effect.fn("agents.readLoopAssessment")(function* (
 ): Effect.fn.Return<LoopAssessment, TransferStopped, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   return yield* fs.readFileString(file).pipe(
-    Effect.flatMap(S.decodeEffect(S.fromJsonString(LoopAssessment))),
+    Effect.flatMap(LoopAssessment.FromJson.decodeEffect),
     Effect.mapError(() => TransferStopped.make({ reason: "Could not read the private loop assessment." }))
   )
 })

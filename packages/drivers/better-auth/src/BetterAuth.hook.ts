@@ -29,7 +29,9 @@ export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: un
     message: S.String.pipe(S.annotateKey({ description: "What the person reads, in the app's own words" }))
   },
   { description: "A hook refused what Better Auth was about to do" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * `HookRefused` on the wire.
@@ -64,6 +66,6 @@ export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError>) =>
   Effect.runPromise(
     // A refusal rejects the hook's Promise with Better Auth's own error, which it answers as a 403 with the sentence.
     Effect.mapError(effect, (refused) =>
-      S.is(HookRefused)(refused) ? new APIError("FORBIDDEN", { message: refused.message }) : refused
+      HookRefused.is(refused) ? new APIError("FORBIDDEN", { message: refused.message }) : refused
     )
   )

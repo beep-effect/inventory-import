@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -21,7 +23,10 @@ export const cellTextMax = 32767
  * @category schemas
  */
 export const CellText = S.String.check(S.isMaxLength(cellTextMax)).pipe(
-  $I.annotate("CellText", { description: "A value the person typed, as text" })
+  $I.annotate("CellText", { description: "A value the person typed, as text" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**

@@ -11,7 +11,6 @@ import * as HashSet from "effect/HashSet"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { BriefingSubject, SessionBriefingReads } from "@beep/agent-record-model/Briefing"
@@ -157,7 +156,6 @@ const briefingsRead = (input: {
 }) => {
   let complete = input.complete
   const subjects = A.empty<BriefingSubject>()
-  const briefing = S.decodeUnknownOption(BriefingSubject)
   const calls = A.flatMap(input.entries, (entry: Entry) =>
     isAssistant(entry.line)
       ? A.filter(
@@ -173,11 +171,11 @@ const briefingsRead = (input: {
       continue
     }
     if (result.value.failed === true) continue
-    const subject = briefing(block.input)
+    const subject = BriefingSubject.decodeUnknownOption(block.input)
     if (O.isNone(subject)) complete = false
     else subjects.push(subject.value)
   }
-  return SessionBriefingReads.make({ subjects: A.dedupeWith(subjects, S.toEquivalence(BriefingSubject)), complete })
+  return SessionBriefingReads.make({ subjects: A.dedupeWith(subjects, BriefingSubject.equivalence), complete })
 }
 
 const describeSession = ({

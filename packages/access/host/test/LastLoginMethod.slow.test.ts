@@ -24,6 +24,7 @@ import { hashPassword } from "better-auth/crypto"
 
 import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import { readerTags } from "@beep/locale/LocaleTag"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { SignInCodeDelivery, SyntheticMailbox } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { authOptions, withSignInCodes } from "@inventory/access-host/AuthOptions"
@@ -62,7 +63,11 @@ const makeStore = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCa
   }
 })
 
-const RequestBody = S.fromJsonString(S.Record(S.String, S.String))
+const RequestBody = S.fromJsonString(S.Record(S.String, S.String)).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /** One POST: the route under /api/auth and its JSON body. */
 interface Sent {
@@ -110,7 +115,7 @@ const makeBrowser = Effect.fnUntraced(function* (input: { readonly secureCookies
     body,
     headers: extra
   }: Sent): Effect.fn.Return<Answer, AuthCallFailed> {
-    const json = yield* S.encodeEffect(RequestBody)(body).pipe(Effect.mapError(rejectedAuthCall))
+    const json = yield* RequestBody.encodeEffect(body).pipe(Effect.mapError(rejectedAuthCall))
     const headers = new Headers({ ...extra, "content-type": "application/json", origin })
     const cookie = Cookies.toCookieHeader(jar)
     if (Str.isNonEmpty(cookie)) headers.set("cookie", cookie)
@@ -133,7 +138,7 @@ const newestCode = Effect.gen(function* () {
 
 /** The method a browser's cookies mark, decoded as the page decodes it. */
 const markedIn = (cookies: Cookies.Cookies): O.Option<LoginMethod> =>
-  O.flatMap(Cookies.get(cookies, lastLoginMethodCookie), (cookie) => S.decodeUnknownOption(LoginMethod)(cookie.value))
+  O.flatMap(Cookies.get(cookies, lastLoginMethodCookie), (cookie) => LoginMethod.decodeUnknownOption(cookie.value))
 
 const thirtyDays = Duration.toSeconds(Duration.days(30))
 

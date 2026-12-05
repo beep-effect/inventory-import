@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import { RepositoryName } from "@beep/agent-record-model/Common"
 import { CommitId, UnitOfWork } from "@beep/agent-record-model/Outcome"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -18,7 +19,13 @@ export class UnitKinds extends S.Opaque<UnitKinds, { readonly brand: unique symb
     Goal: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for goal specifications" })),
     Step: S.NonEmptyString.pipe(S.annotateKey({ description: "Kind for numbered plan steps" }))
   }).pipe($I.annotate("UnitKinds", { description: "Repository names for graph address kinds" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(UnitKinds).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace UnitKinds {
   /** The declaration as stored by the repository. */
@@ -43,7 +50,13 @@ export class UnitSnapshot extends S.Opaque<UnitSnapshot, { readonly brand: uniqu
   }).pipe(
     $I.annotate("UnitSnapshot", { description: "Units present at a commit and touched by its first-parent diff" })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(UnitSnapshot).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace UnitSnapshot {
   /** The reader's JSON payload. */

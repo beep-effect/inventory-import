@@ -13,20 +13,17 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { browserStorage, storageText } from "@beep/browser/Storage"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import { conversationKey } from "./Conversation.rules.ts"
-import { Conversation, emptyConversation } from "./values/Conversation.value.ts"
+import { Conversation } from "./values/Conversation.value.ts"
 import { ConversationFromV1 } from "./values/ConversationFromV1.value.ts"
 
-const decodeJson = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
-const decodeV2 = S.decodeUnknownOption(Conversation)
-const decodeV1 = S.decodeUnknownOption(ConversationFromV1)
 const changes: Readonly<Record<string, string>> = {
   sort: "Sort",
   filter: "Filter",
@@ -90,10 +87,9 @@ const normalizeStoredConversation = (value: unknown): unknown =>
     : value
 
 const decode = (text: string): O.Option<Conversation> =>
-  O.flatMap(O.map(decodeJson(text), normalizeStoredConversation), (saved) =>
-    O.orElse(decodeV2(saved), () => decodeV1(saved))
+  O.flatMap(O.map(UnknownValue.FromJson.decodeUnknownOption(text), normalizeStoredConversation), (saved) =>
+    O.orElse(Conversation.decodeUnknownOption(saved), () => ConversationFromV1.decodeUnknownOption(saved))
   )
-const encode = S.encodeOption(S.fromJsonString(Conversation))
 
 // The global `localStorage`, as this module has always read it (the same storage as `window.localStorage`).
 const conversations = progressStorage(browserStorage(() => localStorage))
@@ -111,7 +107,7 @@ export const readConversation = (key: string): Conversation =>
         return found
       })
     ),
-    { onNone: () => emptyConversation, onSome: identity }
+    { onNone: () => Conversation.empty, onSome: identity }
   )
 
 /** Writes the conversation. A refusal (a private window, a full disk) is ignored: only the refresh loses it. */
@@ -119,7 +115,7 @@ export const writeConversation: {
   (key: string, conversation: Conversation): void
   (conversation: Conversation): (key: string) => void
 } = dual(2, (key: string, conversation: Conversation): void => {
-  const text = encode(conversation)
+  const text = Conversation.FromJson.encodeOption(conversation)
   if (O.isNone(text)) return
   // Refused: kept in memory only.
   conversations.write(key, text.value)

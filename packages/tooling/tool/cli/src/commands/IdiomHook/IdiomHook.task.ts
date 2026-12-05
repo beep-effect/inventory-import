@@ -58,14 +58,6 @@ const LOCK_SPACING = Duration.millis(50)
 /** A lock older than this was left by a hook that ended holding it, and is taken over. */
 const LOCK_STALE = Duration.seconds(30)
 
-const decodeHookInput = S.decodeUnknownEffect(S.fromJsonString(IdiomHookInput))
-
-const encodeHookOutput = S.encodeEffect(S.fromJsonString(IdiomHookOutput))
-
-const encodeHintKey = S.encodeEffect(S.fromJsonString(IdiomHintKey))
-
-const SeenHintsJson = S.fromJsonString(IdiomSeenHints)
-
 /** A hint found by one scanner, with the digest it is remembered by. */
 interface KeyedHint {
   readonly scanner: IdiomScanner
@@ -84,7 +76,7 @@ export const idiomHintDigest = Effect.fn("IdiomHook.idiomHintDigest")(function* 
   key: IdiomHintKey
 ): Effect.fn.Return<string, S.SchemaError, Digest.Digest> {
   const digest = yield* Digest.Digest
-  const text = yield* encodeHintKey(key)
+  const text = yield* IdiomHintKey.FromJson.encodeEffect(key)
   return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(text))
 })
 
@@ -111,7 +103,7 @@ const readSeen = Effect.fn("IdiomHook.readSeenHints")(function* (
     onSome: (file) =>
       fs
         .readFileString(file)
-        .pipe(Effect.flatMap(S.decodeUnknownEffect(SeenHintsJson)), Effect.orElseSucceed(A.empty<string>))
+        .pipe(Effect.flatMap(IdiomSeenHints.FromJson.decodeUnknownEffect), Effect.orElseSucceed(A.empty<string>))
   })
 })
 
@@ -128,7 +120,7 @@ const writeSeen: {
     yield* O.match(self, {
       onNone: () => Effect.void,
       onSome: (file) =>
-        S.encodeEffect(SeenHintsJson)(A.takeRight(seen, STATE_LIMIT)).pipe(
+        IdiomSeenHints.FromJson.encodeEffect(A.takeRight(seen, STATE_LIMIT)).pipe(
           // Written beside it, then renamed over it: a hook that reads the file never sees half of it.
           Effect.flatMap((text) =>
             Effect.flatMap(Random.nextIntBetween(0, 2_147_483_647), (n) => {
@@ -286,7 +278,7 @@ export const idiomHookOutput: {
       FileSystem.FileSystem | Digest.Digest
     > {
       const fs = yield* FileSystem.FileSystem
-      const input = yield* decodeHookInput(stdin)
+      const input = yield* IdiomHookInput.FromJson.decodeUnknownEffect(stdin)
       const file = input.tool_input.file_path
       const refusedState = yield* isSymbolicLinkState(statePath)
       const accepting = A.filter(self, (scanner) => scanner.accepts(file))
@@ -323,7 +315,7 @@ export const idiomHookOutput: {
         if (!A.isReadonlyArrayNonEmpty(fresh)) {
           return O.none<string>()
         }
-        const output = yield* encodeHookOutput(
+        const output = yield* IdiomHookOutput.FromJson.encodeEffect(
           IdiomHookOutput.make({
             hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: renderFresh(fresh, accepting) }
           })

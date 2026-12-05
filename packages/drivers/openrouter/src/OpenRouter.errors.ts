@@ -18,7 +18,10 @@ import { $I } from "./internal/identity.ts"
  */
 export class ModelUnavailable extends S.TaggedError<ModelUnavailable, { readonly brand: unique symbol }>(
   $I.id("ModelUnavailable")
-)("ModelUnavailable", Trouble.fields, { description: "No model could answer" }) {}
+)("ModelUnavailable", Trouble.fields, { description: "No model could answer" }) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 
 /**
  * `ModelUnavailable` on the wire.

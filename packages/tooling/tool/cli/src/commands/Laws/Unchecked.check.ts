@@ -27,12 +27,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -82,7 +83,33 @@ export const UncheckedFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("UncheckedFinding", {
     description: "No constructor's checks are turned off outside a schema's decode, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    uncheckedSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `unchecked:check OK  no constructor's checks are turned off outside a schema's decode (${notRead})`
+            : `unchecked:check OK  no new constructor with its checks turned off outside a schema's decode: ${uncheckedLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `unchecked:check FAIL  a constructor's checks are turned off outside a schema's decode. Write what each line says instead (${notRead}):`
+        ),
+      Unheld: () => err(`unchecked:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place }) => err(`${place}  ${instead}`),
+      Standing: ({ file, words }) => err(`${file}  ${words}`),
+      Ledger: ({ said }) => err(said),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 /**
@@ -114,31 +141,6 @@ const instead = `a constructor's checks turned off outside a schema's decode (di
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(uncheckedRead, " and ")} are read but tests and the kit's hashed files; the files in ${uncheckedLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const uncheckedSentence: (finding: UncheckedFinding) => Line = UncheckedFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `unchecked:check OK  no constructor's checks are turned off outside a schema's decode (${notRead})`
-        : `unchecked:check OK  no new constructor with its checks turned off outside a schema's decode: ${uncheckedLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `unchecked:check FAIL  a constructor's checks are turned off outside a schema's decode. Write what each line says instead (${notRead}):`
-    ),
-  Unheld: () => err(`unchecked:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place }) => err(`${place}  ${instead}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -186,7 +188,7 @@ const placesIn = Effect.fn("Unchecked.placesIn")(function* (
     onNone: () => A.map(read.found, (line) => UncheckedFinding.cases.At.make({ place: `${file}:${line}` })),
     onSome: ({ line, unread }) =>
       A.of<UncheckedFinding>(
-        UncheckedFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+        UncheckedFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 })

@@ -9,6 +9,7 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { lineCharacterAt } from "@beep/utils/Text"
 
 import { $I } from "./internal/identity.ts"
@@ -128,7 +129,31 @@ export declare namespace CsvTextSpan {
  * @category schemas
  */
 export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
-  $I.annotate("CsvRecordEnd", { description: "How a record ended in the source" })
+  $I.annotate("CsvRecordEnd", { description: "How a record ended in the source" }),
+  withStatics((schema) => ({
+    /**
+     * The characters each record end stands for.
+     *
+     * @category utilities
+     */
+    recordEndText: schema.match({
+      Lf: () => "\n",
+      Crlf: () => "\r\n",
+      Cr: () => "\r",
+      EndOfInput: () => ""
+    }),
+    /**
+     * The name a person reads for each record end, as editors print it ("LF", "CRLF").
+     *
+     * @category utilities
+     */
+    recordEndName: schema.match({
+      Lf: () => "LF",
+      Crlf: () => "CRLF",
+      Cr: () => "CR",
+      EndOfInput: () => "the end of the input"
+    })
+  }))
 )
 
 /**
@@ -142,27 +167,3 @@ export type CsvRecordEnd = typeof CsvRecordEnd.Type
 export declare namespace CsvRecordEnd {
   export type Encoded = "Lf" | "Crlf" | "Cr" | "EndOfInput"
 }
-
-/**
- * The characters each record end stands for.
- *
- * @category utilities
- */
-export const recordEndText = CsvRecordEnd.match({
-  Lf: () => "\n",
-  Crlf: () => "\r\n",
-  Cr: () => "\r",
-  EndOfInput: () => ""
-})
-
-/**
- * The name a person reads for each record end, as editors print it ("LF", "CRLF").
- *
- * @category utilities
- */
-export const recordEndName = CsvRecordEnd.match({
-  Lf: () => "LF",
-  Crlf: () => "CRLF",
-  Cr: () => "CR",
-  EndOfInput: () => "the end of the input"
-})

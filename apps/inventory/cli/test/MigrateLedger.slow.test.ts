@@ -30,6 +30,8 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AppShape } from "../src/App.service.ts"
@@ -54,9 +56,15 @@ class StatementRows extends S.Opaque<StatementRows, { readonly brand: unique sym
   S.Struct({
     results: S.Array(S.Record(S.String, S.Unknown)).pipe(S.annotateKey({ description: "The statement's rows" }))
   }).annotate({ description: "One statement's answer from wrangler d1 execute --json" })
-) {}
-
-const Rows = StatementRows.pipe(S.Array, S.fromJsonString)
+) {
+  static readonly Collection = S.Array(StatementRows).pipe(
+    withStatics((rows) => ({
+      FromJson: S.fromJsonString(rows).pipe(
+        withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+      )
+    }))
+  )
+}
 
 /** One row of wrangler's ledger, as a case reads it back. */
 class LedgerRow extends S.Opaque<LedgerRow, { readonly brand: unique symbol }>()(
@@ -65,7 +73,11 @@ class LedgerRow extends S.Opaque<LedgerRow, { readonly brand: unique symbol }>()
     name: S.String.pipe(S.annotateKey({ description: "The migration's name in the ledger" })),
     applied_at: S.String.pipe(S.annotateKey({ description: "When the migration was applied" }))
   }).annotate({ description: "One row of wrangler's d1_migrations" })
-) {}
+) {
+  static readonly Collection = S.Array(LedgerRow).pipe(
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
 
 /** The app's own folder, its wrangler configuration and its migrations, read once for each case. */
 const appFiles = Effect.gen(function* () {
@@ -153,7 +165,7 @@ const wranglerOn = (input: { readonly app: AppShape; readonly wrangler: string; 
 /** The rows of one query, read with wrangler. */
 const queried = (wrangler: (args: ReadonlyArray<string>) => Effect.Effect<string>) => (sql: string) =>
   wrangler(["execute", "--json", "--command", sql]).pipe(
-    Effect.flatMap(S.decodeUnknownEffect(Rows)),
+    Effect.flatMap(StatementRows.Collection.FromJson.decodeUnknownEffect),
     Effect.map((answers) => A.flatMap(answers, (answer) => answer.results)),
     Effect.orDie
   )
@@ -161,7 +173,7 @@ const queried = (wrangler: (args: ReadonlyArray<string>) => Effect.Effect<string
 /** The ledger's rows, oldest first. */
 const ledger = (wrangler: (args: ReadonlyArray<string>) => Effect.Effect<string>) =>
   queried(wrangler)("SELECT id, name, applied_at FROM d1_migrations ORDER BY id").pipe(
-    Effect.flatMap(S.decodeUnknownEffect(S.Array(LedgerRow))),
+    Effect.flatMap(LedgerRow.Collection.decodeUnknownEffect),
     Effect.orDie
   )
 

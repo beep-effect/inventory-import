@@ -19,12 +19,12 @@ import {
   SyncpackFile,
   asksIn,
   dependencyVersion,
-  depsSentence,
   depsUpdate,
   heldBecause,
   newerThan,
   versionOf,
-  writtenAs
+  writtenAs,
+  DepsFinding as DepsFindingSchema
 } from "../src/commands/Deps/Deps.task.ts"
 import { lines } from "./support/sync.ts"
 import type { Tree, TreeResult } from "./support/tree.ts"
@@ -153,8 +153,8 @@ const run: {
       files,
       Effect.gen(function* () {
         const repo = yield* Repo
-        const first = yield* Effect.map(depsUpdate(mode, packages), render(depsSentence))
-        const second = yield* Effect.map(depsUpdate(mode, packages), render(depsSentence))
+        const first = yield* Effect.map(depsUpdate(mode, packages), render(DepsFindingSchema.depsSentence))
+        const second = yield* Effect.map(depsUpdate(mode, packages), render(DepsFindingSchema.depsSentence))
         const texts = yield* Effect.forEach(
           read,
           (file) => Effect.map(repo.text(repo.join(repo.root, file)), (text) => [file, text] as const),
@@ -352,7 +352,7 @@ describe("deps update", () => {
           const repo = yield* Repo
           const report = yield* Effect.map(
             depsUpdate("Write", registry(newest, { installCode: 1 })),
-            render(depsSentence)
+            render(DepsFindingSchema.depsSentence)
           )
           const lock = yield* repo.exists(repo.join(repo.root, "bun.lock"))
           return { report, lock }
@@ -398,7 +398,7 @@ describe("deps update", () => {
   })
 
   it("decodes missing, blank, and compound hold labels without losing an explicitly empty move", () => {
-    const config = S.decodeOption(SyncpackFile)({
+    const config = SyncpackFile.decodeOption({
       updateGroups: [
         {},
         { label: " " },

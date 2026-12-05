@@ -30,7 +30,7 @@ import type { XlsxRow } from "@beep/xlsx/XlsxWorkbook"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { GridRow, MergedRange, SheetGrid } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
-import { dateText, describeSheets, emptyCell, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
+import { dateText, describeSheets, numberText } from "@inventory/catalog-domain/Reading/SheetLayout.rules"
 import { maxFileBytes, maxWorkbookInflatedBytes } from "@inventory/catalog-domain/Reading/Spreadsheet.rules"
 import { Cell } from "@inventory/catalog-domain/Reading/values/Cell.value"
 import { Note } from "@inventory/catalog-domain/Reading/values/Note.value"
@@ -63,9 +63,9 @@ const toCell: {
   (system: XlsxDateSystem): (cell: XlsxRow["cells"][number]) => Cell
   (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell
 } = dual(2, (cell: XlsxRow["cells"][number], system: XlsxDateSystem): Cell => {
-  const empty = (): Cell => withShown(emptyCell, O.none(), cell.formula)
+  const empty = (): Cell => withShown(Cell.empty, O.none(), cell.formula)
   return XlsxValue.match(cell.value, {
-    Text: ({ text }) => withShown(Str.isEmpty(text) ? emptyCell : { type: "Text", text }, O.none(), cell.formula),
+    Text: ({ text }) => withShown(Str.isEmpty(text) ? Cell.empty : { type: "Text", text }, O.none(), cell.formula),
     Boolean: ({ value }) => withShown({ type: "Boolean", text: value ? "TRUE" : "FALSE" }, O.none(), cell.formula),
     Error: ({ code }) => withShown({ type: "Error", text: code }, O.none(), cell.formula),
     Number: ({ value }) =>
@@ -193,7 +193,7 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
       input.onProgress({ rowsRead: total, rowsAbout: total, exact: true })
       // The grid runs from A1 to the last cell the sheet writes, whatever extent the file declares for itself.
       const width = lastColumn + 1
-      const blank = (): Array<Cell> => A.makeBy(width, () => emptyCell)
+      const blank = (): Array<Cell> => A.makeBy(width, () => Cell.empty)
       const rows: Array<GridRow> = A.makeBy(lastRow, (i) => ({ rowNumber: i + 1, cells: blank(), hidden: false }))
       const filled = MutableHashMap.empty<number, true>()
       const unreadable: Array<string> = []

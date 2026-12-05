@@ -96,7 +96,9 @@ export class Command extends Domain.Command(
   $I.named("DecideGroup", {
     description: "Decide a group of rows as one act, from a screen that has every change of the import"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace Command {
   /**

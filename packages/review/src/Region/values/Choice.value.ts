@@ -43,6 +43,8 @@ export class Choice extends S.Opaque<Choice, { readonly brand: unique symbol }>(
     const label = O.match(choice.note, { onNone: () => choice.label, onSome: (note) => `${choice.label}, ${note}` })
     return choice.suggested ? `${label} (suggested)` : label
   }
+
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
 /** `Choice` as it is encoded. */
 export declare namespace Choice {

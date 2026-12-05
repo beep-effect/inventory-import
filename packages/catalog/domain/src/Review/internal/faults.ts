@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -59,7 +58,7 @@ export type Wrong = Data.TaggedEnum<{
  */
 export const Wrong = Data.taggedEnum<Wrong>()
 
-const isName: (text: string) => boolean = S.is(ItemFields.fields.name)
+const isName: (text: string) => boolean = ItemFields.isName
 
 /**
  * What is wrong with one value of a row, with no proposal attached yet. None when it reads as an item stores it.

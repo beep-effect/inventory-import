@@ -39,7 +39,7 @@ import {
   lastLine,
   lateWords,
   loggedLine,
-  namedKey,
+  NamedKey,
   noBrowser,
   resultLine,
   stoppedWords,
@@ -66,7 +66,7 @@ const pressed = Effect.fn("journey.gridKeys.pressed")(function* (input: {
 }): Effect.fn.Return<void, StepThrew> {
   const keyboard = input.page.keyboard
   // Letters are sent in one call, so with no pause the second follows the first inside the same frame.
-  yield* O.match(namedKey(input.key), {
+  yield* O.match(NamedKey.decodeUnknownOption(input.key), {
     onSome: (key) => Effect.tryPromise({ try: () => keyboard.press(key), catch: threw }),
     onNone: () =>
       Effect.tryPromise({

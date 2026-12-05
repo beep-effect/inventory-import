@@ -56,7 +56,7 @@ describe("an import's result", () => {
       ]
       const expected = { created: 1, updated: 2, already: 3, notImported: 4, takenBack: 5 }
       expect(resultCounts(rows)).toEqual(expected)
-      const importedAt = yield* S.decodeEffect(Instant)("2026-01-05T00:00:00.000Z")
+      const importedAt = yield* Instant.decodeEffect("2026-01-05T00:00:00.000Z")
       const result = ImportResult.make({
         importedBy: "Stock editor",
         importedAt,
@@ -64,7 +64,7 @@ describe("an import's result", () => {
         rows,
         ...expected
       })
-      const wire = yield* S.encodeEffect(ImportResult)(result)
+      const wire = yield* ImportResult.encodeEffect(result)
       const decoding = new TestSchema.Asserts(ImportResult).decoding()
       const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...wire, fixed: { ...wire.fixed, cells: 1 } }))
       assertInstanceOf(issue, SchemaIssue.InvalidType)
@@ -80,10 +80,10 @@ describe("an import's result", () => {
     "is refused when any one count is off by one from its rows, either way",
     [Arbitrary.schema(ImportResult)],
     ([result]) => {
-      expect(S.is(ImportResult)(result)).toBe(true)
+      expect(ImportResult.is(result)).toBe(true)
       for (const name of counts) {
-        expect(S.is(ImportResult)({ ...result, [name]: result[name] + 1 })).toBe(false)
-        if (result[name] > 0) expect(S.is(ImportResult)({ ...result, [name]: result[name] - 1 })).toBe(false)
+        expect(ImportResult.is({ ...result, [name]: result[name] + 1 })).toBe(false)
+        if (result[name] > 0) expect(ImportResult.is({ ...result, [name]: result[name] - 1 })).toBe(false)
       }
     },
     runs
@@ -96,7 +96,7 @@ describe("an import's result", () => {
       for (const from of counts) {
         for (const to of counts) {
           if (from !== to && result[from] > 0) {
-            expect(S.is(ImportResult)({ ...result, [from]: result[from] - 1, [to]: result[to] + 1 })).toBe(false)
+            expect(ImportResult.is({ ...result, [from]: result[from] - 1, [to]: result[to] + 1 })).toBe(false)
           }
         }
       }
@@ -109,8 +109,8 @@ describe("an import's result", () => {
     [Arbitrary.schema(ImportResult)],
     ([result]) => {
       const { rows } = result.fixed
-      if (rows > 0) expect(S.is(ImportResult)({ ...result, fixed: { rows, cells: rows - 1 } })).toBe(false)
-      expect(S.is(ImportResult)({ ...result, fixed: { rows, cells: rows } })).toBe(true)
+      if (rows > 0) expect(ImportResult.is({ ...result, fixed: { rows, cells: rows - 1 } })).toBe(false)
+      expect(ImportResult.is({ ...result, fixed: { rows, cells: rows } })).toBe(true)
     },
     runs
   )

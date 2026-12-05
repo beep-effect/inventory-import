@@ -51,7 +51,10 @@ export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly
     rejection: S.Unknown.annotateKey({ description: "The command's declared rejection" })
   },
   { description: "A refused review act and its queue disposition" }
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly is = S.is(this)
+}
 
 export declare namespace QueuedActRefused {
   export interface Encoded {

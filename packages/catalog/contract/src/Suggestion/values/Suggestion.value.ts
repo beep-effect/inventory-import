@@ -12,6 +12,8 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Confidence } from "../../Import/values/Confidence.value.ts"
 import { ProposalEvidence, recordedEvidence } from "../../Import/values/ProposalEvidence.value.ts"
 import { maxNameLength } from "../../Item/values/ItemFields.value.ts"
@@ -94,7 +96,10 @@ export const Suggestion = SuggestionKind.mapMembers(() =>
   $I.annotate("Suggestion", {
     description: "A stored suggestion for something the fixed rules cannot settle; the person accepts or rejects it"
   }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 /** The decoded value of `Suggestion`. */
 export type Suggestion = typeof Suggestion.Type
@@ -156,7 +161,10 @@ export const NewSuggestion = SuggestionKind.mapMembers(() =>
   Tuple.make(NewNameSuggestion, NewCategorySuggestion, NewColumnSuggestion)
 ).pipe(
   $I.annotate("NewSuggestion", { description: "A suggestion before it is stored: everything but its id" }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 /** The decoded value of `NewSuggestion`. */
 export type NewSuggestion = typeof NewSuggestion.Type
@@ -236,7 +244,6 @@ export const suggestionToStored = (suggestion: Suggestion) => {
 
 // A stored suggestion read as the wire would carry it: a row that breaks a rule written since (a model's name over
 // 200 characters, a column before the first) gives none, not a failure.
-const decodeStored = S.decodeUnknownOption(Suggestion)
 
 /**
  * The suggestion the stored columns say, or none for a row that says no whole suggestion (a column with no
@@ -256,17 +263,16 @@ export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggest
   }
   if (SuggestionKind.is.Column(row.kind)) {
     return O.flatMap(row.column, (column) =>
-      decodeStored({ kind: "Column", field: row.field, column, heading: row.to, ...said })
+      Suggestion.decodeUnknownOption({ kind: "Column", field: row.field, column, heading: row.to, ...said })
     )
   }
   const { kind } = row
   return O.flatMap(O.all({ rowId: row.rowId, rowNumber: row.rowNumber }), ({ rowId, rowNumber }) =>
-    decodeStored({ kind, rowId, rowNumber, from: row.from, to: row.to, ...said })
+    Suggestion.decodeUnknownOption({ kind, rowId, rowNumber, from: row.from, to: row.to, ...said })
   )
 }
 
 // One of the listed categories, told by the category's own schema.
-const isCategory = S.is(Category)
 // A name as a model may propose it: no space before or after, and something in it.
 const isProposableName = S.is(S.Trimmed.check(S.isNonEmpty(), S.isMaxLength(maxNameLength)))
 // A cell that holds nothing but spaces, or nothing at all.
@@ -284,6 +290,6 @@ export const suggestionFits = (input: {
 }): boolean =>
   SuggestionKind.match(input.kind, {
     Name: () => isBlank(input.file.name) && isProposableName(input.to),
-    Category: () => isCategory(input.to) && !O.isSome(categoryFromWord(input.file.category)),
+    Category: () => Category.is(input.to) && !O.isSome(categoryFromWord(input.file.category)),
     Column: () => false
   })

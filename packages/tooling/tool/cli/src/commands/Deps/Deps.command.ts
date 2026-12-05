@@ -12,8 +12,8 @@ import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
-import { bun, depsSentence, depsUpdate } from "./Deps.task.ts"
-import { depsLockfile, lockfileSentence } from "./DepsLockfile.task.ts"
+import { bun, depsUpdate, DepsFinding } from "./Deps.task.ts"
+import { depsLockfile, LockfileFinding } from "./DepsLockfile.task.ts"
 
 const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDescription("Say what would move and what is held, and write nothing"),
@@ -22,7 +22,7 @@ const dryRun = Flag.Boolean("dry-run").pipe(
 
 /** `deps update [--dry-run]`: moves every dependency that is not held to the registry's newest version. */
 export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
-  Effect.flatMap(depsUpdate(flags.dryRun ? "DryRun" : "Write", bun), emit(depsSentence))
+  Effect.flatMap(depsUpdate(flags.dryRun ? "DryRun" : "Write", bun), emit(DepsFinding.depsSentence))
 ).pipe(
   Command.withShortDescription(
     "Move every dependency of every package to its newest version, except the ones .syncpackrc.json holds back"
@@ -38,7 +38,7 @@ export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
 
 /** `deps lockfile`: bun.lock holds what every package.json asks for, resolved again on a copy and compared. */
 export const depsLockfileCommand = Command.make("lockfile", {}, () =>
-  Effect.flatMap(depsLockfile(), emit(lockfileSentence))
+  Effect.flatMap(depsLockfile(), emit(LockfileFinding.lockfileSentence))
 ).pipe(
   Command.withShortDescription(
     "Resolve a copy of every package.json offline and fail when the lockfile bun writes differs from bun.lock"

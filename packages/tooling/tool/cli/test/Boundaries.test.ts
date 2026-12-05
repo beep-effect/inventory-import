@@ -7,7 +7,7 @@ import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { boundaries, boundariesSentence, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
+import { boundaries, resolveExport, BoundariesFinding } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type PkgOptions = { readonly dependencies?: Record<string, string> }
@@ -42,7 +42,7 @@ describe("laws boundaries", () => {
           ),
           "apps/shop/src/main.ts": 'import { a } from "@x/ui/button"\nimport { b } from "@x/kernel"\nexport { a, b }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual(["out: check-boundaries OK  4 workspaces"])
     })
@@ -62,7 +62,7 @@ describe("laws boundaries", () => {
           ),
           "packages/kernel/src/a.ts": 'import "@x/schema"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -82,7 +82,7 @@ describe("laws boundaries", () => {
           "apps/shop/package.json": json({ name: "@x/shop", beep: { modules: ["Items"] } }),
           "packages/loose/package.json": json({ name: "@x/loose" })
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -107,7 +107,7 @@ describe("laws boundaries", () => {
           "packages/schema/package.json": pkg("@x/schema", { family: "foundation", layer: "domain" }, {}),
           "packages/loose/package.json": pkg("@x/loose", {}, {})
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -134,7 +134,7 @@ describe("laws boundaries", () => {
           "packages/kernel/src/a.ts": `import "@x/ui/button"\n${intoApps}\n`,
           "packages/ui/src/b.ts": 'export const k = import("@x/kernel")\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
@@ -163,7 +163,7 @@ describe("laws boundaries", () => {
             'import { b } from "./b.ts"\nexport { words, shared, b }\n',
           "packages/ui/src/b.ts": "export const b = 1\n"
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -196,7 +196,7 @@ describe("laws boundaries", () => {
           "apps/shop/package.json": pkg("@x/shop", {}, {}),
           "apps/shop/src/main.ts": 'import { a } from "@/lib/a"\nimport "@dnd-kit/utilities"\nexport { a }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -234,7 +234,7 @@ describe("laws boundaries", () => {
           // The test may import what is declared for it.
           "packages/review/test/Region.test.ts": 'import { createAtom } from "@tanstack/store"\nexport { createAtom }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -268,7 +268,7 @@ describe("laws boundaries", () => {
           "packages/ui/test/tool.test.ts":
             'import { it } from "vitest"\nimport ts = require("typescript")\nexport { it, ts }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -284,7 +284,7 @@ describe("laws boundaries", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         { ...base, "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/cli": "workspace:*" } }) },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -309,7 +309,7 @@ describe("laws boundaries", () => {
           "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: { "@x/infra": "workspace:*" } }),
           "apps/shop/src/main.ts": 'import "@x/infra/Stage"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -345,7 +345,7 @@ describe("laws boundaries", () => {
           }),
           "packages/kernel/test/stack.test.ts": 'import "@x/infra/InventoryDev"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -383,7 +383,7 @@ describe("laws boundaries", () => {
           ),
           "packages/drivers/d1/src/main.ts": 'import "@inventory/model-app/Worker"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -418,7 +418,7 @@ describe("laws boundaries", () => {
           }),
           "apps/site/test/stack.slow.test.ts": 'import "@x/infra/InventoryDev"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -450,7 +450,7 @@ describe("laws boundaries", () => {
           "packages/infra-peer/src/stack.ts": 'import "@inventory/model-app/Worker"\n',
           "apps/model/package.json": pkg("@inventory/model-app", {}, {})
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -521,7 +521,7 @@ describe("laws boundaries", () => {
           "apps/till/package.json": pkg("@x/till", {}, { dependencies: model }),
           "apps/till/src/main.ts": 'import "@x/shop-domain/ItemStore"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const may = "(domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
       expect(printed(report)).toEqual([
@@ -615,7 +615,7 @@ describe("laws boundaries", () => {
           "packages/shop/host/package.json": context("host", { dependencies: model }),
           "packages/shop/host/src/Shop.host.ts": 'import "@x/shop-domain/Item/ItemStore.port"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const may = "(domain, host, app may; Kinds.schema.ts). Write `import type` if only its types are read"
       expect(printed(report)).toEqual([
@@ -680,7 +680,7 @@ describe("laws boundaries", () => {
             'import "@x/shop-web/Items/Clipboard.browser"\nimport "@x/shop-web/Items/Items.hook"\n' +
             'import "@x/shop-web/Shop.runtime"\nimport "@x/shop-web/Reader.main"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -733,7 +733,7 @@ describe("laws boundaries", () => {
           // A host is not asked, nor a package outside a context.
           "packages/shop/host/package.json": context("host", { "./Shop": "./src/Shop.host.ts" })
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const one: {
         (key: string, layer: string): (where: string) => string
@@ -792,7 +792,7 @@ describe("laws boundaries", () => {
           "packages/ontology/test/a.test.ts":
             'import "@x/schema"\nimport "@x/kernel/Terms"\nimport "@x/access-contract/People"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(passing)).toEqual(["out: check-boundaries OK  7 workspaces"])
       const refused = yield* inTree(
@@ -801,7 +801,7 @@ describe("laws boundaries", () => {
           "packages/ontology/package.json": ontology({ "@x/access-domain": "workspace:*", "@x/ui": "workspace:*" }),
           "packages/ontology/test/a.test.ts": 'import "@x/access-domain/People"\nimport "@x/ui/button"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(refused)).toEqual([
         "err: check-boundaries FAIL",
@@ -884,7 +884,7 @@ describe("laws boundaries", () => {
           "apps/model/src/CallAllowance.ts":
             'import "@x/usage-domain/ServerApi"\nimport "@x/catalog-domain/CallAllowance"\nimport "@x/catalog-host/Host"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(passing)).toEqual(["out: check-boundaries OK  9 workspaces"])
       const refused = yield* inTree(
@@ -903,7 +903,7 @@ describe("laws boundaries", () => {
           }),
           "packages/catalog/host/src/a.ts": 'import "@x/usage-domain/ServerApi"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(refused)).toEqual([
         "err: check-boundaries FAIL",
@@ -933,7 +933,7 @@ describe("laws boundaries", () => {
           "apps/shop/package.json": pkg("@x/shop", {}, { dependencies: onOntology }),
           "apps/shop/src/main.ts": 'import "@x/ontology/Lift"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual([
         "err: check-boundaries FAIL",
@@ -970,7 +970,7 @@ describe("laws boundaries", () => {
           "apps/shop/scripts/seed.mjs": `${byPath("../../../")}\n`,
           "packages/kernel/test/a.test.ts": `${byPath("../../../")}\n`
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const refused: {
         (specifier: string): (where: string) => string
@@ -1005,7 +1005,7 @@ describe("laws boundaries", () => {
           ),
           "scratchpad/experiments/idea/Idea.ts": 'import "@x/ui/button"\nimport "left-pad"\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual(["out: check-boundaries OK  3 workspaces"])
     })
@@ -1035,7 +1035,7 @@ describe("laws boundaries", () => {
           "apps/shop/src/web/Page.tsx": `import ${quote("@/../../../../scratchpad/experiments/idea/Idea.ts")}\nconst all = import.meta.glob(${quote("../../../../scratchpad/experiments/**/*.ts")})\nexport { all }\n`,
           "apps/shop/src/web/index.css": `@source ${quote("../../../../scratchpad/experiments")};\n@import ${quote("../../../../scratchpad/experiments/idea/screen.css")};\n`
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       const refused: {
         (specifier: string): (where: string) => string
@@ -1067,7 +1067,7 @@ describe("laws boundaries", () => {
         "package.json": json({ name: "root", workspaces: ["apps/*", "packages/*"] }),
         "scratchpad/package.json": json({ private: true })
       }
-      const checked = Effect.map(boundaries(), render(boundariesSentence))
+      const checked = Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       const allowed = yield* inTree(files, checked)
       expect(printed(allowed)).toEqual(["out: check-boundaries OK  3 workspaces"])
       const specifier = "./scratchpad/experiments/idea/Idea.ts"
@@ -1089,7 +1089,7 @@ describe("laws boundaries", () => {
           "packages/ui/src/scratchpad/Note.ts": "export const note = 1\n",
           "packages/ui/src/Use.ts": 'import { note } from "./scratchpad/Note.ts"\nexport { note }\n'
         },
-        Effect.map(boundaries(), render(boundariesSentence))
+        Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
       )
       expect(printed(report)).toEqual(["out: check-boundaries OK  3 workspaces"])
     })
@@ -1111,7 +1111,7 @@ describe("laws boundaries", () => {
             "packages/kernel/test/globals.d.ts": "export {}\n",
             "packages/kernel/test/a.test.ts": 'import { b } from "../src/a.ts"\nexport { b }\n'
           },
-          Effect.map(boundaries(), render(boundariesSentence))
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
         )
         expect(printed(report)).toEqual([
           "err: check-boundaries FAIL",
@@ -1132,7 +1132,7 @@ describe("laws boundaries", () => {
             "packages/kernel/test/fixture.test.ts":
               "export const text = `declare global { interface Window { x: 1 } }`\n"
           },
-          Effect.map(boundaries(), render(boundariesSentence))
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
         )
         expect(printed(report)).toEqual([
           "err: check-boundaries FAIL",
@@ -1152,7 +1152,7 @@ describe("laws boundaries", () => {
             "packages/kernel/test/raw.d.ts":
               'declare module "*?raw" {\n  const text: string\n  export default text\n}\n'
           },
-          Effect.map(boundaries(), render(boundariesSentence))
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
         )
         expect(printed(report)).toEqual([
           "err: check-boundaries FAIL",
@@ -1174,7 +1174,7 @@ describe("laws boundaries", () => {
             "packages/ui/src/raw.d.ts": raw,
             "packages/ui/src/b.ts": 'import text from "./b.txt?raw"\nexport { text }\n'
           },
-          Effect.map(boundaries(), render(boundariesSentence))
+          Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
         )
         expect(printed(report)).toEqual([
           "err: check-boundaries FAIL",
@@ -1224,7 +1224,7 @@ describe("laws boundaries", () => {
       "packages/catalog/host/package.json": host("catalog", { dependencies: { "@x/access-host": "workspace:*" } }),
       ...files
     })
-    const checked = Effect.map(boundaries(), render(boundariesSentence))
+    const checked = Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
 
     it.effect(
       "lets a host import another context's .table.ts files, by a key of one file or by a pattern",
@@ -1325,7 +1325,7 @@ describe("laws boundaries", () => {
       layer: string,
       dependencies: Record<string, string>
     ]) => json({ name: `@x/${context}-${layer}`, beep: { family: "context", context, layer }, dependencies })
-    const checked = Effect.map(boundaries(), render(boundariesSentence))
+    const checked = Effect.map(boundaries(), render(BoundariesFinding.boundariesSentence))
     const root = json({ name: "root", workspaces: ["apps/*", "packages/*", "packages/*/*"] })
 
     it.effect(

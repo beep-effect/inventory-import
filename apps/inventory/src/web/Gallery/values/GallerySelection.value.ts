@@ -23,7 +23,7 @@ export class GallerySelection extends S.Opaque<GallerySelection, { readonly bran
   S.Struct({
     state: GalleryState.pipe(
       S.annotateKey({ description: "The gallery case selected by its address" }),
-      S.withConstructorDefault(Effect.succeed<GalleryState>("default"))
+      S.withConstructorDefault(Effect.succeed<GalleryState>(GalleryState.Enum.default))
     )
   }).pipe($I.annotate("GallerySelection", { description: "The gallery's selected example" }))
 ) {}

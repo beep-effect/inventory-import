@@ -16,7 +16,9 @@ export class OrganizationNameRefused extends S.TaggedError<OrganizationNameRefus
   "OrganizationNameRefused",
   { message: S.String.pipe(S.annotateKey({ description: "What the organization box says" })) },
   { description: "The first organization's name was empty or spaces only." }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /** `OrganizationNameRefused` encoded. */
 export declare namespace OrganizationNameRefused {

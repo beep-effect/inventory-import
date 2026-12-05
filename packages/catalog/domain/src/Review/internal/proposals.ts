@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
@@ -214,7 +213,7 @@ const proposeStored: {
       Proposal.make({
         field,
         kind: Suggestion.guards.Name(s) ? "Missing" : "Category",
-        to: Suggestion.guards.Category(s) && S.is(Category)(s.to) ? categoryWords[s.to] : s.to,
+        to: Suggestion.guards.Category(s) && Category.is(s.to) ? categoryWords[s.to] : s.to,
         by: s.by.kind,
         reading: proposalReadings.Suggested.make({ suggestionId: s.id, confidence: s.confidence }),
         basis: s.basis,

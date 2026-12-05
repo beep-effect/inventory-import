@@ -27,6 +27,7 @@ import { Sha256 } from "@beep/agent-record-model/Common"
 import { EraseBatch, EraseEdit } from "@beep/agent-record-model/EraseApi"
 import { Erased } from "@beep/agent-record-model/Evidence"
 import { ErasedSecret, ErasedSession, EvidenceSender, Manifest } from "@beep/agent-record-model/Evidence"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
@@ -74,7 +75,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
       return yield* stop("Give a session identifier without a path.")
     const sender =
       O.isSome(input.person) && O.isSome(input.machine)
-        ? yield* S.decodeEffect(EvidenceSender)({ person: input.person.value, machine: input.machine.value })
+        ? yield* EvidenceSender.decodeEffect({ person: input.person.value, machine: input.machine.value })
         : undefined
     erased = ErasedSession.make({
       harness: O.getOrElse(input.harness, () => "ClaudeCode"),
@@ -87,7 +88,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
     Number.isSafeInteger(input.byteLength.value) &&
     input.byteLength.value > 0
   ) {
-    const value = yield* S.decodeEffect(Sha256)(input.fingerprint.value)
+    const value = yield* Sha256.decodeEffect(input.fingerprint.value)
     fingerprint = { fingerprint: value, byteLength: input.byteLength.value }
     erased = ErasedSecret.make({ fingerprint: value })
     const matches = yield* scanChunks({
@@ -102,11 +103,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: {
   const credential = yield* Config.Redacted("AGENT_RECORD_ERASE")
   const client = (yield* remote({ url, credential })).erase
   const digest = yield* Digest.Digest
-  const signature = yield* S.encodeEffect(S.fromJsonString(S.Unknown))([
-    erased,
-    input.reason,
-    fingerprint?.byteLength ?? 0
-  ])
+  const signature = yield* UnknownValue.FromJson.encodeEffect([erased, input.reason, fingerprint?.byteLength ?? 0])
   const identifier = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(signature))
   const request = Sha256.make(identifier)
   const state = yield* client

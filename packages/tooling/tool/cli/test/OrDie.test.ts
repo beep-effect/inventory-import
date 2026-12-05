@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { orDie, orDieLedger, orDieSentence } from "../src/commands/Laws/OrDie.check.ts"
+import { orDie, orDieLedger, OrDieFinding } from "../src/commands/Laws/OrDie.check.ts"
 import { readOrDie } from "../src/commands/Laws/internal/orDieCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -36,7 +36,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* orDie()
-  return render(orDieSentence)(found)
+  return render(OrDieFinding.orDieSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})

@@ -22,7 +22,7 @@ import {
   fastRefresh,
   fastRefreshLedger,
   fastRefreshProfile,
-  fastRefreshSentence
+  FastRefreshFinding
 } from "../src/commands/Laws/FastRefresh.check.ts"
 import { fastRefreshProfileSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"
@@ -53,7 +53,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* fastRefresh()
-  return printed(render(fastRefreshSentence)(found))
+  return printed(render(FastRefreshFinding.fastRefreshSentence)(found))
 })
 
 const screen = "packages/review/src/Panel.tsx"

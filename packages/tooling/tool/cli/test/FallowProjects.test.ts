@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { fallowProjects, fallowProjectsSentence } from "../src/commands/Laws/FallowProjects.check.ts"
+import { fallowProjects, FallowProjectsFinding } from "../src/commands/Laws/FallowProjects.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -12,7 +12,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* fallowProjects()
-  return render(fallowProjectsSentence)(found)
+  return render(FallowProjectsFinding.fallowProjectsSentence)(found)
 })
 
 // A config with comments and a trailing comma, as .fallowrc.jsonc is written.

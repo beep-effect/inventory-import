@@ -20,20 +20,20 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
 import { noticeSentence, withNotice } from "@inventory/catalog-web/Notices/Notices.rules"
 import { leaveTakenUp } from "@inventory/catalog-web/Notices/Notices.runtime"
 import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
-import { noticesFromText, noticesText } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
+import { NoticesKept, noticesFromText } from "@inventory/catalog-web/Notices/values/NoticesKept.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 import { importId, registryOnTestClock, registryStart } from "../support/catalog.ts"
 import { memberOf, memberStart } from "../support/session.ts"
 
-const out = decisionFromFlags({ out: true })
-const kept = decisionFromFlags({ kept: true })
+const out = RowDecision.fromFlags({ out: true })
+const kept = RowDecision.fromFlags({ kept: true })
 const millis = 1764400000000
 const at = DateTime.makeUnsafe(millis)
 
@@ -77,11 +77,11 @@ const olderFixture =
 
 describe("a tab's notices as this browser keeps them", () => {
   it("kept as this text, are read and written again as the same text", () => {
-    expect(noticesText(noticesFromText(O.some(noticesFixture)))).toEqual(O.some(noticesFixture))
+    expect(NoticesKept.FromJson.encodeOption(noticesFromText(O.some(noticesFixture)))).toEqual(O.some(noticesFixture))
   })
 
   it("are written as this text, and read back to the same notices", () => {
-    expect(noticesText(O.some(notices()))).toEqual(O.some(noticesFixture))
+    expect(NoticesKept.FromJson.encodeOption(O.some(notices()))).toEqual(O.some(noticesFixture))
     expect(noticesFromText(O.some(noticesFixture))).toEqual(O.some(notices()))
   })
 
@@ -91,13 +91,13 @@ describe("a tab's notices as this browser keeps them", () => {
 
   it("keeps a fractional timestamp as whole milliseconds and drops only an unrepresentable date", () => {
     const stored = Str.replace(noticesFixture, "1764400000000", "1764400000000.9")
-    expect(noticesText(noticesFromText(O.some(stored)))).toEqual(O.some(noticesFixture))
+    expect(NoticesKept.FromJson.encodeOption(noticesFromText(O.some(stored)))).toEqual(O.some(noticesFixture))
     const expiredDate = Str.replace(stored, "1764400000000.9", "1e20")
     expect(noticesFromText(O.some(expiredDate))).toEqual(O.some(A.drop(notices(), 1)))
   })
 
   it("none is null, and reads as none", () => {
-    expect(noticesText(O.none())).toEqual(O.some("null"))
+    expect(NoticesKept.FromJson.encodeOption(O.none())).toEqual(O.some("null"))
     expect(noticesFromText(O.some("null"))).toEqual(O.none())
     expect(noticesFromText(O.none())).toEqual(O.none())
   })

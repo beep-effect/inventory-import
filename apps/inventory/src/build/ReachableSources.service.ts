@@ -28,6 +28,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -135,7 +137,7 @@ const Manifest = S.fromJsonString(
       S.OptionFromOptionalKey
     )
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** A pattern key of `exports` (one `*`), cut at its `*`. */
 class Pattern extends S.Opaque<Pattern, { readonly brand: unique symbol }>()(
@@ -168,10 +170,9 @@ const PatternKey = S.String.pipe(
       })
     ),
     encode: SchemaGetter.transform((key: Pattern.Encoded) => key.pattern)
-  })
+  }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
-
-const patternOf = S.decodeOption(PatternKey)
 
 /** The longest part before the `*` first, as Node picks among pattern keys. */
 const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) => Str.length(pattern.before)))
@@ -193,7 +194,7 @@ const exportTarget = (input: {
   const exact = R.get(exports, key)
   if (O.isSome(exact)) return exact
   const matching = A.filter(
-    A.filterMap(R.keys(exports), Filter.fromPredicateOption(patternOf)),
+    A.filterMap(R.keys(exports), Filter.fromPredicateOption(PatternKey.decodeOption)),
     ({ before, after }) =>
       Str.startsWith(before)(key) &&
       Str.endsWith(after)(key) &&
@@ -236,7 +237,7 @@ const make = Effect.gen(function* () {
     const text = yield* fs
       .readFileString(manifest)
       .pipe(Effect.mapError((cause) => unreachable(`${manifest} could not be read: ${cause.message}`)))
-    const read = yield* S.decodeEffect(Manifest)(text).pipe(
+    const read = yield* Manifest.decodeEffect(text).pipe(
       Effect.mapError((cause) => unreachable(`${manifest} is not a package's manifest: ${cause.message}`))
     )
     const key = input.specifier === name ? "." : `./${Str.slice(Str.length(name) + 1)(input.specifier)}`

@@ -21,12 +21,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import {
-  PropsTypesFinding,
-  isPropsTypesFile,
-  propsTypes,
-  propsTypesSentence
-} from "../src/commands/Laws/PropsTypes.check.ts"
+import { PropsTypesFinding, isPropsTypesFile, propsTypes } from "../src/commands/Laws/PropsTypes.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { readPropsTypes } from "../src/commands/Laws/internal/propsTypesCode.ts"
 import { keptNoticesSource, pageHeaderSource, viewsSource } from "./support/rootSources.ts"
@@ -69,7 +64,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* propsTypes()
-  return render(propsTypesSentence)(found)
+  return render(PropsTypesFinding.propsTypesSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -272,7 +267,7 @@ export function Why(props: WhyProps) { return <b /> }
       (component: string, fault: "Written" | "Misnamed" | "Anonymous", written: string): ReadonlyArray<string>
     } = dual(3, (component: string, fault: "Written" | "Misnamed" | "Anonymous", written: string) =>
       printed(
-        render(propsTypesSentence)([
+        render(PropsTypesFinding.propsTypesSentence)([
           PropsTypesFinding.cases.At.make({
             place: "packages/stock/web/src/Panel.component.tsx:3",
             component,

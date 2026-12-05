@@ -14,7 +14,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -56,7 +55,7 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       // member's page and is refused the same way.
       const named = Headers.get(headers, pageMemberHeader)
       if (O.isSome(named)) {
-        const page = yield* Effect.option(S.decodeEffect(MemberKey)(named.value))
+        const page = yield* Effect.option(MemberKey.decodeEffect(named.value))
         if (!O.contains(page, Member.key(member))) {
           return yield* NotSignedIn.make({
             detail: AccessReason.cases.AnotherMember.make({}),

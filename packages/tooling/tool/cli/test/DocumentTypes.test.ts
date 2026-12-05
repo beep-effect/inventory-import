@@ -29,7 +29,7 @@ import {
   DocumentTypeName,
   ReferenceFrontmatter
 } from "../src/commands/Docs/DocumentType.schema.ts"
-import { keysOf, typeSentence, typesCheck, wordsNamed } from "../src/commands/Docs/DocumentTypes.check.ts"
+import { keysOf, typesCheck, wordsNamed, TypeFinding } from "../src/commands/Docs/DocumentTypes.check.ts"
 import { Generated, TextOrList } from "../src/commands/Docs/FrontmatterValue.schema.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
@@ -69,7 +69,7 @@ const checked = (tree: Tree) =>
     Effect.gen(function* () {
       yield* onMain()
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(typesCheck(), render(typeSentence)), corpus)
+      return yield* Effect.provideContext(Effect.map(typesCheck(), render(TypeFinding.typeSentence)), corpus)
     })
   )
 
@@ -164,7 +164,7 @@ describe("docs check, the schemas of the document types", () => {
       expect(A.sort(R.keys<string, S.Top>(member.fields), Order.String)).toEqual(
         A.sort([...required, ...allowed], Order.String)
       )
-      for (const decode of [S.decodeUnknownOption(member), S.decodeUnknownOption(DocumentFrontmatter)]) {
+      for (const decode of [S.decodeUnknownOption(member), DocumentFrontmatter.decodeUnknownOption]) {
         assertSome(
           O.map(decode(minimal), (value) => value.type),
           type
@@ -201,7 +201,7 @@ describe("docs check, the schemas of the document types", () => {
         { by: "  \t ", at: "2026-12-03T18:00:00Z" },
         { by: "Reader", at: "2026-12-03T18:00:00Z", typo: "x" }
       ]) {
-        assertNone(S.decodeOption(DocumentFrontmatter)({ type: "Guide", title: "T", description: "D", [key]: stamp }))
+        assertNone(DocumentFrontmatter.decodeOption({ type: "Guide", title: "T", description: "D", [key]: stamp }))
       }
     }
   })
@@ -225,9 +225,9 @@ describe("docs check, the schemas of the document types", () => {
     const values = ["December 3, 2026", "12/03/2026", "42", "2026-12-03", "2026-02-31T00:00:00Z"]
     for (const at of values) {
       const stamp = { by: "reader", at }
-      assertNone(S.decodeOption(Generated)(stamp))
+      assertNone(Generated.decodeOption(stamp))
       for (const type of ["Guide", "Standard"]) {
-        assertNone(S.decodeUnknownOption(DocumentFrontmatter)({ type, title: "T", description: "D", verified: stamp }))
+        assertNone(DocumentFrontmatter.decodeUnknownOption({ type, title: "T", description: "D", verified: stamp }))
       }
     }
   })

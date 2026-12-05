@@ -20,6 +20,7 @@ import { RepositoryName, TextSetting } from "@beep/agent-record-model/Common"
 import { EvidenceKind, LinkTarget } from "@beep/agent-record-model/Link"
 import type { CheckRun } from "@beep/agent-record-model/Outcome"
 import { CommitId, Conclusion } from "@beep/agent-record-model/Outcome"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
@@ -36,7 +37,13 @@ class ReworkReading extends S.Opaque<ReworkReading, { readonly brand: unique sym
       S.annotateKey({ description: "The result of the thirty-day observation" })
     )
   }).pipe($I.annotate("ReworkReading", { description: "The summary fields of the rework command's JSON result" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ReworkReading).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 const redMain = (checks: ReadonlyArray<CheckRun.Encoded>): O.Option<boolean> => {
   if (A.some(checks, (check) => Conclusion.is.Failure(check.conclusion))) return O.some(true)
@@ -112,7 +119,7 @@ export const outcomeRates = Effect.fn("agents.rates")(function* (
     }).pipe(Effect.option)
     let rework = O.none<boolean>()
     if (O.isSome(raw)) {
-      const result = yield* S.decodeEffect(S.fromJsonString(ReworkReading))(raw.value)
+      const result = yield* ReworkReading.FromJson.decodeEffect(raw.value)
       if (result.repository !== enrolled.repository || result.merge !== merge || result.through !== tip)
         return yield* TransferStopped.make({
           reason: "Rework evidence does not match the pinned main history. Retry the report."

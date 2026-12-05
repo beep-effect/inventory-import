@@ -43,13 +43,15 @@ class ColumnPlan extends S.Opaque<ColumnPlan, { readonly brand: unique symbol }>
     minWidth: S.Finite,
     scrolls: S.Boolean
   }).pipe($I.annotate("ColumnPlan", { description: "Columns left in the table or moved to row detail" }))
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 /** Structural equality for published table plans. */
 export const sameColumnPlan: {
   (that: ColumnPlan): (self: ColumnPlan) => boolean
   (self: ColumnPlan, that: ColumnPlan): boolean
-} = dual(2, S.toEquivalence(ColumnPlan))
+} = dual(2, ColumnPlan.equivalence)
 
 /**
  * Widths for the columns the person is showing, given the room the table has and what it takes beside them

@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { DuckDBConnection } from "@duckdb/node-api"
@@ -36,8 +35,6 @@ const query = <T>(args: {
   )
 }
 const unreadable = (table: WitnessTable) => (error: unknown) => TableUnreadable.make({ table, reason: String(error) })
-
-const decode = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
 
 /** Read closed UTC day intervals using the Hive partition in the Parquet glob. */
 export const tableReaderLayer = (tables: string) => {
@@ -66,7 +63,7 @@ export const tableReaderLayer = (tables: string) => {
         return yield* Effect.forEach(
           result.getRows(),
           (value) =>
-            decode(value[0]).pipe(
+            WitnessRow.FromJson.decodeUnknownEffect(value[0]).pipe(
               Effect.mapError(() => TableUnreadable.make({ table: request.table, reason: "invalid Witness row" })),
               Effect.filterOrFail(
                 (row) => row.kind === request.table,

@@ -127,7 +127,12 @@ export class Mark extends Domain.Aggregate("Mark", {
   commands: [AskUnion, AskSize, AskEither, AskShare, AskList],
   keyOf: (cmd: AskUnion | AskSize | AskEither | AskShare | AskList) => cmd.markId,
   decide: {
-    AskUnion: (_mark, cmd) => (S.is(WholeOrOne)(cmd.part) ? NotMarked.make({}) : [Marked.make({ which: "union" })]),
+    AskUnion: (_mark, cmd) =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must refuse an unsupported union guard. */ WholeOrOne
+      )(cmd.part)
+        ? NotMarked.make({})
+        : [Marked.make({ which: "union" })],
     AskSize: (_mark, cmd) =>
       Sized.matchOrElse({ size: cmd.size, held: 0 }, { 1: constTrue }, constFalse)
         ? [Marked.make({ which: "size" })]
@@ -135,8 +140,17 @@ export class Mark extends Domain.Aggregate("Mark", {
     AskEither: (_mark, cmd) =>
       Sized.isAnyOf([1])({ size: cmd.size, held: 0 }) ? [Marked.make({ which: "either" })] : NotMarked.make({}),
     AskShare: (_mark, cmd) =>
-      S.is(JustBelowOne)(cmd.of / 9007199254740991) ? [Marked.make({ which: "share" })] : NotMarked.make({}),
-    AskList: (_mark, cmd) => (S.is(Anything)(cmd.list) ? [Marked.make({ which: "list" })] : NotMarked.make({}))
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must refuse an inexact rounded arithmetic guard. */ JustBelowOne
+      )(cmd.of / 9007199254740991)
+        ? [Marked.make({ which: "share" })]
+        : NotMarked.make({}),
+    AskList: (_mark, cmd) =>
+      S.is(
+        /* schema-operation-proof: 03-a-schemas-own-guards the prover must refuse a guard over an unsupported list. */ Anything
+      )(cmd.list)
+        ? [Marked.make({ which: "list" })]
+        : NotMarked.make({})
   },
   evolve: {
     Marked: (_mark, event) => ({ which: event.which })

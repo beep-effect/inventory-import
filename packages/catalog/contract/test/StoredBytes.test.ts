@@ -83,10 +83,10 @@ describe("stocking", () => {
       }
       // The pair the table's CHECK refuses: on the wire the day is dropped with the case that cannot hold it, and a
       // discontinued item with no day is refused.
-      const activeWithDay = yield* S.decodeUnknownEffect(Stocking)({ kind: "Active", on: "2025-02-26" })
-      const written = yield* S.encodeEffect(Stocking)(activeWithDay)
+      const activeWithDay = yield* Stocking.decodeUnknownEffect({ kind: "Active", on: "2025-02-26" })
+      const written = yield* Stocking.encodeEffect(activeWithDay)
       expect(written).toEqual({ kind: "Active" })
-      const noDay = yield* Effect.isFailure(S.decodeUnknownEffect(Stocking)({ kind: "Discontinued" }))
+      const noDay = yield* Effect.isFailure(Stocking.decodeUnknownEffect({ kind: "Discontinued" }))
       expect(noDay).toBe(true)
     })
   )

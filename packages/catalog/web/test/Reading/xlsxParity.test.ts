@@ -15,10 +15,12 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { readXlsx } from "@inventory/catalog-web/Reading/Xlsx.rules"
 
-import { Json, asRecorded, readBytes, readText } from "../support/fixture.ts"
+import { asRecorded, readBytes, readText } from "../support/fixture.ts"
 import { lyingExtent } from "../xlsxCorpus.ts"
 import { xlsxParityCases } from "../xlsxParityCases.ts"
 
@@ -34,7 +36,7 @@ describe("@beep/xlsx reads every workbook as the SheetJS reader did", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const bytes = yield* item.bytes
         const fileName = item.name
-        const expected = yield* S.decodeEffect(Json)(readText(expectedUrl(item.name)))
+        const expected = yield* UnknownValue.FromJson.decodeEffect(readText(expectedUrl(item.name)))
         const next = yield* readXlsx({ onProgress: () => {}, fileName, bytes, sheet: item.sheet, notes: [] }).pipe(
           Effect.result
         )

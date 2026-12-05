@@ -26,8 +26,6 @@ export const maxNotes = 1000
 
 type HeadParts = { readonly notes: ReadonlyArray<StagedNote> }
 
-const isColumns = S.is(S.Array(StagedColumn))
-
 /**
  * True when no two columns share a place and each column's letter is the one Excel gives its place: the Match step
  * offers a column by its place, so a second column at the same place could never be picked.
@@ -38,7 +36,7 @@ const onePerPlace = (columns: ReadonlyArray<StagedColumn>): boolean =>
 
 // Columns each at their own place, with Excel's letter for it. Drawn columns are made so: one a place, its letter set.
 const ColumnsOnePerPlace = S.declare(
-  (input: unknown): input is ReadonlyArray<StagedColumn> => isColumns(input) && onePerPlace(input)
+  (input: unknown): input is ReadonlyArray<StagedColumn> => StagedColumn.Collection.is(input) && onePerPlace(input)
 ).pipe(
   $I.annotate("ColumnsOnePerPlace", {
     title: "One column a place",
@@ -93,7 +91,10 @@ export class UploadHead extends S.Opaque<UploadHead, { readonly brand: unique sy
           "A staged file without its rows as an upload sends it: at most 1000 notes, each column at its own place with its letter, each note naming a row once"
       })
     )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly is = S.is(this)
+}
 /** `UploadHead` on the wire. */
 export declare namespace UploadHead {
   export interface Encoded {

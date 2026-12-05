@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import { withStatics } from "./SchemaUtils/withStatics.ts"
+import { $I } from "./internal/identity.ts"
 
 /** Key annotations with a description for the encoded side. */
 type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
@@ -167,3 +169,65 @@ export const emptyWhenLeftOut: {
   )
   return S.withConstructorDefault<typeof decoded>(Effect.succeed(options.empty))(decoded)
 })
+
+/**
+ * Unclassified boundary data and its JSON text representation. Reading text validates JSON syntax and leaves
+ * the decoded value unknown for the caller's domain schema. Encoding retains Effect's JSON failure channel.
+ *
+ * @category schemas
+ */
+export const UnknownValue = S.Unknown.pipe(
+  $I.annotate("UnknownValue", { description: "A value awaiting domain validation" }),
+  withStatics((value) => ({
+    FromJson: S.fromJsonString(value).pipe(
+      withStatics((schema) => ({
+        decodeEffect: S.decodeEffect(schema),
+        decodeOption: S.decodeOption(schema),
+        decodeUnknownEffect: S.decodeUnknownEffect(schema),
+        decodeUnknownOption: S.decodeUnknownOption(schema),
+        decodeUnknownResult: S.decodeUnknownResult(schema),
+        encodeEffect: S.encodeEffect(schema),
+        encodeOption: S.encodeOption(schema),
+        encodeResult: S.encodeResult(schema),
+        encodeUnknownEffect: S.encodeUnknownEffect(schema),
+        encodeUnknownOption: S.encodeUnknownOption(schema),
+        encodeUnknownResult: S.encodeUnknownResult(schema)
+      }))
+    )
+  }))
+)
+
+/** The unclassified value before its domain validation. */
+export type UnknownValue = typeof UnknownValue.Type
+
+/** The encoded side before a wire representation is selected. */
+export declare namespace UnknownValue {
+  export type Encoded = unknown
+}
+
+/**
+ * A JSON value and its text representation. The value check requires finite numbers even when parsing
+ * the text alone succeeds.
+ *
+ * @category schemas
+ */
+export const JsonValue = S.Json.pipe(
+  $I.annotate("JsonValue", { description: "A JSON value whose numbers are finite" }),
+  withStatics((value) => ({
+    FromJson: S.fromJsonString(value).pipe(
+      withStatics((schema) => ({
+        decodeOption: S.decodeOption(schema),
+        encodeEffect: S.encodeEffect(schema),
+        encodeResult: S.encodeResult(schema)
+      }))
+    )
+  }))
+)
+
+/** The value admitted by JSON. */
+export type JsonValue = typeof JsonValue.Type
+
+export declare namespace JsonValue {
+  /** The JSON value before it is written as text. */
+  export type Encoded = S.Json
+}

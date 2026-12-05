@@ -31,7 +31,6 @@ const refused = () => HttpApiError.Unauthorized.make({})
 const hash = (secret: string) =>
   Effect.tryPromise({ try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)), catch: failed })
 const digestOf = (secret: string) => hash(secret).pipe(Effect.map((buffer) => Hex.encode(new Uint8Array(buffer))))
-const grantJson = S.fromJsonString(WriterGrant)
 
 // Keeping grants in `R2Bucket` gives `identify` strongly consistent reads after `revoke`.
 const grantKey = (digest: string) => `tokens/${digest}.json`
@@ -79,7 +78,7 @@ export const bucketLayer = (env: IngestBindings) =>
         )
         if (O.isNone(object)) return yield* refused()
         const text = yield* Effect.tryPromise({ try: () => object.value.text(), catch: failed })
-        const grant = yield* S.decodeEffect(grantJson)(text).pipe(Effect.mapError(failed))
+        const grant = yield* WriterGrant.FromJson.decodeEffect(text).pipe(Effect.mapError(failed))
         return Enrollment.make(grant.enrollment)
       })
       const issue: WriterTokensShape["issue"] = Effect.fnUntraced(function* ({
@@ -90,7 +89,7 @@ export const bucketLayer = (env: IngestBindings) =>
         const token = Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
         const digest = yield* digestOf(token)
         const issuedAt = yield* DateTime.now
-        const text = yield* S.encodeEffect(grantJson)(
+        const text = yield* WriterGrant.FromJson.encodeEffect(
           WriterGrant.make({ enrollment, issuedAt, harnesses: [Harness.Enum.ClaudeCode] })
         ).pipe(Effect.mapError(failed))
         const stored = yield* Effect.tryPromise({

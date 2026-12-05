@@ -505,7 +505,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         Eq.equals(asked, [
           Asked.cases.SignIn.make({
             sent: Result.getOrThrow(
-              S.decodeResult(Credentials)({ email: "dana@example-works.test", password: "local-test-password" })
+              Credentials.decodeResult({ email: "dana@example-works.test", password: "local-test-password" })
             )
           })
         ])
@@ -579,7 +579,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
         Eq.equals(opened.asked, [
           Asked.cases.SignIn.make({
             sent: Result.getOrThrow(
-              S.decodeResult(Credentials)({ email: "marcus@example-works.test", password: "local-test-password" })
+              Credentials.decodeResult({ email: "marcus@example-works.test", password: "local-test-password" })
             )
           })
         ])
@@ -624,7 +624,7 @@ describe("signing up, through a stand-in for Better Auth", () => {
             Asked.cases.SignUp.make({
               sent: NewAccount.make({
                 name: "Rosa Lindqvist",
-                email: Result.getOrThrow(S.decodeResult(AccountEmail)("rosa@lindqvist-tools.test")),
+                email: Result.getOrThrow(AccountEmail.decodeResult("rosa@lindqvist-tools.test")),
                 password: Redacted.make("a long new password")
               })
             })
@@ -882,12 +882,12 @@ it.effect(
     const accounts = [
       TestAccount.make({
         name: DisplayName.make("Dana"),
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("dana@example.test")),
         memberships: []
       }),
       TestAccount.make({
         name: DisplayName.make("Marcus"),
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("marcus@example.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("marcus@example.test")),
         memberships: [
           Membership.make({ organizationName: DisplayName.make("Example Works (test)"), role: "admin" }),
           Membership.make({ organizationName: DisplayName.make("North Line (test)"), role: "viewer" })
@@ -931,7 +931,7 @@ it.effect(
     Reflect.apply(click, undefined, [])
     yield* Effect.exit(AtomRegistry.getResult(registry, signInForm.submitOf(inApi), { suspendOnWaiting: true }))
     expect(providerSignIn.mock.calls).toEqual([
-      [Result.getOrThrow(S.decodeResult(Credentials)({ email: "marcus@example.test", password }))]
+      [Result.getOrThrow(Credentials.decodeResult({ email: "marcus@example.test", password }))]
     ])
     expect(draw()).toContain("The email or password is wrong. Check both, then sign in again.")
     expect(draw()).not.toContain("Invalid email or password")

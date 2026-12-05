@@ -32,6 +32,7 @@ import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -90,7 +91,11 @@ const utf8 = new TextEncoder()
 const bytesOf = (line: string): number => utf8.encode(line).length
 
 /** A name SQLite and wrangler take without quoting: a database's or a table's. */
-const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/))
+const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /**
  * What the state store's record of the database says, as far as a dump needs it. The record holds no secret.
@@ -104,7 +109,12 @@ export const DatabaseRecord = S.fromJsonString(
       accountId: CloudflareId.pipe(S.annotateKey({ description: "The Cloudflare account the database is in" }))
     })
   })
-).pipe($I.annotate("DatabaseRecord", { description: "A stage's database as the state store records it" }))
+).pipe(
+  $I.annotate("DatabaseRecord", { description: "A stage's database as the state store records it" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 
 /**
  * The decoded value of `DatabaseRecord`.
@@ -157,7 +167,10 @@ class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbo
 export const TableListing = ListedTables.pipe(
   S.NonEmptyArray,
   S.fromJsonString,
-  $I.annotate("TableListing", { description: "The tables of a database as wrangler prints them" })
+  $I.annotate("TableListing", { description: "The tables of a database as wrangler prints them" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 /**
@@ -243,7 +256,12 @@ const emptyDumpProbe = S.fromJsonString(
       ]).pipe(S.annotateKey({ description: "The result of the database emptiness query" }))
     })
   ])
-).pipe($I.annotate("EmptyDumpProbe", { description: "Wrangler's answer when all selected tables are empty" }))
+).pipe(
+  $I.annotate("EmptyDumpProbe", { description: "Wrangler's answer when all selected tables are empty" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * Check the statement boundaries, preamble and targets without evaluating SQL values. Keep only the current statement
@@ -380,7 +398,9 @@ export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique 
       S.annotateKey({ description: "The home folder under which the dump is written; a dry run needs none" })
     )
   }).pipe($I.annotate("DumpRequest", { description: "A validated request for a database dump" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(DumpRequest)
+}
 
 /** `DumpRequest` as a command hands it in: the stage's name not yet checked. */
 export declare namespace DumpRequest {
@@ -632,7 +652,7 @@ const readDatabase = Effect.fn("Infra.readDumpDatabase")(function* ({
       "Could not read the selected Alchemy state store. Check the profile, credentials and state-store version. Nothing was exported."
     )
   }
-  const database = yield* S.decodeEffect(DatabaseRecord)(record.stdout).pipe(
+  const database = yield* DatabaseRecord.decodeEffect(record.stdout).pipe(
     Effect.catchTag("SchemaError", () =>
       stop(
         `The state store's record of inventory/${options.stage}/Database has no database ID and account this command can read. Nothing was written.`
@@ -663,11 +683,11 @@ const listDumpTables = Effect.fn("Infra.listDumpTables")(function* ({
         : "Wrangler could not list the database tables. Check bunx wrangler whoami. Nothing was exported."
     )
   }
-  const listed = yield* S.decodeEffect(TableListing)(listing.stdout).pipe(
+  const listed = yield* TableListing.decodeEffect(listing.stdout).pipe(
     Effect.catchTag("SchemaError", () => stop("wrangler's list of the tables could not be read. Nothing was written."))
   )
   const tables = dumpTables(A.headNonEmpty(listed).results)
-  if (!A.isReadonlyArrayNonEmpty(tables) || !A.every(tables, S.is(PlainName))) {
+  if (!A.isReadonlyArrayNonEmpty(tables) || !A.every(tables, PlainName.is)) {
     return yield* stop("The database lists no table this command can name to wrangler. Nothing was written.")
   }
 
@@ -860,7 +880,7 @@ const verifyEmptyDump = Effect.fn("Infra.verifyEmptyDump")(function* ({
       Effect.timeoutOption(Duration.seconds(30)),
       Effect.catchTag("RepoError", () => Effect.succeedNone)
     )
-  if (!O.exists(count, (answer) => answer.code === 0 && O.isSome(S.decodeOption(emptyDumpProbe)(answer.stdout)))) {
+  if (!O.exists(count, (answer) => answer.code === 0 && O.isSome(emptyDumpProbe.decodeOption(answer.stdout)))) {
     return yield* artifact.discard({
       removed:
         "The export contained no rows, and the database could not be confirmed empty. The unfinished file was removed.",
@@ -882,7 +902,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   Workstation | FileSystem.FileSystem | Path.Path | Repo | Scope.Scope
 > {
   const workstation = yield* Workstation
-  const options = yield* S.decodeEffect(DumpRequest)(input).pipe(
+  const options = yield* DumpRequest.decodeEffect(input).pipe(
     Effect.catchTag("SchemaError", () =>
       stop(`"${input.stage}" is no stage's name: lower-case letters, digits, - and _. Nothing was started.`)
     )

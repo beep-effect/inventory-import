@@ -17,7 +17,6 @@ import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import * as English from "@beep/locale/English"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -517,18 +516,17 @@ export const isGroupAct: {
  * the press did the very same thing to both.
  */
 export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>): ReadonlyArray<ActPart> => {
-  const samePatch = S.toEquivalence(Patch)
   // The distinct patches in the order the press first wrote each: few, however many rows the press wrote.
   const patches = A.dedupeWith(
     A.map(written, (one) => one.patch),
-    samePatch
+    Patch.equivalence
   )
   // Checked: each patch was first written to some row, so every part has a row, as `ActPart` asks.
   return A.map(patches, (patch) =>
     ActPart.make({
       patch,
       rows: A.map(
-        A.filter(written, (one) => samePatch(one.patch, patch)),
+        A.filter(written, (one) => Patch.equivalence(one.patch, patch)),
         (one) => one.row
       )
     })

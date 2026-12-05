@@ -23,6 +23,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { traceSamplingRate } from "@inventory/model-app/TraceSampling"
 
@@ -43,7 +44,8 @@ export const devToolsSettings = optionalUrl("EFFECT_DEVTOOLS_URL")
 const NonBlankKey = S.String.check(S.isPattern(/\S/)).pipe(
   $I.annotate("NonBlankKey", {
     description: "A model key containing at least one non-whitespace character."
-  })
+  }),
+  withStatics((schema) => ({ is: S.is(schema) }))
 )
 
 /** The model key: one that is set but blank (`OPENROUTER_API_KEY=" "`) is the same as no key; a key is kept exactly. */
@@ -52,7 +54,7 @@ const OpenRouterKey = S.String.pipe(
     S.String.pipe(S.Redacted, S.Option),
     SchemaTransformation.transform({
       decode: (key: string): O.Option<Redacted.Redacted<string>> =>
-        O.map(O.liftPredicate(key, S.is(NonBlankKey)), (value) => Redacted.make(value)),
+        O.map(O.liftPredicate(key, NonBlankKey.is), (value) => Redacted.make(value)),
       encode: O.match({ onNone: () => "", onSome: Redacted.value })
     })
   )

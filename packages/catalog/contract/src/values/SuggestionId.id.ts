@@ -7,13 +7,18 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { Uuid } from "./Uuid.value.ts"
 
 /** One stored suggestion. */
 export const SuggestionId = Uuid.pipe(
   S.brand("SuggestionId"),
-  $I.annotate("SuggestionId", { description: "A stored suggestion's id" })
+  $I.annotate("SuggestionId", { description: "A stored suggestion's id" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 /** The decoded value of `SuggestionId`. */
 export type SuggestionId = typeof SuggestionId.Type

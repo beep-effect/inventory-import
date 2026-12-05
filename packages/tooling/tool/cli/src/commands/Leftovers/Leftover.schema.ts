@@ -22,6 +22,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -290,7 +291,13 @@ export class Leftover extends S.Opaque<Leftover, { readonly brand: unique symbol
     target: LeftoverTarget.pipe(S.annotateKey({ description: "What a removal would take" })),
     verdict: LeftoverVerdict.pipe(S.annotateKey({ description: "Whether removal on request may take it, and why" }))
   }).pipe($I.annotate("Leftover", { description: "One thing the repository's commands left on this host" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(Leftover).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace Leftover {
   /**

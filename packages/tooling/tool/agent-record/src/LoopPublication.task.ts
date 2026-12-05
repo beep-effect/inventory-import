@@ -19,8 +19,9 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { LoopProposal } from "@beep/agent-record-model/LoopProposal"
-import { changeWords, loopBody, loopLabel, openRefusal } from "@beep/agent-record-model/LoopProposal"
+import { loopBody, loopLabel, openRefusal, ChangeKind } from "@beep/agent-record-model/LoopProposal"
 import type { ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { carriesLoopEvidence } from "./LoopProposal.task.ts"
@@ -48,7 +49,13 @@ class ListedPull extends S.Opaque<ListedPull, { readonly brand: unique symbol }>
   }).pipe($I.annotate("ListedPull", { description: "A GitHub pull request as read by the publication gate" }))
 ) {}
 
-const Pulls = ListedPull.pipe(S.Array, S.fromJsonString)
+const Pulls = ListedPull.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
+)
 
 const readPulls = (input: { readonly cwd: string; readonly filters: ReadonlyArray<string> }) =>
   runOutcomeReader({
@@ -56,7 +63,7 @@ const readPulls = (input: { readonly cwd: string; readonly filters: ReadonlyArra
     program: "gh",
     args: ["pr", "list", "--repo", repository, "--limit", "1000", "--json", "headRefName,labels,url", ...input.filters]
   }).pipe(
-    Effect.flatMap(S.decodeEffect(Pulls)),
+    Effect.flatMap(Pulls.decodeEffect),
     Effect.mapError(() => stopped("Could not read the open or previous loop pull requests from GitHub."))
   )
 
@@ -156,7 +163,7 @@ const publishCheckedChange = Effect.fn("loop.publishCheckedChange")(function* (i
   const { cwd, branch, proposal, candidates, additions } = input
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const title = `chore: update ${changeWords(proposal.kind)} from loop evidence`
+  const title = `chore: update ${ChangeKind.changeWords(proposal.kind)} from loop evidence`
   const body = loopBody(proposal)
   if (carriesLoopEvidence(A.join([title, body, ...additions], "\n"), candidates))
     return yield* stopped("The proposed publication contains private session material. This run opens none.")

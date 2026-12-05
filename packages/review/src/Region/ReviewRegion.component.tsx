@@ -31,6 +31,7 @@ import * as React from "react"
 
 import { byId } from "@beep/browser/Dom"
 import { platform } from "@beep/browser/Window"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import {
@@ -124,8 +125,12 @@ const isPrimaryDone = Primary.$is("Done")
 
 /** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
 // An Apple platform names its keys with symbols. A schema of the platform's name, read with its guard.
-const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/))
-const onMac = O.exists(platform(), S.is(ApplePlatform))
+const ApplePlatform = S.String.check(S.isPattern(/Mac|iPhone|iPad/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
+const onMac = O.exists(platform(), ApplePlatform.is)
 const undoKeys = onMac ? "\u2318Z" : "Ctrl+Z"
 const redoKeys = onMac ? "\u21e7\u2318Z" : "Ctrl+Shift+Z"
 /** What the region is given: the rows and columns, the decisions and where it hands them, and the caller's words and forms. */
@@ -592,7 +597,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       aria-label={say(c.ShowRows.make({}))}
       value={FilterId.is.Auto(filter) ? "" : filter}
       onValueChange={(next) => {
-        if (S.is(FilterId)(next)) chooseFilter(next)
+        if (FilterId.is(next)) chooseFilter(next)
       }}
       // On a phone the tabs stand apart and wrap onto a second line: every one is on screen, none past its edge.
       {...(narrow ? { spacing: 1, className: "w-full flex-wrap" } : {})}
@@ -715,7 +720,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
         <DropdownMenuRadioGroup
           value={density}
           onValueChange={(next) => {
-            if (S.is(Density)(next)) chooseDensity(next)
+            if (Density.is(next)) chooseDensity(next)
           }}
         >
           <DropdownMenuRadioItem value="Compact">{say(c.Compact.make({}))}</DropdownMenuRadioItem>

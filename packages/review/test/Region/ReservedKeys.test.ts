@@ -15,9 +15,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import { act } from "@inventory/review/Draft/Act.rules"
-import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { mostSpelled, tallySpelling } from "@inventory/review/Region/ReviewRegion.rules"
 import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
@@ -57,7 +57,7 @@ describe("a reserved name counts like any other (answer 14)", () => {
     const input = { columns: all, fixable: fixableBy([]), rejects: false, rows, recheck: O.none() }
     const { state } = act({
       ...input,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.Edit.make({ rowId: "r1", column: "__proto__", value: "typed" })
     })
     const [view] = viewRows({ ...input, state })

@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -46,9 +45,6 @@ export const isDocReviewTarget = (target: DocReviewTarget): boolean =>
 
 const refusal = (message: string): RepoError => RepoError.make({ path: "docs loop", message })
 
-const checkLensReport = S.decodeUnknownEffect(DocLensReport, { onExcessProperty: "error", errors: "all" })
-const checkVerdictReport = S.decodeUnknownEffect(DocVerdictReport, { onExcessProperty: "error", errors: "all" })
-
 const evidenceSpan = Effect.fn("DocLoop.evidenceSpan")(function* ({
   finding,
   target
@@ -81,9 +77,10 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
   readonly targets: ReadonlyArray<DocReviewTarget>
   readonly payload: unknown
 }): Effect.fn.Return<ReadonlyArray<DocFinding>, RepoError> {
-  const { findings } = yield* checkLensReport(input.payload).pipe(
-    Effect.mapError((error) => refusal(`The documentation lens returned an invalid report. ${error.message}`))
-  )
+  const { findings } = yield* DocLensReport.decodeUnknownEffect(input.payload, {
+    onExcessProperty: "error",
+    errors: "all"
+  }).pipe(Effect.mapError((error) => refusal(`The documentation lens returned an invalid report. ${error.message}`)))
   const targetsById = MutableHashMap.empty<string, DocReviewTarget>()
   for (const target of input.targets) {
     if (MutableHashMap.has(targetsById, target.id)) return yield* refusal(`Duplicate review target "${target.id}".`)
@@ -114,7 +111,10 @@ export const validateDocVerdicts = Effect.fn("DocLoop.validateVerdicts")(functio
   readonly findings: ReadonlyArray<DocFinding>
   readonly payload: unknown
 }): Effect.fn.Return<ReadonlyArray<DocVerdict>, RepoError> {
-  const { verdicts } = yield* checkVerdictReport(input.payload).pipe(
+  const { verdicts } = yield* DocVerdictReport.decodeUnknownEffect(input.payload, {
+    onExcessProperty: "error",
+    errors: "all"
+  }).pipe(
     Effect.mapError((error) => refusal(`The documentation verifier returned an invalid report. ${error.message}`))
   )
   const expected = MutableHashSet.fromIterable(A.map(input.findings, (finding) => finding.id))

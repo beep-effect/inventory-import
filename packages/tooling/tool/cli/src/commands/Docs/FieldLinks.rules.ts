@@ -9,7 +9,6 @@ import * as HashMap from "effect/HashMap"
 import * as Inspectable from "effect/Inspectable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { legacyValues } from "../Decisions/Decisions.data.ts"
@@ -24,7 +23,6 @@ type Documents = HashMap.HashMap<string, Document>
 type Definition = (typeof linkFields)[number]
 
 const missing = (reason: string) => FieldTarget.cases.Missing.make({ reason })
-const decodeId = S.decodeUnknownOption(DocumentIdentifier)
 
 /** Resolve the written kind before applying the field's target restriction. */
 export const resolveIdentifier = (input: {
@@ -33,7 +31,7 @@ export const resolveIdentifier = (input: {
   readonly targets: ReadonlyArray<string>
 }): FieldTarget => {
   const { value, byPath, targets } = input
-  const decoded = decodeId(value)
+  const decoded = DocumentIdentifier.decodeUnknownOption(value)
   if (O.isNone(decoded)) return missing("expected a goal, exploration, decision, term or numbered plan step identifier")
   const id = decoded.value
   const { kind, path } = DocumentIdentifier.match(id, {
@@ -114,7 +112,7 @@ const edgesOf = (input: {
         target: missing(single ? "expected one text identifier" : "expected a text identifier")
       })
     const written = entry
-    if (field.name === "confirms" && (!A.isArray(raw) || O.isNone(S.decodeOption(DecisionId)(written))))
+    if (field.name === "confirms" && (!A.isArray(raw) || O.isNone(DecisionId.decodeOption(written))))
       return Edge.cases.Field.make({
         from: document.path,
         line,
@@ -139,7 +137,7 @@ export const fieldEdges = (input: {
   readonly byPath: Documents
 }): ReadonlyArray<Edge.Field> => {
   const mapping = input.document.frontmatter
-  const type = O.flatMap(input.document.type, S.decodeUnknownOption(DocumentTypeName))
+  const type = O.flatMap(input.document.type, DocumentTypeName.decodeUnknownOption)
   if (!Frontmatter.guards.Mapping(mapping)) return []
   const fields: Readonly<Record<string, unknown>> = O.isSome(type) ? DocumentFrontmatter.cases[type.value].fields : {}
   return A.flatMap(linkFields, (field) => {

@@ -16,6 +16,7 @@ import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 
 import { RequestValidation } from "@beep/locale/RequestValidation"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
 import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
@@ -119,34 +120,44 @@ export declare namespace SystemStatus {
   }
 }
 
+const ElapsedMilliseconds = S.Natural.annotateKey({
+  description: "How long the whole call took, retries and fallbacks included.",
+  examples: [840]
+}).pipe(
+  S.decodeTo(
+    S.Duration.check(
+      S.makeFilter((elapsed) => Duration.isFinite(elapsed) && !Duration.isNegative(elapsed), {
+        description: "A finite nonnegative elapsed time"
+      })
+    ),
+    SchemaTransformation.transform({
+      decode: Duration.millis,
+      encode: (elapsed) => Number(Duration.toNanosUnsafe(elapsed) / 1_000_000n)
+    })
+  ),
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema),
+    encodeOption: S.encodeOption(schema),
+    decodeOption: S.decodeOption(schema)
+  }))
+)
+
 /** One round trip to the model, timed, so a person can see the key works before relying on it. */
 export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }>()(
   S.Struct({
     model: S.String.annotateKey({ description: "The model that answered." }),
     reply: S.String.annotateKey({ description: "What the model said back to the test prompt" }),
-    millis: S.Natural.annotateKey({
-      description: "How long the whole call took, retries and fallbacks included.",
-      examples: [840]
-    }).pipe(
-      S.decodeTo(
-        S.Duration.check(
-          S.makeFilter((elapsed) => Duration.isFinite(elapsed) && !Duration.isNegative(elapsed), {
-            description: "A finite nonnegative elapsed time"
-          })
-        ),
-        SchemaTransformation.transform({
-          decode: Duration.millis,
-          encode: (elapsed) => Number(Duration.toNanosUnsafe(elapsed) / 1_000_000n)
-        })
-      )
-    ),
+    millis: ElapsedMilliseconds,
     answeredBy: AnsweredBy
   }).pipe(
     $I.annotate("AiCheck", {
       description: "The model's answer to a short test prompt, and how long it took."
     })
   )
-) {}
+) {
+  /** The conversion from a measured duration to whole milliseconds on the wire. */
+  static readonly Millis = ElapsedMilliseconds
+}
 
 /** The encoded form of `AiCheck`. */
 export declare namespace AiCheck {

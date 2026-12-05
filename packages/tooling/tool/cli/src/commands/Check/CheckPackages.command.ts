@@ -16,7 +16,7 @@ import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
-import { tierTasks } from "./CheckTier.schema.ts"
+import { CheckTier } from "./CheckTier.schema.ts"
 import type { HostBudget } from "./HostBudget.service.ts"
 
 /** Runs the package tasks of `check:ci` alone; the words after `--` go to turbo. */
@@ -27,5 +27,5 @@ export const checkPackages = Effect.fn("Check.packages")(function* (
   RepoError | CheckRunFailed | PlatformError.PlatformError,
   Repo | HostBudget | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
-  yield* checkRun(["turbo", "run", ...tierTasks("ci"), ...args])
+  yield* checkRun(["turbo", "run", ...CheckTier.tierTasks("ci"), ...args])
 })

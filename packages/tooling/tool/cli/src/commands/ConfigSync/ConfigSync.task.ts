@@ -49,6 +49,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -306,11 +308,19 @@ export const heldTogether: ReadonlyArray<HeldTogether> = [
 /** A version written exactly: `1.0.0-rc.6`, `4.2.0`, with no operator, wildcard or second bound. */
 const ExactVersion = S.String.check(
   S.isPattern(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, { expected: "an exact version" })
-).pipe($I.annotate("ExactVersion", { description: "A version written exactly, with no range" }))
+).pipe(
+  $I.annotate("ExactVersion", { description: "A version written exactly, with no range" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** A specifier that names no registry version: `catalog:`, `workspace:*`, `file:…`, an address. */
 const ProtocolSpecifier = S.String.check(S.isPattern(/^[a-z][a-z+.-]*:/, { expected: "a protocol specifier" })).pipe(
-  $I.annotate("ProtocolSpecifier", { description: "A specifier with a protocol, which is no registry range" })
+  $I.annotate("ProtocolSpecifier", { description: "A specifier with a protocol, which is no registry range" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 type SyncSpan = { readonly start: number; readonly end: number }
@@ -534,13 +544,10 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         )
       )
     )
-    const ranged = A.filter(
-      pinned,
-      ({ value }) => !S.is(ExactVersion)(value.value) && !S.is(ProtocolSpecifier)(value.value)
-    )
+    const ranged = A.filter(pinned, ({ value }) => !ExactVersion.is(value.value) && !ProtocolSpecifier.is(value.value))
     const rangeProblems = A.map(ranged, ({ name, value, why }) => {
       const bare = Str.replace(/^[\^~=v]+/, "")(value.value)
-      const write = S.is(ExactVersion)(bare) ? `write "${bare}"` : "write the exact version it is held at"
+      const write = ExactVersion.is(bare) ? `write "${bare}"` : "write the exact version it is held at"
       return Problem.make({
         file: rootPackage.file,
         message: `line ${lineOf(value)}: the catalog's "${name.value}" is "${value.value}", a range, and ${why}: ${write}`

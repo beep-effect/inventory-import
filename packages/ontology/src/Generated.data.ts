@@ -14,6 +14,8 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { FileKind } from "./Constructs.rules.ts"
 import { Triple } from "./Graph.schema.ts"
 import type { LiftRefused } from "./Lift.rules.ts"
@@ -74,7 +76,10 @@ class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()
 /** One generated file: which of the three it is, its path in this package, its triples and its text. */
 export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosFile, GraphFile)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annotate("GeneratedFile", { description: "A generated Turtle file and its destination" })
+  $I.annotate("GeneratedFile", { description: "A generated Turtle file and its destination" }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
 )
 
 /** A generated Turtle file. */

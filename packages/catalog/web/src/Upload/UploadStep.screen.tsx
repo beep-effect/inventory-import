@@ -11,7 +11,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
@@ -94,7 +93,7 @@ export function UploadStep(props: UploadStepProps) {
     keepFile(file)
     save({
       step: "upload",
-      file: S.decodeOption(StoredFile)({
+      file: StoredFile.decodeOption({
         name: file.name,
         size: file.size,
         lastModified: file.lastModified,

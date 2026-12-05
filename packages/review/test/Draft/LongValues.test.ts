@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { choicesOf } from "@inventory/review/Draft/DraftWords.rules"
@@ -34,15 +33,16 @@ describe("a value over 32,767 characters is refused in the form (answer 3)", () 
   })
 
   it("a choice whose value no decision can hold is refused, and one of 32,767 characters is kept", () => {
-    const decode = S.decodeUnknownOption(Choice)
-    assertNone(decode({ value: tooMany, label: "Too long" }))
-    assertSome(decode({ value: longest, label: "Longest" }), Choice.make({ value: longest, label: "Longest" }))
+    assertNone(Choice.decodeUnknownOption({ value: tooMany, label: "Too long" }))
+    assertSome(
+      Choice.decodeUnknownOption({ value: longest, label: "Longest" }),
+      Choice.make({ value: longest, label: "Longest" })
+    )
   })
 
   it("a typed value and a group's chosen value are refused past the limit", () => {
-    const isAction = S.is(Action)
-    assertFalse(isAction({ type: "Edit", rowId: "r1", column: "name", value: tooMany }))
-    assertFalse(isAction({ type: "ChooseGroup", groupId: "g1", value: tooMany, except: [] }))
-    assertTrue(isAction({ type: "Edit", rowId: "r1", column: "name", value: longest }))
+    assertFalse(Action.is({ type: "Edit", rowId: "r1", column: "name", value: tooMany }))
+    assertFalse(Action.is({ type: "ChooseGroup", groupId: "g1", value: tooMany, except: [] }))
+    assertTrue(Action.is({ type: "Edit", rowId: "r1", column: "name", value: longest }))
   })
 })

@@ -40,8 +40,7 @@ import type {
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
@@ -137,7 +136,9 @@ class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
     choices: MappingChoice.pipe(S.Array, S.fromJsonString),
     moves: ColumnMove.pipe(S.Array, S.fromJsonString)
   }).annotate({ description: "The staged head, choices and moves stored by the fixture." })
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(Stored)
+}
 
 /** The id the seeding gives the nth item, and the SKU of the nth row of the file. */
 const itemId = (n: number): ItemId => ItemId.make(`00000000-0000-4000-8000-${Str.padStart(12, "0")(`${n}`)}`)
@@ -166,7 +167,7 @@ const seeded: {
     stored: number
   ): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
     const sql = yield* SqlClient.SqlClient
-    const json = yield* S.encodeEffect(Stored)(Stored.make({ head, choices, moves }))
+    const json = yield* Stored.encodeEffect(Stored.make({ head, choices, moves }))
     yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
       createdAt, revision, choicesJson, movesJson)
     VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'Open', ${at},
@@ -208,8 +209,8 @@ const savedFor = Effect.fn("savedFor")(function* (
   return A.map(found, (row) => [row.n, row.left])
 })
 
-const replace = decisionFromFlags({ stored: "Replace" })
-const out = decisionFromFlags({ out: true })
+const replace = RowDecision.fromFlags({ stored: "Replace" })
+const out = RowDecision.fromFlags({ out: true })
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
 const everything = ItemsAsRead.cases.Performed.make({
@@ -261,7 +262,7 @@ layer(App)("a confirm of long typed values whose bytes are more than their chara
           return value
         })
         const typed = (by: string) =>
-          decisionFromFlags({ accepted: ["uom"], edits: { description: Str.repeat(1500)(text), name: by } })
+          RowDecision.fromFlags({ accepted: ["uom"], edits: { description: Str.repeat(1500)(text), name: by } })
         const set = (by: string): Readonly<Record<string, RowDecision>> =>
           R.fromEntries(counted(2000, (n) => [`row-${n + 2}`, typed(by)] as const))
         const draft = yield* draftNow
@@ -327,8 +328,8 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       // whose bytes are more than its characters. A Replace was made before the cost was matched again: the confirm
       // reads and checks everything its judgement rests on too.
       const description = 'a "quoted" 木 word'
-      const typed = decisionFromFlags({ edits: { description } })
-      const replacing = decisionFromFlags({ stored: "Replace", edits: { description } })
+      const typed = RowDecision.fromFlags({ edits: { description } })
+      const replacing = RowDecision.fromFlags({ stored: "Replace", edits: { description } })
       const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
         counted(
           maxStagedRows,

@@ -11,11 +11,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import type { Sides } from "./values/Side.value.ts"
-import type { RowChanges, RowDecision, State } from "./values/State.value.ts"
+import type { RowChanges, State } from "./values/State.value.ts"
 
 /** The rows that are out. */
 export const flying = (draft: State): Sides =>
@@ -49,10 +49,10 @@ export const over: {
    * import * as O from "effect/Option"
    * import * as R from "effect/Record"
    *
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { over } from "@inventory/catalog-web/Draft/Draft.rules"
    *
-   * const kept = decisionFromFlags({ kept: true })
+   * const kept = RowDecision.fromFlags({ kept: true })
    * R.keys(pipe({ a: kept }, over({ b: O.some(kept) })))
    * // => ["a", "b"]
    * ```
@@ -66,10 +66,10 @@ export const over: {
    * ```ts
    * import * as O from "effect/Option"
    *
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { over } from "@inventory/catalog-web/Draft/Draft.rules"
    *
-   * over({ a: decisionFromFlags({ kept: true }) }, { a: O.none() })
+   * over({ a: RowDecision.fromFlags({ kept: true }) }, { a: O.none() })
    * // => {}
    * ```
    */
@@ -84,9 +84,6 @@ export const over: {
     (changed) => changed
   )
 )
-
-/** A row's decision with nothing in it. */
-const nothingDecided: RowDecision = decisionFromFlags({})
 
 /**
  * True when the two decisions of a row say the same: one with nothing in it says what none at all says.
@@ -103,10 +100,10 @@ export const sameDecision: {
    * import * as A from "effect/Array"
    * import * as O from "effect/Option"
    *
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
    *
-   * const candidates = [O.none(), O.some(decisionFromFlags({ out: true }))]
+   * const candidates = [O.none(), O.some(RowDecision.fromFlags({ out: true }))]
    * A.length(A.filter(candidates, sameDecision(O.none())))
    * // => 1
    * ```
@@ -120,16 +117,17 @@ export const sameDecision: {
    * ```ts
    * import * as O from "effect/Option"
    *
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { sameDecision } from "@inventory/catalog-web/Draft/Draft.rules"
    *
-   * sameDecision(O.none(), O.some(decisionFromFlags({})))
+   * sameDecision(O.none(), O.some(RowDecision.fromFlags({})))
    * // => true
    * ```
    */
   (one: O.Option<RowDecision>, other: O.Option<RowDecision>): boolean
 } = dual(2, (one: O.Option<RowDecision>, other: O.Option<RowDecision>): boolean => {
-  const meaningful = (decision: O.Option<RowDecision>) => O.filter(decision, (said) => !Eq.equals(said, nothingDecided))
+  const meaningful = (decision: O.Option<RowDecision>) =>
+    O.filter(decision, (said) => !Eq.equals(said, RowDecision.empty))
   return Eq.equals(meaningful(one), meaningful(other))
 })
 
@@ -147,10 +145,10 @@ export const hasDecision: {
    * ```ts
    * import * as O from "effect/Option"
    *
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { hasDecision } from "@inventory/catalog-web/Draft/Draft.rules"
    *
-   * hasDecision([O.some(decisionFromFlags({}))], O.none())
+   * hasDecision([O.some(RowDecision.fromFlags({}))], O.none())
    * // => true
    * ```
    */
@@ -164,10 +162,10 @@ export const hasDecision: {
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
    *
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { hasDecision } from "@inventory/catalog-web/Draft/Draft.rules"
    *
-   * pipe([O.none()], hasDecision(O.some(decisionFromFlags({ out: true }))))
+   * pipe([O.none()], hasDecision(O.some(RowDecision.fromFlags({ out: true }))))
    * // => false
    * ```
    */

@@ -8,6 +8,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -16,7 +18,10 @@ import { $I } from "../../internal/identity.ts"
  * @category schemas
  */
 export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
-  $I.annotate("SaidText", { description: "A caller's text with at least one character that is not a space" })
+  $I.annotate("SaidText", { description: "A caller's text with at least one character that is not a space" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -40,4 +45,4 @@ export declare namespace SaidText {
  *
  * @example isSaid("  ") // false
  */
-export const isSaid = S.is(SaidText)
+export const isSaid = SaidText.is

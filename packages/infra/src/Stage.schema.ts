@@ -16,6 +16,7 @@ import * as Tuple from "effect/Tuple"
 
 import { Email } from "@beep/schema/Email"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -53,7 +54,10 @@ export declare namespace ProductionStageName {
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
 export const StagingStageName = S.Literal("staging").pipe(
-  $I.annotate("StagingStageName", { description: "Staging's stage name: staging" })
+  $I.annotate("StagingStageName", { description: "Staging's stage name: staging" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -80,7 +84,10 @@ export declare namespace StagingStageName {
  */
 // literal-case: the stage name people supply to Alchemy's --stage option
 export const AuthIntegrationStageName = S.Literal("auth-integration").pipe(
-  $I.annotate("AuthIntegrationStageName", { description: "The isolated authentication trial." })
+  $I.annotate("AuthIntegrationStageName", { description: "The isolated authentication trial." }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -622,8 +629,7 @@ export declare namespace TelemetrySource {
 
 // The pattern admits an address no URL has (a port of 65536, a host of 999.999.999.999): the address must also parse
 // as a URL, or Cloudflare and both Workers are handed one they cannot send to. The text is kept as written.
-const decodeUrl = S.decodeUnknownOption(S.URLFromString)
-const parsesAsUrl = S.makeFilter((address: string) => O.isSome(decodeUrl(address)), {
+const parsesAsUrl = S.makeFilter((address: string) => O.isSome(S.decodeOption(S.URLFromString)(address)), {
   expected: "an address that parses as a URL, its port and host among the rest"
 })
 
@@ -644,7 +650,10 @@ export const CollectorAddress = S.Trim.pipe(
       encode: (address: string) => address
     })
   ),
-  $I.annotate("CollectorAddress", { description: "An OTLP collector's https address, without a trailing slash" })
+  $I.annotate("CollectorAddress", { description: "An OTLP collector's https address, without a trailing slash" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -729,7 +738,10 @@ export const AccessEmails = S.String.check(S.isMaxLength(4000)).pipe(
       encode: (emails: A.NonEmptyReadonlyArray<string>) => A.join(emails, ",")
     })
   ),
-  $I.annotate("AccessEmails", { description: "The emails that may open a preview, from a comma-separated list" })
+  $I.annotate("AccessEmails", { description: "The emails that may open a preview, from a comma-separated list" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -889,7 +901,10 @@ export class AuthAccessPlan extends S.Opaque<AuthAccessPlan, { readonly brand: u
     stage: S.tag("auth-access").pipe(S.annotateKey({ description: "The dedicated access trial" })),
     address: rehearsal.address
   }).pipe($I.annotate("AuthAccessPlan", { description: "The isolated access trial on workers.dev." }))
-) {}
+) {
+  /** Whether the stage identifies the isolated access trial. */
+  static readonly isStage = S.is(this.fields.stage)
+}
 
 /**
  * The isolated access trial on workers.dev.
@@ -1072,7 +1087,14 @@ export declare namespace PersonalPlan {
  */
 export const StagePlan = StageKind.mapMembers(() =>
   Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, AuthIntegrationPlan, AuthAccessPlan, ProductionPlan)
-).pipe(S.toTaggedUnion("kind"), $I.annotate("StagePlan", { description: "What one stage gets" }))
+).pipe(
+  S.toTaggedUnion("kind"),
+  $I.annotate("StagePlan", { description: "What one stage gets" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    is: S.is(schema)
+  }))
+)
 
 /**
  * Runtime type of {@link StagePlan}.
@@ -1110,7 +1132,10 @@ export const PlanSource = LiteralKit(["Nowhere", "Environment"])
       variable: VariableName.pipe(S.annotateKey({ description: "The variable the setting is read from" }))
     }
   })
-  .pipe($I.annotate("PlanSource", { description: "Where a stage's plan reads one setting from" }))
+  .pipe(
+    $I.annotate("PlanSource", { description: "Where a stage's plan reads one setting from" }),
+    withStatics((schema) => ({ is: S.is(schema) }))
+  )
 
 /**
  * Runtime type of {@link PlanSource}.

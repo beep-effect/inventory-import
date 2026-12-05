@@ -286,6 +286,13 @@ describe("what the law does hold (control cases)", () => {
       ])
     ).toStrictEqual(["R1", "R5"])
   })
+  it("recognises the schema utility export by origin after the name annotation", () => {
+    const named = 'S.String.pipe($I.annotate("Name", { description: "A name" }), attach(() => ({})))'
+    const from = (module: string) =>
+      fileIn("Name.ts")(`${composer}import { withStatics as attach } from "${module}"\nexport const Name = ${named}`)
+    expect(rulesOf([from("@beep/schema/SchemaUtils")])).toStrictEqual([])
+    expect(rulesOf([from("./unrelated.ts")])).toStrictEqual(["R7"])
+  })
   it("a check after the composer's annotation, and .annotate($I.named(...)) on a schema, are R7", () => {
     expect(
       rulesOf([

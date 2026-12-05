@@ -10,16 +10,12 @@ import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { SkeletonColumn } from "./values/SkeletonColumn.value.ts"
 
-const readColumn = S.decodeResult(SkeletonColumn)
-const writeColumn = S.encodeResult(SkeletonColumn)
-
 /** A column as a page writes it, as the data table's frame skeleton takes it: only what is given. */
 export const frameColumnOf = (input: SkeletonColumn.Encoded) => {
-  const { label, width, align } = Result.getOrThrowWith(readColumn(input), identity)
+  const { label, width, align } = Result.getOrThrowWith(SkeletonColumn.decodeResult(input), identity)
   return { ...R.getSomes({ label }), ...R.getSomes({ width }), ...R.getSomes({ align }) }
 }
 
@@ -37,4 +33,4 @@ export const loadingColumns = (count: number): ReadonlyArray<SkeletonColumn> =>
 
 /** Columns for a table whose page has not loaded yet: widths only, as many as such a table usually has. */
 export const someColumns = (count: number): ReadonlyArray<SkeletonColumn.Encoded> =>
-  A.map(loadingColumns(count), (column) => Result.getOrThrowWith(writeColumn(column), identity))
+  A.map(loadingColumns(count), (column) => Result.getOrThrowWith(SkeletonColumn.encodeResult(column), identity))

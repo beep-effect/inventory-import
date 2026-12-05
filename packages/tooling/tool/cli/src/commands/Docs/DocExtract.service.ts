@@ -571,7 +571,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         ))
       const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
       const encoded = modelOf({ modules: A.flatten(modules), generatedAt: DateTime.formatIso(now), inputHash: hash })
-      return yield* S.decodeEffect(DocModel)(encoded).pipe(
+      return yield* DocModel.decodeEffect(encoded).pipe(
         Effect.mapError((cause) =>
           RepoError.make({
             path: "docs model",

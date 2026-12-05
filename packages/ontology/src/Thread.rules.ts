@@ -37,7 +37,7 @@ const strict = { onExcessProperty: "error", errors: "all" } as const
  * `Tenant`, the class a record's organization is an instance of, and no organization beside the rows: each `Member`
  * names its own.
  */
-export const threadContext = Effect.map(S.decodeEffect(Vocabulary, strict)(vocabulary), (decoded) =>
+export const threadContext = Effect.map(Vocabulary.decodeEffect(vocabulary, strict), (decoded) =>
   LiftContext.make({
     vocabulary: decoded,
     prefix: "inv",

@@ -11,7 +11,6 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -90,7 +89,7 @@ export const docsPacket = Effect.fn("Docs.packet")(function* (
   goal: string
 ): Effect.fn.Return<number, RepoError | CheckFailed, Repo | Corpus> {
   const graph = yield* (yield* Corpus).graph
-  const id = S.decodeOption(DocumentIdentifier)(goal)
+  const id = DocumentIdentifier.decodeOption(goal)
   const print = emit(identity<Line>)
   if (!O.exists(id, DocumentIdentifier.guards.Goal))
     return yield* print([err(`docs packet: ${goal} is not an existing goal identifier; use goals/<slug>`)])
@@ -126,7 +125,7 @@ export const docsTermLinks = Effect.fn("Docs.termLinks")(function* (
 ): Effect.fn.Return<number, RepoError | CheckFailed, Corpus> {
   const graph = yield* (yield* Corpus).graph
   const print = emit(identity<Line>)
-  if (!O.exists(S.decodeOption(DocumentIdentifier)(identifier), DocumentIdentifier.guards.Term))
+  if (!O.exists(DocumentIdentifier.decodeOption(identifier), DocumentIdentifier.guards.Term))
     return yield* print([err(`docs links: ${identifier} is not a term identifier; use terms/<slug>`)])
   const unread = A.map(graph.unread, ({ path, reason }) => `${path}: ${reason}`)
   const unparsed = A.flatMap(graph.documents.pipe(HashMap.values, A.fromIterable), ({ path, frontmatter }) =>

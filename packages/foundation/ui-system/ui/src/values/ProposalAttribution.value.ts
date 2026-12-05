@@ -16,7 +16,11 @@ export class ProposalAttribution extends S.Opaque<ProposalAttribution, { readonl
     by: ProposalSource.pipe(S.annotateKey({ description: "Who made the suggestion" }), S.OptionFromOptionalKey),
     confidence: Confidence.pipe(S.annotateKey({ description: "How sure its source is" }), S.OptionFromOptionalKey)
   }).pipe($I.annotate("ProposalAttribution", { description: "Attribution without inventing a source or confidence." }))
-) {}
+) {
+  static readonly decodeResult = S.decodeResult(ProposalAttribution)
+  static readonly encodeResult = S.encodeResult(ProposalAttribution)
+  static readonly is = S.is(ProposalAttribution)
+}
 /** `ProposalAttribution` on the wire. */
 export declare namespace ProposalAttribution {
   export interface Encoded {

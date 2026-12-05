@@ -14,6 +14,8 @@ import * as Flag from "effect/cli/Flag"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { withPrivateClipboard } from "./PrivateClipboard.task.ts"
@@ -21,7 +23,11 @@ import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
 import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 import { GitHubSecretProvider, SecretVault, decodeEnrollmentQr, readSecretPaste } from "./SecretCapture.service.ts"
 
-const ReceiptJson = S.fromJsonString(SecretReceipt)
+const ReceiptJson = S.fromJsonString(SecretReceipt).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /**
  * Mints, stores and verifies one token before printing the four-field JSON receipt.
@@ -31,7 +37,7 @@ const ReceiptJson = S.fromJsonString(SecretReceipt)
 export const mintGitHub = Effect.fnUntraced(function* (
   input: GitHubMint.Encoded
 ): Effect.fn.Return<void, RepoError, GitHubSecretProvider | SecretVault | Digest.Digest> {
-  const request = yield* S.decodeEffect(GitHubMint)(input).pipe(
+  const request = yield* GitHubMint.decodeEffect(input).pipe(
     secretFailure({
       path: "secrets mint-github",
       message:
@@ -64,7 +70,7 @@ export const mintGitHub = Effect.fnUntraced(function* (
     )
   )
   const document = yield* Effect.suspend(() => receiptOf(reference)(token)).pipe(
-    Effect.flatMap(S.encodeEffect(ReceiptJson)),
+    Effect.flatMap(ReceiptJson.encodeEffect),
     secretFailure({
       path: "secrets mint-github",
       message:
@@ -82,7 +88,7 @@ export const mintGitHub = Effect.fnUntraced(function* (
 export const generatePassword = Effect.fnUntraced(function* (
   input: PasswordDestination.Encoded
 ): Effect.fn.Return<void, RepoError, SecretVault | Digest.Digest> {
-  const destination = yield* S.decodeEffect(PasswordDestination)(input).pipe(
+  const destination = yield* PasswordDestination.decodeEffect(input).pipe(
     secretFailure({
       path: "secrets generate-password",
       message: "Supply the destination 1Password agent vault and the new item title."
@@ -90,7 +96,7 @@ export const generatePassword = Effect.fnUntraced(function* (
   )
   const vault = yield* SecretVault
   const document = yield* Effect.suspend(() => vault.generate(destination)).pipe(
-    Effect.flatMap(S.encodeEffect(ReceiptJson)),
+    Effect.flatMap(ReceiptJson.encodeEffect),
     secretFailure({
       path: "secrets generate-password",
       message: "Could not produce a password receipt. Run op-doctor and inspect the requested vault before retrying."
@@ -117,7 +123,7 @@ export const importLocalSecret = Effect.fnUntraced(function* (
   RepoError,
   SecretVault | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Path.Path | FileSystem.FileSystem
 > {
-  const destination = yield* S.decodeEffect(PasswordDestination)({ vault: input.vault, title: input.title }).pipe(
+  const destination = yield* PasswordDestination.decodeEffect({ vault: input.vault, title: input.title }).pipe(
     secretFailure({
       path: "secrets",
       message: "Supply the destination 1Password agent vault and the new item title."
@@ -131,7 +137,7 @@ export const importLocalSecret = Effect.fnUntraced(function* (
     vault.store({ destination, value, kind: input.image === undefined ? undefined : "Totp" })
   ).pipe(
     Effect.flatMap((reference) => receiptOf(reference)(value)),
-    Effect.flatMap(S.encodeEffect(ReceiptJson)),
+    Effect.flatMap(ReceiptJson.encodeEffect),
     secretFailure({
       path: "op",
       message:

@@ -19,6 +19,7 @@ import * as Struct from "effect/Struct"
 
 import { D1Instant } from "@beep/d1/D1Instant"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { DecidedBy, DecidedByKind } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
@@ -83,7 +84,9 @@ export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: uniqu
     chunkCount: S.Int,
     at: D1Instant
   }).pipe($I.annotate("UploadInsert", { description: "A new upload as importUpload stores it" }))
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 export declare namespace UploadInsert {
   export interface Encoded {
@@ -110,7 +113,9 @@ export class AbandonedBefore extends S.Opaque<AbandonedBefore, { readonly brand:
       description: "The moment before which an organization's unfinished uploads are deleted"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 export declare namespace AbandonedBefore {
   export interface Encoded {
@@ -172,7 +177,11 @@ export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique sy
     ),
     $I.annotate("ItemInsert", { description: "An item a confirm writes, with the key its SKU is unique by" })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 export declare namespace ItemInsert {
   export interface Encoded {
@@ -381,7 +390,10 @@ export const StoredReason = S.String.pipe(
   ),
   $I.annotate("StoredReason", {
     description: "A stored reason, its long quoted values shortened to fit the length the result reads"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 export type StoredReason = typeof StoredReason.Type
@@ -496,7 +508,11 @@ export const OutcomeInsert = outcomeStatuses
     $I.annotate("OutcomeInsert", {
       description: "The review's verdict on one row, before the confirm knows whether its item landed"
     }),
-    S.toTaggedUnion("status")
+    S.toTaggedUnion("status"),
+    withStatics((schema) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
   )
 
 export type OutcomeInsert = typeof OutcomeInsert.Type
@@ -608,7 +624,10 @@ export const currentOutcomeFields = {
 /** A D1 outcome distinguished by the storage format of its reason. */
 export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earlierOutcomeFields)]).pipe(
   $I.annotate("OutcomeRow", { description: "A D1 outcome distinguished by the storage format of its reason." }),
-  S.toTaggedUnion("reasonFormat")
+  S.toTaggedUnion("reasonFormat"),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 export type OutcomeRow = typeof OutcomeRow.Type
 export declare namespace OutcomeRow {
@@ -646,7 +665,7 @@ const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
     outcome: row.outcome,
     reason: row.reason,
     decidedBy: O.contains(row.decidedBy, DecidedByKind.Enum.Person)
-      ? DecidedBy.cases.Person.make({ name: O.flatMap(row.decidedByName, S.decodeOption(DisplayName)) })
+      ? DecidedBy.cases.Person.make({ name: O.flatMap(row.decidedByName, DisplayName.decodeOption) })
       : DecidedBy.cases.Nobody.make({})
   })
 
@@ -656,7 +675,10 @@ export const OutcomeRead = OutcomeRow.pipe(
     decode: SchemaGetter.transform(outcomeWithPart),
     encode: SchemaGetter.forbiddenEncoding
   }),
-  $I.annotate("OutcomeRead", { description: "An outcome as the result and download read it" })
+  $I.annotate("OutcomeRead", { description: "An outcome as the result and download read it" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 /** What the result and download read from an outcome row. */

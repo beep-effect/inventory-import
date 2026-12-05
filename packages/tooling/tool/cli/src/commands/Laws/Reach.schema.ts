@@ -9,9 +9,11 @@
  */
 
 import * as Context from "effect/Context"
+import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -24,7 +26,10 @@ import { $I } from "../../internal/identity.ts"
  */
 // literal-case: the word people write by hand as `reach:` in a standard's frontmatter
 export const Reach = LiteralKit(["kit", "offered to the kit", "offered to beep-effect", "own"]).pipe(
-  $I.annotate("Reach", { description: "What another project can take of a law or a standard" })
+  $I.annotate("Reach", { description: "What another project can take of a law or a standard" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The decoded value of `Reach`. */

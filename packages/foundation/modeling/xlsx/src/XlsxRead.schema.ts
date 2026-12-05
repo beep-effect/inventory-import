@@ -8,6 +8,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { XlsxColumn, XlsxRange } from "./XlsxAddress.schema.ts"
 import { XlsxWarning } from "./XlsxDiagnostic.schema.ts"
 import { XlsxDateSystem } from "./XlsxSerial.schema.ts"
@@ -36,6 +38,12 @@ export class XlsxRead extends S.Opaque<XlsxRead, { readonly brand: unique symbol
   static readonly droppedKinds = (read: {
     readonly workbook: Pick<XlsxWorkbook, "dropped">
   }): ReadonlyArray<XlsxDroppedKind> => A.dedupe(A.map(read.workbook.dropped, (part) => part.kind))
+
+  static readonly Decoded = S.toType(XlsxRead).pipe(
+    withStatics((codec) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(codec)
+    }))
+  )
 }
 
 /** `XlsxRead` on the wire. */

@@ -11,12 +11,12 @@ import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { ceilings, ceilingsSentence } from "./Ceilings.check.ts"
-import { strict, strictSentence } from "./Strict.check.ts"
+import { ceilings, CeilingsFinding } from "./Ceilings.check.ts"
+import { strict, StrictFinding } from "./Strict.check.ts"
 
 /** `quality ceilings`: the packages' recorded ceilings add up to at most the cap. */
 export const ceilingsCommand = Command.make("ceilings", {}, () =>
-  Effect.flatMap(ceilings(), emit(ceilingsSentence))
+  Effect.flatMap(ceilings(), emit(CeilingsFinding.ceilingsSentence))
 ).pipe(
   Command.withDescription("The stage C ceilings of the packages with screens add up to at most the cap"),
   example({ does: "Checks that the screen packages' stage C ceilings add up to at most the cap" })
@@ -33,7 +33,7 @@ const all = Flag.Boolean("all").pipe(
 
 /** `quality strict <ceiling file>`: the package in the current folder still has exactly its recorded findings. */
 export const strictCommand = Command.make("strict", { ceilingFile, all }, (flags) =>
-  Effect.flatMap(strict(flags.ceilingFile, flags.all), emit(strictSentence))
+  Effect.flatMap(strict(flags.ceilingFile, flags.all), emit(StrictFinding.strictSentence))
 ).pipe(
   Command.withDescription(
     "The package in this folder has the root's plugin options, and exactly the style findings its ceiling records"

@@ -30,7 +30,11 @@ import { $I } from "./internal/identity.ts"
  * and none of `<>"{}|^` or the backtick and backslash.
  */
 export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]+$/), S.isMaxLength(600)).pipe(
-  $I.annotate("Iri", { description: "An absolute IRI" })
+  $I.annotate("Iri", { description: "An absolute IRI" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    is: S.is(schema)
+  }))
 )
 /** Runtime type of {@link Iri}. */
 export type Iri = typeof Iri.Type
@@ -85,7 +89,9 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
       S.decodeTo(S.String.check(S.isPattern(/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/)), SchemaTransformation.toLowerCase())
     )
   }).pipe($I.annotate("TextNode", { description: "An object that is words in one language" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 /** `TextNode` on the wire. */
 export declare namespace TextNode {
   export interface Encoded {

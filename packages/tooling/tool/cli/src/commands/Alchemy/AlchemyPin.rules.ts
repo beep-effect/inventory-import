@@ -22,6 +22,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { PatchKey } from "../Patches/Patches.schema.ts"
 import type { Pin, PinnedPackage } from "./Alchemy.schema.ts"
 import { PinnedSpec, RegistryAddress } from "./Alchemy.schema.ts"
@@ -61,7 +63,6 @@ export const dependencyKeys: ReadonlyArray<string> = [
 export const vendorFolder = "vendor/alchemy"
 
 /** JSON text, read into whatever it holds. */
-const json = S.fromJsonString(S.Unknown)
 
 /**
  * `text` with each match of a global `pattern` replaced by what `by` makes of it.
@@ -91,10 +92,10 @@ const replacedEach = ({
  * @example addressSha256("https://pkg.alchemy.run/alchemy/-/<64 hex>.tgz") // O.some("<64 hex>")
  */
 export const addressSha256 = (spec: unknown): O.Option<string> =>
-  O.map(S.decodeUnknownOption(RegistryAddress)(spec), (file) => file.sha256)
+  O.map(RegistryAddress.decodeUnknownOption(spec), (file) => file.sha256)
 
 /** Whether a version asked for is a pinned one, `<version>-<seven hex>`. */
-export const isPinnedSpec = S.is(PinnedSpec)
+export const isPinnedSpec = PinnedSpec.is
 
 /** A manifest's map under one key, as its entries in order; nothing when it has none or it is not a map. */
 export const entriesOf: {
@@ -217,7 +218,7 @@ export const manifestEdit = ({
   readonly commit: string
   readonly versionOf: (sibling: string) => string
 }): Result.Result<ManifestEdit, string> => {
-  const manifest = S.decodeOption(json)(raw)
+  const manifest = UnknownValue.FromJson.decodeOption(raw)
   if (O.isNone(manifest)) return Result.fail(`${name}: its package.json is not JSON`)
   const specs = A.flatMap(dependencyKeys, (key) =>
     A.filter(entriesOf(manifest.value, key), ([, spec]) => O.isSome(addressSha256(spec)))
@@ -229,7 +230,7 @@ export const manifestEdit = ({
     )
     return { raw: changed, rewritten: done.rewritten + (changed === done.raw ? 0 : 1) }
   })
-  const after = S.decodeOption(json)(edited.raw)
+  const after = UnknownValue.FromJson.decodeOption(edited.raw)
   const still = A.findFirst(
     A.flatMap(dependencyKeys, (key) => O.match(after, { onNone: () => [], onSome: entriesOf(key) })),
     ([, spec]) => Str.includes(registryHost)(pythonStr(spec))
@@ -240,7 +241,7 @@ export const manifestEdit = ({
   const trimmed = Str.trimEnd(edited.raw)
   const end = O.getOrElse(Str.lastIndexOf("}")(trimmed), () => -1)
   const noticed = `${Str.trimEnd(Str.slice(0, end)(edited.raw))},\n  "//": ${pythonJson({ value: noticeOf(commit) })}\n}\n`
-  return O.isSome(S.decodeOption(json)(noticed))
+  return O.isSome(UnknownValue.FromJson.decodeOption(noticed))
     ? Result.succeed({ raw: noticed, rewritten: edited.rewritten })
     : Result.fail(`${name}: its package.json is not JSON once the notice is added`)
 }
@@ -279,7 +280,7 @@ export const overridesWritten = ({
   readonly raw: string
   readonly pin: Pin
 }): Result.Result<string, string> => {
-  const manifest = S.decodeOption(json)(raw)
+  const manifest = UnknownValue.FromJson.decodeOption(raw)
   const others = A.filter(
     O.match(manifest, { onNone: () => [], onSome: entriesOf("overrides") }),
     ([, spec]) => !Str.startsWith(`file:${vendorFolder}/`)(pythonStr(spec))
@@ -295,7 +296,7 @@ export const overridesWritten = ({
   const found = /"overrides": \{[\s\S]*?\n {2}\}/.exec(raw)
   if (found === null) return Result.fail('package.json: no "overrides" block to replace')
   const replaced = `${Str.slice(0, found.index)(raw)}${block}${Str.slice(found.index + found[0].length)(raw)}`
-  return O.isSome(S.decodeOption(json)(replaced))
+  return O.isSome(UnknownValue.FromJson.decodeOption(replaced))
     ? Result.succeed(replaced)
     : Result.fail("package.json: the overrides block written is not JSON")
 }
@@ -307,7 +308,7 @@ export const overridesWritten = ({
  * @example workspaceWritten({ raw: '{"dependencies":{"a": "1-aaaaaaa"}}', pin }) // asks for a at the pin's version
  */
 export const workspaceWritten = ({ raw, pin }: { readonly raw: string; readonly pin: Pin }): string => {
-  const manifest = S.decodeOption(json)(raw)
+  const manifest = UnknownValue.FromJson.decodeOption(raw)
   const wanted = expectedSpec(pin)
   const asked = A.flatMap(dependencyKeys, (key) => O.match(manifest, { onNone: () => [], onSome: entriesOf(key) }))
   return A.reduce(asked, raw, (text, [name, spec]) =>
@@ -481,7 +482,7 @@ export const problems = (state: PinState): ReadonlyArray<string> => {
       : []
   )
   const patched = A.flatMap(entriesOf(state.root, "patchedDependencies"), ([key]) =>
-    A.flatMap(O.toArray(S.decodeOption(PatchKey)(key)), ({ package: name, appliesTo }) =>
+    A.flatMap(O.toArray(PatchKey.decodeOption(key)), ({ package: name, appliesTo }) =>
       Str.startsWith(`${vendorFolder}/`)(appliesTo) &&
       !A.contains(files, Str.slice(`${vendorFolder}/`.length)(appliesTo))
         ? [

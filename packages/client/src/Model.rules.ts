@@ -18,4 +18,4 @@ import { ConsistencyTimeout } from "./ConsistencyTimeout.schema.ts"
  * re-confirmation is handled by the watch before this policy sees a failure.
  */
 export const liveReadMayPass = (error: unknown): boolean =>
-  S.is(RpcClientError.RpcClientError)(error) || S.is(ConsistencyTimeout)(error)
+  S.is(RpcClientError.RpcClientError)(error) || ConsistencyTimeout.is(error)

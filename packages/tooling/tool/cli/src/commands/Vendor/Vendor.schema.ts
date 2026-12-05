@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 const PatchReason = S.Unknown.pipe(
@@ -106,7 +108,13 @@ export class VendorRecord extends S.Class<VendorRecord, { readonly brand: unique
     local: S.Array(S.String).pipe(S.annotateKey({ description: "Files written here, not copied" }))
   },
   { description: "A vendored package's record: its source and each file's hashes" }
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(VendorRecord).pipe(
+    withStatics((codec) => ({
+      encodeResult: S.encodeResult(codec)
+    }))
+  )
+}
 /** `VendorRecord` on the wire. */
 export declare namespace VendorRecord {
   export interface Encoded {

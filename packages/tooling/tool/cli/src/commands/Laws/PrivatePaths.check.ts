@@ -15,11 +15,12 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { readGrepHits } from "../../GitAnswer.schema.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -68,7 +69,23 @@ export const PrivatePathsFinding = S.TaggedUnion({
   $I.annotate("PrivatePathsFinding", {
     description:
       "No private home path in the repository or private folder in the scratchpad, or a refusal and each place one is"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    privatePathsSentence: schema.match({
+      Clean: () =>
+        out("private-paths:check OK  no private home path in the repository or private folder in the scratchpad"),
+      Refused: () =>
+        err(
+          "private-paths:check FAIL  a private home path is named in the repository or a private folder in the scratchpad: write a path from the repository's root, or a placeholder, at:"
+        ),
+      At: ({ place }) => err(place)
+    })
+  }))
 )
 
 /**
@@ -101,21 +118,6 @@ export declare namespace PrivatePathsFinding {
   }
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = PrivatePathsFinding.match({
-  Clean: () =>
-    out("private-paths:check OK  no private home path in the repository or private folder in the scratchpad"),
-  Refused: () =>
-    err(
-      "private-paths:check FAIL  a private home path is named in the repository or a private folder in the scratchpad: write a path from the repository's root, or a placeholder, at:"
-    ),
-  At: ({ place }) => err(place)
-})
 
 /**
  * Searches every text file git would commit.

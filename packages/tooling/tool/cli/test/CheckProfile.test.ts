@@ -31,7 +31,6 @@ import {
   ProfilePackage,
   TaskRead,
   alwaysRun,
-  alwaysRunLabel,
   alwaysRunMatch,
   changeProfile,
   documentsOnly,
@@ -39,12 +38,11 @@ import {
   isDocument,
   isDocumentIn,
   jobs,
-  runsEverything,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
 import { inTree, json } from "./support/tree.ts"
 
-const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), alwaysRunLabel), () => "none")
+const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), AlwaysRunPath.alwaysRunLabel), () => "none")
 
 describe("the always-run list", () => {
   it("holds a file by its exact path, a folder by what is under it, and a manifest in any folder", () => {
@@ -127,16 +125,16 @@ describe("what a document is", () => {
 describe("a change's kind", () => {
   it("runs every job when it could not be read, touches the list or holds an unknown path, and only then", () => {
     const { Unreadable, Rules, Unknown, Documents, Code } = ChangeKind.cases
-    expect(runsEverything(Unreadable.make({ why: "no merge base" }))).toBe(true)
-    expect(runsEverything(Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "Install" }))).toBe(true)
-    expect(runsEverything(Unknown.make({ file: "vitest.shared.ts" }))).toBe(true)
-    expect(runsEverything(Documents.make({ files: 2 }))).toBe(false)
-    expect(runsEverything(Code.make({ files: 2 }))).toBe(false)
+    expect(ChangeKind.runsEverything(Unreadable.make({ why: "no merge base" }))).toBe(true)
+    expect(ChangeKind.runsEverything(Rules.make({ file: "bun.lock", entry: "bun.lock", kind: "Install" }))).toBe(true)
+    expect(ChangeKind.runsEverything(Unknown.make({ file: "vitest.shared.ts" }))).toBe(true)
+    expect(ChangeKind.runsEverything(Documents.make({ files: 2 }))).toBe(false)
+    expect(ChangeKind.runsEverything(Code.make({ files: 2 }))).toBe(false)
   })
   it.effect(
     "decodes a profile and refuses a job the workflows do not have",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const profile = yield* S.encodeEffect(ChangeProfile)(
+      const profile = yield* ChangeProfile.encodeEffect(
         ChangeProfile.make({
           job: "fold",
           change: ChangeKind.cases.Documents.make({ files: 1 }),
@@ -144,8 +142,8 @@ describe("a change's kind", () => {
           sentence: "skips"
         })
       )
-      expect(S.decodeOption(ChangeProfile)(profile).pipe(O.isSome)).toBe(true)
-      expect(S.decodeUnknownOption(ChangeProfile)({ ...profile, job: "lint" }).pipe(O.isSome)).toBe(false)
+      expect(ChangeProfile.decodeOption(profile).pipe(O.isSome)).toBe(true)
+      expect(ChangeProfile.decodeUnknownOption({ ...profile, job: "lint" }).pipe(O.isSome)).toBe(false)
     })
   )
 })
@@ -492,7 +490,7 @@ layer(here)("on this repository", (it) => {
       // The fold and the sample of mutants each on a runner, both asking the fold's profile.
       expect(parts).toEqual(["prove", "verify", "fold", "mutants"])
       expect(profiles).toEqual(["prove", "verify", "fold", "fold"])
-      for (const word of words) expect(S.is(ProfileJob)(word), word).toBe(true)
+      for (const word of words) expect(ProfileJob.is(word), word).toBe(true)
     })
   )
   it.effect(

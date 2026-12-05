@@ -11,6 +11,8 @@ import { identity } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -52,7 +54,13 @@ export const Notice = S.TaggedUnion({
     at: noticeTime
   }
 }).pipe(
-  $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" })
+  $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" }),
+  withStatics((schema) => ({
+    Collection: schema.pipe(
+      S.Array,
+      withStatics((items) => ({ decodeUnknownOption: S.decodeUnknownOption(items) }))
+    )
+  }))
 )
 /** The decoded value of `Notice`. */
 export type Notice = typeof Notice.Type

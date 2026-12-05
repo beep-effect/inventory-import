@@ -15,7 +15,6 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -27,7 +26,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
-import { LocalEnrollment, LocalEnrollmentFromJson } from "./LocalEnrollment.schema.ts"
+import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { enroll, send } from "./Transfer.task.ts"
 
 const enrollment = Flag.String("enrollment").pipe(
@@ -123,7 +122,7 @@ export const enrollCommand = Command.make(
     const fs = yield* FileSystem.FileSystem
     const fallback = O.isNone(args.worker)
       ? yield* fs.readFileString(locations.enrollmentFile).pipe(
-          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
+          Effect.flatMap(LocalEnrollment.FromJson.decodeEffect),
           Effect.mapBoth({
             onSuccess: (local) => local.worker,
             onFailure: () => TransferStopped.make({ reason: "Give --worker for the first enrollment." })
@@ -131,7 +130,7 @@ export const enrollCommand = Command.make(
         )
       : undefined
     const url = yield* urlOf(O.getOrElse(args.worker, () => fallback))
-    const local = yield* S.decodeUnknownEffect(LocalEnrollment)({
+    const local = yield* LocalEnrollment.decodeUnknownEffect({
       person: args.person,
       machine: args.machine,
       worker: url,
@@ -187,7 +186,7 @@ export const sendCommand = Command.make(
       onSome: Effect.succeed,
       onNone: () =>
         fs.readFileString(locations.enrollmentFile).pipe(
-          Effect.flatMap(S.decodeEffect(LocalEnrollmentFromJson)),
+          Effect.flatMap(LocalEnrollment.FromJson.decodeEffect),
           Effect.mapBoth({
             onSuccess: (local) => local.worker,
             onFailure: () =>

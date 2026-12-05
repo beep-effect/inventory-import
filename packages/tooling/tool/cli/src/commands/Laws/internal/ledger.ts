@@ -91,6 +91,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../../Cli.errors.ts"
 import { readRenames } from "../../../GitAnswer.schema.ts"
@@ -204,7 +205,12 @@ export const LedgerLine = LedgerLineKind.mapMembers(() =>
   S.toTaggedUnion("kind"),
   $I.annotate("LedgerLine", {
     description: "A file's number of places, or its places with the files they came from"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema),
+    decodeUnknownResult: S.decodeUnknownResult(schema),
+    encodeResult: S.encodeResult(schema)
+  }))
 )
 export type LedgerLine = typeof LedgerLine.Type
 export declare namespace LedgerLine {
@@ -229,7 +235,13 @@ export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique 
       S.NonEmptyString.pipe(S.annotateKey({ description: "One rule of the law, by the name its code gives it" }))
     ).pipe(S.annotateKey({ description: "The rules the ledger counts, in the law's order" }))
   }).pipe($I.annotate("LedgerReads", { description: "Which rules of its law a ledger was written for" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(LedgerReads).pipe(
+    withStatics((codec) => ({
+      decodeUnknownResult: S.decodeUnknownResult(codec)
+    }))
+  )
+}
 export declare namespace LedgerReads {
   export interface Encoded {
     readonly reads: A.NonEmptyReadonlyArray<string>
@@ -237,7 +249,11 @@ export declare namespace LedgerReads {
 }
 
 /** The marker as its file holds it: JSON, with no key but `reads`. */
-const LedgerReadsJson = S.fromJsonString(LedgerReads)
+const LedgerReadsJson = S.fromJsonString(LedgerReads).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * The file that says which rules the ledger `shard` (`ledgerShard`) was written for: one a law, at the root beside the
@@ -311,7 +327,7 @@ const listed = (names: ReadonlyArray<string>): string =>
   })
 
 /** The law a ledger is kept for, by its shard's name: `block-files` of `ledgers/block-files.json`. */
-const lawOf = (shard: string): string => O.getOrElse(S.decodeOption(LedgerShard)(shard), () => shard)
+const lawOf = (shard: string): string => O.getOrElse(LedgerShard.decodeOption(shard), () => shard)
 
 /**
  * What the marker of the ledger `path` says against the rules its law hands (`rules`, in the law's order): `now` is
@@ -336,7 +352,7 @@ export const readsAgainst = (input: {
     O.match(text, {
       onNone: () => O.some(first),
       onSome: (written) =>
-        O.map(S.decodeOption(LedgerReadsJson, { onExcessProperty: "error" })(written), (marker) => marker.reads)
+        O.map(LedgerReadsJson.decodeOption(written, { onExcessProperty: "error" }), (marker) => marker.reads)
     })
   const wanted = `{ "reads": [${A.join(
     A.map(input.rules, (rule) => `"${rule}"`),
@@ -589,7 +605,10 @@ export const LedgerShard = S.String.check(
     ),
     encode: SchemaGetter.transform(ledgerShard)
   }),
-  $I.annotate("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" })
+  $I.annotate("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `LedgerShard`. */
@@ -647,7 +666,10 @@ export const LedgerPart = S.String.check(
       O.match(folder, { onNone: () => `ledgers/${name}`, onSome: (head) => `${head}/ledgers/${name}` })
     )
   }),
-  $I.annotate("LedgerPart", { description: "A committed ledger part's path, taken apart" })
+  $I.annotate("LedgerPart", { description: "A committed ledger part's path, taken apart" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** The decoded value of `LedgerPart`. */
@@ -817,7 +839,11 @@ export const joinParts =
   }
 
 /** A ledger as its JSON file holds it: each file with its line, a number of places or a carried line. */
-const LedgerJson = S.fromJsonString(S.Record(S.String, LedgerLine))
+const LedgerJson = S.fromJsonString(S.Record(S.String, LedgerLine)).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /** What one part of a ledger holds, in words. */
 const ledgerWhat =
@@ -825,7 +851,7 @@ const ledgerWhat =
 
 /** Decodes one part of a ledger, each line as written; a key a carried line does not have makes it no ledger. */
 const decodeLines = (text: string): O.Option<LedgerLines> =>
-  S.decodeOption(LedgerJson, { onExcessProperty: "error" })(text)
+  LedgerJson.decodeOption(text, { onExcessProperty: "error" })
 
 /** Decodes one part of a ledger: each file's number of places. */
 const decodeLedger = (text: string): O.Option<Ledger> => O.map(decodeLines(text), R.map(placesOf))
@@ -841,7 +867,11 @@ const carriedOf = (lines: LedgerLines): Readonly<Record<string, Carried["from"]>
   )
 
 /** A string as JSON writes it, quoted. */
-const JsonString = S.fromJsonString(S.String)
+const JsonString = S.fromJsonString(S.String).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /** The width the formatter keeps a line to (`.oxfmtrc.json`, `printWidth`). */
 const printWidth = 120
@@ -856,7 +886,7 @@ const lineText = Effect.fnUntraced(function* (at: {
 }): Effect.fn.Return<string, RepoError> {
   const { file, line } = at
   const quote = (text: string) =>
-    S.encodeEffect(JsonString)(text).pipe(
+    JsonString.encodeEffect(text).pipe(
       Effect.mapError((cause) => RepoError.make({ path: file, message: cause.message }))
     )
   const key = yield* quote(file)

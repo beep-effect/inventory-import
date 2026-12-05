@@ -31,7 +31,7 @@ import {
   noCheck,
   scratchCheck,
   scratchNew,
-  scratchSentence
+  ScratchFinding
 } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
@@ -187,7 +187,7 @@ describe("what scratch:check reads", () => {
           const types = Effect.succeed({ code: 0, output: "" })
           const errors = (found: Effect.Success<ReturnType<typeof scratchCheck>>) =>
             A.map(
-              A.filter(printed(render(scratchSentence)(found)), (line) => /^err: {3}/.test(line)),
+              A.filter(printed(render(ScratchFinding.scratchSentence)(found)), (line) => /^err: {3}/.test(line)),
               (line) => Str.replace(/: (turns|names) .*$/, ": $1")(line)
             )
           const whole = yield* scratchCheck(types, bunFiles)

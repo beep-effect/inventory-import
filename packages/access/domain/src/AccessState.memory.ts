@@ -21,6 +21,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -78,6 +79,8 @@ export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: uni
   /** The account as the people store answers it: who, and their name. */
   static readonly toAccount = (account: MemoryAccount): Account =>
     Account.make({ userId: account.userId, name: account.name })
+
+  static readonly is = S.is(this)
 }
 /** The encoded value of `MemoryAccount`, written out: the account row as a seed gives it. */
 export declare namespace MemoryAccount {
@@ -200,6 +203,13 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     (row: MemoryMembership, organization: Member["organizationId"]): boolean =>
       !MembershipLink.guards.Removed(row.link) && row.member.organizationId === organization
   )
+
+  static readonly is = S.is(this)
+
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
 }
 /** The encoded value of `MemoryMembership`, written out: the membership row as a seed gives it. */
 export declare namespace MemoryMembership {
@@ -221,7 +231,10 @@ export class AccessMemoryState extends S.Opaque<AccessMemoryState, { readonly br
     memberships: emptyTable(MemoryMembership),
     lines: emptyTable(Activity.pipe(S.toType))
   }).pipe($I.annotate("AccessMemoryState", { description: "The access tables in memory, initially empty" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly is = S.is(this)
+}
 /** The encoded value of `AccessMemoryState`, written out: the tables as a seed gives them, a table left out empty. */
 export declare namespace AccessMemoryState {
   export interface Encoded {

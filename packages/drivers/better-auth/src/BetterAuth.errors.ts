@@ -88,7 +88,9 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
     )
   },
   { description: "A call into Better Auth failed" }
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * The encoded `BetterAuthError` for diagnostics.

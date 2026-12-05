@@ -55,11 +55,11 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -162,7 +162,11 @@ const UnsafeApproval = UnsafeApprovalKind.mapMembers(() =>
 type UnsafeApproval = typeof UnsafeApproval.Type
 
 /** One part of the unsafe-asserts ledger: file, then exact reason, then its approval. */
-const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, UnsafeApproval)))
+const UnsafeLedger = S.fromJsonString(S.Record(S.String, S.Record(S.String, UnsafeApproval))).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /** What one part of the unsafe-asserts ledger holds, in words. */
 const unsafeLedgerWhat =
@@ -176,9 +180,11 @@ const ApprovingDecisionPath = S.String.check(
 ).pipe(
   $I.annotate("ApprovingDecisionPath", {
     description: "A decision file an unsafe-assert approval may name, from the root"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-const isApprovingDecisionPath = S.is(ApprovingDecisionPath)
 
 /**
  * What the decision an approval names says of it, read only for an approval that is new against the base or raises
@@ -209,9 +215,12 @@ const DecisionStanding = Data.taggedEnum<DecisionStanding>()
  */
 const UnsafeModuleSpecifier = S.String.check(
   S.isPattern(/(?:^@beep\/unsafe-assert$|(?:^|\/)unsafe-assert(?:\/|$)|\/unsafeAssert(?:\.[cm]?[jt]s)?$)/)
-).pipe($I.annotate("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }))
-
-const isUnsafeModule = S.is(UnsafeModuleSpecifier)
+).pipe(
+  $I.annotate("UnsafeModuleSpecifier", { description: "A specifier that names the unsafe-assert module" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** Every node under `root`, depth first, with the parent of each. */
 const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
@@ -257,7 +266,11 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
   const names: Array<string> = ["unsafeAssert"]
   const namespaces: Array<string> = []
   for (const node of nodes) {
-    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || !isUnsafeModule(node["source"]["value"]))
+    if (
+      node.type !== "ImportDeclaration" ||
+      !isNode(node["source"]) ||
+      !UnsafeModuleSpecifier.is(node["source"]["value"])
+    )
       continue
     for (const specifier of children(node)) {
       if (!isNode(specifier["local"])) continue
@@ -280,13 +293,13 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
     if (
       (node.type === "ExportAllDeclaration" || node.type === "ExportNamedDeclaration") &&
       isNode(node["source"]) &&
-      isUnsafeModule(node["source"]["value"]) &&
+      UnsafeModuleSpecifier.is(node["source"]["value"]) &&
       node["exportKind"] !== "type"
     )
       return true
     if (
       node.type === syntaxNodeTypes.Literal &&
-      isUnsafeModule(node["value"]) &&
+      UnsafeModuleSpecifier.is(node["value"]) &&
       (parent.type === "ImportExpression" ||
         (parent.type === "CallExpression" && isNode(parent["callee"]) && parent["callee"]["name"] === "require"))
     )
@@ -536,6 +549,10 @@ const Profile = jsoncOf(
       })
     )
   }).pipe($I.annotate("AssertionsProfile", { description: "The type-assertion ban's configuration, as it must be" }))
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** Whether a directive turns the rule off: it names it, under either plugin's spelling. */
@@ -616,7 +633,32 @@ export const AssertionsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("AssertionsFinding", {
     description: "The type-assertion ban's lists only shrink and name only files that still hold one"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    assertionsSentence: schema.match({
+      Clean: ({ listed }) =>
+        out(`assertions:check OK  the type-assertion ban's lists name ${listed} files, each still holding one`),
+      Refused: () => err(`assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`),
+      Unreadable: ({ why }) => err(`  ${why}`),
+      Standing: ({ file, words }) => err(`  ${file}  ${words}`),
+      Uncounted: ({ file }) =>
+        err(
+          `  ${file}  is in one of the lists of ${assertionsConfig} or in its ledger but not both: the two name the same files`
+        ),
+      Ledger: ({ said }) => err(`  ${said}`),
+      Silenced: ({ directive, place }) =>
+        err(`  ${place}  a comment that turns the type-assertion rule off (${directive}): no comment does. Remove it`),
+      Cast: ({ place }) =>
+        err(
+          `  ${place}  reaches \`cast\` of effect/Function, a type assertion no rule sees: decode, narrow, or use unsafeAssert with a reason in ${unsafeAssertionsLedger}`
+        )
+    })
+  }))
 )
 
 /**
@@ -696,30 +738,6 @@ export declare namespace AssertionsFinding {
     | Cast.Encoded
 }
 
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const assertionsSentence: (finding: AssertionsFinding) => Line = AssertionsFinding.match({
-  Clean: ({ listed }) =>
-    out(`assertions:check OK  the type-assertion ban's lists name ${listed} files, each still holding one`),
-  Refused: () => err(`assertions:check FAIL  the type-assertion ban's lists (${assertionsConfig}) do not hold:`),
-  Unreadable: ({ why }) => err(`  ${why}`),
-  Standing: ({ file, words }) => err(`  ${file}  ${words}`),
-  Uncounted: ({ file }) =>
-    err(
-      `  ${file}  is in one of the lists of ${assertionsConfig} or in its ledger but not both: the two name the same files`
-    ),
-  Ledger: ({ said }) => err(`  ${said}`),
-  Silenced: ({ directive, place }) =>
-    err(`  ${place}  a comment that turns the type-assertion rule off (${directive}): no comment does. Remove it`),
-  Cast: ({ place }) =>
-    err(
-      `  ${place}  reaches \`cast\` of effect/Function, a type assertion no rule sees: decode, narrow, or use unsafeAssert with a reason in ${unsafeAssertionsLedger}`
-    )
-})
-
 /** The ledger's file, from the root. */
 export const assertionsLedger = ledgerShard("assertions")
 
@@ -736,7 +754,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
   const refused = (problems: ReadonlyArray<AssertionsFinding>) =>
     A.prepend<AssertionsFinding, AssertionsFinding>(problems, AssertionsFinding.cases.Refused.make({}))
   const text = yield* repo.text(repo.join(repo.root, assertionsConfig))
-  const config = S.decodeOption(Profile, { onExcessProperty: "error" })(text)
+  const config = Profile.decodeOption(text, { onExcessProperty: "error" })
   if (O.isNone(config)) {
     return refused([
       AssertionsFinding.cases.Unreadable.make({
@@ -835,7 +853,7 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
 type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, UnsafeApproval>>>>
 
 const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> =>
-  S.decodeOption(UnsafeLedger, { onExcessProperty: "error" })(text)
+  UnsafeLedger.decodeOption(text, { onExcessProperty: "error" })
 
 /** Each reason of an approval with its count. */
 const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<Record<string, number>> =>
@@ -935,7 +953,7 @@ const decisionStandingOf = Effect.fn("Assertions.decisionStandingOf")(function* 
   const repo = yield* Repo
   if (UnsafeApproval.guards.Counted(approval)) return DecisionStanding.Unnamed()
   const { decision } = approval
-  if (!isApprovingDecisionPath(decision)) return DecisionStanding.Outside({ decision })
+  if (!ApprovingDecisionPath.is(decision)) return DecisionStanding.Outside({ decision })
   const listed = yield* repo.run("git", ["--literal-pathspecs", "ls-files", "-z", "-s", "--", decision], {
     cwd: repo.root
   })

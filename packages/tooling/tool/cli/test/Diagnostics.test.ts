@@ -21,8 +21,8 @@ import { render } from "../src/Report.schema.ts"
 import {
   diagnostics,
   diagnosticsLedger,
-  diagnosticsSentence,
-  directiveLines
+  directiveLines,
+  DiagnosticsFinding
 } from "../src/commands/Laws/Diagnostics.check.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import type { Tree } from "./support/tree.ts"
@@ -39,7 +39,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* diagnostics()
-  return printed(render(diagnosticsSentence)(found))
+  return printed(render(DiagnosticsFinding.diagnosticsSentence)(found))
 })
 
 const off = `// ${diagnosticDirective} strictEffectProvide:off\nconst a = 1\n// ${diagnosticDirective}-next-line floatingEffect:off\nconst b = 2\nconst said = "${diagnosticDirective} schemaSync:off"\n`
@@ -158,7 +158,7 @@ describe("laws diagnostics", () => {
       })
       const run = Effect.gen(function* () {
         const found = yield* diagnostics()
-        return printed(render(diagnosticsSentence)(found))
+        return printed(render(DiagnosticsFinding.diagnosticsSentence)(found))
       })
       const held = { ...ledger({ [listed]: 2 }), [listed]: directives(2) }
       // A branch cut before main lowered the number: it still holds the old one, which main held when it left.
@@ -361,7 +361,7 @@ describe("laws diagnostics", () => {
         const repo = yield* Repo
         yield* repo.run("git", ["init", "-q", "-b", "work"])
         const found = yield* diagnostics()
-        return printed(render(diagnosticsSentence)(found))
+        return printed(render(DiagnosticsFinding.diagnosticsSentence)(found))
       })
       const said = yield* inTree(ledger({}), nomain)
       expect(said).toContain(

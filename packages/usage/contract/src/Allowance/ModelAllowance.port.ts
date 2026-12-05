@@ -99,6 +99,10 @@ export class ModelCallsUsedUp extends S.TaggedError<ModelCallsUsedUp, { readonly
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
 }
 /**
  * `ModelCallsUsedUp` on the wire.

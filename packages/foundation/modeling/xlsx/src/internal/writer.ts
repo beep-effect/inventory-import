@@ -92,8 +92,6 @@ const escaped: {
   return Iterable.reduce(units, "", (out, unit) => out + unit)
 })
 
-const numberText = S.encodeResult(S.FiniteFromString)
-
 const cellXml: {
   (row: number, styleOf: (id: number) => number): (cell: Cell) => Result.Result<string, S.SchemaError>
   (cell: Cell, row: number, styleOf: (id: number) => number): Result.Result<string, S.SchemaError>
@@ -102,7 +100,8 @@ const cellXml: {
   const style = styleOf(cell.format.id)
   const open = `<c r="${reference}"${style === 0 ? "" : ` s="${style}"`}`
   const formula = O.match(cell.formula, { onNone: () => "", onSome: (text) => `<f>${escaped(text, false)}</f>` })
-  const numeric = (value: number) => Result.map(numberText(value), (text) => `${open}>${formula}<v>${text}</v></c>`)
+  const numeric = (value: number) =>
+    Result.map(S.encodeResult(S.FiniteFromString)(value), (text) => `${open}>${formula}<v>${text}</v></c>`)
   return XlsxValue.match(cell.value, {
     Blank: () => Result.succeed(`${open}>${formula}</c>`),
     Text: ({ text }) =>

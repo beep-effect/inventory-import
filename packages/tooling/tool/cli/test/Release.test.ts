@@ -20,11 +20,11 @@ import {
   next,
   notesOf,
   release,
-  releaseSentence,
-  tagSentence,
   verifyHead,
   verifyTag,
-  versionOf
+  versionOf,
+  ReleaseFinding,
+  TagFinding
 } from "../src/commands/Release/Release.task.ts"
 /**
  * `release` on a small repository of its own: a real git history in a temporary folder with a remote of its own (a
@@ -149,7 +149,7 @@ const releasing: {
   ): Effect.fn.Return<Released, RepoError, Repo | R> {
     const context = yield* Layer.build(check).pipe(Effect.scoped)
     const found = yield* release(kind).pipe(Effect.provideContext(context))
-    const lines = printed(render(releaseSentence)(found))
+    const lines = printed(render(ReleaseFinding.releaseSentence)(found))
     const branch = yield* git("rev-parse", "--abbrev-ref", "HEAD")
     const tags = yield* git("tag", "--list")
     const branches = yield* git("branch", "--format=%(refname:short)")
@@ -695,9 +695,11 @@ describe("release", () => {
           yield* git("tag", "-a", "v0.7.1", "-m", "v0.7.1")
           yield* published
           const found = yield* verifyTag("v0.7.1")
-          expect(A.map(printed(render(tagSentence)(found)), Str.replace(/[0-9a-f]{7} /, "<hash> "))).toEqual([
-            "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> (no message)"
-          ])
+          expect(A.map(printed(render(TagFinding.tagSentence)(found)), Str.replace(/[0-9a-f]{7} /, "<hash> "))).toEqual(
+            [
+              "err: release FAIL  v0.7.1 carries what origin/main does not hold, and a release carries only what landed on main:\n  <hash> (no message)"
+            ]
+          )
         })
       )
   )
@@ -823,7 +825,8 @@ describe("release's rules", () => {
 })
 
 describe("release verify, the production deploy's guard", () => {
-  const verified = (tag: string) => Effect.map(verifyTag(tag), (found) => printed(render(tagSentence)(found)))
+  const verified = (tag: string) =>
+    Effect.map(verifyTag(tag), (found) => printed(render(TagFinding.tagSentence)(found)))
 
   /** v0.7.0 cut and pushed, and the checkout on release/0.7. */
   const released = Effect.gen(function* () {
@@ -1212,7 +1215,7 @@ describe("release verify-head, what the deploy runs after CI passed on a release
     ): Effect.Effect<{ readonly said: ReadonlyArray<string>; readonly tag: string }, RepoError, Repo>
   } = dual(2, (branch: string, commit: string) =>
     Effect.map(verifyHead({ branch, commit }), (found) => ({
-      said: A.map(printed(render(tagSentence)(found)), Str.replace(/\b[0-9a-f]{7}\b/g, "<hash>")),
+      said: A.map(printed(render(TagFinding.tagSentence)(found)), Str.replace(/\b[0-9a-f]{7}\b/g, "<hash>")),
       tag: O.getOrElse(deployable(found), () => "none")
     }))
   )

@@ -19,7 +19,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
@@ -201,17 +201,25 @@ export const applyPatch: {
    */
   (before: O.Option<RowDecision>, patch: Patch): RowDecision
 } = dual(2, (before: O.Option<RowDecision>, patch: Patch): RowDecision => {
-  const d = O.match(before, { onNone: () => nothingDecided, onSome: identity })
+  const d = O.match(before, { onNone: () => RowDecision.empty, onSome: identity })
   return Patch.match(patch, {
     Accept: ({ column }) =>
-      decisionOf({ ...d, reverted: without(d.reverted, column), accepted: [...without(d.accepted, column), column] }),
-    Edit: ({ column, value }) => decisionOf({ ...d, edits: { ...d.edits, [column]: value } }),
-    LeaveOut: () => decisionOf({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
-    Keep: () => decisionOf({ ...d, place: RowPlace.cases.Kept.make({}) }),
-    PutBack: () => decisionOf({ ...d, place: putBack(d.place) }),
+      RowDecision.fromParts({
+        ...d,
+        reverted: without(d.reverted, column),
+        accepted: [...without(d.accepted, column), column]
+      }),
+    Edit: ({ column, value }) => RowDecision.fromParts({ ...d, edits: { ...d.edits, [column]: value } }),
+    LeaveOut: () => RowDecision.fromParts({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
+    Keep: () => RowDecision.fromParts({ ...d, place: RowPlace.cases.Kept.make({}) }),
+    PutBack: () => RowDecision.fromParts({ ...d, place: putBack(d.place) }),
     Revert: ({ column }) =>
-      decisionOf({ ...d, reverted: [...without(d.reverted, column), column], accepted: without(d.accepted, column) }),
-    Stored: ({ choice }) => decisionOf({ ...d, stored: StoredChoice.cases[choice].make({}) })
+      RowDecision.fromParts({
+        ...d,
+        reverted: [...without(d.reverted, column), column],
+        accepted: without(d.accepted, column)
+      }),
+    Stored: ({ choice }) => RowDecision.fromParts({ ...d, stored: StoredChoice.cases[choice].make({}) })
   })
 })
 

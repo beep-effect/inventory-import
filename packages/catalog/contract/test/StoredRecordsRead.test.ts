@@ -57,7 +57,7 @@ describe("an upload's head", () => {
   it.effect(
     "is read with its columns at their places and each note naming a row once",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(UploadHead)(head)
+      const read = yield* UploadHead.decodeEffect(head)
       expect(read.columns.length).toBe(3)
     })
   )
@@ -66,13 +66,13 @@ describe("an upload's head", () => {
     { refused: "two columns at one place", sent: twoAtOnePlace },
     { refused: "a letter that is not its place's", sent: wrongLetter },
     { refused: "a note naming a row twice", sent: rowTwice }
-  ])("refuses $refused", ({ sent }) => Effect.flip(S.decodeEffect(UploadHead)(sent)))
+  ])("refuses $refused", ({ sent }) => Effect.flip(UploadHead.decodeEffect(sent)))
 
   it.effect.each([
     { stored: "two columns at one place", read: twoAtOnePlace },
     { stored: "a letter that is not its place's", read: wrongLetter },
     { stored: "a note naming a row twice", read: rowTwice }
-  ])("stored with $stored still reads", ({ read }) => S.decodeEffect(StagedHead)(read))
+  ])("stored with $stored still reads", ({ read }) => StagedHead.decodeEffect(read))
 })
 
 const move: ColumnMove.Encoded = { field: "unitCost", at: 12, was: 5, column: 7 }
@@ -96,7 +96,7 @@ describe("a column move", () => {
   it.effect(
     "stored before the check still reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(ColumnMove)({ ...move, column: 5, knownFrom: 13 })
+      const read = yield* ColumnMove.decodeEffect({ ...move, column: 5, knownFrom: 13 })
       expect(read.was).toStrictEqual(read.column)
     })
   )
@@ -130,7 +130,7 @@ describe("a match's take-back", () => {
   it.effect(
     "stored before the check still reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(MatchTakeBack)({ ...takeBack, rows: ["row-4", "row-4"], count: 1 })
+      const read = yield* MatchTakeBack.decodeEffect({ ...takeBack, rows: ["row-4", "row-4"], count: 1 })
       expect(read.count).toBe(1)
     })
   )
@@ -189,7 +189,7 @@ describe("a changed value in the activity view", () => {
   it.effect(
     "reads with a row of the file and a part of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(ChangeRecord)(change)
+      const read = yield* ChangeRecord.decodeEffect(change)
       expect(read.rowNumber).toBe(12)
     })
   )
@@ -198,7 +198,7 @@ describe("a changed value in the activity view", () => {
     { refused: "row 0", sent: { ...change, rowNumber: 0 } },
     { refused: "part 0", sent: { ...change, part: 0 } },
     { refused: "a part past the last", sent: { ...change, part: maxPart + 1 } }
-  ])("refuses $refused", ({ sent }) => Effect.flip(S.decodeEffect(ChangeRecord)(sent)))
+  ])("refuses $refused", ({ sent }) => Effect.flip(ChangeRecord.decodeEffect(sent)))
 })
 
 it.effect(
@@ -206,11 +206,12 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const evidence = ProposalEvidence.cases.TrimSpaces.make({ cell: " blue ", rows: 2 })
     const change = { how: "AppliedByRule", field: "name", from: " blue ", to: "blue" } as const
-    const decode = S.decodeUnknownEffect(StoredJsonChange)
-    const encoded = yield* decode({ ...change, basis: evidence }).pipe(Effect.flatMap(S.encodeEffect(StoredJsonChange)))
+    const encoded = yield* StoredJsonChange.decodeUnknownEffect({ ...change, basis: evidence }).pipe(
+      Effect.flatMap(StoredJsonChange.encodeEffect)
+    )
     expect(encoded).toMatchObject({ basis: evidence })
     const text = '{"_tag":"TrimSpaces","cell":" blue ","rows":2}'
-    const previous = yield* decode({ ...change, basis: text })
+    const previous = yield* StoredJsonChange.decodeUnknownEffect({ ...change, basis: text })
     expect(previous).toMatchObject({ basis: ProposalEvidence.cases.Legacy.make({ text }) })
   })
 )

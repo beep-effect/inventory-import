@@ -29,6 +29,7 @@ import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -52,8 +53,6 @@ import ontology from "../generated/inventory.owl.ttl?raw"
 import lock from "../robot.lock.json" with { type: "json" }
 import { $I } from "./internal/identity.ts"
 
-const decodeUrl = S.decodeUnknownOption(S.URLFromString)
-
 /**
  * An address the fetch asks for as it is written: one that URL parsing reads back unchanged. A `.` or `..` step, or a
  * raw backslash, is rewritten before the request, so the jar fetched would not be the one the pin names. The pin's
@@ -61,19 +60,23 @@ const decodeUrl = S.decodeUnknownOption(S.URLFromString)
  * ontology gate findings are fixed one PR each").
  */
 const parsesAsWritten = S.makeFilter(
-  (address: string) => O.exists(decodeUrl(address), (parsed) => parsed.href === address),
+  (address: string) => O.exists(S.decodeOption(S.URLFromString)(address), (parsed) => parsed.href === address),
   { expected: "an address URL parsing reads back as it is written" }
 )
 
 const Sha256 = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
   $I.annotate("Sha256", { description: "A SHA-256 digest in lower-case hexadecimal" })
 )
-const JavaMajor = S.Int.check(S.isGreaterThan(0)).annotate({ description: "A positive Java major version" })
+const JavaMajor = S.Int.check(S.isGreaterThan(0))
+  .annotate({ description: "A positive Java major version" })
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
 const ObservedJarBytes = S.ByteSizeFromNumber.check(S.isLessThanOrEqualToBigInt(BigInt(Number.MAX_SAFE_INTEGER))).pipe(
   $I.annotate("ObservedJarBytes", { description: "The byte count of a jar on the machine" })
 )
-
-const decodeSemVer = S.decodeUnknownOption(S.SemVerFromString)
 
 /**
  * A release as its tag is written: `v` and a semantic version in its one spelling, with no leading zero. The same text
@@ -82,7 +85,7 @@ const decodeSemVer = S.decodeUnknownOption(S.SemVerFromString)
  */
 const Release = S.String.check(
   S.isPattern(/^v\d+\.\d+\.\d+$/),
-  S.makeFilter((tag: string) => O.isSome(decodeSemVer(Str.slice(1)(tag))), {
+  S.makeFilter((tag: string) => O.isSome(S.decodeOption(S.SemVerFromString)(Str.slice(1)(tag))), {
     expected: "v and a semantic version with no leading zero, as v1.9.11"
   })
 ).pipe($I.annotate("Release", { description: "A ROBOT release as its tag is written" }))
@@ -116,7 +119,10 @@ export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbo
     javaMajor: JavaMajor.pipe(S.annotateKey({ description: "The major version of the Java that runs the jar" }))
   },
   { description: "The pin of the reasoner's two tools" }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 /** `RobotLock` on the wire. */
 export declare namespace RobotLock {
   export interface Encoded {
@@ -136,7 +142,7 @@ export declare namespace RobotLock {
  *
  * @example robotPin // RobotLock { release: "v1.9.11", javaMajor: 17, … }
  */
-export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
+export const robotPin = RobotLock.decodeUnknownEffect(lock)
 
 /**
  * The major version a Java's version text names: `17.0.2` is 17, and the old form `1.8.0_292` is 8.
@@ -149,7 +155,7 @@ export const majorOf = (version: string): O.Option<number> =>
     O.orElse(Str.match(/^1\.(\d+)/)(version), () => Str.match(/^(\d+)/)(version)),
     O.flatMap(A.get(1)),
     O.map(Number),
-    O.filter(S.is(JavaMajor))
+    O.filter(JavaMajor.is)
   )
 
 /** The version a Java probe reports and the major it names, when readable. */
@@ -189,7 +195,10 @@ export const JavaVersionFromProbe = S.String.pipe(
     decode: SchemaGetter.transform((stderr: string) => O.flatMap(Str.match(/version "([^"]+)"/)(stderr), A.get(1))),
     encode: SchemaGetter.forbidden(() => "a version is not written back as the lines java printed")
   }),
-  $I.annotate("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" })
+  $I.annotate("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 /** Runtime type of {@link JavaVersionFromProbe}. */
 export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
@@ -206,7 +215,9 @@ export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symb
       S.annotateKey({ description: "The version it says it is; none when nothing answers there" })
     )
   }).pipe($I.annotate("JavaFound", { description: "One place a Java may be, and the version found there" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 /** `JavaFound` on the wire. */
 export declare namespace JavaFound {
   export interface Encoded {
@@ -221,7 +232,9 @@ export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol
     sha256: Sha256.pipe(S.annotateKey({ description: "The sha256 of the bytes on the machine, in hex" })),
     bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "How many bytes are there" }))
   }).pipe($I.annotate("JarFound", { description: "The jar as the machine holds it" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 /** `JarFound` on the wire. */
 export declare namespace JarFound {
   export interface Encoded {
@@ -281,7 +294,10 @@ export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand
     )
   },
   { description: "No Java of the pinned major version is installed." }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly is = S.is(this)
+}
 /** `JavaNotPinned` on the wire. */
 export declare namespace JavaNotPinned {
   export interface Encoded {
@@ -301,7 +317,9 @@ export class GateFailed extends S.TaggedError<GateFailed, { readonly brand: uniq
   "GateFailed",
   { gate: S.String.pipe(S.annotateKey({ description: "The gate that failed, as its command is named" })) },
   { description: "A gate failed and has said why." }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /** `GateFailed` on the wire. */
 export declare namespace GateFailed {
   export interface Encoded {
@@ -324,7 +342,9 @@ export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand
     reason: S.String.pipe(S.annotateKey({ description: "What the fetch came to" }))
   },
   { description: "The reasoner's jar could not be fetched." }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /** `JarNotFetched` on the wire. */
 export declare namespace JarNotFetched {
   export interface Encoded {
@@ -347,7 +367,11 @@ export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: 
     bytes: ObservedJarBytes.pipe(S.annotateKey({ description: "The size of the jar on the machine" }))
   },
   { description: "The reasoner's jar is not the approved file." }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly is = S.is(this)
+}
 /** `JarNotPinned` on the wire. */
 export declare namespace JarNotPinned {
   export interface Encoded {
@@ -371,7 +395,9 @@ export class RunRefused extends S.TaggedError<RunRefused, { readonly brand: uniq
     output: S.String.pipe(S.annotateKey({ description: "What ROBOT printed" }))
   },
   { description: "A run of the reasoner did not come to what it must." }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 /** `RunRefused` on the wire. */
 export declare namespace RunRefused {
   export interface Encoded {
@@ -578,7 +604,10 @@ export const ReasonOutcomeFromResult = RobotResult.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an outcome is not written back as the reasoner's output")
   }),
-  $I.annotate("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" })
+  $I.annotate("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 /** Runtime type of {@link ReasonOutcomeFromResult}. */
 export type ReasonOutcomeFromResult = typeof ReasonOutcomeFromResult.Type
@@ -613,6 +642,8 @@ export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
    * @example Run.documentOf(runs[0]) // the generated ontology, then the thread's graph
    */
   static readonly documentOf = (run: Run): string => A.join(run.files, "\n")
+
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 /** `Run` on the wire. */
 export declare namespace Run {
@@ -810,7 +841,7 @@ const reasonOne: {
       })
     }
     const reasoned = yield* machine.robot(RobotRequest.make({ java, command: "reason", document }))
-    const outcome = yield* S.decodeEffect(ReasonOutcomeFromResult)(reasoned).pipe(
+    const outcome = yield* ReasonOutcomeFromResult.decodeEffect(reasoned).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.die(Invariant.make({ message: "a reasoner's result did not read as one of its three outcomes" }))
       )

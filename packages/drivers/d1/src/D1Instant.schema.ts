@@ -15,6 +15,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /** The first and last moments whose ISO text has a four-digit year. */
@@ -65,7 +67,12 @@ export const D1Instant = WrittenText.pipe(S.decodeTo(S.DateTimeUtc, SchemaTransf
   .pipe(
     $I.annotate("D1Instant", {
       description: "A moment as D1 stores it: ISO 8601 text in UTC with a four-digit year, which sorts as time"
-    })
+    }),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeEffect: S.encodeEffect(schema),
+      is: S.is(schema)
+    }))
   )
 
 /**

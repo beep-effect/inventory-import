@@ -20,9 +20,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { WholeMillis, stopwatch } from "../../internal/time.ts"
@@ -60,7 +61,28 @@ export const ModelFinding = S.TaggedUnion({
     raw: S.NonEmptyString.pipe(S.annotateKey({ description: "The link as written" })),
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why it resolves to no record" }))
   }
-}).pipe($I.annotate("ModelFinding", { description: "What the documentation model's command reports" }))
+}).pipe(
+  $I.annotate("ModelFinding", { description: "What the documentation model's command reports" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints, every one to standard output: an unresolved link is reported, not refused, until the
+     * documentation check refuses it.
+     *
+     * @category rendering
+     */
+    modelSentence: schema.match({
+      Inputs: ({ output }) => out(`docs model  wrote compiler input hash to ${output}`),
+      Written: ({ output, packages, modules, records, links, unresolved, millis }) =>
+        out(
+          `docs model  ${output} written: ${packages} packages, ${modules} modules, ${records} records, ${links} links (${unresolved} resolve to no record), in ${Math.trunc(Duration.toMillis(millis))} ms`
+        ),
+      Current: ({ output }) =>
+        out(`docs model  ${output} is current: its sources are unchanged (--force writes it again)`),
+      Unresolved: ({ file, line, raw, reason }) =>
+        out(`  link resolves to no record  ${file}:${line}  ${raw}  ${reason}`)
+    })
+  }))
+)
 
 /** The decoded value of `ModelFinding`. */
 export type ModelFinding = typeof ModelFinding.Type
@@ -108,22 +130,6 @@ export declare namespace ModelFinding {
 }
 
 /**
- * The line each finding prints, every one to standard output: an unresolved link is reported, not refused, until the
- * documentation check refuses it.
- *
- * @category rendering
- */
-export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match({
-  Inputs: ({ output }) => out(`docs model  wrote compiler input hash to ${output}`),
-  Written: ({ output, packages, modules, records, links, unresolved, millis }) =>
-    out(
-      `docs model  ${output} written: ${packages} packages, ${modules} modules, ${records} records, ${links} links (${unresolved} resolve to no record), in ${Math.trunc(Duration.toMillis(millis))} ms`
-    ),
-  Current: ({ output }) => out(`docs model  ${output} is current: its sources are unchanged (--force writes it again)`),
-  Unresolved: ({ file, line, raw, reason }) => out(`  link resolves to no record  ${file}:${line}  ${raw}  ${reason}`)
-})
-
-/**
  * Where the model of these packages is written, in the documents' folder of the repository's data: `model.json` for
  * the workspace, and for one package its folder with each slash read as `-`.
  *
@@ -137,6 +143,10 @@ export const modelOutput = (packages: O.Option<DocPackage>): string =>
 
 const Stored = S.fromJsonString(
   S.Struct({ inputHash: S.NullOr(S.String), generatedAt: S.optionalKey(S.DateTimeUtcFromString) })
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 // Every link of a record, with the file it is written in.
@@ -303,7 +313,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   }
   const present = yield* repo.exists(path)
   const written = present ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
-  const stored = O.filter(O.flatMap(written, S.decodeOption(Stored)), ({ inputHash }) => inputHash === hash)
+  const stored = O.filter(O.flatMap(written, Stored.decodeOption), ({ inputHash }) => inputHash === hash)
   if (O.isSome(stored) && !options.force) {
     return [ModelFinding.cases.Current.make({ output })]
   }
@@ -312,8 +322,8 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   const model = yield* extractor.model({ packages: chosen, generatedAt, inputHash: hash })
   const unwritable = (cause: S.SchemaError) =>
     RepoError.make({ path: output, message: `the model could not be written: ${cause.message}` })
-  const encoded = yield* S.encodeEffect(DocModel)(model).pipe(Effect.mapError(unwritable))
-  const json = yield* S.encodeEffect(DocModelJson)(model).pipe(Effect.mapError(unwritable))
+  const encoded = yield* DocModel.encodeEffect(model).pipe(Effect.mapError(unwritable))
+  const json = yield* DocModelJson.encodeEffect(model).pipe(Effect.mapError(unwritable))
   yield* repo.write(path, `${json}\n`)
   if (local && O.isSome(one)) {
     const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({

@@ -39,6 +39,7 @@ import * as Formatters from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { unsafeAssert } from "@beep/unsafe-assert"
 
 import { fromDraft, proposing, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
@@ -240,7 +241,12 @@ const press: {
 const node = new HTMLElement()
 
 /** One region in a registry of its own, with the caller's decisions atom counting every write it is sent. */
-const SearchName = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
+const SearchName = S.String.pipe(
+  S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
+)
 
 const startWorld = { kinds: problemKinds, rows: makeRows({ size: 178 }) }
 const makeWorld = (given: {
@@ -1026,7 +1032,7 @@ describe("the review region's atoms", () => {
       assertTrue(O.isSome(row), "expected a present test value")
       const name = row.value.cells.name
       assertDefined(name)
-      const read = O.getSuccess(S.decodeResult(SearchName)(name))
+      const read = O.getSuccess(SearchName.decodeResult(name))
       assertTrue(O.isSome(read), "a fixture name is search text")
       return read.value
     }
@@ -1166,7 +1172,7 @@ describe("a press handed on as one act", () => {
     const act = at.acts[0]
     assertDefined(act)
     assertTrue(Act.guards.Group(act))
-    expect(S.is(Step)(act.step)).toBe(true)
+    expect(Step.is(act.step)).toBe(true)
     expect(act.count).toBe(9)
     expect(act.label).toBe("9 fixes accepted")
     // One part: every row got the same patch, the proposed unit accepted, with no undone rule fix to put back.

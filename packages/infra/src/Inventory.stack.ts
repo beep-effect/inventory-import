@@ -450,6 +450,7 @@ export const inventory = Effect.gen(function* () {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
         authSiteWorker: website.workerName,
+        authModelWorker: models.workerName,
         authProjectId: project.projectId,
         authBranchId: branch.branchId,
         authParentBranchId: project.defaultBranchId,
@@ -492,7 +493,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
   Layer.provideMerge(
     Layer.unwrap(
       Effect.map(Alchemy.Stage, (stage) =>
-        AuthIntegrationStageName.is(stage) || S.is(AuthAccessPlan.fields.stage)(stage) ? Neon.providers() : Layer.empty
+        AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
       )
     )
   )

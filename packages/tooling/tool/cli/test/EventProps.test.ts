@@ -23,9 +23,9 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { eventProps, eventPropsLedger, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
+import { eventProps, eventPropsLedger, EventPropsFinding } from "../src/commands/Laws/EventProps.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
-import { isEventName, readEventProps } from "../src/commands/Laws/internal/eventPropsCode.ts"
+import { EventPropName, readEventProps } from "../src/commands/Laws/internal/eventPropsCode.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
 import { uiComponentsOf, uiComponentsWithPropsOf } from "../src/commands/Laws/internal/uiComponentsCode.ts"
 import { noticesFolder, pageHeaderSource, reviewPropsSource, viewsSource } from "./support/rootSources.ts"
@@ -67,7 +67,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
     discard: true
   })
   const found = yield* eventProps()
-  return render(eventPropsSentence)(found)
+  return render(EventPropsFinding.eventPropsSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})
@@ -101,10 +101,9 @@ export type RegionProps = {
 
 describe("laws event-props", () => {
   it("names an event prop by on and a capital letter, never onboarding or online", () => {
-    expect(A.filter(["onSave", "onX", "on", "onboarding", "online", "once", "Onward", "son"], isEventName)).toEqual([
-      "onSave",
-      "onX"
-    ])
+    expect(
+      A.filter(["onSave", "onX", "on", "onboarding", "online", "once", "Onward", "son"], EventPropName.is)
+    ).toEqual(["onSave", "onX"])
   })
 
   it("refuses an atom named on<X> in a props type of a .ts file, and passes one named for its atom", () => {

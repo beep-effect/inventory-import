@@ -29,6 +29,7 @@ import * as Str from "effect/String"
 import { parseSync } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Budget, Stopped } from "./budget.ts"
@@ -77,7 +78,23 @@ export const HowKind = LiteralKit([
   "Key",
   "ObjectLiteral",
   "IsTagged"
-]).pipe($I.annotate("HowKind", { description: "How a _tag is told apart or built by hand" }))
+]).pipe(
+  $I.annotate("HowKind", { description: "How a _tag is told apart or built by hand" }),
+  withStatics((schema) => ({
+    sayHow: schema.match({
+      "===": (how) => `_tag ${how}`,
+      "!==": (how) => `_tag ${how}`,
+      "==": (how) => `_tag ${how}`,
+      "!=": (how) => `_tag ${how}`,
+      Argument: () => "a _tag handed to a call",
+      Method: () => "a method called on a _tag",
+      Key: () => "a record read by a _tag",
+      ObjectLiteral: () => "an object built with a _tag key: use the case's own constructor or .make",
+      IsTagged: () =>
+        "P.isTagged with a tag as a string: it takes any value, so a misspelled tag compiles. Use the type's guards, match or Match.valueTags"
+    })
+  }))
+)
 
 /**
  * The decoded value of `HowKind`.
@@ -984,7 +1001,7 @@ const placesIn: {
     // A side that names a tag compares by it, words or none (`${x._tag}:${n}` === "Idle:1").
     const tells = (inner: Node): boolean => carries(inner) || namesTag(inner, here)
     const operator = node["operator"]
-    if (node.type === "BinaryExpression" && S.is(Comparison)(operator)) {
+    if (node.type === "BinaryExpression" && Comparison.is(operator)) {
       if (A.some(A.getSomes([child(node, "left"), child(node, "right")]), tells)) {
         found.push(ByHand.make({ line: lineAt(node.start), how: operator }))
       }

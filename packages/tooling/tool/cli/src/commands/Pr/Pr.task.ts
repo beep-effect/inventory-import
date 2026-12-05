@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { loopLabel } from "@beep/agent-record-model/LoopProposal"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { readRemoteRefs } from "../../GitAnswer.schema.ts"
@@ -38,8 +39,6 @@ import type { Detected } from "./Session.task.ts"
 import { detectSession } from "./Session.task.ts"
 import { SessionSources } from "./SessionSources.service.ts"
 import type { PullRequest } from "./Sources.schema.ts"
-
-const decodePlace = S.decodeOption(NamedPlace)
 
 /** git in the repository; its trimmed output, or a `RepoError` naming the step. */
 const git = Effect.fn("Pr.git")(function* (call: {
@@ -70,7 +69,7 @@ const workspaceName: Effect.Effect<O.Option<NamedPlace>, RepoError, Repo> = Effe
     args: ["rev-parse", "--path-format=absolute", "--git-common-dir"]
   })
   const clone = yield* readRepoPath(repo.dirname(common))
-  return decodePlace(clone.name)
+  return NamedPlace.decodeOption(clone.name)
 })
 
 /** The packets the branch's diff against `origin/<base>` touches; none, said, when the diff cannot be read. */
@@ -114,22 +113,25 @@ const PrOutcome = S.TaggedUnion({
   Current: existing,
   Replaced: outcomeEvidence,
   BodyCurrent: outcomeEvidence
-}).pipe($I.annotate("PrOutcome", { description: "The action taken on the pull request and its evidence" }))
+}).pipe(
+  $I.annotate("PrOutcome", { description: "The action taken on the pull request and its evidence" }),
+  withStatics((schema) => ({
+    outcomeSentence: schema.match({
+      Opened: ({ number, url }) => `Opened #${number} with its provenance footer: ${url.href}`,
+      Replaced: ({ number, url }) => `Replaced the body of #${number}, footer kept: ${url.href}`,
+      Stamped: ({ number, url }) => `Stamped the provenance footer of #${number}: ${url.href}`,
+      Current: ({ number, url }) =>
+        `The provenance footer of #${number} already names this session; nothing written: ${url.href}`,
+      BodyCurrent: ({ number, url }) =>
+        `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
+    })
+  }))
+)
 type PrOutcome = typeof PrOutcome.Type
 export type { PrOutcome }
 
 /** Distinguishes the actions for consumers of the command result. */
 export const prOutcomeIs = PrOutcome.guards
-
-const outcomeSentence = PrOutcome.match({
-  Opened: ({ number, url }) => `Opened #${number} with its provenance footer: ${url.href}`,
-  Replaced: ({ number, url }) => `Replaced the body of #${number}, footer kept: ${url.href}`,
-  Stamped: ({ number, url }) => `Stamped the provenance footer of #${number}: ${url.href}`,
-  Current: ({ number, url }) =>
-    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`,
-  BodyCurrent: ({ number, url }) =>
-    `The provenance footer of #${number} already names this session; nothing written: ${url.href}`
-})
 
 /** The lines a command prints for what it did, the detection's sentences first. */
 export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
@@ -142,7 +144,7 @@ export const outcomeLines = (outcome: PrOutcome): ReadonlyArray<string> => [
         `pr open: #${outcome.number} is already open; its title and body were left as they are (replace the body with \`bun run beep pr body ${outcome.number} --body-file <file.md>\`)`
       ]
     : []),
-  outcomeSentence(outcome)
+  PrOutcome.outcomeSentence(outcome)
 ]
 /** The context of a stamp: the session, the clone, the packets of the diff against `base`, and now. */
 const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
@@ -162,7 +164,7 @@ const contextFor = Effect.fn("Pr.contextFor")(function* (target: {
   return {
     context: stampContext({
       pr: target.pr,
-      branch: decodePlace(target.branch),
+      branch: NamedPlace.decodeOption(target.branch),
       workspace,
       packets: diff.packets,
       facts: detected.facts,

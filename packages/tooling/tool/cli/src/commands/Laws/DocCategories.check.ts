@@ -7,7 +7,6 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { blockLines, docWords, rewriteCategories } from "../Docs/DocBlock.rules.ts"
@@ -52,7 +51,7 @@ export const categoryFindings = (api: DocApi) => {
   if (A.isReadonlyArrayEmpty(tags)) found.push({ rule: "missing", message: "Public JSDoc must include @category" })
   if (tags.length > 1) found.push({ rule: "duplicate", message: "JSDoc blocks may contain at most one @category tag" })
   A.forEach(tags, (tag) => {
-    if (!S.is(DocCategory)(tag))
+    if (!DocCategory.is(tag))
       found.push({
         rule: "outside",
         message: Str.isEmpty(tag) ? "@category must include a value" : `@category ${tag} is outside the thirteen roles`

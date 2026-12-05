@@ -7,7 +7,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -27,19 +26,15 @@ import {
   patchReadGuards
 } from "../src/commands/Patches/Patches.schema.ts"
 import { PatchKey, patchKeyText, readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
-import { patchesBuild, patchesBuildSentence } from "../src/commands/Patches/PatchesBuild.task.ts"
-import { patchesCarry, patchesCarrySentence } from "../src/commands/Patches/PatchesCarry.task.ts"
-import { patchesCheck, patchesCheckSentence, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
-import {
-  packageOf,
-  patchesInstalled,
-  patchesInstalledSentence
-} from "../src/commands/Patches/PatchesInstalled.check.ts"
+import { patchesBuild, PatchesBuildFinding } from "../src/commands/Patches/PatchesBuild.task.ts"
+import { patchesCarry, PatchesCarryFinding } from "../src/commands/Patches/PatchesCarry.task.ts"
+import { patchesCheck, waits, PatchesCheckFinding } from "../src/commands/Patches/PatchesCheck.check.ts"
+import { packageOf, patchesInstalled, PatchesInstalledFinding } from "../src/commands/Patches/PatchesInstalled.check.ts"
 import {
   patchesProve,
-  patchesProveSentence,
   withoutPatches,
-  withoutSome
+  withoutSome,
+  PatchesProveFinding
 } from "../src/commands/Patches/PatchesProve.task.ts"
 import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
 import type { Tree } from "./support/tree.ts"
@@ -152,7 +147,9 @@ const packed: {
   })
 )
 
-const checked = Effect.map(patchesCheck(), (findings) => printed(render(patchesCheckSentence)(findings)))
+const checked = Effect.map(patchesCheck(), (findings) =>
+  printed(render(PatchesCheckFinding.patchesCheckSentence)(findings))
+)
 
 describe("a patch's header", () => {
   it.effect(
@@ -411,9 +408,9 @@ describe("patches build", () => {
           const text = yield* repo.text(repo.join(repo.root, "packages/patches/left.patch"))
           const next = yield* patchesBuild()
           return [
-            printed(render(patchesBuildSentence)(first)),
+            printed(render(PatchesBuildFinding.patchesBuildSentence)(first)),
             text,
-            printed(render(patchesBuildSentence)(next))
+            printed(render(PatchesBuildFinding.patchesBuildSentence)(next))
           ] as const
         })
       )
@@ -437,7 +434,7 @@ describe("patches carry", () => {
   const after = Effect.gen(function* () {
     const repo = yield* Repo
     const carried = yield* patchesCarry()
-    const lines = printed(render(patchesCarrySentence)(carried))
+    const lines = printed(render(PatchesCarryFinding.patchesCarrySentence)(carried))
     const manifest = yield* repo.text(repo.join(repo.root, "package.json"))
     const { sets } = yield* readPatches()
     const built = yield* repo.text(repo.join(repo.root, "packages/patches/left.patch"))
@@ -490,7 +487,9 @@ describe("patches carry", () => {
 })
 
 describe("patches installed", () => {
-  const installed = Effect.map(patchesInstalled(), (findings) => printed(render(patchesInstalledSentence)(findings)))
+  const installed = Effect.map(patchesInstalled(), (findings) =>
+    printed(render(PatchesInstalledFinding.patchesInstalledSentence)(findings))
+  )
 
   it("reads the package from a key of patchedDependencies, a scoped one too", () => {
     expect([packageOf("left@1.0.0"), packageOf("@x/left@vendor/x-left-aaa.tgz")]).toEqual(["left", "@x/left"])
@@ -498,8 +497,8 @@ describe("patches installed", () => {
 
   it("reads a key of patchedDependencies into its package and resolution, and writes it back", () => {
     const key = "@x/left@vendor/x-left-aaa.tgz"
-    expect(O.map(S.decodeOption(PatchKey)(key), patchKeyText)).toEqual(O.some(key))
-    expect(S.decodeOption(PatchKey)("left")).toEqual(O.none())
+    expect(O.map(PatchKey.decodeOption(key), patchKeyText)).toEqual(O.some(key))
+    expect(PatchKey.decodeOption("left")).toEqual(O.none())
   })
 
   it.effect(
@@ -529,7 +528,7 @@ describe("patches prove", () => {
     const repo = yield* Repo
     yield* repo.run("ln", ["-s", vitest, repo.join(repo.root, "node_modules/vitest")])
     const findings = yield* patchesProve()
-    return printed(render(patchesProveSentence)(findings))
+    return printed(render(PatchesProveFinding.patchesProveSentence)(findings))
   })
   const expects: {
     // literal-case: vitest's matcher names, written into generated test text

@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as MutableList from "effect/MutableList"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { KnownText, UnknownSetting } from "@beep/agent-record-model/Common"
@@ -29,8 +28,6 @@ export const codexParserVersion = ParserVersion.make("codex@2")
 const unknown = UnknownSetting.make({})
 const recorded = (value: O.Option<string>) =>
   O.match(O.filter(value, Str.isNonEmpty), { onNone: () => unknown, onSome: (value) => KnownText.make({ value }) })
-
-const readPage = S.decodeUnknownOption(CodexPage)
 
 /**
  * Read a Codex session from its captured state, history and rollout evidence.
@@ -66,7 +63,7 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         return O.none()
       }
       const page = O.filter(
-        O.flatMap(text, readPage),
+        O.flatMap(text, CodexPage.decodeUnknownOption),
         (value) =>
           codexThreadOf(part.segment.file) === value.thread.id &&
           A.every(value.rows, (row) => (row.thread_id ?? row.id ?? row.parent_thread_id) === value.thread.id)

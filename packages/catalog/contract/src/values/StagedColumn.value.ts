@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { MAX_COLUMN } from "@beep/xlsx/XlsxAddress"
 
 import { $I } from "../internal/identity.ts"
@@ -33,7 +34,14 @@ export class StagedColumn extends S.Opaque<StagedColumn, { readonly brand: uniqu
       description: "A column of the file: its position, Excel's letter and the heading as shown"
     })
   )
-) {}
+) {
+  static readonly isLabel = S.is(this.fields.label)
+
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({ is: S.is(schema) }))
+  )
+}
 
 /** The encoded value of `StagedColumn`, written out. */
 export declare namespace StagedColumn {

@@ -27,12 +27,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -82,7 +83,31 @@ export const OrDieFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("OrDieFinding", {
     description: "No failure is made a defect without naming it (Effect.orDie), or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    orDieSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `or-die:check OK  no failure is made a defect unnamed (${notRead})`
+            : `or-die:check OK  no new failure made a defect unnamed: ${orDieLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(`or-die:check FAIL  a failure is made a defect unnamed. Write what each line says instead (${notRead}):`),
+      Unheld: () => err(`or-die:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place }) => err(`${place}  ${instead}`),
+      Standing: ({ file, words }) => err(`${file}  ${words}`),
+      Ledger: ({ said }) => err(said),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 /**
@@ -114,29 +139,6 @@ const instead = `every failure made a defect unnamed (Effect.orDie): a failure a
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(orDieRead, " and ")} are read but tests and the kit's hashed files; the files in ${orDieLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const orDieSentence: (finding: OrDieFinding) => Line = OrDieFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `or-die:check OK  no failure is made a defect unnamed (${notRead})`
-        : `or-die:check OK  no new failure made a defect unnamed: ${orDieLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(`or-die:check FAIL  a failure is made a defect unnamed. Write what each line says instead (${notRead}):`),
-  Unheld: () => err(`or-die:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place }) => err(`${place}  ${instead}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -183,7 +185,9 @@ const placesIn = Effect.fn("OrDie.placesIn")(function* (
   return O.match(read.unread, {
     onNone: () => A.map(read.found, (line) => OrDieFinding.cases.At.make({ place: `${file}:${line}` })),
     onSome: ({ line, unread }) =>
-      A.of<OrDieFinding>(OrDieFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) }))
+      A.of<OrDieFinding>(
+        OrDieFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
+      )
   })
 })
 

@@ -5,8 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
+import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -24,6 +23,7 @@ import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { makeBetterAuthClient } from "@beep/better-auth/Client"
 import {
   BetterAuthRefused,
+  ChallengeResponse,
   ClientAnswer,
   Credentials,
   NewAccount,
@@ -51,13 +51,13 @@ describe("Better Auth's browser client requests", () => {
       operation: "sign-in",
       path: "/sign-in/email",
       send: (client: BetterAuthClient<never>) => client.signIn(credentials),
-      decode: S.decodeEffect(S.fromJsonString(Credentials))
+      decode: Credentials.FromJson.decodeEffect
     },
     {
       operation: "sign-up",
       path: "/sign-up/email",
       send: (client: BetterAuthClient<never>) => client.signUp(account),
-      decode: S.decodeEffect(S.fromJsonString(NewAccount))
+      decode: NewAccount.FromJson.decodeEffect
     }
   ])(
     "sends the $operation password exactly as typed",
@@ -69,9 +69,10 @@ describe("Better Auth's browser client requests", () => {
       const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
       yield* send(clientWithFetch(requestFetch))
       expect(requestFetch).toHaveBeenCalledTimes(1)
-      const call = A.head(requestFetch.mock.calls)
-      assertTrue(O.isSome(call), "The SDK should send the credentials through fetch")
-      const request = new Request(...call.value)
+      const [call] = requestFetch.mock.calls
+      assertDefined(call)
+      const request = new Request(...call)
+      expect(request.headers.has("x-captcha-response")).toBe(false)
       expect(request.method).toBe("POST")
       expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
       const body = yield* Effect.tryPromise({
@@ -82,6 +83,37 @@ describe("Better Auth's browser client requests", () => {
       expect(Redacted.value(sent.password)).toBe("  a-long-password  ")
       expect(Formatter.format(sent)).toContain("<redacted>")
       expect(Formatter.format(sent)).not.toContain("a-long-password")
+    })
+  )
+  const token = Redacted.make("fixture-challenge-response")
+  it.effect.each([
+    { path: "/sign-in/email", send: (client: BetterAuthClient<never>) => client.signIn(credentials) },
+    { path: "/sign-up/email", send: (client: BetterAuthClient<never>) => client.signUp(account) },
+    {
+      path: "/email-otp/send-verification-otp",
+      send: (client: BetterAuthClient<never>) => client.requestCode(credentials.email)
+    },
+    {
+      path: "/sign-in/email-otp",
+      send: (client: BetterAuthClient<never>) =>
+        client.redeemCode({ email: credentials.email, code: Redacted.make("123456") })
+    }
+  ])(
+    "sends the challenge in the header of $path",
+    Effect.fnUntraced(function* ({ path, send }): Effect.fn.Return<void, BetterAuthRefused | BetterAuthError> {
+      const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
+      yield* send(clientWithFetch(requestFetch)).pipe(Effect.provideService(ChallengeResponse, O.some(token)))
+      expect(requestFetch).toHaveBeenCalledTimes(1)
+      const [call] = requestFetch.mock.calls
+      assertDefined(call)
+      const request = new Request(...call)
+      expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
+      expect(request.headers.get("x-captcha-response")).toBe(Redacted.value(token))
+      const body = yield* Effect.tryPromise({
+        try: () => request.text(),
+        catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
+      })
+      expect(body).not.toContain(Redacted.value(token))
     })
   )
 })

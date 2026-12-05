@@ -11,7 +11,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
@@ -102,7 +101,7 @@ describe("documentation ledger", () => {
       Effect.gen(function* () {
         yield* ledgersCli(["doc-tags", "--list"])
         const result = yield* Effect.result(ledgersCli([]))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       }).pipe(withGit({ shard: tags, before: "{}" }))
     )
   })
@@ -114,7 +113,7 @@ describe("documentation ledger", () => {
         yield* Effect.flip(ledgersCli(["--write"]))
         yield* Effect.flip(ledgersCli(["doc-blocks", "--write"]))
         const pkg = yield* Effect.result(documentationLaw("doc-blocks")({ ...local, write: true }))
-        expect(Result.isFailure(pkg) && S.is(CheckFailed)(pkg.failure)).toBe(true)
+        expect(Result.isFailure(pkg) && CheckFailed.is(pkg.failure)).toBe(true)
       }),
       packageA
     )
@@ -155,7 +154,7 @@ describe("documentation ledger", () => {
       packages,
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationFindings({ list: false }))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       }),
       packageA
     )
@@ -180,7 +179,7 @@ describe("documentation ledger", () => {
       },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       }).pipe(withGit({ shard: blocks, before: json({ [file]: 1 }) }))
     )
   })
@@ -198,7 +197,7 @@ describe("documentation ledger", () => {
         yield* check
         yield* repo.write(repo.join(repo.root, blocks), "broken")
         const result = yield* Effect.result(check)
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       }).pipe(withGit({ shard: blocks, before: "{}" }))
     )
   )
@@ -208,11 +207,11 @@ describe("documentation ledger", () => {
       { ...packages, [`${packageB}/package.json`]: json({ name: "two" }) },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toBe(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toBe(
           "missing docs:model in packages/two"
         )
         const publicLaw = yield* Effect.result(documentationLaw("doc-blocks")({ ...local, local: false }))
-        expect(Result.isFailure(publicLaw) && S.is(RepoError)(publicLaw.failure) && publicLaw.failure.message).toBe(
+        expect(Result.isFailure(publicLaw) && RepoError.is(publicLaw.failure) && publicLaw.failure.message).toBe(
           "missing docs:model in packages/two"
         )
       })
@@ -224,7 +223,7 @@ describe("documentation ledger", () => {
       { ...packages, [`${packageA}/.data/docs/doc-blocks.json`]: json({ files: [], places: [] }) },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toContain(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
           "missing documentation artifact packages/two/.data/docs/doc-blocks.json"
         )
       })
@@ -236,7 +235,7 @@ describe("documentation ledger", () => {
       packages,
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLaw("doc-blocks")(local))
-        expect(Result.isFailure(result) && S.is(RepoError)(result.failure) && result.failure.message).toContain(
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
           "missing documentation artifact packages/one/.data/docs/model.json"
         )
       }),
@@ -276,7 +275,7 @@ describe("documentation ledger", () => {
         const existing = yield* ledgerOnMain(blocks)
         expect(existing).toBe(true)
         const result = yield* Effect.result(documentationLedgers({ ...aggregate, write: true }))
-        expect(Result.isFailure(result) && S.is(CheckFailed)(result.failure)).toBe(true)
+        expect(Result.isFailure(result) && CheckFailed.is(result.failure)).toBe(true)
       }).pipe(withGit({ shard: blocks, before: "{}", noBaseLedger: true }))
     )
   )

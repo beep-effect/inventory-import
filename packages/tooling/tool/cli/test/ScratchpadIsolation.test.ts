@@ -18,10 +18,10 @@ import { Repo } from "../src/Repo.service.ts"
 import type { Line, Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import { effectImports } from "../src/commands/Laws/EffectImports.check.ts"
-import { effectImportsSentence } from "../src/commands/Laws/EffectImports.schema.ts"
-import { keys, keysSentence } from "../src/commands/Laws/Keys.check.ts"
-import { refCallbacks, refCallbacksSentence } from "../src/commands/Laws/RefCallbacks.check.ts"
-import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
+import { EffectImportsFinding } from "../src/commands/Laws/EffectImports.schema.ts"
+import { keys, KeysFinding } from "../src/commands/Laws/Keys.check.ts"
+import { refCallbacks, RefCallbacksFinding } from "../src/commands/Laws/RefCallbacks.check.ts"
+import { tags, TagsFinding } from "../src/commands/Laws/Tags.check.ts"
 import type { Tree, TreeResult } from "./support/tree.ts"
 import { inTree, printed } from "./support/tree.ts"
 
@@ -70,7 +70,7 @@ describe("the scratchpad and the laws", () => {
   it.effect(
     "a ref made on each draw is refused in a package and left alone in an experiment",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const run = law(refCallbacks(), refCallbacksSentence)
+      const run = law(refCallbacks(), RefCallbacksFinding.refCallbacksSentence)
       const inPackage = yield* run({ "packages/web/src/List.tsx": perDraw })
       const inExperiment = yield* run({ "scratchpad/experiments/idea/List.tsx": perDraw })
       expect(inPackage.failed).toBe(true)
@@ -84,7 +84,7 @@ describe("the scratchpad and the laws", () => {
   it.effect(
     "a tag told apart by hand is refused in a package and left alone in an experiment",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const run = law(tags(), tagsSentence)
+      const run = law(tags(), TagsFinding.tagsSentence)
       const inPackage = yield* run({ "packages/web/src/Step.ts": byHand })
       const inExperiment = yield* run({
         "scratchpad/experiments/idea/Step.ts": byHand,
@@ -100,20 +100,20 @@ describe("the scratchpad and the laws", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const inPackage = yield* law(
         effectImports([], false),
-        effectImportsSentence
+        EffectImportsFinding.effectImportsSentence
       )({
         ...installed,
         "packages/web/src/a.ts": fromBarrel
       })
       const inExperiment = yield* law(
         effectImports([], false),
-        effectImportsSentence
+        EffectImportsFinding.effectImportsSentence
       )({
         "scratchpad/experiments/idea/a.ts": fromBarrel
       })
       const named = yield* law(
         effectImports(["scratchpad/experiments/idea/a.ts"], true),
-        effectImportsSentence
+        EffectImportsFinding.effectImportsSentence
       )({ ...installed, "scratchpad/experiments/idea/a.ts": fromBarrel })
       expect(inPackage.failed).toBe(true)
       expect(inExperiment.failed).toBe(false)
@@ -125,7 +125,10 @@ describe("the scratchpad and the laws", () => {
   it.effect(
     "a key in an experiment is refused like any other",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = yield* law(keys(), keysSentence)({ "scratchpad/experiments/idea/Client.ts": keyShaped })
+      const report = yield* law(
+        keys(),
+        KeysFinding.keysSentence
+      )({ "scratchpad/experiments/idea/Client.ts": keyShaped })
       expect(printed(report)).toEqual([
         "err: keys:check FAIL  a key-shaped string is in:",
         "err: scratchpad/experiments/idea/Client.ts:1"

@@ -109,7 +109,7 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   const built = yield* Effect.forEach(
     queries,
     (query, index) =>
-      query.pipe(Effect.mapError((error) => (S.is(D1Error)(error) ? D1Error.atStatement(index)(error) : error))),
+      query.pipe(Effect.mapError((error) => (D1Error.is(error) ? D1Error.atStatement(index)(error) : error))),
     { concurrency: 1 }
   )
   const results = yield* client

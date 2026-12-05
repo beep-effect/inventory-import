@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import { ColumnType } from "@inventory/catalog-contract/Assistant/values/ColumnType.value"
@@ -20,11 +19,8 @@ import { ViewFilter } from "./values/ViewFilter.value.ts"
 import { ViewState } from "./values/ViewState.value.ts"
 
 /** Two column visibilities that show and hide the same columns, whatever order they were written in. */
-const sameVisibility = S.toEquivalence(ViewState.fields.visibility)
 /** Two sort orders that sort by the same columns the same way. */
-const sameSorting = S.toEquivalence(ViewState.fields.sorting)
 /** Two filter lists that filter the same columns the same way. */
-const sameFilters = S.toEquivalence(ViewState.fields.filters)
 
 /**
  * Who answered and the line under it, as the conversation keeps them: who answered as its case, with the reason no
@@ -70,9 +66,7 @@ export const tableView: {
 } = dual(2, (table: AssistedTable, searchable: boolean): TableView => ({
   read: (): ViewState => {
     const search = table.atoms.globalFilter?.get()
-    const filters = A.filter(table.atoms.columnFilters.get(), (filter): filter is ViewFilter =>
-      S.is(ViewFilter)(filter)
-    )
+    const filters = A.filter(table.atoms.columnFilters.get(), (filter): filter is ViewFilter => ViewFilter.is(filter))
     return ViewState.make({
       sorting: A.map(table.atoms.sorting.get(), (sort) => Sort.make(sort)),
       filters,
@@ -81,11 +75,11 @@ export const tableView: {
     })
   },
   write: dual(2, (before: ViewState, next: ViewState): void => {
-    if (!sameSorting(before.sorting, next.sorting)) table.setSorting([...next.sorting])
-    if (!sameFilters(before.filters, next.filters)) {
+    if (!ViewState.sameSorting(before.sorting, next.sorting)) table.setSorting([...next.sorting])
+    if (!ViewState.sameFilters(before.filters, next.filters)) {
       table.setColumnFilters(A.map(next.filters, (filter) => ({ ...filter })))
     }
-    if (!sameVisibility(before.visibility, next.visibility)) {
+    if (!ViewState.sameVisibility(before.visibility, next.visibility)) {
       table.setColumnVisibility({ ...next.visibility })
     }
     if (searchable && before.search !== next.search) table.setGlobalFilter(next.search)

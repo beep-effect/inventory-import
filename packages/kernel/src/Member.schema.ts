@@ -8,6 +8,7 @@ import { dual } from "effect/Function"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { emptyAsNone } from "@beep/schema/Wire"
 
 import { MemberId, OrganizationId } from "./Ids.id.ts"
@@ -30,7 +31,10 @@ export const MemberKey = S.String.check(
   S.brand("MemberKey"),
   $I.annotate("MemberKey", {
     description: "One member as a key: the member's id and their organization's, joined by a slash."
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 /**
@@ -164,6 +168,18 @@ export class Member extends S.Opaque<Member, { readonly brand: unique symbol }>(
     "actor.role": member.role,
     "organization.id": member.organizationId
   })
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((schema) => ({
+      decodeUnknownEffect: S.decodeUnknownEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
 }
 
 /**

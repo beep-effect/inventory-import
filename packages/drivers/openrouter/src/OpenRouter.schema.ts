@@ -18,6 +18,7 @@ import * as Tuple from "effect/Tuple"
 import type * as AiError from "effect/ai/AiError"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { OpenRouterSettings } from "./OpenRouter.config.ts"
 import { $I } from "./internal/identity.ts"
@@ -29,7 +30,13 @@ import { $I } from "./internal/identity.ts"
  */
 export const ModelId = S.String.check(S.isMaxLength(200), S.isPattern(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._:~-]+$/)).pipe(
   S.brand("ModelId"),
-  $I.annotate("ModelId", { description: "A vendor/model id, as OpenRouter names models" })
+  $I.annotate("ModelId", { description: "A vendor/model id, as OpenRouter names models" }),
+  withStatics((schema) => ({
+    Collection: schema.pipe(
+      S.Array,
+      withStatics((items) => ({ decodeEffect: S.decodeEffect(items) }))
+    )
+  }))
 )
 
 /**
@@ -54,7 +61,10 @@ export declare namespace ModelId {
  * @category schemas
  */
 export const ModelName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
-  $I.annotate("ModelName", { description: "The model that answered, as the provider reported it" })
+  $I.annotate("ModelName", { description: "The model that answered, as the provider reported it" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /**
@@ -410,7 +420,9 @@ export class ModelPrompt extends S.Opaque<ModelPrompt, { readonly brand: unique 
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("ModelPrompt", { description: "One structured question to a model" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 /**
  * `ModelPrompt` as it is given.
@@ -470,7 +482,11 @@ export class ReportedTokenTotals extends S.Opaque<ReportedTokenTotals, { readonl
     inputTokens: reportedTokenCount({ description: "Tokens sent, zero when not reported" }),
     outputTokens: reportedTokenCount({ description: "Tokens answered, zero when not reported" })
   }).pipe($I.annotate("ReportedTokenTotals", { description: "A provider's input and output token totals" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * `ReportedTokenTotals` as the provider reports them.
@@ -524,7 +540,10 @@ export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: uni
     fallback: S.Boolean.pipe(S.annotateKey({ description: "True when a fallback model answered" })),
     usage: S.toEncoded(ModelUsage).pipe(S.annotateKey({ description: "What the call used" }), S.decodeTo(ModelUsage))
   }).pipe($I.annotate("ModelAnswered", { description: "Which model answered, and what the call used" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * `ModelAnswered` on the wire.

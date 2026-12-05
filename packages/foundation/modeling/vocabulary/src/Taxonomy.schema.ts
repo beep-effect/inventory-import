@@ -150,7 +150,10 @@ export const Term = S.Union([
       namespace: (term: Cases): string => A.headNonEmpty(Str.split(term.id, ":")),
       isLocal: (term: Cases): boolean => Str.startsWith(term.id, "inv:")
     }
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type Term = typeof Term.Type
 export declare namespace Term {
@@ -197,7 +200,15 @@ export class Taxonomy extends S.Opaque<Taxonomy, { readonly brand: unique symbol
       S.annotateKey({ description: "The vocabulary terms available in this build." })
     )
   }).pipe($I.annotate("Taxonomy", { description: "A public read-only snapshot of the ERP vocabulary." }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(Taxonomy)
+  static readonly FromJson = S.fromJsonString(Taxonomy).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 export declare namespace Taxonomy {
   /** Taxonomy in the generated index. */
   export interface Encoded {

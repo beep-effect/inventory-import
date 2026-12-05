@@ -106,14 +106,14 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
       const activity = yield* AuditTrailStore
       const user = SignedInUser.make({
         userId: UserId.make("usr_dana"),
-        email: Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example-works.test")),
+        email: Result.getOrThrow(AccountEmail.decodeResult("dana@example-works.test")),
         active: OrganizationId.makeOption(prairie)
       })
       const refusals = yield* Effect.all(
         [
           refusal(people.list(prairie)),
           refusal(people.find({ organization: prairie, member: dana })),
-          refusal(people.accountByEmail(Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example-works.test")))),
+          refusal(people.accountByEmail(Result.getOrThrow(AccountEmail.decodeResult("dana@example-works.test")))),
           refusal(directory.byId(dana)),
           refusal(directory.stillIn({ id: dana, organizationId: prairie })),
           refusal(directory.actorFor(user)),
@@ -220,7 +220,7 @@ layer(
       const client = yield* HttpApiTest.groups(ProbeApi, ["probe"])
       const answer = yield* client.probe.who({ responseMode: "response-only" })
       const body = yield* answer.text
-      const said = yield* S.decodeEffect(S.fromJsonString(StorageUnavailable))(body)
+      const said = yield* StorageUnavailable.FromJson.decodeEffect(body)
       expect([answer.status, said]).toEqual([503, read])
       expect(body).not.toContain("D1_ERROR")
     })

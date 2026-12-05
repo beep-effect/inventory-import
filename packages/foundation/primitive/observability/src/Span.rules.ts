@@ -23,6 +23,8 @@ import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
 import * as HttpMethod from "effect/http/HttpMethod"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { LogAttributes, SpanAttributes, SpanValue } from "./Keys.vocab.ts"
 import { LogKey, Outcome, SpanKind } from "./Keys.vocab.ts"
 import { $I } from "./internal/identity.ts"
@@ -119,8 +121,6 @@ export const onRequest = (attributes: SpanAttributes): Effect.Effect<void> =>
     )
   )
 
-const isLogKey = S.is(LogKey)
-
 /**
  * Adds registered attributes to every log line from an effect.
  *
@@ -128,7 +128,7 @@ const isLogKey = S.is(LogKey)
  */
 export const logAnnotations = <Attributes extends LogAttributes>(
   attributes: Attributes & Readonly<Record<Exclude<keyof Attributes, LogKey>, never>>
-) => Effect.annotateLogs(R.filter(attributes, (_value, key) => isLogKey(key)))
+) => Effect.annotateLogs(R.filter(attributes, (_value, key) => LogKey.is(key)))
 
 /**
  * One Info line for an outcome a person could ask about (a Confirm, a take-back, a sign-in, a model's answer): the
@@ -179,7 +179,10 @@ const ErrorName = NamedFailure.pipe(
   S.decodeTo(S.String, {
     decode: SchemaGetter.transform((failure: NamedFailure) => A.lastNonEmpty(Str.split(failure.name, "/"))),
     encode: SchemaGetter.forbidden(() => "a short name cannot be written back as a failure")
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /**
@@ -190,7 +193,7 @@ const ErrorName = NamedFailure.pipe(
  * @category rules
  */
 export const errorType = (error: unknown): string =>
-  O.match(S.decodeUnknownOption(ErrorName)(error), { onNone: () => "unknown", onSome: identity })
+  O.match(ErrorName.decodeUnknownOption(error), { onNone: () => "unknown", onSome: identity })
 
 /**
  * Keeps the trace identity, status and error type at an export boundary. The exporter receives a fresh cause

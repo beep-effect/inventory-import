@@ -22,18 +22,8 @@ import * as Str from "effect/String"
 import { docPackageScripts } from "../../Turbo.schema.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
-import {
-  beepOf,
-  depthOf,
-  folderOf,
-  hasScreens,
-  moduleDataPathOf,
-  moduleOf,
-  packageNameOf,
-  pathFrom,
-  runsOf
-} from "./CreatePackage.rules.ts"
-import { PackageJson, PackageRuns, PackageTarget, isDomain } from "./CreatePackage.schema.ts"
+import { beepOf, depthOf, hasScreens, moduleDataPathOf, moduleOf, pathFrom, runsOf } from "./CreatePackage.rules.ts"
+import { PackageJson, PackageRuns, PackageTarget } from "./CreatePackage.schema.ts"
 
 /** A file of a new package: its path inside the package's folder, and its text. */
 export interface PackageFile {
@@ -70,19 +60,6 @@ const license = lines([
   "SOFTWARE."
 ])
 
-/**
- * What a package is, in the words a description and a header start from.
- *
- * @category rules
- */
-export const wordsOf: (target: PackageTarget) => string = PackageTarget.match({
-  context: ({ context, layer }) => `the ${context} context's ${layer}`,
-  drivers: ({ name }) => `the ${name} driver`,
-  foundation: ({ name, kind }) => `the ${name} library (${kind})`,
-  tooling: ({ name }) => `the ${name} tool`,
-  "ui-system": ({ name, layer }) => `the ${name} package of the design system (${layer})`
-})
-
 const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>> =>
   R.fromEntries(A.map(names, (name) => [name, "catalog:"] as const))
 
@@ -96,17 +73,17 @@ export const manifestOf = (input: {
   readonly target: PackageTarget
   readonly description: O.Option<string>
 }): PackageJson => {
-  const folder = folderOf(input.target)
+  const folder = PackageTarget.folderOf(input.target)
   const screens = hasScreens(input.target)
   const lint = screens
     ? `oxlint --quiet src test; lint=$?; oxlint --disable-nested-config --deny-warnings -c ${upFrom(folder)}/.oxlintrc.shadcn.jsonc src && exit $lint`
     : "oxlint --quiet src test"
   return PackageJson.make({
-    name: packageNameOf(input.target),
+    name: PackageTarget.packageNameOf(input.target),
     version: "0.0.0",
     private: true,
     description: O.match(input.description, {
-      onNone: () => `${wordsOf(input.target)}: what it holds is said here once it holds something`,
+      onNone: () => `${PackageTarget.wordsOf(input.target)}: what it holds is said here once it holds something`,
       onSome: (description) => description
     }),
     license: "MIT",
@@ -124,7 +101,7 @@ export const manifestOf = (input: {
       [encodedWriteTask[0]]: encodedWriteTask[1],
       "examples:write": examplesWriteScript,
       lint,
-      test: isDomain(input.target) ? "vitest run --project fast" : "vitest run"
+      test: PackageTarget.isDomain(input.target) ? "vitest run --project fast" : "vitest run"
     },
     dependencies: { "@beep/identity": "workspace:*", effect: "catalog:" },
     devDependencies: catalog(
@@ -391,7 +368,7 @@ const identity = (target: PackageTarget): PackageFile => ({
   path: "src/internal/identity.ts",
   text: lines([
     "/**",
-    ` * The names of declarations in \`${packageNameOf(target)}\`.`,
+    ` * The names of declarations in \`${PackageTarget.packageNameOf(target)}\`.`,
     " *",
     " * @packageDocumentation",
     " */",
@@ -399,11 +376,11 @@ const identity = (target: PackageTarget): PackageFile => ({
     'import * as Identity from "@beep/identity/Identity"',
     "",
     "/**",
-    ` * Identity composer for \`${packageNameOf(target)}\`.`,
+    ` * Identity composer for \`${PackageTarget.packageNameOf(target)}\`.`,
     " *",
     " * @category constants",
     " */",
-    `export const $I = Identity.make("${packageNameOf(target)}")`
+    `export const $I = Identity.make("${PackageTarget.packageNameOf(target)}")`
   ])
 })
 
@@ -427,7 +404,7 @@ const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
         path: moduleDataPathOf(module),
         text: lines([
           "/**",
-          ` * The ${module} module of ${wordsOf(target)}.`,
+          ` * The ${module} module of ${PackageTarget.wordsOf(target)}.`,
           " *",
           " * What the person sees there is built in this folder: its first screen or component beside this file, and its",
           ` * tests in \`test/${module}/\`.`,
@@ -468,11 +445,11 @@ const smokeTest = (target: PackageTarget): PackageFile => {
       "/**",
       ...(O.isSome(module)
         ? [
-            ` * \`${packageNameOf(target)}\` resolves, its identity composes and its first module's data file names the`,
+            ` * \`${PackageTarget.packageNameOf(target)}\` resolves, its identity composes and its first module's data file names the`,
             " * module: the package's first test."
           ]
         : [
-            ` * \`${packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
+            ` * \`${PackageTarget.packageNameOf(target)}\` resolves and its identity composes: the package's first test, from before it held`,
             " * code of its own."
           ]),
       " *",
@@ -483,9 +460,9 @@ const smokeTest = (target: PackageTarget): PackageFile => {
       "",
       ...imports,
       "",
-      `describe("${packageNameOf(target)}", () => {`,
+      `describe("${PackageTarget.packageNameOf(target)}", () => {`,
       '  it("composes its identifiers under its own path", () => {',
-      `    expect($I.id("Smoke")).toBe("${packageNameOf(target)}/Smoke")`,
+      `    expect($I.id("Smoke")).toBe("${PackageTarget.packageNameOf(target)}/Smoke")`,
       "  })",
       ...O.match(module, {
         onNone: A.empty<string>,
@@ -508,10 +485,10 @@ const smokeTest = (target: PackageTarget): PackageFile => {
  * @category rules
  */
 export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
-  const folder = folderOf(target)
+  const folder = PackageTarget.folderOf(target)
   const up = upFrom(folder)
   const runs = runsOf(target)
-  const domain = isDomain(target)
+  const domain = PackageTarget.isDomain(target)
   return A.flatten<ReadonlyArray<ReadonlyArray<PackageFile>>>([
     [{ path: "LICENSE", text: license }],
     tsconfigs({ up, runs }),

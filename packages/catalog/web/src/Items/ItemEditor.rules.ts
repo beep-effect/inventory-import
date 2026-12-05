@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
 import type { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
@@ -32,11 +31,9 @@ export const putItem: {
   data: A.map(page.data, (row) => (row.id === item.id ? item : row))
 }))
 
-const isItemChanged = S.is(ItemChanged)
-
 /** `ItemChanged`: someone saved this item between the person opening it and saving it. */
 export const changedMeanwhile = (error: unknown): O.Option<StoredItem> =>
-  O.map(O.liftPredicate(isItemChanged)(error), (changed) => changed.item)
+  O.map(O.liftPredicate(ItemChanged.is)(error), (changed) => changed.item)
 /** The newer of the item an editor was opened on and the server's answer to its last save: the base of the next. */
 export const newerOf: {
   (saved: O.Option<StoredItem>): (base: StoredItem) => StoredItem

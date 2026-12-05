@@ -9,8 +9,8 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -72,7 +72,17 @@ export declare namespace InternalsRule {
  * @category schemas
  */
 export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "Generated"]).pipe(
-  $I.annotate("FileClass", { description: "What a file is to its package's surface" })
+  $I.annotate("FileClass", { description: "What a file is to its package's surface" }),
+  withStatics((schema) => ({
+    /** The word each kind of file is printed as, on its `file` line. */
+    fileClassWords: schema.match({
+      Public: () => "public",
+      Internal: () => "internal",
+      Test: () => "test",
+      Vendored: () => "vendored",
+      Generated: () => "generated"
+    })
+  }))
 )
 
 /**
@@ -86,15 +96,6 @@ export type FileClass = typeof FileClass.Type
 export declare namespace FileClass {
   export type Encoded = "Public" | "Internal" | "Test" | "Vendored" | "Generated"
 }
-
-/** The word each kind of file is printed as, on its `file` line. */
-const fileClassWords: (is: FileClass) => string = FileClass.match({
-  Public: () => "public",
-  Internal: () => "internal",
-  Test: () => "test",
-  Vendored: () => "vendored",
-  Generated: () => "generated"
-})
 
 /**
  * One place that breaks one rule.
@@ -166,7 +167,28 @@ export const InternalsFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("InternalsFinding", {
     description: "What the law read, how many places break each rule, and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints. Owned breaks go to standard error and fail the check. Vendored breaks go to standard output.
+     *
+     * @category rendering
+     */
+    internalsSentence: schema.match({
+      Read: (read) => out(`internals:check  read ${read.workspaces} workspaces, ${classWords(read)}`),
+      Tally: ({ rule, count, vendored }) =>
+        out(`internals:check  ${rule}: ${count}${vendored > 0 ? ` (${vendored} vendored)` : ""}`),
+      Broken: ({ at }) =>
+        (at.vendored ? out : err)(
+          `${at.rule}  ${at.dir}  ${at.file}:${at.line}  ${at.detail}${at.vendored ? "  (vendored)" : ""}`
+        ),
+      Workspace: (workspace) =>
+        out(
+          `workspace  ${workspace.dir}  ${workspace.keys < 0 ? "no exports field" : `${workspace.keys} keys, ${workspace.wild} pattern, ${workspace.denied} null`}, ${classWords(workspace)}`
+        ),
+      File: ({ file, is }) => out(`file  ${FileClass.fileClassWords(is)}  ${file}`)
+    })
+  }))
 )
 
 /**
@@ -233,23 +255,3 @@ export declare namespace InternalsFinding {
 
 const classWords = (counts: ClassCountsEncoded): string =>
   `${counts.files} files: ${counts.open} public, ${counts.internal} internal, ${counts.test} test, ${counts.vendored} vendored, ${counts.generated} generated`
-
-/**
- * The line each finding prints. Owned breaks go to standard error and fail the check. Vendored breaks go to standard output.
- *
- * @category rendering
- */
-export const internalsSentence: (finding: InternalsFinding) => Line = InternalsFinding.match({
-  Read: (read) => out(`internals:check  read ${read.workspaces} workspaces, ${classWords(read)}`),
-  Tally: ({ rule, count, vendored }) =>
-    out(`internals:check  ${rule}: ${count}${vendored > 0 ? ` (${vendored} vendored)` : ""}`),
-  Broken: ({ at }) =>
-    (at.vendored ? out : err)(
-      `${at.rule}  ${at.dir}  ${at.file}:${at.line}  ${at.detail}${at.vendored ? "  (vendored)" : ""}`
-    ),
-  Workspace: (workspace) =>
-    out(
-      `workspace  ${workspace.dir}  ${workspace.keys < 0 ? "no exports field" : `${workspace.keys} keys, ${workspace.wild} pattern, ${workspace.denied} null`}, ${classWords(workspace)}`
-    ),
-  File: ({ file, is }) => out(`file  ${fileClassWords(is)}  ${file}`)
-})

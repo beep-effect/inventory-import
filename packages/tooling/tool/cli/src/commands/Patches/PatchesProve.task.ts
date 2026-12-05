@@ -25,9 +25,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { patchHeader, patchPreparation } from "./Patches.schema.ts"
@@ -59,7 +60,46 @@ export const PatchesProveFinding = S.TaggedUnion({
   DidNotRun: { patch, test, said: S.String.pipe(S.annotateKey({ description: "What the run said" })) },
   Unread: { folder: S.String.pipe(S.annotateKey({ description: "The package's folder of patches, from the root" })) },
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many patches are not proved needed" })) }
-}).pipe($I.annotate("PatchesProveFinding", { description: "A patch's test, run without the patch" }))
+}).pipe(
+  $I.annotate("PatchesProveFinding", { description: "A patch's test, run without the patch" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    patchesProveSentence: schema.match({
+      Proved: ({ patch: file, failed, onTop: later }) =>
+        out(
+          `  needed  ${file}: with it left out and the others applied, ${failed} of its tests fail${failed === 1 ? "s" : ""}${
+            A.isReadonlyArrayEmpty(later)
+              ? ""
+              : ` (${listed(later)} does not apply without it and was left out too; with only that out, the test passes)`
+          }`
+        ),
+      Held: ({ patches }) =>
+        out(
+          patches === 0
+            ? "patches:prove OK  no dependency is patched"
+            : `patches:prove OK  ${patches} patch${patches === 1 ? "" : "es"}: each one's test fails with that patch alone left out`
+        ),
+      PassesWithout: ({ patch: file, test: path }) =>
+        err(
+          `${file}: its test ${path} passes with this patch left out and the others applied. If the library fixed the defect, drop the patch (docs/patches.md, "Dropping a patch"); if not, the test does not test this patch`
+        ),
+      NotItsOwn: ({ patch: file, test: path, onTop: later }) =>
+        err(
+          `${file}: its test ${path} fails with this patch applied once ${listed(later)} is left out, so the test is of that later patch and shows nothing about this one. Give this patch a test of what it alone fixes`
+        ),
+      DidNotRun: ({ patch: file, test: path, said }) =>
+        err(`${file}: its test ${path} did not run without the patch, so nothing is shown: ${said}`),
+      Unread: ({ folder }) =>
+        err(`${folder}: its patches cannot be read as one package's: run \`bun run beep patches check\``),
+      Failed: ({ problems }) =>
+        err(`patches:prove failed: ${problems} patch${problems === 1 ? "" : "es"} not shown to be needed`)
+    })
+  }))
+)
 
 /**
  * The decoded value of `PatchesProveFinding`.
@@ -137,42 +177,6 @@ export declare namespace PatchesProveFinding {
 }
 
 const listed = (names: ReadonlyArray<string>) => A.join(names, ", ")
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const patchesProveSentence: (finding: PatchesProveFinding) => Line = PatchesProveFinding.match({
-  Proved: ({ patch: file, failed, onTop: later }) =>
-    out(
-      `  needed  ${file}: with it left out and the others applied, ${failed} of its tests fail${failed === 1 ? "s" : ""}${
-        A.isReadonlyArrayEmpty(later)
-          ? ""
-          : ` (${listed(later)} does not apply without it and was left out too; with only that out, the test passes)`
-      }`
-    ),
-  Held: ({ patches }) =>
-    out(
-      patches === 0
-        ? "patches:prove OK  no dependency is patched"
-        : `patches:prove OK  ${patches} patch${patches === 1 ? "" : "es"}: each one's test fails with that patch alone left out`
-    ),
-  PassesWithout: ({ patch: file, test: path }) =>
-    err(
-      `${file}: its test ${path} passes with this patch left out and the others applied. If the library fixed the defect, drop the patch (docs/patches.md, "Dropping a patch"); if not, the test does not test this patch`
-    ),
-  NotItsOwn: ({ patch: file, test: path, onTop: later }) =>
-    err(
-      `${file}: its test ${path} fails with this patch applied once ${listed(later)} is left out, so the test is of that later patch and shows nothing about this one. Give this patch a test of what it alone fixes`
-    ),
-  DidNotRun: ({ patch: file, test: path, said }) =>
-    err(`${file}: its test ${path} did not run without the patch, so nothing is shown: ${said}`),
-  Unread: ({ folder }) =>
-    err(`${folder}: its patches cannot be read as one package's: run \`bun run beep patches check\``),
-  Failed: ({ problems }) =>
-    err(`patches:prove failed: ${problems} patch${problems === 1 ? "" : "es"} not shown to be needed`)
-})
 
 const { cases } = PatchesProveFinding
 

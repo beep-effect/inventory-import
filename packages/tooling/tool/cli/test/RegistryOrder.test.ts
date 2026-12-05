@@ -11,10 +11,10 @@ import * as Scope from "effect/Scope"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { registryOrder, registryOrderSentence } from "../src/commands/Laws/RegistryOrder.check.ts"
+import { registryOrder, RegistryOrderFinding } from "../src/commands/Laws/RegistryOrder.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
-const report = Effect.map(registryOrder(), render(registryOrderSentence))
+const report = Effect.map(registryOrder(), render(RegistryOrderFinding.registryOrderSentence))
 
 const turbo = (tasks: ReadonlyArray<string>): string =>
   `{\n  "tasks": {\n${A.join(

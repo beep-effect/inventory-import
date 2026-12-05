@@ -11,6 +11,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
@@ -153,6 +154,22 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
 ) {
   /** An item as it is written: its fields, with at most one preferred vendor. Encoding refuses any other. */
   static readonly toWrite = ItemFields.check(onePreferredAtMost)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  /** The item's fields as JSON text. */
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
+
+  /** The item's fields as written to storage, with at most one preferred vendor. */
+  static readonly WriteFromJson = S.fromJsonString(this.toWrite).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
+
+  static readonly isSku = S.is(this.fields.sku)
+  static readonly isName = S.is(this.fields.name)
 }
 /** `ItemFields` on the wire. */
 export declare namespace ItemFields {

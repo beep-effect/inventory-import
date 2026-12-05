@@ -12,8 +12,9 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan, recordEndName } from "./CsvPosition.schema.ts"
+import { CsvByteOffset, CsvIndex, CsvRecordEnd, CsvTextSpan } from "./CsvPosition.schema.ts"
 import { CsvCell, MAX_FIELDS } from "./CsvTable.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -110,7 +111,9 @@ export class RaggedRecord extends S.Opaque<RaggedRecord, { readonly brand: uniqu
       })
     )
     .pipe($I.annotate("RaggedRecord", { description: "A record wider or narrower than the first" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(RaggedRecord)
+}
 
 /** `RaggedRecord` on the wire. */
 export declare namespace RaggedRecord {
@@ -140,7 +143,9 @@ export class MixedTerminators extends S.Opaque<MixedTerminators, { readonly bran
   })
     .check(S.makeFilter((mixed) => mixed.first !== mixed.other, { expected: "two different line breaks" }))
     .pipe($I.annotate("MixedTerminators", { description: "Records end in more than one way" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(MixedTerminators)
+}
 
 /** `MixedTerminators` on the wire. */
 export declare namespace MixedTerminators {
@@ -209,7 +214,9 @@ export class DuplicateHeader extends S.Opaque<DuplicateHeader, { readonly brand:
       })
     )
     .pipe($I.annotate("DuplicateHeader", { description: "A heading used twice" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(DuplicateHeader)
+}
 
 /** `DuplicateHeader` on the wire. */
 export declare namespace DuplicateHeader {
@@ -227,7 +234,20 @@ export declare namespace DuplicateHeader {
  * @category schemas
  */
 export const CsvTextLimit = LiteralKit(["Records", "FieldsPerRecord", "FieldLength", "RecordLength"]).pipe(
-  $I.annotate("CsvTextLimit", { description: "Which text cap a read ran into" })
+  $I.annotate("CsvTextLimit", { description: "Which text cap a read ran into" }),
+  withStatics((schema) => ({
+    /**
+     * The name a person reads for each text cap, as the read options spell it ("the fieldLength cap of 2").
+     *
+     * @category utilities
+     */
+    textLimitName: schema.match({
+      Records: () => "records",
+      FieldsPerRecord: () => "fieldsPerRecord",
+      FieldLength: () => "fieldLength",
+      RecordLength: () => "recordLength"
+    })
+  }))
 )
 
 /**
@@ -241,18 +261,6 @@ export type CsvTextLimit = typeof CsvTextLimit.Type
 export declare namespace CsvTextLimit {
   export type Encoded = "Records" | "FieldsPerRecord" | "FieldLength" | "RecordLength"
 }
-
-/**
- * The name a person reads for each text cap, as the read options spell it ("the fieldLength cap of 2").
- *
- * @category utilities
- */
-export const textLimitName = CsvTextLimit.match({
-  Records: () => "records",
-  FieldsPerRecord: () => "fieldsPerRecord",
-  FieldLength: () => "fieldLength",
-  RecordLength: () => "recordLength"
-})
 
 /**
  * The text went past one of its caps. Always fatal: a cap keeps a hostile file in the typed channel.
@@ -295,7 +303,9 @@ export class TooManyBytes extends S.Opaque<TooManyBytes, { readonly brand: uniqu
       })
     )
     .pipe($I.annotate("TooManyBytes", { description: "The input had more bytes than its cap" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(TooManyBytes)
+}
 
 /** `TooManyBytes` on the wire. */
 export declare namespace TooManyBytes {
@@ -524,10 +534,11 @@ export const describeFinding = (finding: CsvFinding): string =>
     RaggedRecord: (f) =>
       `record ${f.record + 1} has ${f.actual} cells where the first has ${f.expected}, at ${CsvTextSpan.render(f.at)}`,
     MixedTerminators: (f) =>
-      `records end with ${recordEndName(f.first)} and also with ${recordEndName(f.other)}, from ${CsvTextSpan.render(f.at)}`,
+      `records end with ${CsvRecordEnd.recordEndName(f.first)} and also with ${CsvRecordEnd.recordEndName(f.other)}, from ${CsvTextSpan.render(f.at)}`,
     InvalidUtf8: (f) => `the bytes are not UTF-8 from byte ${f.byteOffset}`,
     EmptyHeader: (f) => `heading ${f.field + 1} is empty`,
     DuplicateHeader: (f) => `heading ${f.field + 1} repeats "${f.name}" from heading ${f.firstField + 1}`,
-    LimitExceeded: (f) => `the ${textLimitName(f.limit)} cap of ${f.maximum} was passed at ${CsvTextSpan.render(f.at)}`,
+    LimitExceeded: (f) =>
+      `the ${CsvTextLimit.textLimitName(f.limit)} cap of ${f.maximum} was passed at ${CsvTextSpan.render(f.at)}`,
     TooManyBytes: (f) => `the input has ${f.actual} bytes, over the cap of ${f.maximum}`
   })

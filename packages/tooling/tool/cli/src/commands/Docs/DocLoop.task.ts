@@ -16,6 +16,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { GitHub } from "../Pr/GitHub.service.ts"
@@ -30,7 +32,14 @@ import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.sc
 import { docLoopWorkstation, docVerifierModel, reviewDocTargets, verifyDocFindings } from "./DocLoopReview.task.ts"
 import { stalePackage } from "./DocStale.task.ts"
 
-const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(S.Array, S.fromJsonString)
+const proseLedger = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const encoder = new TextEncoder()
 const batchSize = 40
 const batchCharacters = 80_000
@@ -265,9 +274,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   const existed = yield* repo.exists(prosePath)
   const originalLedger = existed ? yield* repo.text(prosePath) : ""
   const already = existed
-    ? yield* S.decodeEffect(proseLedger)(originalLedger).pipe(
-        Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-      )
+    ? yield* proseLedger
+        .decodeEffect(originalLedger)
+        .pipe(Effect.mapError((error) => refused({ path: proseFile, message: error.message })))
     : A.empty<string>()
   const modules = yield* Effect.forEach(pkg.files, sourceReview, { concurrency: 8 })
   const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
@@ -352,9 +361,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
     { concurrency: 4 }
   )
   const hashes = A.sort(A.dedupe(A.map(A.flatten(nextProse), (target) => target.id)), Order.String)
-  const encoded = yield* S.encodeEffect(proseLedger)(hashes).pipe(
-    Effect.mapError((error) => refused({ path: proseFile, message: error.message }))
-  )
+  const encoded = yield* proseLedger
+    .encodeEffect(hashes)
+    .pipe(Effect.mapError((error) => refused({ path: proseFile, message: error.message })))
   const newLedger = `${encoded}\n`
   const writeProse = newLedger !== originalLedger && (existed || A.isReadonlyArrayNonEmpty(hashes))
   yield* Effect.forEach(

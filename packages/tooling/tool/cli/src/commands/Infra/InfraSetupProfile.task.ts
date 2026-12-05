@@ -29,8 +29,8 @@ import {
   stateStoreFailed,
   stop
 } from "./InfraSetup.rules.ts"
-import type { Account, Found, SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
-import { PreviewAccount, Provider, Role, roleWords, updateFound } from "./InfraSetup.schema.ts"
+import type { Account, SetupOptions, SetupStopped, Step } from "./InfraSetup.schema.ts"
+import { Found, PreviewAccount, Provider, Role } from "./InfraSetup.schema.ts"
 import { accountOf, accountSaid, profileOf } from "./InfraSetupSteps.rules.ts"
 import { Workstation } from "./Workstation.service.ts"
 
@@ -57,7 +57,7 @@ const providerPick: (picked: { readonly account: string; readonly role: Role }) 
   role
 }) =>
   Provider.match({
-    Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${roleWords(role)} account)`,
+    Cloudflare: () => `, and if Alchemy asks which account, pick${account} (the ${Role.roleWords(role)} account)`,
     GitHub: () => "; for GitHub pick gh-cli",
     "1Password": () => ". For Alchemy’s 1Password provider, choose the configured service account"
   })
@@ -249,7 +249,7 @@ const profileAccountChecked: {
     const namedAccount = byToken ? O.none<Account>() : accountOf(found, role)
     if (O.isSome(namedAccount) && namedAccount.value.id !== held.value) {
       return yield* stop(
-        `Profile "${name}" deploys into the account ${held.value}, not "${namedAccount.value.name}" (${namedAccount.value.id}), the one named for ${roleWords(role)}: a yes to the questions would be about one account and the deploy would go into the other. ${reconnect}`
+        `Profile "${name}" deploys into the account ${held.value}, not "${namedAccount.value.name}" (${namedAccount.value.id}), the one named for ${Role.roleWords(role)}: a yes to the questions would be about one account and the deploy would go into the other. ${reconnect}`
       )
     }
     const strict = has(options.sizes, "staging") || has(options.sizes, "production")
@@ -317,7 +317,7 @@ const profileAccountChecked: {
         )
       }
     }
-    const checked = updateFound(found, {
+    const checked = Found.update(found, {
       held: Role.is.Preview(role) ? { ...found.held, preview: held } : { ...found.held, production: held }
     })
     yield* workstation.say(

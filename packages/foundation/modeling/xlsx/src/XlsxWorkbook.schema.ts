@@ -19,6 +19,7 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxColumn, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
 import { XlsxCell, XlsxNumberFormat, XlsxValue, holdsSomething } from "./XlsxCell.schema.ts"
@@ -34,7 +35,10 @@ import { isXmlSafe } from "./internal/text.ts"
  */
 // literal-case: SpreadsheetML ST_SheetState, read from and written to the sheet's state attribute as written
 export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pipe(
-  $I.annotate("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" })
+  $I.annotate("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" }),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /**
@@ -132,7 +136,12 @@ export const XlsxSheetName = S.String.check(
     description: "A sheet name that can be represented in workbook XML",
     expected: "a name without control characters"
   })
-).pipe($I.annotate("XlsxSheetName", { description: "A sheet's name" }))
+).pipe(
+  $I.annotate("XlsxSheetName", { description: "A sheet's name" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /**
  * Case-insensitive sheet comparison key. Decode both names; the workbook keeps its original spelling.
@@ -141,7 +150,12 @@ export const XlsxSheetName = S.String.check(
  */
 export const XlsxSheetNameKey = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
-  $I.annotate("XlsxSheetNameKey", { description: "A sheet name used only for case-insensitive comparison" })
+  $I.annotate("XlsxSheetNameKey", { description: "A sheet name used only for case-insensitive comparison" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 
 /** The decoded comparison key. @category models */
@@ -157,8 +171,8 @@ export const findSheetByName: {
   <T>(name: string, nameOf: (sheet: T) => string): (sheets: ReadonlyArray<T>) => O.Option<T>
   <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T>
 } = dual(3, <T>(sheets: ReadonlyArray<T>, name: string, nameOf: (sheet: T) => string): O.Option<T> => {
-  const comparison = S.decodeOption(XlsxSheetNameKey)(name)
-  return A.findFirst(sheets, (sheet) => Eq.equals(S.decodeOption(XlsxSheetNameKey)(nameOf(sheet)), comparison))
+  const comparison = XlsxSheetNameKey.decodeOption(name)
+  return A.findFirst(sheets, (sheet) => Eq.equals(XlsxSheetNameKey.decodeOption(nameOf(sheet)), comparison))
 })
 
 /**
@@ -171,7 +185,12 @@ export const XlsxExcelSheetName = XlsxSheetName.check(
   S.isPattern(/^[^:\\/?*[\]]*$/, {
     expected: "a name without any of : \\ / ? * [ ]"
   })
-).pipe($I.annotate("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }))
+).pipe(
+  $I.annotate("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /**
  * Runtime type of {@link XlsxExcelSheetName}.
@@ -190,7 +209,7 @@ export declare namespace XlsxExcelSheetName {
  *
  * @category utilities
  */
-export const fitsExcel = (name: XlsxSheetName): boolean => S.is(XlsxExcelSheetName)(name)
+export const fitsExcel = (name: XlsxSheetName): boolean => XlsxExcelSheetName.is(name)
 
 /**
  * Runtime type of {@link XlsxSheetName}.
@@ -495,7 +514,7 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
     sheets: S.NonEmptyArray(XlsxWorksheet.annotateKey({ description: "One sheet" }))
       .check(
         uniqueBy(
-          (sheet: { readonly info: { readonly name: string } }) => S.decodeOption(XlsxSheetNameKey)(sheet.info.name),
+          (sheet: { readonly info: { readonly name: string } }) => XlsxSheetNameKey.decodeOption(sheet.info.name),
           "sheets with no name twice, whatever the case"
         )
       )
@@ -587,6 +606,14 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
   /** The sheets a person sees in Excel's tabs. */
   static readonly visible = (workbook: Pick<XlsxWorkbook, "sheets">): ReadonlyArray<XlsxWorkbook["sheets"][number]> =>
     A.filter(workbook.sheets, (sheet) => XlsxSheetState.is.visible(sheet.info.state))
+
+  static readonly is = S.is(XlsxWorkbook)
+
+  static readonly Decoded = S.toType(XlsxWorkbook).pipe(
+    withStatics((codec) => ({
+      is: S.is(codec)
+    }))
+  )
 }
 
 /** `XlsxWorkbook` on the wire. */

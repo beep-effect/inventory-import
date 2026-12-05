@@ -19,6 +19,8 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -45,7 +47,12 @@ class Ledger extends S.Opaque<Ledger, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Ledger", { description: "One package's acknowledged documentation fingerprints" }))
 ) {}
 
-const LedgerJson = S.fromJsonString(Ledger, { space: 2 })
+const LedgerJson = S.fromJsonString(Ledger, { space: 2 }).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const byId: Order.Order<readonly [string, string]> = Order.mapInput(Order.String, ([id]) => id)
 const encoder = new TextEncoder()
 
@@ -292,7 +299,7 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
   const unreadable = (cause: S.SchemaError) => RepoError.make({ path: output, message: cause.message })
   const original = exists ? yield* repo.text(file) : ""
   const ledger = exists
-    ? yield* S.decodeEffect(LedgerJson)(original).pipe(Effect.mapError(unreadable))
+    ? yield* LedgerJson.decodeEffect(original).pipe(Effect.mapError(unreadable))
     : { base: null, exports: R.empty<string, string>() }
   const resolved = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", "HEAD"])
   const head = resolved.code === 0 ? Str.trim(resolved.stdout) : null
@@ -360,9 +367,7 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
   )
   const unchanged = S.toEquivalence(Ledger.fields.exports)(ledger.exports, data)
   const base = exists && unchanged && !A.some(current, (row) => row.acknowledged) ? ledger.base : head
-  const encoded = yield* S.encodeEffect(LedgerJson)(Ledger.make({ base, exports: data })).pipe(
-    Effect.mapError(unreadable)
-  )
+  const encoded = yield* LedgerJson.encodeEffect(Ledger.make({ base, exports: data })).pipe(Effect.mapError(unreadable))
   const text = `${encoded}\n`
   const update = text === original ? O.none() : O.some({ before: original, after: text })
   const written = (seed || write) && O.isSome(update) && (yield* writeLedger({ file, text, seed }))

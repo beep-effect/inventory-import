@@ -10,7 +10,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -23,10 +22,10 @@ import {
   decisionPointersSentence,
   hazardsSentence,
   hazardsSpec,
-  ledgerWrittenSentence,
   provenance,
   provenanceSentence,
-  provenanceSpec
+  provenanceSpec,
+  LedgerWritten
 } from "../src/commands/Laws/Comments.check.ts"
 import { GovernsLine, governsLines } from "../src/commands/Laws/Comments.schema.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
@@ -192,7 +191,7 @@ describe("a decision's governs list", () => {
       { line: 5, written: "src/b.ts" }
     ])
     const read = (written: string) =>
-      O.map(S.decodeOption(GovernsLine)(written), (entry) => ({ file: entry.file, declaration: entry.declaration }))
+      O.map(GovernsLine.decodeOption(written), (entry) => ({ file: entry.file, declaration: entry.declaration }))
     expect(read("src/a.ts#make")).toEqual(O.some({ file: "src/a.ts", declaration: O.some("make") }))
     expect(read("src/b.ts")).toEqual(O.some({ file: "src/b.ts", declaration: O.none() }))
     expect(governsLines("no frontmatter\ngoverns:\n  - a.ts\n")).toEqual([])
@@ -373,7 +372,9 @@ export const other = () => 2
 })
 
 describe("laws comment-ledgers", () => {
-  const written = Effect.map(Effect.suspend(commentLedgers), (found) => printed(render(ledgerWrittenSentence)(found)))
+  const written = Effect.map(Effect.suspend(commentLedgers), (found) =>
+    printed(render(LedgerWritten.ledgerWrittenSentence)(found))
+  )
   const hazardsLaw = Effect.map(listedLawOf({ spec: hazardsSpec, only: [] }), (found) =>
     printed(render(hazardsSentence)(found))
   )

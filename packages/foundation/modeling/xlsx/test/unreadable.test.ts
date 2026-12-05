@@ -45,8 +45,6 @@ const readOf = Effect.fnUntraced(function* (
 /** What an effect failed with; its success is a defect, so a test that expected a failure cannot pass on one. */
 const failureOf = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<E> => Effect.flip(effect).pipe(Effect.orDie)
 
-const isWorkbook = S.is(S.toType(XlsxWorkbook))
-
 /** The first sheet's cells in order, each as its value's kind and what it holds. */
 const cellsOf = (found: XlsxRead): ReadonlyArray<string> =>
   A.flatMap(found.workbook.sheets[0].rows, (row) =>
@@ -190,8 +188,8 @@ describe("a cell the reader cannot read faithfully is unreadable, with its reaso
       expect(XlsxCalendar.fromSerialOption(maxSerialOf("Date1904"), "Date1904")).toMatchObject({
         value: { year: 9999, month: 12, day: 31 }
       })
-      assertTrue(!isWorkbook({ dateSystem: "Date1904", sheets: [datedSheet], dropped: [] }))
-      assertTrue(isWorkbook({ dateSystem: "Date1900", sheets: [datedSheet], dropped: [] }))
+      assertTrue(!XlsxWorkbook.Decoded.is({ dateSystem: "Date1904", sheets: [datedSheet], dropped: [] }))
+      assertTrue(XlsxWorkbook.Decoded.is({ dateSystem: "Date1900", sheets: [datedSheet], dropped: [] }))
     })
   )
 

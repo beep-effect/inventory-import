@@ -16,6 +16,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -133,7 +135,12 @@ class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique sym
   )
 ) {}
 
-const receiptJson = S.fromJsonString(ReviewReceipt)
+const receiptJson = S.fromJsonString(ReviewReceipt).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const receiptPath = git(["rev-parse", "--absolute-git-dir"]).pipe(
   Effect.map((dir) => `${Str.trim(dir)}/beep-doc-review.json`)
 )
@@ -209,7 +216,7 @@ const putReceipt = Effect.fn("Docs.putLoopReceipt")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const { path, receipt, first } = input
   const refuse = (error: { readonly message: string }) => RepoError.make({ path, message: error.message })
-  const encoded = yield* S.encodeEffect(receiptJson)(receipt).pipe(Effect.mapError(refuse))
+  const encoded = yield* receiptJson.encodeEffect(receipt).pipe(Effect.mapError(refuse))
   yield* Effect.scoped(
     Effect.gen(function* () {
       const temp = yield* fs.makeTempFileScoped({ directory: repo.dirname(path), prefix: "beep-doc-review-" })
@@ -321,9 +328,7 @@ const applyFile = Effect.fn("Docs.applyLoopFile")(function* (input: {
     const mode = fresh.content === null ? 0o644 : (yield* fs.lstat(path)).mode & 0o777
     yield* fs.chmod(temp, mode)
     yield* fs.rename(temp, path)
-  }).pipe(
-    Effect.mapError((error) => (S.is(RepoError)(error) ? error : RepoError.make({ path, message: error.message })))
-  )
+  }).pipe(Effect.mapError((error) => (RepoError.is(error) ? error : RepoError.make({ path, message: error.message }))))
 })
 
 const applyReview = Effect.fn("Docs.applyLoopReview")(function* (
@@ -490,7 +495,7 @@ const publishSaved = Effect.fn("Docs.continueLoopPublication")(function* (input:
         })
       )
     })
-  ).pipe(Effect.mapError((error) => (S.is(RepoError)(error) ? error : refuse(error.message))))
+  ).pipe(Effect.mapError((error) => (RepoError.is(error) ? error : refuse(error.message))))
   yield* repo.remove(path)
   return outcomeLines(result)
 })
@@ -528,9 +533,9 @@ const continuePublication = Effect.fn("Docs.lockLoopPublication")(function* (
       const repo = yield* Repo
       if (!(yield* repo.exists(input.path))) return ["The saved review was finished by another run."]
       const raw = yield* repo.text(input.path)
-      const receipt = yield* S.decodeEffect(receiptJson)(raw).pipe(
-        Effect.mapError((error) => RepoError.make({ path: input.path, message: error.message }))
-      )
+      const receipt = yield* receiptJson
+        .decodeEffect(raw)
+        .pipe(Effect.mapError((error) => RepoError.make({ path: input.path, message: error.message })))
       const { pkg } = input
       const allowed = [
         ...pkg.files,
@@ -562,9 +567,9 @@ export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
   const path = yield* receiptPath
   if (!(yield* repo.exists(path))) return O.none()
   const raw = yield* repo.text(path)
-  const receipt = yield* S.decodeEffect(receiptJson)(raw).pipe(
-    Effect.mapError((error) => RepoError.make({ path, message: error.message }))
-  )
+  const receipt = yield* receiptJson
+    .decodeEffect(raw)
+    .pipe(Effect.mapError((error) => RepoError.make({ path, message: error.message })))
   if (receipt.dir !== input.pkg.dir)
     return yield* RepoError.make({
       path,

@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../../../../src/internal/identity.ts"
 
@@ -132,7 +133,8 @@ export const caseCount = A.length(cases) * A.length(editors) * 2 * A.length(dela
 export const NamedKey = LiteralKit(["F2", "Escape", "Control+z"]).pipe(
   $I.annotate("NamedKey", {
     description: "A key the journey presses rather than types"
-  })
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
 /** One key of {@link NamedKey}. */
@@ -142,13 +144,6 @@ export type NamedKey = typeof NamedKey.Type
 export declare namespace NamedKey {
   export type Encoded = NamedKey
 }
-
-/**
- * The key `key` names when it is pressed (F2, Escape, Control+z); none when it is text to type.
- *
- * @category rules
- */
-export const namedKey = (key: string): O.Option<NamedKey> => S.decodeUnknownOption(NamedKey)(key)
 
 /**
  * The key that keeps an edit: Enter keeps a text, number or url editor's value; the long-text editor keeps its value

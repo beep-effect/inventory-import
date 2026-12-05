@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { makeRedactor } from "@beep/redaction/Redaction"
+import { JsonValue } from "@beep/schema/Wire"
 
 import { valueCheck } from "./Scrub.rules.ts"
 import type { CaptureInput, ScrubHit } from "./Scrub.schema.ts"
@@ -22,8 +23,6 @@ import type { CaptureInput, ScrubHit } from "./Scrub.schema.ts"
 const sensitive = /(?:authorization|cookie|credential|password|secret|signature|token|api[-_]?key|session[-_]?id)/i
 const hidden = "[REDACTED]"
 const isNamedSecret = (v: S.JsonObject) => P.isString(v.name) && sensitive.test(v.name)
-const json = S.fromJsonString(S.Json)
-const encode = S.encodeEffect(json)
 
 const isJsonObject = S.is(S.JsonObject)
 const isJsonArray = S.is(S.Array(S.Json))
@@ -69,11 +68,10 @@ const cleanLinks = (text: string): string => {
   return output + Str.slice(start)(text)
 }
 
-const decodedText = S.decodeOption(json)
 const cleanBody = (text: string): S.Json => {
-  const body = decodedText(text)
+  const body = JsonValue.FromJson.decodeOption(text)
   if (O.isNone(body)) return cleanLinks(text)
-  const encoded = S.encodeResult(json)(sanitize(body.value))
+  const encoded = JsonValue.FromJson.encodeResult(sanitize(body.value))
   return Result.isSuccess(encoded) ? encoded.success : hidden
 }
 
@@ -117,17 +115,19 @@ export const scrub = Effect.fn("Map.scrub")(function* (
     if (hit !== undefined) return yield* hit
     return text
   })
-  const har = yield* clean({ file: "har", value: yield* encode(sanitize(input.har)) })
+  const har = yield* clean({ file: "har", value: yield* JsonValue.FromJson.encodeEffect(sanitize(input.har)) })
   const streams = yield* Effect.forEach(
     input.streams,
     (stream, index) => {
-      const parsed = decodedText(stream)
+      const parsed = JsonValue.FromJson.decodeOption(stream)
       const content = O.isSome(parsed) ? parsed.value : stream
-      return Effect.flatMap(encode(sanitize(content)), (encoded) => clean({ file: "stream-" + index, value: encoded }))
+      return Effect.flatMap(JsonValue.FromJson.encodeEffect(sanitize(content)), (encoded) =>
+        clean({ file: "stream-" + index, value: encoded })
+      )
     },
     { concurrency: 1 }
   )
-  const result = yield* encode({ har, streams })
+  const result = yield* JsonValue.FromJson.encodeEffect({ har, streams })
   const hit = check({ file: "bundle", text: result })
   if (hit !== undefined) return yield* hit
   return result

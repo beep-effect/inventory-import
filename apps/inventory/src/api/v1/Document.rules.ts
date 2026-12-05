@@ -15,6 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { $I } from "../../internal/identity.ts"
 
 /** The name of the security scheme every signed-in endpoint lists: the session cookie Better Auth sets. */
@@ -65,7 +67,9 @@ class Operation extends S.Opaque<Operation, { readonly brand: unique symbol }>()
       S.OptionFromOptionalKey
     )
   }).pipe($I.annotate("Operation", { description: "The read view of a generated OpenAPI operation" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(Operation)
+}
 
 /** The response reference used to recognize the cross-site refusal; inline schemas carry no reference. */
 class ResponseReference extends S.Opaque<ResponseReference, { readonly brand: unique symbol }>()(
@@ -79,7 +83,9 @@ class ResponseReference extends S.Opaque<ResponseReference, { readonly brand: un
       })
     ).pipe(S.annotateKey({ description: "Response media types" }), S.OptionFromOptionalKey)
   }).pipe($I.annotate("ResponseReference", { description: "Reference fields of an OpenAPI response" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(ResponseReference)
+}
 
 /** Every operation of the document, decoded where read, beside its original mutable write target. */
 const operationsOf = (
@@ -90,7 +96,7 @@ const operationsOf = (
       ? A.filterMap(
           methods,
           Filter.fromPredicateOption((method) =>
-            O.map(S.decodeUnknownOption(Operation)(item[method]), (read) => ({
+            O.map(Operation.decodeUnknownOption(item[method]), (read) => ({
               method,
               operation: objectAt(item, method),
               read
@@ -121,8 +127,8 @@ const renameRefs: {
 })
 
 /** A part of the document as JSON writes it, told apart by its structure, not by Effect's opaque `Schema.Json`. */
-const DocumentPart = S.suspend((): S.Codec<S.Json> =>
-  S.Union([S.Null, S.Boolean, S.Finite, S.String, S.Array(DocumentPart), S.Record(S.String, DocumentPart)])
+const DocumentPartShape: S.Codec<S.Json> = S.suspend((): S.Codec<S.Json> =>
+  S.Union([S.Null, S.Boolean, S.Finite, S.String, S.Array(DocumentPartShape), S.Record(S.String, DocumentPartShape)])
 )
 
 /**
@@ -130,13 +136,14 @@ const DocumentPart = S.suspend((): S.Codec<S.Json> =>
  * Derived from the structure, so it compares afresh on every pass: `Equal.equals` would remember a pair of objects
  * that a later pass has changed in place.
  */
-const sameJson = S.toEquivalence(DocumentPart)
-const isDocumentPart = S.is(DocumentPart)
+const DocumentPart = DocumentPartShape.pipe(
+  withStatics((schema) => ({ equivalence: S.toEquivalence(schema), is: S.is(schema) }))
+)
 const sameShape: {
   (other: unknown): (one: unknown) => boolean
   (one: unknown, other: unknown): boolean
 } = dual(2, (one: unknown, other: unknown): boolean =>
-  isDocumentPart(one) && isDocumentPart(other) ? sameJson(one, other) : one === other
+  DocumentPart.is(one) && DocumentPart.is(other) ? DocumentPart.equivalence(one, other) : one === other
 )
 
 /** A regular expression's first capture, present only when the complete name matches. */
@@ -209,12 +216,10 @@ const dropImpossibleResponses = (spec: Json): void => {
   for (const { method, operation, read } of operationsOf(spec)) {
     if (O.isNone(read.responses)) continue
     const responses = read.responses.value
-    const refused = O.flatMap(
-      O.flatMap(R.get(responses, "403"), S.decodeUnknownOption(ResponseReference)),
-      (response) =>
-        O.flatMap(response.content, (content) =>
-          O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
-        )
+    const refused = O.flatMap(O.flatMap(R.get(responses, "403"), ResponseReference.decodeUnknownOption), (response) =>
+      O.flatMap(response.content, (content) =>
+        O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
+      )
     )
     if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`))
       delete objectAt(operation, "responses")["403"]

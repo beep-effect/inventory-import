@@ -15,7 +15,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { unions, unionsFiles, unionsLedger, unionsSentence } from "../src/commands/Laws/Unions.check.ts"
+import { unions, unionsFiles, unionsLedger, UnionsFinding } from "../src/commands/Laws/Unions.check.ts"
 import { readUnions } from "../src/commands/Laws/internal/unionsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
@@ -38,7 +38,7 @@ const inRepositoryAfter = Effect.fn("inRepositoryAfter")(function* (
 ): Effect.fn.Return<Report, RepoError, Repo> {
   yield* branchWith(after)
   const found = yield* unions()
-  return render(unionsSentence)(found)
+  return render(UnionsFinding.unionsSentence)(found)
 })
 
 /** The law on the files named after the branch's change, as `hook shapes` asks it of the file an edit wrote. */
@@ -48,7 +48,7 @@ const onFilesAfter = Effect.fn("onFilesAfter")(function* (input: {
 }): Effect.fn.Return<Report, RepoError, Repo> {
   yield* branchWith(input.after)
   const found = yield* unionsFiles(input.files)
-  return render(unionsSentence)(found)
+  return render(UnionsFinding.unionsSentence)(found)
 })
 
 const inRepository = inRepositoryAfter({})

@@ -363,8 +363,6 @@ const DateLetter = LiteralKit(["a", "y", "m", "d", "h", "s"]).pipe(
 )
 type DateLetter = typeof DateLetter.Type
 
-const isDateTokenLetter = S.is(DateLetter)
-
 /** The date field each format letter names: `m` is a month unless it follows an hour. */
 const fieldOfLetter = { y: "Year", m: "Month", d: "Day", h: "Hour", s: "Second" } as const
 
@@ -412,7 +410,7 @@ const dateTokens = (section: string): O.Option<ReadonlyArray<DateToken>> => {
       continue
     }
     const lower = Str.toLowerCase(c)
-    if (isDateTokenLetter(lower)) {
+    if (DateLetter.is(lower)) {
       const [token, next] = dateLetterFrom(section, i, lower, last)
       tokens.push(token)
       last = lower

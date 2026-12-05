@@ -17,7 +17,9 @@ export class RenderFailed extends S.TaggedError<RenderFailed, { readonly brand: 
     cause: S.Defect({ includeStack: true })
   },
   { description: "The server renderer failed before producing the HTML" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace RenderFailed {
   export interface Encoded {
@@ -34,7 +36,9 @@ export class RenderBodyFailed extends S.TaggedError<RenderBodyFailed, { readonly
     cause: S.Defect({ includeStack: true })
   },
   { description: "The rendered HTML could not be read" }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace RenderBodyFailed {
   export interface Encoded {

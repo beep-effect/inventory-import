@@ -53,7 +53,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -143,7 +143,7 @@ const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
 ): Effect.fn.Return<number, S.SchemaError, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
-  const flags = yield* S.encodeEffect(FlagsText)(decisionFromFlags({ out: true }))
+  const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true }))
   const decided = yield* member
     .DecideRow(
       {
@@ -334,7 +334,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
           { commandId: SecureRandom.uuidV4Unsafe(), headers }
         )
         .pipe(Effect.flip, Effect.orDie)
-      expect(S.is(PlanBehind)(refused) ? [refused._tag, refused.last] : refused).toEqual(["PlanBehind", decided])
+      expect(PlanBehind.is(refused) ? [refused._tag, refused.last] : refused).toEqual(["PlanBehind", decided])
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(events, (event) => event.tag)).toEqual(["ImportStaged", "ActCounted"])
     })

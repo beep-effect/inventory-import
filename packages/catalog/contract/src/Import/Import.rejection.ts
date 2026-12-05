@@ -9,6 +9,8 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 
@@ -40,6 +42,8 @@ export class ImportNotFound extends S.TaggedError<ImportNotFound, { readonly bra
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }
 /** `ImportNotFound` on the wire. */
 export declare namespace ImportNotFound {
@@ -66,6 +70,8 @@ export class AlreadyImported extends S.TaggedError<AlreadyImported, { readonly b
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 /** `AlreadyImported` on the wire. */
 export declare namespace AlreadyImported {
@@ -110,6 +116,8 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 /** `DraftMoved` on the wire. */
 export declare namespace DraftMoved {
@@ -160,6 +168,8 @@ export class RevisionAhead extends S.TaggedError<RevisionAhead, { readonly brand
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }
 /** `RevisionAhead` on the wire. */
 export declare namespace RevisionAhead {
@@ -203,6 +213,8 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 /** `DraftBusy` on the wire. */
 export declare namespace DraftBusy {
@@ -258,6 +270,8 @@ export class AcceptsTakenBack extends S.TaggedError<AcceptsTakenBack, { readonly
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 /** `AcceptsTakenBack` on the wire. */
 export declare namespace AcceptsTakenBack {
@@ -321,6 +335,8 @@ export class UploadNotFound extends S.TaggedError<UploadNotFound, { readonly bra
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
+
+  static readonly is = S.is(this)
 }
 /** `UploadNotFound` on the wire. */
 export declare namespace UploadNotFound {
@@ -408,7 +424,10 @@ export declare namespace ReopenRejection {
 /** Why removing an import is refused: each refusal `remove` answers with. */
 export const RemoveRejection = S.Union([Forbidden, ImportNotFound, ImportKept, DraftMoved]).pipe(
   $I.annotate("RemoveRejection", { description: "Why removing an import is refused" }),
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 /** The decoded value of `RemoveRejection`. */
 export type RemoveRejection = typeof RemoveRejection.Type

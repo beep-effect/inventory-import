@@ -15,6 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 // Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
 import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
@@ -199,11 +201,13 @@ export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
 }
 
 // Effect Schema instead of upstream's zod: one schema library in the app. Bad JSON and wrong shapes both read as no sort.
-const decodeSortingJson = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Struct({ id: S.String, desc: S.Boolean }))))
+const LegacySortingJson = S.fromJsonString(S.Array(S.Struct({ id: S.String, desc: S.Boolean }))).pipe(
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 function parseSorting(value: string): ColumnSortItem[] | null {
   if (pipe(value, Str.startsWith("["))) {
-    return O.match(decodeSortingJson(value), {
+    return O.match(LegacySortingJson.decodeUnknownOption(value), {
       onNone: () => null,
       onSome: (items) => A.map(items, ({ id, desc }) => ({ id, desc }))
     })

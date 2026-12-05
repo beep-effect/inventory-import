@@ -34,11 +34,12 @@ const runs = { arbitrary: { runs: 200 } }
 const anItem = Arbitrary.schema(ItemInsert)
 
 const readBoundRows = S.decodeEffect(S.fromJsonString(S.Array(S.Unknown)))
-const encodeItem = S.encodeEffect(ItemInsert)
 const assertPiece = Effect.fnUntraced(function* (items: ItemsPiece): Effect.fn.Return<void, S.SchemaError> {
   const text = yield* S.encodeEffect(ItemsPiece)(items)
   const rows = yield* readBoundRows(text)
-  const expected = yield* Effect.forEach(items, (item) => encodeItem(ItemInsert.make(item)), { concurrency: 1 })
+  const expected = yield* Effect.forEach(items, (item) => ItemInsert.encodeEffect(ItemInsert.make(item)), {
+    concurrency: 1
+  })
   expect(rows).toEqual(expected)
 })
 
@@ -145,7 +146,6 @@ const item = ItemInsert.make({
 const items = new TestSchema.Asserts(ItemInsert)
 // Two items are the same when their values are, field by field, as the codec's own equivalence says: a cost by its
 // value, never by the fields a decimal happens to keep inside it.
-const sameItem = S.toEquivalence(ItemInsert)
 
 describe("an item as a confirm writes it", () => {
   it.effect("is written with every field and the key of its SKU", () => items.encoding().succeedEffect(item, written))
@@ -166,10 +166,10 @@ describe("an item as a confirm writes it", () => {
   it.effect(
     "reads back without its key, whatever key was written",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const read = yield* S.decodeEffect(ItemInsert)(written)
-      assertTrue(sameItem(read, item), "the written item reads back as the item")
-      const readOtherKey = yield* S.decodeEffect(ItemInsert)({ ...written, skuKey: "aat 7076" })
-      assertTrue(sameItem(readOtherKey, item), "an item written with another key reads back as the item")
+      const read = yield* ItemInsert.decodeEffect(written)
+      assertTrue(ItemInsert.equivalence(read, item), "the written item reads back as the item")
+      const readOtherKey = yield* ItemInsert.decodeEffect({ ...written, skuKey: "aat 7076" })
+      assertTrue(ItemInsert.equivalence(readOtherKey, item), "an item written with another key reads back as the item")
       expect(A.map([read, readOtherKey], P.hasProperty("skuKey"))).toEqual([false, false])
     })
   )
@@ -184,7 +184,7 @@ describe("the items a confirm writes", () => {
     "an item is written with the key of its own SKU",
     [anItem],
     Effect.fnUntraced(function* ([item]): Effect.fn.Return<void, S.SchemaError> {
-      const row = yield* S.encodeEffect(ItemInsert)(item)
+      const row = yield* ItemInsert.encodeEffect(item)
       expect(row.skuKey).toBe(skuKey({ sku: row.sku }))
     }),
     runs

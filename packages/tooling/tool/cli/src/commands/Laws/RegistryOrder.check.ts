@@ -14,10 +14,11 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { lawPackageDir } from "../../Turbo.schema.ts"
@@ -44,7 +45,25 @@ export const RegistryOrderFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("RegistryOrderFinding", {
     description: "Both root registries in name order, or a refusal and each name out of its place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    registryOrderSentence: schema.match({
+      Clean: () =>
+        out(
+          "registry-order:check OK  the scripts and turbo tasks of the root and of the tooling package are in name order"
+        ),
+      Refused: () =>
+        err(
+          "registry-order:check FAIL  the scripts and turbo tasks of the root and of the tooling package are kept in name order, so two lanes' new lines meet nowhere:"
+        ),
+      At: ({ file, name, after }) => err(`  ${file}: ${name} comes after ${after}: move it up to where its name sorts`)
+    })
+  }))
 )
 
 /**
@@ -79,23 +98,6 @@ export declare namespace RegistryOrderFinding {
   }
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category rendering
- */
-export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = RegistryOrderFinding.match({
-  Clean: () =>
-    out(
-      "registry-order:check OK  the scripts and turbo tasks of the root and of the tooling package are in name order"
-    ),
-  Refused: () =>
-    err(
-      "registry-order:check FAIL  the scripts and turbo tasks of the root and of the tooling package are kept in name order, so two lanes' new lines meet nowhere:"
-    ),
-  At: ({ file, name, after }) => err(`  ${file}: ${name} comes after ${after}: move it up to where its name sorts`)
-})
 
 /**
  * Each name of `names` that sorts before the name above it, in the order of the file.

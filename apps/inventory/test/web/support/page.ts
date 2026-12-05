@@ -16,7 +16,6 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -234,7 +233,7 @@ const organizations = [
 ]
 /** A session answer as the server writes it, through the contract's own schema. */
 const sessionJson = (state: SessionState): string =>
-  Result.getOrThrowWith(S.encodeResult(S.fromJsonString(SessionState))(state), identity)
+  Result.getOrThrowWith(SessionState.FromJson.encodeResult(state), identity)
 
 /** The web fixtures' test accounts, used in session fixtures. */
 export const TestAccount = LiteralKit(["Dana", "Marcus"]).annotate({ description: "A web fixture's test account" })
@@ -276,7 +275,7 @@ export const signedInWithMemberships = ({
 }: FixtureMember & { readonly memberships: ReadonlyArray<OrganizationChoice> }): string =>
   sessionJson(
     Ready.make({
-      email: Result.getOrThrow(S.decodeResult(AccountEmail)(`${accountName[who]}@example.com`)),
+      email: Result.getOrThrow(AccountEmail.decodeResult(`${accountName[who]}@example.com`)),
       actor: Member.make({
         id: MemberId.make(`mem_${accountName[who]}`),
         name: DisplayName.make(accountName[who]),
@@ -294,6 +293,6 @@ export const nobody = sessionJson(SignedOut.make({ features }))
 /** The session's answer when the account named by `email` is in no organization. */
 export const inNoOrganizationAs = (email: string): string =>
   sessionJson(
-    NoOrganization.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)(email)), organizations: [], features })
+    NoOrganization.make({ email: Result.getOrThrow(AccountEmail.decodeResult(email)), organizations: [], features })
   )
 export const inNoOrganization = inNoOrganizationAs("dana@example.com")

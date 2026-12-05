@@ -79,7 +79,10 @@ export class SignInCodeMessage extends S.Opaque<SignInCodeMessage, { readonly br
     to: AccountEmail.pipe(S.annotateKey({ description: "The existing account's email the code is sent to" })),
     code: SignInCode.pipe(S.annotateKey({ description: "The code that signs that account in" }))
   }).pipe($I.annotate("SignInCodeMessage", { description: "One sign-in code on its way to an account's mailbox" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 /**
  * One sign-in code on its way to an account's mailbox

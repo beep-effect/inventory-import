@@ -13,7 +13,6 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as HttpBody from "effect/http/HttpBody"
 import type * as HttpServerError from "effect/http/HttpServerError"
@@ -45,7 +44,7 @@ export const routeByModel = Effect.fnUntraced(function* (
   HttpServerRequest.HttpServerRequest | Scope.Scope
 > {
   const request = yield* HttpServerRequest.HttpServerRequest
-  const served = O.flatMap(HttpServerRequest.toURL(request), (url) => S.decodeOption(ModelAddress)(url.pathname))
+  const served = O.flatMap(HttpServerRequest.toURL(request), (url) => ModelAddress.decodeOption(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
   const fetch = hosted[model][api].fetch

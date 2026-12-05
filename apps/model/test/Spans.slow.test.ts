@@ -19,7 +19,7 @@ import * as Effect from "effect/Effect"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
 
@@ -32,7 +32,7 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import type * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel } from "@inventory/model-app/HostedModel"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import type { DayUsedUp } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
@@ -62,8 +62,8 @@ type RecordError =
   | SiteAuthError
 
 /** The usage model's two addresses on the Worker. */
-const usageMember = memberPathOf("usage")
-const usageServer = serverPathOf("usage")
+const usageMember = HostedModel.memberPath("usage")
+const usageServer = HostedModel.serverPath("usage")
 
 /** An editor and a viewer of one organization, each with a name and an email no span may carry. */
 const dana = SignUp.make({
@@ -230,10 +230,10 @@ it.effect(
     const spans: Array<Tracer.NativeSpan> = []
     yield* Effect.gen(function* () {
       const { client, headers } = yield* workerForMember({ member: dana, name: danaName, organizationName })
-      const server = yield* CatalogServerApi.clientHttp(at(serverPathOf("catalog"))).pipe(
+      const server = yield* CatalogServerApi.clientHttp(at(HostedModel.serverPath("catalog"))).pipe(
         Effect.provideService(HttpClient.HttpClient, client)
       )
-      const member = yield* CatalogMemberApi.clientHttp(at(memberPathOf("catalog"))).pipe(
+      const member = yield* CatalogMemberApi.clientHttp(at(HostedModel.memberPath("catalog"))).pipe(
         Effect.provideService(HttpClient.HttpClient, client)
       )
       const input = yield* stageRequest(ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63"))

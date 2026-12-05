@@ -59,9 +59,9 @@ describe("a session's verdict", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expectTypeOf<SessionVerdict["member"]>().toEqualTypeOf<Member>()
       const verdict = SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
-      const encoded = yield* S.encodeEffect(SessionVerdict)(verdict)
-      const member = yield* S.encodeEffect(Member)(dana)
-      const decoded = yield* S.decodeEffect(SessionVerdict)(encoded)
+      const encoded = yield* SessionVerdict.encodeEffect(verdict)
+      const member = yield* Member.encodeEffect(dana)
+      const decoded = yield* SessionVerdict.decodeEffect(encoded)
       expect(encoded).toEqual({ member, until: verdict.until })
       expect(decoded).toEqual(verdict)
     })

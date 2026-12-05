@@ -6,7 +6,6 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { parameter } from "@beep/browser/Dom"
 
@@ -16,7 +15,7 @@ import { ImportStep } from "./values/ImportStep.value.ts"
 
 /** The step an address names, if it names one of the four: any other text there names none. */
 export const stepInAddress = (params: URLSearchParams): O.Option<ImportStep> =>
-  O.flatMap(parameter("step")(params), S.decodeUnknownOption(ImportStep))
+  O.flatMap(parameter("step")(params), ImportStep.decodeUnknownOption)
 
 /**
  * The import an address names, if it names one: `import=` holds an import's id, and anything else there (a link cut
@@ -27,7 +26,7 @@ export const importInAddress = (
 ): { readonly id: O.Option<ImportId>; readonly malformed: boolean } => {
   const text = parameter("import")(params)
   if (O.isNone(text)) return { id: O.none(), malformed: false }
-  const id = S.decodeOption(ImportId)(text.value)
+  const id = ImportId.decodeOption(text.value)
   return { id, malformed: O.isNone(id) }
 }
 

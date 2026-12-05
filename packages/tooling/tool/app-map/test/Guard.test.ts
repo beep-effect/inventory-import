@@ -1,21 +1,22 @@
+import { describe, expect, it } from "@effect/vitest"
 /**
  * Policy fixtures for the pure guard. Requests are data and never leave this test.
  * @packageDocumentation
  */
-
-import { describe, expect, it } from "@effect/vitest"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { buildSchema } from "graphql"
 
+import { JsonValue } from "@beep/schema/Wire"
+
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 
-const json = (input: S.Json) => Result.getOrThrow(S.encodeResult(S.fromJsonString(S.Json))(input))
+const json = (input: S.Json) => Result.getOrThrow(JsonValue.FromJson.encodeResult(input))
 
 const schema = buildSchema(`
   input Link { owner: ID! }

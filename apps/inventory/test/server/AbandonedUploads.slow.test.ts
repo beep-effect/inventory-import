@@ -53,8 +53,8 @@ class TwoBegins extends S.Opaque<TwoBegins, { readonly brand: unique symbol }>()
 const twoBegins = Arbitrary.filter(
   Arbitrary.schema(TwoBegins),
   (drawn) =>
-    S.is(D1Instant)(DateTime.subtractDuration(drawn.first, abandonedAfter)) &&
-    S.is(D1Instant)(DateTime.add(drawn.first, { milliseconds: drawn.gap })) &&
+    D1Instant.is(DateTime.subtractDuration(drawn.first, abandonedAfter)) &&
+    D1Instant.is(DateTime.add(drawn.first, { milliseconds: drawn.gap })) &&
     drawn.firstKey !== drawn.secondKey
 )
 

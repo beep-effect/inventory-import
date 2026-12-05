@@ -120,7 +120,9 @@ export class CsvEncodingFromBom extends S.Opaque<CsvEncodingFromBom, { readonly 
       S.annotateKey({ description: "The encoding the byte-order mark names" })
     )
   }).pipe($I.annotate("CsvEncodingFromBom", { description: "A byte-order mark named the encoding" }))
-) {}
+) {
+  static readonly is = S.is(CsvEncodingFromBom)
+}
 
 /** `CsvEncodingFromBom` on the wire. */
 export declare namespace CsvEncodingFromBom {
@@ -179,7 +181,9 @@ export class CsvEncodingGiven extends S.Opaque<CsvEncodingGiven, { readonly bran
     encoding: CsvEncodingName.pipe(S.annotateKey({ description: "The encoding the options fixed" })),
     bom: S.Boolean.pipe(S.annotateKey({ description: "Whether a byte-order mark was stripped" }))
   }).pipe($I.annotate("CsvEncodingGiven", { description: "The options fixed the encoding" }))
-) {}
+) {
+  static readonly is = S.is(CsvEncodingGiven)
+}
 
 /** `CsvEncodingGiven` on the wire. */
 export declare namespace CsvEncodingGiven {
@@ -340,6 +344,8 @@ export class CsvRead extends S.Opaque<CsvRead, { readonly brand: unique symbol }
   /** The warnings of a read, empty when it was clean. */
   static readonly warnings = (read: CsvRead): ReadonlyArray<CsvNoted["warnings"][number]> =>
     CsvOutcome.match(read.outcome, { Clean: () => [], Noted: (noted) => noted.warnings })
+
+  static readonly encodeEffect = S.encodeEffect(CsvRead)
 }
 
 /** `CsvRead` on the wire. */

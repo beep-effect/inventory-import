@@ -17,6 +17,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -138,7 +140,11 @@ export declare namespace SeededAccount {
 
 /** The local seed in sign-in order. */
 export const SeedList = S.Array(SeededAccount).pipe(
-  $I.annotate("SeedList", { description: "The local test accounts in sign-in order" })
+  $I.annotate("SeedList", { description: "The local test accounts in sign-in order" }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema),
+    encodeResult: S.encodeResult(schema)
+  }))
 )
 
 /** The decoded local account seed. */
@@ -150,7 +156,7 @@ export declare namespace SeedList {
 }
 
 /** The local test accounts in sign-in order, with each membership decoded to its seed operation. */
-export const decodedSeededAccounts = S.decodeResult(SeedList)([
+export const decodedSeededAccounts = SeedList.decodeResult([
   {
     userId: "usr_dana",
     name: "Dana Whitfield",
@@ -187,6 +193,6 @@ export const decodedSeededAccounts = S.decodeResult(SeedList)([
 ]).pipe(Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." })))
 
 /** The seeded people and their nullable-role membership rows, in sign-in order, for the app CLI. */
-export const seededAccounts = S.encodeResult(SeedList)(decodedSeededAccounts).pipe(
+export const seededAccounts = SeedList.encodeResult(decodedSeededAccounts).pipe(
   Result.getOrThrowWith(() => Invariant.make({ message: "The local test account seed is invalid." }))
 )

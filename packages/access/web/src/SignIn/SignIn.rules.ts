@@ -10,7 +10,6 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
@@ -32,12 +31,12 @@ const failed = <A, E>(result: AsyncResult.AsyncResult<A, E>): O.Option<Cause.Cau
  */
 export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option<Said> =>
   O.flatMap(failed(result), (cause) =>
-    O.match(O.filter(Cause.findErrorOption(cause), S.is(OrganizationNameRefused)), {
+    O.match(O.filter(Cause.findErrorOption(cause), OrganizationNameRefused.is), {
       // A client that did not load says why in the line itself ("A newer version is out. Reload to carry on."): the
       // line has no title of its own.
       onNone: () =>
         O.map(sayCause(cause, { fields: {} }), (said) =>
-          O.exists(Cause.findErrorOption(cause), S.is(ChunkNotLoaded))
+          O.exists(Cause.findErrorOption(cause), ChunkNotLoaded.is)
             ? { ...said, sentence: `${said.title}. ${said.sentence}` }
             : said
         ),
@@ -47,7 +46,7 @@ export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option
 
 /** Whether the failure is a piece of the page's code that did not load: Reload, not trying again, is the way on. */
 export const reloadOffered = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
-  O.exists(failed(result), (cause) => O.exists(Cause.findErrorOption(cause), S.is(ChunkNotLoaded)))
+  O.exists(failed(result), (cause) => O.exists(Cause.findErrorOption(cause), ChunkNotLoaded.is))
 
 /** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)"). */
 export const membershipsOf = (account: TestAccount) =>

@@ -22,7 +22,6 @@ import { decisionRecords } from "./DecisionOutcomes.task.ts"
 import { blameLines } from "./Rework.rules.ts"
 import { enrolledHistory } from "./Units.task.ts"
 
-const subjectKey = S.toEquivalence(BriefingSubject)
 const packageName = S.decodeOption(S.Struct({ name: S.NonEmptyString }).pipe(S.fromJsonString))
 const pathsOf = Str.split("\0")
 
@@ -63,7 +62,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
   const entries = [...A.getSomes(inventory), ...skills]
   const subjects = A.dedupeWith(
     A.map(entries, ({ subject }) => subject),
-    subjectKey
+    BriefingSubject.equivalence
   )
   const owningSubjects = (file: string) => {
     const owners = A.filter(entries, ({ prefix }) => Str.startsWith(prefix)(file))
@@ -74,7 +73,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
     )
   }
   const associate = ({ event, paths }: { readonly event: BriefingEvent; readonly paths: ReadonlyArray<string> }) =>
-    A.map(A.dedupeWith(A.flatMap(paths, owningSubjects), subjectKey), (subject) =>
+    A.map(A.dedupeWith(A.flatMap(paths, owningSubjects), BriefingSubject.equivalence), (subject) =>
       BriefingCandidate.make({ repository, subject, link: "Stated", event })
     )
   const decisions = yield* decisionRecords(history)
@@ -84,7 +83,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
       frontmatter.fields
     )
     return A.flatMap(O.toArray(declaration), ({ governs, date }) => {
-      const event = S.decodeOption(BriefingEvent)({
+      const event = BriefingEvent.decodeOption({
         kind: "DecisionAgainst",
         at: `${date}T00:00:00Z`,
         reference: outcome.decision
@@ -107,7 +106,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
       const [sha, at] = Str.split(record, "\n")
       const target = /^This reverts commit ([a-f0-9]{40})(?:\.|,|$)/m.exec(record)?.[1]
       if (target === undefined || !A.contains(history.history, target) || target === sha) return []
-      const event = S.decodeUnknownOption(BriefingEvent)({ kind: "Revert", at, reference: sha })
+      const event = BriefingEvent.decodeUnknownOption({ kind: "Revert", at, reference: sha })
       if (O.isNone(event)) return []
       const changed = (commit: string) => {
         const offset = A.findFirstIndex(history.history, (candidate) => candidate === commit)
@@ -153,7 +152,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
     const byCommit = R.fromEntries(dates)
     holds = A.flatMap(rows, ({ file, line, commit }) =>
       A.flatMap(O.toArray(R.get(byCommit, commit)), (at) => {
-        const event = S.decodeOption(BriefingEvent)({
+        const event = BriefingEvent.decodeOption({
           kind: "QualityHold",
           at,
           reference: `${through}:${heldLedger}#L${line}`
@@ -162,7 +161,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
       })
     )
   }
-  return yield* S.encodeEffect(S.fromJsonString(BriefingEvidence))(
+  return yield* BriefingEvidence.FromJson.encodeEffect(
     BriefingEvidence.make({ through, subjects, candidates: [...decisionsAgainst, ...A.flatten(reverts), ...holds] })
   )
 })

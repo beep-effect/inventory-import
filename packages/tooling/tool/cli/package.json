@@ -87,6 +87,7 @@
     "reporting:check": "bun src/bin.main.ts laws reporting",
     "runs:check": "bun src/bin.main.ts laws runs",
     "schema-messages:check": "bun src/bin.main.ts laws schema-messages",
+    "schema-operations:check": "bun src/bin.main.ts laws schema-operations",
     "schema-types:check": "bun src/bin.main.ts laws schema-types",
     "scopes:check": "bun src/bin.main.ts laws scopes",
     "screens:check": "bun src/bin.main.ts laws screens",

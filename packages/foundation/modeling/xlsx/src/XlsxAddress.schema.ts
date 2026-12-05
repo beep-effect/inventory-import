@@ -15,6 +15,8 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -37,7 +39,10 @@ export const MAX_ROW = 1_048_576
  * @category schemas
  */
 export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COLUMN })).pipe(
-  $I.annotate("XlsxColumn", { description: "A 0-based worksheet column, A being 0 and XFD 16,383" })
+  $I.annotate("XlsxColumn", { description: "A 0-based worksheet column, A being 0 and XFD 16,383" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -58,7 +63,10 @@ export declare namespace XlsxColumn {
  * @category schemas
  */
 export const XlsxRowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_ROW })).pipe(
-  $I.annotate("XlsxRowNumber", { description: "A worksheet row as Excel numbers it, from 1 to 1,048,576" })
+  $I.annotate("XlsxRowNumber", { description: "A worksheet row as Excel numbers it, from 1 to 1,048,576" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -117,8 +125,7 @@ const ColumnLetters = S.NonEmptyString.check(S.isMaxLength(3)).pipe(
  *
  * @category utilities
  */
-export const columnFromLetters = (letters: string): O.Option<XlsxColumn> =>
-  S.decodeOption(XlsxColumnFromLetters)(letters)
+export const columnFromLetters = (letters: string): O.Option<XlsxColumn> => XlsxColumnFromLetters.decodeOption(letters)
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -144,7 +151,10 @@ const columnOfLetters = SchemaGetter.transformEffect<number, string>((uppercase)
  */
 export const XlsxColumnFromLetters = ColumnLetters.pipe(
   S.decodeTo(XlsxColumn, { decode: columnOfLetters, encode: SchemaGetter.transform(columnLetters) }),
-  $I.annotate("XlsxColumnFromLetters", { description: "A 0-based worksheet column from its letters" })
+  $I.annotate("XlsxColumnFromLetters", { description: "A 0-based worksheet column from its letters" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -182,8 +192,7 @@ export class XlsxAddress extends S.Opaque<XlsxAddress, { readonly brand: unique 
   }).pipe($I.annotate("XlsxAddress", { description: "One cell's place on a sheet" }))
 ) {
   /** The address a reference such as `B7` or `$B$7` names, when it is on the sheet. */
-  static readonly parse = (reference: string): O.Option<XlsxAddress> =>
-    S.decodeOption(XlsxAddressFromReference)(reference)
+  static readonly parse = (reference: string): O.Option<XlsxAddress> => XlsxAddressFromReference.decodeOption(reference)
 
   /** The reference Excel writes for an address: `B7`. */
   static readonly format = (address: Pick<XlsxAddress, "column" | "row">): string =>
@@ -217,7 +226,10 @@ const addressOfReference = SchemaGetter.transformEffect<XlsxAddress.Encoded, str
  */
 export const XlsxAddressFromReference = S.String.pipe(
   S.decodeTo(XlsxAddress, { decode: addressOfReference, encode: SchemaGetter.transform(XlsxAddress.format) }),
-  $I.annotate("XlsxAddressFromReference", { description: "A cell's address from its reference, such as B7" })
+  $I.annotate("XlsxAddressFromReference", { description: "A cell's address from its reference, such as B7" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -268,7 +280,7 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
     })
 
   /** The range a reference such as `A1:C3` names, ordered; one cell alone is the range of that cell. */
-  static readonly parse = (reference: string): O.Option<XlsxRange> => S.decodeOption(XlsxRangeFromReference)(reference)
+  static readonly parse = (reference: string): O.Option<XlsxRange> => XlsxRangeFromReference.decodeOption(reference)
 
   /** The reference Excel writes for a range, top-left corner first: `A1:C3`. */
   static readonly format = (range: XlsxRange.Encoded): string => {
@@ -319,7 +331,10 @@ const rangeOfReference = SchemaGetter.transformEffect<XlsxRange.Encoded, string>
  */
 export const XlsxRangeFromReference = S.String.pipe(
   S.decodeTo(XlsxRange, { decode: rangeOfReference, encode: SchemaGetter.transform(XlsxRange.format) }),
-  $I.annotate("XlsxRangeFromReference", { description: "A range from its reference, such as A1:C3" })
+  $I.annotate("XlsxRangeFromReference", { description: "A range from its reference, such as A1:C3" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**

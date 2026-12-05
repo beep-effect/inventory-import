@@ -8,7 +8,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { throwSentence, throwStatements } from "../src/commands/Laws/Throw.check.ts"
+import { throwStatements, ThrowFinding } from "../src/commands/Laws/Throw.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -16,7 +16,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* throwStatements()
-  return render(throwSentence)(found)
+  return render(ThrowFinding.throwSentence)(found)
 })
 
 const notRead =
@@ -333,7 +333,7 @@ throw new Error("no")
     Effect.fnUntraced(
       function* (): Effect.fn.Return<Report, RepoError, Repo> {
         const found = yield* throwStatements()
-        return render(throwSentence)(found)
+        return render(ThrowFinding.throwSentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.ts": script }, rule),
       Effect.map((report) => {

@@ -8,6 +8,8 @@ import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Sentence } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
@@ -59,6 +61,10 @@ export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly JsonValue = S.toCodecJson(this).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
 }
 /** The encoded value of `LastAdmin`, written out. */
 export declare namespace LastAdmin {

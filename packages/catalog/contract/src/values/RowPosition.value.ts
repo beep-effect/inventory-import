@@ -12,6 +12,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 import { RowNumber } from "./RowNumber.value.ts"
 
@@ -96,7 +98,12 @@ export const RowPositionFromRowId = RowIdParts.pipe(
   }),
   $I.annotate("RowPositionFromRowId", {
     description: "A row id's text read as where its item is in the file"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 /** The decoded value of `RowPositionFromRowId`. */
 export type RowPositionFromRowId = typeof RowPositionFromRowId.Type

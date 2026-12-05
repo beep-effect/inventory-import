@@ -14,26 +14,31 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 
 import { storageText } from "@beep/browser/Storage"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
 // The identity this reading had in `internal/browser.ts`, kept byte for byte: its schema's identifier is
 const encodeJsonString = S.encodeResult(S.fromJsonString(S.String))
-const LegacyWord = S.String.check(S.isPattern(/^(?!null$|true$|false$)[a-z]+$/))
+const LegacyWord = S.String.check(S.isPattern(/^(?!null$|true$|false$)[a-z]+$/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 const StorageText = S.String.pipe(
   S.decodeTo(S.String, {
     decode: SchemaGetter.transform((text) =>
-      S.is(LegacyWord)(text)
-        ? Result.match(encodeJsonString(text), { onFailure: () => text, onSuccess: identity })
-        : text
+      LegacyWord.is(text) ? Result.match(encodeJsonString(text), { onFailure: () => text, onSuccess: identity }) : text
     ),
     encode: SchemaGetter.passthrough()
   }),
   $I.annotate("StorageText", {
     description: "Browser storage text with legacy bare words normalized to JSON strings"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
 )
-const normalizeStorageText = S.decodeResult(StorageText)
 
 /** Storage failure retains the method, key, cause and existing words for the KVS consumer. */
 export const refusal = (input: { readonly method: string; readonly key: string; readonly cause: unknown }) =>
@@ -53,7 +58,7 @@ export const storedJson = (key: string) => (storage: Storage) =>
     try: () =>
       O.match(storageText(key)(storage), {
         onNone: () => undefined,
-        onSome: (text) => Result.match(normalizeStorageText(text), { onFailure: () => text, onSuccess: identity })
+        onSome: (text) => Result.match(StorageText.decodeResult(text), { onFailure: () => text, onSuccess: identity })
       }),
     catch: (cause) => refusal({ method: "get", key, cause })
   })
