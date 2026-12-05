@@ -1,7 +1,7 @@
 /**
  * The repository's stack: what GitHub must hold so the deploy workflow can run. Three environments (`preview`,
- * `staging` and `production`), a Cloudflare token it makes for production's account and the owner's own token for
- * the previews' (staging runs there too, decision I4), production's model key and sign-up list (I5, I8), the emails
+ * `staging` and `production`), a Cloudflare token it makes for production's account and account-owned tokens for
+ * the separate preview and staging accounts, production's model key and sign-up list (I5, I8), the emails
  * that may open a preview (goals/alchemy-uptake, step 7), the rule that `main` takes a change only
  * through a pull request whose check passed, with an admin bypass (I7), and the release rules (decision "releases and
  * deploys"): only an admin creates, moves or deletes a `v*` tag, and a `release/*` branch is never rewritten. The
@@ -12,34 +12,27 @@
  * secret, and the write token in an environment only main may use (goals/ci-speed, step 9; `TurboCache.rules.ts`).
  *
  * Deployed from a workstation only, by the repository's owner: `bunx alchemy deploy
- * packages/infra/src/GitHub.stack.ts --stage prod`. The model key, the previews' password, the previews' token and
- * account id, the emails that may open a preview and production's sign-up list are asked of 1Password by the stack
+ * packages/infra/src/GitHub.stack.ts --stage prod`. The model key, the preview and staging passwords, tokens and
+ * account IDs, the emails that may open a preview and production's sign-up list are asked of 1Password by the stack
  * itself, from the references in `env/op.env` and the owner's own `env/op.env.local`, for that one run
  * (`OpReferences.stack.ts`). No workflow
  * deploys it: a job that could rewrite its own approval rule would have none.
  *
- * Must not break: a preview job holds no model key, no sign-up list and no token for production's account; a staging
- * job holds no model key and no such token, and only the sign-up list Benjamin sets by hand as its environment's secret;
- * the previews' password and both lists of emails are written as secrets and never printed, and no email is written
+ * A preview job holds credentials for its account only. A staging job holds credentials for its own account and
+ * the sign-up list set by hand as its environment's secret. The passwords and lists of emails are written as secrets
+ * and never printed, and no email is written
  * as a variable (Benjamin, 2026-11-26: "Repository stack", "Yes, both together"); only a run whose ref is `main` may use
  * the `production` environment, and nothing reaches production without its reviewer approving that run.
  *
- * Known, and Benjamin's choice of 2026-11-22 ("Keep sharing, say so"): staging shares the previews' Cloudflare
- * token and account. A token covers a whole account, and a pull request's run uses the pull request's own copy of
- * the workflow, so anyone who can push a branch to this repository can change or remove staging. The `staging`
- * environment's rule says which run may use that environment, not who can reach the stage. Staging holds test
- * accounts and no model key, and, once someone invited signs up, that person's account: it is as reachable as staging.
- *
- * Known too, and his choice of 2026-11-22 ("Use my own token"): that shared token is not one this stack makes with
- * the five permissions a deploy needs. It is the account-owned token he made in the previews' account, so it allows
- * whatever he gave it there, every preview and staging job holds it, and it changes only when he rotates it: a new
- * token in that account, its value put in his 1Password item, and this stack deployed again.
+ * Staging uses dedicated settings so a preview job cannot reach the isolated account. Its deploy remains gated
+ * until the owner verifies data continuity and enables the staging environment's deployment setting.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
@@ -64,6 +57,7 @@ import {
   previewPasswordVariable,
   previewTokenVariable,
   signUpVariable,
+  stagingPasswordVariable,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
 import {
@@ -76,7 +70,6 @@ import {
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
 import {
-  accountIdOf,
   exactTrueOf,
   exactTrueText,
   httpAddressOf,
@@ -84,6 +77,14 @@ import {
   refusalsAsConfig,
   secretOf
 } from "./internal/deployment.ts"
+import {
+  StagingIsolationRefused,
+  distinctAccounts,
+  productionAccountVariable,
+  stagingAccountVariable,
+  stagingToken,
+  stagingTokenVariable
+} from "./internal/staging.ts"
 
 /** Production's plan: the stage whose model key and sign-up list this stack writes. */
 const prod = ProductionPlan.make({})
@@ -98,8 +99,7 @@ const cloudflareTokenName = "CLOUDFLARE_API_TOKEN"
 const cloudflareAccountName = "CLOUDFLARE_ACCOUNT_ID"
 
 /**
- * The secrets this stack writes to GitHub, by variable: production's (its model key and sign-up list), the previews'
- * password, their token and account, and the emails that may open a preview.
+ * The 1Password settings read by this stack for GitHub's protected environments and the shared cache.
  */
 const repositorySecrets: ReadonlyArray<string> = [
   ...secretNamesOf(prod),
@@ -107,6 +107,9 @@ const repositorySecrets: ReadonlyArray<string> = [
   previewAccessVariable,
   previewTokenVariable,
   previewAccountVariable,
+  stagingPasswordVariable,
+  stagingTokenVariable,
+  stagingAccountVariable,
   cacheReadTokenVariable,
   cacheWriteTokenVariable
 ]
@@ -155,13 +158,15 @@ export const github = Effect.gen(function* () {
   // Asked for so that an unknown stage name stops this stack too; the repository has one set of settings.
   yield* InfraStage
 
-  const productionAccount = yield* accountIdOf("PRODUCTION_CLOUDFLARE_ACCOUNT_ID")
-  const previewAccount = yield* accountIdOf(previewAccountVariable)
-  // Benjamin's choice of 2026-11-22, "Use my own token": previews and staging deploy with the account-owned token
-  // he made in the previews' account. This stack mints none there, because the login it is deployed with does not
-  // reach that account; without the token it stops, as no preview could deploy.
+  const { production: productionAccount, preview: previewAccount, staging: stagingAccount } = yield* distinctAccounts
   const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
   const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, Effect.fromResult)
+  const tokenForStaging = yield* stagingToken
+  if (Eq.equals(tokenForStaging, previewToken)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${stagingTokenVariable} to the isolated account's token and ${previewTokenVariable} to the preview account's token.`
+    })
+  }
   const approver = yield* loginOf("PRODUCTION_APPROVER")
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
@@ -181,6 +186,13 @@ export const github = Effect.gen(function* () {
   const previewPassword = yield* Effect.fromResult(
     givenTestPassword({ stage: anyPreviewStage, given: givenPreviewPassword })
   )
+  const givenStagingPassword = yield* secretOf(stagingPasswordVariable)
+  const stagingPassword = yield* Effect.fromResult(givenTestPassword({ stage: "staging", given: givenStagingPassword }))
+  if (Eq.equals(stagingPassword, previewPassword)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${stagingPasswordVariable} and ${previewPasswordVariable} to different passwords.`
+    })
+  }
   // The emails that may open a preview (step 7). Checked here as a preview's deploy checks them, so a list that
   // is no list of emails stops this stack, on the owner's workstation, and not every preview after it.
   const givenAccess = yield* secretOf(previewAccessVariable)
@@ -198,8 +210,7 @@ export const github = Effect.gen(function* () {
     deploymentBranchPolicy: { customBranchPolicies: ["main"] }
   })
   const preview = yield* GitHub.Environment("Preview", { ...repository, name: "preview" })
-  // Main's head, deployed when its check passed. Only a run for main may use this environment; its token is the
-  // previews', though, so that rule does not keep a pull request's run from reaching staging (see the header).
+  // Only a run for main gets the credentials for the isolated staging account.
   const staging = yield* GitHub.Environment("Staging", {
     ...repository,
     name: "staging",
@@ -271,24 +282,35 @@ export const github = Effect.gen(function* () {
     value: previewAccount
   })
 
-  // Staging runs on the previews' account with the previews' token, and its test accounts take their password.
   yield* GitHub.Secret("StagingCloudflareToken", {
     ...repository,
     environment: staging,
-    name: cloudflareTokenName,
-    value: previewToken
+    name: stagingTokenVariable,
+    value: tokenForStaging
   })
   yield* GitHub.Secret("StagingTestAccountPassword", {
     ...repository,
     environment: staging,
-    name: previewPasswordVariable,
-    value: previewPassword
+    name: stagingPasswordVariable,
+    value: stagingPassword
   })
   yield* GitHub.Variable("StagingCloudflareAccount", {
     ...repository,
     environment: staging,
-    name: cloudflareAccountName,
+    name: stagingAccountVariable,
+    value: stagingAccount
+  })
+  yield* GitHub.Variable("StagingPreviewAccountBoundary", {
+    ...repository,
+    environment: staging,
+    name: previewAccountVariable,
     value: previewAccount
+  })
+  yield* GitHub.Variable("StagingProductionAccountBoundary", {
+    ...repository,
+    environment: staging,
+    name: productionAccountVariable,
+    value: productionAccount
   })
 
   // The shared turbo cache (goals/ci-speed, step 9): all three settings or none. With none, the workflow finds no
@@ -340,8 +362,7 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["~DEFAULT_BRANCH"] },
     bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
-    // Two groups leave half the runners for pull requests. Every entry must pass, including the hold check.
-    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2, groupingStrategy: "ALLGREEN" },
+    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
     requiredStatusChecks: {
       checks: A.map(requiredChecks, (context) => ({ context })),
       strictRequiredStatusChecksPolicy: false

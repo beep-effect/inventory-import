@@ -1,6 +1,6 @@
 /**
- * `mutants patches [--only <keys>] [--list]`: the mutants of the patches that teach the prover something, each one
- * wrong reading run against its patch's test in a copy (`PatchMutants.task.ts`; docs/patches.md). The package's
+ * `mutants patches [--only <keys>] [--list]`: run each registered dependency patch mutation against
+ * its regression tests in a copy (`PatchMutants.task.ts`; docs/patches.md). The package's
  * `mutants` line runs it, from `packages/patches`.
  *
  * @packageDocumentation
@@ -26,14 +26,12 @@ const said = (finding: PatchMutantsFinding) => Console.log(patchMutantsLine(find
 
 /** `mutants patches`. */
 export const patchMutantsCommand = Command.make("patches", { only, list }, (flags) => patchMutants(flags, said)).pipe(
-  Command.withShortDescription(
-    "Run the mutants of the patches to the prover (packages/patches), each one wrong reading in a copy of the package"
-  ),
+  Command.withShortDescription("Check that dependency patch tests detect changes to the patched behavior"),
   Command.withDescription(
-    "Run the mutants of the patches that teach the prover something (`packages/patches`, `docs/patches.md`): each wrong reading in its `mutants.json`, run against its patch's test in a copy of the installed package; `--only <keys>`, `--list`. The package's `mutants` line runs it (`bun run --cwd packages/patches mutants`). Exit 1 when one is not held, 2 when an unchanged copy does not pass"
+    "Run each mutation registered in a dependency patch's `mutants.json` against that patch's tests in a copy of the installed package. Use `--list` to see the available keys or `--only <keys>` to select mutations. Exit 1 means a mutation passed the tests. Exit 2 means the unchanged copy failed. See `docs/patches.md`."
   ),
   examples([
-    { does: "Runs every mutant of the patches to the prover" },
+    { does: "Runs all registered dependency patch mutations" },
     { words: "--list", does: "Lists those mutants, and runs nothing" }
   ])
 )

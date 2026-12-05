@@ -147,6 +147,7 @@
     "wrangler": "^4.171.0"
   },
   "patchedDependencies": {
+    "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-480c28e.tgz": "packages/patches/alchemy-cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
     "alchemy@vendor/alchemy/alchemy-480c28e.tgz": "packages/patches/alchemy.patch",
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
