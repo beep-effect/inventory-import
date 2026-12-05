@@ -192,7 +192,7 @@ export function AuthenticatorSignIn() {
             checked={trustBrowser}
             onChange={(event) => setTrustBrowser(event.currentTarget.checked)}
           />
-          Trust this browser until I sign out
+          Trust this browser
         </label>
       )}
       <ConfirmSecret
