@@ -31,7 +31,7 @@ import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { readLines } from "./CaptureFile.task.ts"
+import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import { CodexPage, CodexThread, CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
@@ -143,11 +143,7 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
       !Str.endsWith(`-${id}.jsonl`)(path.basename(absolute))
     )
       return yield* failed(stateFile)("a Codex rollout path did not match the scoped thread")
-    const from = after.pipe(
-      O.filter(Cursor.guards.Bytes),
-      O.map((cursor) => cursor.to),
-      O.getOrElse(() => 0)
-    )
+    const from = bytesCaptured(after)
     const exists = yield* fs
       .exists(absolute)
       .pipe(Effect.mapError(() => failed(absolute)("could not inspect the Codex rollout")))

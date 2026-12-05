@@ -10,7 +10,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { ByteRange } from "@beep/agent-record-model/Evidence"
+import { ByteRange, Cursor } from "@beep/agent-record-model/Evidence"
 import { Chunk } from "@beep/agent-record-model/SourceReader"
 
 const window = 16 * 1024 * 1024
@@ -23,6 +23,19 @@ const lastNewline = (bytes: Uint8Array): O.Option<number> => {
   while (at >= 0 && bytes[at] !== newline) at -= 1
   return at >= 0 ? O.some(at) : O.none()
 }
+
+/**
+ * The byte offset a read of appended evidence starts from: where the last byte cursor ended, or the file's start when
+ * nothing was captured as bytes before.
+ *
+ * @category getters
+ */
+export const bytesCaptured = (after: O.Option<Cursor>): number =>
+  after.pipe(
+    O.filter(Cursor.guards.Bytes),
+    O.map((cursor) => cursor.to),
+    O.getOrElse(() => 0)
+  )
 
 /**
  * Read new whole lines from the last captured offset.
