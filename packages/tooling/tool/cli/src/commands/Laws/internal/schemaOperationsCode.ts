@@ -102,6 +102,99 @@ const isProofGuard = (input: {
   return O.exists(marker, (entry) => entry[1] === proof.value[1])
 }
 
+const combinators = /^(?:pipe|annotate|check|mapFields|mapMembers|pick|omit|toTaggedUnion|extend)$/
+const literalKinds: ReadonlyArray<ts.SyntaxKind> = [
+  ts.SyntaxKind.TrueKeyword,
+  ts.SyntaxKind.FalseKeyword,
+  ts.SyntaxKind.NullKeyword
+]
+
+type Field = readonly [string, string]
+
+/** A literal field value as the preset comparison spells it. */
+const literalText = (value: ts.Expression): string | undefined => {
+  if (ts.isStringLiteralLike(value)) return `text:${value.text}`
+  if (ts.isNumericLiteral(value)) return `number:${value.text}`
+  return A.contains(literalKinds, value.kind) ? value.getText() : undefined
+}
+
+const literalField = (property: ts.ObjectLiteralElementLike): Field | undefined => {
+  if (!ts.isPropertyAssignment(property) || !(ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name)))
+    return undefined
+  const name = property.name.text
+  const value = literalText(unwrapped(property.initializer))
+  return P.isUndefined(value) || name === "__proto__" ? undefined : ([name, value] as const)
+}
+
+/** The fields of an object literal whose values are all literals, each named once. */
+const flatLiterals = (input: ts.Expression): ReadonlyArray<Field> | undefined => {
+  if (!ts.isObjectLiteralExpression(input)) return undefined
+  const fields = A.filter(A.map(input.properties, literalField), P.isNotUndefined)
+  if (fields.length !== input.properties.length) return undefined
+  const fieldNames = A.map(fields, ([name]) => name)
+  return HashSet.size(HashSet.fromIterable(fieldNames)) === fieldNames.length ? fields : undefined
+}
+
+const sameFields = ({
+  built,
+  canonical
+}: {
+  readonly built: ReadonlyArray<Field>
+  readonly canonical: ReadonlyArray<Field>
+}): boolean =>
+  built.length === canonical.length &&
+  A.every(built, ([key, value]) => A.some(canonical, ([there, expected]) => key === there && value === expected))
+
+const spellsPreset = ({ key, spelling }: { readonly key: string; readonly spelling: string }): boolean =>
+  spelling === key ||
+  (Str.startsWith(key)(spelling) && /^[A-Z]/.test(Str.slice(key.length)(spelling))) ||
+  Str.endsWith(Str.capitalize(key))(spelling)
+
+/** The preset a top-level constant's name spells, such as `empty`, `emptyRow` or `rowEmpty`. */
+const presetSpelling = (node: ts.VariableDeclaration): O.Option<string> => {
+  if (!ts.isSourceFile(node.parent.parent.parent) || !ts.isIdentifier(node.name)) return O.none()
+  const spelling = node.name.text
+  return A.findFirst(presetNames, (key) => spellsPreset({ key, spelling }))
+}
+
+const presetType = (type: ts.TypeNode | undefined): ts.Identifier | undefined =>
+  P.isNotUndefined(type) && ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) ? type.typeName : undefined
+
+const presetLiteral = (
+  node: ts.VariableDeclaration
+): { readonly name: string; readonly input: ts.LiteralExpression } | undefined =>
+  ts.isIdentifier(node.name) &&
+  presetMember.test(node.name.text) &&
+  P.isNotUndefined(node.initializer) &&
+  ts.isLiteralExpression(node.initializer)
+    ? { name: node.name.text, input: node.initializer }
+    : undefined
+
+const declaredName = (owner: ts.Declaration | undefined): ts.Identifier | undefined =>
+  P.isNotUndefined(owner) &&
+  (ts.isVariableDeclaration(owner) || ts.isClassDeclaration(owner)) &&
+  P.isNotUndefined(owner.name) &&
+  ts.isIdentifier(owner.name)
+    ? owner.name
+    : undefined
+
+const sameLiteral = ({ expected, actual }: { readonly expected: ts.Type; readonly actual: ts.Type }): boolean =>
+  expected.isLiteral() && actual.isLiteral() && expected.value === actual.value
+
+const opName = (factory: string): string => (factory === "toEquivalence" ? "equivalence" : factory)
+
+const representation = (factory: string): string | undefined => {
+  if (factory === "fromJsonString") return "FromJson"
+  if (factory === "toType") return "Decoded"
+  return factory === "toCodecJson" ? "JsonValue" : undefined
+}
+
+const collectionOf = (factory: string): string | undefined => {
+  if (factory === "Array") return "Collection"
+  if (factory === "NonEmptyArray") return "NonEmptyCollection"
+  return factory === "ReadonlySet" || factory === "HashSet" ? factory : undefined
+}
+
 const reader = ({
   checker,
   owned
@@ -126,6 +219,40 @@ const reader = ({
   const isConst = (declaration: ts.VariableDeclaration): boolean =>
     (declaration.parent.flags & ts.NodeFlags.Const) !== 0
 
+  /** The initializer of a `const` declaration. */
+  const constInitializer = (declaration: ts.Declaration | undefined): ts.Expression | undefined =>
+    P.isNotUndefined(declaration) && ts.isVariableDeclaration(declaration) && isConst(declaration)
+      ? declaration.initializer
+      : undefined
+
+  /** The symbol a `const` alias names: `const x = y` or `const x = y.z`. */
+  const constAlias = (declaration: ts.Declaration | undefined): O.Option<ts.Symbol | undefined> => {
+    const initializer = constInitializer(declaration)
+    if (P.isUndefined(initializer)) return O.none()
+    const expression = unwrapped(initializer)
+    return ts.isIdentifier(expression) || P.isNotUndefined(access(expression)) ? O.some(symbolOf(expression)) : O.none()
+  }
+
+  const bindingName = (declaration: ts.BindingElement): string | undefined => {
+    const name = O.getOrElse(O.fromUndefinedOr(declaration.propertyName), () => declaration.name)
+    return ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : undefined
+  }
+
+  /** The member a destructured `const` names: `const { x } = y`. */
+  const bindingAlias = (declaration: ts.Declaration | undefined): O.Option<ts.Symbol | undefined> => {
+    if (
+      P.isUndefined(declaration) ||
+      !ts.isBindingElement(declaration) ||
+      !ts.isObjectBindingPattern(declaration.parent)
+    )
+      return O.none()
+    const initializer = constInitializer(declaration.parent.parent)
+    const name = bindingName(declaration)
+    return P.isUndefined(initializer) || P.isUndefined(name)
+      ? O.none()
+      : O.some(resolved(checker.getTypeAtLocation(initializer).getProperty(name)))
+  }
+
   /** Follow imported and re-exported names as well as const and destructured aliases. */
   const target = (input: {
     readonly symbol: ts.Symbol | undefined
@@ -134,35 +261,13 @@ const reader = ({
     const { symbol, depth = 0 } = input
     if (P.isUndefined(symbol) || depth > 12) return undefined
     const declaration = symbol.valueDeclaration
-    if (
-      P.isNotUndefined(declaration) &&
-      ts.isVariableDeclaration(declaration) &&
-      isConst(declaration) &&
-      P.isNotUndefined(declaration.initializer)
-    ) {
-      const expression = unwrapped(declaration.initializer)
-      if (ts.isIdentifier(expression) || P.isNotUndefined(access(expression))) {
-        return target({ symbol: symbolOf(expression), depth: depth + 1 })
+    return O.match(
+      O.orElse(constAlias(declaration), () => bindingAlias(declaration)),
+      {
+        onNone: () => symbol,
+        onSome: (next) => target({ symbol: next, depth: depth + 1 })
       }
-    }
-    if (
-      P.isNotUndefined(declaration) &&
-      ts.isBindingElement(declaration) &&
-      ts.isObjectBindingPattern(declaration.parent)
-    ) {
-      const variable = declaration.parent.parent
-      const name = O.getOrElse(O.fromUndefinedOr(declaration.propertyName), () => declaration.name)
-      if (
-        ts.isVariableDeclaration(variable) &&
-        isConst(variable) &&
-        P.isNotUndefined(variable.initializer) &&
-        (ts.isIdentifier(name) || ts.isStringLiteralLike(name))
-      ) {
-        const member = checker.getTypeAtLocation(variable.initializer).getProperty(name.text)
-        return target({ symbol: resolved(member), depth: depth + 1 })
-      }
-    }
-    return symbol
+    )
   }
 
   const factoryOf = (node: ts.Expression): string | undefined => {
@@ -184,32 +289,34 @@ const reader = ({
   const staticProperty = (node: ts.PropertyDeclaration): boolean =>
     (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0
 
+  /** A class, or a `const` whose initializer is a closed construction. */
+  const declaredClosed = (input: {
+    readonly declaration: ts.Declaration | undefined
+    readonly depth: number
+  }): boolean => {
+    const { declaration, depth } = input
+    if (P.isNotUndefined(declaration) && ts.isClassDeclaration(declaration)) return true
+    const initializer = constInitializer(declaration)
+    return P.isNotUndefined(initializer) && closedConstruction({ node: initializer, depth: depth + 1 })
+  }
+
+  /** The receiver of a schema combinator is itself closed. */
+  const closedOrigin = (input: { readonly node: ts.Expression; readonly depth: number }): boolean => {
+    const { node, depth } = input
+    if (ts.isCallExpression(node)) return closedConstruction({ node, depth: depth + 1 })
+    const origin = target({ symbol: symbolOf(node) })
+    return librarySchema(origin) || declaredClosed({ declaration: origin?.valueDeclaration, depth })
+  }
+
   /** The schema is a fixed declaration or a closed construction with schema combinators. */
-  const closedConstruction = (input: { readonly node: ts.Expression; readonly depth?: number }): boolean => {
-    const { node, depth = 0 } = input
+  const closedConstruction = (input: { readonly node: ts.Expression; readonly depth: number }): boolean => {
+    const { depth } = input
     if (depth > 12) return false
-    const expression = unwrapped(node)
+    const expression = unwrapped(input.node)
     if (!ts.isCallExpression(expression)) return librarySchema(target({ symbol: symbolOf(expression) }))
-    const callee = expression.expression
-    if (librarySchema(target({ symbol: symbolOf(callee) }))) return true
-    const method = access(callee)
-    if (
-      P.isUndefined(method) ||
-      !/^(?:pipe|annotate|check|mapFields|mapMembers|pick|omit|toTaggedUnion|extend)$/.test(method.key)
-    )
-      return false
-    if (ts.isCallExpression(method.object)) return closedConstruction({ node: method.object, depth: depth + 1 })
-    const origin = target({ symbol: symbolOf(method.object) })
-    if (librarySchema(origin)) return true
-    const declaration = origin?.valueDeclaration
-    return (
-      P.isNotUndefined(declaration) &&
-      (ts.isClassDeclaration(declaration) ||
-        (ts.isVariableDeclaration(declaration) &&
-          isConst(declaration) &&
-          P.isNotUndefined(declaration.initializer) &&
-          closedConstruction({ node: declaration.initializer, depth: depth + 1 })))
-    )
+    if (librarySchema(target({ symbol: symbolOf(expression.expression) }))) return true
+    const method = access(expression.expression)
+    return P.isNotUndefined(method) && combinators.test(method.key) && closedOrigin({ node: method.object, depth })
   }
 
   const usesSchemaParameter = (root: ts.Node): boolean => {
@@ -229,47 +336,92 @@ const reader = ({
     return outside(root)
   }
 
-  const fixedSchema = (node: ts.Expression) => {
+  /** A class, a static property, or a `const` closed construction that reads no schema parameter. */
+  const fixedDeclaration = (declaration: ts.Declaration): boolean => {
+    if (ts.isClassDeclaration(declaration)) return true
+    if (ts.isPropertyDeclaration(declaration)) return staticProperty(declaration)
+    const initializer = constInitializer(declaration)
+    return (
+      P.isNotUndefined(initializer) &&
+      closedConstruction({ node: initializer, depth: 0 }) &&
+      !usesSchemaParameter(initializer)
+    )
+  }
+
+  const ownedSchema = ({
+    declaration,
+    expression
+  }: {
+    readonly declaration: ts.Declaration | undefined
+    readonly expression: ts.Expression
+  }): ts.Declaration | undefined =>
+    P.isNotUndefined(declaration) &&
+    fixedDeclaration(declaration) &&
+    owned(declaration.getSourceFile().fileName) &&
+    schemaAt(expression)
+      ? declaration
+      : undefined
+
+  const fixedSchema = (node: ts.Expression): ts.Declaration | undefined => {
     const expression = unwrapped(node)
     if (!ts.isIdentifier(expression) && P.isUndefined(access(expression))) return undefined
-    const symbol = target({ symbol: symbolOf(expression) })
-    const declaration = symbol?.valueDeclaration
-    if (
-      P.isNotUndefined(declaration) &&
-      (ts.isClassDeclaration(declaration) ||
-        (ts.isVariableDeclaration(declaration) &&
-          isConst(declaration) &&
-          P.isNotUndefined(declaration.initializer) &&
-          closedConstruction({ node: declaration.initializer }) &&
-          !usesSchemaParameter(declaration.initializer)) ||
-        (ts.isPropertyDeclaration(declaration) && staticProperty(declaration))) &&
-      owned(declaration.getSourceFile().fileName) &&
-      schemaAt(expression)
-    ) {
-      return declaration
-    }
-    return undefined
-  }
-
-  const representation = (expression: ts.Expression): string | undefined => {
-    const factory = factoryOf(expression)
-    if (factory === "fromJsonString") return "FromJson"
-    if (factory === "toType") return "Decoded"
-    if (factory === "toCodecJson") return "JsonValue"
-    return undefined
-  }
-
-  const collectionOf = (factory: string): string | undefined => {
-    if (factory === "Array") return "Collection"
-    if (factory === "NonEmptyArray") return "NonEmptyCollection"
-    if (factory === "ReadonlySet" || factory === "HashSet") return factory
-    return undefined
+    return ownedSchema({ declaration: target({ symbol: symbolOf(expression) })?.valueDeclaration, expression })
   }
 
   const viewStep = (expression: ts.Expression): string | undefined => {
     const factory = factoryOf(expression)
     if (P.isUndefined(factory)) return undefined
-    return O.getOrElse(O.fromUndefinedOr(representation(expression)), () => collectionOf(factory))
+    return O.getOrElse(O.fromUndefinedOr(representation(factory)), () => collectionOf(factory))
+  }
+
+  /** A view read through an immutable local alias. */
+  const aliasedView = (input: { readonly expression: ts.Expression; readonly depth: number }): string | undefined => {
+    const initializer = constInitializer(target({ symbol: symbolOf(input.expression) })?.valueDeclaration)
+    return P.isNotUndefined(initializer) && ts.isCallExpression(unwrapped(initializer))
+      ? schemaView({ expression: initializer, depth: input.depth + 1 })
+      : undefined
+  }
+
+  const viewRoot = ({ subject, depth }: { readonly subject: ts.Expression; readonly depth: number }) =>
+    P.isNotUndefined(fixedSchema(subject)) && !ts.isCallExpression(subject)
+      ? subject.getText()
+      : schemaView({ expression: subject, depth: depth + 1 })
+
+  /** `X.pipe(S.fromJsonString, ...)`: each piped factory is one step of the view. */
+  const pipedView = ({
+    pipe,
+    call,
+    depth
+  }: {
+    readonly pipe: Access
+    readonly call: ts.CallExpression
+    readonly depth: number
+  }): string | undefined => {
+    const steps = A.map(call.arguments, viewStep)
+    if (A.isReadonlyArrayEmpty(steps) || !A.every(steps, P.isNotUndefined)) return undefined
+    const subject = viewRoot({ subject: pipe.object, depth })
+    return P.isUndefined(subject) ? undefined : `${subject}.${A.join(steps, ".")}`
+  }
+
+  const stepSubject = ({
+    step,
+    argument,
+    depth
+  }: {
+    readonly step: string
+    readonly argument: ts.Expression
+    readonly depth: number
+  }): string | undefined =>
+    step === "FromJson" && factoryOf(argument) === "Unknown" ? "UnknownValue" : viewRoot({ subject: argument, depth })
+
+  /** `S.fromJsonString(X)`: one factory applied to one schema. */
+  const appliedView = ({ call, depth }: { readonly call: ts.CallExpression; readonly depth: number }) => {
+    const [argument] = call.arguments
+    if (P.isUndefined(argument) || call.arguments.length > 1) return undefined
+    const step = viewStep(call.expression)
+    if (P.isUndefined(step)) return undefined
+    const subject = stepSubject({ step, argument, depth })
+    return P.isUndefined(subject) ? undefined : `${subject}.${step}`
   }
 
   /** An exact composition rooted on a named schema, with an optional immutable local alias. */
@@ -277,37 +429,11 @@ const reader = ({
     const { depth = 0 } = input
     const expression = unwrapped(input.expression)
     if (depth > 8) return undefined
-    if (!ts.isCallExpression(expression)) {
-      const declaration = target({ symbol: symbolOf(expression) })?.valueDeclaration
-      if (
-        P.isNotUndefined(declaration) &&
-        ts.isVariableDeclaration(declaration) &&
-        isConst(declaration) &&
-        P.isNotUndefined(declaration.initializer) &&
-        ts.isCallExpression(unwrapped(declaration.initializer))
-      ) {
-        return schemaView({ expression: declaration.initializer, depth: depth + 1 })
-      }
-      return undefined
-    }
-    const nextRoot = (subject: ts.Expression): string | undefined =>
-      P.isNotUndefined(fixedSchema(subject)) && !ts.isCallExpression(subject)
-        ? subject.getText()
-        : schemaView({ expression: subject, depth: depth + 1 })
+    if (!ts.isCallExpression(expression)) return aliasedView({ expression, depth })
     const pipe = access(expression.expression)
-    if (P.isNotUndefined(pipe) && pipe.key === "pipe") {
-      const steps = A.map(expression.arguments, viewStep)
-      if (A.isReadonlyArrayEmpty(steps) || !A.every(steps, P.isNotUndefined)) return undefined
-      const subject = nextRoot(pipe.object)
-      if (P.isNotUndefined(subject)) return `${subject}.${A.join(steps, ".")}`
-    } else if (expression.arguments.length === 1) {
-      const [argument] = expression.arguments
-      const step = viewStep(expression.expression)
-      if (P.isUndefined(argument) || P.isUndefined(step)) return undefined
-      const subject = step === "FromJson" && factoryOf(argument) === "Unknown" ? "UnknownValue" : nextRoot(argument)
-      if (P.isNotUndefined(subject)) return `${subject}.${step}`
-    }
-    return undefined
+    return P.isNotUndefined(pipe) && pipe.key === "pipe"
+      ? pipedView({ pipe, call: expression, depth })
+      : appliedView({ call: expression, depth })
   }
 
   /** Direct initializers establish the spelling without relying on helper names. */
@@ -322,6 +448,24 @@ const reader = ({
   const memberName = (member: ts.PropertyAssignment | ts.PropertyDeclaration): string | undefined =>
     ts.isIdentifier(member.name) || ts.isStringLiteralLike(member.name) ? member.name.text : undefined
 
+  /** The function is a `withStatics` builder whose parameter is the operand. */
+  const buildsStatics = ({
+    builder,
+    operand
+  }: {
+    readonly builder: ts.ArrowFunction | ts.FunctionExpression
+    readonly operand: ts.Expression
+  }): boolean => {
+    const [parameter] = builder.parameters
+    return (
+      ts.isCallExpression(builder.parent) &&
+      A.contains(builder.parent.arguments, builder) &&
+      staticsModule.test(pathOf(target({ symbol: symbolOf(builder.parent.expression) }))) &&
+      P.isNotUndefined(parameter) &&
+      checker.getSymbolAtLocation(parameter.name) === symbolOf(operand)
+    )
+  }
+
   const builderOwns = ({
     member,
     operand
@@ -330,41 +474,35 @@ const reader = ({
     readonly operand: ts.Expression
   }): boolean => {
     for (let at: ts.Node | undefined = member.parent; at; at = at.parent) {
-      if (
-        (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) &&
-        ts.isCallExpression(at.parent) &&
-        A.contains(at.parent.arguments, at) &&
-        staticsModule.test(pathOf(target({ symbol: symbolOf(at.parent.expression) }))) &&
-        P.isNotUndefined(at.parameters[0]) &&
-        checker.getSymbolAtLocation(at.parameters[0].name) === symbolOf(operand)
-      ) {
+      if ((ts.isArrowFunction(at) || ts.isFunctionExpression(at)) && buildsStatics({ builder: at, operand }))
         return true
-      }
     }
     return false
   }
 
-  const opName = (factory: string): string => (factory === "toEquivalence" ? "equivalence" : factory)
+  const guardMember = (member: Access): boolean => {
+    const guard = access(member.object)
+    return (
+      P.isNotUndefined(guard) &&
+      (guard.key === "guards" || guard.key === "is") &&
+      P.isNotUndefined(fixedSchema(guard.object))
+    )
+  }
+
+  const errorMapper = ({ member, symbol }: { readonly member: Access; readonly symbol: ts.Symbol }): boolean =>
+    /^map(?:[A-Z]\w*)?Error$/.test(member.key) &&
+    A.isReadonlyArrayNonEmpty(checker.getTypeOfSymbolAtLocation(symbol, member.object).getCallSignatures())
+
+  const operationOrPreset = (input: { readonly member: Access; readonly symbol: ts.Symbol }): boolean =>
+    operationMember.test(input.member.key) ||
+    errorMapper(input) ||
+    (presetMember.test(input.member.key) && P.isNotUndefined(input.symbol.valueDeclaration))
 
   const canonicalMember = (member: Access): boolean => {
     const symbol = memberSymbol(member)
     if (P.isUndefined(symbol)) return false
-    const guard = access(member.object)
-    if (
-      P.isNotUndefined(guard) &&
-      (guard.key === "guards" || guard.key === "is") &&
-      P.isNotUndefined(fixedSchema(guard.object))
-    ) {
-      return true
-    }
-    const errorMapper =
-      /^map(?:[A-Z]\w*)?Error$/.test(member.key) &&
-      A.isReadonlyArrayNonEmpty(checker.getTypeOfSymbolAtLocation(symbol, member.object).getCallSignatures())
     return (
-      P.isNotUndefined(fixedSchema(member.object)) &&
-      (operationMember.test(member.key) ||
-        errorMapper ||
-        (presetMember.test(member.key) && P.isNotUndefined(symbol?.valueDeclaration)))
+      guardMember(member) || (P.isNotUndefined(fixedSchema(member.object)) && operationOrPreset({ member, symbol }))
     )
   }
 
@@ -389,62 +527,27 @@ const reader = ({
     return fixedSchema(member.object)?.getSourceFile() === node.getSourceFile()
   }
 
-  /** Recognize a deliberate duplicate of an already declared literal preset, without assuming constructor identity. */
-  const exactPreset = (node: ts.VariableDeclaration): string | undefined => {
-    const type = node.type
-    const input = node.initializer
-    if (
-      P.isUndefined(type) ||
-      !ts.isTypeReferenceNode(type) ||
-      !ts.isIdentifier(type.typeName) ||
-      !ts.isIdentifier(node.name) ||
-      !presetMember.test(node.name.text) ||
-      P.isUndefined(input) ||
-      !ts.isLiteralExpression(input)
-    )
-      return undefined
-    const typeSymbol = resolved(checker.getSymbolAtLocation(type.typeName))
-    const owner = typeSymbol?.valueDeclaration
-    if (
-      P.isUndefined(owner) ||
-      !(ts.isVariableDeclaration(owner) || ts.isClassDeclaration(owner)) ||
-      P.isUndefined(owner.name) ||
-      !ts.isIdentifier(owner.name) ||
-      P.isUndefined(fixedSchema(owner.name))
-    )
-      return undefined
-    const preset = checker.getTypeAtLocation(owner.name).getProperty(node.name.text)
-    if (P.isUndefined(preset)) return undefined
-    const expected = checker.getTypeOfSymbolAtLocation(preset, owner.name)
-    const actual = checker.getTypeAtLocation(input)
-    return expected.isLiteral() && actual.isLiteral() && expected.value === actual.value
-      ? `${type.typeName.text}.${node.name.text}`
-      : undefined
+  const presetOwner = (typeName: ts.Identifier): ts.Identifier | undefined => {
+    const name = declaredName(resolved(checker.getSymbolAtLocation(typeName))?.valueDeclaration)
+    return P.isNotUndefined(name) && P.isNotUndefined(fixedSchema(name)) ? name : undefined
   }
 
-  const flatLiterals = (input: ts.Expression): ReadonlyArray<readonly [string, string]> | undefined => {
-    if (!ts.isObjectLiteralExpression(input)) return undefined
-    const fields: Array<readonly [string, string]> = []
-    for (const property of input.properties) {
-      if (
-        !ts.isPropertyAssignment(property) ||
-        !(ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name))
-      )
-        return undefined
-      const name = property.name.text
-      const value = unwrapped(property.initializer)
-      if (name === "__proto__" || A.some(fields, ([seen]) => seen === name)) return undefined
-      if (ts.isStringLiteralLike(value)) fields.push([name, `text:${value.text}`])
-      else if (ts.isNumericLiteral(value)) fields.push([name, `number:${value.text}`])
-      else if (
-        value.kind === ts.SyntaxKind.TrueKeyword ||
-        value.kind === ts.SyntaxKind.FalseKeyword ||
-        value.kind === ts.SyntaxKind.NullKeyword
-      )
-        fields.push([name, value.getText()])
-      else return undefined
-    }
-    return fields
+  /** The type of the preset the owning schema declares under this name. */
+  const ownerPreset = ({ typeName, name }: { readonly typeName: ts.Identifier; readonly name: string }) => {
+    const owner = presetOwner(typeName)
+    const preset = P.isUndefined(owner) ? undefined : checker.getTypeAtLocation(owner).getProperty(name)
+    return P.isUndefined(owner) || P.isUndefined(preset) ? undefined : checker.getTypeOfSymbolAtLocation(preset, owner)
+  }
+
+  /** Recognize a deliberate duplicate of an already declared literal preset, without assuming constructor identity. */
+  const exactPreset = (node: ts.VariableDeclaration): string | undefined => {
+    const typeName = presetType(node.type)
+    const literal = presetLiteral(node)
+    if (P.isUndefined(typeName) || P.isUndefined(literal)) return undefined
+    const expected = ownerPreset({ typeName, name: literal.name })
+    return P.isNotUndefined(expected) && sameLiteral({ expected, actual: checker.getTypeAtLocation(literal.input) })
+      ? `${typeName.text}.${literal.name}`
+      : undefined
   }
 
   const scalarType = (type: ts.Type): boolean =>
@@ -460,119 +563,209 @@ const reader = ({
             ts.TypeFlags.Undefined)) !==
         0
 
-  const constructorRead = (node: ts.Expression | undefined) => {
-    if (
-      P.isUndefined(node) ||
-      !ts.isCallExpression(node) ||
-      node.arguments.length !== 1 ||
-      factoryOf(node.expression) !== "make"
+  const scalarFields = (receiver: ts.Expression): boolean => {
+    const decoded = checker.getTypeAtLocation(receiver).getProperty("Type")
+    return (
+      P.isNotUndefined(decoded) &&
+      A.every(checker.getTypeOfSymbolAtLocation(decoded, receiver).getProperties(), (field) =>
+        scalarType(checker.getTypeOfSymbolAtLocation(field, receiver))
+      )
     )
-      return undefined
-    const receiver = access(node.expression)?.object
-    const [input] = node.arguments
-    if (P.isUndefined(receiver) || P.isUndefined(input)) return undefined
-    const fields = flatLiterals(unwrapped(input))
-    return P.isUndefined(fields) ? undefined : { receiver, fields }
   }
 
-  const exactConstruction = (node: ts.VariableDeclaration): string | undefined => {
-    if (!ts.isSourceFile(node.parent.parent.parent) || !ts.isIdentifier(node.name)) return undefined
-    const spelling = node.name.text
-    const name = A.findFirst(
-      presetNames,
-      (key) =>
-        spelling === key ||
-        (Str.startsWith(key)(spelling) && /^[A-Z]/.test(Str.slice(key.length)(spelling))) ||
-        Str.endsWith(Str.capitalize(key))(spelling)
+  const makeCall = (node: ts.Expression | undefined): ts.CallExpression | undefined =>
+    P.isNotUndefined(node) &&
+    ts.isCallExpression(node) &&
+    node.arguments.length === 1 &&
+    factoryOf(node.expression) === "make"
+      ? node
+      : undefined
+
+  /** `X.make({ ... })` with literal fields only. */
+  const constructorRead = (node: ts.Expression | undefined) => {
+    const call = makeCall(node)
+    if (P.isUndefined(call)) return undefined
+    const receiver = access(call.expression)
+    const [input] = call.arguments
+    if (P.isUndefined(receiver) || P.isUndefined(input)) return undefined
+    const fields = flatLiterals(unwrapped(input))
+    return P.isUndefined(fields) ? undefined : { receiver: receiver.object, fields }
+  }
+
+  const presetRead = ({ receiver, name }: { readonly receiver: ts.Expression; readonly name: string }) => {
+    const preset = checker.getTypeAtLocation(receiver).getProperty(name)?.valueDeclaration
+    return P.isNotUndefined(preset) && (ts.isPropertyDeclaration(preset) || ts.isPropertyAssignment(preset))
+      ? preset
+      : undefined
+  }
+
+  /** The preset the schema declares under this name, when it is itself a literal construction. */
+  const canonicalPreset = (input: { readonly receiver: ts.Expression; readonly name: string }) => {
+    const preset = presetRead(input)
+    const canonical = P.isUndefined(preset) ? undefined : constructorRead(preset.initializer)
+    return P.isUndefined(preset) || P.isUndefined(canonical) ? undefined : { preset, canonical }
+  }
+
+  const presetOwned = ({
+    preset,
+    receiver,
+    owner
+  }: {
+    readonly preset: ts.PropertyDeclaration | ts.PropertyAssignment
+    readonly receiver: ts.Expression
+    readonly owner: ts.Declaration
+  }): boolean => {
+    if (ts.isPropertyAssignment(preset)) return builderOwns({ member: preset, operand: receiver })
+    return (
+      staticProperty(preset) &&
+      (fixedSchema(receiver) === owner || (receiver.kind === ts.SyntaxKind.ThisKeyword && preset.parent === owner))
     )
+  }
+
+  /** A top-level constant spelled as a preset and built from a fixed schema with scalar fields. */
+  const builtPreset = (node: ts.VariableDeclaration) => {
+    const name = presetSpelling(node)
     if (O.isNone(name)) return undefined
     const built = constructorRead(node.initializer)
     if (P.isUndefined(built)) return undefined
     const owner = fixedSchema(built.receiver)
-    if (P.isUndefined(owner)) return undefined
-    const schema = checker.getTypeAtLocation(built.receiver)
-    const decoded = schema.getProperty("Type")
-    if (
-      P.isUndefined(decoded) ||
-      !A.every(checker.getTypeOfSymbolAtLocation(decoded, built.receiver).getProperties(), (field) =>
-        scalarType(checker.getTypeOfSymbolAtLocation(field, built.receiver))
-      )
-    )
-      return undefined
-    const preset = schema.getProperty(name.value)?.valueDeclaration
-    if (P.isUndefined(preset) || !(ts.isPropertyDeclaration(preset) || ts.isPropertyAssignment(preset)))
-      return undefined
-    const canonical = constructorRead(preset.initializer)
-    if (P.isUndefined(canonical)) return undefined
-    const sameOwner = ts.isPropertyDeclaration(preset)
-      ? staticProperty(preset) &&
-        (fixedSchema(canonical.receiver) === owner ||
-          (canonical.receiver.kind === ts.SyntaxKind.ThisKeyword && preset.parent === owner))
-      : builderOwns({ member: preset, operand: canonical.receiver })
-    if (
-      !sameOwner ||
-      built.fields.length !== canonical.fields.length ||
-      !A.every(built.fields, ([key, value]) =>
-        A.some(canonical.fields, ([there, expected]) => key === there && value === expected)
-      )
-    ) {
-      return undefined
-    }
-    return `${built.receiver.getText()}.${name.value}`
+    return P.isUndefined(owner) || !scalarFields(built.receiver) ? undefined : { name: name.value, built, owner }
   }
+
+  const exactConstruction = (node: ts.VariableDeclaration): string | undefined => {
+    const found = builtPreset(node)
+    const there = P.isUndefined(found)
+      ? undefined
+      : canonicalPreset({ receiver: found.built.receiver, name: found.name })
+    if (P.isUndefined(found) || P.isUndefined(there)) return undefined
+    return presetOwned({ preset: there.preset, receiver: there.canonical.receiver, owner: found.owner }) &&
+      sameFields({ built: found.built.fields, canonical: there.canonical.fields })
+      ? `${found.built.receiver.getText()}.${found.name}`
+      : undefined
+  }
+
+  /** The member initialized by this call belongs to the schema the call operates on. */
+  const declaredOwner = ({
+    member,
+    operand,
+    owner
+  }: {
+    readonly member: ts.PropertyAssignment | ts.PropertyDeclaration
+    readonly operand: ts.Expression
+    readonly owner: ts.Declaration | undefined
+  }): boolean => {
+    if (ts.isPropertyAssignment(member)) return builderOwns({ member, operand })
+    return (
+      staticProperty(member) &&
+      (owner === member.parent || (operand.kind === ts.SyntaxKind.ThisKeyword && schemaAt(operand)))
+    )
+  }
+
+  /** The call is the argument of a schema operation, such as `S.decodeEffect(S.fromJsonString(S.Unknown))`. */
+  const consumedByOperation = (node: ts.CallExpression): boolean => {
+    const consuming = ts.isCallExpression(node.parent) ? factoryOf(node.parent.expression) : undefined
+    return P.isNotUndefined(consuming) && operations.test(consuming)
+  }
+
+  /** An operation factory called on the schema alone: an explicitly configured factory has different semantics. */
+  const plainOperation = ({ node, factory }: { readonly node: ts.CallExpression; readonly factory: string }): boolean =>
+    operations.test(factory) && (node.arguments.length === 1 || factory === "asserts")
 
   return (source: ts.SourceFile) => {
     const issues: Array<{ readonly node: ts.Node; readonly message: string }> = []
     const report = (issue: { readonly node: ts.Node; readonly message: string }): void => {
       issues.push(issue)
     }
+    /** `S.fromJsonString(S.Unknown)` outside an operation's own argument: arbitrary JSON has its own schema. */
+    const jsonCall = ({
+      node,
+      factory,
+      operand
+    }: {
+      readonly node: ts.CallExpression
+      readonly factory: string
+      readonly operand: ts.Expression | undefined
+    }): boolean => {
+      if (factory !== "fromJsonString" || P.isUndefined(operand) || factoryOf(operand) !== "Unknown") return false
+      if (!consumedByOperation(node)) report({ node, message: "Use UnknownValue.FromJson for arbitrary JSON." })
+      return true
+    }
+    /** A schema member defined by this call: it must carry the operation's own name. */
+    const memberCall = (input: {
+      readonly node: ts.CallExpression
+      readonly factory: string
+      readonly operand: ts.Expression
+      readonly owner: ts.Declaration | undefined
+    }): boolean => {
+      const member = memberOf(input.node)
+      if (P.isUndefined(member) || !declaredOwner({ member, operand: input.operand, owner: input.owner })) return false
+      if (memberName(member) !== opName(input.factory)) {
+        report({ node: member, message: `Name this schema member ${opName(input.factory)}.` })
+      }
+      return true
+    }
+    const inlineMessage = ({
+      factory,
+      operand,
+      owner
+    }: {
+      readonly factory: string
+      readonly operand: ts.Expression
+      readonly owner: ts.Declaration | undefined
+    }): string | undefined => {
+      const view = schemaView({ expression: operand })
+      if (P.isNotUndefined(view)) {
+        return `Use ${view}.${opName(factory)} for ${view === "UnknownValue.FromJson" ? "arbitrary JSON" : "this schema view"}.`
+      }
+      return P.isUndefined(owner)
+        ? undefined
+        : `Use ${operand.getText(source)}.${opName(factory)} for this schema operation.`
+    }
+    const operationCall = ({
+      node,
+      factory,
+      operand
+    }: {
+      readonly node: ts.CallExpression
+      readonly factory: string
+      readonly operand: ts.Expression
+    }): void => {
+      if (factory === "is" && isProofGuard({ call: node, operand, source })) return
+      const owner = fixedSchema(operand)
+      if (memberCall({ node, factory, operand, owner })) return
+      const message = inlineMessage({ factory, operand, owner })
+      if (P.isNotUndefined(message)) report({ node, message })
+    }
     const atCall = (node: ts.CallExpression): void => {
       const factory = factoryOf(node.expression)
       if (P.isUndefined(factory)) return
       const [operand] = node.arguments
-      if (factory === "fromJsonString" && P.isNotUndefined(operand) && factoryOf(operand) === "Unknown") {
-        const parent = node.parent
-        const consuming = ts.isCallExpression(parent) ? factoryOf(parent.expression) : undefined
-        if (P.isUndefined(consuming) || !operations.test(consuming)) {
-          report({ node: node, message: "Use UnknownValue.FromJson for arbitrary JSON." })
-        }
-        return
+      if (jsonCall({ node, factory, operand })) return
+      if (P.isUndefined(operand) || !plainOperation({ node, factory })) return
+      operationCall({ node, factory, operand })
+    }
+    const detachedAlias = ({
+      node,
+      initializer
+    }: {
+      readonly node: ts.VariableDeclaration
+      readonly initializer: ts.Expression
+    }): boolean => {
+      const member = access(unwrapped(initializer))
+      return P.isNotUndefined(member) && canonicalMember(member) && !nativeFacade({ node, member })
+    }
+    const atDeclaration = (node: ts.VariableDeclaration): void => {
+      const initializer = node.initializer
+      if (!isConst(node) || P.isUndefined(initializer)) return
+      if (detachedAlias({ node, initializer })) {
+        report({ node, message: `Read ${initializer.getText(source)} directly from its schema.` })
       }
-      if (!operations.test(factory)) return
-      // An explicitly configured factory has different semantics from the schema's unconfigured operation.
-      if (P.isUndefined(operand) || (node.arguments.length > 1 && factory !== "asserts")) return
-      if (factory === "is" && isProofGuard({ call: node, operand, source })) return
-      const member = memberOf(node)
-      const owner = fixedSchema(operand)
-      if (
-        P.isNotUndefined(member) &&
-        ((ts.isPropertyDeclaration(member) &&
-          staticProperty(member) &&
-          (owner === member.parent || (operand.kind === ts.SyntaxKind.ThisKeyword && schemaAt(operand)))) ||
-          (ts.isPropertyAssignment(member) && builderOwns({ member, operand })))
-      ) {
-        if (memberName(member) !== opName(factory))
-          report({ node: member, message: `Name this schema member ${opName(factory)}.` })
-        return
-      }
-      const view = schemaView({ expression: operand })
-      if (P.isNotUndefined(view)) {
-        const subject = view === "UnknownValue.FromJson" ? "arbitrary JSON" : "this schema view"
-        report({ node, message: `Use ${view}.${opName(factory)} for ${subject}.` })
-      } else if (P.isNotUndefined(owner)) {
-        report({ node, message: `Use ${operand.getText(source)}.${opName(factory)} for this schema operation.` })
-      }
+      const preset = O.getOrElse(O.fromUndefinedOr(exactPreset(node)), () => exactConstruction(node))
+      if (P.isNotUndefined(preset)) report({ node, message: `Read ${preset} directly from its schema.` })
     }
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) atCall(node)
-      if (ts.isVariableDeclaration(node) && isConst(node) && P.isNotUndefined(node.initializer)) {
-        const member = access(unwrapped(node.initializer))
-        if (P.isNotUndefined(member) && canonicalMember(member) && !nativeFacade({ node, member })) {
-          report({ node: node, message: `Read ${node.initializer.getText(source)} directly from its schema.` })
-        }
-        const preset = O.getOrElse(O.fromUndefinedOr(exactPreset(node)), () => exactConstruction(node))
-        if (P.isNotUndefined(preset)) report({ node: node, message: `Read ${preset} directly from its schema.` })
-      }
+      if (ts.isVariableDeclaration(node)) atDeclaration(node)
       ts.forEachChild(node, visit)
     }
     visit(source)
