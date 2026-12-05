@@ -381,9 +381,9 @@ export const bootTagOf = (text: string): O.Option<BootTag> => S.decodeOption(Boo
  * @category converting
  */
 export const pidNamespaceOf = (link: string): O.Option<number> =>
-  O.flatMap(
-    O.flatMap(Str.match(/^pid:\[([0-9]+)\]$/)(Str.trim(link)), (found) => A.get(found, 1)),
-    (digits) => O.filter(decimal(digits), (inode) => inode >= 1)
+  Str.match(/^pid:\[([0-9]+)\]$/)(Str.trim(link)).pipe(
+    O.flatMap((found) => A.get(found, 1)),
+    O.flatMap((digits) => O.filter(decimal(digits), (inode) => inode >= 1))
   )
 
 /** The inode of the kernel's first PID namespace, the same on every Linux host: the only one that sees every pid. */
@@ -432,9 +432,9 @@ const oddHexDigits = ["1", "3", "5", "7", "9", "b", "d", "f"]
  * @category predicates
  */
 export const hangupIgnoredOf = (status: string): boolean =>
-  O.exists(
-    O.flatMap(Str.match(/^SigIgn:\s*([0-9a-fA-F]+)\s*$/m)(status), (found) => A.get(found, 1)),
-    (mask) => A.contains(oddHexDigits, Str.toLowerCase(Str.slice(-1)(mask)))
+  Str.match(/^SigIgn:\s*([0-9a-fA-F]+)\s*$/m)(status).pipe(
+    O.flatMap((found) => A.get(found, 1)),
+    O.exists((mask) => A.contains(oddHexDigits, Str.toLowerCase(Str.slice(-1)(mask))))
   )
 
 /**
