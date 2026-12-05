@@ -137,7 +137,10 @@ Answered on 2026-12-04 as the steps were designed:
 Open, his, and asked when their step is reached:
 
 - [The src-only type check](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-src-only-type-check.md)
-- [How many merge groups build at once](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-merge-groups-build-at-once.md)
+
+Answered on 2026-12-05 after the trial at two groups:
+
+- [The merge queue builds five groups at once](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-build-five-merge-groups-at-once.md)
 
 Binding from before: [the publication decisions](../../explorations/ideal-architecture/decisions/2026-12-03-local-checks-before-pr-publication.md),
 [the cache exceptions](../../explorations/ideal-architecture/decisions/2026-12-03-preserve-the-existing-cache-exceptions.md),
