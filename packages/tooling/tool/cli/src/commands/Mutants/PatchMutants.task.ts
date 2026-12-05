@@ -230,7 +230,7 @@ export const patchMutants: {
    * const listed: Array<string> = []
    * const run = patchMutants((finding) => Effect.sync(() => {
    *   if (finding._tag === "Listed") listed.push(finding.key)
-   * }))({ list: true, only: O.none() }).pipe(Effect.provide(Vitest.layer))
+   * }))({ list: true, only: O.none() }).pipe(Effect.provideService(Vitest, { missing: Effect.succeed(O.none()), run: () => Effect.die("No test should run") }))
    * await Effect.runPromise(inTree(tree, run))
    * listed // => ["subtract"]
    * ```
@@ -251,7 +251,7 @@ export const patchMutants: {
    * import { patchMutants } from "./PatchMutants.task.ts"
    *
    * const run = patchMutants({ list: true, only: O.some("missing") }, () => Effect.void).pipe(
-   *   Effect.provide(Vitest.layer),
+   *   Effect.provideService(Vitest, { missing: Effect.succeed(O.none()), run: () => Effect.die("No test should run") }),
    *   Effect.match({ onFailure: (error) => error._tag, onSuccess: () => "listed" })
    * )
    * const answer = await Effect.runPromise(inTree({}, run))
