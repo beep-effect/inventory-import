@@ -1,6 +1,5 @@
 {
   "packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts": 21,
-  "packages/tooling/tool/cli/src/commands/Laws/Collections.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts": 7,
   "packages/tooling/tool/cli/src/commands/Laws/DeprecatedApis.check.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts": 2,
