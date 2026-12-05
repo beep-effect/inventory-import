@@ -1185,7 +1185,7 @@ interface RootRuntime {
  *
  * ```ts
  * import * as A from "effect/Array"
-import * as O from "effect/Option"
+ * import * as O from "effect/Option"
  * import { holdsIn } from "./BlockFiles.check.ts"
  *
  * const file = "packages/x/web/src/Items.rules.ts"

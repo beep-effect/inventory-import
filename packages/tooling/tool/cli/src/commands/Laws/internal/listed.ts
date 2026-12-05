@@ -90,7 +90,47 @@ export interface ListedSpec {
   readonly readsFile?: (file: string) => boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
   readonly offsets: {
+    /**
+     * Data-last. Finding a zero-length comparison in a parsed file.
+     *
+     * **Example** (Finding a zero-length comparison in a parsed file)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+     * import type { ListedSpec } from "./listed.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const file = "sizes.ts"
+     * const source = "export const matches = (items: ReadonlyArray<number>) => items.length === 0"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * const read = { file, source, comments: parsed.comments }
+     * const spec: ListedSpec = emptyChecksSpec
+     * spec.offsets(read)(program).length // => 1
+     * ```
+     */
     (read: ListedSource): (program: Node) => ReadonlyArray<number>
+    /**
+     * Data-first. Accepting a nonzero size threshold.
+     *
+     * **Example** (Accepting a nonzero size threshold)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+     * import type { ListedSpec } from "./listed.ts"
+     * import { parsedAs } from "./tryCode.ts"
+     *
+     * const file = "sizes.ts"
+     * const source = "export const matches = (items: ReadonlyArray<number>) => items.length > 2"
+     * const parsed = parsedAs({ file, source })
+     * const program = O.getOrThrow(parsed.program)
+     * const read = { file, source, comments: parsed.comments }
+     * const spec: ListedSpec = emptyChecksSpec
+     * spec.offsets(program, read).length // => 0
+     * ```
+     */
     (program: Node, read: ListedSource): ReadonlyArray<number>
   }
   /** The files that may hold places for good, each with its number and reason. */
