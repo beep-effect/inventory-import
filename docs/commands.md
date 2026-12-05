@@ -180,6 +180,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep deps` | The dependencies of every package |
 | `bun run beep docs` | The repository's documents |
 | `bun run beep goals` | Goals as main holds them: whether one is complete |
+| `bun run beep guard` | Ends a child of a check or a push whose own process was killed outright. Started by the CLI beside each such child; not for typing. |
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |

@@ -56,7 +56,10 @@ const terminateSelf = () => {
 /** The groups whose commands hold clones, refs or turbo's processes, which a hangup must end through finalizers. */
 const endedOnHangup = ["ci", "check", "pr"]
 
-/** Whether this process ignores SIGHUP, as under `nohup`, read through the process table, loaded only when asked. */
+/**
+ * Whether this process ignores SIGHUP, as `nohup bun <entry>` leaves it (not `nohup bun run`, whose `bun run` clears
+ * it), read through the process table, loaded only when asked.
+ */
 const hangupIgnored = Effect.flatMap(
   Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
   ({ ProcessTable }) =>
@@ -71,8 +74,9 @@ const hangupIgnored = Effect.flatMap(
 /**
  * While the program runs, a hangup (a closed terminal) is taken as SIGTERM. The runtime listens to SIGINT and SIGTERM
  * only, and a hangup would otherwise end the process without a finalizer: its children, folders and refs left behind.
- * A process that ignores SIGHUP (`nohup`) gets no listener, which would replace that and end a run meant to outlive
- * its terminal.
+ * A process that ignores SIGHUP, as `nohup bun <entry>` leaves it, gets no listener, which would replace that and end
+ * a run meant to outlive its terminal. `nohup bun run` does not leave it ignored, since `bun run` clears it; a run
+ * that must outlive its terminal is started with `setsid`, in a session with no controlling terminal.
  */
 const hangupAsTerminate = Effect.flatMap(hangupIgnored, (ignored) =>
   ignored
