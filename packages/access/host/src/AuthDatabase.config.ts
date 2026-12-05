@@ -3,6 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 import { drizzle } from "drizzle-orm/d1"
 
 import { authRelations, authTables } from "./Auth.relations.ts"
+import { oauthTables } from "./Oauth.tables.ts"
 
 /**
  * Better Auth looks tables up by model name and D1 executes each write without a transaction.
@@ -12,7 +13,7 @@ import { authRelations, authTables } from "./Auth.relations.ts"
 export const authAdapterOptions = {
   provider: "sqlite",
   camelCase: true,
-  schema: authTables,
+  schema: { ...authTables, ...oauthTables },
   transaction: false
 } as const
 
