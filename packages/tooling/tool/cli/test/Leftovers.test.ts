@@ -20,6 +20,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
 import { procStatOf } from "../src/commands/Check/ProcessTable.schema.ts"
 import type { Leftover } from "../src/commands/Leftovers/Leftover.schema.ts"
@@ -183,7 +184,7 @@ const isRemovable = (row: Leftover): boolean => LeftoverVerdict.guards.Removable
 
 describe("git's worktree list", () => {
   it("reads each stanza: the main worktree, a branch, a detached HEAD, a lock with its reason, a prunable one", () => {
-    const text = [
+    const fields = [
       "worktree /w",
       "HEAD aaaaaaaa",
       "branch refs/heads/main",
@@ -199,7 +200,8 @@ describe("git's worktree list", () => {
       "prunable gitdir file points to non-existent location",
       "",
       ""
-    ].join("\u0000")
+    ]
+    const text = A.join(fields, "\u0000")
     const entries = worktreeEntriesOf(text)
     expect(A.map(entries, (entry) => entry.path)).toEqual(["/w", "/w/a", "/w/gone"])
     expect(A.map(entries, (entry) => entry.branch)).toEqual([O.some("main"), O.none(), O.some("lane-gone")])
@@ -305,8 +307,10 @@ const onFixture = Effect.fnUntraced(function* <E>(
 }> {
   const removed = yield* Ref.make<ReadonlyArray<string>>([])
   const mark = yield* consoleMark
-  const result = yield* Effect.result(
-    program.pipe(Effect.provide(Layer.merge(LeftoverHost.layerOf({ snapshot, removed }), Path.layer)))
+  const result = yield* Effect.scoped(
+    Effect.flatMap(Layer.build(Layer.merge(LeftoverHost.layerOf({ snapshot, removed }), Path.layer)), (context) =>
+      Effect.result(Effect.provideContext(program, context))
+    )
   )
   const [printed] = yield* linesSince(mark)
   const taken = yield* Ref.get(removed)
@@ -350,7 +354,7 @@ describe("removal on request", () => {
       expect(removed).toEqual(["worktree /w/h"])
       expect(passed).toBe(false)
       expect(printed).toContain("Not removed /w/a: it is not a worktree of this repository merged into origin/main.")
-      expect(A.some(printed, (line) => line.startsWith("Not removed /w/c: git wrote to it 30 min ago"))).toBe(true)
+      expect(A.some(printed, Str.startsWith("Not removed /w/c: git wrote to it 30 min ago"))).toBe(true)
     })
   )
 

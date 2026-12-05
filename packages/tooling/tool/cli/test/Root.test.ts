@@ -35,6 +35,7 @@ import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import type { GitHub } from "../src/commands/Pr/GitHub.service.ts"
@@ -64,7 +65,9 @@ const services = Layer.mergeAll(
   CheckRecorder.layerNone,
   // The meter that measures nothing, and the real process table, which `check history` asks whether a run lives.
   ProcessMeter.layerNone,
-  ProcessTable.layer
+  ProcessTable.layer,
+  // What `leftovers` reads the host through, over its own process table.
+  LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer))
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
