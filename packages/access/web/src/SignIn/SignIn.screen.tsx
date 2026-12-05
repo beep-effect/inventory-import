@@ -23,6 +23,7 @@ import { Field, FieldGroup } from "@inventory/ui/components/field"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { BrowserHandoffSignIn } from "../Session/BrowserHandoff.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
@@ -227,6 +228,7 @@ export function SignIn(props: SignInProps) {
               )
             })}
           </form>
+          {current === "SignIn" ? <BrowserHandoffSignIn /> : null}
           {current === "SignIn" && O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
             <EmailCodeSignIn />
           ) : null}
