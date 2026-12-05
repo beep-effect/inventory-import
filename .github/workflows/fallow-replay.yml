@@ -1,4 +1,4 @@
-name: Attribute remaining workspace complexity to individual decisions
+name: Compare documentation history across renames and second parents
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -9,12 +9,19 @@ env:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [db743000a95817d2d09b840638f43be19de7f798, 396673aaeec6ad0484c761e4341d55e4e4e921e5]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e6b44f08a100e8f09bdcf052056f68c78b634c8c
+          ref: ${{ matrix.source }}
           persist-credentials: false
+          fetch-depth: 0
+      - name: Use the same task and CLI cases on both revisions
+        run: git show 396673aaeec6ad0484c761e4341d55e4e4e921e5:packages/tooling/tool/cli/test/DocStale.test.ts > packages/tooling/tool/cli/test/DocStale.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -22,12 +29,14 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow --version
-      - name: Collect the decision points behind every over-limit function
-        run: bunx fallow health --complexity --complexity-breakdown --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Verify RegionBody has a breakdown at the measured score
-        run: jq -e '[.findings[] | select(.path == "packages/review/src/Region/ReviewRegion.component.tsx" and .name == "RegionBody" and .cognitive == 27 and (.contributions | length) > 0)] | length == 1' "$RUNNER_TEMP/health.json"
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - name: Run the documentation queue fixtures with coverage
+        working-directory: packages/tooling/tool/cli
+        run: bun run test test/DocStale.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/DocStale.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         with:
-          name: workspace-complexity-contributions
-          path: ${{ runner.temp }}/health.json
+          name: stale-queue-${{ matrix.source }}
+          path: |
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/coverage/coverage-final.json
