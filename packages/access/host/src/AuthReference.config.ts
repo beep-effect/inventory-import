@@ -120,7 +120,7 @@ const trueSecurity = (): BetterAuthPlugin => ({
         handler: createAuthMiddleware((context) => {
           const returned = context.context.returned
           const cookie = context.context.authCookies.sessionToken.name
-          return P.isObject(returned) ? context.json(inventoryAuthDocument(returned, cookie)) : hook(Effect.undefined)
+          return hook(Effect.sync(() => (P.isObject(returned) ? inventoryAuthDocument(returned, cookie) : undefined)))
         })
       }
     ]
@@ -149,7 +149,7 @@ type WithPlugins = Pick<BetterAuthOptions, "plugins">
  */
 export const withAuthReference = <Rules extends WithPlugins>(
   rules: Rules
-): Omit<Rules, "plugins"> & { plugins: Array<BetterAuthPlugin> } => {
+): Omit<Rules, "plugins"> & { readonly plugins: NonNullable<BetterAuthOptions["plugins"]> } => {
   const added: Array<BetterAuthPlugin> = [openAPI({ disableDefaultReference: true }), trueSecurity()]
   return {
     ...rules,
