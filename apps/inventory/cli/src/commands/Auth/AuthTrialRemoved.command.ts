@@ -21,7 +21,13 @@ import { CredentialsFromEnv as neonCredentials } from "@distilled.cloud/neon/Cre
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { confirmTrialRemoval } from "./TrialRemoval.task.ts"
+import {
+  confirmTrialRemoval,
+  hasDeletedProject,
+  matchesRemovalRecord,
+  removalRecord,
+  trialRun
+} from "./TrialRemoval.task.ts"
 
 const verify = Effect.gen(function* () {
   const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
@@ -35,6 +41,25 @@ const verify = Effect.gen(function* () {
   const child = yield* Config.NonEmptyString("AUTH_INTEGRATION_BRANCH_ID")
   const parent = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
   const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
+  const retained = yield* Config.schema(removalRecord, "AUTH_INTEGRATION_REMOVAL_RECORD")
+  const expected = {
+    ...(yield* trialRun),
+    accountId,
+    organization,
+    site,
+    hostname,
+    model,
+    databaseId,
+    hyperdriveId,
+    project,
+    child,
+    parent,
+    sitekey
+  }
+  if (!matchesRemovalRecord(retained.identifiers, expected))
+    return yield* CommandFailed.make({
+      message: "Removal unverified: deployment identifiers differ from the live readback."
+    })
   if (site === model || child === parent)
     return yield* CommandFailed.make({
       message: "The receipt must identify distinct Workers and distinct Neon branches."
@@ -51,6 +76,22 @@ const verify = Effect.gen(function* () {
     Effect.mapError(() => CommandFailed.make({ message: "Could not read the trial Neon organization." }))
   )
   if (org.id !== organization) return yield* CommandFailed.make({ message: "Neon returned a different organization." })
+  const deleted = yield* Neon.listProjects({
+    org_id: organization,
+    search: project,
+    recoverable: true,
+    limit: 400
+  }).pipe(
+    Effect.mapError(() =>
+      CommandFailed.make({
+        message: "Removal unverified: Neon could not list deleted projects in the trial organization."
+      })
+    )
+  )
+  if (!hasDeletedProject({ organization, project, observedAt: retained.observedAt, records: deleted.projects }))
+    return yield* CommandFailed.make({
+      message: "Removal unverified: Neon did not return a deletion record for this project in the trial organization."
+    })
   for (const worker of [site, model]) {
     yield* confirmTrialRemoval({
       resource: `Worker ${worker}`,

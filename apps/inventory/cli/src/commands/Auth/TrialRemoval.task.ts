@@ -4,14 +4,23 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Equivalence from "effect/Equivalence"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
+
+import type * as Neon from "@distilled.cloud/neon"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 
 /**
- * Accept the provider's not-found result. A readable resource or any other read failure leaves teardown unverified.
+ * Accept the named provider result for a resource whose identity has already been verified. A readable resource or any other read failure leaves teardown unverified.
  *
  * @category programs
  */
@@ -28,8 +37,61 @@ export const confirmTrialRemoval = <A, E, R>({
     Effect.matchEffect({
       onSuccess: () => Effect.fail(CommandFailed.make({ message: `Still present: ${resource}.` })),
       onFailure: (error) =>
-        P.isTagged(error, absentTag) || P.isTagged(error, "NotFound")
+        P.isTagged(error, absentTag)
           ? Console.log(`Absent: ${resource}.`)
           : Effect.fail(CommandFailed.make({ message: `Could not verify removal of ${resource}.` }))
     })
+  )
+
+/**
+ * The public run identifiers GitHub gives both the live readback and the removal job.
+ *
+ * @category programs
+ */
+export const trialRun = Effect.gen(function* () {
+  const repository = yield* Config.NonEmptyString("GITHUB_REPOSITORY")
+  const run = yield* Config.NonEmptyString("GITHUB_RUN_ID")
+  const attempt = yield* Config.NonEmptyString("GITHUB_RUN_ATTEMPT")
+  const revision = yield* Config.NonEmptyString("GITHUB_SHA")
+  return { stage: "auth-integration", repository, run, attempt, revision }
+})
+
+/**
+ * The named identifiers that the successful pre-teardown readback publishes as its job output.
+ *
+ * @category schemas
+ */
+export const removalRecord = S.fromJsonString(
+  S.Struct({ observedAt: S.DateTimeUtcFromString, identifiers: S.Record(S.String, S.NonEmptyString) })
+)
+
+/**
+ * Compare every resource and the originating Actions run against the retained readback.
+ *
+ * @category rules
+ */
+export const matchesRemovalRecord = R.makeEquivalence<string, string>(Equivalence.String)
+
+/**
+ * Require Neon's positive deleted-project record in the recorded organization. A hidden active project
+ * and an expired recovery window both leave removal unverified.
+ *
+ * @category rules
+ */
+export const hasDeletedProject = (input: {
+  readonly project: string
+  readonly organization: string
+  readonly observedAt: DateTime.Utc
+  readonly records: ReadonlyArray<Pick<Neon.ProjectListItem, "id" | "org_id" | "owner_id" | "deleted_at">>
+}): boolean =>
+  A.some(
+    input.records,
+    (record) =>
+      record.id === input.project &&
+      record.org_id === input.organization &&
+      record.owner_id === input.organization &&
+      O.exists(
+        O.flatMap(O.fromUndefinedOr(record.deleted_at), (at) => DateTime.make(at)),
+        DateTime.isGreaterThanOrEqualTo(input.observedAt)
+      )
   )

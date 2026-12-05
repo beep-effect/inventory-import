@@ -7,12 +7,14 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -36,6 +38,7 @@ import { Email } from "@beep/schema/Email"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { trialMailProblem } from "./TrialMailBindings.rules.ts"
+import { removalRecord, trialRun } from "./TrialRemoval.task.ts"
 import { matchesTrialWidget, trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
@@ -330,6 +333,10 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
   const parent = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: parentId }).pipe(
     read("Neon could not read the synthetic parent.")
   )
+  if (project.project.id !== projectId || branch.branch.id !== branchId || parent.branch.id !== parentId)
+    return yield* failed("Neon returned different project or branch IDs from the deployment.")
+  if (branch.branch.project_id !== projectId || parent.branch.project_id !== projectId)
+    return yield* failed("The branches do not belong to the deployed project.")
   if (
     project.project.org_id !== orgId ||
     !parent.branch.default ||
@@ -348,16 +355,51 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
     role_name: hd.origin.user,
     pooled: false
   }).pipe(read("Neon could not resolve the trial endpoint."))
+  if (hd.id !== hyperdriveId) return yield* failed("Cloudflare returned a different Hyperdrive configuration.")
   if (!hd.caching.disabled || !("host" in hd.origin) || new URL(connection.uri).hostname !== hd.origin.host) {
     return yield* failed("Hyperdrive must point at the trial branch with caching disabled.")
   }
   return Redacted.make(connection.uri)
 })
 
+/** Retain only identifiers from the live readback of the dedicated inbox deployment. */
+const recordDeployment = Effect.fn("auth.recordDeployment")(function* (
+  ids: {
+    readonly accountId: string
+    readonly organization: string
+    readonly site: string
+    readonly hostname: string
+    readonly model: string
+    readonly databaseId: string
+    readonly hyperdriveId: string
+    readonly project: string
+    readonly child: string
+    readonly parent: string
+  },
+  inbox: boolean
+): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
+  const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
+  const hostname = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST")
+  if (!inbox || hostname !== ids.hostname || !Str.startsWith(ids.site, "inventory-website-auth-integration-"))
+    return yield* failed("Removal evidence requires the deployed Turnstile inbox stage.")
+  const roster = yield* D1.getDatabase({ accountId: ids.accountId, databaseId: ids.databaseId }).pipe(
+    read("Could not read the deployed D1 roster.")
+  )
+  if (roster.uuid !== ids.databaseId) return yield* failed("The D1 roster does not match the deployment.")
+  const identifiers = { ...(yield* trialRun), ...ids, sitekey }
+  const observedAt = yield* DateTime.now
+  const encoded = yield* S.encodeEffect(removalRecord)({ observedAt, identifiers }).pipe(
+    read("Could not encode the trial removal record.")
+  )
+  yield* Console.log(`removalRecord=${encoded}`)
+})
+
 const trial = Effect.fn("auth.trial")(function* ({
   prepare: seed,
+  recordRemoval,
   accessOnly
 }: {
+  readonly recordRemoval: boolean
   readonly prepare: boolean
   readonly accessOnly: boolean
 }): Effect.fn.Return<
@@ -382,6 +424,22 @@ const trial = Effect.fn("auth.trial")(function* ({
   yield* Console.log(
     `Verified ${target.hostname}, Workers ${target.site} and ${model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}.`
   )
+  if (recordRemoval)
+    yield* recordDeployment(
+      {
+        accountId,
+        organization: orgId,
+        site: target.site,
+        hostname: target.hostname,
+        model,
+        databaseId,
+        hyperdriveId,
+        project: projectId,
+        child: branchId,
+        parent: parentId
+      },
+      O.isSome(resendFrom)
+    )
   if (seed) yield* prepare({ accountId, databaseId, connection, mailbox: target.mailbox, accessOnly })
 })
 
@@ -395,6 +453,10 @@ export const authTrialCommand = Command.make(
   {
     accessOnly: Flag.Boolean("access-only").pipe(
       Flag.withDescription("Read the dedicated workers.dev access trial with email disabled"),
+      Flag.withDefault(false)
+    ),
+    recordRemoval: Flag.Boolean("record-removal").pipe(
+      Flag.withDescription("Emit the verified inbox deployment identifiers for a later teardown check"),
       Flag.withDefault(false)
     ),
     prepare: Flag.Boolean("prepare").pipe(
