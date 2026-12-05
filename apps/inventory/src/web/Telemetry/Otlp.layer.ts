@@ -13,6 +13,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
@@ -25,8 +26,12 @@ import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as OtlpTracer from "effect/observability/OtlpTracer"
 
 import * as Meter from "@beep/observability/Meter"
+import * as Span from "@beep/observability/Span"
+
+import { AppPath } from "@/Shell/values/AppPath.value"
 
 import { otlpSignalPath } from "../../api/Otlp.contract.ts"
+import { exportedLogger } from "./Failures.layer.ts"
 import { pageLoads } from "./Otlp.metrics.ts"
 import { plugIn } from "./Telemetry.layer.ts"
 
@@ -53,10 +58,23 @@ const exporters = Layer.mergeAll(
   Layer.provide(FetchHttpClient.layer)
 )
 
+/**
+ * The page's known first path segment, or "other" for a path the app does not recognize.
+ *
+ * @category getters
+ */
+export const pageRoute = (path: string): string => {
+  const page = O.map(A.get(Str.split("/")(path), 1), (segment) => `/${segment}`)
+  return O.isSome(page) && S.is(AppPath)(page.value) ? page.value : "other"
+}
+
 /** The exporters built into `scope`, plugged into the browser's runtime, and one line that says so. */
 const startedIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.fn.Return<void> {
   const context = yield* Layer.buildWithScope(exporters, scope)
-  plugIn({ tracer: Context.get(context, Tracer.Tracer), loggers: [...Context.get(context, Logger.CurrentLoggers)] })
+  plugIn({
+    tracer: Span.withoutExceptionDetails(Context.get(context, Tracer.Tracer)),
+    loggers: A.map(A.fromIterable(Context.get(context, Logger.CurrentLoggers)), exportedLogger)
+  })
   const flusher = Context.get(context, OtlpExporter.Flusher)
   const services = yield* Effect.context<never>()
   const flush = flusher.flush.pipe(
@@ -66,12 +84,7 @@ const startedIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.f
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") run(flush)
   })
-  // By the page's first segment ("/items"), so a path that names a record never labels a series.
-  const page = O.match(A.get(Str.split("/")(window.location.pathname), 1), {
-    onNone: () => "/",
-    onSome: (segment) => `/${segment}`
-  })
-  yield* Meter.put(pageLoads, { "http.route": page }, 1)
+  yield* Meter.put(pageLoads, { "http.route": pageRoute(window.location.pathname) }, 1)
   yield* Effect.logInfo("Browser telemetry started")
 })
 

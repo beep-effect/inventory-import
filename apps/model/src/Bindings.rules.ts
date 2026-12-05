@@ -2,6 +2,7 @@
  * Names the database and sign-in settings the infrastructure stack binds to the model Worker. Both Workers use the
  * same database and signing secret, and agree on whether cookies require HTTPS. The dedicated authentication trial
  * also receives an uncached Hyperdrive binding. Bundled Workers read their bindings from the execution environment.
+ * In local development both Workers receive the same OTLP endpoint and headers.
  *
  * **Details**
  *
@@ -15,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import type * as Redacted from "effect/Redacted"
 
 import type * as Cloudflare from "@alchemy.run/cloudflare"
 import type { D1Database } from "@cloudflare/workers-types"
@@ -64,8 +66,20 @@ export const modelWorkerEnv = (bound: {
   readonly secret: Cloudflare.WorkerBindingResource
   readonly secureCookies: boolean
   readonly authDatabase?: Cloudflare.Hyperdrive.Connection
+  readonly localTelemetry?: {
+    readonly endpoint: Redacted.Redacted<string>
+    readonly headers?: Redacted.Redacted<string>
+  }
 }): Cloudflare.WorkerBindingProps => ({
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
+  ...O.match(O.fromUndefinedOr(bound.localTelemetry), {
+    onNone: () => ({}),
+    onSome: ({ endpoint, headers }) => ({
+      OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+      OTEL_SERVICE_NAME: "inventory-model",
+      ...R.getSomes({ OTEL_EXPORTER_OTLP_HEADERS: O.fromUndefinedOr(headers) })
+    })
+  }),
   [databaseBinding]: bound.database,
   [secretBinding]: bound.secret,
   [secureCookiesBinding]: bound.secureCookies ? "true" : "false"

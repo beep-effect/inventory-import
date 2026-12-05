@@ -2,6 +2,7 @@
  * Exports model spans, logs and metrics to the collector selected for the site. Alchemy creates the exporter in
  * the event scope and flushes it after the response under waitUntil. With no collector configured, the Worker
  * serves requests without waiting for telemetry.
+ * Both Workers receive the same explicit OTLP endpoint and headers in local development.
  *
  * **Gotchas**
  *
@@ -26,12 +27,14 @@ import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 import type * as HttpClient from "effect/http/HttpClient"
 
 import { layer as eachEvent, layerOtlp } from "alchemy/Telemetry"
 import * as TelemetryRuntime from "alchemy/TelemetryRuntime"
 
 import * as Logging from "@beep/observability/Logging"
+import * as Span from "@beep/observability/Span"
 
 import { $I } from "./internal/identity.ts"
 
@@ -135,18 +138,27 @@ const consoleLoggers = A.appendAll(R.values(Logging.loggers), [Logger.defaultLog
  * builds every event's context afresh from its telemetry, so the loggers the Worker installed while it was put
  * together never reach a served request. This is the same logging as `ModelLogging` (`LOG_LEVEL`, `LOG_FORMAT`, the
  * trace event logger and the error reporter), built on the event's own exporter (`fromBoundConfig`, the one Alchemy
- * builds for the event, so it is built once) and keeping its OTLP logger: `Logger.layer` replaces the loggers, so the
- * ones the exporter installed are listed again, past the console's.
+ * builds for the event, so it is built once). The console keeps diagnostics. The export loggers and tracer keep
+ * the failure type and correlation fields while omitting exception details.
  */
 const ModelEventLogging = Layer.unwrap(
   Effect.gen(function* () {
     const settings = yield* Logging.logSettings({ format: "json" })
     const installed = yield* Logger.CurrentLoggers
-    const exported = A.filter(A.fromIterable(installed), (logger) => !A.contains(consoleLoggers, logger))
+    const context = yield* Effect.context<never>()
+    const tracer = Context.getOption(context, Tracer.Tracer)
+    const exported = A.map(
+      A.filter(A.fromIterable(installed), (logger) => !A.contains(consoleLoggers, logger)),
+      Logging.withoutCauseDetails
+    )
     return Layer.mergeAll(
       Logger.layer([...exported, Logging.loggers[settings.format], Logger.tracerLogger]),
       Layer.succeed(References.MinimumLogLevel, settings.level),
-      ErrorReporter.layer([Logging.logReporter])
+      ErrorReporter.layer([Logging.logReporter]),
+      O.match(tracer, {
+        onNone: () => Layer.empty,
+        onSome: (exporter) => Layer.succeed(Tracer.Tracer, Span.withoutExceptionDetails(exporter))
+      })
     )
   })
 ).pipe(Layer.provide(boundExporter))
