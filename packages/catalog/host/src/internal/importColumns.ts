@@ -84,7 +84,11 @@ const matchedFrom = (input: {
     eq(importDraft.choicesJson, input.before)
   )
 
-/** What `columnsOf` gives: the members that read and match columns, and the count of what rules fixed. */
+/**
+ * What `columnsOf` gives: the members that read and match columns, and the count of what rules fixed.
+ *
+ * @category models
+ */
 export interface ImportColumns extends Pick<
   ImportStoreShape,
   "choices" | "matchColumn" | "createdRows" | "storedAmong"
@@ -97,7 +101,11 @@ export interface ImportColumns extends Pick<
   >
 }
 
-/** The members that read and match columns, and the reads of stored items, their statements resolved once. */
+/**
+ * The members that read and match columns, and the reads of stored items, their statements resolved once.
+ *
+ * @category constructors
+ */
 export const columnsOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit &
     Pick<ImportReads, "findDraft" | "findCreatedRows" | "findStored"> &
@@ -279,11 +287,11 @@ export const columnsOf = Effect.fnUntraced(function* (
           }
           // A match that compared nothing read nothing: its guard holds over the empty read.
           const read = O.match(plan.read, { onNone: () => noItemsRead, onSome: identity })
-          const reads = yield* putRead({ org, id: draft.id, write: activity }, read)
+          const reads = yield* putRead({ org, id: draft.id, write: activity, read })
           const rewrites = yield* decisionPieces(plan.rewrites)
           const answers = yield* batch([
             ...reads,
-            matchedLine({ ...request, ...guardOf(activity, read) }),
+            matchedLine({ ...request, ...guardOf({ write: activity, read }) }),
             saveChoice({
               ...request,
               choices: plan.choices,

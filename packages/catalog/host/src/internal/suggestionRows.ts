@@ -16,8 +16,8 @@ import { importSuggestion } from "../ImportSuggestion.table.ts"
 /**
  * The rows that read as a whole suggestion (`suggestionFromStored`), as a Drizzle condition over `importSuggestion`: a
  * column one with its column, at a place from the first on; any other with its row; and a model's name no longer than
- * a suggestion keeps. A row stored before one of these was checked is left out, and the others still read (Benjamin,
- * 2026-12-01: "a single bad stored suggestion is dropped instead of hiding all of them"). The cap is written into the
+ * a suggestion keeps. A row stored before one of these was checked is left out, and the others still read: a single
+ * bad stored suggestion is dropped instead of hiding all of them. The cap is written into the
  * SQL, not bound: the confirm's and the save's checks are near the values a statement may bind, and a fixed number
  * needs no binding.
  *

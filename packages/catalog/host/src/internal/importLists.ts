@@ -129,11 +129,12 @@ const clears = (input: {
       )
   )
 
-/** The guard of a write: its marker and the counts of what its judgement read. */
-export const guardOf: {
-  (read: ItemsAsRead): (write: string) => ItemsGuard
-  (write: string, read: ItemsAsRead): ItemsGuard
-} = dual(2, (write: string, read: ItemsAsRead): ItemsGuard =>
+/**
+ * The guard of a write: its marker and the counts of what its judgement read.
+ *
+ * @category constructors
+ */
+export const guardOf = ({ write, read }: { readonly write: string; readonly read: ItemsAsRead }): ItemsGuard =>
   ItemsGuard.make({
     write,
     asked: read.asked,
@@ -141,7 +142,6 @@ export const guardOf: {
     createdCount: read.created.length,
     suggestionCount: read.suggestions.length
   })
-)
 
 /**
  * What the judgement read of import `id` is still so: the organization's items under those keys exactly the ones
@@ -149,6 +149,8 @@ export const guardOf: {
  * import's created rows exactly those read (a take-back marks them); its suggestions exactly those read (a request
  * for suggestions stores more, and storing one moves no revision). A count and a check of each, so nothing is
  * missed.
+ *
+ * @category predicates
  */
 export const itemsAsRead = (input: {
   readonly db: DrizzleBuilders
@@ -280,28 +282,29 @@ type ListPut<Name extends ListName> = (request: {
   readonly expectedSaves: O.Option<number>
 }) => Pending<readonly []>
 
-/** What `listsOf` gives: the members that save, reopen and list, and what the match and the confirm share of it. */
+/**
+ * What `listsOf` gives: the members that save, reopen and list, and what the match and the confirm share of it.
+ *
+ * @category models
+ */
 export interface ImportLists extends Pick<ImportStoreShape, "decide" | "reopen" | "listOpen" | "listPast"> {
   readonly dropLists: (request: { readonly org: OrganizationId; readonly write: string }) => Pending<readonly []>
-  readonly putRead: {
-    (
-      read: ItemsAsRead
-    ): (scope: {
-      readonly org: OrganizationId
-      readonly id: string
-      readonly write: string
-    }) => Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
-    (
-      scope: { readonly org: OrganizationId; readonly id: string; readonly write: string },
-      read: ItemsAsRead
-    ): Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
-  }
+  readonly putRead: (input: {
+    readonly org: OrganizationId
+    readonly id: string
+    readonly write: string
+    readonly read: ItemsAsRead
+  }) => Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
   readonly openRevision: (
     request: Scope
   ) => Pending<ReadonlyArray<{ readonly revision: number; readonly saves: number }>>
 }
 
-/** The write lists and their guard, and the members that save, reopen and list, their statements resolved once. */
+/**
+ * The write lists and their guard, and the members that save, reopen and list, their statements resolved once.
+ *
+ * @category constructors
+ */
 export const listsOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">
 ): Effect.fn.Return<ImportLists, never, Drizzle> {
@@ -410,27 +413,29 @@ export const listsOf = Effect.fnUntraced(function* (
         .where(and(eq(importWriteList.organizationId, r.org), eq(importWriteList.writeId, r.write)))
   })
   // The statements that put what a judgement read where the guard reads it, at whatever revision the draft is.
-  const putRead: ImportLists["putRead"] = dual(
-    2,
-    Effect.fnUntraced(function* (
-      scope: { readonly org: OrganizationId; readonly id: string; readonly write: string },
-      read: ItemsAsRead
-    ): Effect.fn.Return<ReadonlyArray<Pending<readonly []>>, S.SchemaError> {
-      if (ItemsAsRead.guards.Skipped(read)) return []
-      // What a judgement read is put whatever the draft's revision: the guard that reads it is what holds the save.
-      const atAnyRevision = { expected: O.none<number>(), expectedSaves: O.none<number>() }
-      const keys = yield* textPieces(read.keys)
-      const items = yield* itemReadPieces(A.map(read.items, (item) => ItemRead.make(item)))
-      const created = yield* createdReadPieces(A.map(read.created, (row) => CreatedRead.make(row)))
-      const suggestions = yield* textPieces(read.suggestions)
-      return [
-        ...A.map(keys, (piece, seq) => putKeys({ ...scope, seq, piece, ...atAnyRevision })),
-        ...A.map(items, (piece, seq) => putItems({ ...scope, seq, piece, ...atAnyRevision })),
-        ...A.map(created, (piece, seq) => putCreated({ ...scope, seq, piece, ...atAnyRevision })),
-        ...A.map(suggestions, (piece, seq) => putSuggestions({ ...scope, seq, piece, ...atAnyRevision }))
-      ]
-    })
-  )
+  const putRead: ImportLists["putRead"] = Effect.fnUntraced(function* ({
+    read,
+    ...scope
+  }: {
+    readonly org: OrganizationId
+    readonly id: string
+    readonly write: string
+    readonly read: ItemsAsRead
+  }): Effect.fn.Return<ReadonlyArray<Pending<readonly []>>, S.SchemaError> {
+    if (ItemsAsRead.guards.Skipped(read)) return []
+    // What a judgement read is put whatever the draft's revision: the guard that reads it is what holds the save.
+    const atAnyRevision = { expected: O.none<number>(), expectedSaves: O.none<number>() }
+    const keys = yield* textPieces(read.keys)
+    const items = yield* itemReadPieces(A.map(read.items, (item) => ItemRead.make(item)))
+    const created = yield* createdReadPieces(A.map(read.created, (row) => CreatedRead.make(row)))
+    const suggestions = yield* textPieces(read.suggestions)
+    return [
+      ...A.map(keys, (piece, seq) => putKeys({ ...scope, seq, piece, ...atAnyRevision })),
+      ...A.map(items, (piece, seq) => putItems({ ...scope, seq, piece, ...atAnyRevision })),
+      ...A.map(created, (piece, seq) => putCreated({ ...scope, seq, piece, ...atAnyRevision })),
+      ...A.map(suggestions, (piece, seq) => putSuggestions({ ...scope, seq, piece, ...atAnyRevision }))
+    ]
+  })
 
   // Bumps the revision only when the save changes something, before the writes below make it true.
   const bumpRevision = yield* Drizzle.statement({
@@ -640,13 +645,13 @@ export const listsOf = Effect.fnUntraced(function* (
         }
         const write = yield* random.uuidV4()
         const scope = { org, id: draft.id, write }
-        const save = SaveWrite.make({ ...scope, choices, ...guardOf(write, read) })
+        const save = SaveWrite.make({ ...scope, choices, ...guardOf({ write, read }) })
         const put = {
           ...scope,
           expected: O.map(expected, (at) => at.revision),
           expectedSaves: O.map(expected, (at) => at.saves)
         }
-        const reads = yield* putRead(scope, read)
+        const reads = yield* putRead({ ...scope, read })
         // The revision is read, then moved, and only for a delta that changes something; read again right after, it is
         // the revision these decisions are saved under, and a higher one than before says this save is what moved it.
         // The writes after it change no revision. One batch: nobody else's save can fall between the two reads, and

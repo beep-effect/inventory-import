@@ -595,12 +595,17 @@ export const confirmOf = Effect.fnUntraced(function* (
       const outcomes = yield* outcomePieces(A.map(rows, outcomeInsertOf))
       const changes = yield* changePieces(A.flatMap(written, plannedChanges))
       const lists = { org: audit.organizationId, id: write.draft, write: write.confirm }
-      const reads = yield* putRead(lists, write.read)
+      const reads = yield* putRead({ ...lists, read: write.read })
       const unsaved = yield* decisionPieces(write.unsaved.set)
       const cleared = yield* textPieces(write.unsaved.clear)
       const answers = yield* batch([
         ...reads,
-        insertBatch({ ...scope, stamp: write.stamp, expected: write.expected, ...guardOf(write.confirm, write.read) }),
+        insertBatch({
+          ...scope,
+          stamp: write.stamp,
+          expected: write.expected,
+          ...guardOf({ write: write.confirm, read: write.read })
+        }),
         ...A.map(unsaved, (entries) => saveAtConfirm({ ...scope, entries })),
         ...A.map(cleared, (rowIds) => clearAtConfirm({ ...scope, rowIds })),
         closeDraft(scope),
