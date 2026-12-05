@@ -567,9 +567,16 @@ const BusinessFile = S.String.check(
 /**
  * The places of one file, in the order they are written.
  *
- * @example
- * readDefaults({ file: "a.ts", source: "export const n = (x?: number) => x ?? 0" })
- * // Read { found: [{ kind: "Fallback", line: 1, code: "x ?? 0" }] }
+ * **Example** (Locating a nullish fallback in a declaration)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readDefaults } from "./defaultsCode.ts"
+ *
+ * const read = readDefaults({ file: "a.ts", source: "export const n = (x?: number) => x ?? 0" })
+ * const places = read._tag === "Read" ? A.map(read.found, (place) => [place.kind, place.line, place.code]) : []
+ * places // => [["Fallback", 1, "x ?? 0"]]
+ * ```
  */
 export const readDefaults = (input: { readonly file: string; readonly source: string }): DefaultsRead => {
   const parsed = parseSync(input.file, input.source)

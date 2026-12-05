@@ -35,8 +35,15 @@ import type { Given } from "./Workstation.service.ts"
  * The steps of a run, in order. 1Password comes first where it is needed at all, then Cloudflare, then each size
  * from the smallest: a test stage is deployed before anything is asked about production.
  *
- * @example
- * stepsFor(["test-stage"]) // Cloudflare (Preview), Profile (Preview), StateStore (Preview), Deploy (TestStage)
+ * **Example** (Preparing a test stage in the preview account)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { stepsFor } from "./InfraSetupSteps.rules.ts"
+ *
+ * const steps = stepsFor(["test-stage"])
+ * A.map(steps, (step) => step._tag) // => ["Cloudflare", "Profile", "StateStore", "Deploy"]
+ * ```
  */
 export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> => {
   const test = has(sizes, "test-stage")

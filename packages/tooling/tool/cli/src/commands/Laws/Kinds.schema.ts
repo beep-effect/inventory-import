@@ -857,7 +857,15 @@ export const patternKey = (kind: string): readonly [key: string, target: string]
  * A package's pattern key read for the kind it names: `component` of `./*.component`. Encoded, the key `patternKey`
  * writes for the kind. Any other form is refused.
  *
- * @example S.decodeOption(KindKey)("./*.component") // Some("component")
+ * **Example** (Extracting a component kind from a package export pattern)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { KindKey } from "./Kinds.schema.ts"
+ *
+ * S.decodeSync(KindKey)("./*.component") // => "component"
+ * ```
+ *
  * @category models
  */
 export const KindKey = S.String.check(
@@ -1179,7 +1187,14 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * seven files named for their module take endings", which changes the second half of decision 29), so it is `NoEnding`.
  * A host holds only its canonical process entry.
  *
- * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
+ * **Example** (Classifying a review helper in an internal folder)
+ *
+ * ```ts
+ * import { place } from "./Kinds.schema.ts"
+ *
+ * place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true })._tag // => "Internal"
+ * ```
+ *
  * @category getters
  */
 export const place = ({

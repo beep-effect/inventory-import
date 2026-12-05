@@ -100,7 +100,17 @@ const writtenVersionOf = (text: string): WrittenVersion => {
  *
  * A version as a `package.json` writes it, read into its lead and version; written back as the same text.
  *
- * @example S.decodeOption(VersionSpec)(">=22") // Some({ lead: ">=", version: "22" })
+ * **Example** (Keeping the comparison operator when parsing a version)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { VersionSpec } from "./VersionSync.task.ts"
+ *
+ * const requested = S.decodeSync(VersionSpec)(">=22")
+ * requested.lead // => ">="
+ * requested.version // => "22"
+ * ```
+ *
  * @category models
  */
 export const VersionSpec = S.String.pipe(

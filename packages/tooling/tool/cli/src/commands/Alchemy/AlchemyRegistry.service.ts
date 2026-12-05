@@ -269,7 +269,16 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
 /**
  * Whether bytes are the ones an address names: its SHA-256 is the one in the address.
  *
- * @example namedBy({ address, sha256 }) // true when the address states that hash
+ * **Example** (Refusing a registry file with the wrong digest)
+ *
+ * ```ts
+ * import { namedBy } from "./AlchemyRegistry.service.ts"
+ *
+ * const digest = "a".repeat(64)
+ * const address = `https://pkg.alchemy.run/alchemy/-/${digest}.tgz`
+ * namedBy({ address, sha256: digest }) // => true
+ * namedBy({ address, sha256: "b".repeat(64) }) // => false
+ * ```
  *
  * @category predicates
  */

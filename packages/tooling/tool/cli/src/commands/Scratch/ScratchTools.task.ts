@@ -46,7 +46,13 @@ export const ToolOutcome = Data.taggedEnum<ToolOutcome>()
 /**
  * A run's outcome, by its exit code.
  *
- * @example outcomeOf({ code: 1, output: "error: no lockfile" }) // ToolOutcome.Failed({ output: "error: no lockfile" })
+ * **Example** (Retaining the diagnostic output of a failed install)
+ *
+ * ```ts
+ * import { ToolOutcome, outcomeOf } from "./ScratchTools.task.ts"
+ *
+ * outcomeOf({ code: 1, output: "error: no lockfile" }) // => ToolOutcome.Failed({ output: "error: no lockfile" })
+ * ```
  */
 export const outcomeOf = ({ code, output }: { readonly code: number; readonly output: string }): ToolOutcome =>
   code === 0 ? ToolOutcome.Succeeded() : ToolOutcome.Failed({ output })
@@ -101,8 +107,16 @@ const ProgramFiles = S.String.pipe(
  * The TypeScript files in what the compiler prints for `--listFilesOnly`: one absolute path a line, other lines (a
  * runner's own, an error's) left out.
  *
- * @example
- * yield* programFiles("$ tsrs -p tsconfig.json\n/repo/scratchpad/vite.config.ts\n") // ["/repo/scratchpad/vite.config.ts"]
+ * **Example** (Keeping the compiler’s listed files and discarding its command line)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { programFiles } from "./ScratchTools.task.ts"
+ *
+ * const output = "$ tsrs -p tsconfig.json\n/repo/sample/vite.config.ts\n"
+ * const files = await Effect.runPromise(programFiles(output))
+ * files // => ["/repo/sample/vite.config.ts"]
+ * ```
  *
  * @category converting
  */

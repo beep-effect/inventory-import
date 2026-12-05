@@ -133,7 +133,15 @@ const kindOfKey = (key: string): O.Option<string> => S.decodeOption(KindKey)(key
  * What a pattern key of a package of layer `layer` is to the registry: `Opened` only when the key is `./*.<kind>`,
  * the kind's `exportedBy` names the layer, and the target is the one `patternKey` writes.
  *
- * @example readPatternKey({ key: "./*.component", target: "./src/*.component.tsx", layer: "web" }) // Opened component
+ * **Example** (Opening a component pattern in a web package)
+ *
+ * ```ts
+ * import { PatternReading, readPatternKey } from "./patternKeysCode.ts"
+ *
+ * const pattern = readPatternKey({ key: "./*.component", target: "./src/*.component.tsx", layer: "web" })
+ * pattern // => PatternReading.cases.Opened.make({ kind: "component" })
+ * ```
+ *
  * @category converting
  */
 export const readPatternKey = ({
@@ -422,7 +430,7 @@ export declare namespace KeyReading {
  * Whether a key closes an `internal/` folder: `./internal/*`, or `./<path>/internal/*` for a nested one, never climbing
  * out with `..`. With a `null` target it is the deny line Effect writes for each `internal/` folder.
  *
- * @example isInternalDeny("./Review/internal/*") // true
+ * A null target for `./Review/internal/*` keeps those internal modules private.
  */
 const isInternalDeny = (key: string): boolean =>
   Str.startsWith("./")(key) && Str.endsWith("/internal/*")(key) && !Str.includes("..")(key)
@@ -447,7 +455,16 @@ export const targetFile = ({ dir, target }: { readonly dir: string; readonly tar
 /**
  * What one export key of the UI package in `dir` (from the root), of layer `layer`, is to the law.
  *
- * @example readKey({ dir: "example", layer: "web", key: "./Entry", target: "./entry" }) // Exact
+ * **Example** (Resolving an exact entry and retaining the internal deny rule)
+ *
+ * ```ts
+ * import { KeyReading, readKey } from "./patternKeysCode.ts"
+ *
+ * const input = { dir: "example", layer: "web" } as const
+ * readKey({ ...input, key: "./Entry", target: "./entry" }) // => KeyReading.cases.Exact.make({ target: "./entry", file: "example/entry" })
+ * readKey({ ...input, key: "./Review/internal/*", target: null }) // => KeyReading.cases.Kept.make({ as: "Denied" })
+ * ```
+ *
  * @category converting
  */
 export const readKey = ({

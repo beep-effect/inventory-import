@@ -62,7 +62,15 @@ const standard = "docs/standards/building-screens.md"
  * Whether the law reads a file, from the root: a `.screen.tsx` or `.component.tsx` that is a UI file (`isUiFile`, the
  * vendored folders left out) in a package's `src/` or an app's `src/web/`, and not a test.
  *
- * @example componentNamesRead(packages)("packages/catalog/web/src/ItemsPage.screen.tsx") // true
+ * **Example** (Checking the name of a catalog screen)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { componentNamesRead } from "./ComponentNames.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/catalog/web/", layer: "web", folder: "packages/catalog/web/" })
+ * componentNamesRead([ui])("packages/catalog/web/src/ItemsPage.screen.tsx") // => true
+ * ```
  */
 export const componentNamesRead =
   (packages: ReadonlyArray<UiPackage>) =>

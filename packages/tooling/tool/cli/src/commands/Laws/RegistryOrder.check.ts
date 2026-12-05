@@ -148,7 +148,15 @@ export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = Re
 /**
  * Each name of `names` that sorts before the name above it, in the order of the file.
  *
- * @example outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] }) // [At { name: "b", after: "c" }]
+ * **Example** (Reporting which entry breaks alphabetical order)
+ *
+ * ```ts
+ * import { RegistryOrderFinding, outOfOrder } from "./RegistryOrder.check.ts"
+ *
+ * const findings = outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] })
+ * findings // => [RegistryOrderFinding.cases.At.make({ file: "turbo.json", name: "b", after: "c" })]
+ * ```
+ *
  * @category getters
  */
 export const outOfOrder = (input: {

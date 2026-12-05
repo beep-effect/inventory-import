@@ -171,7 +171,15 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
  * Whether a file, from the root, is one the law reads: house source of a UI package, under its `src/` (the app's
  * `src/web/`), and no test.
  *
- * @example isWordsRead(packages)("packages/catalog/web/src/Notices/Notices.rules.ts") // true
+ * **Example** (Including a notices rule in the UI words check)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { isWordsRead } from "./Words.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/catalog/web/", layer: "web", folder: "packages/catalog/web/" })
+ * isWordsRead([ui])("packages/catalog/web/src/Notices/Notices.rules.ts") // => true
+ * ```
  */
 export const isWordsRead =
   (packages: ReadonlyArray<UiPackage>) =>
@@ -220,7 +228,15 @@ const againstLedger =
  * Whether a file's package may hold a table of words: its layer is one the registry's `data` kind names, so a
  * `.data.ts` there passes `laws block-files`. The client's is not.
  *
- * @example holdsTables(packages)("packages/client/src/SayError.rules.ts") // false
+ * **Example** (Keeping word tables out of the client package)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { holdsTables } from "./Words.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/client/", layer: "client", folder: "packages/client/" })
+ * holdsTables([ui])("packages/client/src/SayError.rules.ts") // => false
+ * ```
  */
 export const holdsTables =
   (packages: ReadonlyArray<UiPackage>) =>

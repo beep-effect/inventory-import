@@ -52,7 +52,13 @@ const directive = new RegExp(
 /**
  * The lines of `text` that hold a directive, from 1.
  *
- * @example directiveLines("const a = 1\n") // []: a directive is not written out here, since the checker would read it
+ * **Example** (An ordinary declaration has no diagnostic directive)
+ *
+ * ```ts
+ * import { directiveLines } from "./Diagnostics.check.ts"
+ *
+ * directiveLines("const a = 1") // => []
+ * ```
  */
 export const directiveLines = (text: string): ReadonlyArray<number> => {
   const lineAt = linesOf(text)

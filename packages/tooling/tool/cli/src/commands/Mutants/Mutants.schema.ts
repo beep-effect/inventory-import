@@ -832,7 +832,15 @@ export const keysIn = (text: string): ReadonlyArray<string> =>
  * The keys a flag names (`--only`, `--except`), read once: comma-separated, trimmed, none empty. Written back
  * comma-separated.
  *
- * @example S.decodeOption(MutantKeys)("a, b") // Some(["a", "b"])
+ * **Example** (Trimming the keys named by a mutant filter)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { MutantKeys } from "./Mutants.schema.ts"
+ *
+ * S.decodeSync(MutantKeys)("a, b") // => ["a", "b"]
+ * ```
+ *
  * @category models
  */
 export const MutantKeys = S.String.pipe(

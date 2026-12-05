@@ -532,7 +532,17 @@ declare namespace PathHead {
  * A changed path read for the packet it is in: `goals/<slug>/…` or `explorations/<slug>/…`, with something under the
  * packet's folder. Read one way: a packet is not written back as a path.
  *
- * @example S.decodeOption(PacketFromPath)("goals/x/PLAN.md") // Some(Packet { root: "goals", slug: "x" })
+ * **Example** (Finding the goal that owns a changed plan)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { PacketFromPath } from "./Provenance.schema.ts"
+ *
+ * const packet = S.decodeSync(PacketFromPath)("goals/x/PLAN.md")
+ * packet.root // => "goals"
+ * packet.slug // => "x"
+ * ```
+ *
  * @category models
  */
 export const PacketFromPath = S.String.check(

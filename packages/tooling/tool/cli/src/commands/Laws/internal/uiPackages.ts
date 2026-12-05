@@ -96,14 +96,26 @@ export const kitVendored: ReadonlyArray<string> = ["src/components", "src/hooks"
 /**
  * The kit's vendored folders, from the root, each with its closing slash: what every law that leaves them out reads.
  *
- * @example vendoredFolders // ["packages/foundation/ui-system/ui/src/components/", "packages/foundation/ui-system/ui/src/hooks/"]
+ * **Example** (Recognizing the two vendored UI folders)
+ *
+ * ```ts
+ * import { vendoredFolders } from "./uiPackages.ts"
+ *
+ * vendoredFolders // => ["packages/foundation/ui-system/ui/src/components/", "packages/foundation/ui-system/ui/src/hooks/"]
+ * ```
  */
 export const vendoredFolders: ReadonlyArray<string> = A.map(kitVendored, (folder) => `${kitFolder}/${folder}/`)
 
 /**
  * The vendored folders as git pathspecs that leave them out of a listing.
  *
- * @example vendoredPathspecs // [":!packages/foundation/ui-system/ui/src/components", ":!packages/foundation/ui-system/ui/src/hooks"]
+ * **Example** (Excluding the registry components and hooks from Git listings)
+ *
+ * ```ts
+ * import { vendoredPathspecs } from "./uiPackages.ts"
+ *
+ * vendoredPathspecs // => [":!packages/foundation/ui-system/ui/src/components", ":!packages/foundation/ui-system/ui/src/hooks"]
+ * ```
  */
 export const vendoredPathspecs: ReadonlyArray<string> = A.map(kitVendored, (folder) => `:!${kitFolder}/${folder}`)
 
@@ -188,7 +200,15 @@ export declare namespace UiPackage {
  * The UI package a workspace is, if it is one, from its folder (from the root) and its `beep` block. An app is given
  * its `src/web/` whether or not it has one; `uiPackages` keeps it only where it does.
  *
- * @example uiPackageOf({ dir: "packages/catalog/web", family: O.some("context"), layer: O.some("web") }) // O.some(folder "packages/catalog/web/")
+ * **Example** (Finding the source folder of a web workspace)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { uiPackageOf } from "./uiPackages.ts"
+ *
+ * const ui = uiPackageOf({ dir: "packages/catalog/web", layer: O.some("web"), family: O.some("context") })
+ * O.map(ui, (entry) => entry.folder) // => O.some("packages/catalog/web/")
+ * ```
  */
 export const uiPackageOf = (workspace: {
   readonly dir: string

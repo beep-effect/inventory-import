@@ -317,7 +317,15 @@ export const budgetOf = (input: { readonly length: number; readonly perCharacter
  * Where and why a law stops when the parser read a file with errors: at the first, in its words. A law that read the
  * tree of such a file would judge what the parser guessed, and pass what it dropped.
  *
- * @example parseFailure([{ message: "Unexpected token", labels: [{ start: 11 }] }]).pipe(O.map((failure) => failure.at)) // Some(11)
+ * **Example** (Locating the first parser error)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parseFailure } from "./budget.ts"
+ *
+ * const error = { message: "Unexpected token", labels: [{ start: 11 }] }
+ * O.map(parseFailure([error]), (failure) => failure.at) // => O.some(11)
+ * ```
  */
 export const parseFailure = (
   errors: ReadonlyArray<{ readonly message: string; readonly labels: ReadonlyArray<{ readonly start: number }> }>

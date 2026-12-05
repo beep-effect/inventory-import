@@ -400,7 +400,17 @@ export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.p
  * A key of `patchedDependencies` read into its package and resolution: the package is what comes before the `@` that
  * starts the resolution, a scope's own `@` aside.
  *
- * @example S.decodeOption(PatchKey)("@alchemy.run/domain@vendor/a.tgz") // Some({ package: "@alchemy.run/domain", appliesTo: "vendor/a.tgz" })
+ * **Example** (Keeping the scope when reading a patch target)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { PatchKey } from "./Patches.schema.ts"
+ *
+ * const target = S.decodeSync(PatchKey)("@alchemy.run/domain@vendor/a.tgz")
+ * target.package // => "@alchemy.run/domain"
+ * target.appliesTo // => "vendor/a.tgz"
+ * ```
+ *
  * @category models
  */
 export const PatchKey = S.String.pipe(
@@ -438,7 +448,15 @@ export declare namespace PatchKey {
  *
  * An override that redirects a package to a kept file: `file:` and the file's path from the root, read for the path.
  *
- * @example S.decodeOption(FileSpec)("file:patches/kept/a-1.0.0.tgz") // Some("patches/kept/a-1.0.0.tgz")
+ * **Example** (Reading the local tarball from an override)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { FileSpec } from "./Patches.schema.ts"
+ *
+ * S.decodeSync(FileSpec)("file:patches/kept/a-1.0.0.tgz") // => "patches/kept/a-1.0.0.tgz"
+ * ```
+ *
  * @category models
  */
 export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec of the form file:<path>" })).pipe(

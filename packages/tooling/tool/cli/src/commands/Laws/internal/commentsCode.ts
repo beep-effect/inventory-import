@@ -115,7 +115,15 @@ const linesOfComment = (comment: Parsed): ReadonlyArray<CommentLine> => {
 /**
  * Every line of every comment the parser gave, in order.
  *
- * @example commentLines([{ type: "Line", value: " a", start: 0, end: 4 }]) // [{ text: " a", at: 2, … }]
+ * **Example** (Locating text after the line comment marker)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { commentLines } from "./commentsCode.ts"
+ *
+ * const lines = commentLines([{ type: "Line", value: " a", start: 0, end: 4 }])
+ * A.map(lines, (line) => [line.text, line.at]) // => [[" a", 2]]
+ * ```
  */
 export const commentLines = (comments: ReadonlyArray<unknown>): ReadonlyArray<CommentLine> =>
   A.flatMap(A.filterMap(comments, Filter.fromPredicateOption(parsedComment)), linesOfComment)

@@ -52,7 +52,14 @@ const isMarkdown = (file: string): boolean => Str.endsWith(".md")(file) || Str.e
  * The lines of a Markdown file that are a conflict's, counted from one: none inside a fenced code block, and seven
  * `=` alone only between an opening line and its close.
  *
- * @example markdownMarkers(["# A", "=======", "```", "<<<<<<< ours", "```"]) // []
+ * **Example** (Ignoring conflict markers inside a Markdown fence)
+ *
+ * ```ts
+ * import { markdownMarkers } from "./ConflictMarkers.check.ts"
+ *
+ * const fence = "`".repeat(3)
+ * markdownMarkers(["# A", "=======", fence, "<<<<<<< ours", fence]) // => []
+ * ```
  */
 export const markdownMarkers = (lines: ReadonlyArray<string>): ReadonlyArray<number> => {
   const found: Array<number> = []

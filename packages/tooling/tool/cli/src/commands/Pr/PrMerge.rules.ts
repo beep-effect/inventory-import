@@ -53,7 +53,17 @@ export const jobStateOf = (job: { readonly status: string; readonly conclusion: 
 /**
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
  *
- * @example testedMainOf(["Run actions/checkout@v4", `The main this run tested, ${sha}`]) // Some(sha)
+ * **Example** (Reading a full commit ID from the checkout steps)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { testedMainOf } from "./PrMerge.rules.ts"
+ *
+ * const sha = "a".repeat(40)
+ * testedMainOf(["Run actions/checkout@v4", `The main this run tested, ${sha}`]) // => O.some(sha)
+ * testedMainOf(["The main this run tested, abc"]) // => O.none()
+ * ```
+ *
  * @category getters
  */
 export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string> =>
