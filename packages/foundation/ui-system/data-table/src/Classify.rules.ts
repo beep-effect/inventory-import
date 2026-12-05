@@ -479,10 +479,10 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
       },
       Arrays: (node) => {
         const [element, ...more] = node.rest
-        const onlyRest = node.elements.length === 0
+        const onlyRest = A.isReadonlyArrayEmpty(node.elements)
         const nonEmpty = node.elements.length === 1 && node.elements[0] === element
         const elementPath = A.append(path, "[]")
-        return element !== undefined && more.length === 0 && (onlyRest || nonEmpty)
+        return element !== undefined && A.isReadonlyArrayEmpty(more) && (onlyRest || nonEmpty)
           ? Result.flatMap(classify(element, valueTypes, elementPath), (inner) =>
               inner.presence === "Required"
                 ? Result.succeed(

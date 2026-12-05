@@ -64,7 +64,7 @@ const writeOwned = (owns: (key: string) => boolean, written: ReadonlyArray<Addre
   const text = new URLSearchParams(
     A.map(replaceOwned(current, owns, written), ([key, value]) => [key, value])
   ).toString()
-  navigate(text === "" ? path : `${path}?${text}`, { replace: true })
+  navigate(Str.isEmpty(text) ? path : `${path}?${text}`, { replace: true })
 }
 
 /**

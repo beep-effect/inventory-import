@@ -29,7 +29,7 @@ describe("the title column's place", () => {
 
   it.effect(
     "names the title's column when it is drawn and the first otherwise, over any drawn columns",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const columns = Arbitrary.schema(S.Literals(["name", "sku", "uom", "tags"]).pipe(S.UndefinedOr, S.Array))
       const result = yield* Arbitrary.checkEffect(
         columns,

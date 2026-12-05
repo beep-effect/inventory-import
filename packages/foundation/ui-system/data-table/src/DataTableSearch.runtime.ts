@@ -24,7 +24,7 @@ import { $I } from "./internal/identity.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 
-class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>($I.id("SearchBoxText"))(
+class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>($I.id("SearchText"))(
   { text: S.String.annotateKey({ description: "The field's spelling, unchanged" }) },
   { description: "The spelling in the field and the search it stands for." }
 ) {
@@ -60,7 +60,7 @@ class Typed extends S.Opaque<Typed, { readonly brand: unique symbol }>()(
   S.Struct({
     entry: SearchTextFromString.annotateKey({ description: "The spelling and the search it stands for" }),
     over: S.String.annotateKey({ description: "The text the table held when this was typed" })
-  }).pipe($I.annotate("SearchBoxTyped", { description: "A draft search and the text it was typed over." }))
+  }).pipe($I.annotate("Typed", { description: "A draft search and the text it was typed over." }))
 ) {}
 
 const readTyped = S.decodeOption(Typed)
@@ -96,7 +96,7 @@ class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
     search: S.Option(S.String).annotateKey({ description: "The search the text in the field stands for" }),
     askedSearch: S.Option(S.String).annotateKey({ description: "The search the table's text stands for" }),
     waiting: S.Boolean.annotateKey({ description: "Whether the next search waits out the pause" })
-  }).pipe($I.annotate("SearchBoxShown", { description: "What the search box shows, and whether an ask waits." }))
+  }).pipe($I.annotate("Shown", { description: "What the search box shows, and whether an ask waits." }))
 ) {}
 
 /**

@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "@beep/table-schema/Condition"
@@ -109,12 +110,9 @@ export const textsFor: {
   (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string>
 } = dual(2, (texts: ReadonlyArray<string>, operator: ConditionOperator): ReadonlyArray<string> => {
   if (isNoValue(operator)) return A.empty()
-  if (isSeveral(operator)) return A.filter(texts, (text) => text !== "")
+  if (isSeveral(operator)) return A.filter(texts, Str.isNonEmpty)
   if (isTwo(operator)) return [O.getOrElse(A.get(texts, 0), () => ""), O.getOrElse(A.get(texts, 1), () => "")]
-  return O.match(
-    A.findFirst(texts, (text) => text !== ""),
-    { onNone: A.empty<string>, onSome: A.of }
-  )
+  return O.match(A.findFirst(texts, Str.isNonEmpty), { onNone: A.empty<string>, onSome: A.of })
 })
 
 /**

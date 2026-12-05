@@ -41,7 +41,7 @@ const readText = (html: string): ReadonlyArray<string> => {
       return [A.append(stack, hidden), O.none<string>()]
     }
     const text = pipe(token, Str.replaceAll("&amp;", "&"), Str.trim)
-    return [stack, A.some(stack, (hidden) => hidden) || text === "" ? O.none<string>() : O.some(text)]
+    return [stack, A.some(stack, (hidden) => hidden) || Str.isEmpty(text) ? O.none<string>() : O.some(text)]
   })
   return A.getSomes(read)
 }

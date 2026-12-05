@@ -28,7 +28,7 @@ const problemKey = (description: string) => S.Opaque<EditProblem>()(EditProblem.
  * @category models
  */
 export const Refusal = LiteralKit(["Invalid", "NotAllowed", "Unavailable", "Gone"]).pipe(
-  $I.annotate("CellEditRefusal", { description: "Why the source did not save an edit, the conflict aside." })
+  $I.annotate("Refusal", { description: "Why the source did not save an edit, the conflict aside." })
 )
 
 /**
@@ -297,7 +297,7 @@ export const State = S.TaggedUnion({
     stored: EditValue.pipe(S.annotateKey({ description: "This cell's value as stored now." })),
     revision: Revision.pipe(S.annotateKey({ description: "The stored record's revision." }))
   }
-}).pipe($I.annotate("CellEditState", { description: "One cell's editing: reading, editing, saving or refused." }))
+}).pipe($I.annotate("State", { description: "One cell's editing: reading, editing, saving or refused." }))
 
 /**
  * Runtime type of {@link State}.
@@ -460,7 +460,7 @@ export const Message = S.TaggedUnion({
   Answered: { answer: SaveAnswer.pipe(S.annotateKey({ description: "The source's answer." })) },
   KeptMine: {},
   TookStored: {}
-}).pipe($I.annotate("CellEditMessage", { description: "What happened to one cell's editor." }))
+}).pipe($I.annotate("Message", { description: "What happened to one cell's editor." }))
 
 /**
  * Runtime type of {@link Message}.
@@ -653,7 +653,7 @@ export const Intent = S.TaggedUnion({
   Save: { edit: CellEdit.pipe(S.annotateKey({ description: "The edit to send." })) },
   Move: { leave: Leave.pipe(S.annotateKey({ description: "Where focus goes." })) },
   Log: { saved: SavedEdit.pipe(S.annotateKey({ description: "The edit the source stored." })) }
-}).pipe($I.annotate("CellEditIntent", { description: "Work the atoms run after an editor's step." }))
+}).pipe($I.annotate("Intent", { description: "Work the atoms run after an editor's step." }))
 
 /**
  * Runtime type of {@link Intent}.

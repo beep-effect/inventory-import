@@ -13,6 +13,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as Str from "effect/String"
 
 import type { SharedValueKind } from "@beep/table-schema/DataTypeValues"
 import type { PropertyOrdering } from "@beep/table-schema/Ordering"
@@ -128,7 +129,8 @@ export const valueOrder: {
 export const isBlank = (value: O.Option<unknown>): boolean =>
   O.match(value, {
     onNone: () => true,
-    onSome: (present) => (P.isString(present) && present === "") || (A.isArray(present) && present.length === 0)
+    onSome: (present) =>
+      (P.isString(present) && Str.isEmpty(present)) || (A.isArray(present) && A.isReadonlyArrayEmpty(present))
   })
 
 // A value that is not its column's own (it fails the data type's guard: 21.5 in a whole-number column, a decimal held

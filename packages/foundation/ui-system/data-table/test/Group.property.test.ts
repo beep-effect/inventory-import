@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as N from "effect/Number"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -59,7 +59,7 @@ const level = (
 const sizeLevel = level(
   "size",
   (row) => row.size,
-  Order.mapInput(N.Order, Number),
+  Order.mapInput(Num.Order, Number),
   (row) => row.unit
 )
 const colourLevel = level(
@@ -105,7 +105,7 @@ describe("the groups of any rows by two levels", () => {
     )
     for (const group of leaves(tree(rows))) {
       const at = A.map(group.rows, (id) => Number(Str.slice(1)(id)))
-      expect(at).toEqual(A.sort(at, N.Order))
+      expect(at).toEqual(A.sort(at, Num.Order))
     }
   })
 
