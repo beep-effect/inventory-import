@@ -147,7 +147,31 @@ const viewKeys = ViewKey.literals
  * @category predicates
  */
 export const ownsQueryKey: {
+  /**
+   * Data-last: the table's options first, for a check asked of each key of the address.
+   *
+   * **Example** (Tell the table's keys from the page's)
+   *
+   * ```ts
+   * import { ownsQueryKey } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const owns = ownsQueryKey({ prefix: "items", columns: [] })
+   * const keys = [owns("items.search"), owns("tab")]
+   * keys // => [true, false]
+   * ```
+   */
   (options: QueryAddressOptions): (key: string) => boolean
+  /**
+   * Data-first: the key and the table's options.
+   *
+   * **Example** (The sort key under a prefix)
+   *
+   * ```ts
+   * import { ownsQueryKey } from "@inventory/data-table/TableAddress.rules"
+   *
+   * ownsQueryKey("items.sort", { prefix: "items", columns: [] }) // => true
+   * ```
+   */
   (key: string, options: QueryAddressOptions): boolean
 } = dual(
   2,
@@ -162,7 +186,31 @@ export const ownsQueryKey: {
  * @category predicates
  */
 export const ownsViewKey: {
+  /**
+   * Data-last: the prefix first, for a check asked of each key of the address.
+   *
+   * **Example** (The view's keys under a prefix)
+   *
+   * ```ts
+   * import { ownsViewKey } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const owns = ownsViewKey("items")
+   * const keys = [owns("items.hide"), owns("items.search")]
+   * keys // => [true, false]
+   * ```
+   */
   (prefix: string): (key: string) => boolean
+  /**
+   * Data-first: the key and the prefix.
+   *
+   * **Example** (With no prefix)
+   *
+   * ```ts
+   * import { ownsViewKey } from "@inventory/data-table/TableAddress.rules"
+   *
+   * ownsViewKey("pin", "") // => true
+   * ```
+   */
   (key: string, prefix: string): boolean
 } = dual(2, (key: string, prefix: string): boolean => A.some(viewKeys, (own) => keyOf(prefix, own) === key))
 
@@ -172,10 +220,47 @@ export const ownsViewKey: {
  * @category converting
  */
 export const replaceOwned: {
+  /**
+   * Data-last: which keys are owned and what is written in their place first, for a pipe from the address.
+   *
+   * **Example** (Write the search, keep the page's own key)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ownsQueryKey, replaceOwned } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const owns = ownsQueryKey({ prefix: "items", columns: [] })
+   * pipe(
+   *   [
+   *     ["tab", "2"],
+   *     ["items.search", "nut"]
+   *   ],
+   *   replaceOwned(owns, [["items.search", "bolt"]])
+   * ) // => [["tab", "2"], ["items.search", "bolt"]]
+   * ```
+   */
   (
     owns: (key: string) => boolean,
     written: ReadonlyArray<AddressEntry>
   ): (current: ReadonlyArray<AddressEntry>) => ReadonlyArray<AddressEntry>
+  /**
+   * Data-first: the address, which keys are owned and what is written in their place.
+   *
+   * **Example** (Clear the view's keys)
+   *
+   * ```ts
+   * import { ownsViewKey, replaceOwned } from "@inventory/data-table/TableAddress.rules"
+   *
+   * replaceOwned(
+   *   [
+   *     ["hide", "cost"],
+   *     ["tab", "2"]
+   *   ],
+   *   ownsViewKey(""),
+   *   []
+   * ) // => [["tab", "2"]]
+   * ```
+   */
   (
     current: ReadonlyArray<AddressEntry>,
     owns: (key: string) => boolean,
@@ -572,7 +657,31 @@ const writeWhole: {
  * @category converting
  */
 export const readQuery: {
+  /**
+   * Data-last: the table's options first, for a reader of each address.
+   *
+   * **Example** (Read the search box back)
+   *
+   * ```ts
+   * import { readQuery } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const read = readQuery({ prefix: "", columns: [] })
+   * read([["search", "steel"]]).value.search // => "steel"
+   * ```
+   */
   (options: QueryAddressOptions): (entries: ReadonlyArray<AddressEntry>) => AddressRead<TableQuery>
+  /**
+   * Data-first: the address and the table's options.
+   *
+   * **Example** (An address with none of the table's keys reads the query of a table nobody asked anything of)
+   *
+   * ```ts
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { readQuery } from "@inventory/data-table/TableAddress.rules"
+   *
+   * readQuery([["tab", "2"]], { prefix: "items", columns: [] }).value // => TableQuery.empty
+   * ```
+   */
   (entries: ReadonlyArray<AddressEntry>, options: QueryAddressOptions): AddressRead<TableQuery>
 } = dual(2, (entries: ReadonlyArray<AddressEntry>, options: QueryAddressOptions): AddressRead<TableQuery> => {
   const at = (key: string) =>
@@ -700,7 +809,33 @@ export const readQuery: {
  * @category converting
  */
 export const writeQuery: {
+  /**
+   * Data-last: the table's options first, for a writer of each query.
+   *
+   * **Example** (Write the search under the table's prefix)
+   *
+   * ```ts
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setSearch } from "@inventory/data-table/QueryEdit.rules"
+   * import { writeQuery } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const write = writeQuery({ prefix: "items", columns: [] })
+   * write(setSearch(TableQuery.empty, "bolt")) // => [["items.search", "bolt"]]
+   * ```
+   */
   (options: QueryAddressOptions): (query: TableQuery) => ReadonlyArray<AddressEntry>
+  /**
+   * Data-first: the query and the table's options.
+   *
+   * **Example** (A query nobody asked anything of writes no key)
+   *
+   * ```ts
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { writeQuery } from "@inventory/data-table/TableAddress.rules"
+   *
+   * writeQuery(TableQuery.empty, { prefix: "items", columns: [] }) // => []
+   * ```
+   */
   (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry>
 } = dual(2, (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> => {
   const same = (entries: ReadonlyArray<AddressEntry>) => {
@@ -852,7 +987,39 @@ const widthsOf: {
  * @category converting
  */
 export const writeView: {
+  /**
+   * Data-last: the options and the view the table opened with first, for a writer of each view.
+   *
+   * **Example** (The view the table opened with writes no key)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { writeView } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const base = TableView.make({ columns: [ColumnView.make({ property: PropertyApiName.make("sku") })] })
+   * writeView({ prefix: "items", base })(base) // => []
+   * ```
+   */
   (options: ViewAddressOptions): (view: TableView) => ReadonlyArray<AddressEntry>
+  /**
+   * Data-first: the view and the options.
+   *
+   * **Example** (A hidden column writes `hide`)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { hideColumn } from "@inventory/data-table/TableView.rules"
+   * import { writeView } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const name = PropertyApiName.make("name")
+   * const base = TableView.make({
+   *   columns: [ColumnView.make({ property: PropertyApiName.make("sku") }), ColumnView.make({ property: name })]
+   * })
+   * writeView(hideColumn(base, name), { prefix: "", base }) // => [["hide", "name"]]
+   * ```
+   */
   (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry>
 } = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> => {
   const hidden = hiddenOf(view)
@@ -932,7 +1099,41 @@ const namedBefore: {
  * @category converting
  */
 export const readView: {
+  /**
+   * Data-last: the options and the view the table opened with first, for a reader of each address.
+   *
+   * **Example** (No view key reads the view the table opened with)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { readView } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const base = TableView.make({ columns: [ColumnView.make({ property: PropertyApiName.make("sku") })] })
+   * readView({ prefix: "items", base })([["tab", "2"]]).value // => base
+   * ```
+   */
   (options: ViewAddressOptions): (entries: ReadonlyArray<AddressEntry>) => AddressRead<TableView>
+  /**
+   * Data-first: the address and the options.
+   *
+   * **Example** (Read a hidden column back)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { readView } from "@inventory/data-table/TableAddress.rules"
+   *
+   * const base = TableView.make({
+   *   columns: [
+   *     ColumnView.make({ property: PropertyApiName.make("sku") }),
+   *     ColumnView.make({ property: PropertyApiName.make("name") })
+   *   ]
+   * })
+   * A.map(readView([["hide", "name"]], { prefix: "", base }).value.columns, (column) => column.hidden) // => [false, true]
+   * ```
+   */
   (entries: ReadonlyArray<AddressEntry>, options: ViewAddressOptions): AddressRead<TableView>
 } = dual(2, (entries: ReadonlyArray<AddressEntry>, options: ViewAddressOptions): AddressRead<TableView> => {
   const at = (key: string) =>
