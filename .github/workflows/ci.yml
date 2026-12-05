@@ -482,6 +482,23 @@ jobs:
           bun run --cwd apps/inventory two-reviewers -- --expect chosen
         env:
           CHROME_PATH: /usr/bin/google-chrome
+      - name: Switch and sign out two accounts on one browser
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey browser-accounts
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Change a sign-in username and verify both sign-in methods
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey username
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Redeem a browser handoff and refuse its reuse
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey browser-handoff
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
 
   # The name the rule on main requires. It runs whatever became of the five, and is red unless each passed: a job
   # that is skipped counts as passed for a required check, so this one is never skipped.

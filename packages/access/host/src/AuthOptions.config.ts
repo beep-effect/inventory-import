@@ -58,6 +58,7 @@ import type { Role } from "@inventory/kernel/Role"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
+import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -506,6 +507,8 @@ export const authRules = (input: AuthRulesInput) => {
       // Paths are relative to basePath: "/sign-in/email", not "/api/auth/sign-in/email".
       customRules: {
         "/sign-in/email": { window, max: 10 },
+        "/sign-in/username": { window, max: 10 },
+        "/username/claim": { window, max: 10 },
         "/sign-up/email": { window, max: 5 }
       }
     },
@@ -543,32 +546,34 @@ export const authRules = (input: AuthRulesInput) => {
           // request. They switch with the plugin's `set-active`, which checks membership on the server.
           before: (session, context) =>
             hook(
-              O.match(O.fromNullishOr(context), {
-                // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
-                onNone: () => Effect.undefined,
-                onSome: ({ context: { adapter } }) =>
-                  authCall({
-                    call: "BetterAuth.earliestMembership",
-                    run: () =>
-                      adapter.findMany<unknown>({
-                        model: "member",
-                        where: [{ field: "userId", value: session.userId }],
-                        sortBy: { field: "createdAt", direction: "asc" },
-                        limit: 1
-                      })
-                  }).pipe(
-                    Effect.flatMap(earliestOrganization),
-                    // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined
-                    // back when there is nothing to change, and the session opens in no organization.
-                    Effect.flatMap(
-                      O.match({
-                        onNone: () => Effect.undefined,
-                        onSome: (organizationId) =>
-                          Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
-                      })
-                    )
-                  )
-              })
+              isHandoffSession(session.token)
+                ? Effect.undefined
+                : O.match(O.fromNullishOr(context), {
+                    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
+                    onNone: () => Effect.undefined,
+                    onSome: ({ context: { adapter } }) =>
+                      authCall({
+                        call: "BetterAuth.earliestMembership",
+                        run: () =>
+                          adapter.findMany<unknown>({
+                            model: "member",
+                            where: [{ field: "userId", value: session.userId }],
+                            sortBy: { field: "createdAt", direction: "asc" },
+                            limit: 1
+                          })
+                      }).pipe(
+                        Effect.flatMap(earliestOrganization),
+                        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined
+                        // back when there is nothing to change, and the session opens in no organization.
+                        Effect.flatMap(
+                          O.match({
+                            onNone: () => Effect.undefined,
+                            onSome: (organizationId) =>
+                              Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
+                          })
+                        )
+                      )
+                  })
             )
         }
       }

@@ -24,7 +24,6 @@ import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -155,25 +154,20 @@ export const checkName = <const T extends string, const C extends string, const 
 export const misnamedChecks = (table: SQLiteTable): ReadonlyArray<string> => {
   const { name, columns, checks } = getTableConfig(table)
   const columnNames = HashSet.fromIterable(A.map(columns, (column) => column.name))
-  const seen = MutableHashSet.empty<string>()
   const dialect = new SQLiteDialect()
-  return A.map(
-    A.filter(checks, (built) => {
-      const repeated = MutableHashSet.has(seen, built.name)
-      MutableHashSet.add(seen, built.name)
-      return (
-        repeated ||
-        !O.exists(
-          checkNameOf(built.name),
-          (parts) =>
-            parts.table === name &&
-            HashSet.has(columnNames, parts.column) &&
-            mentionsColumn(dialect.sqlToQuery(built.value, "indexes").sql, parts.column)
-        )
+  const [, findings] = A.mapAccum(checks, HashSet.empty<string>(), (seen, built) => {
+    const invalid =
+      HashSet.has(seen, built.name) ||
+      !O.exists(
+        checkNameOf(built.name),
+        (parts) =>
+          parts.table === name &&
+          HashSet.has(columnNames, parts.column) &&
+          mentionsColumn(dialect.sqlToQuery(built.value, "indexes").sql, parts.column)
       )
-    }),
-    (built) => built.name
-  )
+    return [HashSet.add(seen, built.name), invalid ? O.some(built.name) : O.none()]
+  })
+  return A.getSomes(findings)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

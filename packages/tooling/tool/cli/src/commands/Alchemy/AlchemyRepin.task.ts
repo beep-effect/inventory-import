@@ -31,12 +31,14 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as FileSystem from "effect/FileSystem"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -138,22 +140,34 @@ const fetchAll = Effect.fn("AlchemyRepin.fetchAll")(function* (
   commit: string
 ): Effect.fn.Return<ReadonlyArray<Fetched>, RepoError, AlchemyRegistry | Deflate | Repo | Digest.Digest> {
   const registryService = yield* AlchemyRegistry
-  const fetched: Array<Fetched> = []
+  const addresses = MutableHashMap.empty<string, string>()
   const waiting: Array<readonly [string, O.Option<string>]> = A.map(roots, (name) => [name, O.none()] as const)
-  while (A.isArrayNonEmpty(waiting)) {
-    const [name, named] = waiting.pop() ?? ["", O.none()]
-    const before = A.findFirst(fetched, (entry) => entry.name === name)
-    if (O.isSome(before)) {
-      if (O.isSome(named) && before.value.address !== named.value)
-        return yield* stop(`${name}: two packages name two builds of it`)
-      continue
-    }
-    const address = O.isSome(named) ? named.value : yield* registryService.tarballAddress({ name, commit })
-    const one = yield* fetchOne({ name, address })
-    fetched.push(one)
-    waiting.push(...A.map(needs(one.manifest), ([sibling, spec]) => [sibling, O.some(spec)] as const))
-  }
-  return fetched
+  return yield* Stream.runCollect(
+    Stream.unfold(
+      undefined,
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        readonly [Fetched, undefined] | undefined,
+        RepoError,
+        AlchemyRegistry | Deflate | Repo
+      > {
+        for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
+          const [name, named] = next
+          const before = MutableHashMap.get(addresses, name)
+          if (O.isSome(before)) {
+            if (O.isSome(named) && before.value !== named.value)
+              return yield* stop(`${name}: two packages name two builds of it`)
+            continue
+          }
+          const address = O.isSome(named) ? named.value : yield* registryService.tarballAddress({ name, commit })
+          const one = yield* fetchOne({ name, address })
+          MutableHashMap.set(addresses, name, address)
+          waiting.push(...A.map(needs(one.manifest), ([sibling, spec]) => [sibling, O.some(spec)] as const))
+          return [one, undefined] as const
+        }
+        return undefined
+      })
+    )
+  )
 })
 
 /** Step 1: replaces the files and `sources.json` with the build of one commit, and returns the new pin. */

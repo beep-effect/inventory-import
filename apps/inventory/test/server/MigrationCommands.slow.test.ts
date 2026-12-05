@@ -86,12 +86,13 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
             const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
             db.exec(migration)
           }
+          db.exec("ALTER TABLE user ADD COLUMN username TEXT")
           db.exec(`INSERT INTO rateLimit (rowid, id, key, count, lastRequest) VALUES
             (9007199254740994, 'bad-two', 'private-two', -1, 0),
             (9007199254740993, 'bad-one', 'private-one', -2, 0),
             (1, 'valid', 'private-three', 0, 0);
-            INSERT INTO user (rowid, id, name, email, emailVerified, createdAt, updatedAt)
-            VALUES (7, 'bad id', 'Fixture', 'PRIVATE@example.test', 2, '2026-02-30T12:00:00.000Z', '2026-12-03T12:00:00.000Z');
+            INSERT INTO user (rowid, id, name, email, emailVerified, createdAt, updatedAt, username)
+            VALUES (7, 'bad id', 'Fixture', 'PRIVATE@example.test', 2, '2026-02-30T12:00:00.000Z', '2026-12-03T12:00:00.000Z', CAST('private-username' AS BLOB));
             INSERT INTO verification (rowid, id, identifier, value, expiresAt, createdAt, updatedAt)
             VALUES (9, 'valid-id', 'private-id', 'private-value', '2026-12-02T12:00:00.000Z',
               '2026-12-03T12:00:00.000Z', '2026-12-03T12:00:00.000Z')`)
@@ -108,6 +109,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
           expect(report.stdout).toContain(`user_${name}\t1\t7`)
         }
         expect(report.stdout).toContain("user_updatedAt_instant\t0\t-")
+        expect(report.stdout).toContain("user_username_encoded\t1\t7")
         expect(report.stdout).toContain("verification_expiresAt_afterCreation\t1\t9")
         expect(report.stdout).not.toContain("private-")
         const after = yield* fs.readFile(file)

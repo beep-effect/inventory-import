@@ -18,8 +18,8 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -273,19 +273,13 @@ const make = Effect.gen(function* () {
   ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
     const packages = R.map(input.packages, (dir) => path.resolve(dir))
     const walk = Walk.make({ ...input, packages })
-    const except = MutableHashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
+    const except = HashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
     const inside = (file: string) =>
       Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))
-    const follows = (file: string) => inside(file) && !MutableHashSet.has(except, file)
-    const seen = MutableHashSet.empty<string>()
-    // Depth first, the last import found taken next, as the walk has always gone: the first import that leads nowhere
-    // is the one named.
-    let pending: ReadonlyArray<string> = [path.resolve(input.entry)]
-    while (A.isReadonlyArrayNonEmpty(pending)) {
-      const file = A.lastNonEmpty(pending)
-      pending = A.initNonEmpty(pending)
-      if (MutableHashSet.has(seen, file)) continue
-      MutableHashSet.add(seen, file)
+    const follows = (file: string) => inside(file) && !HashSet.has(except, file)
+    const importsOf = Effect.fnUntraced(function* (
+      file: string
+    ): Effect.fn.Return<ReadonlyArray<string>, SourcesUnreachable> {
       const text = yield* fs
         .readFileString(file)
         .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
@@ -297,8 +291,28 @@ const make = Effect.gen(function* () {
       const next = yield* Effect.forEach(named, (specifier) => followed({ specifier, file, walk }), {
         concurrency: 1
       })
-      pending = A.appendAll(pending, A.filter(A.getSomes(next), follows))
-    }
+      return A.filter(A.getSomes(next), follows)
+    })
+
+    // Take the last import next so the depth-first walk keeps naming the same first failure.
+    const visit = ({
+      pending,
+      seen
+    }: {
+      readonly pending: ReadonlyArray<string>
+      readonly seen: HashSet.HashSet<string>
+    }): Effect.Effect<HashSet.HashSet<string>, SourcesUnreachable> =>
+      Effect.suspend(() => {
+        if (!A.isReadonlyArrayNonEmpty(pending)) return Effect.succeed(seen)
+        const file = A.lastNonEmpty(pending)
+        const rest = A.initNonEmpty(pending)
+        if (HashSet.has(seen, file)) return visit({ pending: rest, seen })
+        return Effect.flatMap(importsOf(file), (next) =>
+          visit({ pending: A.appendAll(rest, next), seen: HashSet.add(seen, file) })
+        )
+      })
+
+    const seen = yield* visit({ pending: [path.resolve(input.entry)], seen: HashSet.empty<string>() })
     return A.sort(A.fromIterable(seen), Order.String)
   })
 

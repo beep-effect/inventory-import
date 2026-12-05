@@ -88,6 +88,11 @@ describe("Better Auth's browser client requests", () => {
   const token = Redacted.make("fixture-challenge-response")
   it.effect.each([
     { path: "/sign-in/email", send: (client: BetterAuthClient<never>) => client.signIn(credentials) },
+    {
+      path: "/sign-in/username",
+      send: (client: BetterAuthClient<never>) =>
+        client.signInUsername({ username: Redacted.make("dana"), password: credentials.password })
+    },
     { path: "/sign-up/email", send: (client: BetterAuthClient<never>) => client.signUp(account) },
     {
       path: "/email-otp/send-verification-otp",

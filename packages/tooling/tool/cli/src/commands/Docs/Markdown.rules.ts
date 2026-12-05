@@ -22,7 +22,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -53,15 +56,12 @@ interface Definition {
 const isBlank = (text: string): boolean => /^[ \t]*$/.test(text)
 
 /** The column a line's first character that is not white space stands at, a tab reaching the next multiple of 4. */
-const indentOf = (text: string): number => {
-  let column = 0
-  for (const char of text) {
-    if (char === " ") column += 1
-    else if (char === "\t") column += 4 - (column % 4)
-    else return column
-  }
-  return column
-}
+const indentOf = (text: string): number =>
+  Iterable.reduce(
+    Iterable.takeWhile(text, (char) => char === " " || char === "\t"),
+    0,
+    (column, char) => column + (char === " " ? 1 : 4 - (column % 4))
+  )
 
 /**
  * A line with its block-quote markers taken off (`>`, up to three spaces before each and one after), at most `most`
@@ -129,9 +129,9 @@ interface ProseBlock {
  * The body's lines that are prose, in blocks, each line's block-quote markers taken off: a paragraph, a list item, a
  * heading or a table row each its own block, and every line of a code block or an HTML comment left out.
  */
-const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlock> => {
-  const blocks: Array<ProseBlock> = []
-  let current: Array<NumberedLine> = []
+const proseBlocks = function* (lines: ReadonlyArray<NumberedLine>): Iterable<ProseBlock> {
+  type Pending = { readonly line: NumberedLine; readonly previous: Pending | undefined }
+  let current: Pending | undefined
   // Whether the block being gathered began inside a list item.
   let currentInItem = false
   let fence: O.Option<Fence> = O.none()
@@ -143,9 +143,13 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
   let listAt = 0
   let afterBlank = true
   let quoteDepth = 0
-  const flush = (): void => {
-    if (A.isReadonlyArrayNonEmpty(current)) blocks.push({ lines: current, inItem: currentInItem })
-    current = []
+  const flush = function* (): Iterable<ProseBlock> {
+    if (current === undefined) return
+    const reversed = A.unfold(current, (pending: Pending | undefined) =>
+      pending === undefined ? O.none() : O.some([pending.line, pending.previous])
+    )
+    current = undefined
+    yield { lines: A.reverse(reversed), inItem: currentInItem }
   }
   // A line that opens no item, indented to the content of the list it follows, is that item's.
   const inItem = (indent: number): boolean => listAt > 0 && indent >= listAt
@@ -173,7 +177,7 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
       // A line of a quoted paragraph written without its markers continues it (a lazy line), unless it opens a block.
       const lazy =
         depth < quoteDepth &&
-        A.isReadonlyArrayNonEmpty(current) &&
+        current !== undefined &&
         !inIndented &&
         !isBlank(text) &&
         O.isNone(fenceOf({ text, depth })) &&
@@ -181,10 +185,10 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
         !standsAlone(text) &&
         !opensComment(text)
       if (lazy) {
-        current.push({ number: line.number, text })
+        current = { line: { number: line.number, text }, previous: current }
         continue
       }
-      flush()
+      yield* flush()
       quoteDepth = depth
       afterBlank = true
       inIndented = false
@@ -192,7 +196,7 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
     }
     const indent = indentOf(text)
     if (isBlank(text)) {
-      flush()
+      yield* flush()
       afterBlank = true
       continue
     }
@@ -202,7 +206,7 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
     // After a blank line, a line indented less than the list's content, and opening no item, has left the list.
     if (afterBlank && indent < listAt && O.isNone(item)) listAt = 0
     if (afterBlank && indent >= listAt + 4) {
-      flush()
+      yield* flush()
       inIndented = true
       indentedAt = listAt + 4
       continue
@@ -211,34 +215,33 @@ const proseBlocks = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<ProseBlo
     const content = O.isSome(item) ? Str.replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/, "")(text) : text
     const opened = fenceOf({ text: content, depth })
     if (O.isSome(opened) && indent <= listAt + 3) {
-      flush()
+      yield* flush()
       fence = opened
       fenceIndent = O.getOrElse(item, () => (inItem(indent) ? listAt : 0))
       listAt = fenceIndent
       continue
     }
     if (opensComment(text)) {
-      flush()
+      yield* flush()
       if (!closesOwnComment(text)) comment = O.some(depth)
       continue
     }
     if (O.isSome(item)) {
-      flush()
+      yield* flush()
       listAt = item.value
       currentInItem = false
-      current.push({ number: line.number, text })
+      current = { line: { number: line.number, text }, previous: current }
       continue
     }
     if (standsAlone(text)) {
-      flush()
-      blocks.push({ lines: [{ number: line.number, text }], inItem: inItem(indent) })
+      yield* flush()
+      yield { lines: [{ number: line.number, text }], inItem: inItem(indent) }
       continue
     }
-    if (A.isReadonlyArrayEmpty(current)) currentInItem = inItem(indent)
-    current.push({ number: line.number, text })
+    if (current === undefined) currentInItem = inItem(indent)
+    current = { line: { number: line.number, text }, previous: current }
   }
-  flush()
-  return blocks
+  yield* flush()
 }
 
 /** A stretch of text as spaces, its line breaks kept, so every offset after it stays where it was. */
@@ -265,8 +268,7 @@ const opener = /\\|`+|<!--/g
  * every offset still points at the same character. A backslash keeps the character after it out of a span; a run of
  * backticks no run as long closes is itself.
  */
-const withoutCode = (text: string): string => {
-  const pieces: Array<string> = []
+const codePieces = function* (text: string): Iterable<string> {
   // For a length of run with no run as long after some offset, that offset: a later run of that length is not
   // searched for again, so a block of many unclosed runs is read once.
   const unclosedFrom = MutableHashMap.empty<number, number>()
@@ -282,29 +284,27 @@ const withoutCode = (text: string): string => {
     MutableHashMap.set(unclosedFrom, input.run.length, input.from)
     return O.none()
   }
+  const blankThrough = ({ at: start, match }: { readonly at: number; readonly match: string }): O.Option<number> => {
+    if (match === "\\") return O.none()
+    if (Str.startsWith("`")(match)) return closingRun({ from: start + match.length, run: match })
+    // An unclosed HTML comment runs to the end of the block.
+    const end = nextMatch({ pattern: /-->/g, text, from: start + 4 })
+    return O.some(O.match(end, { onNone: () => text.length, onSome: ({ at }) => at + 3 }))
+  }
   let copied = 0
   let at = 0
   while (at < text.length) {
     const found = nextMatch({ pattern: opener, text, from: at })
     if (O.isNone(found)) break
     const { at: start, match } = found.value
-    if (match === "\\") {
-      at = start + 2
-      continue
-    }
-    const close = Str.startsWith("`")(match)
-      ? closingRun({ from: start + match.length, run: match })
-      : O.map(nextMatch({ pattern: /-->/g, text, from: start + 4 }), (end) => end.at + 3)
-    // An unclosed comment runs to the end of the block; an unclosed run of backticks is only itself.
-    const stop = O.isSome(close) ? close.value : Str.startsWith("`")(match) ? start + match.length : text.length
-    if (O.isSome(close) || !Str.startsWith("`")(match)) {
-      pieces.push(Str.slice(copied, start)(text), blanked(Str.slice(start, stop)(text)))
-      copied = stop
-    }
-    at = stop
+    const close = blankThrough(found.value)
+    at = O.getOrElse(close, () => start + (match === "\\" ? 2 : match.length))
+    if (O.isNone(close)) continue
+    yield Str.slice(copied, start)(text)
+    yield blanked(Str.slice(start, at)(text))
+    copied = at
   }
-  pieces.push(Str.slice(copied)(text))
-  return A.join(pieces, "")
+  yield Str.slice(copied)(text)
 }
 
 /** White space a destination ends at. */
@@ -314,23 +314,16 @@ const isSpace = (char: string | undefined): boolean => char === " " || char === 
  * The `]` that closes each `[` of a text, by where the `[` is, found in one pass: a bracket a backslash escapes is
  * neither, and a `[` no `]` closes has none. A block of many unclosed brackets is read once, not once a bracket.
  */
-const bracketPairs = (text: string): MutableHashMap.MutableHashMap<number, number> => {
-  const pairs = MutableHashMap.empty<number, number>()
+const closedBrackets = function* (text: string): Iterable<readonly [number, number]> {
   const open: Array<number> = []
-  let at = 0
-  while (at < text.length) {
-    const char = text[at]
-    if (char === "\\") at += 2
-    else {
-      if (char === "[") open.push(at)
-      if (char === "]") {
-        const opened = open.pop()
-        if (opened !== undefined) MutableHashMap.set(pairs, opened, at)
-      }
-      at += 1
-    }
+  // Escaped characters are matched as a unit and never enter the bracket stack.
+  for (const { 0: mark, index: at } of Str.matchAll(/\\[\s\S]?|[[\]]/g)(text)) {
+    if (at === undefined) continue
+    if (mark === "[") open.push(at)
+    if (mark !== "]") continue
+    const opened = open.pop()
+    if (opened !== undefined) yield [opened, at]
   }
-  return pairs
 }
 
 /** Past the spaces and tabs, and at most one line break, from `from`. */
@@ -456,17 +449,15 @@ interface Split {
 
 /** The reference definitions a block opens with (a definition cannot break into a paragraph), and the rest of it. */
 const splitDefinitions = (block: ReadonlyArray<NumberedLine>): Split => {
-  const definitions: Array<readonly [string, Definition]> = []
-  let index = 0
-  while (index < block.length) {
-    const line = block[index]
-    if (line === undefined) break
-    const found = definitionOf(line.text)
-    if (O.isNone(found)) break
-    definitions.push([found.value.label, { line: line.number, destination: found.value.destination }])
-    index += 1
-  }
-  return { definitions, prose: A.drop(block, index) }
+  const definitions = A.takeWhileFilter(
+    block,
+    Filter.fromPredicateOption((line): O.Option<readonly [string, Definition]> =>
+      line === undefined
+        ? O.none()
+        : O.map(definitionOf(line.text), ({ label, destination }) => [label, { line: line.number, destination }])
+    )
+  )
+  return { definitions, prose: A.drop(block, definitions.length) }
 }
 
 /** The labels a body defines, each with the first definition of it, as CommonMark keeps the first. */
@@ -474,24 +465,20 @@ type Definitions = HashMap.HashMap<string, Definition>
 
 /** Where each line of a block starts in its joined text, so an offset finds its line again. */
 const lineFinder = (block: ReadonlyArray<NumberedLine>): ((offset: number) => number) => {
-  const starts: Array<number> = []
-  const numbers: Array<number> = []
-  let next = 0
-  for (const line of block) {
-    starts.push(next)
-    numbers.push(line.number)
-    next += line.text.length + 1
-  }
+  const [, positions] = A.mapAccum(block, 0, (next, line) => [
+    next + line.text.length + 1,
+    { start: next, line: line.number }
+  ])
   return (offset) => {
     // The last line that starts at or before the offset.
     let low = 0
-    let high = starts.length - 1
+    let high = positions.length - 1
     while (low < high) {
       const middle = Math.ceil((low + high) / 2)
-      if ((starts[middle] ?? 0) <= offset) low = middle
+      if ((positions[middle]?.start ?? 0) <= offset) low = middle
       else high = middle - 1
     }
-    return numbers[low] ?? 1
+    return positions[low]?.line ?? 1
   }
 }
 
@@ -523,22 +510,21 @@ const linksOfBlock = (input: {
   )
   // A block with no bracket writes no link: most blocks, read without masking their code.
   if (!/[[<]/.test(joined)) return A.empty()
-  const text = withoutCode(joined)
+  const text = A.join(A.fromIterable(codePieces(joined)), "")
   const lineAt = lineFinder(block)
-  const pairs = bracketPairs(text)
+  const pairs = HashMap.fromIterable(closedBrackets(text))
   const referenced = (label: string): O.Option<WrittenLink> =>
     O.map(HashMap.get(definitions, labelOf(label)), (definition) =>
       WrittenLink.make({ line: definition.line, destination: definition.destination })
     )
   const lastClose = Str.lastIndexOf(")")(text).pipe(O.getOrElse(() => -1))
   // The links from `from` up to `until`, `depth` brackets in, each construct read once: past it when it is a link.
-  const scan = (input: {
+  const scan = function* (input: {
     readonly from: number
     readonly until: number
     readonly depth: number
-  }): ReadonlyArray<Taken> => {
+  }): Iterable<Taken> {
     const { from, until, depth } = input
-    const taken: Array<Taken> = []
     let at = from
     while (at < until) {
       const next = nextMatch({ pattern: linkOpener, text, from: at })
@@ -552,21 +538,23 @@ const linksOfBlock = (input: {
       if (char === "<") {
         const autolink = autolinkOf(Str.slice(at, until)(text))
         if (O.isSome(autolink)) {
-          taken.push({
+          yield {
             link: WrittenLink.make({ line: lineAt(at), destination: autolink.value.destination }),
             nests: false
-          })
+          }
           at += autolink.value.length
         } else at += 1
         continue
       }
-      const close = MutableHashMap.get(pairs, at)
+      const close = HashMap.get(pairs, at)
       if (O.isNone(close) || close.value >= until) {
         at += 1
         continue
       }
       const inner =
-        depth < deepestBrackets ? scan({ from: at + 1, until: close.value, depth: depth + 1 }) : A.empty<Taken>()
+        depth < deepestBrackets
+          ? A.fromIterable(scan({ from: at + 1, until: close.value, depth: depth + 1 }))
+          : A.empty<Taken>()
       const isImage = text[at - 1] === "!" && text[at - 2] !== "\\"
       const after = text[close.value + 1]
       const label = Str.slice(at + 1, close.value)(text)
@@ -578,23 +566,23 @@ const linksOfBlock = (input: {
               inline.end + 1
             ])
           : after === "["
-            ? O.flatMap(MutableHashMap.get(pairs, close.value + 1), (second) => {
+            ? O.flatMap(HashMap.get(pairs, close.value + 1), (second) => {
                 const written = Str.slice(close.value + 2, second)(text)
                 return O.map(referenced(Str.isEmpty(labelOf(written)) ? label : written), (link) => [link, second + 1])
               })
             : O.map(referenced(label), (link) => [link, close.value + 1])
       if (O.isSome(found) && (isImage || !A.some(inner, (held) => held.nests))) {
-        taken.push({ link: found.value[0], nests: !isImage }, ...inner)
+        yield { link: found.value[0], nests: !isImage }
+        yield* inner
         at = found.value[1]
       } else {
         // No link, or one whose text holds a link: its brackets are text, and what is after them is read on.
-        taken.push(...inner)
+        yield* inner
         at = close.value + 1
       }
     }
-    return taken
   }
-  return A.map(scan({ from: 0, until: text.length, depth: 0 }), (held) => held.link)
+  return A.fromIterable(Iterable.map(scan({ from: 0, until: text.length, depth: 0 }), (held) => held.link))
 }
 
 /** The marks an ATX heading opens with: up to three spaces, one to six `#`, then white space or the line's end. */
@@ -635,22 +623,20 @@ const underlineOf = (text: string): O.Option<number> =>
  * of many headings costs its length and no stack.
  */
 const setextOf = (lines: ReadonlyArray<NumberedLine>): ReadonlyArray<WrittenHeading> => {
-  const headings: Array<WrittenHeading> = []
-  // The paragraph being read: the line it starts on, and its words so far.
-  let first: O.Option<number> = O.none()
-  let words: Array<string> = []
-  for (const line of lines) {
-    const level = O.isSome(first) ? underlineOf(line.text) : O.none()
-    if (O.isSome(first) && O.isSome(level)) {
-      headings.push(WrittenHeading.make({ line: first.value, level: level.value, text: Str.trim(A.join(words, " ")) }))
-      first = O.none()
-      words = []
-      continue
+  const headings = function* (): Iterable<WrittenHeading> {
+    let start = 0
+    for (let index = 1; index < lines.length; index += 1) {
+      const line = lines[index]
+      const first = lines[start]
+      if (line === undefined || first === undefined || start === index) continue
+      const level = underlineOf(line.text)
+      if (O.isNone(level)) continue
+      const words = A.makeBy(index - start, (offset) => Str.trim(A.getUnsafe(lines, start + offset).text))
+      yield WrittenHeading.make({ line: first.number, level: level.value, text: Str.trim(A.join(words, " ")) })
+      start = index + 1
     }
-    if (O.isNone(first)) first = O.some(line.number)
-    words.push(Str.trim(line.text))
   }
-  return headings
+  return A.fromIterable(headings())
 }
 
 /**
@@ -678,14 +664,10 @@ const headingsOf = (block: ProseBlock): ReadonlyArray<WrittenHeading> =>
  */
 export const visibleLines = (text: string): ReadonlyArray<string> => {
   const lines = A.map(Str.split(/\r?\n/)(text), (value, number) => ({ number, text: value }))
-  const visible = A.map(lines, () => "")
-  for (const block of proseBlocks(lines)) {
-    for (const line of block.lines) {
-      const original = lines[line.number]?.text ?? ""
-      if (!/^ {0,3}>/.test(original)) visible[line.number] = original
-    }
-  }
-  return visible
+  const visible = HashSet.fromIterable(
+    Iterable.flatMap(proseBlocks(lines), (block) => Iterable.map(block.lines, (line) => line.number))
+  )
+  return A.map(lines, ({ number, text }) => (HashSet.has(visible, number) && !/^ {0,3}>/.test(text) ? text : ""))
 }
 
 /**
@@ -706,7 +688,7 @@ export const tableLines = (text: string): ReadonlyArray<string> =>
  */
 export const readBody = (body: Body): ReadBody => {
   const lines = A.map(Str.split(/\r?\n/)(body.text), (text, index) => ({ number: body.first + index, text }))
-  const blocks = proseBlocks(lines)
+  const blocks = A.fromIterable(proseBlocks(lines))
   const quoted = (heading: WrittenHeading): boolean =>
     O.exists(A.get(lines, heading.line - body.first), (line) => unquoted({ text: line.text, most: 1 }).depth > 0)
   return ReadBody.make({

@@ -119,11 +119,11 @@ reach: kit
 
 - **A span on every service call and on every sign-in call** (`Effect.fn("Service.method")`). Browser telemetry goes
   through our own origin, never straight to a third party. Check: one request shows its service spans in the log.
-- **The telemetry stack is an optional module** (`bun run beep app telemetry up`: Grafana's LGTM image, which needs Docker), never
-  part of `bun run dev`. Set `OTEL_EXPORTER_OTLP_ENDPOINT` in `apps/inventory/.dev.vars` to send the browser's, site's and
-  model's traces, metrics and logs to the same collector. The model uses the service name `inventory-model`.
-  Both Workers receive the optional `OTEL_EXPORTER_OTLP_HEADERS` as a secret. With the endpoint unset, local export is off.
-  Check: `bun run dev` starts with Docker stopped, and a request is no slower with the endpoint unset.
+- **Start local telemetry on demand.** `bun run beep app telemetry up` starts this checkout's Grafana and collector
+  in Docker. The root Inventory dev stack picks up the collector for browser, site and model telemetry. The model
+  uses the service name `inventory-model`. For a manually managed collector, set `OTEL_EXPORTER_OTLP_ENDPOINT` and
+  the optional secret `OTEL_EXPORTER_OTLP_HEADERS` in `apps/inventory/.dev.vars`. Check: `bun run dev` starts with
+  Docker stopped and can switch to the private collector when it comes up. [Local development in a worktree](../local-development.md)
 - **Site Worker exports in a deployed stage.** Staging and production use the same optional collector as the model
   Worker and Cloudflare. The stack binds the URL and optional authorization as `OTEL_EXPORTER_OTLP_ENDPOINT` and
   `OTEL_EXPORTER_OTLP_HEADERS`, keeping the header secret. One stage variable, `TELEMETRY_TRACE_SAMPLING_RATE`

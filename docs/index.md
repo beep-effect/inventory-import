@@ -12,6 +12,7 @@ Paths here that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` ar
 # Look up when needed
 
 * [Commands](commands.md) - Which runner, where commands run, every root and app command and what it does, adding a dependency, a second dev server, and running with AI turned off.
+* [Local development in a worktree](local-development.md) - Install Portless, open the checkout's HTTPS URL and turn on telemetry when needed.
 * [Building a feature](building.md) - How a feature is built here: the Items example step by step, Effect 4, the review model's blocks that Verify reads, tests, Cloudflare Workers and D1, identity and permissions, AI features, and comments.
 * [What the type-check and the laws enforce](laws.md) - The one compiler profile, its two recorded exceptions, and what fails `bun run check`.
 * [UI](ui.md) - The house style for screens of dense business tables, every rule with what it guards.

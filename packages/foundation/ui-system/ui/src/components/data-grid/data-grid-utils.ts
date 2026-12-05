@@ -154,7 +154,37 @@ export declare namespace GridActionFailed {
  * @category programs
  */
 export const saidInstead: {
+  /**
+   * Data-last. Using the same notice for a failed paste.
+   *
+   * **Example** (Using the same notice for a failed paste)
+   *
+   * ```ts
+   * import { saidInstead } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { GridActionFailed } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * const refusal = GridActionFailed.make({ cause: new Error("Clipboard unavailable") })
+   * const result = saidInstead("Paste could not finish")(refusal)
+   * result.pipe(Effect.flip, Effect.runSync) // => "Paste could not finish"
+   * ```
+   */
   (sentence: string): (failed: GridActionFailed) => Effect.Effect<never, string>
+  /**
+   * Data-first. Substituting the screen notice for a low-level failure.
+   *
+   * **Example** (Substituting the screen notice for a low-level failure)
+   *
+   * ```ts
+   * import { saidInstead } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { GridActionFailed } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * const refusal = GridActionFailed.make({ cause: new Error("Write rejected") })
+   * const result = saidInstead(refusal, "Save the row again")
+   * result.pipe(Effect.flip, Effect.runSync) // => "Save the row again"
+   * ```
+   */
   (failed: GridActionFailed, sentence: string): Effect.Effect<never, string>
 } = dual(2, (failed: GridActionFailed, sentence: string): Effect.Effect<never, string> =>
   Effect.logWarning(sentence).pipe(
@@ -755,7 +785,31 @@ export function parseCellKey(cellKey: string): CellPosition {
  * @category converting
  */
 export const getRowCellSelectionKey: {
+  /**
+   * Data-last. Ignoring a selection that excludes the row.
+   *
+   * **Example** (Ignoring a selection that excludes the row)
+   *
+   * ```ts
+   * import { getRowCellSelectionKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const bounds = [{ minRowIndex: 2, maxRowIndex: 4, minColumnIndex: 1, maxColumnIndex: 3 }]
+   * getRowCellSelectionKey(5)(bounds) // => ""
+   * ```
+   */
   (rowIndex: number): (bounds: CellSelectionBounds[]) => string
+  /**
+   * Data-first. Including the last row of a selected rectangle.
+   *
+   * **Example** (Including the last row of a selected rectangle)
+   *
+   * ```ts
+   * import { getRowCellSelectionKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const bounds = [{ minRowIndex: 2, maxRowIndex: 4, minColumnIndex: 1, maxColumnIndex: 3 }]
+   * getRowCellSelectionKey(bounds, 4) // => "1:3,"
+   * ```
+   */
   (bounds: CellSelectionBounds[], rowIndex: number): string
 } = dual(2, (bounds: CellSelectionBounds[], rowIndex: number): string => {
   let key = ""
@@ -873,9 +927,41 @@ export function getColumnLabel<TData extends RowData, TValue = unknown>(
  * @category getters
  */
 export const getColumnVariantOptions: {
+  /**
+   * Data-last. Ignoring number settings for a file editor.
+   *
+   * **Example** (Ignoring number settings for a file editor)
+   *
+   * ```ts
+   * import { getColumnVariantOptions } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("qty")))
+   * getColumnVariantOptions("file")(column) // => null
+   * ```
+   */
   <TVariant extends keyof ColumnVariantOptions>(
     variant: TVariant
   ): <TData extends RowData>(column: Column<DataGridFeatures, TData>) => ColumnVariantOptions[TVariant] | null
+  /**
+   * Data-first. Reading the lower bound of a number editor.
+   *
+   * **Example** (Reading the lower bound of a number editor)
+   *
+   * ```ts
+   * import { getColumnVariantOptions } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("qty")))
+   * getColumnVariantOptions(column, "number")?.min // => 0
+   * ```
+   */
   <TData extends RowData, TVariant extends keyof ColumnVariantOptions>(
     column: Column<DataGridFeatures, TData>,
     variant: TVariant
@@ -1207,7 +1293,35 @@ export function getColumnFitSize({
  * @category getters
  */
 export const getRowDisplayIndex: {
+  /**
+   * Data-last. Reporting a row absent from the grid.
+   *
+   * **Example** (Reporting a row absent from the grid)
+   *
+   * ```ts
+   * import { getRowDisplayIndex } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * getRowDisplayIndex("missing")(table) // => -1
+   * ```
+   */
   (rowId: string): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => number
+  /**
+   * Data-first. Finding the second visible row.
+   *
+   * **Example** (Finding the second visible row)
+   *
+   * ```ts
+   * import { getRowDisplayIndex } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * getRowDisplayIndex(table, "1") // => 1
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number
 } = dual(
   2,
@@ -1453,7 +1567,42 @@ export function scrollCellIntoView<TData extends RowData>(params: {
  * @category getters
  */
 export const getCellElement: {
+  /**
+   * Data-last. Choosing the editable cell beside its preview copy.
+   *
+   * **Example** (Choosing the editable cell beside its preview copy)
+   *
+   * ```ts
+   * import { JSDOM } from "jsdom"
+   * import { onTestFinished } from "vitest"
+   * import { getCellElement } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const dom = new JSDOM('<div data-slot="data-grid-cell" data-preview data-row-id="r1" data-column-id="cost">Preview</div><div data-slot="data-grid-cell" data-row-id="r1" data-column-id="cost">Editable</div>')
+   * onTestFinished(() => dom.window.close())
+   * const body = dom.window.document.body
+   * getCellElement("r1", "cost")(body)?.textContent // => "Editable"
+   * ```
+   */
   (rowId: string, columnId: string): (container: HTMLElement) => HTMLDivElement | null
+  /**
+   * Data-first. Looking up a row whose identifier contains a quotation mark.
+   *
+   * **Example** (Looking up a row whose identifier contains a quotation mark)
+   *
+   * ```ts
+   * import { JSDOM } from "jsdom"
+   * import { onTestFinished } from "vitest"
+   * import { getCellElement } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const dom = new JSDOM('<div data-slot="data-grid-cell" data-column-id="sku">Steel</div>')
+   * onTestFinished(() => dom.window.close())
+   * const body = dom.window.document.body
+   * const rowId = 'Lot "B"'
+   * body.firstElementChild?.setAttribute("data-row-id", rowId)
+   * getCellElement(body, rowId, "sku")?.textContent // => "Steel"
+   * getCellElement(body, rowId, "price") // => null
+   * ```
+   */
   (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null
 } = dual(3, (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null =>
   container.querySelector<HTMLDivElement>(
@@ -1732,7 +1881,47 @@ const objectUrlsByStore = new WeakMap<object, MutableHashSet.MutableHashSet<stri
  * @category programs
  */
 export const createFileObjectUrl: {
+  /**
+   * Data-last. Reading a selected file through its object URL.
+   *
+   * **Example** (Reading a selected file through its object URL)
+   *
+   * ```ts
+   * import { resolveObjectURL } from "node:buffer"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(file)(table)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * const blob = resolveObjectURL(url)
+   * await blob?.text() // => "SKU"
+   * ```
+   */
   (file: File): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => string
+  /**
+   * Data-first. Issuing separate URLs for the same file.
+   *
+   * **Example** (Issuing separate URLs for the same file)
+   *
+   * ```ts
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const first = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(first))
+   * const second = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(second))
+   * first === second // => false
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string
 } = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string => {
   const url = URL.createObjectURL(file)
@@ -1753,7 +1942,50 @@ type RevokeFileObjectUrlsOptions = { readonly data?: ReadonlyArray<RowData> | un
  * @category programs
  */
 export const revokeFileObjectUrls: {
+  /**
+   * Data-last. Keeping the object URL still referenced by a row.
+   *
+   * **Example** (Keeping the object URL still referenced by a row)
+   *
+   * ```ts
+   * import { resolveObjectURL } from "node:buffer"
+   * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * revokeFileObjectUrls({ data: [{ attachments: [{ url }] }] })(table)
+   * const blob = resolveObjectURL(url)
+   * await blob?.text() // => "SKU"
+   * ```
+   */
   (options: RevokeFileObjectUrlsOptions): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => void
+  /**
+   * Data-first. Releasing an object URL after the row is gone.
+   *
+   * **Example** (Releasing an object URL after the row is gone)
+   *
+   * ```ts
+   * import { resolveObjectURL } from "node:buffer"
+   * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * revokeFileObjectUrls(table, {})
+   * resolveObjectURL(url) === undefined // => true
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, options: RevokeFileObjectUrlsOptions): void
 } = dual(
   2,

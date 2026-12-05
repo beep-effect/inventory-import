@@ -370,8 +370,8 @@ and its foreign keys, so a new table joins it without editing a list. The actor 
 The contract is versioned: it is served under `/api/v1` from `src/api/v1/`. Routes a library owns (sign-in's
 `/api/auth/*`) are never versioned. The OpenAPI document is generated from the contract at `/api/v1/openapi.json`, in
 development and in production. A development build also serves the API reference page (Scalar) at
-`http://localhost:1337/api/v1/docs` under `bun run dev`, from the bundled script under its own content security policy; a production
-build has no such page, and does not carry Scalar's 3 MB. The page offers two documents, "Inventory API" and "Authentication"
+`/api/v1/docs` on the HTTPS origin printed by `bun run dev`. The bundled script runs under its own content security
+policy. The production build omits the page and Scalar's 3 MB. The page offers two documents, "Inventory API" and "Authentication"
 (Better Auth's, fetched from `/api/auth/open-api/generate-schema`, which only a development build serves), through Scalar's
 `sources`; each keeps its own base ([docs/auth.md](auth.md)). The descriptions there are from `$I.annotate("Name", { description })` on a plain schema
 and `Schema.annotateKey({ description })` on a field: write them for the person who reads the page. An `annotateKey`'s `messageMissingKey` words
@@ -385,9 +385,10 @@ transforms (a trim, digits to a number) does not either: put it on the wire side
   success that is a bare array or struct carries its own description, or the page says only "Success".
 - **Names**: a struct used in more than one place takes `$I.annotate("Name", { description })` in its pipe, so the document holds it once
   as a component. Keep the shapes shown to a model inline (`ViewCommand` and its changes).
-- **Fields**: a moment is `instant("When ...")`, a person's name `personName("Who ...")` and an error's reason
-  `ReasonForPerson` (the first two in `packages/catalog/contract/src/internal/described.ts`, the reason in
-  `packages/catalog/contract/src/values/ReasonForPerson.value.ts`); `examples` come from the sample file and the seeded accounts.
+- Catalog timestamps use `Instant` from `@inventory/kernel/Text` with a description on each field. A person's name
+  uses `personName("Who ...")` from `packages/catalog/contract/src/internal/described.ts`. An error's reason uses
+  `ReasonForPerson` from `packages/catalog/contract/src/values/ReasonForPerson.value.ts`. Examples come from the sample
+  file and the seeded accounts.
 - **What only the document can say** is in `src/api/v1/Document.rules.ts`, an `OpenApi.Transform` on the `Api`: the session
   cookie as the security scheme, required on every operation that can answer 401; component names without Effect's
   `Encoded` suffix; and no 403 `CrossSiteRequest` on a GET or 400 on an operation with no input, which the server

@@ -1,9 +1,9 @@
 /**
  * Checks the proposed GitHub merge of the pushed commit and a newly fetched main. A scratch clone shares Git
- * objects with the source but owns the index, configuration, dependencies, and cache used by the checks. Every clone
- * and the draft baseline live in one lease folder on disk (`PrePushLeases.service.ts`), and the steps' TMPDIR in a
- * short folder of the lease's own outside it, both made before anything else of the run and removed when it ends; each
- * start first removes the leases whose process is gone.
+ * objects with the source and owns the index, configuration and dependencies used by the checks. Its turbo steps
+ * can read the workstation's shared cache. The receipt counts the tasks they replayed. The lease owns the clones,
+ * the draft baseline and a separate short TMPDIR for the install and steps. Each run sweeps abandoned leases
+ * before it starts and removes its own lease when it ends.
  * @packageDocumentation
  */
 
@@ -39,11 +39,19 @@ import { CurrentRecording, recordedWhenGiven } from "../Check/CheckRecorder.serv
 import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
+import { pushReplayLine, stepReplayLine, totalCounts } from "./PrePushCache.schema.ts"
 import type { HeldLease } from "./PrePushLeases.schema.ts"
 import { checkoutOf, sweepLines } from "./PrePushLeases.schema.ts"
 import { PrePushLeases } from "./PrePushLeases.service.ts"
 import type { PrePushStep } from "./PrePushPlan.task.ts"
-import { asPush, prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
+import {
+  asPush,
+  prePushCache,
+  prePushPlan,
+  prepareStepCache,
+  runPrePushStep,
+  verifyPrePushWorkflows
+} from "./PrePushPlan.task.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 
@@ -242,7 +250,7 @@ const installCheckout = Effect.fn("PrePush.install")(function* ({
   yield* checkTool({ cwd, command: "bun", expected: bun })
   yield* checkTool({ cwd, command: "node", expected: `v${Str.trim(Str.slice(5)(node.value))}` })
   yield* Console.log(
-    `TOOLS Bun ${bun}, ${node.value}; checkouts and cache in the lease folder ${lease.folder}, TMPDIR ${lease.tmp}`
+    `TOOLS Bun ${bun}, ${node.value}; checkouts in the lease folder ${lease.folder}, TMPDIR ${lease.tmp}`
   )
   yield* mustPrePushProcess({
     cwd,
@@ -262,6 +270,7 @@ interface StepPlace {
   readonly index: number
   readonly of: number
   readonly checkout: PushCheckout
+  readonly cacheEnv: Readonly<Record<string, string>>
   readonly tmp: string
   readonly capture?: boolean
 }
@@ -284,16 +293,14 @@ const newCounts = Effect.fnUntraced(function* (input: {
       ),
     { concurrency: 1 }
   )
-  const read = A.getSomes(counts)
-  if (!A.isReadonlyArrayNonEmpty(read)) return O.none()
-  return O.some(
-    TurboCounts.make({
-      attempted: A.reduce(read, 0, (sum, each) => sum + each.attempted),
-      cached: A.reduce(read, 0, (sum, each) => sum + each.cached),
-      failed: A.reduce(read, 0, (sum, each) => sum + each.failed)
-    })
-  )
+  return totalCounts(A.getSomes(counts))
 })
+
+/** What one step answered, and turbo's counts of the run summaries it wrote; none when it wrote none. */
+interface StepOutcome {
+  readonly answer: PrePushProcessResult
+  readonly counts: O.Option<TurboCounts>
+}
 
 /**
  * A step's widths as the hook gives them: its ceilings, the most its turbo run may use. The step's runner chooses
@@ -316,31 +323,43 @@ const stepNote = (input: { readonly step: PrePushStep; readonly counts: O.Option
 }
 
 /**
- * Runs one step of a recorded push as a recorded run of its own, a part of the push, when the push is being recorded:
- * its turbo counts are the summaries that appeared in the checkout while it ran, noted to the step and to the push, and
- * a step that exits non-zero is recorded as failed with its code. The step's child is told not to record
- * (`runPrePushStep`), so nothing is counted twice.
+ * Runs one step of a push and counts what its turbo replayed: the run summaries that appeared in the checkout while it
+ * ran, summed, and said in its REPLAYED line. When the push is being recorded the step is a recorded run of its own, a
+ * part of the push, with those counts noted to the step and to the push, and a step that exits non-zero is recorded
+ * as failed with its code. The step's child is told not to record (`runPrePushStep`), so nothing is counted twice.
  */
 const recordedStep = Effect.fnUntraced(function* (
   place: StepPlace
-): Effect.fn.Return<PrePushProcessResult, PrePushError, CheckoutServices> {
+): Effect.fn.Return<StepOutcome, PrePushError, CheckoutServices> {
   const { cwd, step } = place
-  const run = runPrePushStep({ cwd, step, tmp: place.tmp, capture: place.capture === true })
-  const push = yield* CurrentRecording
-  if (O.isNone(push)) return yield* run
   const fs = yield* FileSystem.FileSystem
+  const cache = yield* prePushCache()
   const before = yield* fs.readDirectory(`${cwd}/.turbo/runs`).pipe(Effect.orElseSucceed(() => A.empty<string>()))
-  const answered = yield* Ref.make(O.none<PrePushProcessResult>())
+  const counted = Effect.gen(function* () {
+    const answer = yield* runPrePushStep({
+      cwd,
+      step,
+      tmp: place.tmp,
+      cacheEnv: place.cacheEnv,
+      capture: place.capture === true
+    })
+    const counts = yield* newCounts({ cwd, before })
+    if (O.isSome(counts)) yield* Console.log(stepReplayLine({ step: step.name, counts: counts.value, cache }))
+    return { answer, counts }
+  })
+  const push = yield* CurrentRecording
+  if (O.isNone(push)) return yield* counted
+  const answered = yield* Ref.make(O.none<StepOutcome>())
   const measured = Effect.gen(function* () {
-    const answer = yield* run
-    yield* Ref.set(answered, O.some(answer))
-    const note = stepNote({ step, counts: yield* newCounts({ cwd, before }) })
+    const outcome = yield* counted
+    yield* Ref.set(answered, O.some(outcome))
+    const note = stepNote({ step, counts: outcome.counts })
     // When the step's own Started line could not be written, the current recording is still the push's.
     const own = yield* CurrentRecording
     if (O.isSome(own) && own.value.id !== push.value.id) yield* own.value.note(note)
     yield* push.value.note(note)
-    if (answer.code !== 0) return yield* CheckRunFailed.make({ code: answer.code })
-    return answer
+    if (outcome.answer.code !== 0) return yield* CheckRunFailed.make({ code: outcome.answer.code })
+    return outcome
   })
   return yield* measured.pipe(
     recordedWhenGiven(
@@ -359,7 +378,7 @@ const recordedStep = Effect.fnUntraced(function* (
     Effect.catchTag("CheckRunFailed", (failed) =>
       Effect.map(
         Ref.get(answered),
-        O.getOrElse(() => ({ code: failed.code, stdout: "", stderr: "" }))
+        O.getOrElse((): StepOutcome => ({ answer: { code: failed.code, stdout: "", stderr: "" }, counts: O.none() }))
       )
     )
   )
@@ -447,7 +466,13 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   readonly lease: HeldLease
 }): Effect.fn.Return<ReadonlyArray<string>, PrePushError, Repo | CheckoutServices | Scope.Scope> {
   const { cwd, root, head, base, steps, draft, lease } = input
-  const placeOf = (place: { readonly cwd: string; readonly step: PrePushStep; readonly checkout: PushCheckout }) => ({
+  const cacheEnv = yield* prepareStepCache(lease.tmp)
+  const placeOf = (place: {
+    readonly cwd: string
+    readonly step: PrePushStep
+    readonly checkout: PushCheckout
+    readonly cacheEnv: Readonly<Record<string, string>>
+  }) => ({
     ...place,
     root,
     head,
@@ -462,7 +487,10 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   })
   const attempted = yield* Effect.forEach(
     steps,
-    (step) => recordedStep(placeOf({ cwd, step, checkout: "Merge" })).pipe(Effect.map((result) => ({ step, result }))),
+    (step) =>
+      recordedStep(placeOf({ cwd, step, checkout: "Merge", cacheEnv })).pipe(
+        Effect.map((outcome) => ({ step, result: outcome.answer }))
+      ),
     { concurrency: 1 }
   )
   const failures = A.filter(attempted, ({ result }) => result.code !== 0)
@@ -472,6 +500,7 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   yield* gitAt(baseline)(["checkout", "--quiet", "--detach", base])
   yield* verifyPrePushWorkflows(baseline)
   yield* installCheckout({ cwd: baseline, lease })
+  const controlCache = yield* prepareStepCache(lease.tmp)
   yield* Console.log(`UNTOUCHED MAIN ${base} for draft exception ${draft.repair}`)
   return yield* Effect.forEach(
     failures,
@@ -482,9 +511,9 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
       readonly step: PrePushStep
       readonly result: PrePushProcessResult
     }): Effect.fn.Return<string, PrePushError, CheckoutServices> {
-      const control = yield* recordedStep(placeOf({ cwd: baseline, step, checkout: "Main" }))
+      const control = yield* recordedStep(placeOf({ cwd: baseline, step, checkout: "Main", cacheEnv: controlCache }))
       return yield* Effect.fromResult(
-        draftVerdict({ step, base, merged: { cwd, result }, main: { cwd: baseline, result: control } })
+        draftVerdict({ step, base, merged: { cwd, result }, main: { cwd: baseline, result: control.answer } })
       )
     }),
     { concurrency: 1 }
@@ -492,12 +521,14 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
 })
 
 /**
- * Runs a prospective merge's steps one after another in its checkout, stopping at the first that exits non-zero.
+ * Runs a prospective merge's steps one after another in its checkout, stopping at the first that exits non-zero, and
+ * answers turbo's counts of every step summed: how many tasks the push replayed, of how many.
  *
  * **Details**
  *
- * Inside a recorded push each step is a recorded run of its own, a part of the push, with the turbo counts of the
- * summaries it wrote noted to the step and to the push; a failing step is recorded as failed with its exit code.
+ * Each step that ran turbo says how many of its tasks it replayed. Inside a recorded push each step is a recorded run
+ * of its own, a part of the push, with the turbo counts of the summaries it wrote noted to the step and to the push; a
+ * failing step is recorded as failed with its exit code.
  *
  * @category programs
  */
@@ -513,14 +544,15 @@ export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
   readonly head: string
   readonly steps: ReadonlyArray<PrePushStep>
   readonly tmp: string
-}): Effect.fn.Return<void, PrePushError, CheckoutServices> {
-  yield* Effect.forEach(
+}): Effect.fn.Return<O.Option<TurboCounts>, PrePushError, CheckoutServices> {
+  const cacheEnv = yield* prepareStepCache(tmp)
+  const counts = yield* Effect.forEach(
     steps,
     Effect.fnUntraced(function* (
       step: PrePushStep,
       index: number
-    ): Effect.fn.Return<void, PrePushError, CheckoutServices> {
-      const answer = yield* recordedStep({
+    ): Effect.fn.Return<O.Option<TurboCounts>, PrePushError, CheckoutServices> {
+      const outcome = yield* recordedStep({
         cwd,
         root,
         head,
@@ -528,13 +560,16 @@ export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
         index: index + 1,
         of: steps.length,
         checkout: "Merge",
+        cacheEnv,
         tmp
       })
-      if (answer.code !== 0)
-        return yield* RepoError.make({ path: step.name, message: `${step.name} exited ${answer.code}` })
+      if (outcome.answer.code !== 0)
+        return yield* RepoError.make({ path: step.name, message: `${step.name} exited ${outcome.answer.code}` })
+      return outcome.counts
     }),
-    { concurrency: 1, discard: true }
+    { concurrency: 1 }
   )
+  return totalCounts(A.getSomes(counts))
 })
 
 /** What the checks of one prospective merge are given: where it is checked out, what it merges, and how it was asked. */
@@ -579,7 +614,9 @@ const checkCheckout = Effect.fn("PrePush.checkout")(function* (
     yield* Console.log(`DRAFT ONLY ${destination}: head=${head} base=${base} tree=${tree}`)
     return
   }
-  yield* checkGreenSteps({ cwd, root, head, steps, tmp: lease.tmp })
+  const replayed = yield* checkGreenSteps({ cwd, root, head, steps, tmp: lease.tmp })
+  const cache = yield* prePushCache()
+  yield* Console.log(pushReplayLine({ counts: replayed, cache }))
   const now = yield* Clock.currentTimeMillis
   yield* Console.log(
     passLine({ destination, head, base, tree, remote: checkout.remote, minutes: (now - checkout.started) / 60_000 })

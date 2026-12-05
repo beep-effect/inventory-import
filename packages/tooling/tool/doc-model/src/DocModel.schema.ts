@@ -28,8 +28,7 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -1300,22 +1299,25 @@ const allLinks = (model: DocModelFields): ReadonlyArray<DocLink> => [
 
 // The first value that is held twice, in one pass.
 const repeated = (values: ReadonlyArray<string>): O.Option<string> => {
-  const seen = MutableHashSet.empty<string>()
-  return A.findFirst(values, (value) => {
-    if (MutableHashSet.has(seen, value)) return true
-    MutableHashSet.add(seen, value)
-    return false
-  })
+  const steps = Iterable.scan(
+    values,
+    { seen: HashSet.empty<string>(), duplicate: O.none<string>() },
+    ({ seen }, value) =>
+      HashSet.has(seen, value)
+        ? { seen, duplicate: O.some(value) }
+        : { seen: HashSet.add(seen, value), duplicate: O.none() }
+  )
+  return O.flatMap(
+    Iterable.findFirst(steps, ({ duplicate }) => O.isSome(duplicate)),
+    ({ duplicate }) => duplicate
+  )
 }
 
 // How many records hold each fully qualified name.
-const fqnCounts = (apis: ReadonlyArray<DocApi>): MutableHashMap.MutableHashMap<string, number> => {
-  const counts = MutableHashMap.empty<string, number>()
-  A.forEach(apis, (api) =>
-    MutableHashMap.set(counts, api.apiFqn, O.getOrElse(MutableHashMap.get(counts, api.apiFqn), () => 0) + 1)
+const fqnCounts = (apis: ReadonlyArray<DocApi>): HashMap.HashMap<string, number> =>
+  A.reduce(apis, HashMap.empty<string, number>(), (counts, api) =>
+    HashMap.modifyAt(counts, api.apiFqn, (count) => O.some(O.getOrElse(count, () => 0) + 1))
   )
-  return counts
-}
 
 // The fully qualified name of each record, by its id.
 const fqnById = (apis: ReadonlyArray<DocApi>): HashMap.HashMap<string, string> =>
@@ -1363,7 +1365,7 @@ const collisionRule = S.makeFilter(
     return O.match(
       A.findFirst(
         model.apis,
-        (api) => api.hasFqnCollision !== O.exists(MutableHashMap.get(counts, api.apiFqn), (count) => count > 1)
+        (api) => api.hasFqnCollision !== O.exists(HashMap.get(counts, api.apiFqn), (count) => count > 1)
       ),
       { onNone: () => true, onSome: (api) => `the collision flag of ${api.id} does not match the other records` }
     )
@@ -1407,7 +1409,7 @@ const keepModelRules = (model: DocModelFields): DocModelFields => {
   const counts = fqnCounts(unique)
   const apis = A.map(unique, (api): DocApi => ({
     ...api,
-    hasFqnCollision: O.exists(MutableHashMap.get(counts, api.apiFqn), (count) => count > 1)
+    hasFqnCollision: O.exists(HashMap.get(counts, api.apiFqn), (count) => count > 1)
   }))
   const fqns = fqnById(apis)
   const first = A.head(apis)

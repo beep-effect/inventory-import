@@ -183,20 +183,25 @@ const sweepRepository = Effect.fn("outcomes.sweepRepository")(function* (input: 
   const git = gitAt(enrolled.clones[0])
   const { observe } = forgeFor(enrolled)
   const tip = yield* mainTip(enrolled)
-  let written = 0
-  let previous = yield* client
+  const checkpoint = yield* client
     .checkpoint({ query: { repository } })
     .pipe(Effect.mapError(() => stopped("Could not read the outcome checkpoint.")))
-  const pending = yield* pendingHistory({ git, previous, tip })
-  for (const line of pending) {
-    const commit = yield* readCommit({ line, previous })
-    const payload = yield* observe(commit)
-    const created = yield* client
-      .record({ query: previous === null ? {} : { previous }, payload })
-      .pipe(Effect.mapError(() => stopped("Could not confirm the outcome checkpoint. Run the sweep again.")))
-    previous = commit.merge
-    if (created) written++
-  }
+  const pending = yield* pendingHistory({ git, previous: checkpoint, tip })
+  const { written } = yield* Effect.reduce(
+    pending,
+    () => ({ previous: checkpoint, written: 0 }),
+    Effect.fnUntraced(function* (
+      { previous, written },
+      line
+    ): Effect.fn.Return<{ readonly previous: CommitId | null; readonly written: number }, Failure, ProcessServices> {
+      const commit = yield* readCommit({ line, previous })
+      const payload = yield* observe(commit)
+      const created = yield* client
+        .record({ query: previous === null ? {} : { previous }, payload })
+        .pipe(Effect.mapError(() => stopped("Could not confirm the outcome checkpoint. Run the sweep again.")))
+      return { previous: commit.merge, written: written + (created ? 1 : 0) }
+    })
+  )
   return written
 })
 
@@ -211,7 +216,10 @@ export const sweep = Effect.fn("outcomes.sweep")(function* (input: {
 }): Effect.fn.Return<string, Failure | Config.ConfigError, HttpClient.HttpClient | ProcessServices> {
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const client = (yield* remote({ url: input.url, credential })).rebuild
-  let written = 0
-  for (const enrolled of input.enrollment.repositories) written += yield* sweepRepository({ enrolled, client })
+  const written = yield* Effect.reduce(
+    input.enrollment.repositories,
+    () => 0,
+    (total, enrolled) => Effect.map(sweepRepository({ enrolled, client }), (count) => total + count)
+  )
   return written === 0 ? "No new outcome records." : `Recorded ${written} new merge outcome${written === 1 ? "" : "s"}.`
 })

@@ -29,6 +29,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -186,10 +187,10 @@ const promiseType = Effect.fnUntraced(function* (input: {
     if (O.isNone(members)) return false
     const kept = A.filter(members.value, (member) => (member.flags & nullish) === 0)
     if (A.isReadonlyArrayEmpty(kept)) return false
-    for (const member of kept) {
-      if (!(yield* isPromise({ reading: input.reading, type: O.some(member) }))) return false
-    }
-    return true
+    const other = yield* Effect.findFirst(kept, (member) =>
+      Effect.map(isPromise({ reading: input.reading, type: O.some(member) }), (promised) => !promised)
+    )
+    return O.isNone(other)
   }
   const symbol = yield* ask({ what: "name a type", call: () => type.getSymbol() })
   return O.exists(O.fromUndefinedOr(symbol), (named) => named.name === "Promise" || named.name === "PromiseLike")
@@ -244,17 +245,37 @@ const isBareName = (node: Node): boolean =>
 const isAsked = (node: Node): boolean =>
   isExpression(node) && !isBareName(node) && !isCalled(node) && !A.contains(neverPromises, node.kind)
 
-/** The nodes asked about: every expression but a name after a dot (its access is asked), and those `neverPromises` holds. */
+/** Adapt the compiler's synchronous child callbacks to one iterator, reusing its arrays of siblings. */
+const childNodes = (node: Node): Iterator<Node> => {
+  const children: Array<Iterable<Node>> = []
+  node.forEachChild(
+    (child) => {
+      children.push([child])
+    },
+    (siblings) => {
+      children.push(siblings)
+    }
+  )
+  return Iterable.flatten(children)[Symbol.iterator]()
+}
+
+/** The nodes asked about, in compiler preorder with type-only subtrees skipped. */
 const askedNodes = (file: SourceFile): ReadonlyArray<Node> => {
-  const found: Array<Node> = []
-  const visit = (node: Node): undefined => {
-    if (isTypeNode(node)) return undefined
-    if (isAsked(node)) found.push(node)
-    node.forEachChild(visit)
-    return undefined
+  function* expressions(): IterableIterator<Node> {
+    const stack = [childNodes(file)]
+    while (A.isArrayNonEmpty(stack)) {
+      const next = A.lastNonEmpty(stack).next()
+      if (next.done === true) {
+        stack.pop()
+        continue
+      }
+      const node = next.value
+      if (isTypeNode(node)) continue
+      yield node
+      stack.push(childNodes(node))
+    }
   }
-  file.forEachChild(visit)
-  return found
+  return A.fromIterable(Iterable.filter(expressions(), isAsked))
 }
 
 /** The types of `nodes`, in order; a node TypeScript 7.0 fails on as a tuple is none, found by halving the batch. */
@@ -326,10 +347,10 @@ const slotAsks = Effect.fnUntraced(function* (input: {
       ),
     { concurrency: 1 }
   )
-  for (const returned of A.flatten(returns)) {
-    if (yield* isPromise({ reading: input.reading, type: O.fromUndefinedOr(returned) })) return true
-  }
-  return false
+  const promised = yield* Effect.findFirst(A.flatten(returns), (returned) =>
+    isPromise({ reading: input.reading, type: O.fromUndefinedOr(returned) })
+  )
+  return O.isSome(promised)
 })
 
 /** The line of a place in a file, from 1. */

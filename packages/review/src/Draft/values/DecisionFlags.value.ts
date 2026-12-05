@@ -27,6 +27,28 @@ const hasColumns = A.isReadonlyArrayNonEmpty
 
 const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmptyRecord(edits)
 
+const storedFlag = (description: string) =>
+  S.Boolean.pipe(
+    S.annotateKey({ description }),
+    S.optionalKey,
+    S.decodeTo(S.Boolean, {
+      decode: SchemaGetter.withDefault(Effect.succeed(false)),
+      encode: SchemaGetter.transformOptional(O.filter(isSet))
+    }),
+    S.withConstructorDefault(Effect.succeed(false))
+  )
+
+const storedColumns = (description: string) =>
+  S.Array(ColumnKey).pipe(
+    S.annotateKey({ description }),
+    S.optionalKey,
+    S.decodeTo(S.Array(ColumnKey), {
+      decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
+      encode: SchemaGetter.transformOptional(O.filter(hasColumns))
+    }),
+    S.withConstructorDefault(Effect.succeed([]))
+  )
+
 /**
  * A decision as drafts store it
  *
@@ -41,42 +63,10 @@ const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmpty
  */
 export class DecisionFlags extends S.Opaque<DecisionFlags, { readonly brand: unique symbol }>()(
   S.Struct({
-    out: S.Boolean.pipe(
-      S.annotateKey({ description: "True: left out" }),
-      S.optionalKey,
-      S.decodeTo(S.Boolean, {
-        decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter(isSet))
-      }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
-    kept: S.Boolean.pipe(
-      S.annotateKey({ description: "True: kept over its rivals (or before being left out)" }),
-      S.optionalKey,
-      S.decodeTo(S.Boolean, {
-        decode: SchemaGetter.withDefault(Effect.succeed(false)),
-        encode: SchemaGetter.transformOptional(O.filter(isSet))
-      }),
-      S.withConstructorDefault(Effect.succeed(false))
-    ),
-    accepted: S.Array(ColumnKey).pipe(
-      S.annotateKey({ description: "Columns whose fix was accepted" }),
-      S.optionalKey,
-      S.decodeTo(S.Array(ColumnKey), {
-        decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
-      }),
-      S.withConstructorDefault(Effect.succeed([]))
-    ),
-    reverted: S.Array(ColumnKey).pipe(
-      S.annotateKey({ description: "Columns whose fix was undone" }),
-      S.optionalKey,
-      S.decodeTo(S.Array(ColumnKey), {
-        decode: SchemaGetter.withDefault<ReadonlyArray<string>>(Effect.succeed([])),
-        encode: SchemaGetter.transformOptional(O.filter(hasColumns))
-      }),
-      S.withConstructorDefault(Effect.succeed([]))
-    ),
+    out: storedFlag("True: left out"),
+    kept: storedFlag("True: kept over its rivals (or before being left out)"),
+    accepted: storedColumns("Columns whose fix was accepted"),
+    reverted: storedColumns("Columns whose fix was undone"),
     edits: S.Record(ColumnKey, CellText).pipe(
       S.annotateKey({ description: "Values typed, by column" }),
       S.optionalKey,

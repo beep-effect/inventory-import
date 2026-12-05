@@ -273,12 +273,12 @@ export const locatedIssues = ({
   readonly root: SchemaIssue.Issue
   readonly slot: string
 }): { readonly errors: ReadonlyArray<LocatedIssue>; readonly more: boolean } => {
-  const errors: Array<LocatedIssue> = []
   let more = false
   let visited = 0
+  let accepted = 0
   // Reserve room for the rejection's envelope. Charge each issue for its JSON and a separating comma.
   let bytesLeft = maxRequestRejectionBytes - 64
-  const walk = ({
+  const walk = function* ({
     issue,
     path,
     check
@@ -286,34 +286,35 @@ export const locatedIssues = ({
     readonly issue: SchemaIssue.Issue
     readonly path: ReadonlyArray<string | number>
     readonly check: O.Option<Issue>
-  }): void => {
+  }): Generator<LocatedIssue> {
     if (more) return
     visited += 1
-    if (visited > maxIssueNodes || errors.length === maxRequestIssues) {
+    if (visited > maxIssueNodes || accepted === maxRequestIssues) {
       more = true
       return
     }
-    const leaf = (kind: Issue) => {
+    const leaf = (kind: Issue): ReadonlyArray<LocatedIssue> => {
       const located = LocatedIssue.make({ path, issue: O.isSome(check) ? check.value : kind })
       const encoded = encodeIssue(located)
       if (Result.isFailure(encoded)) {
         more = true
-        return
+        return []
       }
       bytesLeft -= utf8.encode(encoded.success).byteLength + 1
       if (bytesLeft < 0) {
         more = true
-        return
+        return []
       }
-      errors.push(located)
+      accepted += 1
+      return [located]
     }
-    const children = (issues: ReadonlyArray<SchemaIssue.Issue>) => {
+    const children = function* (issues: ReadonlyArray<SchemaIssue.Issue>): Generator<LocatedIssue> {
       for (const child of issues) {
-        walk({ issue: child, path, check })
+        yield* walk({ issue: child, path, check })
         if (more) break
       }
     }
-    Match.valueTags(issue, {
+    yield* Match.valueTags(issue, {
       Filter: (filter) =>
         walk({
           issue: filter.issue,
@@ -330,9 +331,9 @@ export const locatedIssues = ({
           A.some(pointer.path, (key) => String(key).length > maxPathKeyLength)
         ) {
           more = true
-          return
+          return []
         }
-        walk({
+        return walk({
           issue: pointer.issue,
           path: [...path, ...A.map(pointer.path, (key) => (P.isNumber(key) ? key : String(key)))],
           check
@@ -349,14 +350,17 @@ export const locatedIssues = ({
       InvalidType: () => leaf(Issue.cases.InvalidType.make({})),
       InvalidValue: (failure) => {
         const detail = failure.annotations?.["requestIssue"]
-        leaf(S.is(Issue.cases.Check)(detail) ? detail : Issue.cases.InvalidValue.make({}))
+        return leaf(S.is(Issue.cases.Check)(detail) ? detail : Issue.cases.InvalidValue.make({}))
       }
     })
   }
   const path = [slot]
-  walk({ issue: root, path, check: O.none() })
-  if (more && A.isReadonlyArrayEmpty(errors)) {
-    errors.push(LocatedIssue.make({ path, issue: Issue.cases.InvalidValue.make({}) }))
+  const errors = A.fromIterable(walk({ issue: root, path, check: O.none() }))
+  return {
+    errors:
+      more && A.isReadonlyArrayEmpty(errors)
+        ? [LocatedIssue.make({ path, issue: Issue.cases.InvalidValue.make({}) })]
+        : errors,
+    more
   }
-  return { errors, more }
 }

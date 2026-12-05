@@ -8,7 +8,8 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -162,32 +163,25 @@ const shortComponentName = (name: string): string => {
 
 /** One pass of naming: true when a component was renamed or folded, so another pass may find more. */
 const nameOnce = (spec: Json): boolean => {
-  const schemas = objectAt(objectAt(spec, "components"), "schemas")
-  const renamed: Record<string, string> = {}
-  const occupied = { ...schemas }
-  for (const name of R.keys(schemas)) {
-    const sameAs = (candidate: string): boolean =>
-      R.has(schemas, candidate) && sameShape(schemas[name], schemas[candidate])
+  const components = objectAt(spec, "components")
+  const schemas = objectAt(components, "schemas")
+  const source = R.toEntries(schemas)
+  const [, aliases] = A.mapAccum(source, HashMap.fromIterable(source), (occupied, [name, schema]) => {
+    const sameAs = (candidate: string): boolean => R.has(schemas, candidate) && sameShape(schema, schemas[candidate])
     const original = O.flatMap(nameGroup(name, /^(.+)_\d+$/), (base) =>
       O.liftPredicate(R.has(schemas, base) ? base : shortComponentName(base), sameAs)
     )
-    if (O.isSome(original)) {
-      renamed[name] = original.value
-      continue
-    }
+    if (O.isSome(original)) return [occupied, O.some([name, original.value] as const)] as const
     const plain = shortComponentName(name)
-    // Its own name when that is free, or when what holds it is the very same shape.
-    if (plain !== name && (!R.has(occupied, plain) || sameShape(schemas[name], occupied[plain]))) {
-      occupied[plain] = schemas[name]
-      renamed[name] = plain
+    const held = HashMap.get(occupied, plain)
+    if (plain !== name && (O.isNone(held) || sameShape(schema, held.value))) {
+      return [HashMap.set(occupied, plain, schema), O.some([name, plain] as const)] as const
     }
-  }
-  const next: Json = {}
-  for (const [name, schema] of R.toEntries(schemas)) {
-    const to = O.match(O.fromNullishOr(renamed[name]), { onNone: () => name, onSome: identity })
-    if (!R.has(next, to)) next[to] = schema
-  }
-  objectAt(spec, "components")["schemas"] = next
+    return [occupied, O.none<readonly [string, string]>()] as const
+  })
+  const renamed = R.fromEntries(A.getSomes(aliases))
+  const groups = A.groupBy(source, ([name]) => O.getOrElse(R.get(renamed, name), () => name))
+  components["schemas"] = R.map(groups, (entries) => A.headNonEmpty(entries)[1])
   renameRefs(spec, renamed)
   return !R.isEmptyRecord(renamed)
 }

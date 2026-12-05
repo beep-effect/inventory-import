@@ -8,14 +8,22 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./*.api": "./src/*.api.ts",
     "./*.handler": "./src/*.handler.ts",
     "./*.handlers": "./src/*.handlers.ts",
+    "./*.model": "./src/*.model.ts",
     "./*.memory": "./src/*.memory.ts",
     "./*.port": "./src/*.port.ts",
     "./*.ports": "./src/*.ports.ts",
     "./*.rules": "./src/*.rules.ts",
     "./*.value": "./src/*.value.ts",
-    "./internal/*": null
+    "./internal/*": null,
+    "./*.event": "./src/*.event.ts",
+    "./*.command": "./src/*.command.ts",
+    "./*.decision": "./src/*.decision.ts",
+    "./*.aggregate": "./src/*.aggregate.ts",
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.query": "./src/*.query.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -30,6 +38,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",

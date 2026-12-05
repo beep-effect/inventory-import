@@ -29,8 +29,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -371,20 +373,21 @@ interface Read {
 /** A plan's text as its tables and lines of prose: a table is a row followed by a rule, and the rows under them. */
 const readPlan = (text: string): Read => {
   const tables = A.fromIterable(planTables({ text, first: 1 }))
-  const prose: Array<Row> = []
-  const lines = Str.split("\n")(text)
-  let table = 0
-  for (let at = 0; at < lines.length; at++) {
-    const next = tables[table]
-    if (next?.line === at + 1) {
-      at += next.rows.length + 1
-      table++
-      continue
+  function* prose(): Generator<Row> {
+    const lines = Str.split("\n")(text)
+    let table = 0
+    for (let at = 0; at < lines.length; at++) {
+      const next = tables[table]
+      if (next?.line === at + 1) {
+        at += next.rows.length + 1
+        table++
+        continue
+      }
+      const here = lines[at] ?? ""
+      if (!Str.isEmpty(Str.trim(here))) yield { line: at + 1, cells: [here] }
     }
-    const here = lines[at] ?? ""
-    if (!Str.isEmpty(Str.trim(here))) prose.push({ line: at + 1, cells: [here] })
   }
-  return { tables, prose }
+  return { tables, prose: A.fromIterable(prose()) }
 }
 
 /** A table's heading as one text, by which a table on main is found in the plan as it is now. */
@@ -406,19 +409,29 @@ export const planSteps = (body: {
   readonly text: string
   readonly first: number
 }): Readonly<Record<string, readonly [number, ...ReadonlyArray<number>]>> => {
-  const steps: Record<string, [number, ...Array<number>]> = {}
-  for (const table of planTables(body)) {
-    if (O.isNone(table.status) || !/^(?:#|step)$/i.test(table.heading[0] ?? "")) continue
-    for (const row of table.rows) {
-      const number = /^(0|[1-9]\d*)(?:$|[.:](?:\s|$))/.exec(keyOf(row))?.[1]
-      if (number === undefined) continue
-      const previous = steps[number]
-      if (previous !== undefined) previous.push(row.line)
-      else steps[number] = [row.line]
-    }
-    break
-  }
-  return steps
+  const steps = Iterable.findFirst(
+    planTables(body),
+    (table) => O.isSome(table.status) && /^(?:#|step)$/i.test(table.heading[0] ?? "")
+  )
+  return O.getOrElse(
+    O.map(steps, (table) =>
+      R.map(
+        A.groupBy(
+          A.getSomes(
+            A.map(table.rows, (row) =>
+              O.map(O.fromUndefinedOr(/^(0|[1-9]\d*)(?:$|[.:](?:\s|$))/.exec(keyOf(row))?.[1]), (number) => ({
+                number,
+                line: row.line
+              }))
+            )
+          ),
+          ({ number }) => number
+        ),
+        (rows) => A.map(rows, ({ line }) => line)
+      )
+    ),
+    () => ({})
+  )
 }
 
 /** A row's cells but its status cell. */
@@ -489,28 +502,17 @@ const proseAgainst = (input: {
   const counted = A.reduce(input.before, HashMap.empty<string, number>(), (counts, row) =>
     HashMap.modifyAt(counts, textOf(row), (count) => O.some(O.getOrElse(count, () => 0) + 1))
   )
-  const walked = A.reduce(
-    input.after,
-    { left: counted, added: A.empty<PlanChangesFinding>() },
-    ({ left, added }, row) =>
-      pipe(
-        HashMap.get(left, textOf(row)),
-        O.exists((count) => count > 0)
-      )
-        ? { left: HashMap.modify(left, textOf(row), (count) => count - 1), added }
-        : {
-            left,
-            added: A.append(added, PlanChangesFinding.cases.ProseAdded.make({ file: input.file, line: row.line }))
-          }
-  )
+  const [left, added] = A.mapAccum(input.after, counted, (left, row) => {
+    const text = textOf(row)
+    return O.exists(HashMap.get(left, text), (count) => count > 0)
+      ? [HashMap.modify(left, text, (count) => count - 1), O.none<PlanChangesFinding>()]
+      : [left, O.some(PlanChangesFinding.cases.ProseAdded.make({ file: input.file, line: row.line }))]
+  })
   const gone = A.flatMap(
-    A.filter(HashMap.toEntries(walked.left), ([, count]) => count > 0),
+    A.filter(HashMap.toEntries(left), ([, count]) => count > 0),
     ([text, count]) => A.makeBy(count, () => PlanChangesFinding.cases.ProseRemoved.make({ file: input.file, text }))
   )
-  return A.appendAll(
-    walked.added,
-    A.filter(gone, () => true)
-  )
+  return A.appendAll(A.getSomes(added), gone)
 }
 
 /**
