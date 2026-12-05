@@ -28,7 +28,7 @@ const preview = Effect.gen(function* () {
   const code = yield* app
     .attach({
       command: vite,
-      args: ["preview", "--port", String(port), "--strictPort"],
+      args: ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
       env: { INVENTORY_PREVIEW_ORIGIN: origin }
     })
     .pipe(Effect.raceFirst(stack.exited.pipe(Effect.flatMap((code) => ToolExited.make({ tool: "alchemy", code })))))
