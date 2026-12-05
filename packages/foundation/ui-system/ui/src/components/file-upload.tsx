@@ -1486,16 +1486,76 @@ function FileUploadClear(props: FileUploadClearProps) {
 }
 
 export {
+  /**
+   * Choose files for upload and follow each file’s progress.
+   *
+   * @category constructors
+   */
   FileUpload,
+  /**
+   * Remove all files from the upload list.
+   *
+   * @category constructors
+   */
   FileUploadClear,
+  /**
+   * Add files by dropping them onto the target area.
+   *
+   * @category constructors
+   */
   FileUploadDropzone,
+  /**
+   * Follow the state and available actions for a single queued file.
+   *
+   * @category constructors
+   */
   FileUploadItem,
+  /**
+   * Remove the associated file from the list.
+   *
+   * @category constructors
+   */
   FileUploadItemDelete,
+  /**
+   * Read the selected file’s name and size.
+   *
+   * @category constructors
+   */
   FileUploadItemMetadata,
+  /**
+   * Recognize a queued file from its thumbnail or fallback.
+   *
+   * @category constructors
+   */
   FileUploadItemPreview,
+  /**
+   * See how much of an individual file has uploaded.
+   *
+   * @category constructors
+   */
   FileUploadItemProgress,
+  /**
+   * Review the files currently selected for upload.
+   *
+   * @category constructors
+   */
   FileUploadList,
+  /**
+   * Configures file selection, validation and the callbacks that handle uploads.
+   *
+   * @category models
+   */
   type FileUploadProps,
+  /**
+   * Open the file chooser from a button.
+   *
+   * @category constructors
+   */
   FileUploadTrigger,
+  /**
+   * Subscribe to the selected part of the surrounding file upload’s state.
+   *
+   * @category getters
+   */
   useStore as useFileUpload
 }

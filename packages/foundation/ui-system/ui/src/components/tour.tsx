@@ -1772,20 +1772,100 @@ function TourFooter(props: DivProps) {
 }
 
 export {
+  /**
+   * Follow a guided sequence of explanations attached to features on the page.
+   *
+   * @category constructors
+   */
   Tour,
+  /**
+   * See which part of the page the current explanation points to.
+   *
+   * @category constructors
+   */
   TourArrow,
+  /**
+   * Dismiss the open tour.
+   *
+   * @category constructors
+   */
   TourClose,
+  /**
+   * Read the explanation for the highlighted feature.
+   *
+   * @category constructors
+   */
   TourDescription,
+  /**
+   * Find the navigation controls beneath a tour step.
+   *
+   * @category constructors
+   */
   TourFooter,
+  /**
+   * Identify the current step from its heading and introduction.
+   *
+   * @category constructors
+   */
   TourHeader,
+  /**
+   * Advance to the next step in the guided tour.
+   *
+   * @category constructors
+   */
   TourNext,
+  /**
+   * Mount the tour overlay outside the target element’s layout container.
+   *
+   * @category constructors
+   */
   TourPortal,
+  /**
+   * Revisit the previous feature in the tour.
+   *
+   * @category constructors
+   */
   TourPrev,
+  /**
+   * Configures the tour’s open state, current step and navigation callbacks.
+   *
+   * @category models
+   */
   type TourProps,
+  /**
+   * Leave the guided sequence before reaching its last step.
+   *
+   * @category constructors
+   */
   TourSkip,
+  /**
+   * Locate the current target through a cutout in the page overlay.
+   *
+   * @category constructors
+   */
   TourSpotlight,
+  /**
+   * See the outline around the target of the current step.
+   *
+   * @category constructors
+   */
   TourSpotlightRing,
+  /**
+   * Read guidance positioned beside the feature it describes.
+   *
+   * @category constructors
+   */
   TourStep,
+  /**
+   * See the current position within the tour.
+   *
+   * @category constructors
+   */
   TourStepCounter,
+  /**
+   * Identify the feature or action introduced by the current step.
+   *
+   * @category constructors
+   */
   TourTitle
 }

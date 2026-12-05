@@ -755,11 +755,46 @@ function ActionBarSeparator(props: ActionBarSeparatorProps) {
 }
 
 export {
+  /**
+   * Choose an action from a floating toolbar for the current selection.
+   *
+   * @category constructors
+   */
   ActionBar,
+  /**
+   * Dismiss the selection toolbar using its close control.
+   *
+   * @category constructors
+   */
   ActionBarClose,
+  /**
+   * Navigate related toolbar actions as a keyboard focus group.
+   *
+   * @category constructors
+   */
   ActionBarGroup,
+  /**
+   * Apply a toolbar command to the selection.
+   *
+   * @category constructors
+   */
   ActionBarItem,
+  /**
+   * Controls when the selection toolbar opens, where it appears and how keyboard focus moves.
+   *
+   * @category models
+   */
   type ActionBarProps,
+  /**
+   * See which items the toolbar’s actions will affect.
+   *
+   * @category constructors
+   */
   ActionBarSelection,
+  /**
+   * Distinguish one group of toolbar actions from the next.
+   *
+   * @category constructors
+   */
   ActionBarSeparator
 }

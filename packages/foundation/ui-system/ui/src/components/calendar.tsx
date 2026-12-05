@@ -177,4 +177,17 @@ function CalendarDayButton({ className, day, modifiers, ...props }: React.Compon
   )
 }
 
-export { Calendar, CalendarDayButton }
+export {
+  /**
+   * Browse the displayed months and select dates according to the calendar’s selection mode.
+   *
+   * @category constructors
+   */
+  Calendar,
+  /**
+   * Move keyboard focus to a day and select it within the calendar.
+   *
+   * @category constructors
+   */
+  CalendarDayButton
+}

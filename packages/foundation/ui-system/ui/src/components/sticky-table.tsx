@@ -253,14 +253,64 @@ function StickyTableFill({ span, height, children }: { span: number; height?: nu
 }
 
 export {
+  /**
+   * Read a wide table while keeping its pinned headings in view.
+   *
+   * @category constructors
+   */
   StickyTable,
+  /**
+   * Read a section heading spanning a group of table columns.
+   *
+   * @category constructors
+   */
   StickyTableBand,
+  /**
+   * Read a data value in its row and column, with optional edge pinning.
+   *
+   * @category constructors
+   */
   StickyTableCell,
+  /**
+   * Identify a column from a heading that stays visible during vertical scrolling.
+   *
+   * @category constructors
+   */
   StickyTableColumn,
+  /**
+   * Preserve the space of omitted rows or show content across the table width.
+   *
+   * @category constructors
+   */
   StickyTableFill,
+  /**
+   * Focus the table’s scrollable region and reach its rows and columns with the keyboard.
+   *
+   * @category constructors
+   */
   StickyTableFrame,
+  /**
+   * Read the cells belonging to one table record.
+   *
+   * @category constructors
+   */
   StickyTableRow,
+  /**
+   * Keep the record’s name in view while scrolling across columns.
+   *
+   * @category constructors
+   */
   StickyTableRowHeader,
+  /**
+   * Browse data rows beneath the sticky headings.
+   *
+   * @category constructors
+   */
   TableBody as StickyTableBody,
+  /**
+   * Find column labels in the header section of the sticky table.
+   *
+   * @category constructors
+   */
   TableHeader as StickyTableHeader
 }

@@ -23,6 +23,11 @@ const THEMES = { light: "", dark: ".dark" } as const
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
 type TooltipNameType = number | string
 
+/**
+ * Maps series keys to their display labels, icons and fixed or theme-specific colors.
+ *
+ * @category models
+ */
 export type ChartConfig = Record<
   string,
   {
@@ -343,4 +348,41 @@ const getPayloadConfigFromPayload: {
   return configLabelKey in config ? config[configLabelKey] : config[key]
 })
 
-export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, ChartStyle }
+export {
+  /**
+   * View a responsive chart whose series share the container’s labels and colors.
+   *
+   * @category constructors
+   */
+  ChartContainer,
+  /**
+   * Inspect the values associated with an active point in the chart.
+   *
+   * @category constructors
+   */
+  ChartTooltip,
+  /**
+   * Read series labels, indicators and values for the active point.
+   *
+   * @category constructors
+   */
+  ChartTooltipContent,
+  /**
+   * Identify the data series represented in the chart.
+   *
+   * @category constructors
+   */
+  ChartLegend,
+  /**
+   * Match a series to its legend entry by the configured label and marker.
+   *
+   * @category constructors
+   */
+  ChartLegendContent,
+  /**
+   * Apply the configured series colors to one chart across its supported themes.
+   *
+   * @category constructors
+   */
+  ChartStyle
+}

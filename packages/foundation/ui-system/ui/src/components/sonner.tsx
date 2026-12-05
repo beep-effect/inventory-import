@@ -34,4 +34,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster }
+export {
+  /**
+   * Read transient status, success or error messages using the active theme.
+   *
+   * @category constructors
+   */
+  Toaster
+}

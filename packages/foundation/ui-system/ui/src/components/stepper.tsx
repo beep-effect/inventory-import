@@ -1455,17 +1455,82 @@ function StepperNext(props: ButtonProps) {
 }
 
 export {
+  /**
+   * Move through an ordered workflow one step at a time.
+   *
+   * @category constructors
+   */
   Stepper,
+  /**
+   * Read the content associated with the current step.
+   *
+   * @category constructors
+   */
   StepperContent,
+  /**
+   * Read the instructions or context for a step.
+   *
+   * @category constructors
+   */
   StepperDescription,
+  /**
+   * Recognize a step’s position or completion state.
+   *
+   * @category constructors
+   */
   StepperIndicator,
+  /**
+   * Keep one step’s trigger, label and indicator together.
+   *
+   * @category constructors
+   */
   StepperItem,
+  /**
+   * Navigate the sequence of available steps.
+   *
+   * @category constructors
+   */
   StepperList,
+  /**
+   * Advance to the next available step.
+   *
+   * @category constructors
+   */
   StepperNext,
+  /**
+   * Return to the preceding available step.
+   *
+   * @category constructors
+   */
   StepperPrev,
+  /**
+   * Configures step selection, orientation and callbacks for the workflow.
+   *
+   * @category models
+   */
   type StepperProps,
+  /**
+   * See the connection between adjacent steps.
+   *
+   * @category constructors
+   */
   StepperSeparator,
+  /**
+   * Identify a step from its label.
+   *
+   * @category constructors
+   */
   StepperTitle,
+  /**
+   * Select an available step from the step list.
+   *
+   * @category constructors
+   */
   StepperTrigger,
+  /**
+   * Subscribe to a selected part of the surrounding stepper’s state.
+   *
+   * @category getters
+   */
   useStore as useStepper
 }

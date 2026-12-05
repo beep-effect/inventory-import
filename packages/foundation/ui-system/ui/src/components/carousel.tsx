@@ -252,4 +252,41 @@ function CarouselNext({
   )
 }
 
-export { type CarouselApi, Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext }
+export {
+  /**
+   * The Embla instance exposed to a caller that needs to observe or control the carousel.
+   *
+   * @category models
+   */
+  type CarouselApi,
+  /**
+   * Move between slides in a horizontally or vertically arranged collection.
+   *
+   * @category constructors
+   */
+  Carousel,
+  /**
+   * Browse slides inside the carousel’s scrolling viewport.
+   *
+   * @category constructors
+   */
+  CarouselContent,
+  /**
+   * Present one slide within the scrollable collection.
+   *
+   * @category constructors
+   */
+  CarouselItem,
+  /**
+   * Move toward the preceding slide when one is available.
+   *
+   * @category constructors
+   */
+  CarouselPrevious,
+  /**
+   * Move toward the following slide when one is available.
+   *
+   * @category constructors
+   */
+  CarouselNext
+}

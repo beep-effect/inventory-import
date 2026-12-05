@@ -544,19 +544,94 @@ function FacetedSeparator({ ...props }: React.ComponentProps<typeof CommandSepar
 }
 
 export {
+  /**
+   * Filter by one option or by several values from the same facet.
+   *
+   * @category constructors
+   */
   Faceted,
+  /**
+   * Read a selected filter value as a compact label.
+   *
+   * @category constructors
+   */
   FacetedBadge,
+  /**
+   * Review the selected facet labels together.
+   *
+   * @category constructors
+   */
   FacetedBadgeList,
+  /**
+   * Clear the current facet selection.
+   *
+   * @category constructors
+   */
   FacetedClear,
+  /**
+   * Choose filter values from the popup attached to the facet trigger.
+   *
+   * @category constructors
+   */
   FacetedContent,
+  /**
+   * See when a facet search has no matching options.
+   *
+   * @category constructors
+   */
   FacetedEmpty,
+  /**
+   * Browse a related set of facet values under one heading.
+   *
+   * @category constructors
+   */
   FacetedGroup,
+  /**
+   * Narrow the facet choices by typing a search term.
+   *
+   * @category constructors
+   */
   FacetedInput,
+  /**
+   * Choose or deselect an individual filter value.
+   *
+   * @category constructors
+   */
   FacetedItem,
+  /**
+   * Recognize an option already included in the filter.
+   *
+   * @category constructors
+   */
   FacetedItemIndicator,
+  /**
+   * Navigate the current list of selectable facet values.
+   *
+   * @category constructors
+   */
   FacetedList,
+  /**
+   * See that the facet options are still being loaded.
+   *
+   * @category constructors
+   */
   FacetedLoading,
+  /**
+   * Distinguish adjacent groups of filter values.
+   *
+   * @category constructors
+   */
   FacetedSeparator,
+  /**
+   * Open the chooser for the current facet.
+   *
+   * @category constructors
+   */
   FacetedTrigger,
+  /**
+   * Read the selected facet values or the placeholder for an empty selection.
+   *
+   * @category constructors
+   */
   FacetedValue
 }

@@ -73,4 +73,29 @@ function InputOTPSeparator({ ...props }: React.ComponentProps<"div">) {
   )
 }
 
-export { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator }
+export {
+  /**
+   * Enter a one-time code using a sequence of character slots.
+   *
+   * @category constructors
+   */
+  InputOTP,
+  /**
+   * Read adjacent code slots together as a group.
+   *
+   * @category constructors
+   */
+  InputOTPGroup,
+  /**
+   * See the character and focus state at one position in the code.
+   *
+   * @category constructors
+   */
+  InputOTPSlot,
+  /**
+   * Distinguish adjacent groups of code characters.
+   *
+   * @category constructors
+   */
+  InputOTPSeparator
+}

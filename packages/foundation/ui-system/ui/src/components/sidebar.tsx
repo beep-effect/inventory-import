@@ -715,28 +715,148 @@ function SidebarMenuSubButton({
 }
 
 export {
+  /**
+   * Navigate the application using an expanded, collapsed or mobile sidebar.
+   *
+   * @category constructors
+   */
   Sidebar,
+  /**
+   * Browse the scrollable navigation between the sidebar header and footer.
+   *
+   * @category constructors
+   */
   SidebarContent,
+  /**
+   * Reach persistent items at the bottom of the sidebar.
+   *
+   * @category constructors
+   */
   SidebarFooter,
+  /**
+   * Browse related destinations under one sidebar section.
+   *
+   * @category constructors
+   */
   SidebarGroup,
+  /**
+   * Invoke an action from a sidebar section’s heading.
+   *
+   * @category constructors
+   */
   SidebarGroupAction,
+  /**
+   * Browse the entries belonging to a sidebar section.
+   *
+   * @category constructors
+   */
   SidebarGroupContent,
+  /**
+   * Identify a section of sidebar navigation.
+   *
+   * @category constructors
+   */
   SidebarGroupLabel,
+  /**
+   * Find the controls at the top of the sidebar.
+   *
+   * @category constructors
+   */
   SidebarHeader,
+  /**
+   * Type into a field styled for use inside the sidebar.
+   *
+   * @category constructors
+   */
   SidebarInput,
+  /**
+   * View the main page beside the sidebar in an inset layout.
+   *
+   * @category constructors
+   */
   SidebarInset,
+  /**
+   * Browse a list of sidebar navigation entries.
+   *
+   * @category constructors
+   */
   SidebarMenu,
+  /**
+   * Invoke a secondary action alongside a menu entry.
+   *
+   * @category constructors
+   */
   SidebarMenuAction,
+  /**
+   * Read a count or status beside a sidebar menu entry.
+   *
+   * @category constructors
+   */
   SidebarMenuBadge,
+  /**
+   * Activate a sidebar entry and recognize the currently active destination.
+   *
+   * @category constructors
+   */
   SidebarMenuButton,
+  /**
+   * Keep one navigation control with its optional badge and secondary action.
+   *
+   * @category constructors
+   */
   SidebarMenuItem,
+  /**
+   * See a placeholder for a navigation entry while it loads.
+   *
+   * @category constructors
+   */
   SidebarMenuSkeleton,
+  /**
+   * Browse child destinations within a sidebar entry.
+   *
+   * @category constructors
+   */
   SidebarMenuSub,
+  /**
+   * Follow a nested sidebar destination.
+   *
+   * @category constructors
+   */
   SidebarMenuSubButton,
+  /**
+   * Identify one child entry in a nested navigation list.
+   *
+   * @category constructors
+   */
   SidebarMenuSubItem,
+  /**
+   * Share the open and collapsed state between the sidebar and its controls.
+   *
+   * @category constructors
+   */
   SidebarProvider,
+  /**
+   * Toggle the sidebar from the narrow control along its edge.
+   *
+   * @category constructors
+   */
   SidebarRail,
+  /**
+   * Distinguish adjacent sections of the sidebar.
+   *
+   * @category constructors
+   */
   SidebarSeparator,
+  /**
+   * Open or collapse the sidebar using its toggle button.
+   *
+   * @category constructors
+   */
   SidebarTrigger,
+  /**
+   * Read and change sidebar state from a descendant of its provider.
+   *
+   * @category getters
+   */
   useSidebar
 }

@@ -599,4 +599,41 @@ function SortableOverlay(props: SortableOverlayProps) {
   )
 }
 
-export { Sortable, SortableContent, SortableItem, SortableItemHandle, SortableOverlay, type SortableProps }
+export {
+  /**
+   * Reorder a collection by moving its items into new positions.
+   *
+   * @category constructors
+   */
+  Sortable,
+  /**
+   * Browse the items in one sortable collection.
+   *
+   * @category constructors
+   */
+  SortableContent,
+  /**
+   * Move one item relative to its neighbors.
+   *
+   * @category constructors
+   */
+  SortableItem,
+  /**
+   * Start moving an item using its dedicated drag handle.
+   *
+   * @category constructors
+   */
+  SortableItemHandle,
+  /**
+   * See a floating representation of the item being moved.
+   *
+   * @category constructors
+   */
+  SortableOverlay,
+  /**
+   * Configures the sortable collection, item identities and reorder callbacks.
+   *
+   * @category models
+   */
+  type SortableProps
+}
