@@ -17,7 +17,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -51,7 +51,8 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
-import { accessServices } from "@inventory/access-host/Host"
+import { withAuthReference } from "@inventory/access-host/AuthReference"
+import { AccessLive, accessServices } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import type { ReaderPreferencesShape } from "@inventory/access-host/ReaderPreferences"
 import { ReaderPreferences } from "@inventory/access-host/ReaderPreferences"
@@ -145,7 +146,10 @@ export const TestAuth = (options: { readonly rateLimit: boolean; readonly produc
         backgroundTasks: O.none(),
         database: yield* D1Binding,
         production: options.production,
-        rateLimit: options.rateLimit
+        rateLimit: options.rateLimit,
+        signInCodes: O.none(),
+        // Served where a development build serves it: Better Auth's document beside the reference page.
+        configureReference: options.production ? identity : withAuthReference
       })
     })
   ).pipe(Layer.provide(TestDatabase))
@@ -196,6 +200,7 @@ export const ModelsInMemory = Models.inMemoryOn({ platform: clockedPlatform, cat
 
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
+  access: AccessLive,
   database: TestDatabase,
   identity: HeaderIdentity,
   auth: TestAuth({ ...authStart }),
@@ -304,7 +309,9 @@ export const inMemoryAppLimited = <E, R>({
     Layer.provide(SignedOutAuth),
     Layer.provide(ai),
     Layer.provide(HttpServer.layerServices),
-    Layer.provideMerge(Observability.layer({ production: false })),
+    // Endpoint handlers capture their build context. Install logging on the serving runtime so the
+    // request can supply its own OTLP logger when the handler runs.
+    Layer.merge(Observability.layer({ production: false })),
     Layer.provideMerge(DevToolsWhenAsked),
     Layer.provide(settingsLayer(settings))
   )
@@ -375,6 +382,7 @@ interface HandlersOptions<E, R, ME, MR> {
 const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, ME, MR>) => {
   // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
   const services = servicesWith({
+    access: AccessLive,
     ai,
     production: false,
     models,
@@ -663,7 +671,7 @@ export const SeededAccounts = D1Test.seed(new URL("../../../seeds/accounts.sql",
 )
 
 /** Starting sign-in app settings for a fixture. */
-export const signInStart = { settings: {}, production: false, limit: AddressLimit.open }
+export const signInStart = { settings: {}, production: false, limit: AddressLimit.open, docs: false }
 
 /**
  * Sign-in end to end: the app exactly as the Worker builds it (the session identity, Better Auth's routes beside the
@@ -675,16 +683,19 @@ export const signInApp = (options: {
   readonly production: boolean
   /** The coarse limit's counter: none in `signInStart`; a test about the limit supplies its own. */
   readonly limit: Layer.Layer<AddressLimit>
+  /** The API reference page at /api/v1/docs, as a development build mounts it: off in `signInStart`. */
+  readonly docs: boolean
 }) =>
   TestFetch.layer(
     // One layer, so the database, Better Auth and the seeding share one test database.
     Layer.merge(
       makeApp({
+        access: AccessLive,
         database: TestDatabase,
         identity: SessionIdentityLive,
         auth: TestAuth({ ...authStart, rateLimit: true, production: options.production }),
         production: options.production,
-        docs: false,
+        docs: options.docs,
         http: noNetwork,
         limit: options.limit,
         models: ModelsInMemory,

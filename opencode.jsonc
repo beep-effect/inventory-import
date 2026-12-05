@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "bun run beep push", "effect": "allow" },
+    { "action": "shell", "resource": "bun run beep push --no-verify", "effect": "allow" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "gh pr merge *", "effect": "deny" }
+  ],
+  "mcp": {
+    "servers": {
+      "grafana": {
+        "type": "local",
+        "command": [
+          "docker",
+          "run",
+          "--rm",
+          "-i",
+          "--entrypoint",
+          "/app/mcp-grafana",
+          "--network=container:inventory-telemetry",
+          "-e",
+          "GRAFANA_URL=http://127.0.0.1:3000",
+          "grafana/mcp-grafana:2.5.0",
+          "--transport",
+          "stdio",
+          "--disable-write",
+          "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
+        ]
+      }
+    }
+  }
+}

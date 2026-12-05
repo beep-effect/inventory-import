@@ -16,19 +16,25 @@ import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import * as Filter from "./core/Filter/index.ts"
-import { selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
-import { headingArrowWidth, itemsLayout, itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
+import { itemsKeep, selectedSample, shownRows, tableQuery } from "./DataTable.atoms.ts"
+import { headingArrowWidth, itemsLayout, itemsMetadata, itemsTable, leftOut, refusedFields } from "./DataTable.data.tsx"
+import { openingOf } from "./DerivedTable.binding.ts"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
-import { ItemSample } from "./source/ScratchItems.query.ts"
+import { fileSamples, ItemSample } from "./source/ScratchItems.query.ts"
 import { formatWhole } from "./primitives/CellFormat.rules.ts"
+import { decodeDefinition } from "./table/Definition.rules.ts"
 import { Drawn } from "./table/Kit.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { withFormat } from "./table/FormatChoice.rules.ts"
+import { Table } from "./table/Table.ts"
+import { itemsDefinitionJson } from "./table/TableDefinition.fixture.ts"
+import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { TableQuery } from "./table/TableQuery.ts"
+import { TableKeep } from "./table/TableAddress.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
@@ -37,7 +43,7 @@ const textOf = (element: React.ReactElement): string =>
 
 describe("data-table", () => {
   it("starts with the messy sample and lets the screen select the clean one", () => {
-    const registry = AtomRegistry.make()
+    const registry = AtomRegistry.make({ initialValues: [[itemsKeep, TableKeep.cases.Local.make({})]] })
     expect(registry.get(selectedSample)).toBe(ItemSample.Enum.Messy)
     registry.set(selectedSample, ItemSample.Enum.Clean)
     expect(registry.get(selectedSample)).toBe(ItemSample.Enum.Clean)
@@ -45,15 +51,38 @@ describe("data-table", () => {
   })
 
   it("starts with the empty query", () => {
-    const registry = AtomRegistry.make()
+    const registry = AtomRegistry.make({ initialValues: [[itemsKeep, TableKeep.cases.Local.make({})]] })
     expect(registry.get(tableQuery)).toBe(TableQuery.empty)
     registry.dispose()
+  })
+
+  it("takes the query keep, headings and toolbar requests from the checked definition", () => {
+    const registry = AtomRegistry.make()
+    const table = Result.getOrThrow(itemsTable)
+    const { definition } = table
+    const binding = openingOf(table)
+    expect(registry.get(itemsKeep)).toEqual({ _tag: "Address", prefix: "" })
+    registry.dispose()
+    const fromJson = Result.getOrThrow(decodeDefinition(itemsDefinitionJson, table.metadata, experimentKit))
+    expect(definition).toEqual(fromJson.definition)
+    expect(binding.defaultOrder).toEqual([{ property: "sku", direction: O.some("Asc") }])
+    expect(binding.rangeFilters).toEqual(["quantityOnHand", "unitCost", "firstReceivedOn"])
+    expect(binding.quickFacets).toEqual(["category", "uom"])
+    expect(binding.alwaysShown).toEqual(["name"])
+    expect(binding.filterKinds).toEqual({ uom: "Select", isActive: "Select", lotTracked: "Select" })
+    expect([binding.headings.category, binding.headings.unitCost, binding.headings.dimensions]).toEqual([
+      "Menu", "MenuEnd", "Label"
+    ])
+    expect(A.map(facetRequestsOf(table), (request) => [request._tag, request.property])).toEqual([
+      ["Values", "category"], ["Values", "uom"], ["Values", "isActive"], ["Values", "lotTracked"], ["Values", "tags"],
+      ["Bounds", "quantityOnHand"], ["Bounds", "unitCost"]
+    ])
   })
 
   it.effect(
     "shows every row of the sample, then the rows a changed query leaves",
     Effect.fnUntraced(function* () {
-      const registry = AtomRegistry.make()
+      const registry = AtomRegistry.make({ initialValues: [[itemsKeep, TableKeep.cases.Local.make({})]] })
       const all = yield* AtomRegistry.getResult(registry, shownRows)
       registry.set(
         tableQuery,
@@ -116,9 +145,9 @@ describe("the experiment's table", () => {
   // decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md
   it("lays Active and Lot tracked out at today's width plus the heading arrow's, every other column at today's", () => {
     expect(headingArrowWidth).toBe(22)
-    const laid = A.map(itemsLayout, (column) => [column.property, O.getOrElse(column.width, () => 0)] as const)
+    const laid = A.map(Result.getOrThrow(itemsLayout), (column) => [column.property, O.getOrElse(column.width, () => 0)] as const)
     expect(laid).toEqual(
-      A.map(itemsLayout, (column) => {
+      A.map(Result.getOrThrow(itemsLayout), (column) => {
         const id = column.property as keyof typeof widths
         const today = widths[id][0]
         return [column.property, id === "isActive" || id === "lotTracked" ? today + headingArrowWidth : today] as const
@@ -136,7 +165,7 @@ describe("the experiment's table", () => {
     expect(A.map(columns, (column) => [column.property.name, column.from.cell])).toEqual([
       ["name", "DataType"],
       ["sku", "Property"],
-      ["category", "Property"],
+      ["category", "ValueType"],
       ["uom", "DataType"],
       ["unitCost", "ValueType"],
       ["quantityOnHand", "Property"],
@@ -146,7 +175,7 @@ describe("the experiment's table", () => {
       ["tags", "Property"],
       ["firstReceivedOn", "DataType"],
       ["discontinuedOn", "DataType"],
-      ["dimensions", "Property"],
+      ["dimensions", "ValueType"],
       ["vendors", "Property"],
       ["createdAt", "Property"]
     ])
@@ -204,13 +233,13 @@ describe("the experiment's table", () => {
 
 layer(scratchItemsLayer)("every sample row", (it) => {
   it.effect(
-    // Every column is held to its data type all the way down before a cell receives a value, the overrides
+    // Every column is held to its data type all the way down before a cell receives a value, the named cells
     // (SKU, category, quantity) too, so "none a mismatch" covers every named column.
     // The blank columns are today's card rule (`ItemsPage.screen.tsx`): an absent Option or an empty list.
     "draws through the derived table: every cell shown or blank, none missing, none a mismatch",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
-      const counts = yield* Effect.forEach(ItemSample.literals, (sample) =>
+      const counts = yield* Effect.forEach(fileSamples, (sample) =>
         Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) => {
           const rows = A.map(stored, itemsDerived.row)
           const drawn = A.flatMap(rows, (row) =>
@@ -400,12 +429,15 @@ layer(scratchItemsLayer)("every sample row", (it) => {
   )
 
   it.effect(
-    "reads Active and Discontinued as today's cells read the stored stocking, and a quantity in its unit, row by row",
+    "draws Active, Discontinued and quantities through a checked definition, as today reads every sample row",
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
+      const metadata = Result.getOrThrow(itemsMetadata)
+      const checked = Result.getOrThrow(decodeDefinition(itemsDefinitionJson, metadata, experimentKit))
+      const fromDefinition = Result.getOrThrow(Table.fromDefinition(metadata, experimentKit, checked))
       const text = (name: string, row: ItemRow): string =>
         O.match(
-          A.findFirst(columns, (column) => column.property.name === name),
+          A.findFirst(fromDefinition.columns, (column) => column.property.name === name),
           {
             onNone: () => "no column",
             onSome: (column) =>
@@ -418,7 +450,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
               })
           }
         )
-      const compared = yield* Effect.forEach(ItemSample.literals, (sample) =>
+      const compared = yield* Effect.forEach(fileSamples, (sample) =>
         Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) =>
           A.map(stored, (item) => {
             const row = itemsDerived.row(item)

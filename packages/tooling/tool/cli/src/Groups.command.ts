@@ -2,7 +2,8 @@
  * What a call loads, by the group its first word names: one entry for each group of the root, which loads that
  * group's command under a root of its own and the services its commands use, and nothing else. A call that names no
  * group (`beep`, `beep --help`, a misspelt group) and `docs`, which writes its page from every command, load the
- * whole tree (`Root.command.ts`) with every service.
+ * whole tree (`Root.command.ts`) with every service; but `docs model`, which every package's document chain starts,
+ * loads that one command alone.
  *
  * The entry loads this file only after `--version` alone has had its answer (`bin.main.ts`), so the table costs that
  * start nothing. Every package's check starts `laws` commands, and an agent's tool call starts `hook`: what each
@@ -62,7 +63,7 @@ const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
 
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
-const forwarded = (cli: "agents" | "app" | "ontology") => (call: Call) =>
+const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =>
   withRepo(
     Effect.flatMap(
       Effect.promise(() => import("./commands/Forward/Forward.task.ts")),
@@ -93,6 +94,7 @@ const whole = (call: Call) =>
       deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
       proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
       fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient")),
+      secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       recording
     },
@@ -111,6 +113,7 @@ const whole = (call: Call) =>
           loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           loaded.deflate.Deflate.layer,
           loaded.proxy.RefusingProxy.layer,
+          loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           recorderLayer(loaded.recording)
         ).pipe(Layer.provideMerge(loaded.host.HostBudget.layer), Layer.provideMerge(loaded.repo.Repo.layer()))
@@ -122,6 +125,20 @@ const whole = (call: Call) =>
     )
   )
 
+/**
+ * `docs model`, which every package's `doc-inputs` and `docs:model` start: its one command under a `docs` of its own,
+ * with the repository and no other command of the group. Every other `docs` call loads the whole tree, whose pages it
+ * writes from every command.
+ */
+const docsModel = (call: Call) =>
+  withRepo(
+    Effect.flatMap(
+      Effect.promise(() => import("./commands/Docs/DocsModel.command.ts")),
+      ({ docsModelCommand }) =>
+        alone(Command.make("docs").pipe(Command.withSubcommands(A.make(docsModelCommand))))(call)
+    )
+  )
+
 /** The groups, each by its name, loading its command and the services its commands use. */
 const groups = {
   // The app's and the ontology's own CLIs: every word after the group is handed on before anything here parses it, so
@@ -129,6 +146,7 @@ const groups = {
   // The coding-agent record's own CLI.
   agents: forwarded("agents"),
   app: forwarded("app"),
+  map: forwarded("map"),
   // The check also reads the host, for how wide a turbo run may go (`HostBudget.service.ts`), and records each run
   // (`CheckRecorder.service.ts`).
   check: (call: Call) =>
@@ -206,7 +224,7 @@ const groups = {
         ({ depsCommand }) => alone(depsCommand)(call)
       )
     ),
-  docs: whole,
+  docs: (call: Call) => (O.contains(A.get(call.args, 1), "model") ? docsModel(call) : whole(call)),
   "effect-idioms": (call: Call) =>
     withRepo(
       Effect.flatMap(
@@ -387,6 +405,17 @@ const groups = {
         Effect.promise(() => import("./commands/Scratch/Scratch.command.ts")),
         ({ scratchCommand }) => alone(scratchCommand)(call)
       )
+    ),
+  secrets: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          command: Effect.promise(() => import("./commands/Secrets/Secrets.command.ts")),
+          services: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts"))
+        },
+        { concurrency: 1 }
+      ),
+      ({ command, services }) => given(services.secretCaptureLive)(alone(command.secretsCommand)(call))
     ),
   scripts: (call: Call) =>
     withRepo(

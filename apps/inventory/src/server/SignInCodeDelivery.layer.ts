@@ -1,0 +1,128 @@
+/**
+ * Send a sign-in code from the trial site to its configured recipient.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
+import * as HttpClient from "effect/http/HttpClient"
+
+import type { SendEmail } from "@cloudflare/workers-types/experimental"
+import * as Resend from "@distilled.cloud/resend"
+
+import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+
+const signInText = (code: Redacted.Redacted<string>) =>
+  A.join(["Your Inventory sign-in code is ", Redacted.value(code), ". It expires in five minutes."], "")
+
+const resendDelivery = ({
+  from,
+  recipient,
+  key,
+  http
+}: {
+  readonly from: string
+  readonly recipient: string
+  readonly key: Redacted.Redacted<string>
+  readonly http: HttpClient.HttpClient
+}): SignInCodeDeliveryShape => {
+  const provider = Context.make(HttpClient.HttpClient, http).pipe(
+    Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
+    Context.add(Resend.Retry.Retry, { while: () => false })
+  )
+  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("Resend.deliver")((message) => {
+    const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
+    if (Redacted.value(message.to) !== recipient) return Effect.fail(refused())
+    return Resend.createEmail({
+      from,
+      to: [recipient],
+      subject: "Your Inventory sign-in code",
+      text: signInText(message.code)
+    }).pipe(Effect.provideContext(provider), Effect.asVoid, Effect.mapError(refused))
+  })
+  return { deliver }
+}
+
+/**
+ * Delivers the code to the verified account that requested it. The binding enforces the allowed sender and
+ * destination. A provider failure reaches the caller with only the provider name.
+ *
+ * @category constructors
+ */
+const emailSignInDelivery = ({
+  binding,
+  from
+}: {
+  readonly binding: SendEmail
+  readonly from: string
+}): SignInCodeDeliveryShape => {
+  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("CloudflareEmail.deliver")((message) =>
+    Effect.tryPromise({
+      try: () =>
+        binding.send({
+          from,
+          to: Redacted.value(message.to),
+          subject: "Your Inventory sign-in code",
+          text: signInText(message.code)
+        }),
+      catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
+    }).pipe(Effect.asVoid)
+  )
+  return { deliver }
+}
+
+/**
+ * The access-only trial requires both mail bindings to be absent. The inbox trial can send a code only
+ * when it has both the restricted binding and a nonempty sender address.
+ *
+ * @category constructors
+ */
+export const trialMail = ({
+  accessOnly,
+  binding,
+  from,
+  resendKey,
+  recipient,
+  http
+}: {
+  readonly accessOnly: boolean
+  readonly binding: SendEmail | undefined
+  readonly from: string | undefined
+  readonly resendKey?: string | undefined
+  readonly recipient?: string | undefined
+  readonly http?: HttpClient.HttpClient | undefined
+}) => {
+  const key = O.fromUndefinedOr(resendKey)
+  const to = O.fromUndefinedOr(recipient)
+  if (O.isSome(key) || O.isSome(to)) {
+    const hasText = S.is(S.NonEmptyString)
+    const delivery =
+      accessOnly || P.isNotUndefined(binding)
+        ? O.none<SignInCodeDeliveryShape>()
+        : O.map(
+            O.all({
+              from: O.liftPredicate(from, hasText),
+              recipient: O.filter(to, hasText),
+              key: O.map(O.filter(key, hasText), Redacted.make),
+              http: O.fromUndefinedOr(http)
+            }),
+            resendDelivery
+          )
+    return { ready: O.isSome(delivery), delivery }
+  }
+  if (accessOnly) {
+    return { ready: P.isUndefined(binding) && P.isUndefined(from), delivery: O.none<SignInCodeDeliveryShape>() }
+  }
+  const delivery = O.map(
+    O.all({ binding: O.fromUndefinedOr(binding), from: O.liftPredicate(from, S.is(S.NonEmptyString)) }),
+    emailSignInDelivery
+  )
+  return { ready: O.isSome(delivery), delivery }
+}

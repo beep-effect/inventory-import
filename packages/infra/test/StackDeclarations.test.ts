@@ -37,7 +37,7 @@ import type { State } from "alchemy/State"
 
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
-import { inventory } from "@beep/infra/Inventory"
+import { GivenLocalSettings, inventory } from "@beep/infra/Inventory"
 import {
   MissingModelKey,
   MissingPreviewAccess,
@@ -480,11 +480,79 @@ for (const { name, env, variable } of [
 
 const sharedPassword = "synthetic-shared-password"
 const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
+const localInventory = inventory.pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal), refusalsAsConfig)
+
+layer(
+  Layer.merge(
+    declarationLayer({ stage: "dev_ada", env: {} }),
+    Layer.succeed(Alchemy.AlchemyContext, { dev: true, dotAlchemy: ".alchemy", adopt: false })
+  )
+)("local inventory telemetry", (it) => {
+  it.effect(
+    "binds the configured local collector and secret headers to both Workers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack | State
+    > {
+      const endpoint = "http://localhost:4318/otlp"
+      const headers = "authorization=Bearer%20synthetic,x-tenant=local"
+      const result = yield* localInventory.pipe(
+        Effect.provideService(GivenLocalSettings, {
+          OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make(endpoint),
+          OTEL_EXPORTER_OTLP_HEADERS: Redacted.make(headers)
+        })
+      )
+      const stack = yield* Alchemy.Stack
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      const modelEndpoint = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_ENDPOINT)
+      const modelHeaders = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_HEADERS)
+      expect(modelEndpoint).toBe(endpoint)
+      expect(modelHeaders).toBe(headers)
+      expect(model.Props.env.OTEL_SERVICE_NAME).toBe("inventory-model")
+      const site = websiteEnv(stack)
+      const siteEndpoint = yield* readSecret(site.OTEL_EXPORTER_OTLP_ENDPOINT)
+      const siteHeaders = yield* readSecret(site.OTEL_EXPORTER_OTLP_HEADERS)
+      expect(siteEndpoint).toBe(endpoint)
+      expect(siteHeaders).toBe(headers)
+      expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
+      expect(result.telemetry).toBe(
+        "the site and model Workers send traces, logs and metrics to the configured collector"
+      )
+    })
+  )
+
+  it.effect(
+    "leaves local export off when only headers are given",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack
+    > {
+      const result = yield* localInventory.pipe(
+        Effect.provideService(GivenLocalSettings, {
+          OTEL_EXPORTER_OTLP_HEADERS: Redacted.make("authorization=Bearer%20synthetic")
+        })
+      )
+      const stack = yield* Alchemy.Stack
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      expect(A.filter(R.keys(model.Props.env), Str.startsWith("OTEL_"))).toEqual([])
+      expect(result.telemetry).toBe("local export is off")
+    })
+  )
+})
 
 layer(
   declarationLayer({
     stage: "auth-integration",
-    env: { AUTH_INTEGRATION_ZONE: "example.test", AUTH_INTEGRATION_MAILBOX: "recipient@example.test" }
+    env: {
+      AUTH_INTEGRATION_ZONE: "example.test",
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic",
+      AUTH_INTEGRATION_MAILBOX: "recipient@example.test",
+      AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential"
+    }
   })
 )("auth integration inventory", (it) => {
   it.effect(
@@ -497,7 +565,10 @@ layer(
       const outputs = yield* inventoryForStage
       const stack = yield* Alchemy.Stack
       expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
-      expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({ defaultBranchName: "synthetic-parent" })
+      expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({
+        orgId: "org-synthetic",
+        defaultBranchName: "synthetic-parent"
+      })
       const upstream = {
         AuthTrialProject: { defaultBranchId: "br-synthetic-parent" },
         AuthTrialBranch: { origin: "synthetic-postgres-origin" }
@@ -508,6 +579,8 @@ layer(
       assertDefined(connection)
       expect(branch.Props.project.LogicalId).toBe("AuthTrialProject")
       expect(branch.Props.initSource).toBe("parent-data")
+      const path = yield* Path.Path
+      expect(branch.Props.migrations).toBe(path.resolve(import.meta.dirname, "../auth-integration/postgres"))
       const parent = yield* Output.evaluate(branch.Props.parentBranch, upstream)
       expect(parent).toEqual({ branchId: "br-synthetic-parent" })
       const origin = yield* Output.evaluate(connection.Props.origin, upstream)
@@ -542,8 +615,126 @@ layer(
       })
       expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
       expect(websiteEnv(stack)).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
-      const ready = yield* Output.evaluate(outputs.authSenderReady, { AuthSender: { enabled: false } })
+      const sender = { AuthSender: { subdomainId: "trial-sender", enabled: false } }
+      const senderId = yield* Output.evaluate(outputs.authSenderId, sender)
+      expect(senderId).toBe("trial-sender")
+      const ready = yield* Output.evaluate(outputs.authSenderReady, sender)
       expect(ready).toBe(false)
+    })
+  )
+})
+
+layer(
+  declarationLayer({
+    stage: "auth-access",
+    env: { AUTH_INTEGRATION_NEON_ORG: "org-synthetic", AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential" }
+  })
+)("access trial on workers.dev", (it) => {
+  it.effect(
+    "shares the isolated databases without configuring a domain, sender or public model",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const outputs = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const bindings = { DB: { LogicalId: "Database" }, AUTH_DATABASE: { LogicalId: "AuthDatabase" } }
+      expect(resourceProps(stack, "Website")).toMatchObject({
+        workersDev: true,
+        env: { ...bindings, AUTH_TRIAL_ACCESS_ONLY: "true", MODEL: { LogicalId: "ModelWorker" } }
+      })
+      expect(resourceProps(stack, "ModelWorker")).toMatchObject({ workersDev: false, env: bindings })
+      expect(resourceProps(stack, "AuthTrialProject")).toMatchObject({
+        orgId: "org-synthetic",
+        defaultBranchName: "synthetic-parent"
+      })
+      expect(resourceProps(stack, "AuthDatabase")).toMatchObject({ caching: { disabled: true } })
+      expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+      expect(stack.resources).not.toHaveProperty("AuthSender")
+      expect(outputs).not.toHaveProperty("authSenderId")
+      expect(stack.resources).not.toHaveProperty("AuthTurnstile")
+      expect(websiteEnv(stack)).not.toHaveProperty("SIGN_UP")
+      for (const worker of ["Website", "ModelWorker"]) {
+        expect(resourceProps(stack, worker)).not.toHaveProperty("domain")
+        expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL")
+        expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL_FROM")
+      }
+      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_SCIM_TOKEN")
+    })
+  )
+})
+
+layer(
+  declarationLayer({
+    stage: "auth-integration",
+    env: {
+      AUTH_INTEGRATION_RESEND_FROM: "sender@example.test",
+      AUTH_INTEGRATION_MAILBOX: "controlled@example.test",
+      AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
+      AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic"
+    }
+  })
+)("inbox trial with an existing Resend domain", (it) => {
+  it.effect(
+    "binds the credential and one recipient only to the public trial site",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const site = resourceProps(stack, "Website")
+      expect(site).toMatchObject({ workersDev: true, env: { AUTH_EMAIL_FROM: "sender@example.test" } })
+      expect(site).not.toHaveProperty("domain")
+      expect(stack.resources).not.toHaveProperty("AuthTurnstile")
+      const bindings = websiteEnv(stack)
+      expect(Redacted.isRedacted(bindings.AUTH_RESEND_KEY)).toBe(true)
+      expect(Redacted.isRedacted(bindings.AUTH_RESEND_TO)).toBe(true)
+      expect(stack.resources).not.toHaveProperty("AuthSender")
+      for (const name of ["AUTH_RESEND_KEY", "AUTH_RESEND_TO", "AUTH_EMAIL_FROM"]) {
+        expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env." + name)
+      }
+    })
+  )
+})
+
+const widgetHost = "inventory-website-auth-integration-abc123.preview.workers.dev"
+
+layer(
+  declarationLayer({
+    stage: "auth-integration",
+    env: {
+      AUTH_INTEGRATION_TURNSTILE_HOST: widgetHost,
+      AUTH_INTEGRATION_RESEND_FROM: "sender@example.test",
+      AUTH_INTEGRATION_MAILBOX: "controlled@example.test",
+      AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
+      AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic"
+    }
+  })
+)("inbox trial with Turnstile", (it) => {
+  it.effect(
+    "restricts the widget to the inbox site and keeps both bindings off the private model",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      const outputs = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "AuthTurnstile")).toMatchObject({
+        domains: [widgetHost],
+        mode: "managed",
+        clearanceLevel: "no_clearance"
+      })
+      for (const name of ["AUTH_TURNSTILE_SITE_KEY", "AUTH_TURNSTILE_SECRET"]) {
+        expect(websiteEnv(stack)).toHaveProperty(name)
+        expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env." + name)
+      }
+      expect(outputs).toHaveProperty("authTurnstileSiteKey")
     })
   )
 })
@@ -814,16 +1005,24 @@ layer(declarationLayer({ stage: "staging", env: { PREVIEW_TEST_ACCOUNT_PASSWORD:
   "staging inventory without a collector",
   (it) => {
     it.effect(
-      "declares no destination and hands the Worker no collector",
+      "ignores local collector settings, declares no destination and hands the Workers no collector",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RenderError,
         Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
       > {
-        const result = yield* inventoryForStage
+        const result = yield* inventoryForStage.pipe(
+          Effect.provideService(GivenLocalSettings, {
+            OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make("http://localhost:4318"),
+            OTEL_EXPORTER_OTLP_HEADERS: Redacted.make("authorization=Bearer%20synthetic")
+          })
+        )
         const stack = yield* Alchemy.Stack
         expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
         expect(A.filter(R.keys(websiteEnv(stack)), Str.startsWith("OTEL_"))).toEqual([])
+        const model = stack.resources.ModelWorker
+        assertDefined(model)
+        expect(A.filter(R.keys(model.Props.env), Str.startsWith("OTEL_"))).toEqual([])
         const website = resourceProps(stack, "Website")
         expect(website).toMatchObject({ observability: { enabled: true, redactQueryString: true } })
         expect(website).not.toHaveProperty("observability.traces")

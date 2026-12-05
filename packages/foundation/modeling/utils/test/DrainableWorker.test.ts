@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/utils/test/DrainableWorker.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect ca239781a910:packages/foundation/modeling/utils/test/DrainableWorker.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { makeDrainableWorker } from "@beep/utils/DrainableWorker";
 import { describe, expect } from "@effect/vitest";

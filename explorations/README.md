@@ -45,6 +45,7 @@ Each packet keeps its research and decisions. Graduated packets also record deci
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
+- [Worktree local development](worktree-local-dev/README.md) examines named local app URLs and private Docker services for concurrent agent worktrees.
 - [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
 - [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
@@ -124,6 +125,15 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   that sent them there. Three reports and twelve decisions. Graduated to `onepassword-write-route`,
   `standing-authority`, `agent-sign-in`, `blind-secret-capture` and `consoles-as-code` on 2026-12-04.
   The first two started and three were seeded.
+
+- [app-mapping-tools](app-mapping-tools/README.md): which tools let coding agents map a web app whose code they
+  cannot read, and how an agent is held to strict rules while it does. One report (three research lanes, 124
+  claims, 100 sceptic verdicts), a brief read twice by critics and four decisions. Graduated to the goal
+  `app-mapping-tools` (2026-12-04), not yet begun.
+
+- [change-taxonomy](change-taxonomy/README.md): names and a closed vocabulary for CI jobs, pull requests and commits,
+  so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
+  a census of `main`, two divergent runs and four decisions, answered.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

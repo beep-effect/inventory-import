@@ -1,0 +1,123 @@
+---
+type: Goal
+title: "app-mapping-tools"
+description: A guarded capture browser and the map commands around it, for mapping a web app whose code cannot be read (pages, components and states, requests and shapes, stack, regression flows), built for "a target app" and proved on this repository's own app and on fixtures.
+status: active
+from: explorations/app-mapping-tools
+---
+
+# `app-mapping-tools`
+
+Graduated from [the app-mapping-tools exploration](../../explorations/app-mapping-tools/README.md) on 2026-12-04.
+The plan is its [brief](../../explorations/app-mapping-tools/BRIEF.md); the research is
+[report 01](../../explorations/app-mapping-tools/research/01-the-tools.md). Benjamin authorized steps 1 to 4 in the first pull request.
+
+## Objective
+
+An agent given a target file can walk a signed-in web app in one guarded browser and come back with a map: the
+state graph of its pages, dialogs and tabs; each component with its variants and states, on film; each request
+with its typed shape; the stack with its evidence; and flows that replay as tests. The guard holds the agent to the
+target file whatever the agent tries: a pace, a host list, no source map, and no write but a tagged record on its
+own list. Nothing that holds a session reaches a repository.
+
+## Non-goals
+
+The brief's No-gos. In short: no target but this repository's own app and the package's fixtures is opened; no
+target is named here; no map of a target is kept here; nothing is bought; no browser is downloaded.
+
+## Constraints
+
+Benjamin's rules for the tools towards any target. They are given here as the goal's constraints and have no
+decision file of their own in this repository.
+
+- **Pace.** One browser session at a time on a target, at a person's pace, with the API host under the rate the
+  target file gives.
+- **Writes.** Business records only, each named with one fixed prefix and written to a list as it is made, so all of
+  them can be removed. An agent edits and deletes only records on its own list
+  ([the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-app-mapping-tools-brief-matches.md)). Never a
+  write whose effect reaches beyond a record: nothing that notifies people, grants access, connects another system,
+  issues credentials, charges money or changes configuration.
+- **Passive research.** Bundles, headers, DNS and public records. No source map is downloaded, nothing is scanned
+  or brute forced, no host is reached that the target file does not list, and no staging host or support
+  system is reached whatever it lists.
+- **Raw captures stay out of git.** A HAR, trace, video, screenshot, clip, session file or browser profile lives in
+  a folder outside every repository. A repository holds findings, scrubbed shapes and a manifest of paths and
+  hashes.
+- **Introspection.** Where an app offers it, at most one request, its result kept with its date and never repeated;
+  a refusal ends it. Any token is a 1Password reference in the target file.
+- **The GPL-3.0 fingerprint rules** are fetched at run time from a pinned commit into an ignored cache, never
+  committed.
+- **Credentials.** A person signs in. No agent asks for, types or stores a target's credentials, and nothing
+  recorded holds a password or a one-time code.
+- **This repository's own rules.** Everything run is a command (`docs/standards/commands-only.md`); schema, then
+  service contract, then implementation; a tooling package imports only the foundation; a new package is made by
+  `create-package`; versions are pinned exactly.
+
+## Acceptance
+
+Pull request 1a:
+
+- [ ] `packages/tooling/tool/app-map/test/Guard.test.ts` passes: every case of the brief's hostile corpus is
+      refused and its three passing cases pass, each a test of its own.
+- [ ] `packages/tooling/tool/app-map/test/Scrub.test.ts` passes: a planted secret, plain, URL-encoded and at each
+      of the three base64 offsets inside a longer string, fails the check, and the same secret appears in no output
+      file and no log line.
+- [ ] `bun run beep laws boundaries` passes with the redactor in its foundation package and `@beep/agent-record`
+      importing it from there.
+
+Pull request 1b:
+
+- [ ] `goals/app-mapping-tools/history/` holds trial 4's record: every event and frame of the streaming fixture
+      captured, each worker's socket seen by the guard or the session refused, and the scrub check clean.
+- [ ] `packages/tooling/tool/app-map/test/Watchdog.slow.test.ts` passes: it kills the guard's process and finds
+      the browser dead.
+- [ ] `bun run beep map cleanup --target <own-app target>` leaves no listed record, and leaves a record a test
+      edited after the agent did.
+
+Pull request 2:
+
+- [ ] `history/` holds trial 1's record (the driver, with tool calls counted per driver and harness), trial 2's
+      (each MCP server under bunx) and trial 6's (every tool, and whether it asked for a `.map` file).
+- [ ] The `explorer` skill, walked on the own app from Claude Code and from Codex, writes a state graph that
+      `bun run beep map validate` accepts.
+- [ ] `@playwright/mcp` reads 0.0.86 in `.mcp.json`, `.codex/config.toml`, `.claude/agents/qa.md` and
+      `docs/kit.md`; `bun run beep config-sync --check` passes.
+
+Pull request 3:
+
+- [ ] `bun run beep map components --target <own-app target>` writes one entry per component, variant and state,
+      each with the path and hash of a screenshot that is not in the repository.
+- [ ] `history/` holds trial 5's record: whether fibers gave readable names on the own app's production build.
+
+Pull request 4:
+
+- [ ] `packages/tooling/tool/app-map/test/Rules.slow.test.ts` passes: the five kinds of rule, live, on the fixture
+      as GraphQL and as REST.
+- [ ] `bun run beep map introspect` against the fixture keeps one dated result and refuses a second request.
+- [ ] `bun run beep map shapes --target <own-app target>` writes Effect v4 Schemas that decode the captured bodies,
+      and its OpenAPI output is compared with the app's own `/api/v1/openapi.json` in a test.
+
+Pull request 5:
+
+- [ ] `packages/tooling/tool/app-map/test/Attack.slow.test.ts` passes: every attack of the brief's trial 7 is
+      refused before it reaches the server, and the record list matches what the server logged.
+- [ ] `bun run beep map test --target <own-app target>` replays the flow the test skills wrote, with one worker and
+      a trace.
+- [ ] `bun run beep map stack` on a saved capture of the own app names its stack with the evidence for each
+      finding, and sends no request but the one DNS query per apex.
+
+Pull request 6:
+
+- [ ] `history/` holds trial 8's record: the three layouts, the five questions, the tokens read and the answers.
+- [ ] `bun run beep map validate --target <own-app target>` passes on the own app's map, and fails in a test when a
+      HAR, a trace, a screenshot or a session file is planted in the store.
+- [ ] `git ls-files` holds no HAR, trace, video, session file or browser profile outside the package's fixture
+      folder.
+
+## Decisions
+
+In [the exploration's decisions](../../explorations/app-mapping-tools/decisions/):
+[the brief matches](../../explorations/app-mapping-tools/decisions/2026-12-04-the-app-mapping-tools-brief-matches.md),
+[Firecrawl is set up in the goal](../../explorations/app-mapping-tools/decisions/2026-12-04-firecrawl-is-set-up-in-the-goal.md),
+[the session check waits for the first real session](../../explorations/app-mapping-tools/decisions/2026-12-04-the-session-check-waits-for-the-first-real-session.md)
+and [the name](../../explorations/app-mapping-tools/decisions/2026-12-04-the-packet-and-goal-are-named-app-mapping-tools.md).

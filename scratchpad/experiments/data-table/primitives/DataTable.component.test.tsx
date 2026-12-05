@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import * as ReactDOMServer from "react-dom/server"
 
@@ -40,7 +41,7 @@ describe("today's frame, carried", () => {
         </>
       }
     >
-      <DataTableRow>
+      <DataTableRow line="item:washer">
         <DataTableCell column={nameColumn} refused={false}>
           Washer
         </DataTableCell>
@@ -59,14 +60,30 @@ describe("today's frame, carried", () => {
   })
 
   it("gives each cell its column's width and today's classes, a refused one tinted", () => {
-    expect(html).toContain('overflow-hidden bg-danger text-danger-foreground" style="position:relative;width:104px">Missing')
+    expect(html).toContain(
+      'overflow-hidden bg-danger text-danger-foreground" style="position:relative;width:104px" tabindex="-1" data-grid-column="sku">Missing'
+    )
   })
 
   it("holds a pinned column at its edge over the row's background, as today's pinning does", () => {
     expect(html).toContain(
       'overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))]'
     )
-    expect(html).toContain('style="inset-inline-start:0px;position:sticky;width:200px;z-index:20">Washer')
+    expect(html).toContain(
+      'style="inset-inline-start:0px;position:sticky;width:200px;z-index:20" data-pin="start" tabindex="-1" data-grid-column="name">Washer'
+    )
+    // A column held nowhere carries no mark; the held ones' trailing edge is drawn only while the region is scrolled.
+    expect(html).toContain('style="position:relative;width:104px" tabindex="-1" data-grid-column="sku">Missing')
+    expect(html).toContain("[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-")
+  })
+
+  it("marks each row with its line and each cell with its column, makes no cell a Tab stop of its own and adds no role", () => {
+    expect(html).toContain('data-grid-line="heading" data-grid-kind="Heading"')
+    expect(html).toContain('data-grid-line="item:washer" data-grid-kind="Item"')
+    expect(A.length(Str.split(html, 'data-grid-column="'))).toBe(5)
+    // The grid's one stop is set by the region once the table is drawn; the markup holds none.
+    expect(html).not.toContain('tabindex="0"')
+    expect(html).not.toMatch(/role="(grid|row|gridcell|columnheader|rowheader)"/)
   })
 
   it("pads the scrolling region by the held columns' widths, so a cell scrolled into view is never under them", () => {
@@ -153,5 +170,98 @@ describe("today's heading, carried", () => {
     expect(plain(false, [{ id: "Boolean.Words", words: "On or Off" }])).toContain("lucide-chevrons-up-down")
     expect(plain(true, [])).toContain("lucide-chevrons-up-down")
     expect(plain(false, [])).toBe('<div class="truncate">Active</div>')
+  })
+})
+
+describe("a heading's resize handle", () => {
+  const resize = {
+    label: "Unit cost",
+    width: 104,
+    range: [48, 800] as const,
+    onStart: () => undefined,
+    onMove: () => undefined,
+    onStep: () => undefined,
+    onEnd: () => undefined,
+    onReset: () => undefined
+  }
+  const html = ReactDOMServer.renderToStaticMarkup(
+    <DataTableHead column={skuColumn} sort={undefined} resize={resize}>
+      Unit cost
+    </DataTableHead>
+  )
+
+  it("is a separator named for its column, its width said as its value, and no Tab stop", () => {
+    expect(html).toContain('role="separator"')
+    expect(html).toContain('aria-label="Resize Unit cost"')
+    expect(html).toContain('aria-valuenow="104"')
+    expect(html).toContain('aria-valuetext="104 pixels"')
+    expect(html).toContain('aria-valuemin="48"')
+    expect(html).toContain('aria-valuemax="800"')
+    expect(html).toContain('tabindex="-1"')
+  })
+
+  it("is not drawn at rest, only while hovered, focused or dragged", () => {
+    expect(html).toMatch(/class="[^"]*\bopacity-0\b[^"]*hover:opacity-100[^"]*focus-visible:opacity-100[^"]*"/)
+  })
+
+  it("is absent from a heading the view does not size", () => {
+    const plain = ReactDOMServer.renderToStaticMarkup(
+      <DataTableHead column={skuColumn} sort={undefined}>
+        Blanks
+      </DataTableHead>
+    )
+    expect(plain).not.toContain("separator")
+  })
+})
+
+describe("a long body", () => {
+  // A body of `count` item rows, drawn by the frame from its lines.
+  const body = (count: number) =>
+    ReactDOMServer.renderToStaticMarkup(
+      <DataTable
+        label="Items"
+        toolbar={null}
+        columns={[nameColumn, skuColumn]}
+        head={<DataTableHead column={nameColumn} sort={undefined}>Name</DataTableHead>}
+        foot={<DataTableCell column={nameColumn} refused={false}>total</DataTableCell>}
+        lines={{
+          count,
+          kindOf: () => "Item",
+          keyOf: (index) => `item:${index}`,
+          openOf: () => false,
+          draw: (index, rowIndex) => (
+            <DataTableRow key={index} line={`item:${index}`} rowIndex={rowIndex}>
+              <DataTableCell column={nameColumn} refused={false}>{`row ${index}`}</DataTableCell>
+            </DataTableRow>
+          )
+        }}
+      />
+    )
+  const count = (html: string, text: string) => Str.split(html, text).length - 1
+
+  it("draws every row of 500 or fewer, with no spacer, row count or row index", () => {
+    const html = body(155)
+    expect(count(html, 'data-grid-kind="Item"')).toBe(155)
+    expect(html).not.toContain("aria-rowcount")
+    expect(html).not.toContain("aria-rowindex")
+    expect(html).not.toContain('aria-hidden="true"')
+    expect(html).not.toContain("overflow-anchor")
+    expect(count(body(500), 'data-grid-kind="Item"')).toBe(500)
+  })
+
+  it("draws the rows near the top of 2,000 and a spacer for the rest, each row saying its place", () => {
+    const html = body(2_000)
+    // The view before it is measured: 1,200 pixels of 37-pixel rows (33 rows) and ten more.
+    expect(count(html, 'data-grid-kind="Item"')).toBe(43)
+    expect(html).toContain('aria-rowcount="2002"')
+    expect(html).toContain('aria-rowindex="1"')
+    expect(html).toContain('aria-rowindex="2"')
+    expect(html).toContain("row 42")
+    expect(html).not.toContain("row 43")
+    expect(html).toContain('aria-rowindex="2002"')
+    // One spacer below, as tall as the rows left out, hidden from a screen reader.
+    expect(count(html, 'aria-hidden="true"')).toBe(1)
+    expect(html).toContain(`height:${(2_000 - 43) * 37}px`)
+    expect(html).toContain("[overflow-anchor:none]")
   })
 })

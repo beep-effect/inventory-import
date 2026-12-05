@@ -5,14 +5,24 @@ import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { longCopies, repeatSample } from "./LongSample.rules.ts"
 import { sampleItemsLayer } from "./SampleItems.layer.ts"
 import { SampleItems } from "./SampleItems.service.ts"
-import { ScratchItems } from "./ScratchItems.query.ts"
+import { ItemSample, ScratchItems } from "./ScratchItems.query.ts"
 
 const handlers = ScratchItems.toLayer(
-  Effect.map(SampleItems, (samples) =>
-    Effect.fn("ScratchItems.read")(({ sample }, { after, take }) => {
-      const rows = samples[sample]
+  Effect.gen(function* () {
+    const samples = yield* SampleItems
+    // The long sample is made the first time it is read, so the two files' load is what it was.
+    const long = yield* Effect.cached(Effect.sync(() => repeatSample(samples.Messy, longCopies)))
+    const rowsOf = (sample: ItemSample) =>
+      ItemSample.match(sample, {
+        Messy: () => Effect.succeed(samples.Messy),
+        Clean: () => Effect.succeed(samples.Clean),
+        Long: () => long
+      })
+    return Effect.fn("ScratchItems.read")(function* ({ sample }, { after, take }) {
+      const rows = yield* rowsOf(sample)
       const start =
         after === undefined
           ? 0
@@ -23,9 +33,9 @@ const handlers = ScratchItems.toLayer(
       const entries = A.take(A.drop(rows, start), take)
       const cursor =
         start + entries.length < rows.length && A.isReadonlyArrayNonEmpty(entries) ? A.lastNonEmpty(entries).id : null
-      return Effect.succeed({ entries, cursor })
+      return { entries, cursor }
     })
-  )
+  })
 )
 
 class ScratchItemsModel extends Domain.Model(

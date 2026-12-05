@@ -128,7 +128,7 @@ His answers of 2026-11-29 (the exploration's DECISIONS, "Move 3 opens"):
 | 2: D1 behind the ports, and the handlers | host-16, catalog-05, 16, 17, 19, 20, 21, 24, 25, host-18, host-21, host-22, tests-19, 22, 23, 24, 25 | doing [audit read again](history/2026-12-04-move-3-reaudit.md) |
 | 3: hosted, under `alchemy dev` | host-14, host-17, host-20, tests-20 | doing [read again](history/2026-12-04-move-3-reaudit.md) |
 | 4: the screens | web-09 to 15, web-19, 20, 21, 23 to 28, catalog-03, tests-26 | doing |
-| 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | todo |
+| 5: what leaves once nothing calls it | catalog-06 (the endpoint), catalog-30, host-19, tests-15, tests-16 | doing [catalog-06b](history/2026-12-05-catalog-06b-the-store-decide-goes.md) |
 | 6: his stage | tests-21 | todo [notes](history/2026-11-29-status-notes.md) |
 | Held, against an answered decision | catalog-26 | dropped [decision](../../decisions/2026-12-03-a-line-keeps-the-name-written-at-the-act.md) |
 | Closed by his answer | catalog-27 | dropped [decision](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md) |

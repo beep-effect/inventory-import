@@ -28,7 +28,8 @@ import { recordedAs } from "./CheckRecorder.service.ts"
 import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
-import { CheckTier, proofsTasks } from "./CheckTier.schema.ts"
+import type { RootRun } from "./CheckTier.schema.ts"
+import { CheckTier, proofsTasks, rootRunTasks } from "./CheckTier.schema.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
 
@@ -180,6 +181,26 @@ export const checkLawsCommand = Command.make(
   ),
   example({ does: "Every law, as CI's laws job runs them" })
 )
+/**
+ * Runs the laws that compare their ledger with main, one after another in this one process over one reading of the
+ * tree, each printing under its own name.
+ *
+ * @category programs
+ */
+export const checkLedgerLawsCommand = Command.make("ledger-laws", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./CheckLedgerLaws.task.ts")),
+    ({ ledgerLaws }) => ledgerLaws
+  )
+).pipe(
+  Command.withShortDescription(
+    "Run the laws that compare their ledger with main in one process, each under its own name, and fail if any fails"
+  ),
+  Command.withDescription(
+    "Run the 46 laws that compare their ledger with main (`ledger-laws:check`) one after another in one process, over one reading of the tree: git's list of the files and each file's text are read once, and the CLI starts once. Each prints what it prints alone, then its verdict under its own task's name; the run fails when any law fails. Never cached: main is no file turbo can hash. Each law still runs alone by its own name (`bun run beep laws dual`)."
+  ),
+  example({ does: "Every law that compares its ledger with main, in one process" })
+)
 /** Runs every package task of `check:ci` and no root law; accepts turbo's flags after `--`. */
 export const checkPackagesCommand = Command.make(
   "packages",
@@ -248,6 +269,67 @@ export const checkProofsCommand = Command.make(
     { words: "--nightly", does: "All of it with the walks and every mutant, nothing replayed, as the nightly" }
   ])
 )
+/** The words a root line hands on: turbo's flags, after `--`. */
+const rootRunArgs = {
+  args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
+}
+
+/** One of the root's test, lint and build through the check's runner, its turbo flags after `--`, recorded as its own. */
+const rootRunOf =
+  (run: RootRun) =>
+  ({ args }: { readonly args: ReadonlyArray<string> }) =>
+    checkRun(["turbo", "run", ...rootRunTasks(run), ...args]).pipe(
+      recordedAs(startOf({ subject: RunSubject.cases.Root.make({ run }), args }))
+    )
+
+/**
+ * Runs every test through turbo and the check's runner (`bun run test`); accepts turbo's flags after `--`.
+ *
+ * @category programs
+ */
+export const checkTestsCommand = Command.make("tests", rootRunArgs, rootRunOf("tests")).pipe(
+  Command.withShortDescription(
+    "Every test through the check's runner, bounded by the host's budget: fast, the proofs, the search, slow and live"
+  ),
+  Command.withDescription(
+    "Every test through turbo and the check's runner (`bun run test`): each package's fast tests, the models' proofs (`prove`), Verify's search (`verify`), the slow tests (`test:slow`) and the live test (`test:live`), as the root's line ran them. The runner gives turbo the host's widths (`--concurrency`, and `VITEST_MAX_WORKERS` for each task) and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails. The fold and the mutants are `check proofs`."
+  ),
+  examples([
+    { does: "Every test, bounded by the host's budget" },
+    { words: "-- --filter=@beep/cli-help", does: "One package's tests" }
+  ])
+)
+
+/**
+ * Runs every package's lint and the module-cycles law through turbo and the check's runner (`bun run lint`).
+ *
+ * @category programs
+ */
+export const checkLintCommand = Command.make("lint", rootRunArgs, rootRunOf("lint")).pipe(
+  Command.withShortDescription(
+    "Every package's lint and the module-cycles law through the check's runner, bounded by the host's budget"
+  ),
+  Command.withDescription(
+    "Every package's lint (oxlint) and the module-cycles law through turbo and the check's runner (`bun run lint`), as the root's line ran them. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing task no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails."
+  ),
+  example({ does: "Every package's lint and the cycles law, bounded by the host's budget" })
+)
+
+/**
+ * Runs the production build of every package through turbo and the check's runner (`bun run build`).
+ *
+ * @category programs
+ */
+export const checkBuildCommand = Command.make("build", rootRunArgs, rootRunOf("build")).pipe(
+  Command.withShortDescription(
+    "The production build of every package through the check's runner, bounded by the host's budget"
+  ),
+  Command.withDescription(
+    "The production build (`build` in every package) through turbo and the check's runner (`bun run build`), as the root's line ran it. The runner gives turbo the host's widths and counts the run among the host's check runs. With the runner's `--continue`, a failing build no longer stops the rest: every task runs, and the failures are named at the end with their logs. A `TURBO_TOKEN` that is an `op://` reference is read through 1Password first, as for every runner command, and the run stops if that read fails."
+  ),
+  example({ does: "The production build, bounded by the host's budget" })
+)
+
 /** The commands for running a check or reading its last summary. */
 export const checkCommand = Command.make("check").pipe(
   Command.withDescription("Run the check, a tier or a part of it, through turbo, or read how the last one ended"),
@@ -260,9 +342,13 @@ export const checkCommand = Command.make("check").pipe(
     checkProfileCommand,
     checkReplayCommand,
     checkLawsCommand,
+    checkLedgerLawsCommand,
     checkPackagesCommand,
     checkTypesCommand,
     checkProofsCommand,
+    checkTestsCommand,
+    checkLintCommand,
+    checkBuildCommand,
     checkHistoryCommand,
     checkBaselineCommand
   ])

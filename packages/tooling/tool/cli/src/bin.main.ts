@@ -5,8 +5,8 @@
  * `--version` alone loads no command (every package's check starts the CLI so, within a budget). Every other call
  * loads the group its first word names, alone, with the services its commands use, from a table of the groups
  * (`Groups.command.ts`): `hook <name>`, started by Claude Code before every Bash call of an agent, loads `hook` and
- * no repository, and a `laws` command loads no other group. A call that names no group, and `docs`, load the whole
- * tree. The one thing not to break: nothing this file imports by name loads a command or the table, so a start pays
+ * no repository, and a `laws` command loads no other group. A call that names no group, and `docs` but for
+ * `docs model`, load the whole tree. The one thing not to break: nothing this file imports by name loads a command or the table, so a start pays
  * for what it runs and nothing more.
  *
  * A rule that found problems has printed them and fails with `CheckFailed`, which only sets the exit code. A command

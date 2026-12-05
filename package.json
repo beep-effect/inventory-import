@@ -17,7 +17,7 @@
   "type": "module",
   "scripts": {
     "beep": "bun run packages/tooling/tool/cli/src/bin.main.ts --",
-    "build": "turbo run build",
+    "build": "bun packages/tooling/tool/cli/src/bin.main.ts check build --",
     "check": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier loop --",
     "check:changed": "bun packages/tooling/tool/cli/src/bin.main.ts check changed",
     "check:full": "bun packages/tooling/tool/cli/src/bin.main.ts check run --tier full --",
@@ -27,12 +27,12 @@
     "db:reset": "bun run --cwd apps/inventory db:reset",
     "dev": "bun run --cwd apps/inventory db:migrate && ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev packages/infra/src/InventoryLocal.stack.ts",
     "format": "oxfmt",
-    "lint": "turbo run lint @beep/repo-cli#cycles:check",
+    "lint": "bun packages/tooling/tool/cli/src/bin.main.ts check lint --",
     "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
     "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install",
     "purge": "bun packages/tooling/tool/cli/src/bin.main.ts purge",
     "start": "bun run --cwd apps/inventory preview",
-    "test": "turbo run test prove verify test:slow test:live",
+    "test": "bun packages/tooling/tool/cli/src/bin.main.ts check tests --",
     "version-sync": "bun packages/tooling/tool/cli/src/bin.main.ts version-sync"
   },
   "devDependencies": {
@@ -73,6 +73,7 @@
     "@distilled.cloud/github": "file:vendor/alchemy/distilled.cloud-github-480c28e.tgz",
     "@distilled.cloud/iceberg": "file:vendor/alchemy/distilled.cloud-iceberg-480c28e.tgz",
     "@distilled.cloud/neon": "file:vendor/alchemy/distilled.cloud-neon-480c28e.tgz",
+    "@distilled.cloud/resend": "file:vendor/distilled/resend-70dd6f7.tgz",
     "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-480c28e.tgz",
     "alchemy": "file:vendor/alchemy/alchemy-480c28e.tgz"
   },
@@ -85,6 +86,7 @@
     "@base-ui/react": "^1.9.0",
     "@better-auth/core": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
+    "@better-auth/i18n": "1.7.29",
     "@better-auth/scim": "1.7.29",
     "@cloudflare/workers-types": "^5.20261202.1",
     "@dnd-kit/core": "^6.3.1",
@@ -101,6 +103,7 @@
     "@floating-ui/react-dom": "^2.1.9",
     "@fontsource-variable/ibm-plex-sans": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@noble/hashes": "2.4.0",
     "@shadcn/react": "^0.3.1",
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.14.32",
@@ -145,6 +148,7 @@
   },
   "patchedDependencies": {
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
+    "alchemy@vendor/alchemy/alchemy-480c28e.tgz": "packages/patches/alchemy.patch",
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch"
   },

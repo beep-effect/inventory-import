@@ -18,9 +18,9 @@ import { PropertyApiName } from "../Identifier/Identifier.model.ts"
 import type { PropertyDefinition } from "../Property/Property.model.ts"
 import type { PropertyOrdering } from "./Ordering.model.ts"
 
-// PROVISIONAL R12, not asked: the port has no ordering policy, and no decision says which types sort. It assumes a
-// list or a group of fields has no one order of its own, as `allowedGroupings` gives them no grouping either
-// (decisions/2026-12-04-no-grouping-by-a-list-column.md decides grouping only), and that every scalar type sorts.
+// Every type that holds one value sorts; a list and a group of fields do not, as today's Items offers no sort on them
+// (decision a-list-column-does-not-sort), and their heading stays a plain label. The port has no ordering policy of
+// its own; this is the table's.
 /**
  * Whether a sort may key on each property type, keyed by type tag.
  *

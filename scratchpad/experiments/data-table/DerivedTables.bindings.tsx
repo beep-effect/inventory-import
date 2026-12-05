@@ -6,41 +6,26 @@
  */
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
 import { facetsShown, itemRows, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
-import {
-  itemsAlwaysShown,
-  itemsAround,
-  itemsDefaultOrder,
-  itemsFilterKinds,
-  itemsHeadings,
-  itemsQuickFacets,
-  itemsRangeFilters,
-  itemsTable
-} from "./DataTable.data.tsx"
-import { everyTypeSummary, everyTypeView, tableSummary, tableView, tableViewRefused } from "./DataTableView.atoms.ts"
-import type { DisplayColumn, HeadingMode, TableBinding } from "./DerivedTable.binding.ts"
+import { itemsAround } from "./DataTable.data.tsx"
+import { everyTypeViewBinding, itemsViewBinding } from "./DataTableView.atoms.ts"
+import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
+import { openingOf } from "./DerivedTable.binding.ts"
 import {
   everyTypeAll,
   everyTypeFacets,
-  everyTypeKey,
   everyTypeQuery,
-  everyTypeQuickFacets,
-  everyTypeRangeFilters,
   everyTypeRefused,
   everyTypeShown
 } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
-import { everyTypeAround, everyTypeTable } from "./EveryType.data.tsx"
-import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import { everyTypeAround } from "./EveryType.data.tsx"
 import { queryWords } from "./primitives/QueryWords.data.ts"
 import { itemsNoun } from "./primitives/QueryWords.rules.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
-
-const itemsRefused = Atom.make((get) => A.appendAll(get(tableQueryRefused), get(tableViewRefused)))
 
 /**
  * The items table: today's Items columns, kept in the address as today's Items page keeps them.
@@ -48,28 +33,22 @@ const itemsRefused = Atom.make((get) => A.appendAll(get(tableQueryRefused), get(
  * @category bindings
  */
 export const itemsBinding = Result.map(
-  itemsTable,
-  (table): TableBinding<ItemRow> => ({
+  itemsViewBinding,
+  ({ table, view, opened, refused, summary }): TableBinding<ItemRow> => ({
     id: "items",
     label: "Items",
     metadata: table.metadata,
     columns: table.columns,
     query: tableQuery,
-    view: tableView,
-    refused: itemsRefused,
+    view,
+    opened,
+    refused: Atom.make((get) => A.appendAll(get(tableQueryRefused), get(refused))),
     shown: shownRows,
     all: itemRows,
-    summary: tableSummary,
+    summary,
     facets: facetsShown,
-    quickFacets: itemsQuickFacets,
-    headings: itemsHeadings,
-    alwaysShown: itemsAlwaysShown,
-    filterKinds: itemsFilterKinds,
-    rangeFilters: itemsRangeFilters,
-    defaultOrder: itemsDefaultOrder,
+    ...openingOf(table),
     around: itemsAround,
-    rowKey: (row) => row.id,
-    titleOf: (row) => row.name,
     display: [],
     words: {
       noun: itemsNoun,
@@ -119,33 +98,22 @@ const blanksColumn: DisplayColumn<EveryTypeRow> = {
  * @category bindings
  */
 export const everyTypeBinding = Result.map(
-  everyTypeTable,
-  (table): TableBinding<EveryTypeRow> => ({
+  everyTypeViewBinding,
+  ({ table, view, opened, refused, summary }): TableBinding<EveryTypeRow> => ({
     id: "every-type",
     label: "Every type",
     metadata: table.metadata,
     columns: table.columns,
     query: everyTypeQuery,
-    view: everyTypeView,
-    refused: everyTypeRefused,
+    view,
+    opened,
+    refused: Atom.make((get) => A.appendAll(get(everyTypeRefused), get(refused))),
     shown: everyTypeShown,
     all: everyTypeAll,
-    summary: everyTypeSummary,
+    summary,
     facets: everyTypeFacets,
-    quickFacets: everyTypeQuickFacets,
-    headings: R.fromEntries(
-      A.map(table.columns, (column): readonly [string, HeadingMode] => [
-        column.property.name,
-        alignsRight(column.property.definition.dataType) ? "MenuEnd" : "Menu"
-      ])
-    ),
-    alwaysShown: ["name"],
-    filterKinds: {},
-    rangeFilters: everyTypeRangeFilters,
-    defaultOrder: [],
+    ...openingOf(table),
     around: everyTypeAround,
-    rowKey: everyTypeKey,
-    titleOf: (row) => row.name,
     display: [blanksColumn],
     words: {
       noun: { one: "row", many: "rows" },

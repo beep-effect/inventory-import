@@ -371,7 +371,9 @@ The contract is versioned: it is served under `/api/v1` from `src/api/v1/`. Rout
 `/api/auth/*`) are never versioned. The OpenAPI document is generated from the contract at `/api/v1/openapi.json`, in
 development and in production. A development build also serves the API reference page (Scalar) at
 `http://localhost:1337/api/v1/docs` under `bun run dev`, from the bundled script under its own content security policy; a production
-build has no such page, and does not carry Scalar's 3 MB. The descriptions there are from `$I.annotate("Name", { description })` on a plain schema
+build has no such page, and does not carry Scalar's 3 MB. The page offers two documents, "Inventory API" and "Authentication"
+(Better Auth's, fetched from `/api/auth/open-api/generate-schema`, which only a development build serves), through Scalar's
+`sources`; each keeps its own base ([docs/auth.md](auth.md)). The descriptions there are from `$I.annotate("Name", { description })` on a plain schema
 and `Schema.annotateKey({ description })` on a field: write them for the person who reads the page. An `annotateKey`'s `messageMissingKey` words
 the 400 for a missing field and does not reach the page. A description on the decoded side of a schema that
 transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded($I.named("Name", { description }))`.
@@ -406,24 +408,21 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
 - **Each Confirm is a recorded batch.** One `importBatch` row per Confirm; each record it creates names it
   (`batchId`) and starts at `revision` 1. Records, outcomes, changes, the audit line and the import's status are one
   atomic batch, and every statement checks that the import is still open, so a second Confirm writes nothing.
-- **A save names what its decisions were made on.** `PUT /api/v1/imports/:id/decisions` takes `SaveRequest`: the
-  rows whose decision is new or taken back, and `madeOn`, for each row of `set`, the draft's revision the screen held
-  when that row was last decided (a key that names no row of `set` is not read). Each column choice records the first
-  revision that has it (`MappingChoice.at`) and each match the fields it moved (`ColumnMove`); every row is judged on
-  its own revision by `withoutStaleDecisions` (`packages/catalog/domain/src/Import/Rematch.rules.ts`), and a part of
-  its decision that rests on a column matched again since is not applied, of four kinds: an accept or an undone fix
-  of that field (`accept`, `undo`), a Replace, Keep-stored or keep-one-of-two after the SKU's column (`stored`,
-  `twin`), a Replace or Keep-stored after another column where the row now compares otherwise with its stored item
-  (`stored`). The rest of the row's decision is applied, and the answer names each part in `notApplied` by row, field
-  and kind. A confirm carries the same `madeOn` for the rows it carries, and is refused whole (`AcceptsTakenBack`,
-  409) when any part of one of them would not be applied.
-- **A row that waited is written only over what its sender knew.** A save's `over` names, for each row that waited (a
-  failed save, a reload, a closed tab), the decisions the sender knows the server may hold of it. Such a row is
-  written only while what is stored is one of them, or one of them with what a match took back since removed (the same
-  `withoutStaleDecisions`, on the row's `madeOn`), or already what the save leaves (the same save sent again); otherwise
-  it is not written and the answer names it in `decidedSince` with what is stored. The comparison and the write are
-  one: the save's lists are put only while the draft is at the revision the comparison read, so a save, a match or a
-  confirm in between makes it be compared again (`Waited.rules.ts`, `test/server/WaitedRows.slow.test.ts`).
+- **A confirm names what its unsent decisions were made on.** `ConfirmRequest` carries the rows the screen has not
+  sent yet and `madeOn`, for each row of `set`, the draft's revision the screen held when that row was last decided (a
+  key that names no row of `set` is not read). Each column choice records the first revision that has it
+  (`MappingChoice.at`) and each match the fields it moved (`ColumnMove`); every row is judged on its own revision by
+  `withoutStaleDecisions` (`packages/catalog/domain/src/Import/Rematch.rules.ts`), and a part of its decision that
+  rests on a column matched again since would not be applied, of four kinds: an accept or an undone fix of that field
+  (`accept`, `undo`), a Replace, Keep-stored or keep-one-of-two after the SKU's column (`stored`, `twin`), a Replace or
+  Keep-stored after another column where the row now compares otherwise with its stored item (`stored`). The confirm
+  is refused whole (`AcceptsTakenBack`, 409) when any part of one of them would not be applied. A row's decision
+  already sent is a command to the import's model, below.
+- **A row's act is refused by name when someone acted on it first.** The screen sends each press as a command that
+  names what its sender saw (`DecideRow`, `UndoRowStep`, `DecideGroup`, `UndoGroup`); the import refuses one made on
+  an older picture (`DecidedSince`, `PutBackSince`, `NoLongerThere`, `UndoneSince`, `MatchedSince`), and the screen
+  holds it and shows both decisions. The comparison and the record are one decision, so nothing lands in between
+  (`packages/catalog/domain/test/Review.story.test.ts`).
 - **A match takes back what rests on the columns it moves, and keeps what it took.** The same rule, on the stored
   decisions as if each was made on the revision before the match, in the match's own atomic write; what it took back
   is kept with the draft by field and kind (`ImportView.takenBack`, the first 200 rows named and all counted) so every
@@ -462,8 +461,8 @@ the confirm, the result and the take-back key each record on its own id. Files: 
 
 - **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/domain/src/Review/Review.rules.ts` says how a row becomes items; the review screen
   uses it, and the server reviews with `ItemsOfRow` (`packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`), which defaults to it. Never give the server another in the app: the
-  confirm would then write records the screen never showed. A test provides its own (`Effect.provideService(ItemsOfRow,
-  counting)` in `packages/catalog/domain/test/WaitedRows.test.ts`).
+  confirm would then write records the screen never showed. A test may provide its own with
+  `Effect.provideService(ItemsOfRow, ...)`.
 - **A record has its own id; its row keeps its number.** Each record of a row has a `part` (1, 2, ...) and the
   file's word for it (`label`, "Feb"). Its id is `rowId({ rowNumber, part })`, `row-8.2`; decisions, rivals,
   rechecks (`recheckRow` takes the id), what an earlier confirm created (`createdIds`) and the stored outcomes are

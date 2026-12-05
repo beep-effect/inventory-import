@@ -1,0 +1,51 @@
+---
+type: Plan
+title: "app-mapping-tools, plan"
+description: The steps of the app-mapping-tools goal in seven pull requests and a closing one, their status, and what each waits on.
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective, the constraints and acceptance; the
+[brief](../../explorations/app-mapping-tools/BRIEF.md) holds the sketch, step by step. Status is `todo`, `doing`,
+`done` or `dropped`.
+
+Not started. Benjamin starts the goal. Steps 1 to 4 need no browser. Every step from 5 on opens a browser or a
+local server, which the compute limit on the workstation pauses: they wait until Benjamin lifts it or gives this
+goal an exception.
+
+| # | Step | PR | Waits on | Status |
+| --- | --- | --- | --- | --- |
+| 1 | The redactor moves from `@beep/agent-record` to a foundation package made by `create-package`; agent-record imports it | 1a | nothing | doing |
+| 2 | `@beep/app-map` made by `create-package --family tooling`, its own CLI, the `map` group forwarded by `beep`; schemas `Target`, capture manifest, record list | 1a | 1 | doing |
+| 3 | The guard as a pure function, with the hostile corpus | 1a | 2 | doing |
+| 4 | `map scrub` and its by-value check | 1a | 1, 2 | doing |
+| 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | todo |
+| 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | todo |
+| 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | todo |
+| 8 | `map cleanup` | 1b | 6 | todo |
+| 9 | Trial 4: the streaming fixture | 1b | 7 | todo |
+| 10 | Trial 1: the driver | 2 | PR 1b merged | todo |
+| 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | todo |
+| 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
+| 13 | The `explorer` skill and `map routes` | 2 | 10 | todo |
+| 14 | Firecrawl's MCP server pinned; the skill's public-site section | 2 | 12 | todo |
+| 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | todo |
+| 16 | `map components`; trial 5 | 3 | PR 2 merged | todo |
+| 17 | Clips; design tokens | 3 | 12, 16 | todo |
+| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | todo |
+| 19 | `map introspect` | 4 | 18 | todo |
+| 20 | `map operations` | 4 | 19 | todo |
+| 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | todo |
+| 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | todo |
+| 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |
+| 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo |
+| 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | todo |
+| 26 | `map validate`, the `map-keeper` skill, the commands' rows in the docs | 6 | 25 | todo |
+| 27 | Close the goal: the SPEC's status, the Acceptance boxes, a closing note | closing | PR 6 merged | todo |
+
+Benjamin's: starting the goal; lifting the compute limit, or excepting this goal from it, before step 5; and, if a
+trial's attack gets past the guard and cannot be closed in the browser, whether the guard becomes a local proxy
+(the brief's "What a route handler cannot close").
+
+Each trial leaves a record in `history/` named for it, which the SPEC's Acceptance cites.

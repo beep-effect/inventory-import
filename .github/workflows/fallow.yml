@@ -71,11 +71,25 @@ jobs:
         if: ${{ steps.profile.outputs.run != 'false' }}
         with:
           command: audit
+          # Compare the tested merge with its actual base, as the profile and security steps do.
+          changed-since: HEAD^1
           config: .fallowrc.jsonc
           fail-on-issues: true
           comment: true
           annotations: true
           branded-token: false
+      - name: Enforce complexity limits on introduced test functions
+        if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
+        run: bun run beep ci fallow-tests fallow-results.json
+      # The sticky comment shows changed lines. The native report also identifies each function's attribution
+      # and effective severity, including blockers whose declaration sits outside the changed lines.
+      - name: Save the native Fallow verdict
+        if: ${{ !cancelled() && steps.profile.outputs.run != 'false' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fallow-audit
+          path: fallow-results.json
+          if-no-files-found: error
       # Security candidates on the lines the pull request changed, for a person or an agent to check, in a sticky
       # comment of their own and never in the Security tab (decision 8). The Action posts no comment for `security`
       # (its comment steps skip that command), so this step writes it: `bun run beep ci security` renders fallow's

@@ -6,39 +6,30 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
-import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
-import { aroundTable, labels, quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
-import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
-import { day, when } from "@inventory/ui/Dates.rules"
+import { aroundTable, labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
-import type { HeadingMode } from "./DerivedTable.binding.ts"
 import { itemsDerived } from "./ItemsDerived.data.ts"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
-import { NumberFormat, PropertyOrConstant, ValueFormat } from "./core/ValueFormat/index.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
-import * as Cell from "./primitives/Cell.component.tsx"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import { inDollars, inItsUnit, inUom, itemsColumnOrder, itemsFlagParameters, itemsOpening, itemsTableKeep, laidOut } from "./source/ItemTableSettings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
+import { longCopies } from "./source/LongSample.rules.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
-import type { ConditionKind } from "./table/Condition.ts"
 import { readByDerived } from "./table/Derived.ts"
-import { FlagWords, FormatParameters } from "./table/FormatChoice.ts"
-import { everyDigitOptions } from "./table/FormatChoice.rules.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
-import { Table as DataTable } from "./table/Table.ts"
-import { ColumnLayout } from "./table/TableView.ts"
+import { Table, withDefinition } from "./table/Table.ts"
+import { layoutOf } from "./table/TableOpening.rules.ts"
 import type { UntypedField } from "./table/UntypedField.schema.ts"
+
+export { headingArrowWidth, inUom } from "./source/ItemTableSettings.data.ts"
 
 /**
  * The file each sample was read from, as the screen names it.
@@ -47,7 +38,8 @@ import type { UntypedField } from "./table/UntypedField.schema.ts"
  */
 export const sampleFileNames = {
   [ItemSample.Enum.Messy]: "items_messy.csv",
-  [ItemSample.Enum.Clean]: "items_clean.csv"
+  [ItemSample.Enum.Clean]: "items_clean.csv",
+  [ItemSample.Enum.Long]: `items_messy.csv × ${longCopies}`
 } as const satisfies { readonly [K in ItemSample]: string }
 
 /**
@@ -67,208 +59,53 @@ export const itemsMetadata = Result.map(
 )
 
 /**
- * The items table: today's fifteen Items columns in today's order and words (`ItemColumnLayout.data.ts`), Active and
- * Discontinued as derived properties (a yes or no, a day). The SKU is drawn as a code, the category in the catalog's words, the quantity and the reorder point with the row's unit, the tags as
- * today's comma line, the dimensions and the vendors in today's words, and Added as the day with who added it.
+ * The Items table's checked definition and its materialized columns.
  *
  * @category data
  */
-/**
- * A quantity in the unit its row names: "3,911 BX", the unit read from the row's UoM as text.
- *
- * @category formatting
- */
-const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
-
-export const inUom: ValueFormat = ValueFormat.cases.Number.make({
-  format: NumberFormat.cases.CustomUnit.make({ unit: uomText, baseFormatOptions: everyDigitOptions })
-})
-
-// What the items' parametric formats may use: a quantity's unit is its row's UoM; a unit cost is in US dollars, as
-// today's money cell writes it.
-const inItsUnit = FormatParameters.make({ unit: O.some(uomText) })
-const inDollars = FormatParameters.make({
-  currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" }))
-})
-// decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md: each yes-or-no column declares one more
-// pair of words of its own; Default stays today's Yes and No.
-const inWords = (valueIfTrue: string, valueIfFalse: string) =>
-  FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue, valueIfFalse })) })
-
-export const itemsTable = Result.map(itemsMetadata, (metadata) =>
-  DataTable.of(metadata, experimentKit)
-    .columns(
-      "name",
-      "sku",
-      "category",
-      "uom",
-      "unitCost",
-      "quantityOnHand",
-      "reorderPoint",
-      "isActive",
-      "lotTracked",
-      "tags",
-      "firstReceivedOn",
-      "discontinuedOn",
-      "dimensions",
-      "vendors",
-      "createdAt"
-    )
-    .column("name", { label: labels.name })
-    .column("sku", { label: labels.sku, cell: Cell.Code })
-    .column("category", {
-      label: labels.category,
-      cell: ({ value }) => <Cell.TitledText text={categoryWords[value]} />,
-      words: (value) => categoryWords[value]
+export const itemsTable = withDefinition(itemsMetadata, experimentKit, (metadata) =>
+  Table.of(metadata, experimentKit)
+    .columns(...itemsColumnOrder)
+    .keep(itemsTableKeep)
+    .column("name", { label: labels.name, opening: laidOut("name") })
+    .column("sku", { label: labels.sku, cell: "Code", opening: laidOut("sku") })
+    .column("category", { label: labels.category, opening: { ...laidOut("category"), listed: true } })
+    .column("uom", { label: labels.uom, opening: { ...laidOut("uom"), filterKind: O.some("Select"), listed: true } })
+    .column("unitCost", { label: labels.unitCost, parameters: inDollars, opening: laidOut("unitCost") })
+    .column("quantityOnHand", {
+      label: labels.quantityOnHand, format: inUom, parameters: inItsUnit, opening: laidOut("quantityOnHand")
     })
-    .column("uom", { label: labels.uom })
-    .column("unitCost", { label: labels.unitCost, formats: inDollars })
-    .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom, formats: inItsUnit })
-    .column("reorderPoint", { label: labels.reorderPoint, format: inUom, formats: inItsUnit })
-    .column("isActive", { label: labels.isActive, formats: inWords("Active", "Inactive") })
-    .column("lotTracked", { label: labels.lotTracked, formats: inWords("Lot tracked", "Not tracked") })
+    .column("reorderPoint", {
+      label: labels.reorderPoint, format: inUom, parameters: inItsUnit, opening: laidOut("reorderPoint")
+    })
+    .column("isActive", {
+      label: labels.isActive, parameters: itemsFlagParameters.isActive,
+      opening: { ...laidOut("isActive"), plainHeading: true, filterKind: O.some("Select"), listed: true }
+    })
+    .column("lotTracked", {
+      label: labels.lotTracked, parameters: itemsFlagParameters.lotTracked,
+      opening: { ...laidOut("lotTracked"), plainHeading: true, filterKind: O.some("Select"), listed: true }
+    })
     .column("tags", {
-      label: labels.tags,
-      // An empty list is drawn blank before the cell (`resolveReader`), as today's card leaves it off.
-      cell: ({ value }) => (
-        <span className="block truncate" title={A.join(value, ", ")}>
-          {A.join(value, ", ")}
-        </span>
-      )
+      label: labels.tags, cell: "CommaList", opening: { ...laidOut("tags"), plainHeading: true, listed: true }
     })
-    .column("firstReceivedOn", { label: labels.firstReceivedOn })
-    .column("discontinuedOn", { label: labels.discontinuedOn })
-    .column("dimensions", {
-      label: labels.dimensions,
-      cell: ({ value }) => <span className="tabular-nums">{dimensionsText(value)}</span>
+    .column("firstReceivedOn", { label: labels.firstReceivedOn, opening: laidOut("firstReceivedOn") })
+    .column("discontinuedOn", {
+      label: labels.discontinuedOn, opening: { ...laidOut("discontinuedOn"), plainHeading: true }
     })
+    .column("dimensions", { label: labels.dimensions, opening: { ...laidOut("dimensions"), plainHeading: true } })
     .column("vendors", {
-      label: labels.vendors,
-      cell: ({ value }) => (
-        <span
-          className="block truncate"
-          title={A.join(
-            A.map(value, (vendor) => vendor.vendorName),
-            ", "
-          )}
-        >
-          {vendorsText(A.map(value, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred })))}
-        </span>
-      )
+      label: labels.vendors, cell: "VendorNames", opening: { ...laidOut("vendors"), plainHeading: true }
     })
-    .column("createdAt", {
-      label: labels.createdAt,
-      // As today's Added: the day in words and who, the full time on hover.
-      cell: ({ value, row }) => (
-        <span title={`${when(value)} · ${row.createdBy}`}>
-          {day(value, DateTime.nowUnsafe())} · {row.createdBy}
-        </span>
-      )
-    })
+    .column("createdAt", { label: labels.createdAt, cell: "AddedBy", opening: laidOut("createdAt") })
+    .opening(itemsOpening).definition
 )
 
-/**
- * The room a heading's arrow takes from its label: the icon (16 px, the trigger's `[&_svg]:size-4`) and the gap before
- * it (6 px, its `gap-1.5`), in `DataTableColumnHeader`.
- *
- * @category data
- */
-export const headingArrowWidth = 16 + 6
+/** The opening layout read from the checked Items definition. */
+export const itemsLayout = Result.map(itemsTable, ({ definition }) => layoutOf(definition))
 
-// decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md: the two plain headings that gained the arrow and whose
-// label it cut at today's width ("Acti…", "Lot trac…") are widened by the arrow; every other column keeps today's.
-const widenedForTheArrow: ReadonlyArray<ColumnId> = ["isActive", "lotTracked"]
-
-const widthOf = (id: ColumnId): number => widths[id][0] + (A.contains(widenedForTheArrow, id) ? headingArrowWidth : 0)
-
-/**
- * How the items table lays each column out when it opens: today's width (`ItemColumnLayout.data.ts`), Active and Lot
- * tracked that plus the heading arrow's, and today's place in the queue to step aside, in the table's order.
- *
- * @category data
- */
-export const itemsLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
-  [
-    "name",
-    "sku",
-    "category",
-    "uom",
-    "unitCost",
-    "quantityOnHand",
-    "reorderPoint",
-    "isActive",
-    "lotTracked",
-    "tags",
-    "firstReceivedOn",
-    "discontinuedOn",
-    "dimensions",
-    "vendors",
-    "createdAt"
-  ] as const,
-  (id) =>
-    ColumnLayout.make({
-      property: PropertyApiName.make(id),
-      width: O.some(widthOf(id)),
-      stepsAside: widths[id][1],
-      // As today's Items: nothing is held (`ItemsPage.screen.tsx` pins no column); Every type shows a held column.
-      pin: "None"
-    })
-)
-
-/**
- * What today's Items table cannot use of the page beside its columns: the page's gutters and the frame's border.
- *
- * @category data
- */
+/** The page's gutters and the frame's border, outside the table's columns. */
 export const itemsAround = aroundTable
-
-/**
- * The quick filters in the toolbar, as today's Items table has them: Category and UoM.
- *
- * @category data
- */
-export const itemsQuickFacets = A.map(quickFilters, (id) => PropertyApiName.make(id))
-
-/**
- * How each heading is drawn, as today's Items table draws it: a sort menu (its label at the end for a column of
- * numbers), or its label alone for a column today's table does not sort from its heading.
- *
- * @category data
- */
-export const itemsHeadings: Readonly<Record<string, HeadingMode>> = {
-  name: "Menu",
-  sku: "Menu",
-  category: "Menu",
-  uom: "Menu",
-  unitCost: "MenuEnd",
-  quantityOnHand: "MenuEnd",
-  reorderPoint: "MenuEnd",
-  isActive: "Label",
-  lotTracked: "Label",
-  tags: "Label",
-  firstReceivedOn: "Menu",
-  discontinuedOn: "Label",
-  dimensions: "Label",
-  vendors: "Label",
-  createdAt: "Menu"
-}
-
-/**
- * The order today's Items opens on, said on the SKU heading (`ItemsTable.data.ts`, `defaultSorting`): SKU ascending.
- * Reset sorting goes back to it; a search with no order chosen sets it aside.
- *
- * @category data
- */
-export const itemsDefaultOrder: ReadonlyArray<PropertyOrdering> = [
-  PropertyOrdering.make({ property: PropertyApiName.make("sku"), direction: O.some("Asc") })
-]
-
-/**
- * Today's Items table keeps its name column shown: it has no Hide and is not in the View list.
- *
- * @category data
- */
-export const itemsAlwaysShown: ReadonlyArray<PropertyApiName> = [PropertyApiName.make("name")]
 
 /**
  * What the adapter refuses of the same row with nothing left out: stocking, a union of three shapes.
@@ -328,27 +165,3 @@ export const itemsWords: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
   onFailure: (): ReadonlyArray<CodeWords> => [],
   onSuccess: codeWordsOf
 })
-
-/**
- * The columns today's Items reads as a list of values (`variant: "select"`) where their own type would read
- * otherwise: the unit is text, Active and lot tracking a yes or no, and today's lists each column's values.
- */
-export const itemsFilterKinds: Readonly<Record<string, ConditionKind>> = {
-  uom: "Select",
-  isActive: "Select",
-  lotTracked: "Select"
-}
-
-/** The columns the strip gives today's slider (numbers) or calendar (days). */
-export const itemsRangeFilters: ReadonlyArray<string> = ["quantityOnHand", "unitCost", "firstReceivedOn"]
-
-/** The columns the menus list the values of, with their counts. */
-export const itemsListedFacets: ReadonlyArray<PropertyApiName> = A.map(
-  ["category", "uom", "isActive", "lotTracked", "tags"],
-  (id) => PropertyApiName.make(id)
-)
-
-/** The number columns whose lowest and highest value the sliders show. */
-export const itemsBoundedFacets: ReadonlyArray<PropertyApiName> = A.map(["quantityOnHand", "unitCost"], (id) =>
-  PropertyApiName.make(id)
-)

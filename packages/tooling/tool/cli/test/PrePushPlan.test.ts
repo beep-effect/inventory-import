@@ -187,8 +187,22 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     { name: "CI vocabulary reasoner", args: turbo(["reason", "--filter=@inventory/ontology"]) },
     {
       name: "Fallow audit",
-      args: ["x", "--no-install", "fallow", "--config", ".fallowrc.jsonc", "audit", "--changed-since", "0123abc"]
+      args: [
+        "x",
+        "--no-install",
+        "fallow",
+        "--config",
+        ".fallowrc.jsonc",
+        "audit",
+        "--changed-since",
+        "0123abc",
+        "--format",
+        "json",
+        "--output-file",
+        "fallow-results.json"
+      ]
     },
+    { name: "Fallow test functions", args: beep("ci", "fallow-tests", "fallow-results.json") },
     { name: "Fallow security candidates (advisory findings)", args: beep("ci", "security", "0123abc") },
     {
       name: "Preview production bundle",
@@ -806,6 +820,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI model mutants", "2x4", "2x2"],
         ["CI vocabulary reasoner", "4x4", "3x2"],
         ["Fallow audit", "no turbo", "no turbo"],
+        ["Fallow test functions", "no turbo", "no turbo"],
         ["Fallow security candidates (advisory findings)", "no turbo", "no turbo"],
         ["Preview production bundle", "2x4", "2x2"],
         ["Preview Wrangler bundle dry run", "no turbo", "no turbo"]

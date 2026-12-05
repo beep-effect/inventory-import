@@ -23,15 +23,16 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 
+import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
+import * as schema from "@inventory/access-host/TrialSchema"
 
+import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import { ModelsInMemory, TestDatabase, noNetwork, settingsLayer, testOrigin, testSettings } from "./support/app.ts"
 import { trialOptions } from "./support/scim/options.ts"
-import { trialPostgres } from "./support/scim/postgres.ts"
-import * as schema from "./support/scim/schema.ts"
 
 const coreUser = "urn:ietf:params:scim:schemas:core:2.0:User"
 const coreGroup = "urn:ietf:params:scim:schemas:core:2.0:Group"
@@ -41,8 +42,12 @@ const userBody = (name: string) => ({ schemas: [coreUser], userName: name, email
 layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
   it.effect(
     "provisions an organization-scoped directory through the site and rolls back a failed PostgreSQL commit",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, FileSystem.FileSystem | Scope.Scope> {
-      const pool = yield* trialPostgres
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+      FileSystem.FileSystem | Scope.Scope
+    > {
+      const pool = yield* temporaryPostgres
       const [empty, declared] = yield* Effect.all(
         [Effect.promise(() => generateDrizzleJson({})), Effect.promise(() => generateDrizzleJson(schema))],
         { concurrency: 2 }
@@ -100,6 +105,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
       expect(plan.schemaProblems).toEqual([])
 
       const app = makeApp({
+        access: AccessLive,
         database: TestDatabase,
         identity: SessionIdentityLive,
         sessions: SessionLookupLive,

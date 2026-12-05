@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -30,7 +31,7 @@ import { D1 } from "@beep/d1/D1"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
@@ -52,10 +53,13 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { upload } from "./support/upload.ts"
 
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
@@ -182,7 +186,6 @@ const Around = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = inner.listPast
     const remove: ImportStoreShape["remove"] = inner.remove
     const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const decide: ImportStoreShape["decide"] = inner.decide
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
@@ -213,7 +216,6 @@ const Around = Layer.effect(
       listPast,
       remove,
       decisions,
-      decide,
       choices,
       createdRows,
       reopen,
@@ -421,22 +423,18 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports">
+      Models | TestApiNeeds<"activity" | "imports">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
+      // Dana decides a row Marcus's screen has not shown: the import's record moves on by one act.
       const set = { "row-2": decisionFromFlags({ out: true }) }
-      yield* client.imports
-        .decide({
-          params,
-          payload: SaveRequest.make({ over: {}, madeOn: { "row-2": staged.revision }, set, clear: [] })
-        })
-        .pipe(as("mem_dana"))
+      yield* savedBy({ who: Members.dana, id: staged.id, set })
       const before = yield* client.activity.recent().pipe(marcus)
       const moved = yield* Effect.flip(
         client.imports.commit({ params, payload: confirmOf(staged, staged.revision) }).pipe(marcus)

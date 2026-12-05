@@ -21,7 +21,7 @@ import { decisionsCommand } from "./commands/Decisions/Decisions.command.ts"
 import { depsCommand } from "./commands/Deps/Deps.command.ts"
 import { docsCommand } from "./commands/Docs/Docs.command.ts"
 import { effectIdiomsCommand } from "./commands/EffectIdioms/EffectIdioms.command.ts"
-import { agentsCommand, appCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
+import { agentsCommand, appCommand, mapCommand, ontologyCommand } from "./commands/Forward/Forward.command.ts"
 import { goalsCommand } from "./commands/Goals/Goals.command.ts"
 import { hookCommand } from "./commands/Hook/Hook.command.ts"
 import { i18nCommand } from "./commands/I18n/I18n.command.ts"
@@ -39,6 +39,7 @@ import { releaseCommand } from "./commands/Release/Release.command.ts"
 import { scriptsCommand } from "./commands/RootScripts/RootScripts.command.ts"
 import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
 import { scratchCommand } from "./commands/Scratch/Scratch.command.ts"
+import { secretsCommand } from "./commands/Secrets/Secrets.command.ts"
 import { vendorCommand } from "./commands/Vendor/Vendor.command.ts"
 import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.ts"
 
@@ -75,6 +76,7 @@ export const rootCommand = Command.make("beep").pipe(
     leftoversCommand,
     lintCommand,
     mutantsCommand,
+    mapCommand,
     ontologyCommand,
     patchesCommand,
     prCommand,
@@ -85,6 +87,7 @@ export const rootCommand = Command.make("beep").pipe(
     schemaIdiomsCommand,
     effectIdiomsCommand,
     scratchCommand,
+    secretsCommand,
     scriptsCommand,
     vendorCommand,
     versionSyncCommand

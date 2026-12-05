@@ -37,7 +37,7 @@ The states:
 | 12 | Number range on a slider | Same | Seen B. |
 | 13 | Slider bounds and steps | Same | Seen B (0 to 4426). |
 | 14 | Number as a box with its unit | Missing | No table of the experiment asks for one; the primitive is carried (`DataTableRangeFilter`). |
-| 15 | Date filter on the calendar | Same, plus | Seen B. Its label is yyyy-mm-dd (ruling 8, provisional). |
+| 15 | Date filter on the calendar | Same, plus | On the checked Items definition, selecting January 1 and June 30, 2024 showed 8 items. Both months appeared in full on the filter button. |
 | 16 | Text box as a quick filter | Missing | No table of the experiment names a text quick filter. |
 | 17 | Date presets | Same, plus | None today. Plus, by [the median and relative dates come back](../decisions/2026-12-04-median-and-relative-dates-come-back.md): Last 7 days, Last 30 days, This month and This year in the calendar filter, kept relative in the address (seen in the second build: Last 30 days read "2 of 155 items" with the clock at 2025-12-06). |
 | 18 | Filter menu trigger | Same | Seen B; a stand-in while it loads, seen C. |
@@ -225,6 +225,89 @@ ranges and the median as built. Seen at 1440x900 and 390x844, light and dark, on
 | N3 | Relative date ranges (C19) | Same, plus | Today counts; This month and This year are the whole month and year. Decided as built: `decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md`. Only its comment changed; not looked at again. |
 | N4 | The median of an even count (B2) | Same, plus | The mean of the middle two, of days the earlier; an instant still has no median (PT7). Decided as built: `decisions/2026-12-04-the-median-of-an-even-count.md`. Only its comment changed; not looked at again. |
 
+## Rows build 3 step A adds
+
+Moving, pinning and sizing a column, built on `data-table/slice-5-handled` (the brief's slice 5). With nothing moved,
+pinned or sized, the "Derived" tab reads as before: heading order, set and drawn widths, first row, totals row, the
+View list, the document's Tab order and the first three cards at 390 matched the record taken before the step, and
+each heading menu lists today's entries first. Seen at 1440x900 light and dark and at 390x844 light.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| G1 | Move left and Move right | Same, plus | After Group by in a heading's menu, each only where its column can move: never across a pinned boundary, never past a column the definition pins (Every type's String; `heldByDefinition`, still PROVISIONAL), and only on a heading that has a menu (`movesWithItsMenu`, decided: `decisions/2026-12-04-headings-with-a-menu-move-and-pin-and-every-column-resizes.md`). The Sort, Filter and Group menus and the View list list the columns in the table's order. Kept as `order=` only when it differs from the definition. Seen: Move right on SKU gave Name, Category, SKU; reload kept it; Move left wrote no key. |
+| G2 | Pin to start and Unpin | Same, plus | A person pins a column to the start (never the end; a link's `pin=<column>.end` is refused with a note, G11); it sticks as a definition-pinned column does; Unpin puts it back in its defined place, so pin then unpin writes no key (decided: `decisions/2026-12-04-an-unpinned-column-returns-to-its-defined-place.md`). Not offered where pinning would leave no room to scroll every value clear (`leavesRoom`, decided: `decisions/2026-12-04-pin-to-start-is-offered-while-the-pins-and-the-widest-column-fit.md`). Kept as `pin=<column>.start`. Seen: with every column shown, Unit cost pinned stayed at the frame's start while it scrolled 600 px. |
+| G3 | A column's resize handle | Same, plus | On every column of the view, drawn only on hover, focus or drag in the ring colour; a separator "Resize Unit cost" valued "104 pixels", 48 to 800 (less while a column is pinned). A drag keeps the drawn edge under the pointer in a stretched table; F2 on the heading's menu reaches it, Left and Right step 8 px, Enter or a double click return the defined width (`widthStep`, `resizeKey`, decided: `decisions/2026-12-04-f2-reaches-a-columns-resize-handle-and-a-key-press-is-8-px.md`). Not a Tab stop. Kept as `width=<column>.<px>`. Seen: drag +40 to 144, keys to 128, Enter to 104 and no key. |
+| G4 | Moving a column with no menu | Same, plus | The View list's grip (drawn on hover or focus, outside the item, so the list reads as today's) drags a column, or lifts it with Space and moves it with the arrows; a move across a pinned boundary is refused. Seen: Tags lifted up six places and dragged below Added. |
+| G5 | Cards | Same, plus | A card's lines follow the table's order; its heading stays the title column (`titleAt`, decided: `decisions/2026-12-04-a-cards-heading-stays-the-name-and-its-lines-follow-the-order.md`). Cards never move, pin or size. Seen at 390. |
+| G6 | The first drawn column | Changed | The group's button and the totals' row count stay in the first drawn column, as before; a moved or pinned narrow column there now holds them. At 122 px (Active moved first) the group's name is cut to nothing ("· 29 items"), and the count gives way to a calculation chosen under that column. Handed up, not changed. Seen. Since decided and built: G6 below, under "Rows the answers of build 3 change". |
+
+## Rows build 3 step B adds
+
+Keyboard movement through the cells, built on `data-table/slice-5-handled` after step A. With nothing focused, the
+"Derived" tab reads as before: headings, set and drawn widths, the first row, the totals row, every heading menu, the
+totals menu, the View list, the widths with every column shown and the first three cards at 390 matched the record
+taken before the step. Seen at 1440x900 light and dark.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| K1 | The table's Tab stops (changes C11) | Changed | The table is one Tab stop where it held 15: Tab from View reaches Name's heading, Tab leaves the table, Shift+Tab comes back to the cell left. A click on a cell or a heading, or a menu giving focus back, makes that cell the stop. The table keeps its table semantics, no `role="grid"` (decided: `explorations/data-table/decisions/2026-12-04-a-plain-table-with-arrow-keys-not-a-grid.md`). Seen. |
+| K2 | Arrows, Home, End and the page keys (C11) | Same, plus | Up and Down over the heading, the groups' rows, the rows and the totals; Left and Right along a line; Home and End to its ends; Ctrl+Home to Name's heading, Ctrl+End to the totals' last cell; Page Up and Page Down by the rows a screen holds (17 at 900 px), never past the first or the last body row. One pure rule, `gridIntent` (`primitives/GridMove.rules.ts`), held by `GridMove.test.ts` and `GridMove.property.test.ts`. Seen. |
+| K3 | A focused cell in view (C11) | Same, plus | A cell moved to is scrolled clear of the held heading, the totals and a pinned column (0 px between, seen at each), and nothing scrolls when it is already clear. The theme's focus ring (inset) shows the cell, in light and dark. Tab into the table while the rows are scrolled still scrolls them when the stop is a heading or a total, as today's frame does. Seen. |
+| K4 | Menus and groups by key (C11) | Same, plus | Enter or Space on a heading or a total opens its menu; Escape gives focus back to it without scrolling (before, Escape from a totals menu scrolled the rows 666 px). On a group's row Left closes it, Right opens it, Enter and Space toggle it, and Down goes on in the column it was entered from. Seen. |
+| K5 | The resize handle by key (changes G3) | Same, plus | F2 on a heading reaches its handle (the grid reads no F2); there Left and Right size, Enter resets, Escape returns, and the grid's other keys stay on it (`resizeKey`, decided as G3). Seen: 104 to 120 pixels, Up stayed, Escape back on the heading. |
+| K6 | A cell that holds controls (C11) | Missing | Enter to go into a cell's controls and Escape to leave them: no body cell holds a control yet (Every type's Blanks draws text), so nothing was built. |
+
+Rows A and B still read true after step C: on Messy (155 rows) nothing of the frame changed, and the keys of K2 to K4
+were seen again on the long sample (V5).
+
+## Rows build 3 step C adds
+
+Drawing only the rows near the view, built on `data-table/slice-5-handled` after step B. With nothing moved, pinned,
+sized or focused, the "Derived" tab reads as before: headings, set and drawn widths, the first row, the totals row,
+every heading menu, the totals menu, the View list, the Tab order, every column with all shown, the first three cards
+at 390, the table's attributes, the region's classes, the 155 body rows and the body's markup length matched the
+record taken before the step. The one difference is the file switch's third choice. Seen at 1440x900 light, and at
+390x844 on the long sample.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| V1 | A long sample | Same, plus | The file switch's third choice, "items_messy.csv × 97": the messy sample repeated 97 times, 15,035 items, every id, SKU and name across copies distinct, the names that repeat inside the sample repeating inside each copy (`source/LongSample.rules.ts`, built on its first read). Held by `source/LongSample.test.ts`. Seen: "15,035 items". |
+| V2 | Only the rows near the view are drawn (changes 52) | Same, plus | Past 500 rows (`virtualFrom`, decided: `decisions/2026-12-04-a-list-over-500-rows-draws-only-the-rows-near-the-view.md`) the body draws the rows the view meets and ten more each side (`overscanLines`, PROVISIONAL, a tuning value not asked), with spacer rows holding the room above and below; 500 or fewer draw every row as before. One pure rule, `rowWindow` (`table/RowWindow.rules.ts`), held by `RowWindow.test.ts` and `RowWindow.property.test.ts`; row heights measured per kind. Our own rule, not `@tanstack/react-virtual` (decided: `explorations/data-table/decisions/2026-12-04-a-long-list-is-windowed-by-a-rule-of-our-own.md`). Seen: 34 rows drawn at the top of 15,035; jumps, slow and fast wheels and the end never showed a spacer under the heading, in the middle or over the totals. |
+| V3 | Heading and totals held over a long body | Same | The heading stays at the frame's top and the totals at its foot while the body scrolls 556,367 px; a scroll draws neither of them again. Seen. |
+| V4 | Totals, counts and groups over every row | Same | Worked out over all rows, never the drawn ones: Unit cost's Sum on Long $1,996,260.1067 (97 × Messy's), Category = supplies "3,589 of 15,035 items", the five groups' counts adding to 15,035. Moving, pinning, sizing or opening a group no longer works them out again (critique F19). Seen. |
+| V5 | The keys over a long body (changes K2, K3) | Same, plus | Up, Down, Page Up, Page Down, Ctrl+Home and Ctrl+End move over every line, drawn or not: the grid reads the lines from the screen, and a line it lands on is drawn and focused after the next draw, scrolled clear of the heading and the totals. The focused row stays drawn while the frame scrolls away from it. Seen: Page Down to row 19 and 36, Ctrl+End then Up to row 15036 with 0 px over the totals, a wheel to the end with no blur, Down back to row 5 at 111 px; grouped, Left and Right on a group and Ctrl+End then Up to row 15041. |
+| V6 | Row count and row index for assistive tech | Same, plus | Only while windowed: the table's `aria-rowcount` (the lines plus the heading and totals, 15037) and each drawn row's `aria-rowindex`; spacer rows `aria-hidden`. A list of 500 or fewer carries none of them. Seen; held by `primitives/DataTable.component.test.tsx`. Not heard in a screen reader. |
+| V7 | Cards on a long list | Changed | Not windowed: 390x844 on Long drew 15,035 cards, the first after 6.2 s. Seen. Decided as built, the cost kept in the experiment's note: `decisions/2026-12-04-a-phones-cards-are-not-windowed-and-the-cost-is-recorded.md`. |
+
+## Rows the review of build 3 changes
+
+Fixes of the review of build 3, on `data-table/slice-5-handled`. With nothing moved, pinned, sized or focused the
+"Derived" tab reads as before: set widths, first row, no note. Seen at 1440x900 light, the pinned edge also dark, the
+View list also at 390x844.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| G4 | Moving a column from the View list (changes G4) | Same, plus | The grips are no Tab stop: the open list keeps today's one stop (its search box) and arrow path. Ctrl+Up and Ctrl+Down move the highlighted column a place within its run (held at the start, held nowhere; a column the definition holds never moves). Each run is its own sortable, so a drag or a lifted grip never shows a move across pinned columns. The live region names the column by its label and its place among the listed columns ("Unit cost moved to position 3 of 14 columns."), and a refused step says why. Seen. |
+| G7 | Held columns in a narrower frame (changes G2) | Same, plus | Where a frame cannot hold every pin and still show the widest other column (an address opened on a smaller screen), the last pins a person made scroll with the rest and the screen names them; the view and the address keep them (`heldInRoom`, decided: `decisions/2026-12-04-pins-a-narrower-screen-cannot-hold-scroll-with-the-rest.md`). Seen at 1024x768 with `?pin=uom.start,name.start&width=uom.800`. |
+| G8 | A held column's edge (changes G2) | Same, plus | While the table is scrolled sideways, the columns held at the start draw a hairline in the border colour on their trailing edge, heading and totals included; at rest nothing changes. Seen light and dark. |
+| G9 | Old addresses and repeated keys (changes G1) | Same | `pin=` reads as a set in the definition's order, as before this build (held against values from the reader at `9f4b6a91e`); pins made in another order also write `order=`. A key said twice reads its first value and the address note names the second. Seen. |
+| G10 | The drag's test (changes G3) | Same | The property lays the table out with a model of its own (each column spread in proportion to its set width, display columns included, any spread): the width is the whole one nearest the pointer, within 1 px where the table is spread at most twice. The browser measure stays the proof the model matches Chrome. |
+| V8 | A key on a line not yet drawn (changes V5) | Same | The cell stays pending in the grid's state until the draw that adds it (at most 3 s), so a late draw on a busy page cannot leave focus on the old cell while the stop names the new one. Seen with the page made busy on each key: focus and the stop agreed after every key. |
+
+## Rows the answers of build 3 change
+
+Fifteen answers of 2026-12-04, three of them built here on `data-table/slice-5-handled`, with one fix of the held
+columns' edge. With nothing moved, pinned, sized or focused, the "Derived" tab reads as before: the heading, body and
+totals rows' markup (also grouped by Category) and the View list's markup, its generated ids aside, were the same
+before and after; the first three cards at 390x844 read as before. Seen at 1440x900 light and at 390x844 light.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| G6 | A group's button and the row count (changes G6) | Same, plus | Both sit under the title column (Name) wherever it is drawn, moved or pinned; the cells before it hold their subtotals, as the cells after it do. A calculation chosen under a column drawn first shows in that column's totals cell; one chosen under Name takes the count's place there, as it did when Name was first. One rule, `titleAt` (`table/TitleColumn.rules.ts`), also names the card's heading. Decided: `decisions/2026-12-04-a-groups-name-and-the-row-count-sit-under-the-name-column.md`. Seen: Active moved first, grouped by Category, the button under Name read "Category: components · 29 items" whole; Filled under Active read "Filled 155 of 155" beside "155 items" under Name; Down from Active's heading reached the button, Left closed it, Right opened it, Enter toggled it, Down reached row 1's Active "Yes". |
+| G10 | Reset columns | Same, plus | View ends with "Reset columns", apart and centred as the faceted list's Clear filters, only while the order, a width or a pin differs from the definition's (`laidOutApart`). It puts the three back and leaves shown and hidden columns, formats, calculations, grouping, sort, filter and search (`resetColumns`, held by a property over any gestures). Decided: `decisions/2026-12-04-view-offers-reset-columns-after-a-change.md`. Seen: after Move right, Pin to start and a width, the address lost `order=`, `pin=` and `width=` and kept `search=`, `hide=` and `group=`. |
+| G11 | A link's pin to the end (changes G2) | Same | `pin=<column>.end` from a link is refused and the address note names it, as a width out of range is; the address's other keys still read. A column the table's definition holds at the end (none does today) stays there. Decided: `decisions/2026-12-04-a-link-cannot-pin-a-column-to-the-end.md`. Seen: `?pin=sku.end,unitCost.start&width=name.300` held Unit cost, sized Name and said "pin: "sku.end" pins to the end, which a link cannot." |
+| G8 | Two held columns' edge (changes G8) | Same, plus | A second column held at the start draws its own divider, so nothing scrolled underneath shows through between two held columns. Seen by its builder at 1440x900 with `?pin=sku.start,unitCost.start`, every column shown, scrolled 600 px; not looked at again here. |
+
 ## Rows slice 4 adds or changes
 
 Three more answers of 2026-12-04, built on `data-table/slice-4-headings-and-answers`. Read from the source and its
@@ -235,3 +318,30 @@ tests; none of the three is recorded as seen on screen.
 | H1 | A column whose format reads a unit (changes M4) | Same, plus | A column whose own format reads a unit lists only the formats that keep it: Default, Number, Thousands, Millions, Billions. Qty on hand and Reorder point no longer list Percent, Per mille and Basis points (which read "245,500%" for 2,455 BX, the unit dropped); a plain number column still lists every rule its type admits. Decided: `explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md`. Held by `table/FormatChoice.matrix.test.ts` and `table/TableAddress.test.ts`. |
 | H2 | Active and Lot tracked widths (changes 49, N1) | Changed | Today's 76 and 100 px plus the heading arrow's 22 px (16 px and a 6 px gap): 98 and 122 px, so "Active" and "Lot tracked" read whole beside the arrow; every other column keeps today's width. Decided: `decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md`. Held by `DataTable.test.ts`. |
 | H3 | Active's and Lot tracked's words (changes N1) | Same, plus | Default stays today's Yes and No. Format adds one declared pair each: Active "Active or Inactive", Lot tracked "Lot tracked or Not tracked", said alike by the cells, cards, group headings, facet list and filter menu, and kept in the address. Both headings' menus now list Format and Group by. Decided: `decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md`. Held by `DataTable.test.ts` and `table/TableAddress.test.ts`. |
+
+## Rows the answers of slice 6 change
+
+Three answers of 2026-12-04 built on `data-table/slice-6-answers`. With nothing switched on, moved or filtered the
+"Derived" tab reads as before: the headings at their set widths, row 1, the totals, one `tabindex="0"`; View gains only
+"Type icons" after Coverage. Seen at 1440x900 light and at 390x844 light.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| T1 | Type icons in the headings | Same, plus | Off at rest. View's "Type icons", composed as Coverage, puts the column's type icon before each heading's label (one rule, `typeIcon`, over the thirteen data types), kept as `icons=on`; a malformed value is refused with a note. Cards do not change. Decided: `decisions/2026-12-04-type-icons-are-off-until-switched-on-from-view.md`. While on, every column is drawn 22 px wider (the icon's 16 px and its 6 px gap, `iconRoom`), so each label reads whole beside its icon at its set width, as the decision's rationale has it; the view and the address keep each column's own width, and at rest nothing is added. Seen on Derived and Every type: at 1100x900 with Active and First received shown (the table wider than its frame) every label whole, where before UoM, Unit cost and First received were cut; at 1440 at rest the set widths as before. |
+| 15 | Date filter on the calendar (changes 15) | Same, plus | Its label reads in words in the reader's language with the month in full, as today's: "January 1, 2024 - June 30, 2024" in English, "1 de enero de 2024" in Spanish. The cells keep year-month-day. Decided: `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` and `decisions/2026-12-04-a-picked-days-month-is-written-in-full.md`. |
+| 28 | A day or a day range (changes 28) | Same | A day is read in the reader's zone, now decided: `decisions/2026-12-04-a-picked-day-is-read-in-the-readers-zone.md`. Its label as in 15. Not looked at again for the zone. |
+| C17 | Not set and the order of groups (changes C17) | Same, plus | Grouped by a yes or no, the Yes group comes first; sorted ascending, No first, and rows inside a group follow the sort. Decided: `decisions/2026-12-04-a-yes-group-comes-first-and-a-sort-puts-no-first.md`. Seen: "Active: Yes · 141 items" above "Active: No · 14 items", with or without `sort=isActive.asc`; grouped by Category and sorted by Active, No rows first in every group. |
+
+## Checks after switching the screens to table definitions
+
+At 1440 × 900, Derived opened with Name, SKU, Category, UoM, Unit cost, Qty on hand, Active and Vendors.
+Brass Washer M6 was first at $26.99 and 2,455 BX. The footer read 155 items, and the grid had one tab stop.
+The category groups counted 29, 26, 28, 35 and 37. Grouping by Active showed Yes (141) before No (14).
+Searching for Washer returned 7 items. Typing 20 and 30 in the Unit cost range returned 18.
+
+Showing Added displayed “Dec 31, 2025 · Sample import.” Type icons added 22 px to each of the eight columns.
+After moving SKU, pinning Unit cost and resizing it from 104 to 120 px by keyboard, Reset columns restored
+the opening layout and cleared the layout changes from the address. The long sample showed 15,035 items with
+35 row elements mounted at the top and 46 in the middle. At 390 × 844, Brass Washer M6 headed the first card
+and the document was 390 px wide. Every type opened with 40 rows and its String column pinned. Filtering
+for Yes showed 11 rows and kept the address empty.

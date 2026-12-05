@@ -9,14 +9,14 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
-import { readerLocale } from "./DataTable.atoms.ts"
-import { everyTypeMetadata, everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "./EveryType.data.tsx"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
+import { everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "./EveryType.data.tsx"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import type { Facet } from "./table/Facet.ts"
-import { FacetRequest } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
 import { TableKeep } from "./table/TableAddress.ts"
+import { withOrderShown } from "./table/QueryEdit.rules.ts"
+import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
 import { TableSource } from "./table/TableSource.ts"
 import type { TableView } from "./table/TableView.ts"
@@ -28,7 +28,20 @@ import type { TableSummary } from "./table/Totals.ts"
  *
  * @category atoms
  */
-export const everyTypeKeep = Atom.make<TableKeep>(TableKeep.cases.Local.make({}))
+export const everyTypeKeep = everyTypeTable.pipe(
+  Result.match({
+    onFailure: () => TableKeep.cases.Local.make({}),
+    onSuccess: ({ definition }) => definition.keep
+  }),
+  Atom.make<TableKeep>,
+  Atom.keepAlive
+)
+
+const openingOrder = Result.match(everyTypeTable, {
+  onFailure: () => [],
+  onSuccess: ({ definition }) => definition.opening.order
+})
+const facetRequests = Result.match(everyTypeTable, { onFailure: () => [], onSuccess: facetRequestsOf })
 
 const kept = keptQuery(everyTypeKeep, {
   columns: Result.match(everyTypeTable, { onFailure: () => [], onSuccess: (table) => table.columns })
@@ -48,35 +61,10 @@ export const everyTypeQuery = kept.query
  */
 export const everyTypeRefused = kept.refused
 
-/**
- * The quick filter: the Boolean column's values.
- *
- * @category data
- */
-export const everyTypeQuickFacets = [PropertyApiName.make("flag")]
-
-/**
- * The columns with a slider or a calendar in the strip above the table.
- *
- * @category data
- */
-export const everyTypeRangeFilters: ReadonlyArray<string> = ["integer", "decimal", "day"]
-
-export const everyTypeListed: A.NonEmptyReadonlyArray<PropertyApiName> = [
-  PropertyApiName.make("flag"),
-  PropertyApiName.make("byte"),
-  PropertyApiName.make("name"),
-  PropertyApiName.make("day"),
-  // The Array's elements, so "has any of", "has all of" and "has none of" list the values its cells hold, as Items'
-  // Tags does.
-  PropertyApiName.make("tags")
-]
-const everyTypeBounded = [PropertyApiName.make("integer"), PropertyApiName.make("decimal")]
-
 const heldSource = Atom.make((get) =>
-  Result.match(Result.all([everyTypeRows, everyTypeMetadata]), {
+  Result.match(Result.all([everyTypeRows, everyTypeTable]), {
     onFailure: () => Result.failVoid,
-    onSuccess: ([rows, metadata]) =>
+    onSuccess: ([rows, { metadata }]) =>
       Result.succeed(
         TableSource.held(rows, metadata, { locale: get(readerLocale), search: everyTypeSearch, words: everyTypeWords })
       )
@@ -103,7 +91,7 @@ export const everyTypeAll = Atom.make(
 export const everyTypeShown = Atom.make((get): Effect.Effect<TableRows<EveryTypeRow>, unknown> =>
   Result.match(get(heldSource), {
     onFailure: () => Effect.fail("unread" as const),
-    onSuccess: (source) => source.rows(get(everyTypeQuery))
+    onSuccess: (source) => source.rows(withOrderShown(get(everyTypeQuery), openingOrder))
   })
 )
 
@@ -115,14 +103,10 @@ export const everyTypeShown = Atom.make((get): Effect.Effect<TableRows<EveryType
 export const everyTypeFacets = Atom.make((get): Effect.Effect<ReadonlyArray<Facet>, unknown> =>
   Result.match(get(heldSource), {
     onFailure: () => Effect.fail("unread" as const),
-    onSuccess: (source) =>
-      source.facets(
-        get(everyTypeQuery),
-        A.appendAll(
-          A.map(everyTypeListed, (property) => FacetRequest.cases.Values.make({ property })),
-          A.map(everyTypeBounded, (property) => FacetRequest.cases.Bounds.make({ property }))
-        )
-      )
+    onSuccess: (source) => A.match(facetRequests, {
+      onEmpty: () => Effect.succeed([]),
+      onNonEmpty: (requests) => source.facets(get(everyTypeQuery), requests)
+    })
   })
 )
 
@@ -138,10 +122,3 @@ export const everyTypeSummaryOf = (view: Atom.Atom<TableView>) =>
       onSuccess: ([source, table]) => source.summary(get(everyTypeQuery), summaryRequestOf(get(view), table.columns))
     })
   )
-
-/**
- * The row's key.
- *
- * @category data
- */
-export const everyTypeKey = (row: EveryTypeRow): string => row.id

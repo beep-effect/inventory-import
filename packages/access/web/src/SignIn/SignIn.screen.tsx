@@ -23,6 +23,8 @@ import { Field, FieldGroup } from "@inventory/ui/components/field"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inventory/ui/components/item"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
+import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
 import { shortestPassword } from "./SignIn.form.ts"
 import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
@@ -206,6 +208,7 @@ export function SignIn(props: SignInProps) {
                         />
                       )}
                     </signInBoxes.AppField>
+                    <LastLoginHint method="email" />
                     <signInBoxes.FormProblem />
                     <Field>
                       {reloadSignIn ? (
@@ -224,6 +227,9 @@ export function SignIn(props: SignInProps) {
               )
             })}
           </form>
+          {current === "SignIn" && O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
+            <EmailCodeSignIn />
+          ) : null}
         </CardContent>
       </Card>
 

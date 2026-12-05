@@ -28,3 +28,27 @@ export const focusAfterDraw: {
     )
   })
 })
+
+/**
+ * Where a heading's or a total's menu gives focus back as it closes: to its button without scrolling, since the
+ * button sits in a held row and is in view already (the browser's own return scrolls the region under it, by whole
+ * screens at the totals row). Focus stays where it went when the person clicked elsewhere to close the menu.
+ *
+ * @category effects
+ */
+export const returnFocusInPlace = (event: Event): void => {
+  event.preventDefault()
+  const lost = document.activeElement === null || document.activeElement === document.body
+  O.map(
+    O.flatMap(
+      O.flatMap(
+        O.liftPredicate(event.currentTarget, (content): content is Element => content instanceof Element),
+        (content) => O.fromNullishOr(content.getAttribute("aria-labelledby"))
+      ),
+      (id) => O.fromNullishOr(document.getElementById(id))
+    ),
+    (trigger) => {
+      if (lost) trigger.focus({ preventScroll: true })
+    }
+  )
+}

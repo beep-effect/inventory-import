@@ -42,7 +42,8 @@ export const textOrder = (locale: string): Order.Order<string> => {
   return Order.make((self, that) => Num.sign(collator.compare(self, that)))
 }
 
-// PROVISIONAL R11, not asked: no decision orders a yes or no. It assumes a boolean sorts No before Yes.
+// A sort puts No before Yes ascending, as a spreadsheet sorts FALSE before TRUE, and Yes first descending
+// (decision a-yes-group-comes-first-and-a-sort-puts-no-first). Groups take the other order: `groupOrder`.
 const booleanOrder: Order.Order<boolean> = Order.Boolean
 
 /**
@@ -117,11 +118,10 @@ export const valueOrder: {
     O.map(sortable(type, locale), (found) => found.order)
 )
 
-// PROVISIONAL R5, not asked: the decisions on blanks (decisions/2026-12-04-a-blank-sorts-last-both-ways.md,
-// decisions/2026-12-04-is-not-keeps-a-row-with-a-blank.md, decisions/2026-12-04-a-calculation-skips-blank-values.md)
-// say what a blank does, not what one is; only the last counts a row with no tags among them. It assumes a blank is a
-// missing key, null, `None` (the reader removes those), an empty text or an empty list, following the Items page's SQL
-// (`IS NULL OR = ''`) and slice 1's cell, which draws an empty tag list as "Not set".
+// A blank is a missing value (a missing key, null or `None`, which the reader removes), an empty text or an empty list
+// (decision a-blank-is-missing-empty-text-or-an-empty-list), as the Items page's SQL reads one (`IS NULL OR = ''`):
+// a row with no tags is blank under Tags. Text of only spaces is not blank. What a blank does is decided apart: it
+// sorts last both ways, "is not" keeps it, a calculation skips it.
 /**
  * Whether a value a row holds is blank: absent, empty text or an empty list.
  *
@@ -133,11 +133,10 @@ export const isBlank = (value: O.Option<unknown>): boolean =>
     onSome: (present) => (P.isString(present) && present === "") || (A.isArray(present) && present.length === 0)
   })
 
-// PROVISIONAL R30, said in slice 2 to be asked of Benjamin and answered by no decision (the packet's open questions do
-// not list it): it assumes a value that is not its column's own (it fails the data type's guard: 21.5 in a
-// whole-number column, a decimal held as text) is read as blank by the whole interpreter: no comparison matches it,
-// the sort puts it last both ways, and "is not set" keeps it, so it is never in no filter at all. Its cell says it as
-// a mismatch. The other answer, refusing the rows or marking them apart, changes this function only.
+// A value that is not its column's own (it fails the data type's guard: 21.5 in a whole-number column, a decimal held
+// as text) is said in its cell as a mismatch and read as blank by the whole interpreter (decision
+// a-value-not-its-columns-own-is-said-in-its-cell-and-read-as-blank): no comparison matches it, the sort puts it last
+// both ways, and "is not set" keeps it, so the row stays visible and counted.
 /**
  * Whether a value a row holds is blank for a column whose own values `is` admits: blank as {@link isBlank} says, or
  * not one of the column's own values.
@@ -226,6 +225,33 @@ export const byWords: {
         )
     }
   )
+)
+
+/**
+ * The order of one column's groups: a yes or no puts the Yes group first (decision
+ * a-yes-group-comes-first-and-a-sort-puts-no-first), though its sort puts No first; any other column's groups come in
+ * the order the column sorts by ({@link byWords}). Not set follows every group whatever the order.
+ *
+ * **Example** (Group a yes or no with Yes first)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { BooleanType } from "../core/DataType/DataType.model.ts"
+ * import { groupOrder, valueOrder } from "./Order.rules.ts"
+ *
+ * const type = BooleanType.make({})
+ * const own = O.getOrThrow(valueOrder(type, "en"))
+ * A.sort([false, true], groupOrder(own, "isActive", type, { locale: "en" })) // => [true, false]
+ * ```
+ *
+ * @category rules
+ */
+export const groupOrder: {
+  (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
+  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
+} = dual(4, (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
+  PropertyType.guards.Boolean(type) ? Order.flip(own) : byWords(own, name, type, reading)
 )
 
 const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>

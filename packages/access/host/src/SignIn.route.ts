@@ -22,12 +22,14 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
+import type { BetterAuthOptions } from "better-auth"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import * as Span from "@beep/observability/Span"
 
+import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { mayCreateAccount } from "@inventory/access-domain/Session/SignUp.rules"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
@@ -35,8 +37,10 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
 import { authSettings } from "./Auth.config.ts"
+import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
+import { authPlugins } from "./AuthPlugins.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
@@ -52,6 +56,16 @@ export const signIn = (options: {
   readonly backgroundTasks: O.Option<AuthBackgroundTasks>
   /** Off only in tests that sign in many times from one address. */
   readonly rateLimit: boolean
+  /**
+   * Where sign-in codes go, or none to offer no sign-in by code. The deployed Worker passes none until the
+   * integration stage's provider is approved; tests and a local run pass the synthetic mailbox.
+   */
+  readonly signInCodes: O.Option<SignInCodeDeliveryShape>
+  /**
+   * Serve Better Auth's OpenAPI document at /api/auth/open-api/generate-schema (AuthReference.config.ts), for the
+   * API reference page: a development build only, where that page is. Off, the route answers 404.
+   */
+  readonly configureReference: (options: BetterAuthOptions) => BetterAuthOptions
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -63,8 +77,8 @@ export const signIn = (options: {
           publicUrl: settings.publicUrl,
           production: options.production
         }),
-        (resolved) =>
-          authOptions({
+        (resolved) => {
+          const built = authOptions({
             database: drizzleAdapter(authDatabase(options.database), authAdapterOptions),
             secret: resolved.secret,
             baseURL: resolved.baseURL,
@@ -85,6 +99,14 @@ export const signIn = (options: {
             rateLimit: options.rateLimit,
             logContext: context
           })
+          // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.
+          const composed = composeAuth({
+            rules: built,
+            store: AuthStore.Enum.D1,
+            declared: authPlugins({ signInCodes: options.signInCodes, directory: O.none() })
+          })
+          return options.configureReference(composed)
+        }
       )
     })
   )

@@ -11,7 +11,7 @@
  *   `patchedDependencies` names that file for that resolution, and nothing else.
  * - **It is installed.** What is in `node_modules` holds every change the patches make.
  * - **Nothing runs on an install that is behind.** Every task of the root's `turbo.json` that a package runs waits
- *   for `@beep/repo-cli#patches:installed`, itself or through a task it depends on, and so does a package's own task
+ *   for `@inventory/patches#patches:installed`, itself or through a task it depends on, and so does a package's own task
  *   that states what it depends on. A task that does not could run on the package as it was and be replayed after the install.
  *
  * @packageDocumentation
@@ -32,7 +32,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import { lawPackage, rootTaskOf } from "../../Turbo.schema.ts"
+import { rootTaskOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { patchHeader, patchReadGuards } from "./Patches.schema.ts"
 import { PatchedManifest, notYetReported, patchKeyText, patchesFolder } from "./Patches.schema.ts"
@@ -284,12 +284,14 @@ export declare namespace PatchesCheckFinding {
 }
 
 /**
- * The task every run of code waits for: what is installed holds what the patches write (`patches installed`), a law
- * of the tooling package since the laws left the root (goals/root-scripts).
+ * The task every run of code waits for: what is installed holds what the patches write (`patches installed`). It is
+ * the patches folder's task, not the tooling package's with the laws: turbo puts a package's own `turbo.json` into
+ * each of its tasks' hashes, and so into every task that waits for it, and the tooling package's changes with every
+ * law.
  *
  * @category models
  */
-export const installedTask = `${lawPackage}#patches:installed`
+export const installedTask = "@inventory/patches#patches:installed"
 
 const plural: {
   (one: string, many: string): (count: number) => string
@@ -432,7 +434,7 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
  * this one depends on".
  *
  * @example
- * waits({ transit: ["^transit", "@beep/repo-cli#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // true
+ * waits({ transit: ["^transit", "@inventory/patches#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // true
  *
  * @category rules
  */
@@ -491,7 +493,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
       const file = repo.relative(absolute, repo.root)
       const config = yield* decodeJsonc(TurboTasks)(file, text)
       // A name with no `#` that this file declares and the root does not is this package's own task, as turbo reads it
-      // (the tooling package's laws wait for its `patches:installed` so).
+      // (the patches folder's own tasks may wait for its `patches:installed` so).
       const named = O.match(workspace.manifest.name, {
         onNone: () => (name: string) => name,
         onSome:
