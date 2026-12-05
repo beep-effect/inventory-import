@@ -1,0 +1,67 @@
+/**
+ * The Remove button of an import nobody has confirmed, with the question it asks first. One that has already created
+ * items has none: the server keeps it with what it wrote.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger
+} from "@inventory/ui/components/alert-dialog"
+import { Button } from "@inventory/ui/components/button"
+
+import { removeImportOf } from "../Import/Imports.atoms.ts"
+import { count } from "./UploadProgress.rules.ts"
+
+export type RemoveImportProps = { readonly view: ImportView }
+
+/**
+ * Removes an import nobody has confirmed, after asking: the decisions made on it go with it. Draws nothing for one
+ * that has created items.
+ */
+export function RemoveImport(props: RemoveImportProps) {
+  const { view } = props
+  const removing = useAtomValue(removeImportOf(view.id)).waiting
+  const remove = useAtomSet(removeImportOf(view.id))
+  if (A.isReadonlyArrayNonEmpty(view.createdRows)) return null
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" disabled={removing}>
+          Remove<span className="sr-only"> {view.fileName}</span>
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remove {view.fileName}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This deletes the {count(view.rowCount, "row")} it loaded from this file and any decisions made on them.
+            Nothing from it was imported, and the file itself is untouched.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep</AlertDialogCancel>
+          <AlertDialogAction
+            // The card goes at once; a refusal puts it back and says why, and the server's yes is said the moment it
+            // comes. An address that names it is left first (`removeImportOf`).
+            onClick={() => remove(view)}
+          >
+            Remove
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
