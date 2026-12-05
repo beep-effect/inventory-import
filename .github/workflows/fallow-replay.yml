@@ -1,4 +1,4 @@
-name: Measure package risk and verify unused fixture exports
+name: Measure the review toolbar and its parent on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,55 +7,17 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - owner: packages/review
-            name: review
-          - owner: packages/tooling/tool/agent-record
-            name: agent-record
-          - owner: packages/client
-            name: client
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: a4b451531b2e6742b45604bec8a6cb0b3039a20a
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run package tests and measure its source
-        working-directory: ${{ matrix.owner }}
-        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
-      - name: Save all measured results for the owning package
-        env:
-          OWNER: ${{ matrix.owner }}
-        run: |
-          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: measured-${{ matrix.name }}
-          path: |
-            ${{ runner.temp }}/package-health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
-  fixtures:
+  measure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [6d12c2f6e209205bf88a8db1a50cdf6721274345, 963a0481bddaf104504e8f99bb434dca1b8f3103]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b016d6bbdfd06e713e31ff383ec7720713b256ff
+          ref: ${{ matrix.source }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -64,10 +26,15 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - run: bunx fallow --version
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - working-directory: packages/review
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Region/ReviewRegion.component.tsx --coverage.include=src/Region/ReviewToolbar.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/review"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/review" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: fixture-cleanup
-          path: ${{ runner.temp }}/dead.json
-      - working-directory: packages/patches
-        run: bun run test test/alchemy-domain/03-a-schemas-own-guards/SchemaGuards.test.ts test/alchemy-domain/FixtureSchemas.test.ts
+          name: toolbar-${{ matrix.source }}
+          path: |
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/review/coverage-final.json
