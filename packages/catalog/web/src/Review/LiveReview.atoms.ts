@@ -651,7 +651,7 @@ const runQueue = apiRuntime.fn<Input>()(
               Effect.flatMap((receipt) =>
                 client
                   .ImportReview({ importId: id }, { atLeast: receipt.commits })
-                  .pipe(Effect.map((read) => ({ read, change: receipt.value.change })))
+                  .pipe(Effect.map((read) => ({ read, change: receipt.reply.change })))
               )
             )
           )
