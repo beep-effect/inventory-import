@@ -88,7 +88,6 @@ export const item = sqliteTable(
     check("item_reorderPoint_count", sql`${t.reorderPoint} IS NULL OR ${t.reorderPoint} >= 0`),
     check("item_isActive_bit", sql`${t.isActive} IN (0, 1)`),
     check("item_lotTracked_bit", sql`${t.lotTracked} IN (0, 1)`),
-    check("item_revision_count", sql`${t.revision} >= 1`),
     check("item_discontinuedOn_inactive", sql`${t.discontinuedOn} IS NULL OR ${t.isActive} = 0`)
   ]
 )

@@ -98,7 +98,10 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
         }
         const before = yield* fs.readFile(file)
         const report = yield* run("violations", "--database", file)
-        expect(report.code, report.stderr).toBe(0)
+        expect(
+          report.code,
+          `If the audit reports a missing column, add that column to this fixture with ALTER TABLE before running db violations. Keep the enforcement migrations unapplied so the fixture can still store invalid rows.\n${report.stderr}`
+        ).toBe(0)
         expect(report.stdout).toContain("rateLimit_count_encoded\t2\t9007199254740993")
         expect(report.stdout).toContain("rateLimit_id_shape\t0\t-")
         for (const name of ["id_shape", "email_lower", "emailVerified_encoded", "createdAt_instant"]) {
