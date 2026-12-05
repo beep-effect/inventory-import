@@ -2,12 +2,15 @@
 type: Decision
 title: "Pull request labels are computed by CI; people write only workflow labels"
 date: 2026-12-04
-state: open
+state: answered
+chose: benjamin
+asked: dialog
 options:
   - "Computed marks; people write workflow labels only"
   - "People label type and area by hand"
   - "No classification labels; check output only"
 recommended: "Computed marks; people write workflow labels only"
+answer: "Computed marks; people write workflow labels only"
 ---
 
 # Pull request labels are computed by CI
@@ -16,6 +19,10 @@ recommended: "Computed marks; people write workflow labels only"
 
 No label today says what a pull request changed: nine GitHub defaults go unused and five are workflow state (`hold`,
 `queue-when-green`, ...). What should labels carry?
+
+## Answer
+
+Benjamin chose "Computed marks; people write workflow labels only"; the agent recommended the same (dialog, 2026-12-04).
 
 ## Options
 
@@ -28,3 +35,7 @@ No label today says what a pull request changed: nine GitHub defaults go unused 
 
 Recommended: the first. Labels become the change ontology's instance data at no cost to the author, and gates never
 read a label, only the check output bound to the head commit ([research 02](../research/02-pull-request-taxonomy-ideation.md#1-labels-are-computed-marks)).
+
+## Reversing it
+
+A new answered decision that supersedes this one, before any goal builds on it.

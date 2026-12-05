@@ -4,7 +4,7 @@ title: Change taxonomy
 description: Names and a closed vocabulary for CI jobs, pull requests and commits, so the history can be queried, fed to a knowledge base and later read by a change ontology that runs only the checks a change needs.
 status: active
 stage: research
-next: Benjamin answers the four open decisions; then the CI job naming round and a census command over history.
+next: The CI job naming round, and the change-class list from a census command over history.
 ---
 
 # Change taxonomy
@@ -19,7 +19,9 @@ that picks the minimum checks, as beep-effect's ten-minute-certainty work does (
 | [02 Pull request taxonomy, divergent run](research/02-pull-request-taxonomy-ideation.md) | Labels as marks computed by CI; the author's type checked against the derived profile; typed lineage for trials, retries and reverts. |
 | [03 Commit taxonomy, divergent run](research/03-commit-taxonomy-ideation.md) | Trailers as the schema; scope as a key into the workspace graph with the kind of change in its own field; the merge commit as the record, notes for history; commitlint's parser inside a beep command. |
 
-## Open decisions
+## Decisions
+
+All four answered by Benjamin on 2026-12-04, each as recommended.
 
 - [What checks a commit message](decisions/2026-12-04-the-commit-check-is-a-beep-command.md)
 - [Scope says where; a trailer says what kind](decisions/2026-12-04-scope-says-where-a-trailer-says-what-kind.md)
@@ -41,3 +43,6 @@ that picks the minimum checks, as beep-effect's ten-minute-certainty work does (
 - 2026-12-04: packet opened from Benjamin's request. Census of `main` (report 01), beep-effect's
   ten-minute-certainty, operational-ontology, time-to-certainty and route-soundness-repair packets read. Two `/adhd`
   runs, five isolated frames each, top three deepened (reports 02 and 03). Four decisions opened.
+- 2026-12-04: the four answered as recommended: a beep command with commitlint's parser checks commits; scope
+  names a place and a `Change-Class` trailer the kind; labels are marks CI computes; every commit stays and the merge
+  commit carries the record.
