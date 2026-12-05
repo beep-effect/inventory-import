@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -341,7 +342,7 @@ export const compile: {
   (dialect: Dialect): (ontology: Terms) => Compiled
   (ontology: Terms, dialect: Dialect): Compiled
 } = dual(2, (ontology: Terms, dialect: Dialect): Compiled => {
-  const classOf = (name: string): NamedClass | undefined => ontology.classes.get(name)
+  const classOf = (name: string): NamedClass | undefined => R.get(ontology.classes, name).pipe(O.getOrUndefined)
   const isNamed = (name: string) => (expression: ClassExpression | PropertyExpression) =>
     (expression._tag === "Class" || expression._tag === "Property") && expression.name === name
 
@@ -349,7 +350,11 @@ export const compile: {
     if (expression._tag === "Datatype") return typeOfSchema(expression.schema)
     const kind =
       expression._tag === "Class" ? (classOf(expression.name) ?? expression) : kindsOf(ontology, expression)[0]
-    const id = kind?.id ?? O.getOrUndefined(A.findFirst(kindsOf(ontology, expression), (k) => k.id !== undefined))?.id
+    const id = O.fromUndefinedOr(kind).pipe(
+      O.flatMap((k) => k.id),
+      O.orElse(() => A.findFirst(kindsOf(ontology, expression), (k) => O.isSome(k.id)).pipe(O.flatMap((k) => k.id))),
+      O.getOrUndefined
+    )
     if (id === undefined) return "string"
     const type = typeOfSchema(id)
     return type === "json" ? "string" : type
@@ -380,8 +385,8 @@ export const compile: {
       columns: new Map()
     })
   }
-  for (const cls of ontology.classes.values()) if (cls.id !== undefined) addKind(cls)
-  for (const property of ontology.properties.values()) {
+  for (const cls of R.values(ontology.classes)) if (O.isSome(cls.id)) addKind(cls)
+  for (const property of R.values(ontology.properties)) {
     const domain = property.domain._tag === "Class" ? classOf(property.domain.name) : undefined
     if (A.contains(property.characteristics, "Functional") && domain !== undefined && !isComputed(domain)) {
       addKind(domain)
@@ -399,7 +404,7 @@ export const compile: {
       })
     }
   }
-  for (const cls of ontology.classes.values()) {
+  for (const cls of R.values(ontology.classes)) {
     if (kinds.has(cls.name) || isComputed(cls)) continue
     declared.set(cls.name, { table: take(sqlName(cls.name), cls.name), id: typeOf(cls) })
   }
@@ -412,7 +417,9 @@ export const compile: {
       key: [{ name: "id", type: kind.id }],
       columns: [{ name: "_declared", type: "integer" }, ...columns],
       indexed: A.map(
-        A.filter([...kind.columns.entries()], ([name]) => rangeOf(ontology.properties.get(name)!)._tag !== "Datatype"),
+        A.filter([...kind.columns.entries()], ([name]) =>
+          R.get(ontology.properties, name).pipe(O.exists((property) => rangeOf(property)._tag !== "Datatype"))
+        ),
         ([, column]) => column.name
       )
     })
@@ -500,13 +507,13 @@ export const compile: {
 
   /** A named property's pairs: the stated ones, and what its axioms add. */
   const extension = (context: Context, name: string, busy: ReadonlySet<string>): string => {
-    const property = ontology.properties.get(name)
+    const property = R.get(ontology.properties, name).pipe(O.getOrUndefined)
     if (property === undefined) return noPairs
     if (busy.has(name)) return stated(property)
     const within = new Set(busy).add(name)
     const parts = [stated(property)]
     for (const sub of property.superPropertyOf) parts.push(pairsOf(context, sub, within))
-    for (const other of ontology.properties.values()) {
+    for (const other of R.values(ontology.properties)) {
       if (other.name === name) continue
       if (A.some(other.subPropertyOf, isNamed(name))) parts.push(extension(context, other.name, within))
       if (A.some(other.inverseOf, isNamed(name))) {
@@ -571,13 +578,11 @@ export const compile: {
   const dataCondition = (context: Context, schema: S.Top, of: string): string => {
     const range = dataRangeOf(schema)
     const type = typeOfSchema(schema)
-    if (range.oneOf !== undefined) {
-      return range.oneOf.length === 0
-        ? never
-        : `${of} IN (${A.join(
-            A.map(range.oneOf, (one) => literalOf(context, one, type)),
-            ", "
-          )})`
+    if (O.isSome(range.oneOf)) {
+      return `${of} IN (${A.join(
+        A.map(range.oneOf.value, (one) => literalOf(context, one, type)),
+        ", "
+      )})`
     }
     if (type === "json") {
       context.problems.push("a schema that is not a number, a string or a boolean")
@@ -624,7 +629,7 @@ export const compile: {
     !A.contains(property.characteristics, "Symmetric") &&
     !A.contains(property.characteristics, "Transitive") &&
     !A.some(
-      [...ontology.properties.values()],
+      [...R.values(ontology.properties)],
       (other) =>
         other.name !== property.name &&
         (A.some(other.subPropertyOf, isNamed(property.name)) || A.some(other.inverseOf, isNamed(property.name)))
@@ -636,7 +641,9 @@ export const compile: {
       [
         `${row}"_declared" = 1`,
         ...A.map(
-          A.filter([...kind.columns.entries()], ([name]) => onOwnRow(ontology.properties.get(name)!, kind)),
+          A.filter([...kind.columns.entries()], ([name]) =>
+            R.get(ontology.properties, name).pipe(O.exists((property) => onOwnRow(property, kind)))
+          ),
           ([, column]) => `${row}${quoted(column.name)} IS NOT NULL`
         )
       ],
@@ -663,13 +670,13 @@ export const compile: {
     for (const definition of classOf(name)?.equivalentTo ?? []) {
       parts.push(conditionOf(context, definition, of, within))
     }
-    for (const other of ontology.classes.values()) {
+    for (const other of R.values(ontology.classes)) {
       if (other.name === name) continue
       if (A.some(other.subClassOf, isNamed(name)) || A.some(other.equivalentTo, isNamed(name))) {
         parts.push(memberOf(context, other.name, of, within))
       }
     }
-    for (const property of ontology.properties.values()) {
+    for (const property of R.values(ontology.properties)) {
       if (isNamed(name)(property.domain) && !onOwnRow(property, kind)) {
         parts.push(exists(context, property, (row) => `${row}.subject = ${of}`))
       }
@@ -740,8 +747,10 @@ export const compile: {
       case "MaxCardinality":
       case "ExactCardinality": {
         const row = alias(context, "p")
-        const filler = expression.filler
-        const within = filler === undefined ? "" : ` AND ${conditionOf(context, filler, `${row}.value`, busy)}`
+        const within = O.match(expression.filler, {
+          onNone: () => "",
+          onSome: (filler) => ` AND ${conditionOf(context, filler, `${row}.value`, busy)}`
+        })
         // An engine that answers a subquery with a join gives null, not 0, where nothing matches.
         const count = `COALESCE((SELECT COUNT(DISTINCT ${row}.value) FROM (${pairsOf(context, expression.property, new Set())}) ${row} WHERE ${row}.subject = ${of}${within}), 0)`
         const comparison =
@@ -784,13 +793,13 @@ export const compile: {
       const listed = listOf(context, definition, within)
       if (listed !== undefined) parts.push(listed)
     }
-    for (const other of ontology.classes.values()) {
+    for (const other of R.values(ontology.classes)) {
       if (other.name === name) continue
       if (A.some(other.subClassOf, isNamed(name)) || A.some(other.equivalentTo, isNamed(name))) {
         parts.push(listNamed(context, other.name, within))
       }
     }
-    for (const property of ontology.properties.values()) {
+    for (const property of R.values(ontology.properties)) {
       const domain = isNamed(name)(property.domain) && !onOwnRow(property, kind)
       const range = isNamed(name)(property.range)
       if (!domain && !range) continue
@@ -901,7 +910,7 @@ export const compile: {
   // ------------------------------------------------------------------- views
   const views: Array<View> = []
   const withoutView: Array<{ term: string; reason: string }> = []
-  for (const cls of ontology.classes.values()) {
+  for (const cls of R.values(ontology.classes)) {
     if (!isComputed(cls)) continue
     const listed = query((context) => listNamed(context, cls.name, new Set()))
     if (listed.problems.length > 0) {

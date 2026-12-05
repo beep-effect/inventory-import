@@ -419,14 +419,11 @@ export const Glossary = Effect.fn(function* (
     ...(props.location === undefined ? {} : { location: props.location })
   })
   const terms: Record<string, GlossariesTerm> = {}
-  for (const term of [...classes.values(), ...properties.values()]) {
+  for (const term of [...R.values(classes), ...R.values(properties)]) {
     terms[term.name] = yield* GlossariesTerm(`${name}-${term.name}`, {
       glossary: glossary.name,
       displayName: term.name,
-      description: A.join(
-        A.filter([term.annotations.description, describe(term)], (part) => part !== undefined),
-        "\n\n"
-      )
+      description: A.join([...A.fromOption(term.annotations.description), describe(term)], "\n\n")
     })
   }
   return { glossary, terms }

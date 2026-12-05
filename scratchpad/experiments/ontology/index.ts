@@ -1,12 +1,10 @@
 /**
- * OWL-level ontology modeling on Effect Schema.
+ * OWL-level ontology modeling on Effect Schema, read as one namespace (`import * as Ontology from
+ * "@alchemy.run/ontology"`). What a reader must not break: each name here is the one the adapters and the examples use.
  *
- * ```typescript
- * import * as Ontology from "@alchemy.run/ontology";
- * ```
- *
- * @module
+ * @packageDocumentation
  */
+
 export {
   and,
   disjointWith,
@@ -24,9 +22,11 @@ export {
   subClassOf,
   value
 } from "./Class.ts"
-export { dataRangeOf, type DataRange, type Facet } from "./Datatype.ts"
-export { evaluate, kindsOf, type Evaluation, type Facts, type Violation } from "./Evaluate.ts"
+export { DataRange, dataRangeOf, Facet } from "./Datatype.ts"
+export { evaluate, kindsOf, Violation, ViolationRule, type Evaluation, type Facts } from "./Evaluate.ts"
 export {
+  Annotations,
+  Characteristic,
   domainOf,
   isClass,
   isDataProperty,
@@ -34,8 +34,6 @@ export {
   rangeOf,
   toClass,
   type AggregateLike,
-  type Annotations,
-  type Characteristic,
   type ClassExpression,
   type ClassInput,
   type IndividualOf,
@@ -62,12 +60,4 @@ export {
 } from "./Property.ts"
 export { has, members, NotReadable, subjects, values } from "./Read.ts"
 export { MemoryStore, NotListable, StoreError, type Store } from "./Store.ts"
-export {
-  iriOf,
-  make as Graph,
-  readable,
-  type Ontology,
-  type Readable,
-  type StoreKey,
-  type Terms
-} from "./Vocabulary.ts"
+export { make as Graph, readable, type Ontology, type Readable, type StoreKey, type Terms } from "./Vocabulary.ts"

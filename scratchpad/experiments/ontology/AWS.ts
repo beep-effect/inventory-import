@@ -280,8 +280,8 @@ export const Glossary = Effect.fn(function* (
     name: props.name ?? name,
     ...(P.isUndefined(props.description) ? {} : { description: props.description })
   })
-  for (const term of [...classes.values(), ...properties.values()]) {
-    const short = term.annotations.description
+  for (const term of [...R.values(classes), ...R.values(properties)]) {
+    const short = O.getOrUndefined(term.annotations.description)
     yield* GlossaryTerm(`${name}-${term.name}`, {
       glossary: glossary.glossaryId,
       name: term.name,
@@ -338,8 +338,8 @@ export const DataZoneGlossary = Effect.fn(function* (
     name: props.name ?? name,
     ...(P.isUndefined(props.description) ? {} : { description: props.description })
   })
-  for (const term of [...classes.values(), ...properties.values()]) {
-    const short = term.annotations.description
+  for (const term of [...R.values(classes), ...R.values(properties)]) {
+    const short = O.getOrUndefined(term.annotations.description)
     yield* ZoneGlossaryTerm(`${name}-DataZone-${term.name}`, {
       domainId: props.domainId,
       glossaryId: glossary.glossaryId,

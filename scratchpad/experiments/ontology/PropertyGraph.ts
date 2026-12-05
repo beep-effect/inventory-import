@@ -12,7 +12,9 @@ import * as A from "effect/Array"
  */
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
@@ -21,7 +23,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import { evaluate } from "./Evaluate.ts"
-import type { ClassExpression, NamedClass, NamedProperty } from "./Expression.ts"
+import type { ClassExpression, NamedClass, NamedProperty, PropertyExpression } from "./Expression.ts"
 import { isDataProperty } from "./Expression.ts"
 import type { Store as OntologyStore } from "./Store.ts"
 import { NotListable, StoreError, ofTerms } from "./Store.ts"
@@ -103,7 +105,8 @@ export const Store = <Name extends string>(
       const run = database.query
 
       // What the ontology says of a property, when it lists it.
-      const said = (property: NamedProperty<string, any, any>) => ontology.properties.get(property.name) ?? property
+      const said = (property: NamedProperty<string, any, any>) =>
+        R.get(ontology.properties, property.name).pipe(O.getOrElse(() => property))
 
       const checked = (what: string, value: unknown) =>
         isValue(value)
@@ -157,57 +160,72 @@ export const Store = <Name extends string>(
         })
 
       return ofTerms({
-        assert: Effect.fn(function* (given, subject, value) {
-          const property = said(given)
-          const edge = named(property.name)
-          const parameters = {
-            subject: yield* checked(`a subject of ${property.name}`, subject),
-            value: yield* checked(`a value of ${property.name}`, value)
-          }
-          const functional = property.characteristics.includes("Functional")
-          const from = node("s", property.domain, "subject")
-          if (!isDataProperty(property)) {
-            if (functional) {
+        assert: dual(
+          3,
+          Effect.fn(function* (given: NamedProperty<string, any, any>, subject: unknown, value: unknown) {
+            const property = said(given)
+            const edge = named(property.name)
+            const parameters = {
+              subject: yield* checked(`a subject of ${property.name}`, subject),
+              value: yield* checked(`a value of ${property.name}`, value)
+            }
+            const functional = property.characteristics.includes("Functional")
+            const from = node("s", property.domain, "subject")
+            if (!isDataProperty(property)) {
+              if (functional) {
+                yield* run(
+                  `MATCH (s:${Individual} {id: $subject})-[r:${edge}]->(o) WHERE o.id <> $value DELETE r`,
+                  parameters
+                )
+              }
+              yield* run(`${from} ${node("o", property.range, "value")} MERGE (s)-[:${edge}]->(o)`, parameters)
+            } else if (functional) {
+              yield* run(`${from}, s.${edge} = $value`, parameters)
+            } else {
+              yield* run(`${from} MERGE (v:${Literal} {value: $value}) MERGE (s)-[:${edge}]->(v)`, parameters)
+            }
+          })
+        ),
+        retract: dual(
+          3,
+          Effect.fn(function* (given: NamedProperty<string, any, any>, subject: unknown, which: O.Option<unknown>) {
+            const value = O.getOrUndefined(which)
+            const property = said(given)
+            const edge = named(property.name)
+            const parameters = {
+              subject: yield* checked(`a subject of ${property.name}`, subject),
+              ...(value === undefined ? {} : { value: yield* checked(`a value of ${property.name}`, value) })
+            }
+            const data = isDataProperty(property)
+            if (data && property.characteristics.includes("Functional")) {
               yield* run(
-                `MATCH (s:${Individual} {id: $subject})-[r:${edge}]->(o) WHERE o.id <> $value DELETE r`,
+                `MATCH (s:${Individual} {id: $subject})${value === undefined ? "" : ` WHERE s.${edge} = $value`} REMOVE s.${edge}`,
                 parameters
               )
+              return
             }
-            yield* run(`${from} ${node("o", property.range, "value")} MERGE (s)-[:${edge}]->(o)`, parameters)
-          } else if (functional) {
-            yield* run(`${from}, s.${edge} = $value`, parameters)
-          } else {
-            yield* run(`${from} MERGE (v:${Literal} {value: $value}) MERGE (s)-[:${edge}]->(v)`, parameters)
-          }
-        }),
-        retract: Effect.fn(function* (given, subject, value) {
-          const property = said(given)
-          const edge = named(property.name)
-          const parameters = {
-            subject: yield* checked(`a subject of ${property.name}`, subject),
-            ...(value === undefined ? {} : { value: yield* checked(`a value of ${property.name}`, value) })
-          }
-          const data = isDataProperty(property)
-          if (data && property.characteristics.includes("Functional")) {
-            yield* run(
-              `MATCH (s:${Individual} {id: $subject})${value === undefined ? "" : ` WHERE s.${edge} = $value`} REMOVE s.${edge}`,
-              parameters
-            )
-            return
-          }
-          const only = value === undefined ? "" : ` WHERE o.${data ? "value" : "id"} = $value`
-          yield* run(`MATCH (s:${Individual} {id: $subject})-[r:${edge}]->(o)${only} DELETE r`, parameters)
-        }),
-        declare: declare(true),
-        undeclare: declare(false),
+            const only = value === undefined ? "" : ` WHERE o.${data ? "value" : "id"} = $value`
+            yield* run(`MATCH (s:${Individual} {id: $subject})-[r:${edge}]->(o)${only} DELETE r`, parameters)
+          })
+        ),
+        declare: dual(2, declare(true)),
+        undeclare: dual(2, declare(false)),
         members: (expression) =>
-          Effect.flatMap(facts, (evaluation) => {
-            const members = evaluation.members(expression)
-            return members === undefined ? Effect.fail(NotListable.make({})) : Effect.succeed(members)
-          }),
-        has: (expression, individual) => Effect.map(facts, (evaluation) => evaluation.has(expression, individual)),
-        values: (property, subject) => Effect.map(facts, (evaluation) => evaluation.values(property, subject)),
-        subjects: (property, value) => Effect.map(facts, (evaluation) => evaluation.subjects(property, value)),
+          Effect.flatMap(facts, (evaluation) =>
+            evaluation.members(expression).pipe(
+              Effect.fromOption,
+              Effect.mapError(() => NotListable.make({}))
+            )
+          ),
+        has: dual(2, (expression: ClassExpression, individual: unknown) =>
+          Effect.map(facts, (evaluation) => evaluation.has(expression, individual))
+        ),
+        values: dual(2, (property: PropertyExpression, subject: unknown) =>
+          Effect.map(facts, (evaluation) => evaluation.values(property, subject))
+        ),
+        subjects: dual(2, (property: PropertyExpression, value: unknown) =>
+          Effect.map(facts, (evaluation) => evaluation.subjects(property, value))
+        ),
         violations: Effect.map(facts, (evaluation) => evaluation.violations())
       } satisfies OntologyStore)
     })

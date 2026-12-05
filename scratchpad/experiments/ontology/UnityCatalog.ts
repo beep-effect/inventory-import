@@ -192,11 +192,8 @@ export const publish = Effect.fn(function* (
   }
 
   const defined: Record<string, string> = { ontology: name, "ontology.namespace": namespace }
-  for (const term of [...classes.values(), ...properties.values()]) {
-    defined[`term.${term.name}`] = A.join(
-      A.filter([term.annotations.description, describe(term)], (part) => part !== undefined),
-      "\n\n"
-    )
+  for (const term of [...R.values(classes), ...R.values(properties)]) {
+    defined[`term.${term.name}`] = A.join([...A.fromOption(term.annotations.description), describe(term)], "\n\n")
   }
   const wanted = {
     name: table,

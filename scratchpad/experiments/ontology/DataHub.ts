@@ -130,15 +130,12 @@ export const publish = Effect.fn(function* (
   })
 
   const terms: Record<string, string> = {}
-  for (const term of [...classes.values(), ...properties.values()]) {
+  for (const term of [...R.values(classes), ...R.values(properties)]) {
     const urn = urnOf(term.name)
     terms[term.name] = urn
     yield* write("glossaryTerm", urn, "glossaryTermInfo", {
       name: term.name,
-      definition: A.join(
-        A.filter([term.annotations.description, describe(term)], (part) => part !== undefined),
-        "\n\n"
-      ),
+      definition: A.join([...A.fromOption(term.annotations.description), describe(term)], "\n\n"),
       termSource: "INTERNAL",
       sourceRef: "alchemy",
       sourceUrl: `${namespace}${term.name}`,

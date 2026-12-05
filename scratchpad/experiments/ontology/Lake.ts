@@ -240,7 +240,7 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
   const columnsOf = new Map<string, Array<{ property: NamedProperty; column: string; type: ValueType }>>()
   const pairsOf = new Map<string, { property: NamedProperty; subject: ValueType; value: ValueType }>()
   const classOf = new Map<string, { name: string; id: ValueType }>()
-  for (const property of ontology.properties.values()) {
+  for (const property of R.values(ontology.properties)) {
     const storage = compiled.storageOf(property)
     if (storage._tag === "Column") {
       const columns = columnsOf.get(storage.table) ?? []
@@ -254,7 +254,7 @@ const layoutOf = (compiled: Compiled, options: Options): Layout => {
       })
     }
   }
-  for (const cls of ontology.classes.values()) {
+  for (const cls of R.values(ontology.classes)) {
     const where = compiled.declaredIn(cls)
     if (where !== undefined) classOf.set(where.table, { name: cls.name, id: where.id })
   }
@@ -950,21 +950,26 @@ const over = Effect.fn(function* <Name extends string>(
         at: DateTime.toEpochMillis(at)
       }))
       return {
-        assert: (property, subject, value) =>
+        assert: dual(3, (property: NamedProperty<string, any, any>, subject: unknown, value: unknown) =>
           value === undefined
             ? Effect.fail(StoreError.make({ message: `${property.name} cannot be given no value.` }))
-            : Effect.flatMap(now, (at) => append(lake.stated(property, subject, value, at))),
-        retract: (property, subject, value) =>
-          Effect.flatMap(now, (at) => append(lake.retracted(property, subject, value, at))),
-        declare: (cls, individual) =>
+            : Effect.flatMap(now, (at) => append(lake.stated(property, subject, value, at)))
+        ),
+        retract: dual(3, (property: NamedProperty<string, any, any>, subject: unknown, value: O.Option<unknown>) =>
+          Effect.flatMap(now, (at) => append(lake.retracted(property, subject, O.getOrUndefined(value), at)))
+        ),
+        declare: dual(2, (cls: NamedClass<string, any>, individual: unknown) =>
           compiled.declaredIn(cls) === undefined
             ? Effect.fail(
                 StoreError.make({
                   message: `${cls.name} is computed from an expression: nothing can be said to be of it.`
                 })
               )
-            : Effect.flatMap(now, (at) => append(lake.declared(cls, individual, true, at))),
-        undeclare: (cls, individual) => Effect.flatMap(now, (at) => append(lake.declared(cls, individual, false, at)))
+            : Effect.flatMap(now, (at) => append(lake.declared(cls, individual, true, at)))
+        ),
+        undeclare: dual(2, (cls: NamedClass<string, any>, individual: unknown) =>
+          Effect.flatMap(now, (at) => append(lake.declared(cls, individual, false, at)))
+        )
       }
     }
   })

@@ -14,12 +14,13 @@ import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
 
-import type { Violation } from "./Evaluate.ts"
-import type { ClassExpression, ClassInput, NamedProperty, PropertyExpression } from "./Expression.ts"
+import { Violation } from "./Evaluate.ts"
+import type { ClassExpression, ClassInput, NamedClass, NamedProperty, PropertyExpression } from "./Expression.ts"
 import { domainOf, rangeOf, satisfies, termOf, toClass } from "./Expression.ts"
 import type { Compiled, Dialect, Query, ValueType } from "./SqlCompile.ts"
 import { columnType, compile, quoted, render, statements } from "./SqlCompile.ts"
@@ -453,7 +454,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
   const violations = Effect.gen(function* () {
     const found: Array<Violation> = []
     const ontology = compiled.ontology
-    for (const cls of ontology.classes.values()) {
+    for (const cls of R.values(ontology.classes)) {
       const listed = compiled.members(cls)
       if (listed === undefined) continue
       const type = compiled.typeOf(cls)
@@ -467,16 +468,16 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
       })
       for (const required of cls.subClassOf) {
         for (const individual of yield* breaking(required, false)) {
-          found.push({ term: cls.name, rule: "SubClassOf", individual, detail: [required] })
+          found.push(Violation.make({ term: cls.name, rule: "SubClassOf", individual, detail: [required] }))
         }
       }
       for (const other of cls.disjointWith) {
         for (const individual of yield* breaking(other, true)) {
-          found.push({ term: cls.name, rule: "DisjointClasses", individual, detail: [other] })
+          found.push(Violation.make({ term: cls.name, rule: "DisjointClasses", individual, detail: [other] }))
         }
       }
     }
-    for (const property of ontology.properties.values()) {
+    for (const property of R.values(ontology.properties)) {
       const pairs = compiled.pairs(property)
       const types = {
         subject: compiled.typeOf(property.domain),
@@ -490,7 +491,7 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
         return A.map(rows, (row) => [decode(row.subject, types.subject), decode(row.value, types.value)] as const)
       })
       const said = (rule: Violation["rule"], individual: unknown, detail: ReadonlyArray<unknown>) =>
-        found.push({ term: property.name, rule, individual, detail })
+        found.push(Violation.make({ term: property.name, rule, individual, detail }))
       const range = property.range
       if (range._tag === "Datatype") {
         const condition = compiled.condition(range, "v.value")
@@ -539,29 +540,38 @@ export const make = Effect.fn(function* (compiled: Compiled, sql: Executor, with
   })
 
   const writes: Writes = keeping?.writes({ run, literal }) ?? {
-    assert,
-    retract,
-    declare: declare(true),
-    undeclare: declare(false)
+    assert: dual(3, assert),
+    retract: dual(3, (property: NamedProperty, subject: unknown, value: O.Option<unknown>) =>
+      retract(property, subject, O.getOrUndefined(value))
+    ),
+    declare: dual(2, declare(true)),
+    undeclare: dual(2, declare(false))
   }
   const store: OntologyStore = {
-    assert: (property, subject, value) => ready(writes.assert(property, subject, value)),
-    retract: (property, subject, value) => ready(writes.retract(property, subject, value)),
-    declare: (cls, individual) => ready(writes.declare(cls, individual)),
-    undeclare: (cls, individual) => ready(writes.undeclare(cls, individual)),
+    assert: dual(3, (property: NamedProperty<string, any, any>, subject: unknown, value: unknown) =>
+      ready(writes.assert(property, subject, value))
+    ),
+    retract: dual(3, (property: NamedProperty<string, any, any>, subject: unknown, value: O.Option<unknown>) =>
+      ready(writes.retract(property, subject, value))
+    ),
+    declare: dual(2, (cls: NamedClass<string, any>, individual: unknown) => ready(writes.declare(cls, individual))),
+    undeclare: dual(2, (cls: NamedClass<string, any>, individual: unknown) => ready(writes.undeclare(cls, individual))),
     members: (expression) => {
       const asked = members(expression)
       return ready(asked)
     },
-    has: (expression, individual) =>
+    has: dual(2, (expression: ClassExpression, individual: unknown) =>
       expression._tag === "Datatype"
         ? Effect.sync(() => satisfies(expression.schema, individual))
         : ask(compiled.has(expression, individual)).pipe(
             Effect.map((rows) => Number(rows[0]?.ok ?? 0) === 1),
             ready
-          ),
-    values: (property, subject) => ready(pairsWhere(property, "subject", subject)),
-    subjects: (property, value) => ready(pairsWhere(property, "value", value)),
+          )
+    ),
+    values: dual(2, (property: PropertyExpression, subject: unknown) =>
+      ready(pairsWhere(property, "subject", subject))
+    ),
+    subjects: dual(2, (property: PropertyExpression, value: unknown) => ready(pairsWhere(property, "value", value))),
     violations: ready(violations)
   }
   return ofTerms(store)
