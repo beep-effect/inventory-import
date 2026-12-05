@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import * as P from "effect/Predicate"
+import * as A from "effect/Array"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -22,33 +22,77 @@ const kvPageSize = 8
 const utf8 = new TextEncoder()
 
 const Kind = S.Literals(["table", "index"])
-const CellKind = S.Literals(["null", "integer", "real", "text", "blob"])
-const CellValue = S.Union([S.Null, S.String, S.Number, S.instanceOf(ArrayBuffer)])
-const Cell = S.Tuple([
-  CellKind.annotateKey({ description: "The SQLite storage class." }),
-  CellValue.annotateKey({ description: "A value represented without SQLite or JavaScript coercion." })
+const IntegerText = S.String.check(
+  S.makeFilter(
+    (value) => {
+      if (!/^(?:0|-?[1-9][0-9]{0,18})(?![\s\S])/.test(value)) return false
+      const integer = BigInt(value)
+      return integer >= -9223372036854775808n && integer <= 9223372036854775807n
+    },
+    { description: "A canonical decimal integer in the signed SQLite int64 range." }
+  )
+)
+const RealNumber = S.Number.check(
+  S.makeFilter((value) => !Number.isNaN(value), { description: "A SQLite REAL value." })
+)
+const TextHex = S.String.check(
+  S.isPattern(/^(?:[0-9A-F]{2})*(?![\s\S])/, { description: "The uppercase hexadecimal bytes of a SQLite text value." })
+)
+const Cell = S.Union([
+  S.Tuple([S.Literal("null"), S.Null]).annotateKey({ description: "A SQLite NULL." }),
+  S.Tuple([S.Literal("integer"), IntegerText]).annotateKey({ description: "A full-width SQLite INTEGER." }),
+  S.Tuple([S.Literal("real"), RealNumber]).annotateKey({ description: "A SQLite REAL." }),
+  S.Tuple([S.Literal("text"), TextHex]).annotateKey({ description: "The exact bytes of a SQLite TEXT value." }),
+  S.Tuple([S.Literal("blob"), S.instanceOf(ArrayBuffer)]).annotateKey({ description: "A SQLite BLOB." })
 ])
 const SqlRow = S.Struct({
-  rowid: S.String.annotateKey({ description: "The exact signed SQLite rowid as decimal text." }),
+  rowid: IntegerText.annotateKey({ description: "The exact signed SQLite rowid as decimal text." }),
   cells: S.Array(Cell.annotateKey({ description: "One SQLite cell in column order." })).annotateKey({
     description: "The row's SQLite cells."
   })
 })
+const SqlIdentifier = S.NonEmptyString.check(
+  S.makeFilter((value) => !value.includes("\0"), { description: "A SQLite identifier without NUL." })
+)
+const Columns = S.Array(SqlIdentifier.annotateKey({ description: "One stored column name." })).check(
+  S.isMinLength(1),
+  S.isMaxLength(maxColumns)
+)
 const SqlTable = S.Struct({
-  name: S.NonEmptyString.annotateKey({ description: "The table name." }),
-  columns: S.Array(S.NonEmptyString.annotateKey({ description: "One stored column name." })).annotateKey({
-    description: "All stored column names in schema order."
-  }),
+  name: SqlIdentifier.annotateKey({ description: "The table name." }),
+  columns: Columns.annotateKey({ description: "All stored column names in schema order." }),
   rows: S.Array(SqlRow.annotateKey({ description: "One row including its original rowid." })).annotateKey({
     description: "Rows in ascending signed rowid order."
   })
 })
+const UserSqlIdentifier = SqlIdentifier.check(
+  S.makeFilter((value) => !/^(?:sqlite_|_{1,2}cf_)/i.test(value), { description: "A user-owned SQLite identifier." })
+)
+const tableDdl = /^CREATE\s+TABLE\s+(?:"(?:[^"]|"")+"|`(?:[^`]|``)+`|\[[^\]]+\]|[^\s(]+)\s*\(/i
+const indexDdl = /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+/i
+const PortableDdl = S.NonEmptyString.check(
+  S.makeFilter((ddl) => !/;|--|\/\*|\b(?:AUTOINCREMENT|REFERENCES|GENERATED|WITHOUT\s+ROWID)\b/i.test(ddl), {
+    description: "A single supported CREATE statement without comments or unsupported objects."
+  })
+)
 const SqlObject = S.Struct({
   type: Kind.annotateKey({ description: "A rowid table or explicit index." }),
-  name: S.NonEmptyString.annotateKey({ description: "The SQLite catalog object name." }),
-  table: S.NonEmptyString.annotateKey({ description: "The table owning the object." }),
-  ddl: S.NonEmptyString.annotateKey({ description: "The exact SQL stored in the SQLite catalog." })
-})
+  name: UserSqlIdentifier.annotateKey({ description: "The SQLite catalog object name." }),
+  table: UserSqlIdentifier.annotateKey({ description: "The table owning the object." }),
+  ddl: PortableDdl.annotateKey({ description: "The exact SQL stored in the SQLite catalog." })
+}).check(
+  S.makeFilter(
+    ({ type, name, table, ddl }) => (type === "table" ? name === table && tableDdl.test(ddl) : indexDdl.test(ddl)),
+    {
+      description: "A user table or explicit index with matching CREATE syntax."
+    }
+  )
+)
+const isCell = S.is(Cell)
+const isIntegerText = S.is(IntegerText)
+const isSqlObject = S.is(SqlObject)
+const sameColumns = S.toEquivalence(Columns)
+const sameTableNames = S.toEquivalence(S.Array(S.String))
 const Snapshot = S.Struct({
   bookmark: S.NonEmptyString.annotateKey({ description: "The shared bookmark around the source read." }),
   nativeAlarmMs: S.NullOr(S.Int).annotateKey({ description: "The original native alarm time, kept as evidence." }),
@@ -104,28 +148,14 @@ type ContentStorage = Pick<DurableObjectStorage, "kv" | "sql">
 type CaptureStorage = ContentStorage & Pick<DurableObjectStorage, "getAlarm" | "getCurrentBookmark">
 
 const quote = (name: string) => `"${Str.replaceAll(name, '"', '""')}"`
-const reservedName = /^(?:sqlite_|_{1,2}cf_)/i
 const rowidNames = ["rowid", "_rowid_", "oid"]
 const rowidAlias = (columns: ReadonlyArray<string>): string =>
   rowidNames.find((alias) => columns.every((column) => Str.toLowerCase(column) !== alias)) ??
   refused("The table shadows all SQLite rowid aliases.")
 
-const tableDdl = /^CREATE\s+TABLE\s+(?:"(?:[^"]|"")+"|`(?:[^`]|``)+`|\[[^\]]+\]|[^\s(]+)\s*\(/i
-const indexDdl = /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+/i
-const unsupportedDdl = /;|--|\/\*|\b(?:AUTOINCREMENT|REFERENCES|GENERATED|WITHOUT\s+ROWID)\b/i
 const validateSchema = (schema: ReadonlyArray<SqlObject>) => {
   if (schema.length > maxSchemaEntries) refused("Object has too many SQL catalog entries.")
-  for (const { type, name, table, ddl } of schema) {
-    if (
-      reservedName.test(name) ||
-      reservedName.test(table) ||
-      name.includes("\0") ||
-      table.includes("\0") ||
-      unsupportedDdl.test(ddl) ||
-      (type === "table" ? name !== table || !tableDdl.test(ddl) : !indexDdl.test(ddl))
-    )
-      refused("The object contains unsupported SQL schema.")
-  }
+  if (!schema.every(isSqlObject)) refused("The object contains unsupported SQL schema.")
 }
 
 const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
@@ -143,11 +173,11 @@ const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
      LIMIT ?`,
     maxSchemaEntries + 1
   )
-  for (const { type, name, table, ddl } of entries) {
-    if (!S.is(Kind)(type) || ddl === null) refused("The object contains unsupported SQL schema.")
-    schema.push({ type, name, table, ddl })
+  for (const entry of entries) {
+    if (!isSqlObject(entry)) refused("The object contains unsupported SQL schema.")
+    schema.push(entry)
   }
-  validateSchema(schema)
+  if (schema.length > maxSchemaEntries) refused("Object has too many SQL catalog entries.")
   return schema
 }
 
@@ -157,32 +187,19 @@ const columnsFrom = (sql: SqlStorage, name: string): ReadonlyArray<string> => {
     .toArray()
     .map((column) => column.name)
   const visible = sql.exec(`SELECT * FROM ${quote(name)} LIMIT 0`).columnNames
-  if (
-    declared.length === 0 ||
-    declared.length > maxColumns ||
-    !declared.every((name, index) => visible[index] === name) ||
-    visible.length !== declared.length
-  )
+  if (!S.is(Columns)(declared) || !sameColumns(declared, visible)) {
     refused("The object contains unsupported SQL columns.")
-  rowidAlias(declared)
+  }
   return declared
 }
 
-const decimalInteger = /^-?(?:0|[1-9][0-9]{0,18})$/
-const isIntegerText = (value: SqlStorageValue): value is string =>
-  P.isString(value) &&
-  decimalInteger.test(value) &&
-  value !== "-0" &&
-  BigInt(value) >= -9223372036854775808n &&
-  BigInt(value) <= 9223372036854775807n
-
-const hexText = /^(?:[0-9A-F]{2})*$/
-const isCell = (kind: SqlStorageValue, value: SqlStorageValue): kind is Cell[0] =>
-  (kind === "null" && value === null) ||
-  (kind === "integer" && isIntegerText(value)) ||
-  (kind === "real" && P.isNumber(value) && !Number.isNaN(value)) ||
-  (kind === "text" && P.isString(value) && hexText.test(value)) ||
-  (kind === "blob" && value instanceof ArrayBuffer)
+const rowFrom = ([rowid, ...data]: ReadonlyArray<SqlStorageValue>): typeof SqlRow.Type => {
+  if (!isIntegerText(rowid)) refused("A stored SQLite rowid could not be preserved.")
+  const cells = A.chunksOf(data, 2).map((cell) =>
+    isCell(cell) ? cell : refused("A stored SQLite value could not be preserved.")
+  )
+  return { rowid, cells }
+}
 
 const tableFrom = (sql: SqlStorage, name: string, countRow: () => void, spend: (value: unknown) => void): SqlTable => {
   const columns = columnsFrom(sql, name)
@@ -200,22 +217,35 @@ const tableFrom = (sql: SqlStorage, name: string, countRow: () => void, spend: (
   const rows = []
   for (const raw of cursor.raw()) {
     countRow()
-    const [id, ...data] = raw
-    if (id === undefined || !isIntegerText(id)) refused("A stored SQLite rowid could not be preserved.")
-    const cells: Array<Cell> = []
-    for (let index = 0; index < data.length; index += 2) {
-      const kind = data[index]
-      const value = data[index + 1]
-      if (kind === undefined || value === undefined || !isCell(kind, value)) {
-        refused("A stored SQLite value could not be preserved.")
-      }
-      cells.push([kind, value])
-    }
-    const row = { rowid: id, cells }
+    const row = rowFrom(raw)
     spend(row)
     rows.push(row)
   }
   return { name, columns, rows }
+}
+
+function* kvEntries(kv: ContentStorage["kv"]) {
+  let startAfter: string | undefined
+  for (;;) {
+    const page = Array.from(kv.list({ limit: kvPageSize, ...(startAfter === undefined ? {} : { startAfter }) }))
+    yield* page
+    if (page.length < kvPageSize) return
+    startAfter = page.at(-1)?.[0]
+  }
+}
+
+const kvFrom = (store: ContentStorage["kv"], spend: (value: unknown) => void): Content["kv"] => {
+  const kv: Array<Content["kv"][number]> = []
+  let previous: string | undefined
+  for (const entry of kvEntries(store)) {
+    const [key, value] = entry
+    if (key === previous || value === undefined) refused("A stored key or value could not be preserved.")
+    if (kv.length >= maxEntries) refused("Object has too many KV entries.")
+    spend(entry)
+    kv.push(entry)
+    previous = key
+  }
+  return kv
 }
 
 const contents = (storage: ContentStorage): Content => {
@@ -230,23 +260,7 @@ const contents = (storage: ContentStorage): Content => {
   const tables = schema
     .filter((entry) => entry.type === "table")
     .map(({ name }) => tableFrom(storage.sql, name, countRow, spend))
-  const kv: Array<Content["kv"][number]> = []
-  let previous: string | undefined
-  let pageCount: number
-  do {
-    pageCount = 0
-    const page = storage.kv.list({ limit: kvPageSize, ...(previous === undefined ? {} : { startAfter: previous }) })
-    for (const entry of page) {
-      const [key, value] = entry
-      if (key === previous || value === undefined) refused("A stored key or value could not be preserved.")
-      pageCount += 1
-      if (kv.length >= maxEntries) refused("Object has too many KV entries.")
-      spend(entry)
-      kv.push(entry)
-      previous = key
-    }
-  } while (pageCount === kvPageSize)
-  return { kv, schema, tables }
+  return { kv: kvFrom(storage.kv, spend), schema, tables }
 }
 
 /**
@@ -289,6 +303,18 @@ export const storageCounts = (snapshot: Content) => ({
   sqlRows: snapshot.tables.reduce((total, table) => total + table.rows.length, 0)
 })
 
+const validateStorageMembership = ({ kv, schema, tables }: Content): void => {
+  const catalogNames = schema.filter(({ type }) => type === "table").map(({ name }) => name)
+  const tableNames = tables.map(({ name }) => name)
+  if (!sameTableNames(catalogNames, tableNames) || kv.some(([, value]) => value === undefined)) {
+    refused("The snapshot's storage does not match its schema.")
+  }
+  for (const { columns, rows } of tables) {
+    rowidAlias(columns)
+    if (rows.some(({ cells }) => cells.length !== columns.length)) refused("Snapshot contains an invalid SQL row.")
+  }
+}
+
 const validatedContent = (input: unknown): Content => {
   if (!S.is(Snapshot)(input)) refused("Invalid rehearsal storage snapshot.")
   // The codec refuses unsupported structured values and bounds the complete encoding.
@@ -298,29 +324,7 @@ const validatedContent = (input: unknown): Content => {
   if (kvEntries > maxEntries || sqlRows > maxRows || tables.length > maxSchemaEntries) {
     refused("Snapshot has too many storage entries.")
   }
-  validateSchema(schema)
-  const schemaTables = schema.filter((entry) => entry.type === "table")
-  if (schemaTables.length !== tables.length || kv.some(([, value]) => value === undefined)) {
-    refused("The snapshot's storage does not match its schema.")
-  }
-  for (const [index, table] of tables.entries()) {
-    if (
-      table.name !== schemaTables[index]?.name ||
-      table.columns.length === 0 ||
-      table.columns.length > maxColumns ||
-      table.columns.some((column) => column.includes("\0"))
-    )
-      refused("Snapshot contains unsupported SQL columns.")
-    rowidAlias(table.columns)
-    for (const { rowid, cells } of table.rows) {
-      if (
-        !isIntegerText(rowid) ||
-        cells.length !== table.columns.length ||
-        !cells.every(([kind, value]) => isCell(kind, value))
-      )
-        refused("Snapshot contains an invalid SQL row.")
-    }
-  }
+  validateStorageMembership(input)
   return { kv, schema, tables }
 }
 
@@ -332,37 +336,30 @@ const textBytes = (value: string): ArrayBuffer => {
   return bytes.buffer
 }
 
+const cellExpression: Record<Cell[0], string> = {
+  integer: "CAST(? AS INTEGER)",
+  text: "CAST(COALESCE(?, X'') AS TEXT)",
+  blob: "COALESCE(?, X'')",
+  real: "?",
+  null: "?"
+}
+
+const insertRows = (sql: SqlStorage, { name, columns, rows }: SqlTable) => {
+  if (!sameColumns(columns, columnsFrom(sql, name))) refused("Approved DDL produced different columns.")
+  const targets = [rowidAlias(columns), ...columns].map(quote).join(", ")
+  for (const { rowid, cells } of rows) {
+    const bindings = cells.map(([kind, value]) => (kind === "text" ? textBytes(value) : value))
+    const expressions = cells.map(([kind]) => cellExpression[kind]).join(", ")
+    sql.exec(`INSERT INTO ${quote(name)} (${targets}) VALUES (CAST(? AS INTEGER), ${expressions})`, rowid, ...bindings)
+  }
+}
+
 const applyContent = (storage: DurableObjectStorage, content: Content): void => {
-  for (const { type, ddl } of content.schema) {
-    if (type === "table") storage.sql.exec(ddl)
-  }
-  for (const { name, columns, rows } of content.tables) {
-    const storedColumns = columnsFrom(storage.sql, name)
-    if (columns.length !== storedColumns.length || !columns.every((column, index) => column === storedColumns[index])) {
-      refused("Approved DDL produced different columns.")
-    }
-    const targets = [rowidAlias(columns), ...columns].map(quote).join(", ")
-    for (const { rowid, cells } of rows) {
-      const bindings = cells.map(([kind, value]) => (kind === "text" && P.isString(value) ? textBytes(value) : value))
-      const expressions = cells.map(([kind]) =>
-        kind === "integer"
-          ? "CAST(? AS INTEGER)"
-          : kind === "text"
-            ? "CAST(COALESCE(?, X'') AS TEXT)"
-            : kind === "blob"
-              ? "COALESCE(?, X'')"
-              : "?"
-      )
-      storage.sql.exec(
-        `INSERT INTO ${quote(name)} (${targets}) VALUES (CAST(? AS INTEGER), ${expressions.join(", ")})`,
-        rowid,
-        ...bindings
-      )
-    }
-  }
-  for (const { type, ddl } of content.schema) {
-    if (type === "index") storage.sql.exec(ddl)
-  }
+  const tables = content.schema.filter(({ type }) => type === "table")
+  const indexes = content.schema.filter(({ type }) => type === "index")
+  for (const { ddl } of tables) storage.sql.exec(ddl)
+  for (const table of content.tables) insertRows(storage.sql, table)
+  for (const { ddl } of indexes) storage.sql.exec(ddl)
   for (const [key, value] of content.kv) storage.kv.put(key, value)
 }
 
