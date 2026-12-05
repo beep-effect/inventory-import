@@ -175,6 +175,8 @@ Better Auth's command line cannot reach D1, so its tables are migrations like an
    which is why `better-auth` is held and moved by hand (`bun run beep deps update` says how).
    `bun run beep app auth schema --check` says the same in a second, without D1.
 
+Run `bun run beep app auth schema --store postgres --check` for the integration store. It starts a temporary PostgreSQL cluster on a private socket, applies each checked-in migration, and compares Better Auth's plugin requirements with the resulting database and Drizzle declarations. A missing column or an outdated snapshot fails the check. The cluster closes when the command finishes.
+
 Better Auth's tables come first in `20261118191225_0001_init/migration.sql`, because `member.userId` references `user`.
 
 ## Test accounts and a deployed database
@@ -188,6 +190,19 @@ admin adds others.
 A deployed test or preview stage is seeded with the same accounts and gets a password of its own for them
 (`TEST_ACCOUNT_PASSWORD`, minted by the stack). There the password above opens nothing, sign-up is closed, and the
 sign-in page offers no account in one click: whoever deployed the stage has the password and types it.
+
+## Turnstile on the integration stage
+
+Deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
+On the first apply, leave `AUTH_INTEGRATION_TURNSTILE_HOST` unset. Read the hostname from the deployed site's
+`url` output and set `AUTH_INTEGRATION_TURNSTILE_HOST` to that hostname without the scheme or path. Apply the
+same Alchemy stage again. It creates a managed widget for that hostname and binds its verification secret to the website.
+
+Set `AUTH_INTEGRATION_TURNSTILE_SITE_KEY` to the second apply's public `authTurnstileSiteKey` output. Run
+`bun run beep app auth trial` with the same hostname and the other trial settings. The command reads the widget
+and both Workers through Distilled. It checks the hostname, pre-clearance setting, public key and secret binding
+before allowing fixture preparation. Record this provider readback separately from any browser challenge or
+sign-in result. Retain the public site key so the teardown check can confirm the widget is gone.
 
 ## Checking it by hand
 

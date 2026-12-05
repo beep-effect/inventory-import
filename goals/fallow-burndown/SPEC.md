@@ -53,3 +53,4 @@ Benjamin chose maxima of [7 cyclomatic and 10 cognitive per function](../../expl
 The [cleanup scope](../../explorations/fallow/decisions/2026-12-04-fallow-confirmed-issues.md) includes all confirmed issues across apps, packages, tooling and tests. Each exception requires case-specific evidence.
 The [CRAP proof decision](../../explorations/fallow/decisions/2026-12-04-fallow-crap-proof.md) sets the review threshold at 30 and requires targeted coverage or a documented runtime gap with behavior proof.
 The [pull-request decision](../../explorations/fallow/decisions/2026-12-04-fallow-new-complexity-gate.md) gates new over-limit functions. Clone groups and CRAP stay advisory in the PR audit.
+Benjamin [included newly introduced test functions](../../explorations/fallow/decisions/2026-12-05-fallow-test-functions.md) in the same gate after the native audit demoted a test callback at cyclomatic 8.

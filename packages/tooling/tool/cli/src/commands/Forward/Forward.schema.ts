@@ -21,14 +21,14 @@ import { $I } from "../../internal/identity.ts"
  * @category schemas
  */
 // literal-case: typed on the command line: the group word of `bun run beep agents|app|ontology`
-export const Forwarded = LiteralKit(["agents", "app", "ontology"]).pipe(
+export const Forwarded = LiteralKit(["agents", "app", "map", "ontology"]).pipe(
   $I.annotate("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
 )
 /** The decoded value of `Forwarded`. */
 export type Forwarded = typeof Forwarded.Type
 /** The encoded value of `Forwarded`, written out. */
 export declare namespace Forwarded {
-  export type Encoded = "agents" | "app" | "ontology"
+  export type Encoded = "agents" | "app" | "map" | "ontology"
 }
 
 /**

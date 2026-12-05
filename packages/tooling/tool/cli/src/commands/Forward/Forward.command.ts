@@ -74,3 +74,13 @@ export const ontologyCommand = forwarding({
   description:
     "The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands."
 }).pipe(example({ words: "--help", does: "Lists the ontology's CLI's commands" }))
+
+/**
+ * Forward the capture tools to the app-map CLI.
+ *
+ * @category programs
+ */
+export const mapCommand = forwarding({
+  cli: "map",
+  description: "Run the app mapping tools with a target file."
+}).pipe(example({ words: "--help", does: "Lists the mapping commands" }))

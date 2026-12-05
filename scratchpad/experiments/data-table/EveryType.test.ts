@@ -8,17 +8,40 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { everyTypeFacets, everyTypeKeep } from "./EveryType.atoms.ts"
+import { openingOf } from "./DerivedTable.binding.ts"
 import * as Filter from "./core/Filter/index.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Facet } from "./table/Facet.ts"
 import { addCondition } from "./table/QueryEdit.rules.ts"
 import { TableQuery } from "./table/TableQuery.ts"
+import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { keptQuery, keptView } from "./table/TableKeep.atoms.ts"
 import { hideColumn, initialView } from "./table/TableView.rules.ts"
 
 import { everyTypeAround, everyTypeLayout, everyTypeRows, everyTypeTable } from "./EveryType.data.tsx"
 
 describe("the Every type table", () => {
+  it("uses the definition's Local default and opens with its own controls, title and pin", () => {
+    const registry = AtomRegistry.make()
+    const table = Result.getOrThrow(everyTypeTable)
+    const binding = openingOf(table)
+    const row = everyTypeRows.pipe(Result.getOrThrow, A.head, O.getOrThrow)
+    expect(registry.get(everyTypeKeep)).toEqual({ _tag: "Local" })
+    registry.dispose()
+    expect([binding.titleOf(row), binding.rowKey(row)]).toEqual([row.name, row.id])
+    expect(binding.defaultOrder).toEqual([])
+    expect(binding.quickFacets).toEqual(["flag"])
+    expect(binding.rangeFilters).toEqual(["integer", "decimal", "day"])
+    expect(binding.alwaysShown).toEqual(["name"])
+    const layout = Result.getOrThrow(everyTypeLayout)
+    expect([A.headNonEmpty(layout).property, A.headNonEmpty(layout).pin]).toEqual(["name", "Start"])
+    const requests = facetRequestsOf(table)
+    expect(A.map(requests, (request) => [request._tag, request.property])).toEqual([
+      ["Values", "flag"], ["Values", "name"], ["Values", "byte"], ["Values", "day"], ["Values", "tags"],
+      ["Bounds", "integer"], ["Bounds", "decimal"]
+    ])
+  })
+
   it("derives one column of each of the thirteen data types", () => {
     const types = Result.map(everyTypeTable, (table) =>
       A.map(table.columns, (column) => [column.label, column.property.definition.dataType.type] as const)
@@ -60,7 +83,9 @@ describe("the Every type table", () => {
       const registry = AtomRegistry.make()
       // The table's own atoms, made as the page makes them (the page's view also reads the window's width).
       const everyTypeQuery = keptQuery(everyTypeKeep, { columns: [] }).query
-      const everyTypeView = keptView(everyTypeKeep, Atom.make(initialView(everyTypeLayout, 1440, everyTypeAround)), {
+      const layout = Result.getOrThrow(everyTypeLayout)
+      const opened = Atom.make(initialView(layout, 1440, everyTypeAround))
+      const everyTypeView = keptView(everyTypeKeep, opened, {
         formats: [],
         totals: [],
         groupable: []

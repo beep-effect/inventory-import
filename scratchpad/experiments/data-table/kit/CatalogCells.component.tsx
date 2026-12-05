@@ -1,0 +1,77 @@
+/**
+ * The catalog's cells: a category in its words, a set of dimensions as one line, a list of texts as a comma line, a
+ * list of vendors as today's summary, and the day an item was added with who added it. Each draws exactly what the
+ * Items table draws today.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+
+import type { Category } from "@inventory/catalog-contract/values/Category.value"
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
+import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import type { DimensionsShown } from "@inventory/catalog-web/Items/ItemText.rules"
+import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+import { day, when } from "@inventory/ui/Dates.rules"
+
+import { TitledText } from "../primitives/Cell.component.tsx"
+import type { CellProps } from "../table/Kit.ts"
+import type { CellReadingProps } from "../table/NamedCell.ts"
+
+/**
+ * A category in the catalog's words ("raw-materials"), the words on hover too.
+ *
+ * @category components
+ */
+export const CategoryCell = (props: CellProps<Category>) => <TitledText text={categoryWords[props.value]} />
+
+/**
+ * A set of dimensions as one line: "78.8 × 56.9 × 2.6 cm", its digits lined up.
+ *
+ * @category components
+ */
+export const DimensionsCell = (props: CellProps<DimensionsShown>) => (
+  <span className="tabular-nums">{dimensionsText(props.value)}</span>
+)
+
+/**
+ * A list of texts as one comma line, cut at the column's edge, the whole line on hover. An empty list is drawn blank
+ * before the cell is called.
+ *
+ * @category components
+ */
+export const CommaListCell = (props: CellProps<ReadonlyArray<string>>) => (
+  <span className="block truncate" title={A.join(props.value, ", ")}>
+    {A.join(props.value, ", ")}
+  </span>
+)
+
+/**
+ * An item's vendors as today's Items summary ("2 · Summit Polymers preferred"), every vendor's name on hover.
+ *
+ * @category components
+ */
+export const VendorNamesCell = (props: CellProps<ReadonlyArray<Vendor>>) => (
+  <span
+    className="block truncate"
+    title={A.join(
+      A.map(props.value, (vendor) => vendor.vendorName),
+      ", "
+    )}
+  >
+    {vendorsText(A.map(props.value, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred })))}
+  </span>
+)
+
+/**
+ * The day an item was added in words and who added it ("Dec 31, 2025 · Sample import"), the full time on hover: the
+ * one cell that reads a field beside its value, `createdBy`, which it declares.
+ *
+ * @category components
+ */
+export const AddedByCell = (props: CellReadingProps<DateTime.Utc, { readonly createdBy: string }>) => (
+  <span title={`${when(props.value)} · ${props.fields.createdBy}`}>
+    {day(props.value, DateTime.nowUnsafe())} · {props.fields.createdBy}
+  </span>
+)
