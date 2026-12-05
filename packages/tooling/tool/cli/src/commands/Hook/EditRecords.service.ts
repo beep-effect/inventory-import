@@ -5,8 +5,8 @@
  *
  * **Details**
  *
- * Past 2 MiB, about eight thousand lines, the file is moved to `edit-hook.1.ndjson`, replacing the one before, and a new
- * one is started, so the record keeps at most about 4 MiB.
+ * Past 2 MiB, about eight thousand lines, the file is moved to `edit-hook.1.ndjson`, replacing the one before, and a
+ * new one is started, so the record keeps at most about 4 MiB.
  *
  * @packageDocumentation
  */

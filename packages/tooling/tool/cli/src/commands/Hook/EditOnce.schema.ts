@@ -372,8 +372,8 @@ const didWords = (done: EditDone): ReadonlyArray<string> =>
 const readFirst = "The file on disk now differs from what you wrote, so read it before your next edit."
 
 /**
- * What the agent is told when `hook edit` wrote more than formatting: which laws' fixes it applied, that it repaired the
- * imports, and that the file on disk differs, so the agent reads it before its next edit. None when the hook wrote
+ * What the agent is told when `hook edit` wrote more than formatting: which laws' fixes it applied, that it repaired
+ * the imports, and that the file on disk differs, so the agent reads it before its next edit. None when the hook wrote
  * nothing, or formatting alone.
  *
  * **Example** (A fix and the formatting written)

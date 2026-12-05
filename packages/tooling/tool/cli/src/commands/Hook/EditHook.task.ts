@@ -193,7 +193,7 @@ interface LawSaid {
   readonly lines: ReadonlyArray<string>
 }
 
-/** Each law's words on the file, for the laws that refuse it, run in the file's checkout; a law that fails says nothing. */
+/** Each law and its words on the file, run in the file's checkout; a law that does not refuse, or fails, says none. */
 const lawWords = Effect.fn("EditHook.lawWords")(function* (input: {
   readonly spec: LawHookSpec
   readonly edited: Edited

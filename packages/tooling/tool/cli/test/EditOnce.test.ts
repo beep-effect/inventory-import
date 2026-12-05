@@ -167,7 +167,7 @@ describe("the deadline of hook edit's laws", () => {
 /** The file the fixing cases edit: code in a package's source, which every law of the test reads. */
 const stageFile = "packages/x/src/a.ts"
 
-/** `writtenOnce` on `stageFile` with `input.fixes`, `input.oxfmt` the checkout's formatter: what it did, and the text after. */
+/** `writtenOnce` on `stageFile` with `input.fixes`, `input.oxfmt` the formatter: what it did, and the text after. */
 const writtenWith = Effect.fn("EditOnceTest.writtenWith")(function* (input: {
   readonly oxfmt: string
   readonly fixes: EditFixes

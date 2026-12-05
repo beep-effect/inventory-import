@@ -40,6 +40,7 @@ import { HookRefused } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
 import { EditRecordText } from "../src/commands/Hook/EditOnce.schema.ts"
+import { EDIT_HOOK_RECORD_ENV } from "../src/commands/Hook/EditRecords.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
@@ -755,7 +756,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const folder = yield* planted({ "edited.ts": `${header}${hazardBody}export const one   =  1;\n` })
       const file = path.join(folder, "edited.ts")
       const record = yield* recordFile()
-      const ran = yield* hooked({ hook: "edit", stdin: edit(file), env: { BEEP_EDIT_HOOK_RECORD: record } })
+      const ran = yield* hooked({ hook: "edit", stdin: edit(file), env: { [EDIT_HOOK_RECORD_ENV]: record } })
       const expected = yield* oxfmtOf({
         file,
         text: `${header}${Str.replace("Hazard:", "hazard:")(hazardBody)}export const one = 1\n`
@@ -788,7 +789,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const ran = yield* hooked({
         hook: "edit",
         stdin: edit(path.join(folder, "edited.ts")),
-        env: { BEEP_EDIT_HOOK_RECORD: record }
+        env: { [EDIT_HOOK_RECORD_ENV]: record }
       })
       assertFailure(ran.ended, HookRefused.make({}))
       expect(ran.out).toBe("")
@@ -819,7 +820,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const ran = yield* hooked({
         hook: "edit",
         stdin: edit(path.join(folder, "notes.md")),
-        env: { BEEP_EDIT_HOOK_RECORD: record }
+        env: { [EDIT_HOOK_RECORD_ENV]: record }
       })
       silent(ran)
       const text = yield* fs.readFileString(path.join(folder, "notes.md"))
@@ -848,7 +849,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const twice = yield* Effect.forEach(
         ["good.ts", "good.ts"],
         (name) =>
-          hooked({ hook: "edit", stdin: edit(path.join(folder, name)), env: { BEEP_EDIT_HOOK_RECORD: record } }),
+          hooked({ hook: "edit", stdin: edit(path.join(folder, name)), env: { [EDIT_HOOK_RECORD_ENV]: record } }),
         { concurrency: 1 }
       )
       A.forEach(twice, silent)
@@ -857,7 +858,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       const unwritable = yield* hooked({
         hook: "edit",
         stdin: edit(path.join(folder, "fixed.ts")),
-        env: { BEEP_EDIT_HOOK_RECORD: folder }
+        env: { [EDIT_HOOK_RECORD_ENV]: folder }
       })
       assertSuccess(unwritable.ended, undefined)
       expect([unwritable.err, Str.startsWith("The hook changed this file")(hintOf(unwritable.out))]).toEqual([[], true])
