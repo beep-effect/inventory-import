@@ -1,4 +1,4 @@
-name: Compare documentation history across renames and second parents
+name: Compare XLSX General and fixed-number display on matched boundary cases
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,15 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [db743000a95817d2d09b840638f43be19de7f798, 396673aaeec6ad0484c761e4341d55e4e4e921e5]
+        source: [ebaa75018d5db189f91e8a45132d8dea90a50444, 9c0a7e89bfd8bca543086240fbcad6c3f0cce305]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
           persist-credentials: false
           fetch-depth: 0
-      - name: Use the same task and CLI cases on both revisions
-        run: git show 396673aaeec6ad0484c761e4341d55e4e4e921e5:packages/tooling/tool/cli/test/DocStale.test.ts > packages/tooling/tool/cli/test/DocStale.test.ts
+      - name: Use identical numeric boundary cases on both sources
+        run: git show 9c0a7e89bfd8bca543086240fbcad6c3f0cce305:packages/foundation/modeling/xlsx/test/oracle.property.test.ts > packages/foundation/modeling/xlsx/test/oracle.property.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -29,14 +29,15 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Run the documentation queue fixtures with coverage
-        working-directory: packages/tooling/tool/cli
-        run: bun run test test/DocStale.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/DocStale.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/foundation/modeling/xlsx
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/numberFormat.ts --coverage.reportsDirectory="$RUNNER_TEMP/date-formats"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/date-formats" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: stale-queue-${{ matrix.source }}
+          name: date-formats-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+            ${{ runner.temp }}/date-formats/coverage-final.json
