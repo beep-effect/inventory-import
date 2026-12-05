@@ -24,7 +24,7 @@
     "@beep/doc-model": "workspace:*",
     "@inventory/ui": "workspace:*",
     "effect": "catalog:",
-    "shiki": "^3.22.0"
+    "shiki": "^4.6.0"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

@@ -101,7 +101,7 @@ const mutation = ({
 }: {
   readonly ctx: Context
   readonly op: G.OperationDefinitionNode
-  readonly variables: Readonly<Record<string, unknown>>
+  readonly variables: G.VariableValues
 }): Decision => {
   const root = singleRootField(op)
   if (ctx.socket || ctx.method !== "POST" || root === undefined)
@@ -142,9 +142,9 @@ const judgeDocument = ({
   // getOperationAST requires exactly one operation when called without an operation name.
   const op = namedOperation({ doc, name })
   if (op == null) return invalid()
-  const variables = G.getVariableValues(ctx.schema, op.variableDefinitions ?? [], vars)
-  if (variables.coerced === undefined) return invalid()
-  return decideOperation({ ctx, op, variables: variables.coerced })
+  const { variableValues } = G.getVariableValues(ctx.schema, op.variableDefinitions ?? [], vars)
+  if (variableValues === undefined) return invalid()
+  return decideOperation({ ctx, op, variables: variableValues })
 }
 
 const decideOperation = (input: Parameters<typeof mutation>[0]): Decision => {
