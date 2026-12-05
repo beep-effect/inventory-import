@@ -5,10 +5,11 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import type { CommandFailed } from "../src/Cli.errors.ts"
+import { CommandFailed } from "../src/Cli.errors.ts"
 import { trialOutputLines } from "../src/commands/Auth/AuthTrialOutputs.command.ts"
 
 const site = "inventory-website-auth-integration-test"
@@ -23,6 +24,7 @@ const input = {
   authHyperdriveId: "hyperdrive-id",
   authRosterId: "roster-id"
 }
+const invalid = CommandFailed.make({ message: "The Alchemy outputs do not identify the expected workers.dev trial." })
 const json = S.encodeEffect(S.fromJsonString(S.Json))
 
 it.effect(
@@ -43,8 +45,8 @@ it.effect(
     const second = yield* json({ ...input, authTurnstileSiteKey: "widget-key" })
     const widget = yield* trialOutputLines({ json: second, widget: true })
     expect(widget).toContain("AUTH_INTEGRATION_TURNSTILE_SITE_KEY=widget-key")
-    const missing = yield* Effect.flip(trialOutputLines({ json: first, widget: true }))
-    expect(missing.message).toContain("expected workers.dev trial")
+    const missing = yield* trialOutputLines({ json: first, widget: true }).pipe(Effect.result)
+    assertFailure(missing, invalid)
   })
 )
 
@@ -58,8 +60,8 @@ it.effect(
       { authRosterId: "fixture\nEXTRA=value" }
     ]) {
       const value = yield* json({ ...input, ...change })
-      const refused = yield* Effect.flip(trialOutputLines({ json: value, widget: false }))
-      expect(refused.message).toContain("expected workers.dev trial")
+      const refused = yield* trialOutputLines({ json: value, widget: false }).pipe(Effect.result)
+      assertFailure(refused, invalid)
     }
   })
 )
