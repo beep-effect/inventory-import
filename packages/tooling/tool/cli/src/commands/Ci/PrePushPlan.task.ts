@@ -485,8 +485,10 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
     // The guard ends the step if the push is killed outright.
     guarded: true
   })
-  if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)
-  if (capture && Str.isNonEmpty(answer.stderr)) yield* Console.error(answer.stderr)
+  if (capture) {
+    if (Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)
+    if (Str.isNonEmpty(answer.stderr)) yield* Console.error(answer.stderr)
+  }
   if (answer.code === 0) yield* Console.log(`PASS ${step.name}`)
   return answer
 })
