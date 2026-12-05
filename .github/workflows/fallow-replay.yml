@@ -1,4 +1,4 @@
-name: Compare three schema annotation test callbacks on both revisions
+name: Verify the Web Locks consumer and CLI tracer reader
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [d9b7fda58529258f1a39a46f3397b7f78b75c8a3, f23485d33bf838a54b6338d46858ccdcca1201f1]
+        source: [3414a1fd4964c8b2cd2724ca176046da799c8c9f]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,12 +27,48 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - working-directory: packages/client
-        run: bun run test test/ClientSchemas.property.test.ts
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/DocFacets.test.ts
-      - run: bunx fallow health --complexity --max-crap 0.1 --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+        run: bun run test test/Failures.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/internal/failuresCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: annotation-tests-${{ matrix.source }}
-          path: ${{ runner.temp }}/health.json
+          name: laws-${{ matrix.source }}
+          path: |
+            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/health.json
+            ${{ runner.temp }}/laws/coverage-final.json
+
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [d9b7fda58529258f1a39a46f3397b7f78b75c8a3, 9f8048cf984bc38b170367369879c63a51e19b35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bunx fallow --version
+      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
+      - run: bunx fallow dead-code --trace packages/catalog/web/test/support/webLocks.adapter.ts:makeWebLocks --format json --quiet > "$RUNNER_TEMP/trace.json" || test "$?" -eq 1
+      - working-directory: packages/catalog/web
+        run: bun run test
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: web-locks-${{ matrix.source }}
+          path: |
+            ${{ runner.temp }}/dead.json
+            ${{ runner.temp }}/trace.json
