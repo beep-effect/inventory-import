@@ -382,10 +382,13 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
    */
   static readonly layer: Layer.Layer<VersionCache> = Layer.effect(
     VersionCache,
-    Effect.gen(function* () {
+    Effect.gen(function* (): Effect.fn.Return<VersionCacheShape> {
       const ref = yield* Ref.make<ReadonlyArray<SemVer>>([])
 
-      const requireNonEmpty = Effect.gen(function* () {
+      const requireNonEmpty = Effect.gen(function* (): Effect.fn.Return<
+        A.NonEmptyReadonlyArray<SemVer>,
+        EmptyCacheError
+      > {
         const arr = yield* Ref.get(ref)
         if (!A.isReadonlyArrayNonEmpty(arr)) {
           return yield* EmptyCacheError.make()
@@ -393,7 +396,9 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
         return arr
       })
 
-      const resolve = Effect.fn("VersionCache.resolve")(function* (range: Range) {
+      const resolve = Effect.fn("VersionCache.resolve")(function* (
+        range: Range
+      ): Effect.fn.Return<SemVer, UnsatisfiedRangeError> {
         const arr = yield* Ref.get(ref)
         for (let i = arr.length - 1; i >= 0; i--) {
           const version = A.getUnsafe(arr, i)
@@ -437,7 +442,9 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
 
         resolve,
 
-        resolveString: Effect.fn("VersionCache.resolveString")(function* (input: string) {
+        resolveString: Effect.fn("VersionCache.resolveString")(function* (
+          input: string
+        ): Effect.fn.Return<SemVer, InvalidRangeError | UnsatisfiedRangeError> {
           const range = yield* Range.parse(input)
           return yield* resolve(range)
         }),
@@ -450,7 +457,10 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
 
         diff: dual(
           2,
-          Effect.fn("VersionCache.diff")(function* (a: SemVer, b: SemVer) {
+          Effect.fn("VersionCache.diff")(function* (
+            a: SemVer,
+            b: SemVer
+          ): Effect.fn.Return<VersionDiff, VersionNotFoundError> {
             const arr = yield* Ref.get(ref)
             if (O.isNone(locate(arr, a))) {
               return yield* VersionNotFoundError.make({ version: a })
@@ -462,7 +472,9 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
           })
         ),
 
-        next: Effect.fn("VersionCache.next")(function* (version: SemVer) {
+        next: Effect.fn("VersionCache.next")(function* (
+          version: SemVer
+        ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
           const arr = yield* Ref.get(ref)
           const index = locate(arr, version)
           if (O.isNone(index)) {
@@ -471,7 +483,9 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
           return A.get(arr, index.value + 1)
         }),
 
-        prev: Effect.fn("VersionCache.prev")(function* (version: SemVer) {
+        prev: Effect.fn("VersionCache.prev")(function* (
+          version: SemVer
+        ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
           const arr = yield* Ref.get(ref)
           const index = locate(arr, version)
           if (O.isNone(index)) {
