@@ -343,6 +343,12 @@ its old migration fixture. The agent found both fixes independently. Keep the di
 these refusals are assessed. Cloudflare Access blocked the agent's attempt to view the editor in Preview. GitHub
 shows the draft closed unmerged at 01:34:58 UTC on December 5.
 
+The Website startup fix merged at `a5d62123`. It builds the app on the first request and passed
+[main push CI](https://github.com/beep-effect/inventory-import/actions/runs/47461361454). The trial head
+`1186b82f` did not contain the fix. Its successful Preview therefore cannot show whether that change
+resolved the CPU failure. [Website startup fix](https://github.com/beep-effect/inventory-import/pull/1143) ·
+[Comparison with the trial head](https://github.com/beep-effect/inventory-import/compare/a5d62123b0901251608d43e085b33f5c2e3eb378...1186b82f6aa630c1dd14cd740436884f9237c0b4)
+
 [Draft #1151](https://github.com/beep-effect/inventory-import/pull/1151) puts the recovery instruction first in
 the fallback diagnostic. It also checks the captured item-row fixture against the decoded row type so TypeScript
 can name a missing field. [Hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/47462652318)
