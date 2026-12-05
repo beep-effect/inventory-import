@@ -9,6 +9,7 @@ import * as Command from "effect/cli/Command"
 import { example } from "../../Door.data.ts"
 import { authSchemaCommand } from "./AuthSchema.command.ts"
 import { authTrialCommand } from "./AuthTrial.command.ts"
+import { authTrialProvidersCommand } from "./AuthTrialProviders.command.ts"
 import { authTrialRemovedCommand } from "./AuthTrialRemoved.command.ts"
 
 /**
@@ -19,5 +20,5 @@ import { authTrialRemovedCommand } from "./AuthTrialRemoved.command.ts"
 export const authCommand = Command.make("auth").pipe(
   Command.withDescription("Sign-in's tables"),
   example({ words: "--help", does: "Lists the sign-in tables' commands" }),
-  Command.withSubcommands([authSchemaCommand, authTrialCommand, authTrialRemovedCommand])
+  Command.withSubcommands([authSchemaCommand, authTrialCommand, authTrialProvidersCommand, authTrialRemovedCommand])
 )

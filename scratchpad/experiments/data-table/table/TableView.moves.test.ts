@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as Result from "effect/Result"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -34,9 +35,9 @@ import type { TableView } from "./TableView.ts"
 
 const name = PropertyApiName.make
 const wide = 1440
-const items = initialView(itemsLayout, Number.POSITIVE_INFINITY, itemsAround)
+const items = initialView(Result.getOrThrow(itemsLayout), Number.POSITIVE_INFINITY, itemsAround)
 const opened = hideColumn(items, PropertyApiName.make("reorderPoint"))
-const everyType = initialView(everyTypeLayout, wide, everyTypeAround)
+const everyType = initialView(Result.getOrThrow(everyTypeLayout), wide, everyTypeAround)
 const room = 1366
 
 const order = (view: TableView) => A.map(view.columns, (column) => column.property)
@@ -149,7 +150,7 @@ describe("sizing a column", () => {
   it("draws each column wider by its icon's room while the type icons are on, and at its set width at rest", () => {
     // The Items layout's ten columns at their set widths; with the icons the four that read cut (UoM, Unit cost, Qty on
     // hand, Active) have their 22 px back, and so does every other.
-    const atRest = initialView(itemsLayout, wide, itemsAround)
+    const atRest = initialView(Result.getOrThrow(itemsLayout), wide, itemsAround)
     const rest = A.map(shownWidths(atRest, 0, 0), ([, width]) => width)
     const withIcons = A.map(shownWidths(switchTypeIcons(atRest), 0, 0), ([, width]) => width)
     expect(rest).toEqual([200, 104, 136, 84, 104, 136, 116, 98, 124, 232])
