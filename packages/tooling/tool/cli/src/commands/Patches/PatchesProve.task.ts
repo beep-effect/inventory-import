@@ -306,11 +306,11 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
   const folder = repo.join(repo.root, proofFolder)
   yield* fs
     .makeDirectory(folder, { recursive: true })
-    .pipe(Effect.mapError(RepoError.fromPatchProofDirectoryError(folder, proofFolder)))
+    .pipe(RepoError.mapPatchProofDirectoryError({ folder, proofFolder }))
   // This run's own folder: another run's copies are in folders of their own, which this one never removes.
   const home = yield* fs
     .makeTempDirectory({ directory: folder, prefix: "run-" })
-    .pipe(Effect.mapError(RepoError.fromPatchProofDirectoryError(folder, proofFolder)))
+    .pipe(RepoError.mapPatchProofDirectoryError({ folder, proofFolder }))
   const vitest = repo.join(repo.root, "node_modules/vitest/vitest.mjs")
 
   /** Runs a test from a folder that holds its files and, under `node_modules`, the package it is to meet. */

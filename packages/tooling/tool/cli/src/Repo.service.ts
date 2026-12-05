@@ -221,29 +221,26 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
             )
           )
         const text: RepoShape["text"] = (file) =>
-          fs.readFileString(file).pipe(Effect.mapError(RepoError.fromReadError(file, displayRoot)))
+          fs.readFileString(file).pipe(RepoError.mapReadError({ path: file, root: displayRoot }))
         const bytes: RepoShape["bytes"] = (file) =>
-          fs.readFile(file).pipe(Effect.mapError(RepoError.fromReadError(file, displayRoot)))
+          fs.readFile(file).pipe(RepoError.mapReadError({ path: file, root: displayRoot }))
         const writeText: RepoShape["write"] = dual(2, (file: string, content: string) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
             .pipe(
               Effect.andThen(fs.writeFileString(file, content)),
-              Effect.mapError(RepoError.fromWriteError(file, displayRoot))
+              RepoError.mapWriteError({ path: file, root: displayRoot })
             )
         )
         const writeData: RepoShape["writeBytes"] = dual(2, (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
-            .pipe(
-              Effect.andThen(fs.writeFile(file, data)),
-              Effect.mapError(RepoError.fromWriteError(file, displayRoot))
-            )
+            .pipe(Effect.andThen(fs.writeFile(file, data)), RepoError.mapWriteError({ path: file, root: displayRoot }))
         )
         const remove: RepoShape["remove"] = (file) =>
           fs
             .remove(file, { recursive: true, force: true })
-            .pipe(Effect.mapError(RepoError.fromWriteError(file, displayRoot)))
+            .pipe(RepoError.mapWriteError({ path: file, root: displayRoot }))
         const json: RepoShape["json"] =
           <Sch extends S.Constraint>(schema: Sch) =>
           (file: string): Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]> =>
@@ -260,16 +257,14 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           dir: string
         ): Effect.fn.Return<ReadonlyArray<Entry>, RepoError> {
           if (!(yield* exists(dir))) return A.empty<Entry>()
-          const names = yield* fs.readDirectory(dir).pipe(Effect.mapError(RepoError.fromReadError(dir, displayRoot)))
+          const names = yield* fs.readDirectory(dir).pipe(RepoError.mapReadError({ path: dir, root: displayRoot }))
           return yield* Effect.forEach(
             names,
             (name) => {
               const full = path.join(dir, name)
               return fs.stat(full).pipe(
-                Effect.mapBoth({
-                  onSuccess: (info) => Entry.make({ name, path: full, directory: info.type === "Directory" }),
-                  onFailure: RepoError.fromReadError(full, displayRoot)
-                })
+                RepoError.mapReadError({ path: full, root: displayRoot }),
+                Effect.map((info) => Entry.make({ name, path: full, directory: info.type === "Directory" }))
               )
             },
             { concurrency: 1 }
@@ -292,7 +287,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           if (!(yield* exists(dir))) return A.empty<string>()
           return yield* fs
             .readDirectory(dir, { recursive: true })
-            .pipe(Effect.mapError(RepoError.fromReadError(dir, displayRoot)))
+            .pipe(RepoError.mapReadError({ path: dir, root: displayRoot }))
         })
         const manifestOf = json(Manifest)
 

@@ -6,6 +6,7 @@
  */
 
 import type * as Config from "effect/Config"
+import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import type * as PlatformError from "effect/PlatformError"
 import * as Runtime from "effect/Runtime"
@@ -143,16 +144,16 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
       RepoError.make({ path, message: cause.message })
 
   /** Format a failed file or directory read relative to the selected repository. */
-  static readonly fromReadError =
-    (path: string, root: string | undefined) =>
-    (cause: PlatformError.PlatformError): RepoError =>
+  static readonly mapReadError = ({ path, root }: { readonly path: string; readonly root: string | undefined }) =>
+    Effect.mapError((cause: PlatformError.PlatformError) =>
       RepoError.make({ path, root, message: `${path} could not be read: ${Formatter.format(cause)}` })
+    )
 
   /** Format a failed update relative to the selected repository. */
-  static readonly fromWriteError =
-    (path: string, root: string | undefined) =>
-    (cause: PlatformError.PlatformError): RepoError =>
+  static readonly mapWriteError = ({ path, root }: { readonly path: string; readonly root: string | undefined }) =>
+    Effect.mapError((cause: PlatformError.PlatformError) =>
       RepoError.make({ path, root, message: `${path} could not be written: ${Formatter.format(cause)}` })
+    )
 
   /** Report a file that could not be copied to the Alchemy proof tree. */
   static readonly fromProofCopyError =
@@ -173,13 +174,19 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
       RepoError.make({ path, message: `the model could not be written: ${cause.message}` })
 
   /** Name the proof directory and the action needed after a failed directory creation. */
-  static readonly fromPatchProofDirectoryError =
-    (folder: string, proofFolder: string) =>
-    (cause: PlatformError.PlatformError): RepoError =>
+  static readonly mapPatchProofDirectoryError = ({
+    folder,
+    proofFolder
+  }: {
+    readonly folder: string
+    readonly proofFolder: string
+  }) =>
+    Effect.mapError((cause: PlatformError.PlatformError) =>
       RepoError.make({
         path: folder,
         message: `${proofFolder} has no folder for this run: ${cause.message}. Make it writable and run it again`
       })
+    )
 
   /** Name the file the baseline run could not read or append. */
   static readonly fromBaselineEditError =
