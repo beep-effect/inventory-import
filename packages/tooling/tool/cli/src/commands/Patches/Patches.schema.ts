@@ -309,14 +309,14 @@ export declare namespace PatchText {
  * yield* readPatch("Package: effect\nApplies-to: 4.1.5\nUpstream: not yet reported\nWhy: a\n  b\nRemove-when: c\nTest: test/x.test.ts\n\ndiff --git a/lib/a.js b/lib/a.js\n")
  * // { _tag: "Complete", header: { package: "effect", ..., why: "a b" }, touched: ["lib/a.js"] }
  *
- * @category rules
+ * @category converting
  */
 export const readPatch = readerOf({ codec: PatchText, name: "PatchText" })
 
 /**
  * A patch's text with another `Applies-to`: the one line changed, every other byte as it was.
  *
- * @category rules
+ * @category combinators
  */
 export const withAppliesTo =
   (appliesTo: string) =>
@@ -388,7 +388,7 @@ export declare namespace PatchTarget {
  * patchKeyText({ package: "effect", appliesTo: "4.1.5" }) // => "effect@4.1.5"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.package}@${target.appliesTo}`
 

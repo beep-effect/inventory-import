@@ -253,7 +253,7 @@ const byCountThenName = Order.combine(
 /**
  * Findings grouped by rule, most first, each finding once even when two projects include its file.
  *
- * @category rules
+ * @category getters
  */
 export const groupFindings = (findings: ReadonlyArray<Finding>) => {
   const once = A.dedupeWith(findings, S.toEquivalence(Finding))
@@ -312,7 +312,7 @@ const withoutLedger: {
  * Checks the package in the folder the command was started in. `ceilingFile` is its ceiling file; `all` lists every
  * finding instead of the first three of each rule.
  *
- * @category rules
+ * @category programs
  */
 export const strict: {
   (all: boolean): (ceilingFile: O.Option<string>) => Effect.Effect<ReadonlyArray<StrictFinding>, RepoError, Repo>

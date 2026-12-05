@@ -57,7 +57,7 @@ import { linkedOf, stateOf } from "./Supersession.rules.ts"
  * decisionsFolderOf("decisions") // => "decisions"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const decisionsFolderOf = (packet: string): string => (packet === "decisions" ? packet : `${packet}/decisions`)
 

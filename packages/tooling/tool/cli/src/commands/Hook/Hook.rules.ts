@@ -25,21 +25,21 @@ export const bashMayRefuse = (payload: string): boolean =>
 /**
  * The files `hook defaults` and `hook shapes` read: `.ts` and `.tsx`.
  *
- * @category rules
+ * @category constants
  */
 export const typeScriptFile = /\.tsx?$/
 
 /**
  * The files `hook idioms` reads: every TypeScript and JavaScript ending the idiom laws read.
  *
- * @category rules
+ * @category constants
  */
 export const codeFile = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/
 
 /**
  * The files `hook schema-idiom` reads: `.ts`, `.tsx`, `.mts` and `.cts`.
  *
- * @category rules
+ * @category constants
  */
 export const schemaFile = /\.(?:[cm]?ts|tsx)$/
 
@@ -61,6 +61,6 @@ const lengthBytes = (length: number): ReadonlyArray<number> =>
 /**
  * The checksum POSIX `cksum` prints for these bytes (`printf '%s' "$root" | cksum`, its first field).
  *
- * @category rules
+ * @category converting
  */
 export const posixCksum = (bytes: Uint8Array): number => ~crcOf(crcOf(0)(bytes))(lengthBytes(bytes.length)) >>> 0

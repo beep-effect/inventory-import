@@ -320,7 +320,7 @@ export const wholeNameOf = (stateFile: string): string =>
  * missingNames(["State", "update", "Draft"]) // => ["Message", "Intent", "initial"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const missingNames = (exported: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.filter(machineNames, (name) => !A.contains(exported, name))

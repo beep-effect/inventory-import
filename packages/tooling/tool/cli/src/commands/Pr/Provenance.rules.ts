@@ -211,7 +211,7 @@ const markerLines: {
  * The footer in a body, if it has one: the last start marker on a line of its own and the first end marker after it.
  * A marker quoted inside a sentence or a code span is not on its own line and is not read.
  *
- * @category parsing
+ * @category getters
  */
 export const findFooter = (raw: string): O.Option<FooterPlace> => {
   const body = normalised(raw)
@@ -277,7 +277,7 @@ export const spliceFooter: {
 /**
  * The packets a branch's changed paths touch: each `goals/<slug>/…` and `explorations/<slug>/…`, once, in order.
  *
- * @category rules
+ * @category getters
  */
 export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =>
   pipe(

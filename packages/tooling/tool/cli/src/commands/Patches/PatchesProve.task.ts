@@ -191,7 +191,7 @@ export const proofFolder = ".scratch/patch-proof"
  * what is installed with its patches taken out again. The second gives `some` of what git said when what is installed
  * does not hold the patches.
  *
- * @category rules
+ * @category programs
  */
 export const withoutPatches: {
   (name: string, appliesTo: string, into: string): (set: PatchSet) => Effect.Effect<O.Option<string>, RepoError, Repo>
@@ -248,7 +248,7 @@ import type { Without } from "./Patches.schema.ts"
  * Puts a package into a folder with every patch of it applied, in order, but the ones named: the package as it would
  * be had those patches never been made. A patch that does not apply there is left out too, and named.
  *
- * @category rules
+ * @category programs
  */
 export const withoutSome: {
   (

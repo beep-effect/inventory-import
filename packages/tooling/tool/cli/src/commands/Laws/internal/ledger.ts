@@ -1197,7 +1197,7 @@ export const noBase = AtBase.cases.NoBase.make({})
  * list of its own kind (`Defaults.check.ts`). `listed` is the files the law reads now: a move whose old name is one of
  * them is no rename here.
  *
- * @category rules
+ * @category programs
  */
 export const atBase: {
   (listed: ReadonlyArray<string>): (path: string) => Effect.Effect<AtBase, RepoError, Repo>

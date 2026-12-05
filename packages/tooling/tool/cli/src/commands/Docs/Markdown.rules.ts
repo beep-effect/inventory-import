@@ -708,7 +708,7 @@ export const readBody = (body: Body): ReadBody => {
 /**
  * Every link a body writes, outside code, in the order written, each with the line of the file its destination is on.
  *
- * @category rules
+ * @category getters
  */
 export const writtenLinks = (body: Body): ReadonlyArray<WrittenLink> => readBody(body).links
 

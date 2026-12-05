@@ -254,7 +254,7 @@ export declare namespace TurboInputText {
 /**
  * The name of the root task a `turbo.json` key names (`//#name`), or nothing for a package's task.
  *
- * @category rules
+ * @category getters
  */
 export const rootTaskOf = (key: string): O.Option<string> =>
   O.map(O.filter(S.decodeOption(TurboTaskKey)(key), TurboTask.guards.Root), ({ name }) => name)
@@ -263,7 +263,7 @@ export const rootTaskOf = (key: string): O.Option<string> =>
  * The name of the task every package that has it runs (`name`, no `//#` and no `#`), or nothing for a root task or one
  * package's.
  *
- * @category rules
+ * @category getters
  */
 export const everyTaskOf = (key: string): O.Option<string> =>
   O.map(O.filter(S.decodeOption(TurboTaskKey)(key), TurboTask.guards.Every), ({ task }) => task)
@@ -271,7 +271,7 @@ export const everyTaskOf = (key: string): O.Option<string> =>
 /**
  * A task's name without where it runs: `//#words:check` and `@beep/repo-cli#words:check` are both `words:check`.
  *
- * @category rules
+ * @category getters
  */
 export const taskNameOf = (key: string): string =>
   O.match(S.decodeOption(TurboTaskKey)(key), {
@@ -317,7 +317,7 @@ export const lawPackageDir = "packages/tooling/tool/cli"
  * lawsOf({ root: ["check", "test"], own: ["test", "words:check"] }) // => ["words:check"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const lawsOf = (keys: {
   readonly root: ReadonlyArray<string>

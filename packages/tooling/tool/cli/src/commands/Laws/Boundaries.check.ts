@@ -903,7 +903,7 @@ const drizzleInApp = (path: string): boolean =>
  * the app's server tests, for step 8's parity test, and the model Worker's source, which has no browser code. No other
  * folder of those apps' tests is one.
  *
- * @category rules
+ * @category getters
  */
 export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/src/"]
 
@@ -917,7 +917,7 @@ export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/ser
  * 2026-12-03-the-apps-browser-code-takes-only-a-drivers-browser-half.md; `BrowserServerHalf`). Drizzle itself stays in
  * the narrower `drizzleAppPlaces`.
  *
- * @category rules
+ * @category getters
  */
 export const hostAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/"]
 
@@ -988,7 +988,7 @@ const patternOf = (key: string): O.Option<KeyPattern> => S.decodeOption(PatternK
  * Under a pattern key the kind is the specifier's own ending (decision 25b): `./Item/ItemStore.port` resolves through
  * `"./*.port": "./src/*.port.ts"` to `./src/Item/ItemStore.port.ts`.
  *
- * @category rules
+ * @category getters
  */
 export const resolveExport = ({
   exports,
@@ -1050,7 +1050,7 @@ const shutsInternal = ({ key, target }: { readonly key: string; readonly target:
  * key that shuts an `internal/` folder (`shutsInternal`) opens no kind. A UI
  * package's keys are `laws pattern-keys`', and the kit's vendored keys `laws exports`'.
  *
- * @category rules
+ * @category getters
  */
 export const keysAgainstKinds = ({
   where,

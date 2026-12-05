@@ -779,6 +779,6 @@ export declare namespace BlobLines {
 /**
  * Reads `git cat-file --batch-check`'s answer through `BlobLines`.
  *
- * @category readers
+ * @category converting
  */
 export const readBlobLines = readerOf({ codec: BlobLines, name: "BlobLines" })

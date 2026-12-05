@@ -90,7 +90,7 @@ const kindOfKey = (key: string): O.Option<string> => S.decodeOption(KindKey)(key
  * the kind's `exportedBy` names the layer, and the target is the one `patternKey` writes.
  *
  * @example readPatternKey({ key: "./*.component", target: "./src/*.component.tsx", layer: "web" }) // Opened component
- * @category rules
+ * @category converting
  */
 export const readPatternKey = ({
   key,
@@ -335,7 +335,7 @@ export const targetFile = ({ dir, target }: { readonly dir: string; readonly tar
  * What one export key of the UI package in `dir` (from the root), of layer `layer`, is to the law.
  *
  * @example readKey({ dir: "example", layer: "web", key: "./Entry", target: "./entry" }) // Exact
- * @category rules
+ * @category converting
  */
 export const readKey = ({
   dir,
@@ -456,7 +456,7 @@ export const openerOf = ({
  * exactAdvice({ target: "./src/Example.atoms.ts", dir: "example", layer: "web" }) // => 'write the kind\'s one key, "./*.atoms": "./src/*.atoms.ts", and import the file by its path under src'
  * ```
  *
- * @category rules
+ * @category formatting
  */
 export const exactAdvice = ({
   target,

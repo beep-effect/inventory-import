@@ -99,7 +99,7 @@ const firstLine = (text: string): string =>
  * has a row. It selects `id`, `name`, `model` and `source`, never `title` or `first_user_message`. `threadId` is a
  * `SessionKey` (letters, digits, `-` and `_`), so it cannot close the quoted literal.
  *
- * @category queries
+ * @category converting
  */
 export const codexRootQuery = (threadId: SessionKey): string =>
   A.join(

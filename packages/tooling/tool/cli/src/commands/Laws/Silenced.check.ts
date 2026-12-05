@@ -133,7 +133,7 @@ const byLine: Order.Order<Silencing> = Order.mapInput(Order.Number, (place: Sile
  * placesOf({ file: "a.ts", text: "export const a = 1\n" }) // => []
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const placesOf = (input: { readonly file: string; readonly text: string }): ReadonlyArray<Silencing> =>
   A.sort(

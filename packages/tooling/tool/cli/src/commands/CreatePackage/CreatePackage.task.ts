@@ -239,7 +239,7 @@ const nextSteps = (input: {
  * `create-package`: checks the request and the tree, then writes the package and its registration, formats what it
  * wrote, runs `config-sync` and the install, and says what is left. On a dry run it says the same and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const createPackage: {
   (tools: Tools): (request: PackageRequest) => Effect.Effect<ReadonlyArray<CreatePackageFinding>, RepoError, Repo>

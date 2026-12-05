@@ -621,7 +621,7 @@ const declares = (document: Document): boolean =>
  * The corpus held to OKF 0.3: each refusal in the order of the documents' paths, then the bundles whose root declares
  * no version, and when nothing is refused, how many documents of each folder were held.
  *
- * @category rules
+ * @category getters
  */
 export const okfFindings = (graph: DocumentGraph): ReadonlyArray<OkfFinding> => {
   const documents = A.sort(

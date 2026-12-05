@@ -227,7 +227,7 @@ export declare namespace UiExport {
 /**
  * Whether an export is handed on from another module.
  *
- * @category guards
+ * @category predicates
  */
 export const isHandedOn = UiExport.guards.HandedOn
 
@@ -503,7 +503,7 @@ const byLine: Order.Order<UiExport> = Order.mapInput(Order.Number, (found: UiExp
  * says whether components are read: only a `.tsx` declares one.
  *
  * @example uiExportsOf({ file: "a.rules.ts", program, source: "export const limit = 3" }) // [limit, line 1, constant]
- * @category rules
+ * @category getters
  */
 export const uiExportsOf = ({
   file,
@@ -680,7 +680,7 @@ const refusedForms: (holds: UiHolds) => ReadonlyArray<ExportForm> = UiHolds.matc
  * Whether a file whose row says `holds`, and whose ending is `ending`, refuses one of its exports: see the header.
  *
  * @example refusedIn({ holds: "Functions", ending: "rules" })(UiExport limit, constant) // true
- * @category rules
+ * @category predicates
  */
 export const refusedIn: {
   (row: { readonly holds: UiHolds; readonly ending: string }): (exported: UiExport) => boolean
@@ -707,7 +707,7 @@ export const refusedIn: {
  * cannot read is never passed as a file that exports nothing.
  *
  * @example uiExportsIn({ file: "a.rules.ts", source: "export const limit = 3" }) // Result.succeed([limit])
- * @category rules
+ * @category getters
  */
 export const uiExportsIn = ({
   file,

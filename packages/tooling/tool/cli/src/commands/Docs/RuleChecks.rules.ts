@@ -95,7 +95,7 @@ const ruleOf = (marked: Marked): O.Option<{ readonly id: string; readonly level:
  * Returns its numbered rules, in the order they are written.
  *
  *
- * @category rules
+ * @category getters
  */
 export const numberedRules = (text: string): ReadonlyArray<NumberedRule> => {
   const lines = markedLines(text)
@@ -136,7 +136,7 @@ export const numberedRules = (text: string): ReadonlyArray<NumberedRule> => {
  * Returns what it says, or none.
  *
  *
- * @category rules
+ * @category getters
  */
 export const closingOf = (text: string): O.Option<RuleClosing> =>
   pipe(
@@ -169,7 +169,7 @@ export const closingOf = (text: string): O.Option<RuleClosing> =>
  * Returns the commands.
  *
  *
- * @category rules
+ * @category getters
  */
 export const knownCommandsOf = (options: {
   readonly scripts: R.ReadonlyRecord<string, string>
@@ -226,7 +226,7 @@ export const isKnownCommand = (options: { readonly command: string; readonly kno
  * Returns what the closing line says, with its line, or the refusal.
  *
  *
- * @category rules
+ * @category getters
  */
 export const closingOfRule = (options: {
   readonly file: string
@@ -272,7 +272,7 @@ export const closingOfRule = (options: {
  * Returns the findings.
  *
  *
- * @category rules
+ * @category getters
  */
 export const ruleChecksOf = (options: {
   readonly standards: ReadonlyArray<{ readonly file: string; readonly text: string }>

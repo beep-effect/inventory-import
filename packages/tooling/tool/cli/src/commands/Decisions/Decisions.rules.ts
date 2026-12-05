@@ -141,7 +141,7 @@ const cellsOf = (row: string): ReadonlyArray<string> => {
  * O.map(entry, (value) => value.body) // => O.some(["**Decision:** Sure fixes", "", "**Who decided:** same"])
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const rowEntry: (log: string) => (row: string) => O.Option<DecisionEntry> = (log) => {
   const lines = Str.split("\n")(log)

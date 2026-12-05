@@ -77,7 +77,7 @@ const license = lines([
 /**
  * What a package is, in the words a description and a header start from.
  *
- * @category rules
+ * @category formatting
  */
 export const wordsOf: (target: PackageTarget) => string = PackageTarget.match({
   context: ({ context, layer }) => `the ${context} context's ${layer}`,
@@ -94,7 +94,7 @@ const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>>
  * A new package's `package.json`: the `beep` block of its family, only `./package.json` exported, the scripts
  * `config-sync` derives for what it holds, the identity kit by `workspace:*` and everything else by `catalog:`.
  *
- * @category rules
+ * @category getters
  */
 export const manifestOf = (input: {
   readonly target: PackageTarget
@@ -504,7 +504,7 @@ const smokeTest = (target: PackageTarget): PackageFile => {
  * The files of a new package other than its `package.json`, each by its path inside the package's folder, in the
  * order they are written.
  *
- * @category rules
+ * @category getters
  */
 export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
   const folder = folderOf(target)

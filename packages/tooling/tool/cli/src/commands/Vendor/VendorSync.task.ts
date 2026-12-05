@@ -128,7 +128,7 @@ const pretty = S.encodeEffect(S.fromJsonString(S.Unknown, { space: 2 }))
  * cataloguedIn('{ "catalog": { "effect": "4.1.5" } }') // => ["effect"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const cataloguedIn = (rootPackage: string): ReadonlyArray<string> =>
   O.match(objectOf("catalog")(rootPackage), {
@@ -149,7 +149,7 @@ export const cataloguedIn = (rootPackage: string): ReadonlyArray<string> =>
  * vendoredSpec(["effect"])("yaml", "^2.9.1") // => "^2.9.1"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const vendoredSpec =
   (catalogued: ReadonlyArray<string>) =>
@@ -315,7 +315,7 @@ const isEffectImport = (specifier: string): boolean => specifier === "effect" ||
 /**
  * Vendors the subset from the checkout at `from`, at `commit` (its `HEAD` when none is given).
  *
- * @category rules
+ * @category programs
  */
 export const vendorSync: {
   (wanted: O.Option<string>): (from: string) => Effect.Effect<ReadonlyArray<VendorSyncFinding>, RepoError, Repo>

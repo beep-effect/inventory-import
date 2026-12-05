@@ -259,7 +259,7 @@ const unstatedPlan = (source: Exclude<Stated, { readonly _tag: "Agreed" }>): Pla
  * The places of one file where a pattern's capture, which ends the match, states a value, each compared with what
  * belongs there.
  *
- * @category rules
+ * @category getters
  */
 export const places =
   (site: {
@@ -311,7 +311,7 @@ const movesWithEffect = (name: string): boolean =>
  * the file's own: `//` and `/* *\/` in JSON with comments and in code, `#` to the end of a line in YAML. A document's
  * text is read whole: its sentences are the places.
  *
- * @category rules
+ * @category combinators
  */
 export const withoutComments =
   (file: string) =>
@@ -362,7 +362,7 @@ const aFigure: {
  * asWritten("4.2.0")("4.1.4") // => "4.2.0"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const asWritten =
   (version: string) =>

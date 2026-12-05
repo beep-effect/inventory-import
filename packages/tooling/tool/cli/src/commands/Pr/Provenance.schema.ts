@@ -153,7 +153,7 @@ const UNKNOWN = "unknown"
  * A footer word read for what it says: `unknown` is none, any other text is itself. The one rule of the word, which
  * `KnownPlace` and `KnownSlug` decode with.
  *
- * @category rules
+ * @category getters
  */
 export const knownWord = (text: string): O.Option<string> => (Str.Equivalence(text, UNKNOWN) ? O.none() : O.some(text))
 
@@ -161,7 +161,7 @@ export const knownWord = (text: string): O.Option<string> => (Str.Equivalence(te
  * A footer word as it is written: none is `unknown`. The encode side of `KnownPlace` and `KnownSlug`, and what the
  * visible list prints.
  *
- * @category rules
+ * @category getters
  */
 export const footerWord = (word: O.Option<string>): string => O.getOrElse(word, () => UNKNOWN)
 

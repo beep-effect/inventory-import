@@ -45,7 +45,7 @@ import { planSteps } from "./PlanChanges.check.ts"
  * The folder of the corpus a path is a document of: a Markdown file under `docs/`, `goals/`, `explorations/` or the
  * root `decisions/`. None for any other path.
  *
- * @category rules
+ * @category getters
  */
 export const corpusFolderOf = (path: string): O.Option<CorpusFolder> =>
   Str.endsWith(".md")(path)
@@ -55,7 +55,7 @@ export const corpusFolderOf = (path: string): O.Option<CorpusFolder> =>
 /**
  * The paths a link may name, from every file git holds: each file, each folder above one, and the documents.
  *
- * @category rules
+ * @category getters
  */
 export const knownOf = (files: ReadonlyArray<string>): KnownPaths => {
   const folders = A.flatMap(files, (file) => {
@@ -98,7 +98,7 @@ const linesOf = (text: string): ReadonlyArray<string> => Str.split(/\r?\n/)(text
  * A document's body: the text after the closing fence of its frontmatter, or the whole text when it has no closed
  * block.
  *
- * @category rules
+ * @category getters
  */
 export const bodyOf = (text: string): Body => {
   const lines = linesOf(text)
@@ -165,7 +165,7 @@ const startOf = (node: unknown): O.Option<number> =>
  * mapping (at the line its content starts on), or the mapping with the line of each top-level key. Each line is the
  * file's, counted from 1.
  *
- * @category rules
+ * @category getters
  */
 export const frontmatterOf = (
   input: string | { readonly text: string; readonly inspectMapping: (mapping: YAMLMap) => void }
@@ -253,7 +253,7 @@ const isWords = (value: unknown): value is string => P.isString(value) && /\S/.t
  * A document's `type`: the value of its frontmatter's `type` when the frontmatter is a mapping and the value is text
  * with words in it. An empty `type`, or one that is not text, names none.
  *
- * @category rules
+ * @category getters
  */
 export const typeOf = (frontmatter: Frontmatter): O.Option<string> =>
   Frontmatter.match(frontmatter, {
@@ -301,7 +301,7 @@ const partsOf = (destination: string): { readonly path: string; readonly anchor:
  * from `//` (a host, its scheme the page's), is outside the repository; a path from the root (`/`) or from the document's folder is a document of the corpus, another
  * file or folder git holds, or missing. A destination of an anchor alone points at its own document.
  *
- * @category rules
+ * @category getters
  */
 export const targetOf = (input: {
   readonly from: string
@@ -333,7 +333,7 @@ export const targetOf = (input: {
  * One document of the corpus, read from its path and its text: its frontmatter, its `type`, and the links of its body
  * resolved against the paths git holds. None when the path is no document of the corpus.
  *
- * @category rules
+ * @category getters
  */
 export const documentOf = (input: {
   readonly path: string
@@ -367,7 +367,7 @@ export const documentOf = (input: {
  * The documents as one graph: each by its path, an edge for every link of a body that points at a document, in the
  * order of the documents' paths and then of their lines, and the documents that could not be read.
  *
- * @category rules
+ * @category getters
  */
 export const graphOf = (input: {
   readonly documents: ReadonlyArray<Document>

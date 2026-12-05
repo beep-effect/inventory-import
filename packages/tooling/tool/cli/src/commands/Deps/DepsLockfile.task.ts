@@ -149,7 +149,7 @@ export declare namespace LockfileFinding {
  * Every file a set of dependencies names with `file:`, from the root, given the folder of the package.json that
  * holds them.
  *
- * @category rules
+ * @category getters
  */
 export const fileTargets: {
   (
@@ -177,7 +177,7 @@ export const fileTargets: {
 /**
  * The lines of a `git diff` that say what changed: its file headers left out.
  *
- * @category rules
+ * @category getters
  */
 export const changedLines = (diff: string): ReadonlyArray<string> =>
   A.filter(

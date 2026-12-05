@@ -73,7 +73,7 @@ export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
  * Returns the JSON line to print, or none.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const schemaIdiomHookOutput: {
   (
@@ -89,7 +89,7 @@ export const schemaIdiomHookOutput: {
  * The hook program: read the payload from stdin and the state file path from {@link SCHEMA_IDIOM_STATE_ENV}, then
  * print the output line when there is one.
  *
- * @category use-cases
+ * @category programs
  */
 export const schemaIdiomHookMain: Effect.Effect<void, never, FileSystem.FileSystem | Stdio.Stdio | Digest.Digest> =
   idiomHookMain([schemaIdiomScanner], SCHEMA_IDIOM_STATE_ENV)

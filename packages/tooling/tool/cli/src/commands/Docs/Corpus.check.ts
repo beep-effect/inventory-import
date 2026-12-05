@@ -143,7 +143,7 @@ export const corpusSentence: (finding: CorpusFinding) => Line = CorpusFinding.ma
  * the order `docs graph` lists them; each document that could not be read, printed; and when nothing is refused, that
  * the corpus holds.
  *
- * @category rules
+ * @category getters
  */
 export const corpusFindings = (graph: DocumentGraph): ReadonlyArray<CorpusFinding> => {
   const listed = graphFindings(graph)

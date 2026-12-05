@@ -169,7 +169,7 @@ export const normalizeTypeText: (text: string) => string = flow(
  * Returns the summary sentence, or none when no paragraph is prose.
  *
  *
- * @category parsing
+ * @category getters
  */
 export const jsDocSummary = (description: string): O.Option<string> =>
   pipe(

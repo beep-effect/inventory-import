@@ -18,7 +18,7 @@ import { RevertedFile } from "./Reverts.schema.ts"
  *
  * @example revertedFiles([FileHistory { file: "a.md", head: O.some("x"), base: O.some("y"), earlier: [{ commit: "c", before: "x" }] }])
  * // [RevertedFile { file: "a.md", commit: "c" }]
- * @category rules
+ * @category getters
  */
 export const revertedFiles = (histories: ReadonlyArray<FileHistory>): ReadonlyArray<RevertedFile> =>
   A.flatMap(histories, (history) =>
@@ -35,7 +35,7 @@ export const revertedFiles = (histories: ReadonlyArray<FileHistory>): ReadonlyAr
 /**
  * The refusal `pr open` gives for the files a branch puts back, each with the change it undoes and what to do.
  *
- * @category rules
+ * @category formatting
  */
 export const revertedMessage = (input: {
   readonly base: string

@@ -32,7 +32,7 @@ const decodeInput = S.decodeUnknownOption(S.fromJsonString(PrHookInput))
 /**
  * The refusal of a pull request body for one payload, or none.
  *
- * @category use-cases
+ * @category getters
  */
 export const prHookOutput = (stdin: string): O.Option<string> =>
   O.flatMap(decodeInput(stdin), (input) => refusalFor(input.tool_input.command))
@@ -41,7 +41,7 @@ export const prHookOutput = (stdin: string): O.Option<string> =>
  * The refusal of a push for one payload, or none: each push of its command read in its folder, the checked-out
  * branch asked for only when a push names no destination.
  *
- * @category use-cases
+ * @category programs
  */
 export const pushHookOutput: {
   (home: O.Option<string>): (stdin: string) => Effect.Effect<O.Option<string>, never, CheckedOut>

@@ -56,14 +56,14 @@ import {
  * idOf("decisions/2026-11-29-a.md") // => "decisions/2026-11-29-a"
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const idOf = (file: string): string => Str.replace(/\.md$/, "")(file)
 
 /**
  * A reference as a link field writes it: `<id>`, or `<id>#<part>`.
  *
- * @category rules
+ * @category converting
  */
 export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">): string =>
   O.match(reference.part, {
@@ -82,7 +82,7 @@ export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey
 /**
  * A schema's words for a value it refused, on one line.
  *
- * @category rules
+ * @category formatting
  */
 export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g, "; ")(error.message)
 
@@ -90,7 +90,7 @@ export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g,
  * The decisions a link field names: none when the key is absent, and the schema's words when its value is no list of
  * decisions named.
  *
- * @category rules
+ * @category getters
  */
 export const referencesOf = (input: {
   readonly fields: { readonly [key: string]: unknown }
@@ -104,7 +104,7 @@ export const referencesOf = (input: {
 /**
  * A decision's `state:` decoded, none when it has none or it is not a state.
  *
- * @category rules
+ * @category getters
  */
 export const stateOf = (fields: { readonly [key: string]: unknown }): O.Option<DecisionState> =>
   O.flatMap(R.get(fields, "state"), S.decodeUnknownOption(DecisionState))
@@ -288,7 +288,7 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
  * each one the old decision's `superseded_by:` does not answer, each mark no `supersedes:` answers, and each `state:`
  * that disagrees with the marks; with the count of entries answered at both ends.
  *
- * @category rules
+ * @category getters
  */
 export const supersession = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
@@ -331,7 +331,7 @@ export const supersession = (
  * decision's `supersedes:` is no list or names no decision, or the named decision is still open, each such entry, and
  * nothing to write.
  *
- * @category rules
+ * @category getters
  */
 export const wantedMarks = (input: {
   readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>
@@ -396,7 +396,7 @@ const quoted = (text: string): string => `"${pipe(text, Str.replaceAll("\\", "\\
  * byte for byte, and a line written ends as the file's lines end (LF or CRLF), so the freeze sees only the mark. None when nothing changes; the reason when the frontmatter cannot be
  * edited.
  *
- * @category rules
+ * @category combinators
  */
 export const markedText = (input: {
   readonly file: string

@@ -175,7 +175,7 @@ const unparsedOf = (document: Document): O.Option<GraphFinding> =>
  * no YAML mapping and each link whose target is not there, in the order of the documents' paths and then of their
  * lines.
  *
- * @category rules
+ * @category getters
  */
 export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding> => {
   const documents = A.sort(

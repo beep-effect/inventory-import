@@ -319,7 +319,7 @@ export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => L
  * name is no file. Once each, though a merge holds a file at three stages. No pathspec either: a file in a folder
  * nobody thought of is still listed. A tracked file gone from the folder is passed over.
  *
- * @category rules
+ * @category programs
  */
 export const committedFiles = (
   keep: (file: string) => boolean

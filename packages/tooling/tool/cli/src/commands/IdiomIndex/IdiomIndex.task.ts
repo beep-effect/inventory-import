@@ -65,7 +65,7 @@ const committedMarkdown = Effect.fn("IdiomIndex.committedMarkdown")(function* (
  * Returns every drift, sorted by file name; empty when the folder is current.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const diffIdiomIndexDirectory: {
   (
@@ -124,7 +124,7 @@ export const diffIdiomIndexDirectory: {
  * Returns the drift that was repaired.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const writeIdiomIndexDirectory: {
   (
@@ -187,7 +187,7 @@ export const writeIdiomIndexDirectory: {
  * Returns the decoded manifest fields.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const readPackageManifest: {
   <Ty>(

@@ -59,6 +59,6 @@ export class LawReach extends Context.Service<LawReach, LawReachShape>()($I.id("
  * Gives a law's command its reach.
  *
  * @example assertionsCommand.pipe(withReach("offered to beep-effect"))
- * @category annotations
+ * @category combinators
  */
 export const withReach = (reach: Reach) => Command.annotate(LawReach, LawReach.of({ reach }))

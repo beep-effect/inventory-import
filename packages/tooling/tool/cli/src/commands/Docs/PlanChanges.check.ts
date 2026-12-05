@@ -377,7 +377,7 @@ const proseAgainst = (input: {
  * its rows still there under the same first cell and unchanged but in its status cell, no table added, and main's
  * prose, no more and no less. Rows may be added to a table.
  *
- * @category rules
+ * @category getters
  */
 export const planAgainstMain = (input: {
   readonly file: string

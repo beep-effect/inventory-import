@@ -126,7 +126,7 @@ const sortKey = (name: string): string => Str.toLowerCase(Str.replaceAll("`", ""
 /**
  * The page's lists, each the items in it, in the page's order.
  *
- * @category rules
+ * @category getters
  */
 export const listsOf = (text: string): ReadonlyArray<ReadonlyArray<Item>> => {
   const read = A.reduce(
@@ -149,7 +149,7 @@ export const listsOf = (text: string): ReadonlyArray<ReadonlyArray<Item>> => {
 /**
  * Each item of a list that sorts before the item above it.
  *
- * @category rules
+ * @category getters
  */
 export const outOfOrder = (lists: ReadonlyArray<ReadonlyArray<Item>>): ReadonlyArray<LawsPageFinding> =>
   A.flatMap(lists, (items) =>

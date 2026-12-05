@@ -233,7 +233,7 @@ const isHeld = (fields: { readonly [key: string]: unknown }): boolean =>
  * otherwise each value of main's frontmatter that the branch changed beyond the marks, and the first line of the body
  * that differs beyond a link's destination.
  *
- * @category rules
+ * @category getters
  */
 export const decisionAgainstMain = (input: {
   readonly file: string

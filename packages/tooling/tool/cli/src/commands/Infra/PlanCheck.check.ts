@@ -175,7 +175,7 @@ const named = (line: string) =>
  * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
  * // LosesModels { action: "delete" }
  *
- * @category rules
+ * @category getters
  */
 export const planFinding = (printed: string): PlanFinding => {
   const lines = Str.split("\n")(Str.replace(colourCodes, "")(printed))

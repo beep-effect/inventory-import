@@ -75,7 +75,7 @@ import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
  * // => "bun run beep vendor alchemy repin main"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const heldBecause = (label: string): { readonly reason: string; readonly move: O.Option<string> } => {
   const parts = Str.split(" To move: ")(label)
@@ -201,7 +201,7 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
 /**
  * A plain version (`1.2.3`, `1.2.3-beta.4`) read into its parts; anything else is none.
  *
- * @category rules
+ * @category converting
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(dependencyVersion.fromString)(text)
 
@@ -294,7 +294,7 @@ const byRelease: Order.Order<Version> = Order.combine(
  * // => false
  * ```
  *
- * @category rules
+ * @category predicates
  */
 export const newerThan =
   (current: Version) =>
@@ -310,7 +310,7 @@ type Lead = typeof Lead.Type
  * How a dependency is written: what leads its version (`^`, `~`, or nothing for an exact one) and the version.
  * A workspace or catalog reference, an address, a tag and a range of several parts are none.
  *
- * @category rules
+ * @category converting
  */
 export const writtenAs = (spec: string): O.Option<{ readonly lead: Lead; readonly version: Version }> => {
   const lead: Lead = Str.startsWith("^")(spec) ? "^" : Str.startsWith("~")(spec) ? "~" : ""
@@ -623,7 +623,7 @@ export const movesWithEffect = (name: string): boolean =>
  * The dependencies the registry has to be asked about: every one written as a version, the held ones too, so a
  * held dependency is shown with how far behind it is.
  *
- * @category rules
+ * @category getters
  */
 export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
   A.sort(
@@ -654,7 +654,7 @@ const Judgement = Data.taggedEnum<Judgement>()
 /**
  * What moves and what does not, from the files' text, the held list and the registry's answers.
  *
- * @category rules
+ * @category getters
  */
 export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPlan => {
   const input = DepsInput.make(request)
@@ -850,7 +850,7 @@ const blocks = ["dependencies", "devDependencies", "peerDependencies", "optional
 /**
  * Every place a `package.json` asks for a dependency, from its text.
  *
- * @category rules
+ * @category getters
  */
 export const asksIn =
   (file: string) =>
@@ -887,7 +887,7 @@ export interface PackageManager {
 /**
  * bun: `bun info <name> version` asks the registry it is configured for, `bun install` installs.
  *
- * @category rules
+ * @category programs
  */
 export const bun: PackageManager = {
   newest: Effect.fn("Deps.bun.newest")(function* (name: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
@@ -906,7 +906,7 @@ export const bun: PackageManager = {
  * `deps update`: reads every package.json and the held list, asks the registry, and in `write` mode rewrites the
  * versions, installs, and brings the places that repeat a version along.
  *
- * @category rules
+ * @category programs
  */
 export const depsUpdate: {
   (packages: PackageManager): (mode: Mode) => Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>

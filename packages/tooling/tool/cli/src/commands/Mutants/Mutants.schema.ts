@@ -721,7 +721,7 @@ export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
  * keysIn(" a, b,,") // => ["a", "b"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const keysIn = (text: string): ReadonlyArray<string> =>
   A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)

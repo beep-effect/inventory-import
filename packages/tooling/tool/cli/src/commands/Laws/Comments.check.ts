@@ -80,7 +80,7 @@ export const commentsLeftOut: ReadonlyArray<string> = shapesLeftOut
 /**
  * The provenance law, given the names of the goals there are.
  *
- * @category rules
+ * @category constants
  */
 export const provenanceSpec = (goals: ReadonlyArray<string>): ListedSpec => ({
   check: "provenance:check",
@@ -161,7 +161,7 @@ const lists = (input: {
 /**
  * The pointer law, given every decision file there is.
  *
- * @category rules
+ * @category constants
  */
 export const decisionPointersSpec = (decisions: ReadonlyArray<DecisionAt>): ListedSpec => ({
   check: "decision-pointers:check",

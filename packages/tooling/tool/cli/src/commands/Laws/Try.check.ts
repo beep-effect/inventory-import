@@ -187,7 +187,7 @@ export const trySentence: (finding: TryFinding) => Line = TryFinding.match({
 /**
  * Reads every code file git would commit, from the repository's root, but what `tryLeftOut` names.
  *
- * @category rules
+ * @category getters
  */
 export const tryStatements = statementLawOf<TryFinding, TryForm>({
   name: "Try.tryStatements",

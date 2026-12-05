@@ -35,7 +35,7 @@ import { RuleClosing } from "./RuleChecks.schema.ts"
  * there or is of another kind.
  *
  * @example guideFindings({ kind: "id", guide, laws, present }) // [] when every law and the file are right
- * @category rules
+ * @category getters
  */
 export const guideFindings = (input: {
   readonly kind: string
@@ -77,7 +77,7 @@ const fieldOf: {
  * A document's row from its file and frontmatter: its title, or the file's name when it has none, and its description.
  *
  * @example documentRow({ file: "docs/standards/shapes.md", frontmatter }) // DocumentRow { file, title, description }
- * @category rules
+ * @category converting
  */
 export const documentRow = (input: { readonly file: string; readonly frontmatter: Frontmatter }): DocumentRow =>
   DocumentRow.make({
@@ -93,7 +93,7 @@ export const documentRow = (input: { readonly file: string; readonly frontmatter
  * whose last closing line is of neither form is counted, and `docs check` refuses it.
  *
  * @example standardRow({ file: "docs/standards/shapes.md", text }) // StandardRow { document, rules: 3, checked: 3, judged: 0 }
- * @category rules
+ * @category converting
  */
 export const standardRow = (input: { readonly file: string; readonly text: string }): StandardRow => {
   const rules = numberedRules(input.text)
@@ -116,7 +116,7 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
  * description) and the reach its `LawReach` annotation carries.
  *
  * @example lawRows(lawsCommand) // [LawRow { name: "assertions", checks, reach: Option.some("offered to beep-effect") }, ...]
- * @category rules
+ * @category converting
  */
 export const lawRows = (laws: Command.Command.Any): ReadonlyArray<LawRow> =>
   A.flatMap(laws.subcommands, (group) =>
@@ -137,7 +137,7 @@ export const lawRows = (laws: Command.Command.Any): ReadonlyArray<LawRow> =>
  * Each law and each standard that names no reach, laws first.
  *
  * @example reachFindings({ laws, standards }) // [] when every law and standard names one
- * @category rules
+ * @category getters
  */
 export const reachFindings = (input: {
   readonly laws: ReadonlyArray<LawRow>
@@ -217,7 +217,7 @@ const standardsTable = (rows: ReadonlyArray<StandardRow>): string =>
  * described.
  *
  * @example renderMap({ kinds, laws, standards }) // "---\ntype: Reference\n..."
- * @category rules
+ * @category converting
  */
 export const renderMap = (input: {
   readonly kinds: ReadonlyArray<KindRow>

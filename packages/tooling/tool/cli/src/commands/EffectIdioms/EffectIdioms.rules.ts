@@ -29,7 +29,7 @@ import { TableProblem } from "./EffectIdioms.schema.ts"
  * Returns one case per problem: unplaced, doubled, then stale entries.
  *
  *
- * @category validation
+ * @category getters
  */
 export const effectModuleTableProblems: {
   (tables: EffectModuleTables): (installed: EffectInstalledModules) => ReadonlyArray<TableProblem>

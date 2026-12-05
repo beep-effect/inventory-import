@@ -169,7 +169,7 @@ const isHookTarget = S.is(HookTarget)
  * taken for a hook because of where it lives or what it is named.
  *
  * @example hookModulesOf([{ manifest: Manifest.make({ name: O.some("@inventory/ui"), exports: { "./hooks/use-mobile": "./src/hooks/use-mobile.ts" } }) }]) // ["@inventory/ui/hooks/use-mobile"]
- * @category rules
+ * @category getters
  */
 export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifest">>): ReadonlyArray<string> =>
   A.flatMap(workspaces, ({ manifest }) =>

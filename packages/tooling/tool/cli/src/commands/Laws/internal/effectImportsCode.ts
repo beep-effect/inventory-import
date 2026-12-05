@@ -444,7 +444,7 @@ export const repairCode =
 /**
  * The node under one key, as a function of the node or of the key.
  *
- * @category tree
+ * @category getters
  */
 export const childOf: {
   (key: string): (node: Node) => O.Option<Node>
@@ -461,21 +461,21 @@ export const walkTree = walk
 /**
  * The program and the comments of one file.
  *
- * @category tree
+ * @category converting
  */
 export const parseFile = parse
 
 /**
  * Whether an identifier is a property's name at its place, not a reference to a binding.
  *
- * @category tree
+ * @category predicates
  */
 export const isPropertyName = isName
 
 /**
  * Whether an identifier declares a new binding at its place, which would shadow an import of the same name.
  *
- * @category tree
+ * @category predicates
  */
 export const isDeclaration = declares
 

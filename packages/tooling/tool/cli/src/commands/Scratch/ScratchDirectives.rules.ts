@@ -27,7 +27,7 @@ import { diagnosticDirective } from "./ScratchTemplates.data.ts"
  * diagnosticLines("export const count = 1\n") // => []
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const diagnosticLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(Str.split("\n")(Str.replace(/\r/g, "")(text)), (line, index) =>
@@ -56,7 +56,7 @@ export const leakingComments = ["@effect-leakable-service", "@effect-expect-leak
  * leakingLines("/** @effect-leakable-service *\/\nexport class Database {}\n") // => [1]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const leakingLines = (text: string): ReadonlyArray<number> =>
   A.flatMap(Str.split("\n")(text), (line, index) =>
@@ -86,7 +86,7 @@ const lineEnd = /\r\n|[\n\r\u2028\u2029]/
  * commentsOf("Try.ts")('const sample = "// no"\n// yes\n') // => O.some([{ line: 2, text: "// yes" }])
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const commentsOf =
   (path: string) =>
@@ -137,7 +137,7 @@ const directiveLines: {
  * The comment that turns the type-checker, and with it every Effect diagnostic, off for a whole file. It is another
  * spelling of "turn a diagnostic off", so the scratchpad refuses it as it refuses the Effect directive.
  *
- * @category rules
+ * @category constants
  */
 export const noCheck = "@ts-nocheck"
 
@@ -159,7 +159,7 @@ export const noCheck = "@ts-nocheck"
  * uncheckedLines("Try.ts")("/* @ts-nocheck *\/\nexport const count = 1\n") // => []
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const uncheckedLines = directiveLines(noCheck, "Never")
 
@@ -167,7 +167,7 @@ export const uncheckedLines = directiveLines(noCheck, "Never")
  * The comment that hides whatever type error the next line has, and goes on hiding it once the code is right. The
  * scratchpad refuses it (Benjamin's decision of 2026-11-22: "Refuse ignore, allow expect-error").
  *
- * @category rules
+ * @category constants
  */
 export const ignore = "@ts-ignore"
 
@@ -175,7 +175,7 @@ export const ignore = "@ts-ignore"
  * The comment an experiment may write instead of {@link ignore}: it says the next line must not compile, and is an
  * error itself as soon as that line does.
  *
- * @category rules
+ * @category constants
  */
 export const expectError = "@ts-expect-error"
 
@@ -197,6 +197,6 @@ export const expectError = "@ts-expect-error"
  * ignoredLines("Try.ts")("/*\n * why\n * @ts-ignore *\/\ncount()\n") // => [3]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const ignoredLines = directiveLines(ignore, "LastLine")

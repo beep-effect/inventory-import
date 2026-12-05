@@ -105,7 +105,7 @@ export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = Re
  * Each name of `names` that sorts before the name above it, in the order of the file.
  *
  * @example outOfOrder({ file: "turbo.json", names: ["a", "c", "b"] }) // [At { name: "b", after: "c" }]
- * @category rules
+ * @category getters
  */
 export const outOfOrder = (input: {
   readonly file: string

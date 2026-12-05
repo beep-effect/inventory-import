@@ -1473,7 +1473,7 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
 /**
  * The tag that may deploy, when the findings say one may.
  *
- * @category rules
+ * @category getters
  */
 export const deployable = (findings: ReadonlyArray<TagFinding>): O.Option<string> =>
   O.map(A.findFirst(findings, TagFinding.guards.MayDeploy), (found) => found.tag)

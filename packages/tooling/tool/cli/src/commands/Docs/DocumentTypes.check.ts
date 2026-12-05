@@ -363,7 +363,7 @@ const fieldOf = (field: S.Top): { readonly required: boolean; readonly expected:
  * The keys a type declares besides `type`, each with whether it is required and what it takes, in the order the schema
  * writes them.
  *
- * @category rules
+ * @category getters
  */
 export const keysOf = (
   type: DocumentTypeName
@@ -487,7 +487,7 @@ const heldOf = (
 /**
  * Each folder's README, the key its words are for, the type whose schema declares them, and the words declared.
  *
- * @category rules
+ * @category getters
  */
 export const readmeKeys: ReadonlyArray<{
   readonly folder: ReadmeFolder
@@ -512,7 +512,7 @@ export const readmeKeys: ReadonlyArray<{
  * wordsNamed({ readme: "`status` (`active` or `done`)", key: "status" }) // => ["active", "done"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const wordsNamed = (input: { readonly readme: string; readonly key: ReadmeKey }): ReadonlyArray<string> =>
   A.flatMap(A.fromNullishOr(new RegExp(`\`${input.key}\` \\(([^)]*)\\)`).exec(input.readme)?.[1]), (words) =>
@@ -526,7 +526,7 @@ export const wordsNamed = (input: { readonly readme: string; readonly key: Readm
  * of its line, then each README whose words disagree with a schema's; when nothing is refused, how many documents of
  * each of the sixteen types were held. `readmes` gives the text of each folder's README the graph holds.
  *
- * @category rules
+ * @category getters
  */
 export const typeFindings = (input: {
   readonly graph: DocumentGraph

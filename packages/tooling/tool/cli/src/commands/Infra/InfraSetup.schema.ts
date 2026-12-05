@@ -391,7 +391,7 @@ const envLineOf = (text: string): EnvLine =>
  * text. `EnvFile` decodes through it.
  *
  * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: <redacted> }, Other { text: <redacted> }]
- * @category readers
+ * @category converting
  */
 export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.split("\n")(text), envLineOf)
 
@@ -408,7 +408,7 @@ export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.sp
  * envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("1") })]) // => "A=1"
  * ```
  *
- * @category readers
+ * @category converting
  */
 export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
   A.join(

@@ -122,7 +122,7 @@ const pushesIn: {
 /**
  * Every `git push` of a shell command, each with the folder it runs in.
  *
- * @category parsing
+ * @category getters
  */
 export const pushesOf: {
   (folders: Folders): (command: string) => ReadonlyArray<GitPush>
@@ -202,7 +202,7 @@ const instead =
 /**
  * The refusal of one push, given the branch checked out in its folder (none when git could not name it).
  *
- * @category rules
+ * @category getters
  */
 export const pushRefusal: {
   (branch: O.Option<string>): (push: GitPush) => O.Option<string>

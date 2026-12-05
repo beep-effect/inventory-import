@@ -96,7 +96,7 @@ const ProgramFiles = S.String.pipe(
  * @example
  * yield* programFiles("$ tsrs -p tsconfig.json\n/repo/scratchpad/vite.config.ts\n") // ["/repo/scratchpad/vite.config.ts"]
  *
- * @category rules
+ * @category converting
  */
 export const programFiles = readerOf({ codec: ProgramFiles, name: "ProgramFiles" })
 
@@ -109,7 +109,7 @@ export const programFiles = readerOf({ codec: ProgramFiles, name: "ProgramFiles"
  * and the error is the type-check's to report. A list that is not whole is known by what it lacks ({@link
  * scratchCheck} looks for the scratchpad's own two configuration files in it).
  *
- * @category rules
+ * @category programs
  */
 export const bunFiles: Listing = Effect.gen(function* () {
   const repo = yield* Repo

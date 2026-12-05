@@ -151,7 +151,7 @@ export const throwSentence: (finding: ThrowFinding) => Line = ThrowFinding.match
 /**
  * Reads every code file git would commit, from the repository's root, but what `throwLeftOut` names.
  *
- * @category rules
+ * @category getters
  */
 export const throwStatements = statementLawOf<ThrowFinding, ThrowForm>({
   name: "Throw.throwStatements",

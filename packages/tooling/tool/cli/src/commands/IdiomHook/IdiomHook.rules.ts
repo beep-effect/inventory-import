@@ -52,7 +52,7 @@ export interface IdiomScanner<H = unknown> {
  * Returns the `oxc-parser` result, errors included.
  *
  *
- * @category parsing
+ * @category converting
  */
 export const parseIdiomSource: {
   (text: string): (self: string) => ParseResult
@@ -71,7 +71,7 @@ export const parseIdiomSource: {
  * Returns the fragments a scanner limits itself to, or none to scan the whole file.
  *
  *
- * @category parsing
+ * @category getters
  */
 export const writtenFragments = (input: IdiomHookInput): O.Option<A.NonEmptyReadonlyArray<string>> =>
   IdiomHookInput.match(input, {

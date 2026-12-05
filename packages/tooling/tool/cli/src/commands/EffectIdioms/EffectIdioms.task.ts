@@ -87,7 +87,7 @@ const exclusionOf =
  * Returns the index, keeping the installed order.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const classifyEffectModules: {
   (
@@ -157,7 +157,7 @@ export const generateEffectModuleIndexFiles = Effect.fn("EffectIdioms.generateEf
  * Returns every drift, sorted by file name; empty when the directory is current.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const diffEffectModuleIndexFiles: {
   (files: IndexFiles): (self: string) => IndexDrift
@@ -177,7 +177,7 @@ export const diffEffectModuleIndexFiles: {
  * Returns the drift that was repaired.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const writeEffectModuleIndexFiles: {
   (files: IndexFiles): (self: string) => IndexDrift
@@ -198,7 +198,7 @@ export const writeEffectModuleIndexFiles: {
  * Returns the slice's Markdown text.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const readEffectModuleIndexSlice: {
   (need: EffectNeed): (self: string) => SliceRead

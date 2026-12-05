@@ -1134,7 +1134,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
 /**
  * `config-sync`: plans, then names, writes or lists what differs, as the mode asks.
  *
- * @category rules
+ * @category programs
  */
 export const configSync: {
   (

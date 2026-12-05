@@ -155,7 +155,7 @@ export const holds = (cell: string): boolean => O.exists(S.decodeOption(StatusCe
  * Every status cell of a plan's text with the line of its row: the cells under a heading named `Status`, whatever the
  * heading's letter case, in every table that has one. A row with fewer cells than its heading has an empty one.
  *
- * @category rules
+ * @category getters
  */
 export const statusCells = (text: string): ReadonlyArray<{ readonly line: number; readonly cell: string }> =>
   A.flatMap(A.fromIterable(planTables({ text, first: 1 })), (table) =>

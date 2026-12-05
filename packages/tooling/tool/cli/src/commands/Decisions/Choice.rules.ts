@@ -45,7 +45,7 @@ const readKey = <T>(input: {
  * The five fields a frontmatter gives, each decoded by its own schema, and the keys whose value is not its shape with
  * the schema's words. A key that does not decode is none in the choice.
  *
- * @category rules
+ * @category getters
  */
 export const choiceOf = (fields: {
   readonly [key: string]: unknown
@@ -97,7 +97,7 @@ const allKeys: ReadonlyArray<ChoiceKey> = ChoiceKey.literals
  * - The orchestrator chooses only under delegation: `chose: orchestrator` goes with `asked: delegated` and nothing
  *   else, both ways (`Mismatched`).
  *
- * @category rules
+ * @category getters
  */
 export const choiceFindings = (input: {
   readonly file: string

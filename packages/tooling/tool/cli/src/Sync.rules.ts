@@ -24,7 +24,7 @@ export const printWidth = 120
  * JSON-with-comments text with every comment turned into spaces, so an offset into the result is the same offset
  * into the file, and a key in a comment is never mistaken for the file's own.
  *
- * @category rules
+ * @category combinators
  */
 export const blankComments = (text: string): string => {
   let blanked = ""
@@ -62,7 +62,7 @@ const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" 
  * space closes an array or an object. A comma inside a string is the string's own and stays, so `"label,}"` keeps its
  * comma. Comments are blanked or stripped first.
  *
- * @category rules
+ * @category combinators
  */
 export const dropTrailingCommas = (text: string): string => {
   let kept = ""
@@ -102,7 +102,7 @@ export const literally = (text: string): string => Str.replace(/[.*+?^${}()|[\]\
 /**
  * Every `"key": "value"` of a JSON file, comments left out, in the order they are written.
  *
- * @category rules
+ * @category getters
  */
 export const stringValues =
   (key: string) =>
@@ -149,7 +149,7 @@ export const syncSpan = { string: Found }
 /**
  * A stretch of a file with what a writer of it needs to know of the lines it is on.
  *
- * @category rules
+ * @category getters
  */
 export const placed =
   (span: { readonly start: number; readonly end: number }) =>
@@ -187,7 +187,7 @@ export const placed =
  * // => ['"a": [1, 2]', '"b": 3']
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const membersOf =
   (block: { readonly start: number; readonly end: number }) =>
@@ -258,21 +258,21 @@ const blockOf: {
 /**
  * The array a key holds, the first time the key is written.
  *
- * @category rules
+ * @category getters
  */
 export const arrayOf = blockOf("[", "]")
 
 /**
  * The object a key holds, the first time the key is written.
  *
- * @category rules
+ * @category getters
  */
 export const objectOf = blockOf("{", "}")
 
 /**
  * The strings written directly in a stretch of a file, in order.
  *
- * @category rules
+ * @category getters
  */
 export const stringsIn =
   (span: { readonly start: number; readonly end: number }) =>
@@ -299,7 +299,7 @@ export const stringsIn =
  * // => '["package.json", "settings.json"]'
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const renderArray =
   (at: { readonly indent: string; readonly before: number; readonly after: number }) =>
@@ -330,7 +330,7 @@ export const lineAt =
  * fits("@alchemy.run/**")("@alchemy.run/cloudflare") // => true
  * ```
  *
- * @category rules
+ * @category predicates
  */
 export const fits = (pattern: string): ((candidate: string) => boolean) => {
   const body = A.join(
@@ -390,7 +390,7 @@ export const isLocalPath = (value: string): boolean => S.is(LocalPath)(value)
  * The names and values of an object of strings (a `dependencies` block, a `scripts` block), in the order written:
  * inside such a block the strings alternate, a name and then its value.
  *
- * @category rules
+ * @category getters
  */
 export const entriesOf =
   (block: { readonly start: number; readonly end: number }) =>
@@ -404,7 +404,7 @@ export const entriesOf =
 /**
  * An object of strings as the formatter leaves it in a `package.json`: one entry a line, no trailing comma.
  *
- * @category rules
+ * @category converting
  */
 export const renderObject =
   (indent: string) =>

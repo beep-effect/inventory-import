@@ -71,7 +71,7 @@ const byItsName = (script: RemovedScript): readonly [string, RemovedScript] => [
  * // => "bun run beep docs check and bun run docs:checked"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const rewriteMentions = (options: {
   readonly text: string
@@ -138,7 +138,7 @@ const oneCutDecision =
  * // => true
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const redirectOf = (options: {
   readonly command: string

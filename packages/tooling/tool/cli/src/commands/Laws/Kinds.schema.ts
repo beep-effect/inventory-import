@@ -850,7 +850,7 @@ export const kinds: Readonly<Record<string, Kind>> = kindRecords
  * patternKey("component") // => ["./*.component", "./src/*.component.tsx"]
  * ```
  *
- * @category rules
+ * @category converting
  */
 export const patternKey = (kind: string): readonly [key: string, target: string] => [
   `./*.${kind}`,
@@ -955,7 +955,7 @@ const families: Readonly<Record<string, Layer>> = {
  * the layer the package says, then its family's. None for a workspace the registry does not ask (the root, the
  * scratchpad).
  *
- * @category rules
+ * @category getters
  */
 export const layerOf = ({
   dir,
@@ -1065,7 +1065,7 @@ export declare namespace Placement {
  * The word before a file's extension, when its name has one: `view` of `Thing.view.ts`, and of `Thing.view.mts`, read
  * through `RepoPath`.
  *
- * @category rules
+ * @category getters
  */
 export const endingOf = (file: string): O.Option<string> =>
   O.flatMap(S.decodeOption(RepoPath)(file), (parts) => parts.ending)
@@ -1099,7 +1099,7 @@ export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/ide
  * A host holds only its canonical process entry.
  *
  * @example place({ file: "packages/review/src/internal/helpers.ts", layer: "review", ui: true }) // Placement.cases.Internal
- * @category rules
+ * @category getters
  */
 export const place = ({
   file,

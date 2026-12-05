@@ -98,7 +98,7 @@ export declare namespace KeptRef {
  * keptRef("release/1.2") // => O.some(KeptRef.cases.ReleaseBranch.make({ branch: "release/1.2" }))
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const keptRef = (name: string): O.Option<KeptRef> => {
   const branch = Str.startsWith("refs/heads/")(name) ? Str.slice(Str.length("refs/heads/"))(name) : name

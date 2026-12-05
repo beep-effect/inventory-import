@@ -624,7 +624,7 @@ export declare namespace Choice {
  * agreementOf({ recommended: O.none(), answer: O.none() }) // => "Unknown"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const agreementOf = (choice: Pick<Choice, "recommended" | "answer">): Agreement =>
   O.match(O.all({ recommended: choice.recommended, answer: choice.answer }), {

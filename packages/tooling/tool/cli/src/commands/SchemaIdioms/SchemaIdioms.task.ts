@@ -82,7 +82,7 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
  * Returns every drift, sorted by file name; empty when the directory is current.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const diffSchemaIndexFiles: {
   (
@@ -114,7 +114,7 @@ export const diffSchemaIndexFiles: {
  * Returns the drift that was repaired.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const writeSchemaIndexFiles: {
   (
@@ -145,7 +145,7 @@ export const writeSchemaIndexFiles: {
  * Returns the slice's Markdown text.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const readSchemaIndexSlice: {
   (

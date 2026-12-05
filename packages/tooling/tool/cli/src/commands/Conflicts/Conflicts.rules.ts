@@ -88,7 +88,7 @@ const named = (pairs: ReadonlyArray<readonly [string, number]>): string =>
  * on which days most, how many in bookkeeping only, how many in one file and which, and each kind's conflicts (a merge
  * and a file, counted once each) with its worst files.
  *
- * @category rules
+ * @category formatting
  */
 export const censusLines: {
   (at: string): (merges: ReadonlyArray<ReplayedMerge>) => ReadonlyArray<Line>
@@ -121,7 +121,7 @@ export const censusLines: {
  * after `after`, oldest first, each that conflicted in bookkeeping only, which the goal is done when there is none of.
  * Fewer merges than `limit` so far is said, and is no failure.
  *
- * @category rules
+ * @category formatting
  */
 export const targetLines = (input: {
   readonly after: string

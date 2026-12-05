@@ -369,7 +369,7 @@ export const idiomHookOutput: {
  * Returns a program that prints at most one line.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const idiomHookMain: {
   (

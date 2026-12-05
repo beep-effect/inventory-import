@@ -89,7 +89,7 @@ const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 /**
  * An experiment's name as a type's: `stock-count` is `StockCount`.
  *
- * @category rules
+ * @category converting
  */
 export const typeName = (slug: string): string =>
   A.join(
@@ -726,7 +726,7 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
  * The files of a new experiment, by its template. `verify` and `served` are written only once the prover's package is
  * installed at the root (`Scratch.task.ts` refuses them with a sentence until then).
  *
- * @category rules
+ * @category getters
  */
 export const filesOf = (template: Template): ((slug: string) => ReadonlyArray<TemplateFile>) =>
   TemplateKit.match(template, {

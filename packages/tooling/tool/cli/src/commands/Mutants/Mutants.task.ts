@@ -459,7 +459,7 @@ const findFrom: {
  * The text of a file with a mutant's change made, or why it cannot be made: an anchor or the end not found, the old
  * text found other than once between them, or a change that changes nothing.
  *
- * @category rules
+ * @category combinators
  */
 export const applyMutant: {
   (mutant: Mutant): (text: string) => Result.Result<string, string>
@@ -524,7 +524,7 @@ const proofLimit = /\n {4}[0-9_]+\n {2}\)\n/g
 /**
  * The rule a line names, without how it stands and without its commands; none when the line names no rule.
  *
- * @category rules
+ * @category getters
  */
 export const ruleName = (text: string): O.Option<string> =>
   O.flatMap(Str.match(ruleNamePattern)(Str.replace(standing, "")(Str.trim(text))), (m) => A.get(m, 1))
@@ -761,7 +761,7 @@ const trialOf: {
 /**
  * The rules the first run saw this mutant break that the proof no longer names.
  *
- * @category rules
+ * @category getters
  */
 export const weakerRules: {
   (trial: Trial): (mutant: Mutant) => ReadonlyArray<string>
@@ -774,7 +774,7 @@ export const weakerRules: {
 /**
  * How a mutant's run compares with its first run.
  *
- * @category rules
+ * @category getters
  */
 export const verdictOf: {
   (trial: Trial): (mutant: Mutant) => Verdict
@@ -1000,7 +1000,7 @@ const pickMutants = ({
 /**
  * Runs a package's mutants as `flags` say, saying each line as it goes, and gives the summary.
  *
- * @category rules
+ * @category programs
  */
 export const mutants: {
   (say: Say): (flags: MutantsFlags) => Effect.Effect<ReadonlyArray<MutantsFinding>, RepoError, Repo | Vitest>

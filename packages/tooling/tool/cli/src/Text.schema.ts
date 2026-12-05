@@ -131,7 +131,7 @@ const unread = (codec: string) => () =>
  * A reader for one of the CLI's total codecs from a tool's text (git's records in `GitAnswer.schema.ts`): it decodes
  * once and names the impossible refusal as the `Undecodable` defect, as `readEntries` does.
  *
- * @category readers
+ * @category converting
  */
 export const readerOf = <A>(reader: {
   readonly codec: S.Codec<A, string>
@@ -180,7 +180,7 @@ export const readLine = Effect.fn("Text.readLine")(function* (text: string): Eff
  * collapsedLine("  a\n  b ") // => "a b"
  * ```
  *
- * @category readers
+ * @category combinators
  */
 export const collapsedLine = (text: string): string => Str.trim(Str.replace(/\s+/g, " ")(text))
 

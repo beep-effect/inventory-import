@@ -86,7 +86,7 @@ const byMostSpecific: Order.Order<PatternMatch> = Order.combine(
  * Returns the summary sentence, or none without a prose module comment.
  *
  *
- * @category parsing
+ * @category getters
  */
 export const moduleDocSummary = (text: string): O.Option<string> =>
   pipe(
@@ -145,7 +145,7 @@ const patternTarget: {
  * Returns the target path, or none when no key matches or the target is `null`.
  *
  *
- * @category parsing
+ * @category getters
  */
 export const resolvePackageExport: {
   (subpath: string): (exportsMap: ExportsMap) => O.Option<string>

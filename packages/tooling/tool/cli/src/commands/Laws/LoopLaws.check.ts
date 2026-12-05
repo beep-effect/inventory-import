@@ -115,7 +115,7 @@ export const literalAliases = listedLaw(literalAliasesSpec)
 /**
  * `laws test-bodies`: what `testBodiesSpec` asks, over every test file git would commit.
  *
- * @category rules
+ * @category getters
  */
 export const testBodies = listedLaw(testBodiesSpec)
 

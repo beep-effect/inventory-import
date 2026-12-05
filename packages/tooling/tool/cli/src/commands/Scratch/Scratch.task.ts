@@ -535,7 +535,7 @@ const endingWords: (ending: Ending) => string = Ending.match({
 /**
  * An ended experiment as its line of the log, and back.
  *
- * @category rules
+ * @category converting
  */
 export const logLine = (ended: Ended): string =>
   `- ${DateTime.formatIsoDateUtc(ended.day)} ${ended.name}: ${endingWords(ended.ending)}. ${ended.learned}`
@@ -598,7 +598,7 @@ export declare namespace EndedLogLine {
 /**
  * A line of the log read back; a line that is not one (the heading, the paragraph under it) is none.
  *
- * @category rules
+ * @category converting
  */
 export const readLogLine = (line: string): O.Option<Ended> => S.decodeOption(EndedLogLine)(line)
 
@@ -673,7 +673,7 @@ const ownState = (path: string) =>
 /**
  * The head of a `NOTE.md` (the lines between its two `---`) as a note; what does not read as one is none.
  *
- * @category rules
+ * @category converting
  */
 export const readNote = (text: string): O.Option<Note> => {
   // A note saved on Windows, or with a byte-order mark, is the same note.
@@ -695,7 +695,7 @@ export const readNote = (text: string): O.Option<Note> => {
 /**
  * A new experiment's `NOTE.md`.
  *
- * @category rules
+ * @category converting
  */
 export const noteText = (options: { readonly name: string; readonly note: Note; readonly question: string }): string =>
   A.join(
@@ -788,7 +788,7 @@ export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (
  * `scratch test [name]`: every experiment's tests, or one experiment's only. The name is a folder, so `xlsx-dates`
  * never runs `xlsx-dates-2` too (a test runner's name filter matches any part of a path).
  *
- * @category rules
+ * @category programs
  */
 export const scratchTest: {
   (run: RunTests): (name: O.Option<string>) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
@@ -1056,7 +1056,7 @@ export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect
  * `scratch check`: no install inside an experiment, a note for each, every dependency accounted for, and then the
  * type-checker with the Effect diagnostics over every experiment. An empty scratchpad has nothing to type-check.
  *
- * @category rules
+ * @category programs
  */
 export const scratchCheck: {
   (files: Listing): (types: Install) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
@@ -1337,7 +1337,7 @@ export const scratchCheck: {
  * `scratch graduate` and `scratch drop`: the experiment's folder is deleted, the libraries only it named leave the
  * scratchpad's package.json, and one line of what was learned is appended to the log.
  *
- * @category rules
+ * @category programs
  */
 export const scratchEnd: {
   (

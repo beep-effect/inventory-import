@@ -505,7 +505,7 @@ const covers =
  * Returns the advisory hints, in line order.
  *
  *
- * @category use-cases
+ * @category getters
  */
 export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<SchemaIdiomHint> =>
   isSchemaIdiomHintPath(input.file)
@@ -529,7 +529,7 @@ export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<Sch
  * Returns the advisory hints, in line order.
  *
  *
- * @category use-cases
+ * @category getters
  */
 export const schemaIdiomHintsOfParse: {
   (parsed: ParseResult): (input: SchemaIdiomHintInput) => ReadonlyArray<SchemaIdiomHint>

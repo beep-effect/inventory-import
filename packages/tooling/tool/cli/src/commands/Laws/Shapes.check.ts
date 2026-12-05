@@ -74,14 +74,14 @@ export const readonlySpec: ListedSpec = {
 /**
  * `laws dual`: what `dualSpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category getters
  */
 export const dualHelpers = listedLaw(dualSpec)
 
 /**
  * `laws readonly`: what `readonlySpec` asks, over every code file git would commit.
  *
- * @category rules
+ * @category getters
  */
 export const readonlyProperties = listedLaw(readonlySpec)
 

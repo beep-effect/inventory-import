@@ -125,7 +125,7 @@ const partRuns = (options: {
  * Returns each part's command, or none; no parts when the line runs no command of a CLI at all.
  *
  *
- * @category rules
+ * @category getters
  */
 export const lineRuns = (options: {
   readonly line: string
@@ -175,7 +175,7 @@ const byCommand: Order.Order<PageRow> = Order.mapInput(Str.Order, (row: PageRow)
  * Returns the section.
  *
  *
- * @category rules
+ * @category converting
  */
 export const scriptsSection = (options: {
   readonly source: ScriptsSource
@@ -225,7 +225,7 @@ export const scriptsSection = (options: {
  * Returns the section, and the laws whose line was not read.
  *
  *
- * @category rules
+ * @category converting
  */
 export const lawsSection = (options: {
   readonly laws: ReadonlyArray<readonly [string, string]>
@@ -290,7 +290,7 @@ const commandRow = (options: { readonly tree: HelpTree; readonly command: Comman
  * Returns the sections.
  *
  *
- * @category rules
+ * @category converting
  */
 export const cliSections = (tree: HelpTree): ReadonlyArray<PageSection> =>
   A.match(tree.commands, {
@@ -361,7 +361,7 @@ const renderSection = (section: PageSection): string =>
  * Returns the page's text, ending in one line break.
  *
  *
- * @category rules
+ * @category converting
  */
 export const renderPage = (options: {
   readonly start: string
@@ -379,7 +379,7 @@ export const renderPage = (options: {
  * Returns the count.
  *
  *
- * @category rules
+ * @category getters
  */
 export const rowCount = (sections: ReadonlyArray<PageSection>): number =>
   A.reduce(sections, 0, (sum, section) => sum + section.rows.length)
@@ -397,7 +397,7 @@ export const rowCount = (sections: ReadonlyArray<PageSection>): number =>
  * Returns the line number.
  *
  *
- * @category rules
+ * @category getters
  */
 export const firstDifferingLine: {
   (generated: string): (committed: string) => number

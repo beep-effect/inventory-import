@@ -50,7 +50,7 @@ export const helpSentence: (finding: HelpFinding) => Line = HelpFinding.match({
  * Returns the findings.
  *
  *
- * @category rules
+ * @category getters
  */
 export const helpFindings = (trees: ReadonlyArray<HelpTree>): ReadonlyArray<HelpFinding> => {
   const gaps = A.flatMap(trees, gapsOf)

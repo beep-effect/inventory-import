@@ -121,7 +121,7 @@ export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Lin
  * packageOf("@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-734c27a.tgz") // => "@alchemy.run/domain"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const packageOf = (key: string): string =>
   O.match(S.decodeOption(PatchKey)(key), { onNone: () => key, onSome: (target) => target.package })

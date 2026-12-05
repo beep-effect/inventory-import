@@ -77,7 +77,7 @@ export const isWrittenExample = (file: string): boolean => Str.includes("/test/d
  * How a fence opened with `info` runs, when it is a `ts` fence: `ts check` is type-checked only, `ts broken` neither,
  * any other `ts` fence is run. A fence of another language, or a bare one, is none.
  *
- * @category rules
+ * @category getters
  */
 export const fenceMode = (info: string): O.Option<FenceMode> => {
   const words = Str.split(Str.trim(info), /\s+/)

@@ -121,7 +121,7 @@ export const builtText = (set: PatchSet): string =>
 /**
  * The header a package's patches share, when each has one and all name the same package and the same resolution.
  *
- * @category rules
+ * @category getters
  */
 export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
   const headers = A.filterMap(
@@ -176,7 +176,7 @@ const BunLockText = jsoncOf(BunLock)
  * resolutionsOf("effect")('{ "packages": { "effect": ["effect@4.1.5", "", {}, "sha512-…"], } }') // => ["4.1.5"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const resolutionsOf =
   (name: string) =>
@@ -229,7 +229,7 @@ export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, 
 /**
  * Unpacks a kept file (an npm tarball, whose files are under `package/`) into a folder, as the package's root.
  *
- * @category rules
+ * @category programs
  */
 export const unpack: {
   (into: string): (keptFile: string) => Effect.Effect<void, RepoError, Repo>
@@ -249,7 +249,7 @@ export const unpack: {
  * `git apply` in a folder that is a package's root. The folder is never read as part of a repository, the one
  * around it included: inside one, git leaves out every path it thinks is outside the folder it was started in.
  *
- * @category rules
+ * @category programs
  */
 export const gitApply: {
   (flags: ReadonlyArray<string>, patch: string): (dir: string) => Effect.Effect<ToolAnswer, RepoError, Repo>
@@ -273,7 +273,7 @@ export const gitApply: {
  * Applies a package's patches in a folder, one after another, as bun does. It stops at the first that does not
  * apply and names it.
  *
- * @category rules
+ * @category programs
  */
 export const applyEach: {
   (dir: string): (set: PatchSet) => Effect.Effect<O.Option<Refused>, RepoError, Repo>
@@ -308,7 +308,7 @@ export const installedAt = (name: string): string => `node_modules/${name}`
  * Whether what is installed for a package holds every change a file bun applies writes: the file comes back out of
  * it cleanly. An install made before the file last changed does not, and neither does one bun made without it.
  *
- * @category rules
+ * @category programs
  */
 export const holdsPatches: {
   (built: string): (name: string) => Effect.Effect<boolean, RepoError, Repo>

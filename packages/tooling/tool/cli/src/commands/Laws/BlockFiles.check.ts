@@ -1355,7 +1355,7 @@ const counted: (finding: BlockFilesFinding) => O.Option<string> = BlockFilesFind
  * handed to the ledger so it may rise by a new rule's places alone.
  *
  * @example placesIn([Unkind for a.ts, Unshaped for a.ts, Held]) // { "a.ts": 2 }
- * @category rules
+ * @category getters
  */
 export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<Record<string, number>> =>
   A.reduce(findings, R.empty<string, number>(), (places, finding) =>

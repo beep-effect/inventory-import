@@ -45,7 +45,7 @@ const CompletedJobStatus = LiteralKit(["completed"]).pipe(
  * jobStateOf({ status: "completed", conclusion: "skipped" }) // => "Passed"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
   !CompletedJobStatus.is.completed(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
@@ -54,7 +54,7 @@ export const jobStateOf = (job: { readonly status: string; readonly conclusion: 
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
  *
  * @example testedMainOf(["Run actions/checkout@v4", `The main this run tested, ${sha}`]) // Some(sha)
- * @category rules
+ * @category getters
  */
 export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string> =>
   A.findFirst(stepNames, Str.startsWith(TESTED_MAIN_STEP)).pipe(
@@ -74,7 +74,7 @@ export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string>
  * mendsOf("Fixes the fold.\nMends main: The model's proofs") // => ["The model's proofs"]
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const mendsOf = (body: string): ReadonlyArray<string> =>
   A.flatMap(Str.split(/\r?\n/)(body), (line) => A.fromNullishOr(/^\s*Mends main:\s*(.+?)\s*$/.exec(line)?.[1]))
@@ -113,7 +113,7 @@ const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jo
  * merges; any other (or none named) goes to the merge queue where `main` has one, which checks the head merged with
  * the current `main` before it lands, and is checked merged with the current `main` here first where it has none.
  *
- * @category rules
+ * @category getters
  */
 export const mergeVerdict = (input: MergeInput): MergeVerdict => {
   const { number, head, mends, mainNow } = input

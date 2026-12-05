@@ -57,7 +57,7 @@ export declare namespace Mode {
 /**
  * The mode two flags ask for: `--dry-run` wins over `--write`, and with neither the command only checks.
  *
- * @category rules
+ * @category getters
  */
 export const modeOf = (flags: { readonly write: boolean; readonly dryRun: boolean }): Mode =>
   flags.dryRun ? "DryRun" : flags.write ? "Write" : "Check"
@@ -464,7 +464,7 @@ const byPlace = Order.combine(
  * A file's text with its places repaired. Two repairs of the same stretch count once; the last place in the file is
  * written first, so an earlier offset still points where it did.
  *
- * @category rules
+ * @category combinators
  */
 export const repaired =
   (drifts: ReadonlyArray<Drift>) =>
@@ -483,7 +483,7 @@ export const repaired =
  * file once, `DryRun` lists what `Write` would do. A problem is said and fails the command in every mode, since no
  * mode repairs it.
  *
- * @category rules
+ * @category programs
  */
 export const settle: {
   (options: {
