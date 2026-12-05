@@ -1,4 +1,4 @@
-name: Measure review grid rows with the same render cases
+name: Compare CLI report clones and rendered output on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,15 +13,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [de044ea60451ca003f97a8b981bcd7db7c396fee, 50fa46a91ef5017291a88a88dacdda9a31dd3395]
+        source: [a439443c1f122ffd935459b12c453accde319b16, de596da099f24b3075967a0130bb87ccca6b7014]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
-          fetch-depth: 0
           persist-credentials: false
-      - name: Use the same corrected problem fixture on both revisions
-        run: git restore --source=50fa46a91ef5017291a88a88dacdda9a31dd3395 -- packages/review/test/Grid/GridRow.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -30,14 +27,13 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/review
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Grid/GridRow.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/grid"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/grid" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: grid-${{ matrix.source }}
+          name: formatting-${{ matrix.source }}
           path: |
+            ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/grid/coverage-final.json
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/CheckHistory.test.ts test/CheckRecord.test.ts test/CheckRecord.property.test.ts test/Leftovers.test.ts
