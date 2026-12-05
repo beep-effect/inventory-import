@@ -83,7 +83,8 @@ The numbers are proposed with the packet and are Benjamin's to change.
       widths, how many runs went beside it, CPU seconds, peak memory of its process tree) that
       `bun run beep check history` prints, and [PLAN](PLAN.md) holds a baseline taken in quiet hours before the
       steps that change what a run costs: ten runs each of the two checks, three of each kind of push, four checks
-      at once and two pushes at once.
+      at once and two pushes at once. For the missing code-push and simultaneous-push cases, use the
+      [approved retrospective measurements](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md).
 - [ ] A push takes at most 15 minutes at the median of three pushes of code changes, against 28 to 33 before,
       read from the records.
 - [ ] A push that changes only documents takes at most 5 minutes, measured against its baseline.

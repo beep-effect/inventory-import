@@ -72,3 +72,7 @@ In the third step turbo ran 215 tasks and replayed none.
 
 A stopped push ended in under ten seconds each time. The baseline's driver took the exit code of the command and
 not what it said, so both passes read as finished; the logs were what showed it.
+
+## Reconstruction of the missing cases
+
+Benjamin chose to reconstruct the three code-push trials and the pair of simultaneous pushes on the pinned pre-change code. The original table above remains the record of what ran on December 4. Add retrospective results under a separate label with the commit, host load and tool versions. [Decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md)

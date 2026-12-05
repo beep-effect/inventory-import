@@ -64,7 +64,7 @@ most seen; the load is the host's when the case started.
 | Two pushes at once | none | not measured | | | |
 
 The two push cases without a number were not run before Benjamin released the goal's held pull requests on
-2026-12-05; step 13 measures them without a "before".
+2026-12-05; the [December 5 decision](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md) calls for a retrospective baseline on the pinned pre-change code, followed by the step 13 comparison.
 
 ## Choices made along the way
 
