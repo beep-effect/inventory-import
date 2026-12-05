@@ -77,7 +77,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
+  "UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
 
 const clean = `out: event-props:check OK  every prop named on<X> is a function (${notRead})`
 
@@ -372,7 +372,7 @@ const Ref = forwardRef<HTMLDivElement, RefProps>((props, ref) => <div ref={ref} 
     )
 
     it.effect(
-      "reads only a UI package's src and an app's src/web: never a test, another layer, the vendored kit or the server",
+      "reads UI package and experiment source and skips tests, the vendored kit and other layers",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const props = "export type XProps = { onX: boolean }\n"
         const report = yield* inTree(
@@ -388,14 +388,17 @@ const Ref = forwardRef<HTMLDivElement, RefProps>((props, ref) => <div ref={ref} 
             "apps/shop/src/server/X.ts": props,
             "apps/shop/test/web/X.test.tsx": props,
             "packages/foundation/ui-system/ui/src/Panel.component.tsx": props,
-            "apps/shop/src/web/X.ts": props
+            "apps/shop/src/web/X.ts": props,
+            "scratchpad/experiments/probe/Probe.component.tsx": props,
+            "scratchpad/experiments/probe/test/Probe.component.tsx": props
           },
           inRepository
         )
         expect(places(report)).toEqual([
           refused,
           "err: apps/shop/src/web/X.ts:1",
-          "err: packages/foundation/ui-system/ui/src/Panel.component.tsx:1"
+          "err: packages/foundation/ui-system/ui/src/Panel.component.tsx:1",
+          "err: scratchpad/experiments/probe/Probe.component.tsx:1"
         ])
       })
     )

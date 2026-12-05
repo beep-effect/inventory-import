@@ -5,12 +5,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
-import { goneWords, heldWords } from "../primitives/EditWords.data.ts"
+import { heldWords, refusedWords } from "../primitives/EditWords.data.ts"
 
 /**
  * The row held in place: its key, the place it had among the lines when its editor opened, and the line to draw for it.
@@ -32,7 +34,9 @@ export interface Held<A> {
 export const HeldMove = S.TaggedUnion({
   Removed: {},
   Leaves: {},
-  Regroups: { group: S.String.pipe(S.annotateKey({ description: "The group it moves into, as its heading names it." })) },
+  Regroups: {
+    group: S.String.pipe(S.annotateKey({ description: "The group it moves into, as its heading names it." }))
+  },
   Reorders: {}
 }).pipe($I.annotate("HeldMove", { description: "What an edited row held in place does when focus leaves it." }))
 
@@ -54,9 +58,13 @@ export declare namespace HeldMove {
    *
    * @category type-level
    */
-  export type Encoded = { readonly _tag: "Removed" } | { readonly _tag: "Leaves" } | { readonly _tag: "Regroups"; readonly group: string } | {
-    readonly _tag: "Reorders"
-  }
+  export type Encoded =
+    | { readonly _tag: "Removed" }
+    | { readonly _tag: "Leaves" }
+    | { readonly _tag: "Regroups"; readonly group: string }
+    | {
+        readonly _tag: "Reorders"
+      }
 }
 
 /**
@@ -72,9 +80,12 @@ export const holdInPlace = <A>(input: {
   readonly keyOf: (item: A) => O.Option<string>
 }): ReadonlyArray<A> => {
   const others = A.filter(input.items, (item) => !O.exists(input.keyOf(item), (key) => key === input.held.key))
-  return A.insertAt(others, Math.min(Math.max(input.held.index, 0), others.length), input.held.item).pipe(
-    O.getOrElse(() => A.append(others, input.held.item))
+  const atPlace = A.insertAt(
+    others,
+    Num.clamp(input.held.index, { minimum: 0, maximum: others.length }),
+    input.held.item
   )
+  return O.isSome(atPlace) ? atPlace.value : A.append(others, input.held.item)
 }
 
 /**
@@ -101,17 +112,17 @@ export const heldMove = (input: {
   !input.inTable
     ? O.some(HeldMove.cases.Removed.make({}))
     : !input.inQuery
-    ? O.some(HeldMove.cases.Leaves.make({}))
-    : O.match(
-        O.filter(input.groupNow, (now) => !O.exists(input.groupThen, (then) => then === now.line)),
-        {
-          onSome: (now) => O.some(HeldMove.cases.Regroups.make({ group: now.words })),
-          onNone: () =>
-            O.exists(input.indexNow, (now) => now !== input.indexThen)
-              ? O.some(HeldMove.cases.Reorders.make({}))
-              : O.none()
-        }
-      )
+      ? O.some(HeldMove.cases.Leaves.make({}))
+      : input.groupNow.pipe(
+          O.filter((now) => !O.exists(input.groupThen, (then) => then === now.line)),
+          O.match({
+            onSome: (now) => O.some(HeldMove.cases.Regroups.make({ group: now.words })),
+            onNone: () =>
+              O.exists(input.indexNow, (now) => now !== input.indexThen)
+                ? O.some(HeldMove.cases.Reorders.make({}))
+                : O.none()
+          })
+        )
 
 /**
  * The quiet line under the held row: "No longer in this filter: it goes when you move on.", "Now in components: it
@@ -121,7 +132,7 @@ export const heldMove = (input: {
  */
 export const heldMoveSentence = (move: HeldMove): string =>
   HeldMove.match(move, {
-    Removed: () => goneWords,
+    Removed: () => refusedWords.gone,
     Leaves: () => heldWords.leaves,
     Regroups: ({ group }) => `${heldWords.regroups.before} ${group}: ${heldWords.regroups.after}`,
     Reorders: () => heldWords.reorders

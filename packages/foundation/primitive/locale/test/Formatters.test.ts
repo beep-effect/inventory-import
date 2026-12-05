@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import { pipe } from "effect/Function"
+import * as Result from "effect/Result"
 
 import * as Formatters from "@beep/locale/Formatters"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
@@ -90,5 +91,56 @@ describe("Formatters.list, pluralCategory and order", () => {
 
   it("sorts words in the language's order", () => {
     expect(A.sort(["zeta", "Árbol", "abeja"], es.order)).toEqual(["abeja", "Árbol", "zeta"])
+  })
+})
+
+describe("Formatters.numberFormatter", () => {
+  it("reuses one formatter for native numbers, large integers and exact decimal text", () => {
+    const format = Formatters.numberFormatter(Formatters.englishUnitedStates, {
+      useGrouping: false,
+      maximumFractionDigits: 20
+    })
+    expect([format(1.25), format(9007199254740993n), format("9007199254740993.125")]).toEqual([
+      "1.25",
+      "9007199254740993",
+      "9007199254740993.125"
+    ])
+  })
+
+  it("uses the runtime default language when the reader has no language tag", () => {
+    const format = Formatters.numberFormatter({ useGrouping: false })(undefined)
+    expect(format(1234.5)).toBe(new Intl.NumberFormat(undefined, { useGrouping: false }).format(1234.5))
+  })
+})
+
+describe("Formatters.forLanguageTag", () => {
+  const table = Formatters.forLanguageTag(Formatters.englishUnitedStates)
+  const millis = DateTime.toEpochMillis(at)
+
+  it("formats exact decimal text with the column's unit options", () => {
+    expect(
+      table.number("9007199254740993.125", {
+        useGrouping: false,
+        style: "unit",
+        unit: "meter"
+      })
+    ).toEqual(Result.succeed("9007199254740993.125 m"))
+  })
+
+  it("reads the column's requested zone when formatting text or returning date parts", () => {
+    const options: Intl.DateTimeFormatOptions = {
+      timeZone: mexicoCity.id,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }
+    expect(table.dateTime(millis, options)).toEqual(Result.succeed("06:00"))
+    expect(pipe(millis, table.dateTimeParts(options))).toEqual(
+      Result.succeed([
+        { type: "hour", value: "06" },
+        { type: "literal", value: ":" },
+        { type: "minute", value: "00" }
+      ])
+    )
   })
 })

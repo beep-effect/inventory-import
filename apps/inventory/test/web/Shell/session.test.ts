@@ -1171,7 +1171,13 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       }
       server.readAs.push(server.cookie)
       const at = yield* DateTime.now
-      return lookups.SessionVerdict.judged({ member: signedIn, at, sessionEnds: O.none() })
+      return lookups.SessionVerdict.judged({
+        member: signedIn,
+        at,
+        sessionEnds: O.none(),
+        operator: false,
+        impersonator: O.none()
+      })
     }),
     memberNow: Effect.fn("SessionLookup.memberNow")(function* (asked): Effect.fn.Return<O.Option<Member>, never> {
       return yield* Effect.succeed(memberOfCookie(`${asked.id}/${asked.organizationId}`))

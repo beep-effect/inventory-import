@@ -4,11 +4,14 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import type { ConditionKind, ConditionOperator } from "../table/Condition.ts"
+import type { OperandFamily, PropertyOperator } from "../core/Filter/Filter.policy.ts"
+import type { ConditionKind, ConditionOperator, Join } from "../table/Condition.ts"
 import type { operatorOrder } from "../table/QueryEdit.rules.ts"
+import { cellWords } from "./CellWords.data.ts"
 
 const isEmpty = "Is empty"
 const isNotEmpty = "Is not empty"
@@ -116,3 +119,27 @@ export const operatorWord: {
   const words: { readonly [Op in ConditionOperator]?: string } = queryWords.operators[kind]
   return O.fromUndefinedOr(words[operator])
 })
+
+// The port's leaves in today's words, lower case inside a sentence.
+export const portOperatorWords: { readonly [K in PropertyOperator]: string } = {
+  Lt: "is less than",
+  Gt: "is greater than",
+  Lte: "is less than or equal to",
+  Gte: "is greater than or equal to",
+  Eq: "is",
+  In: "has any of",
+  IsNull: "is empty",
+  Contains: "has any of",
+  ContainsText: "contains",
+  StartsWith: "starts with",
+  EndsWith: "ends with"
+}
+
+export const familyWords: { readonly [K in OperandFamily]: string } = {
+  Text: cellWords.kinds.String,
+  Number: "a number",
+  Boolean: cellWords.kinds.Boolean
+}
+
+// The join's words as today's menu shows them.
+export const joinWords: { readonly [K in Join]: string } = { And: "and", Or: "or" }

@@ -57,7 +57,7 @@ export const flatName = (folder: string): string => `${Str.slice(15)(folder)}.sq
  *
  * **Details**
  *
- * The folder `20261118191225_0001_init` is named `20261118191225_0001_init/migration.sql`.
+ * The folder `20261118191225_0001_init` names its migration by the folder followed by `migration.sql`.
  *
  * @category rules
  */

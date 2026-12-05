@@ -44,7 +44,7 @@ import {
 import { PropsFault, propsNameOf, propsTypesIn, readPropsTypes } from "./internal/propsTypesCode.ts"
 import { propsTypesRewrites } from "./internal/propsTypesFix.ts"
 import type { Node } from "./internal/tryCode.ts"
-import { isVendoredUi, sourceRootOf, uiPackages, vendoredFolders } from "./internal/uiPackages.ts"
+import { isScratchSource, isVendoredUi, sourceRootOf, uiPackages, vendoredFolders } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -57,7 +57,8 @@ export const propsTypesLedger = ledgerShard("props-types")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Whether the law reads a file, from the root: a `.tsx` in one of `sources`, not a test, not vendored.
+ * Whether the law reads a `.tsx` in scratchpad experiment source or one of `sources`. The law excludes tests
+ * and the kit's vendored folders.
  *
  * **Example** (Selecting a component for props analysis)
  *
@@ -73,7 +74,7 @@ export const isPropsTypesFile =
   (sources: ReadonlyArray<string>) =>
   (file: string): boolean =>
     Str.endsWith(".tsx")(file) &&
-    A.some(sources, (source) => Str.startsWith(source)(file)) &&
+    (isScratchSource(file) || A.some(sources, (source) => Str.startsWith(source)(file))) &&
     !isTest(file) &&
     !isVendoredUi(file)
 
@@ -94,9 +95,9 @@ const refusedTypes = (input: { readonly program: Node; readonly source: string }
  *
  * Its run over the tree is `propsTypes`, which holds the places to the ledger; this spec is what the runner of the
  * safe fixes is given. Its files are the ones `isPropsTypesFile` takes, so `readsUi` is given the UI packages' source
- * roots (`scopedToUi`); until then it reads no file.
+ * roots (`scopedToUi`); until then it reads only scratchpad experiment source (`isScratchSource`).
  *
- * **Example** (Reading no file until the UI packages are known)
+ * **Example** (Reading no UI package file until the UI packages are known)
  *
  * ```ts
  * import { propsTypesSpec } from "./PropsTypes.check.ts"
@@ -221,7 +222,7 @@ const insteadOf = ({
   })
 }
 
-const notRead = `every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${propsTypesLedger} are listed`
+const notRead = `.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${propsTypesLedger} are listed`
 
 /**
  * The line each finding prints.

@@ -5,6 +5,9 @@
  *
  * @packageDocumentation
  */
+
+import type * as BigDecimal from "effect/BigDecimal"
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
@@ -17,7 +20,7 @@ import { Day } from "../core/Value/Value.model.ts"
 import { RecursiveArraySizeHint } from "../core/internal/RecursionHint.ts"
 import { $I } from "../internal/identity.ts"
 import { RowCount } from "./Facet.ts"
-import { GroupedValue, GroupLevel } from "./Group.ts"
+import { GroupLevel, GroupedValue } from "./Group.ts"
 
 /**
  * A calculation of the totals row: the port's metrics as they are (`Count`, `Sum`, `Avg`, `Min`, `Max`,
@@ -27,7 +30,9 @@ import { GroupedValue, GroupLevel } from "./Group.ts"
  * @category models
  */
 export const Calculation = LiteralKit([...AggregationKind.omit(["Percentile"]).literals, "Median"] as const).pipe(
-  $I.annotate("Calculation", { description: "A calculation of the totals row: one of the port's metrics, or the median." })
+  $I.annotate("Calculation", {
+    description: "A calculation of the totals row: one of the port's metrics, or the median."
+  })
 )
 
 /**
@@ -48,7 +53,7 @@ export declare namespace Calculation {
    *
    * @category type-level
    */
-  export type Encoded = typeof Calculation.Encoded
+  export type Encoded = Exclude<AggregationKind.Encoded, "Percentile"> | "Median"
 }
 
 /**
@@ -67,6 +72,9 @@ export const TotalScalar = S.Union([S.Finite, S.BigInt, S.BigDecimal, Day, S.Dat
  * @category models
  */
 export type TotalScalar = typeof TotalScalar.Type
+export declare namespace TotalScalar {
+  export type Encoded = number | bigint | BigDecimal.BigDecimal | Day.Encoded | DateTime.Utc
+}
 
 const counted = RowCount.annotateKey({ description: "How many." })
 
@@ -118,6 +126,21 @@ export const TotalValue = S.TaggedUnion({
  * @category models
  */
 export type TotalValue = typeof TotalValue.Type
+export declare namespace TotalValue {
+  export type MixedUnits = Extract<TotalValue, { readonly _tag: "MixedUnits" }>
+  export type Encoded =
+    | { readonly _tag: "Counted"; readonly count: number; readonly of?: number }
+    | {
+        readonly _tag: "Value"
+        readonly value: TotalScalar.Encoded
+        readonly as: PropertyTypeKind.Encoded
+        readonly unit?: string
+      }
+    | { readonly _tag: "NotSet" }
+    | { readonly _tag: "MixedUnits"; readonly units: ReadonlyArray<string>; readonly withoutUnit: boolean }
+    | { readonly _tag: "OutOfRange"; readonly calculation: Calculation.Encoded; readonly as: PropertyTypeKind.Encoded }
+    | { readonly _tag: "NotNumbers"; readonly calculation: Calculation.Encoded }
+}
 
 /**
  * One calculation a screen asks for: the column, the calculation, and the sibling whose text is the column's unit
@@ -130,7 +153,9 @@ export class TotalRequest extends S.Opaque<TotalRequest, { readonly brand: uniqu
     property: PropertyApiName.annotateKey({ description: "The column worked out." }),
     calculation: Calculation.annotateKey({ description: "The calculation chosen under it." }),
     unit: S.OptionFromOptionalKey(PropertyApiName).pipe(
-      S.annotateKey({ description: "The sibling the column's own format reads its unit from; none when it reads none." }),
+      S.annotateKey({
+        description: "The sibling the column's own format reads its unit from; none when it reads none."
+      }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("TotalRequest", { description: "One calculation a screen asks a source to work out." }))
@@ -220,7 +245,7 @@ export declare namespace ColumnTotal {
   export interface Encoded {
     readonly property: string
     readonly calculation: Calculation.Encoded
-    readonly result: typeof TotalValue.Encoded
+    readonly result: TotalValue.Encoded
   }
 }
 

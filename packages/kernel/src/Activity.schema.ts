@@ -55,6 +55,13 @@ const actionLabel = S.optionalKey(S.String).pipe(
 const activityWords: Readonly<Record<string, string>> = {
   AddedPerson: "Added a person",
   ChangedRole: "Changed a role",
+  CreatedTeam: "Created a team",
+  RenamedTeam: "Renamed a team",
+  DeletedTeam: "Deleted a team",
+  AddedTeamMember: "Added someone to a team",
+  RemovedTeamMember: "Removed someone from a team",
+  GrantedDefinedRole: "Granted a defined role",
+  RevokedDefinedRole: "Revoked a defined role",
   RemovedPerson: "Removed a person",
   ImportedItems: "Imported items",
   TookBackAnImport: "Took back an import",

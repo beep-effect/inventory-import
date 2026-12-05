@@ -1,9 +1,14 @@
+/**
+ * Table property definitions, types and selectors.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
-/** Table property definitions, types and selectors. */
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -25,7 +30,7 @@ import { PropertyApiName, StructFieldApiName, ValueTypeApiName } from "../Identi
 import { ValueFormat } from "../ValueFormat/ValueFormat.model.ts"
 import { RecursiveArraySizeHint } from "../internal/RecursionHint.ts"
 
-const suspendedPropertyType = S.suspend((): S.Codec<PropertyType, PropertyType.Encoded> => PropertyType)
+const suspendedPropertyType = S.suspend((): S.Codec<PropertyTypeMember, PropertyType.Encoded> => PropertyType)
 
 // -----------------------------------------------------------------------------
 // Presence
@@ -65,7 +70,7 @@ export declare namespace Presence {
    * @category type-level
    * @since 0.0.0
    */
-  export type Encoded = typeof Presence.Encoded
+  export type Encoded = "Required" | "Optional" | "Nullable"
 }
 
 const requiredByDefault = Presence.pipe(S.withConstructorDefault(Effect.succeed(Presence.Enum.Required)))
@@ -169,8 +174,7 @@ export class StructType extends S.Opaque<StructType, { readonly brand: unique sy
             A.length(A.dedupe(A.map(fields, (field) => field.apiName))) === A.length(fields),
           {
             title: "Unique struct field names",
-            description: "No two fields of a struct share an API name.",
-            message: "Expected every struct field to have a distinct API name"
+            description: "No two fields of a struct share an API name."
           }
         )
       )
@@ -244,13 +248,7 @@ export const PropertyType = PropertyTypeKind.mapMembers(() =>
   })
 )
 
-/**
- * Runtime type of {@link PropertyType}.
- *
- * @category models
- * @since 0.0.0
- */
-export type PropertyType =
+type PropertyTypeMember =
   | BooleanType
   | ByteType
   | ShortType
@@ -264,6 +262,14 @@ export type PropertyType =
   | TimestampType
   | ArrayType
   | StructType
+
+/**
+ * Runtime type of {@link PropertyType}.
+ *
+ * @category models
+ * @since 0.0.0
+ */
+export type PropertyType = typeof PropertyType.Type
 
 /**
  * Companion namespace for {@link PropertyType}.
@@ -378,7 +384,7 @@ export declare namespace PropertyDefinition {
     readonly valueTypeApiName?: ValueTypeApiName.Encoded
     readonly valueFormatting?: ValueFormat.Encoded
     readonly presence: Presence.Encoded
-    readonly options?: readonly [string, ...Array<string>]
+    readonly options?: readonly [string, ...ReadonlyArray<string>]
   }
 }
 
@@ -553,7 +559,7 @@ export const PropertySelector = PropertySelectorKind.mapMembers(() =>
  * @category models
  * @since 0.0.0
  */
-export type PropertySelector = PropertyByName | StructFieldOfProperty | TitleProperty | PrimaryKeyProperty
+export type PropertySelector = typeof PropertySelector.Type
 
 /**
  * Companion namespace for {@link PropertySelector}.
@@ -563,7 +569,7 @@ export type PropertySelector = PropertyByName | StructFieldOfProperty | TitlePro
  */
 export declare namespace PropertySelector {
   /**
-   * Encoded form of {@link PropertySelector}, declared explicitly because the union is recursive.
+   * Encoded form of {@link PropertySelector}.
    *
    * @category type-level
    * @since 0.0.0

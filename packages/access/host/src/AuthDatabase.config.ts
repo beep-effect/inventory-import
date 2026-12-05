@@ -3,6 +3,14 @@ import type { D1Database } from "@cloudflare/workers-types"
 import { drizzle } from "drizzle-orm/d1"
 
 import { authRelations, authTables } from "./Auth.relations.ts"
+import { jwks } from "./Jwks.table.ts"
+import { oauthAccessToken } from "./OauthAccessToken.table.ts"
+import { oauthClient } from "./OauthClient.table.ts"
+import { oauthClientAssertion } from "./OauthClientAssertion.table.ts"
+import { oauthClientResource } from "./OauthClientResource.table.ts"
+import { oauthConsent } from "./OauthConsent.table.ts"
+import { oauthRefreshToken } from "./OauthRefreshToken.table.ts"
+import { oauthResource } from "./OauthResource.table.ts"
 
 /**
  * Better Auth looks tables up by model name and D1 executes each write without a transaction.
@@ -12,7 +20,17 @@ import { authRelations, authTables } from "./Auth.relations.ts"
 export const authAdapterOptions = {
   provider: "sqlite",
   camelCase: true,
-  schema: authTables,
+  schema: {
+    ...authTables,
+    jwks,
+    oauthClient,
+    oauthResource,
+    oauthClientResource,
+    oauthRefreshToken,
+    oauthAccessToken,
+    oauthConsent,
+    oauthClientAssertion
+  },
   transaction: false
 } as const
 

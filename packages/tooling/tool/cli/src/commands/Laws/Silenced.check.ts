@@ -49,7 +49,7 @@ import { codeFiles } from "./internal/listed.ts"
  *
  * @category constants
  */
-export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * The one folder left out, from the root: the components copied from a registry, kept as it wrote them.
