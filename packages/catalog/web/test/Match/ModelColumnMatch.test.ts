@@ -116,10 +116,13 @@ describe("a model column match", () => {
             Object.assign(new EventTarget(), {
               localStorage: {
                 getItem: (key: string) =>
-                  O.match(MutableHashMap.get(storage, key), {
-                    onNone: () => null,
-                    onSome: (value) => value
-                  }),
+                  storage.pipe(
+                    MutableHashMap.get(key),
+                    O.match({
+                      onNone: () => null,
+                      onSome: (value) => value
+                    })
+                  ),
                 setItem: (key: string, value: string) => MutableHashMap.set(storage, key, value),
                 removeItem: (key: string) => MutableHashMap.remove(storage, key)
               }
@@ -145,12 +148,12 @@ describe("a model column match", () => {
         apiPrefix: "/api/v1",
         model: O.some({
           liveClient: (member) =>
-            Layer.effect(
-              CatalogMemberApi.Client,
-              O.match(member, {
+            member.pipe(
+              O.match({
                 onNone: () => world.memberAs(owner),
                 onSome: world.memberAs
-              })
+              }),
+              Layer.effect(CatalogMemberApi.Client)
             )
         })
       })
@@ -162,10 +165,13 @@ describe("a model column match", () => {
         client: {
           ...client,
           MatchColumn: (...sent: Parameters<typeof client.MatchColumn>) =>
-            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-              keptAlive.push(O.exists(init, (given) => given.keepalive === true))
-              return client.MatchColumn(...sent)
-            })
+            FetchHttpClient.RequestInit.pipe(
+              Effect.serviceOption,
+              Effect.flatMap((init) => {
+                keptAlive.push(O.exists(init, (given) => given.keepalive === true))
+                return client.MatchColumn(...sent)
+              })
+            )
         }
       })
       const colleague = yield* world.memberAs(other)
@@ -182,7 +188,10 @@ describe("a model column match", () => {
       yield* settle
       const open = (state: unknown): state is Open => S.is(Open)(state)
       const shownState = () =>
-        O.flatMap(AsyncResult.value(registry.get(shown)), ({ state }) => O.liftPredicate(state, open))
+        registry.get(shown).pipe(
+          AsyncResult.value,
+          O.flatMap(({ state }) => O.liftPredicate(state, open))
+        )
       const initial = yield* Effect.fromOption(shownState())
       const head = StagedHead.make(table)
       const first = yield* modelColumnPick({ importId, state: initial, head, field: "sku", column: O.some(0) })

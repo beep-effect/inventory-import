@@ -31,7 +31,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { emptyExamplesFile } from "../Docs/Examples.task.ts"
+import { examplesFolder } from "../Docs/Examples.task.ts"
 import { encodedTestFile } from "../Laws/Encoded.check.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
 import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
@@ -567,7 +567,9 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
             Effect.map((found) =>
               A.flatMap(found, (file) => {
                 const inside = repo.relative(file, dir)
-                return inside === encodedTestFile || inside === emptyExamplesFile || A.contains(listed, inside)
+                return inside === encodedTestFile ||
+                  Str.startsWith(inside, `${examplesFolder}/`) ||
+                  A.contains(listed, inside)
                   ? A.empty<VendorCheckFinding>()
                   : A.of<VendorCheckFinding>(VendorCheckFinding.cases.Stray.make({ file: `${where}/${inside}` }))
               })
@@ -578,7 +580,9 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
 
       const own = yield* repo.json(ExportsOnly)(repo.join(dir, "package.json"))
       // Compared as written, since key order matters; a package.json with no exports key differs from any record.
-      const ownExports = yield* Effect.transposeOption(O.map(own.exports, asJson)).pipe(
+      const ownExports = yield* own.exports.pipe(
+        O.map(asJson),
+        Effect.transposeOption,
         Effect.catchTag("SchemaError", () =>
           Effect.die(Unencodable.make({ message: "the package's own exports did not encode" }))
         )

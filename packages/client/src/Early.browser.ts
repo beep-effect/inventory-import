@@ -60,11 +60,14 @@ const discard = (response: Started["response"]): Effect.Effect<void> =>
           : Effect.logDebug("Discarded a failed early request").pipe(
               Effect.annotateLogs(
                 "error.type",
-                O.match(Cause.findErrorOption(exit.cause), {
-                  onNone: () => "Defect",
-                  onSome: (error) =>
-                    error.reason instanceof HttpClientError.TransportError ? "TransportError" : "HttpClientError"
-                })
+                exit.cause.pipe(
+                  Cause.findErrorOption,
+                  O.match({
+                    onNone: () => "Defect",
+                    onSome: (error) =>
+                      error.reason instanceof HttpClientError.TransportError ? "TransportError" : "HttpClientError"
+                  })
+                )
               )
             )
     )

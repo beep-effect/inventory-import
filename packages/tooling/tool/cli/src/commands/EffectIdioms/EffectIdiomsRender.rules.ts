@@ -64,7 +64,7 @@ const generatedNotice = (index: EffectModuleIndex): string =>
   `Generated from effect ${SemVer.format(index.effectVersion)} by \`bun run beep effect-idioms index --write\`. Do not edit by hand.`
 
 const moduleRow = (entry: EffectModuleEntry): string => {
-  const summary = tableCell(O.match(entry.summary, { onNone: () => NO_SUMMARY, onSome: (text) => text }))
+  const summary = entry.summary.pipe(O.match({ onNone: () => NO_SUMMARY, onSome: (text) => text }), tableCell)
   const overlay = O.match(entry.overlay, { onNone: () => "", onSome: (name) => `\`${name}\`` })
   return `| \`${entry.specifier}\` | ${summary} | ${overlay} |`
 }

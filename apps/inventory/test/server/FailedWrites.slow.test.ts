@@ -164,15 +164,16 @@ const Around = Layer.effect(
     const inner = yield* ImportStore
     const begin = (at: BatchAt) =>
       Effect.sync(() =>
-        O.match(
-          O.filter(MutableRef.get(armed), (armedFor) => armedFor.at === at),
-          {
+        armed.pipe(
+          MutableRef.get,
+          O.filter((armedFor) => armedFor.at === at),
+          O.match({
             onNone: () => undefined,
             onSome: (waiting) => {
               MutableRef.set(armed, O.none())
               MutableRef.set(nextBatch, O.some(waiting.how))
             }
-          }
+          })
         )
       )
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload

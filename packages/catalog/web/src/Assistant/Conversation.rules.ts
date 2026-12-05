@@ -32,9 +32,9 @@ export const answererName: (answeredBy: AnsweredBy) => string = AnsweredBy.match
  * @category predicates
  */
 export const lastAnsweredByRules = (entries: ReadonlyArray<Entry>): boolean =>
-  O.exists(
-    O.flatMap(A.last(entries), (entry) => entry.answeredBy),
-    AnsweredBy.guards.Rules
+  A.last(entries).pipe(
+    O.flatMap((entry) => entry.answeredBy),
+    O.exists(AnsweredBy.guards.Rules)
   )
 
 /**

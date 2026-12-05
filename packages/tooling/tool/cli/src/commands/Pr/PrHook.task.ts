@@ -93,13 +93,13 @@ export const pushHookOutput: {
     const refusals = yield* Effect.forEach(
       pushes,
       (push) =>
-        O.match(
-          O.filter(push.directory, () => needsBranch(push)),
-          {
+        push.directory.pipe(
+          O.filter(() => needsBranch(push)),
+          O.match({
             onNone: () => Effect.succeed(pushRefusal(push, O.none())),
             onSome: (directory) =>
               checkedOut.branchIn(directory).pipe(Effect.map((branch) => pushRefusal(push, branch)))
-          }
+          })
         ),
       { concurrency: 1 }
     )

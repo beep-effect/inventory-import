@@ -258,12 +258,9 @@ const scriptLineOf = (text: string) => {
     () => 0
   )
   return (name: string): number =>
-    O.getOrElse(
-      O.map(
-        A.findFirstIndex(A.drop(lines, block), (line) => Str.startsWith(`"${name}"`)(Str.trimStart(line))),
-        (index) => block + index + 1
-      ),
-      () => block + 1
+    A.findFirstIndex(A.drop(lines, block), (line) => Str.startsWith(`"${name}"`)(Str.trimStart(line))).pipe(
+      O.map((index) => block + index + 1),
+      O.getOrElse(() => block + 1)
     )
 }
 

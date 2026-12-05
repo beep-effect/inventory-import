@@ -650,7 +650,10 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
     const ids = MutableHashMap.empty<string, number>()
     let next = FIRST_CUSTOM_FORMAT
     const idOf = (code: string): number => {
-      const known = O.orElse(MutableHashMap.get(ids, code), () => R.get(builtinIds, code))
+      const known = ids.pipe(
+        MutableHashMap.get(code),
+        O.orElse(() => R.get(builtinIds, code))
+      )
       if (O.isSome(known)) return known.value
       const id = next
       next += 1

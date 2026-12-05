@@ -92,10 +92,13 @@ export const layerMemory: Layer.Layer<CandidateStore> = Layer.sync(CandidateStor
     return PutResult.Enum.Written
   })
   const get: CandidateStoreShape["get"] = (key) =>
-    O.match(MutableHashMap.get(objects, key), {
-      onNone: () => Effect.succeedNone,
-      onSome: (text) => decodeCandidate(text).pipe(Effect.asSome, Effect.mapError(failed(key)))
-    })
+    objects.pipe(
+      MutableHashMap.get(key),
+      O.match({
+        onNone: () => Effect.succeedNone,
+        onSome: (text) => decodeCandidate(text).pipe(Effect.asSome, Effect.mapError(failed(key)))
+      })
+    )
   const keys: CandidateStoreShape["keys"] = (repository) =>
     Effect.sync(() =>
       objects.pipe(

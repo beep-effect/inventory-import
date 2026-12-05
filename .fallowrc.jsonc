@@ -24,6 +24,8 @@
   "supportEntry": [
     "alchemy.run.ts",
     "traits.ts",
+    // `lint:fix` hands this to oxfmt by path (`-c`) for the scratchpad's files.
+    "oxfmt.scratchpad.config.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",
@@ -63,6 +65,8 @@
   // here, and when a path here names none.
   "typeAware": {
     "projects": [
+      ".agents/skills/ontology-foundational-auditor/scripts/tsconfig.json",
+      ".agents/tsconfig.json",
       "apps/inventory/cli/tsconfig.json",
       "apps/inventory/tsconfig.app.json",
       "apps/inventory/tsconfig.node.json",
@@ -188,6 +192,13 @@
         "packages/foundation/modeling/schema/src/**",
         "packages/foundation/modeling/utils/src/**"
       ],
+      "rules": { "unused-class-members": "off" }
+    },
+    // The rehearsal targets' `restoreRehearsal` is a Durable Object RPC method: Cloudflare calls it over RPC through a
+    // namespace stub (`namespace.getByName(...).restoreRehearsal(...)` in rehearsalWorkflow.ts), a call fallow cannot
+    // follow to the class.
+    {
+      "files": ["apps/model/src/internal/rehearsalEntrypoints.ts"],
       "rules": { "unused-class-members": "off" }
     }
   ],

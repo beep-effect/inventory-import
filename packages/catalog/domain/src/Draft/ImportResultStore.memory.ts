@@ -81,7 +81,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
       O.match(newest(state, asked), {
         onNone: () => A.empty(),
         onSome: () =>
-          O.match(HashMap.get(state.outcomes, asked.importId), { onNone: () => A.empty(), onSome: A.sort(byRow) })
+          state.outcomes.pipe(HashMap.get(asked.importId), O.match({ onNone: () => A.empty(), onSome: A.sort(byRow) }))
       })
     )
     // What the form-only rules changed in the rows the confirm in force wrote, as `findFixed` counts it on D1: a

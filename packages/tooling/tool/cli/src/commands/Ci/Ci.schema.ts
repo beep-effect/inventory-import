@@ -497,7 +497,12 @@ export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: u
       S.decodeTo(
         SecurityFinding.pipe(S.toType, S.Array),
         SchemaTransformation.transformOptional<ReadonlyArray<SecurityFinding>, ReadonlyArray<SecurityFinding> | null>({
-          decode: (present) => O.some(O.getOrElse(O.filter(present, P.isNotNull), () => [])),
+          decode: (present) =>
+            present.pipe(
+              O.filter(P.isNotNull),
+              O.getOrElse(() => []),
+              O.some
+            ),
           encode: (findings) => findings
         })
       )

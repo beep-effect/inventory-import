@@ -18,6 +18,7 @@ import { makeRedactor } from "@beep/redaction/Redaction"
 
 import { valueCheck } from "./Scrub.rules.ts"
 import type { CaptureInput, ScrubHit } from "./Scrub.schema.ts"
+import { RecordedStreamKind } from "./Scrub.schema.ts"
 
 const sensitive = /(?:authorization|cookie|credential|password|secret|signature|token|api[-_]?key|session[-_]?id)/i
 const hidden = "[REDACTED]"
@@ -26,6 +27,7 @@ const json = S.fromJsonString(S.Json)
 const encode = S.encodeEffect(json)
 
 const isJsonObject = S.is(S.JsonObject)
+const isStreamKind = S.is(S.toEncoded(RecordedStreamKind))
 const isJsonArray = S.is(S.Array(S.Json))
 const isPair = S.is(S.Struct({ name: S.String, value: S.NonEmptyString }))
 
@@ -94,10 +96,7 @@ const cleanFields = (obj: S.JsonObject): S.JsonObject => {
       P.isString(item) &&
       (key === "text" ||
         (key === "data" &&
-          (obj.kind === "event-source" ||
-            obj.kind === "socket-sent" ||
-            obj.kind === "socket-received" ||
-            (obj.opcode === 1 && (obj.type === "send" || obj.type === "receive")))))
+          (isStreamKind(obj.kind) || (obj.opcode === 1 && (obj.type === "send" || obj.type === "receive")))))
     )
       return cleanBody(item)
     return sanitize(item)
