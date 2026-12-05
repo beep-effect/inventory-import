@@ -477,7 +477,7 @@ Run a domain package's mutants, from its `mutants/mutants.json`, each one change
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep mutants patches` | Run the mutants of the patches that teach the prover something (`packages/patches`, `docs/patches.md`): each wrong reading in its `mutants.json`, run against its patch's test in a copy of the installed package; `--only <keys>`, `--list`. The package's `mutants` line runs it (`bun run --cwd packages/patches mutants`). Exit 1 when one is not held, 2 when an unchanged copy does not pass |
+| `bun run beep mutants patches` | Run each mutation registered in a dependency patch's `mutants.json` against that patch's tests in a copy of the installed package. Use `--list` to see the available keys or `--only <keys>` to select mutations. Exit 1 means a mutation passed the tests. Exit 2 means the unchanged copy failed. See `docs/patches.md`. |
 
 ### `bun run beep patches`
 

@@ -38,10 +38,14 @@ The repeatable `--retain-protected-resource` flag selects the exact declarations
 applies its plan, the providers read the D1 UUID, the Worker's immutable script tag, and its Durable Object
 namespace IDs in the selected account. Both unchanged and updating resources must pass. A D1 update repeats the
 UUID lookup and refuses name recovery. A Worker update repeats its identity check before the upload and verifies
-the retained IDs in the upload and settings results. A guarded update keeps the namespace topology fixed, including
-the existing classes, storage backends and binding targets. It refuses additions, removals, renames, transfers and
-retirements. A peer Worker in the same apply cannot transfer a namespace from a retained source. Use an authorized
-migration for intentional topology changes. The guard also refuses dispatch, preview and staged-rollout Worker updates.
+the retained IDs in the upload and settings results. A guarded update keeps each Durable Object binding name linked
+to its verified namespace ID and the same class, script, dispatch namespace and environment. Removing an alias or
+swapping two binding names changes that topology. Owned namespaces require an explicit backend from Cloudflare's
+registry. The upload uses that backend, including legacy KV, when the declaration omits storage. An absent, null or
+conflicting backend blocks the upload. External targets must match their registry identities and keep their binding
+metadata. Their storage backend is outside the retained Worker's upload. A peer Worker in the same apply cannot
+transfer a namespace from a retained source. Use an authorized migration for topology changes, including additions,
+removals, renames, transfers and retirements. The guard also refuses dispatch, preview and staged-rollout Worker updates.
 
 Cloudflare's Worker script upload is a name-based upsert without an identity precondition in the pinned API.
 The Alchemy stage lease covers state and concurrent Alchemy applies. Keep out-of-band Worker and namespace edits
@@ -148,9 +152,9 @@ patch is held to more than its test passing:
   in one file of the installed package: a guard that reads the tag alone, `isAnyOf` that reads only its first case, a
   check ignored, a missing field allowed. `bun run --cwd packages/patches mutants` copies the installed package for
   each, makes the change in the copy and runs the test there, where it has to fail. A mutant the test lets through is
-  a wrong model the test cannot tell from the right one: add the rule that tells them apart. Run it after any change
-  to such a patch or its test (`beep mutants patches`: 47 mutants of four patches' tests, a few minutes; `--only <keys>`
-  runs some, `--list` lists them). It is not part of `bun run check`.
+  a wrong model the test cannot tell from the right one: add the rule that tells them apart. Run it after a change
+  to a patch with a mutation manifest or to its tests. Use `bun run beep mutants patches --list` for the current inventory,
+  including provider patches, and `--only <keys>` to select specific mutations. Run it separately from `bun run check`.
 - **The prover's own second opinion stays on.** A proof ends by running the real code on inputs picked for each path
   and comparing ("Agreed with the real code"). The test checks the expected number of compared paths and requires
   zero uncompared paths and zero differences. This comparison caught a class the prover loaded a second time and

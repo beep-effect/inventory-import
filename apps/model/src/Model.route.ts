@@ -49,5 +49,5 @@ export const routeByModel = Effect.fnUntraced(function* (
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
   const fetch = hosted[model][api].fetch
-  return yield* api === "member" ? serveMemberRequest(fetch) : fetch
+  return yield* api === "member" ? serveMemberRequest({ model, fetch }) : fetch
 })

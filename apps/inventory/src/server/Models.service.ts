@@ -347,7 +347,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             onNone: () => Headers.remove(request.headers, addressedMemberHeader),
             onSome: (id) => Headers.set(request.headers, addressedMemberHeader, id)
           })
-          return yield* serveMemberRequest(members[model].fetch).pipe(
+          return yield* serveMemberRequest({ model, fetch: members[model].fetch }).pipe(
             Effect.provideService(HttpServerRequest.HttpServerRequest, request.modify({ headers })),
             Effect.scoped,
             Effect.catch(() =>

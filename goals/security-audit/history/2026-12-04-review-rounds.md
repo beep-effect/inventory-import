@@ -109,3 +109,18 @@ The ten reviewer roles examined `11aef5f1a` against `0e89bae39`. Its changed and
 The runtime repair passed 24 focused model tests, 40 inventory tests and a local Workerd test of matching and mismatched upgrades. The in-process HTTP test confirmed that serialized message headers do not set the addressed member, and that the HTTP server's trace remains independent of trace metadata in an RPC envelope. The verified actor and organization appear on the single refusal line, with no rejected member ID. The rendered export help, generated commands guide and operations guide now agree about account selection.
 
 An offline two-Worker apply allowed an ordinary transfer and refused transfers from the protected source named by either its logical ID or its physical script name before a provider write. The guarded update also refused a new class before uploading. With the deploy retry policy active, an ambiguous PUT was attempted once. Removing the single-write override made that regression fail. All 14 patch omission proofs passed, with 82 patch tests passing and one pre-existing skip.
+
+## Round 7
+
+The panel reviewed `be861f94f` against `0e89bae39`. Its changed and full repository checks passed all 432 tasks. Reviewers confirmed the previous fixes for recovery, peer transfers, upload retries, credential rotation and upgrade-only membership checks.
+
+| Finding | Evidence and required repair |
+| --- | --- |
+| The retained namespace comparison omitted binding names. | Preserving a set of destinations can hide two swapped names or a removed alias. Compare the name and normalized target of each binding before upload and verify the retained identity. |
+| The provider accepted an absent storage-backend flag for an owned namespace. | The SDK allows an omitted or null flag. Refuse a guarded upload unless the backend can be verified, including when the input omits a backend. |
+| The refusal reporter can read the addressed member ID from the URL. | Check the emitted line using an actual member-suffixed route and ensure the diagnostic uses a canonical route. Keep routing and the verified actor fields intact. |
+| The patch mutation help described only prover patches. | The registered retry mutation exercises a provider. Describe dependency patch mutations and direct readers to the live inventory. |
+
+The model refusal tests exercised both the public and service-binding paths with a member suffix. Each produced one line containing the canonical route and verified actor, organization and role. The site's HTTP spans redacted both the member parameter and the read query. All 25 focused model tests, 40 inventory tests and the local Workerd upgrade test passed. The mutation command's live inventory included the guarded Worker retry mutation.
+
+The provider fixture verified outgoing SQLite and legacy KV storage declarations and a binding to an external namespace. It refused binding swaps, alias removal, ambiguous IDs and unknown owned storage backends before upload. The same four core refusal cases failed against the Round 6 provider. All 96 passing patch tests, the guarded retry mutation and all 14 patch omission proofs succeeded, with one existing skip. These were synthetic provider calls.

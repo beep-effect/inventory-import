@@ -122,6 +122,8 @@ export const ModelRoute = withRouter(
     const models = yield* Models
     const answer = forward(models)
     yield* router.add("*", memberRoute, Effect.flatMap(addressedNow, answer))
-    yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer))
+    yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer), {
+      redactedParams: ["member"]
+    })
   })
 )

@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertInstanceOf, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -15,6 +15,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
@@ -180,6 +181,238 @@ const priorWorker = ({
 })
 
 type TestServices = Layer.Success<typeof providers>
+
+type TopologyRead = {
+  readonly initial: ReadonlyArray<unknown>
+  readonly later: ReadonlyArray<unknown>
+}
+
+type TopologyFixture = {
+  readonly desired: ReadonlyArray<Workers.DurableObjectNamespaceWorkerBinding>
+  readonly stored: Workers.Worker["Attributes"]["durableObjectNamespaces"]
+  readonly settings: TopologyRead
+  readonly registry: TopologyRead
+}
+
+const repeatedRead = (rows: ReadonlyArray<unknown>): TopologyRead => ({ initial: rows, later: rows })
+
+const ownedBinding = { type: "durable_object_namespace", name: "ISLAND", className: "Island" } as const
+const secondBinding = { ...ownedBinding, name: "SECOND", className: "Second" } as const
+const secondNamespaceId = "30000000000000000000000000000009"
+const foreignWorker = "shared-worker"
+const foreignDispatchNamespace = "shared-dispatch"
+const foreignBinding = {
+  ...secondBinding,
+  scriptName: foreignWorker,
+  dispatchNamespace: foreignDispatchNamespace,
+  environment: "stable",
+  namespaceId: secondNamespaceId
+}
+const ownedBindingPayload = { name: ownedBinding.name, type: ownedBinding.type, class_name: ownedBinding.className }
+const ownedSettings = { ...ownedBindingPayload, namespace_id: namespaceId }
+const secondSettings = {
+  name: secondBinding.name,
+  type: secondBinding.type,
+  class_name: secondBinding.className,
+  namespace_id: secondNamespaceId
+}
+const foreignSettings = {
+  ...secondSettings,
+  script_name: foreignWorker,
+  dispatch_namespace: foreignDispatchNamespace,
+  environment: foreignBinding.environment
+}
+const ownedNamespace = { id: namespaceId, script: workerName, class: "Island" }
+const sqliteNamespace = { ...ownedNamespace, use_sqlite: true }
+const kvNamespace = { ...ownedNamespace, use_sqlite: false }
+const secondNamespace = { id: secondNamespaceId, script: workerName, class: "Second", use_sqlite: true }
+const foreignNamespace = {
+  id: secondNamespaceId,
+  script: foreignWorker,
+  class: "Second",
+  dispatch_namespace: foreignDispatchNamespace
+}
+
+const ownedTopology = {
+  desired: [ownedBinding],
+  stored: worker.durableObjectNamespaces,
+  settings: repeatedRead([ownedSettings]),
+  registry: repeatedRead([sqliteNamespace])
+} satisfies TopologyFixture
+const twoNamespaces = { Island: namespaceId, Second: secondNamespaceId }
+const externalTopology = {
+  desired: [ownedBinding, foreignBinding],
+  stored: twoNamespaces,
+  settings: repeatedRead([ownedSettings, foreignSettings]),
+  registry: repeatedRead([sqliteNamespace, foreignNamespace])
+} satisfies TopologyFixture
+
+const acceptedTopologies = [
+  {
+    ...ownedTopology,
+    description: "preserves SQLite from the registry when desired storage is unspecified",
+    storage: "sqlite",
+    wireBindings: [ownedBindingPayload]
+  },
+  {
+    ...ownedTopology,
+    description: "preserves legacy KV from the registry when desired storage is unspecified",
+    registry: repeatedRead([kvNamespace]),
+    storage: "legacy-kv",
+    wireBindings: [ownedBindingPayload]
+  },
+  {
+    ...externalTopology,
+    description: "does not require or upload storage metadata for an external namespace",
+    storage: "sqlite",
+    wireBindings: [ownedBindingPayload, foreignSettings]
+  }
+] satisfies ReadonlyArray<
+  TopologyFixture & {
+    readonly description: string
+    readonly storage: Workers.DurableObjectNamespaceWorkerBinding["storage"]
+    readonly wireBindings: ReadonlyArray<unknown>
+  }
+>
+
+const changedTopology =
+  "A guarded Worker update cannot change Durable Object namespace topology. Use an authorized migration."
+const unverifiedNamespaces = "The retained storage namespace identities could not be verified."
+
+const refusedTopologies = [
+  {
+    ...ownedTopology,
+    description: "refuses a swap between two named binding targets",
+    desired: [
+      { ...ownedBinding, className: "Second" },
+      { ...secondBinding, className: "Island" }
+    ],
+    stored: twoNamespaces,
+    settings: repeatedRead([ownedSettings, secondSettings]),
+    registry: repeatedRead([sqliteNamespace, secondNamespace]),
+    refusal: changedTopology
+  },
+  {
+    ...ownedTopology,
+    description: "refuses removing a second binding name for the same namespace",
+    settings: repeatedRead([ownedSettings, { ...ownedSettings, name: "ALIAS" }]),
+    refusal: changedTopology
+  },
+  {
+    ...ownedTopology,
+    description: "refuses when the last settings read reports a new alias",
+    settings: { initial: [ownedSettings], later: [ownedSettings, { ...ownedSettings, name: "NEW_ALIAS" }] },
+    refusal: changedTopology
+  },
+  {
+    ...ownedTopology,
+    description: "refuses an explicit namespace ID that differs from the verified ID",
+    desired: [{ ...ownedBinding, namespaceId: replacementNamespaceId }],
+    refusal: changedTopology
+  },
+  {
+    ...externalTopology,
+    description: "refuses changing an external binding environment",
+    desired: [ownedBinding, { ...foreignBinding, environment: "changed" }],
+    refusal: changedTopology
+  },
+  {
+    ...ownedTopology,
+    description: "refuses when an owned backend is omitted",
+    registry: repeatedRead([ownedNamespace]),
+    refusal: unverifiedNamespaces
+  },
+  {
+    ...ownedTopology,
+    description: "refuses when an owned backend is null",
+    registry: repeatedRead([{ ...ownedNamespace, use_sqlite: null }]),
+    refusal: unverifiedNamespaces
+  },
+  {
+    ...ownedTopology,
+    description: "refuses conflicting registry rows for one owned namespace ID",
+    registry: repeatedRead([sqliteNamespace, kvNamespace]),
+    refusal: unverifiedNamespaces
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a declared backend that conflicts with the registry",
+    desired: [{ ...ownedBinding, storage: "legacy-kv" }],
+    refusal: changedTopology
+  },
+  {
+    ...ownedTopology,
+    description: "refuses when the last registry read no longer reports an owned backend",
+    registry: { initial: [sqliteNamespace], later: [ownedNamespace] },
+    refusal: unverifiedNamespaces
+  },
+  {
+    ...ownedTopology,
+    description: "refuses when the last registry read reports a different backend",
+    registry: { initial: [sqliteNamespace], later: [kvNamespace] },
+    refusal: unverifiedNamespaces
+  }
+] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
+
+const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture): Effect.fn.Return<
+  {
+    readonly result: Result.Result<Workers.Worker["Attributes"], Provider.ProviderError>
+    readonly bodies: ReadonlyArray<unknown>
+  },
+  never,
+  TestServices
+> {
+  const seen = yield* Ref.make<ReadonlyArray<string>>([])
+  const uploaded = yield* Ref.make<ReadonlyArray<unknown>>([])
+  const provider = yield* workerProvider
+  const testClient = client({
+    seen,
+    replies: {
+      [workerRead]: (preceding) =>
+        success({
+          bindings: A.contains(preceding, workerRead) ? fixture.settings.later : fixture.settings.initial
+        }),
+      [workerList]: () => success([{ id: workerName, tag: workerId }]),
+      [namespaceList]: (preceding) =>
+        success(A.contains(preceding, namespaceList) ? fixture.registry.later : fixture.registry.initial),
+      [`PUT ${scriptPath}/${workerName}`]: () => success({ id: workerName, tag: workerId }),
+      [`GET ${scriptPath}/${workerName}/subdomain`]: () => success({ enabled: false, previews_enabled: false }),
+      [`GET ${scriptPath}/${workerName}/deployments`]: () => success({ deployments: [] })
+    }
+  }).pipe(
+    HttpClient.tapRequest(
+      Effect.fnUntraced(function* (request): Effect.fn.Return<void> {
+        if (request.method !== "PUT") return
+        assertInstanceOf(request.body, HttpBody.FormData)
+        const metadata = request.body.formData.get("metadata")
+        assertDefined(metadata)
+        const body = yield* Effect.promise<unknown>(() => new Response(metadata).json())
+        yield* Ref.update(uploaded, (requests) => A.append(requests, body))
+      })
+    )
+  )
+  const news = {
+    name: workerName,
+    script: "export class Island {}\nexport class Second {}\nexport default { fetch: () => new Response('fixture') };",
+    workersDev: false
+  }
+  const result = yield* provider
+    .reconcile({
+      id: "ModelWorker",
+      fqn: "ModelWorker",
+      instanceId: "retained-worker",
+      news,
+      olds: news,
+      output: { ...worker, durableObjectNamespaces: fixture.stored },
+      bindings: A.map(fixture.desired, (binding) => ({ sid: binding.name, data: { bindings: [binding] } })),
+      session: noopSession,
+      protected: true,
+      retainPhysical: true
+    })
+    .pipe(Effect.provideService(HttpClient.HttpClient, testClient), Effect.result)
+  const bodies = yield* Ref.get(uploaded)
+  return { result, bodies }
+})
 
 layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage providers", (it) => {
   it.effect(
@@ -445,19 +678,18 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
           Result.mapError(result, (error) => error.message),
           "The retained resource's physical identity has changed."
         )
-        expect(requests).toEqual([workerRead, workerList, namespaceList, namespaceList, workerRead, workerList])
+        expect(requests).toEqual([workerRead, workerList, namespaceList, workerRead, workerList])
       } else if (additive) {
         assertFailure(
           Result.mapError(result, (error) => error.message),
           "A guarded Worker update cannot change Durable Object namespace topology. Use an authorized migration."
         )
-        expect(requests).toEqual([workerRead, workerList, namespaceList, namespaceList])
+        expect(requests).toEqual([workerRead, workerList, namespaceList])
       } else if (ambiguous) {
         assertFailure(Result.mapError(result, DeployRetry.isTransient), true)
         expect(requests).toEqual([
           workerRead,
           workerList,
-          namespaceList,
           namespaceList,
           workerRead,
           workerList,
@@ -476,7 +708,6 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
           workerRead,
           workerList,
           namespaceList,
-          namespaceList,
           workerRead,
           workerList,
           namespaceList,
@@ -486,6 +717,39 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
           deployments
         ])
       }
+    })
+  )
+
+  it.effect.each(acceptedTopologies)(
+    "$description",
+    Effect.fnUntraced(function* (
+      fixture: (typeof acceptedTopologies)[number]
+    ): Effect.fn.Return<void, never, TestServices> {
+      const { result, bodies } = yield* reconcileTopology(fixture)
+      assertSuccess(
+        Result.map(result, (attrs) => attrs.durableObjectNamespaces),
+        fixture.stored
+      )
+      expect(bodies).toEqual([
+        expect.objectContaining({
+          exports: { Island: { type: "durable-object", storage: fixture.storage } },
+          bindings: expect.arrayContaining(A.map(fixture.wireBindings, (binding) => expect.objectContaining(binding)))
+        })
+      ])
+    })
+  )
+
+  it.effect.each(refusedTopologies)(
+    "$description",
+    Effect.fnUntraced(function* (
+      fixture: (typeof refusedTopologies)[number]
+    ): Effect.fn.Return<void, never, TestServices> {
+      const { result, bodies } = yield* reconcileTopology(fixture)
+      assertFailure(
+        Result.mapError(result, (error) => error.message),
+        fixture.refusal
+      )
+      expect(bodies).toEqual([])
     })
   )
 

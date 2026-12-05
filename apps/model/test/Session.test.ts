@@ -70,9 +70,9 @@ const vic = Member.make({
   organizationName: "Harbor Supply (test)"
 })
 
-const upgradeFor = (member: Member) =>
+const upgradeFor = ({ member, prefix }: { readonly member: Member; readonly prefix: string }) =>
   HttpServerRequest.fromWeb(
-    new Request("https://model.test/usage/member", {
+    new Request(`https://model.test${prefix}/usage/member/${member.id}`, {
       headers: { upgrade: "websocket", [addressedMemberHeader]: member.id }
     })
   )
@@ -142,29 +142,38 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
     "refuses a live read whose address belongs to a different membership before setting the expiry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const expiry: Expiry = { at: undefined }
-      const different = Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor(vic))
+      const different = Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        upgradeFor({ member: vic, prefix: "" })
+      )
       const expected = O.some(
         NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" })
       )
-      const usage = yield* serveMemberRequest(asSessionMember(Effect.succeed("read"), Headers.empty)).pipe(
-        different,
-        Effect.exit
-      )
-      const catalog = yield* serveMemberRequest(asCatalogMember(Effect.succeed("read"), Headers.empty)).pipe(
-        different,
-        Effect.exit
-      )
+      const usage = yield* serveMemberRequest({
+        model: "usage",
+        fetch: asSessionMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(different, Effect.exit)
+      const catalog = yield* serveMemberRequest({
+        model: "catalog",
+        fetch: asCatalogMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(different, Effect.exit)
       expect([Exit.findErrorOption(usage), Exit.findErrorOption(catalog)]).toEqual([expected, expected])
-      const judged = yield* serveMemberRequest(verdictOn(Headers.empty)).pipe(
+      const judged = yield* serveMemberRequest({ model: "usage", fetch: verdictOn(Headers.empty) }).pipe(
         different,
         Effect.provideService(CurrentExpiry, expiry),
         Effect.exit
       )
       expect(Exit.findErrorOption(judged)).toEqual(expected)
       expect(expiry.at).toBeUndefined()
-      const same = Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor(ana))
-      const ownUsage = yield* serveMemberRequest(asSessionMember(Effect.succeed("read"), Headers.empty)).pipe(same)
-      const ownCatalog = yield* serveMemberRequest(asCatalogMember(Effect.succeed("read"), Headers.empty)).pipe(same)
+      const same = Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor({ member: ana, prefix: "" }))
+      const ownUsage = yield* serveMemberRequest({
+        model: "usage",
+        fetch: asSessionMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(same)
+      const ownCatalog = yield* serveMemberRequest({
+        model: "catalog",
+        fetch: asCatalogMember(Effect.succeed("read"), Headers.empty)
+      }).pipe(same)
       expect([ownUsage, ownCatalog]).toEqual(["read", "read"])
     })
   )
@@ -174,7 +183,7 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const rpcHeaders = Headers.fromInput({ [addressedMemberHeader]: vic.id })
       const request = HttpServerRequest.fromWeb(new Request("https://model.test/usage/member", { method: "POST" }))
-      const verdict = yield* serveMemberRequest(verdictOn(rpcHeaders)).pipe(
+      const verdict = yield* serveMemberRequest({ model: "usage", fetch: verdictOn(rpcHeaders) }).pipe(
         Effect.provideService(HttpServerRequest.HttpServerRequest, request)
       )
       expect(verdict.member).toEqual(ana)
@@ -201,9 +210,14 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
 })
 
 layer(sessionLogging)("model session refusal telemetry", (it) => {
-  it.effect(
-    "records a typed live-read refusal on the verdict span and logs it once without a stack",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, SessionLookup | TestConsole.TestConsole> {
+  it.effect.each([
+    { source: "service binding", prefix: "" },
+    { source: "public", prefix: "/api/model" }
+  ])(
+    "reports a refusal for the $source upgrade path once, using only the canonical path and verified member",
+    Effect.fnUntraced(function* ({
+      prefix
+    }): Effect.fn.Return<void, S.SchemaError, SessionLookup | TestConsole.TestConsole> {
       const spans: Array<Tracer.NativeSpan> = []
       const tracer = Tracer.make({
         span: (options) => {
@@ -212,8 +226,9 @@ layer(sessionLogging)("model session refusal telemetry", (it) => {
           return span
         }
       })
-      const refused = yield* serveMemberRequest(verdictOn(Headers.empty)).pipe(
-        Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor(vic)),
+      const loggedBefore = (yield* TestConsole.logLines).length
+      const refused = yield* serveMemberRequest({ model: "usage", fetch: verdictOn(Headers.empty) }).pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, upgradeFor({ member: vic, prefix })),
         Effect.provideService(Tracer.Tracer, tracer),
         Effect.exit
       )
@@ -225,7 +240,7 @@ layer(sessionLogging)("model session refusal telemetry", (it) => {
       expect(O.map(verdict, (span) => R.fromEntries(span.attributes))).toMatchObject(
         O.some({ ...who, "app.outcome": "Refused", "error.type": "NotSignedIn" })
       )
-      const lines = yield* TestConsole.logLines
+      const lines = yield* Effect.map(TestConsole.logLines, A.drop(loggedBefore))
       expect(lines).toHaveLength(1)
       const line = yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(lines[0])
       expect(line).toMatchObject({

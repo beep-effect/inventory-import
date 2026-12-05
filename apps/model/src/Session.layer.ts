@@ -45,10 +45,13 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 
-import { addressedMemberHeader } from "./HostedModel.schema.ts"
+import type { HostedModel } from "./HostedModel.schema.ts"
+import { addressedMemberHeader, memberPathOf } from "./HostedModel.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-const AddressedMember = Context.Reference<O.Option<string>>($I.id("AddressedMember"), { defaultValue: O.none })
+const AddressedMember = Context.Reference<
+  O.Option<{ readonly id: string; readonly reportingRequest: HttpServerRequest.HttpServerRequest }>
+>($I.id("AddressedMember"), { defaultValue: O.none })
 
 /**
  * Run a member API request with the model gateway's assertion from the WebSocket upgrade.
@@ -56,15 +59,23 @@ const AddressedMember = Context.Reference<O.Option<string>>($I.id("AddressedMemb
  *
  * @category combinators
  */
-export const serveMemberRequest = Effect.fnUntraced(function* <A, E, R>(
-  self: Effect.Effect<A, E, R>
-): Effect.fn.Return<A, E, R | HttpServerRequest.HttpServerRequest> {
+export const serveMemberRequest = Effect.fnUntraced(function* <A, E, R>({
+  model,
+  fetch
+}: {
+  readonly model: HostedModel
+  readonly fetch: Effect.Effect<A, E, R>
+}): Effect.fn.Return<A, E, R | HttpServerRequest.HttpServerRequest> {
   const request = yield* HttpServerRequest.HttpServerRequest
   const address =
     request.method === "GET" && O.exists(Headers.get(request.headers, "upgrade"), (value) => /^websocket$/i.test(value))
       ? Headers.get(request.headers, addressedMemberHeader)
       : O.none()
-  return yield* Effect.provideService(self, AddressedMember, address)
+  return yield* Effect.provideService(
+    fetch,
+    AddressedMember,
+    O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: memberPathOf(model) }) }))
+  )
 })
 
 /**
@@ -80,12 +91,14 @@ export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
   const sessions = yield* SessionLookup
   const verdict = yield* sessions.verdictOf(headers)
   const addressed = yield* AddressedMember
-  if (O.isSome(addressed) && !O.contains(MemberId.makeOption(addressed.value), verdict.member.id)) {
+  if (O.isSome(addressed) && !O.contains(MemberId.makeOption(addressed.value.id), verdict.member.id)) {
     const who = SessionVerdict.annotations(verdict)
     yield* Span.note(who)
     return yield* NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" }).pipe(
       Effect.withErrorReporting({}),
-      Span.logAnnotations(who)
+      Span.logAnnotations(who),
+      // This canonical URL is scoped to reporting the refusal. The transport keeps the original request.
+      Effect.provideService(HttpServerRequest.HttpServerRequest, addressed.value.reportingRequest)
     )
   }
   yield* Domain.setExpiry(verdict.until.pipe(DateTime.toEpochMillis))
