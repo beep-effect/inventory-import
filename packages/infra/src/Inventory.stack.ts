@@ -303,11 +303,12 @@ export const inventory = Effect.gen(function* () {
   // Address.data.ts`) leaves Alchemy's default one to the site. It reads who a call acts as from the site's own sign-in
   // (host-03; Benjamin, 2026-11-26, "Model's Worker only"): the site's database, which stays declared here ("Stay in
   // packages/infra", 2026-11-27), the site's secret, and whether the site's cookie is a Secure one, which it is
-  // exactly when the site's address is `https:`: on every deployed stage, and not under `alchemy dev`, where the site
-  // answers on `http://localhost:1337`. The names they are bound under are the Worker's (`modelWorkerEnv`), never
+  // when the public address is HTTPS, including local Portless routes. The binding names are the Worker's, never
   // written here, so neither side can rename one alone.
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { dev, previewBuild, localSettings, localCollector, named, local } = yield* workerSettings
+  const localOrigin = local && (yield* KeptAcrossRestarts) ? yield* Config.option(Config.URL("PORTLESS_URL")) : O.none()
+  const publicPort = O.isSome(localOrigin) ? yield* Config.option(Config.Port("PORT")) : O.none()
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(
@@ -315,7 +316,7 @@ export const inventory = Effect.gen(function* () {
       modelWorkerEnv({
         database,
         secret: signInSecret,
-        secureCookies: !dev,
+        secureCookies: !dev || O.exists(localOrigin, (url) => url.protocol === "https:"),
         ...O.getSomesStruct({
           authDatabase: O.map(trial, ({ connection }) => connection),
           localTelemetry: localCollector
@@ -368,7 +369,11 @@ export const inventory = Effect.gen(function* () {
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
-        onNone: () => (previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL),
+        onNone: () =>
+          O.match(localOrigin, {
+            onSome: (url) => url.origin,
+            onNone: () => (previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL)
+          }),
         onSome: ({ origin }) => origin
       }),
       ...O.match(trial, {
@@ -414,19 +419,15 @@ export const inventory = Effect.gen(function* () {
     }
   }
   const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
-  const localOrigin =
-    local && (yield* KeptAcrossRestarts) ? yield* Config.option(Config.String("PORTLESS_URL")) : O.none()
-  const publicPort = O.isSome(localOrigin) ? yield* Config.option(Config.Port("PORT")) : O.none()
-  const site = { ...websiteProps, env: { ...websiteProps.env, ...O.getSomesStruct({ BETTER_AUTH_URL: localOrigin }) } }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
-        ...site,
+        ...websiteProps,
         main: path.join(app, "dist/inventory/index.js"),
         assets: { ...assets, directory: path.join(app, "dist/client") },
         dev: { port: 4174 }
       })
     : Cloudflare.Website.Vite("Website", {
-        ...site,
+        ...websiteProps,
         ...O.getSomesStruct({ dev: O.map(publicPort, (port) => ({ port, strictPort: true })) }),
         rootDir: app,
         main: "src/server/worker.main.ts",
