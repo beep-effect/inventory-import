@@ -1680,3 +1680,69 @@ overscan.
   that says "Jan 3, 2024" or "handed up" about the month is from before this answer.
 - **A column is drawn 22 px wider while type icons are on**, as built
   (`decisions/2026-12-04-a-heading-is-22-px-wider-while-type-icons-are-on.md`).
+
+## The definition as a schema
+
+Built from `explorations/data-table/research/10-the-definition-as-a-schema.md`, one step at a time, under the five
+answers of 2026-12-04 in `explorations/data-table/decisions/` (a definition is a schema with the builder on top; how a
+table opens is part of it; a named cell declares its fields; Category and Dimensions are catalog value types; a
+field's title is shown as written).
+
+### Step 1, the schemas
+
+What was built. Nothing on screen changes and no table is made from a definition yet.
+
+- `table/TableDefinition.ts`: `CellName` and `DerivationName` (PascalCase, branded), `ColumnDrawing` (`ByType`,
+  `Cell { name }`, `Format { rule }`), `OfferRemovals`, `ColumnOpening` (ColumnLayout's width, stepsAside and pin by
+  `Struct.omit(["property"])`, plus `plainHeading`, `filterKind`, `listed`), `ColumnDefinition`, `DerivedProperty`,
+  `TableOpening` (order, quickFacets, alwaysShown), `TableDefinition` (objectType, keep defaulting to Local, derived,
+  columns, opening) with its four checks; `OpeningPart`, `DefinitionProblem` (the fourteen cases of section 4) and
+  `DefinitionNote` (`NameIsAKey`). Every one writes its `Encoded` out, each tagged case in its own namespace.
+- `table/TableView.ts`: `ColumnLayout`'s key annotations come first in each field's pipe (SF-1); no value changes.
+- `table/FormatChoice.ts`: `FormatParameters.patterns` gains a decoding default of `[]` and its written-out `Encoded`
+  makes it optional, so a parameters object in JSON need not write `"patterns": []`; the key annotations of the
+  fields that are not classes come first.
+- `table/TableDefinition.property.test.ts`: each new schema generates only valid values (`TestSchema`); a definition
+  and a problem encode and decode back to themselves; any generated columns with an opening that names them decode,
+  and encode and decode back to an equivalent definition (`S.toEquivalence`); the report's Items JSON decodes with
+  every default where a key is left out; an unknown key (on the table and inside a column's opening), a cell and a
+  format together, a lower-case cell name, a column shown twice, a property derived twice, an order, quick filter or
+  always-shown naming no column, two columns at one steps-aside place and no columns are each refused under
+  `{ errors: "all", onExcessProperty: "error" }`; a refusal is kept as `NotADefinition { issue }`; a `DerivedDiffers`
+  with no applied derivation encodes with the key left out; the fields that hold a class keep the class's type.
+
+Checked: `bun run beep scratch test data-table` 899 tests in 65 files (875 in 64 before), five runs green;
+`bun run beep scratch check` names no file of this experiment. Not looked at on screen: no screen code changed.
+
+Where it differs from the report, and why:
+
+- **No range filter in the schema.** The report gives each column `rangeFilter: boolean`. Items' strip draws Qty on
+  hand, Unit cost, First received, while the columns put Unit cost first, so a per-column flag cannot keep today's
+  toolbar. Where the order is said is open (handed up); neither `ColumnOpening` nor `TableOpening` holds it yet, and
+  the Items JSON in the test leaves its three `rangeFilter: true` out. `RangeFilterNotFor` stays among the problems,
+  since every option keeps it.
+- **`OfferRemovals` defaults to nothing removed**, as the report writes it. Whether SF-5's "never a default for a
+  field whose empty value is the widest one" forbids that is handed up; under the other reading each list loses its
+  two defaults and every column writes `without`.
+- **A key annotation on a field that holds a class comes last, not first.** `S.annotateKey` returns the schema's
+  `Rebuild`, and an `S.Opaque` class's `Rebuild` is its inner struct (`Schema.ts`, `interface Opaque`), so annotating
+  first gave `ColumnDefinition["opening"]` the struct's type, not `ColumnOpening` (seen by `expectTypeOf`). So
+  `parameters`, `without` and both `opening` fields annotate after their defaults, and `FormatParameters`' `affix` and
+  `flagWords` keep their annotation after `S.OptionFromOptionalKey`, as they were. Their descriptions may be missing
+  from a generated JSON Schema (SF-1's reason); not tried. Every other field annotates first.
+- **The checks sit where they can steer generation.** Each column once and the steps-aside places are checks on the
+  `columns` array, each derived once on `derived`, as `TableView`'s `eachOnce` is; the first two carry
+  `arbitraryConstraint: { uniqueBy }`, so generated columns and derived properties are unique by construction. Only
+  "the opening names columns" reads two fields, so it is the struct's check, and no constraint can steer it: about one
+  derived definition in twenty passes it, nearly all with an empty opening. The schema cannot supply its own arbitrary
+  (SF-7's other form): effect 4.2's generator reads `toCodecArbitrary` only on a declaration
+  (`internal/arbitrary/schema.ts`, `compileDeclaration`), and an `S.Opaque` struct is not one. So the two TableDefinition
+  properties run twenty times with `maxDiscards: 5000`, and a third property generates columns and an opening that
+  names them.
+- **`DerivedDiffers.said` and `applied` are `S.OptionFromOptionalKey`**, not `S.Option`, so a kept problem is JSON
+  (SF-4).
+- **`OpeningPart.Encoded` is written out** (`"Order" | "QuickFilter" | "AlwaysShown"`), against the report's and its
+  neighbours' `typeof OpeningPart.Encoded` (SF-9). No problem case names an `OpeningPart` yet, as in the report; step 4
+  either gives one a `part` or drops it.
+- **`TableDefinition.Encoded` and the rest** use the named encoded types (`PropertyApiName.Encoded`, ...) where the report
+  writes `string`; the same types.
