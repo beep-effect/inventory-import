@@ -54,7 +54,7 @@ import {
 } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
-import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import { ActWaiting, ReviewActEntry } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
   liveReviewLinesOf,
@@ -533,7 +533,13 @@ it.effect(
   })
 )
 
-const installTabStorage = Effect.fnUntraced(function* () {
+type TabStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+
+const installTabStorage = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly writes: ReadonlyArray<string>; readonly storage: TabStorage },
+  never,
+  Scope.Scope
+> {
   const writes: Array<string> = []
   const saved = MutableHashMap.empty<string, string>()
   // The browser's Storage sets the order of its members.
@@ -551,7 +557,7 @@ const installTabStorage = Effect.fnUntraced(function* () {
     removeItem: (key: string) => {
       MutableHashMap.remove(saved, key)
     }
-  } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+  } satisfies TabStorage
   // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
   // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
   yield* Effect.acquireRelease(
@@ -776,18 +782,13 @@ it.effect(
       Effect.flatMap(Effect.fromOption),
       Effect.orDie
     )
-    expect(saved).toMatchObject([
-      {
-        state: "Held",
-        act: { commandId: firstId },
-        refusal: O.some(
-          expect.objectContaining({
-            outcome: "Held",
-            rejection: expect.objectContaining({ _tag: "DecidedSince" })
-          })
-        )
-      }
-    ])
+    expect(saved).toHaveLength(1)
+    const held = yield* Effect.fromOption(A.findFirst(saved, ReviewActEntry.guards.Held)).pipe(Effect.orDie)
+    expect(held.act.commandId).toBe(firstId)
+    const refusal = yield* Effect.fromOption(held.refusal).pipe(Effect.orDie)
+    expect(refusal.outcome).toBe("Held")
+    const decided = yield* S.decodeUnknownEffect(DecideRow.DecidedSince)(refusal.rejection).pipe(Effect.orDie)
+    expect(decided.by).toBe(dana.id)
     expect(AsyncResult.value(registry.get(read))).toEqual(O.none())
     expect(registry.get(liveReviewLinesOf(importId))).toEqual({})
 
