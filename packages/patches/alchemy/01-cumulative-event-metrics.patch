@@ -4,12 +4,12 @@ Upstream: not yet reported
 Why: Per-event OTLP metric exporters use the process default registry and the current event's start time.
   Independent model Worker runtimes can then export unrelated cumulative totals under the same labels,
   and later exports for one runtime claim a new start even though they include its earlier events.
-Remove-when: Per-event exporters share the handler's runtime-local registry, stable instance id, and cumulative
-  start timestamp across event scopes while still exporting to the configured OTLP destinations.
+Remove-when: Per-event bound exporters report a stable runtime instance id and cumulative start timestamp at all
+  configured OTLP destinations, and bound and custom exporters can read the handler's runtime-local registry.
 Test: test/alchemy/01-cumulative-event-metrics/CumulativeEventMetrics.test.ts
 
 diff --git a/lib/TelemetryRuntime.js b/lib/TelemetryRuntime.js
-index 6a5996c..0c4a866 100644
+index 6a5996c..580bcfc 100644
 --- a/lib/TelemetryRuntime.js
 +++ b/lib/TelemetryRuntime.js
 @@ -1,3 +1,4 @@
@@ -102,12 +102,32 @@ index 6a5996c..0c4a866 100644
      }
      return Layer.mergeAll(...layers).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(fanoutClient(routes)));
  }).pipe(Effect.catchCause((cause) => Effect.logWarning("Invalid telemetry configuration; telemetry disabled", cause).pipe(Effect.as(Layer.empty)))));
-@@ -368,7 +419,11 @@ const reference = Telemetry;
+@@ -341,6 +392,14 @@ export const Telemetry = Context.Reference("alchemy/Telemetry", {
+     defaultValue: () => fromBoundConfig,
+ });
+ const reference = Telemetry;
++// Custom exporters read the bound registry during construction. Build both
++// in one memo map so a custom layer requiring the bound exporters reuses them.
++const mergeEventTelemetry = (bound, override) => Layer.fromBuild((memoMap, scope) => Effect.gen(function* () {
++    const built = yield* Layer.buildWithMemoMap(bound, memoMap, scope);
++    const metrics = Context.pick(Metric.MetricRegistry)(built);
++    const custom = yield* Layer.buildWithMemoMap(override, memoMap, scope).pipe(Effect.provideContext(metrics));
++    return Context.merge(built, custom);
++}));
+ /**
+  * Build the configured {@link Telemetry} Layer into an event's request
+  * scope, returning the Context of telemetry services to provide to the
+@@ -368,7 +427,16 @@ const reference = Telemetry;
   */
  export const buildEventTelemetry = (context, scope, override, base) => Effect.suspend(() => {
      const bound = base ?? Context.get(context, reference);
 -    return Layer.buildWithScope(override === undefined ? bound : Layer.mergeAll(bound, override), scope);
-+    const build = Layer.buildWithScope(override === undefined ? bound : Layer.mergeAll(bound, override), scope);
++    const event = override === undefined
++        ? bound
++        : base === undefined
++            ? mergeEventTelemetry(bound, override)
++            : Layer.mergeAll(bound, override);
++    const build = Layer.buildWithScope(event, scope);
 +    // Only the per-event bound metrics layer allocates runtime metric state.
 +    return base === undefined
 +        ? build.pipe(Effect.provideService(RuntimeMetricRoot, context))
@@ -116,7 +136,7 @@ index 6a5996c..0c4a866 100644
  /**
   * Provide telemetry to a long-running server process (Cloudflare Container,
 diff --git a/src/TelemetryRuntime.ts b/src/TelemetryRuntime.ts
-index 058d47d..bb42e2a 100644
+index 058d47d..93f36ea 100644
 --- a/src/TelemetryRuntime.ts
 +++ b/src/TelemetryRuntime.ts
 @@ -1,3 +1,4 @@
@@ -231,15 +251,41 @@ index 058d47d..bb42e2a 100644
        }
        return Layer.mergeAll(...(layers as [Layer.Layer<never>])).pipe(
          Layer.provide(OtlpSerialization.layerJson),
-@@ -504,10 +565,14 @@ export const buildEventTelemetry = (
+@@ -471,6 +532,20 @@ export const Telemetry = Context.Reference<TelemetryLayer>("alchemy/Telemetry",
+ 
+ const reference = Telemetry;
+ 
++// Custom exporters read the bound registry during construction. Build both
++// in one memo map so a custom layer requiring the bound exporters reuses them.
++const mergeEventTelemetry = (bound: TelemetryLayer, override: TelemetryLayer): TelemetryLayer =>
++  Layer.fromBuild((memoMap, scope) =>
++    Effect.gen(function* () {
++      const built = yield* Layer.buildWithMemoMap(bound, memoMap, scope);
++      const metrics = Context.pick(Metric.MetricRegistry)(built);
++      const custom = yield* Layer.buildWithMemoMap(override, memoMap, scope).pipe(
++        Effect.provideContext(metrics),
++      );
++      return Context.merge(built, custom);
++    }),
++  );
++
+ /**
+  * Build the configured {@link Telemetry} Layer into an event's request
+  * scope, returning the Context of telemetry services to provide to the
+@@ -504,10 +579,16 @@ export const buildEventTelemetry = (
  ): Effect.Effect<Context.Context<never>> =>
    Effect.suspend(() => {
      const bound = base ?? Context.get(context, reference);
 -    return Layer.buildWithScope(
-+    const build = Layer.buildWithScope(
-       override === undefined ? bound : Layer.mergeAll(bound, override),
-       scope,
-     );
+-      override === undefined ? bound : Layer.mergeAll(bound, override),
+-      scope,
+-    );
++    const event = override === undefined
++      ? bound
++      : base === undefined
++        ? mergeEventTelemetry(bound, override)
++        : Layer.mergeAll(bound, override);
++    const build = Layer.buildWithScope(event, scope);
 +    // Only the per-event bound metrics layer allocates runtime metric state.
 +    return base === undefined
 +      ? build.pipe(Effect.provideService(RuntimeMetricRoot, context))

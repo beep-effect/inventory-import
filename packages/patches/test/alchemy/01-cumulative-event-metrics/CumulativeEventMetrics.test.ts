@@ -19,6 +19,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as OtlpMetrics from "effect/observability/OtlpMetrics"
 import * as OtlpResource from "effect/observability/OtlpResource"
 import * as OtlpSerialization from "effect/observability/OtlpSerialization"
 import * as TestClock from "effect/testing/TestClock"
@@ -29,6 +30,7 @@ const counter = Metric.counter("model_commands", { incremental: true })
 const serviceName = "inventory-model"
 const localUrl = "https://local-collector.test/v1/metrics"
 const boundUrl = "https://bound-collector.test/v1/metrics"
+const customUrl = "https://custom-collector.test/v1/metrics"
 
 /** One build's context, which the Worker's bridge passes to each event. */
 const runtime = (settings: Record<string, string>) =>
@@ -37,7 +39,8 @@ const runtime = (settings: Record<string, string>) =>
 it.effect(
   "leaves the registry unset for custom or log telemetry without a bound metrics destination",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const custom = Layer.succeed(Tracer.Tracer, Tracer.nativeTracer)
+    const tracer = Tracer.make({ ...Tracer.nativeTracer })
+    const custom = Layer.succeed(Tracer.Tracer, tracer)
     const http = HttpClient.make((request) =>
       Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 200 })))
     )
@@ -55,13 +58,13 @@ it.effect(
         )
       }).pipe(Effect.scoped)
       expect(Context.getOrUndefined(telemetry, Metric.MetricRegistry)).toBeUndefined()
-      expect(Context.get(telemetry, Tracer.Tracer)).toBe(Tracer.nativeTracer)
+      expect(Context.getOrUndefined(telemetry, Tracer.Tracer)).toBe(tracer)
     }
   })
 )
 
 it.effect(
-  "exports one cumulative batch per event with the model runtime's instance id, start and count",
+  "exports one bound batch per event and gives a custom exporter the same cumulative count",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const local = runtime({
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: localUrl,
@@ -74,6 +77,7 @@ it.effect(
     const batches: Array<{
       readonly url: string
       readonly authorization: O.Option<string>
+      readonly contentType: O.Option<string>
       readonly body: Uint8Array
     }> = []
     const http = HttpClient.make((request) => {
@@ -81,17 +85,25 @@ it.effect(
         batches.push({
           url: request.url,
           authorization: Headers.get(request.headers, "authorization"),
+          contentType: Headers.get(request.headers, "content-type"),
           body: request.body.body
         })
       }
       return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 200 })))
     })
+    const custom = Layer.merge(
+      OtlpMetrics.layer({ url: customUrl, resource: { serviceName }, exportInterval: "1 hour" }).pipe(
+        Layer.provide(OtlpSerialization.layerProtobuf)
+      ),
+      // The model's event logging requires the same bound exporter underneath its custom layer.
+      Layer.effectDiscard(Effect.void).pipe(Layer.provide(TelemetryRuntime.fromBoundConfig))
+    )
 
     for (const root of [local, local, bound, local]) {
       yield* TestClock.adjust("1 second")
       yield* Effect.gen(function* () {
         const scope = yield* Effect.scope
-        const telemetry = yield* TelemetryRuntime.buildEventTelemetry(root, scope).pipe(
+        const telemetry = yield* TelemetryRuntime.buildEventTelemetry(root, scope, custom).pipe(
           Effect.provideContext(root),
           Effect.provideService(HttpClient.HttpClient, http)
         )
@@ -99,13 +111,17 @@ it.effect(
       }).pipe(Effect.scoped)
     }
 
-    expect(A.map(batches, ({ url, authorization }) => [url, authorization])).toEqual([
+    const boundBatches = A.filter(batches, ({ url }) => url !== customUrl)
+    const customBatches = A.filter(batches, ({ url }) => url === customUrl)
+    expect(A.map(boundBatches, ({ url, authorization }) => [url, authorization])).toEqual([
       [localUrl, O.some("Bearer local-test")],
       [localUrl, O.some("Bearer local-test")],
       [boundUrl, O.some("Bearer bound-test")],
       [localUrl, O.some("Bearer local-test")]
     ])
-    const instances = A.map(batches, ({ body }) =>
+    expect(customBatches).toHaveLength(4)
+    expect(A.map(batches, ({ contentType }) => contentType)).toEqual(A.replicate(O.some("application/x-protobuf"), 8))
+    const instances = A.map(boundBatches, ({ body }) =>
       /[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/.exec(new TextDecoder().decode(body))?.[0]
     )
     expect(instances).toEqual([expect.any(String), instances[0], expect.any(String), instances[0]])
@@ -118,10 +134,8 @@ it.effect(
       { asDouble: 1, startTimeUnixNano: "3000000000", timeUnixNano: "3000000000" },
       { asDouble: 3, startTimeUnixNano: "1000000000", timeUnixNano: "4000000000" }
     ]
-    for (const [[{ body }, instance], point] of A.zip(A.zip(batches, instances), expected)) {
-      assertDefined(instance)
-      const resource = OtlpResource.make({ serviceName, attributes: { "service.instance.id": instance } })
-      const batch = protobuf.metrics({
+    const batchFor = (resource: OtlpResource.Resource, point: (typeof expected)[number]) =>
+      protobuf.metrics({
         resourceMetrics: [
           {
             resource,
@@ -143,6 +157,16 @@ it.effect(
           }
         ]
       })
+    for (const [[{ body }, instance], point] of A.zip(A.zip(boundBatches, instances), expected)) {
+      assertDefined(instance)
+      const resource = OtlpResource.make({ serviceName, attributes: { "service.instance.id": instance } })
+      const batch = batchFor(resource, point)
+      assertInstanceOf(batch, HttpBody.Uint8Array)
+      expect(body).toEqual(batch.body)
+    }
+    for (const [{ body }, point] of A.zip(customBatches, expected)) {
+      const resource = OtlpResource.make({ serviceName })
+      const batch = batchFor(resource, { ...point, startTimeUnixNano: point.timeUnixNano })
       assertInstanceOf(batch, HttpBody.Uint8Array)
       expect(body).toEqual(batch.body)
     }
