@@ -75,7 +75,57 @@ type TableView = {
  * @category converting
  */
 export const tableView: {
+  /**
+   * Data-last. Ignoring search changes on a table without search.
+   *
+   * **Example** (Ignoring search changes on a table without search)
+   *
+   * ```ts
+   * import { tableView } from "@inventory/catalog-web/Assistant/TableView.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   *
+   * let search = "bolt"
+   * const table = {
+   *   atoms: {
+   *     sorting: { get: () => [] }, columnFilters: { get: () => [] },
+   *     columnVisibility: { get: () => ({}) }, globalFilter: { get: () => search }
+   *   },
+   *   setSorting: () => {}, setColumnFilters: () => {}, setColumnVisibility: () => {},
+   *   setGlobalFilter: (next: string) => { search = next }
+   * }
+   *
+   * const adapter = tableView(false)(table)
+   * const before = adapter.read()
+   * adapter.write(before, ViewState.make({ ...before, search: "nut" }))
+   * search // => "bolt"
+   * ```
+   */
   (searchable: boolean): (table: AssistedTable) => TableView
+  /**
+   * Data-first. Applying a search to a searchable table.
+   *
+   * **Example** (Applying a search to a searchable table)
+   *
+   * ```ts
+   * import { tableView } from "@inventory/catalog-web/Assistant/TableView.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   *
+   * let search = "bolt"
+   * const table = {
+   *   atoms: {
+   *     sorting: { get: () => [] }, columnFilters: { get: () => [] },
+   *     columnVisibility: { get: () => ({}) }, globalFilter: { get: () => search }
+   *   },
+   *   setSorting: () => {}, setColumnFilters: () => {}, setColumnVisibility: () => {},
+   *   setGlobalFilter: (next: string) => { search = next }
+   * }
+   *
+   * const adapter = tableView(table, true)
+   * const before = adapter.read()
+   * adapter.write(before, ViewState.make({ ...before, search: "nut" }))
+   * search // => "nut"
+   * ```
+   */
   (table: AssistedTable, searchable: boolean): TableView
 } = dual(2, (table: AssistedTable, searchable: boolean): TableView => ({
   read: (): ViewState => {

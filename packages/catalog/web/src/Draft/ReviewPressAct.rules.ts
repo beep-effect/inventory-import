@@ -143,7 +143,45 @@ export const matchingOf = (read: ReviewRead): number =>
  * @category getters
  */
 export const undoneAt: {
+  /**
+   * Data-last. Reading a row with no recorded undo.
+   *
+   * **Example** (Reading a row with no recorded undo)
+   *
+   * ```ts
+   * import { undoneAt, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * const read: ReviewRead = {
+   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
+   *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
+   *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
+   *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
+   *   storedItems: [], createdIds: [], suggestions: []
+   * }
+   *
+   * undoneAt("row-3")(read) // => 0
+   * ```
+   */
   (row: string): (read: ReviewRead) => number
+  /**
+   * Data-first. Reading the change number of a row undo.
+   *
+   * **Example** (Reading the change number of a row undo)
+   *
+   * ```ts
+   * import { undoneAt, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * const read: ReviewRead = {
+   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
+   *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
+   *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
+   *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
+   *   storedItems: [], createdIds: [], suggestions: []
+   * }
+   *
+   * undoneAt(read, "row-2") // => 3
+   * ```
+   */
   (read: ReviewRead, row: string): number
 } = dual(2, (read: ReviewRead, row: string): number =>
   O.match(R.get(read.undone, row), { onNone: () => 0, onSome: (change) => change })
@@ -155,7 +193,45 @@ export const undoneAt: {
  * @category predicates
  */
 export const coveredAfter: {
+  /**
+   * Data-last. Ignoring a group already visible at the recorded change.
+   *
+   * **Example** (Ignoring a group already visible at the recorded change)
+   *
+   * ```ts
+   * import { coveredAfter, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * const read: ReviewRead = {
+   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
+   *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
+   *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
+   *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
+   *   storedItems: [], createdIds: [], suggestions: []
+   * }
+   *
+   * coveredAfter("row-2", 4)(read) // => false
+   * ```
+   */
   (row: string, change: number): (read: ReviewRead) => boolean
+  /**
+   * Data-first. Recognizing a group decision newer than the row change.
+   *
+   * **Example** (Recognizing a group decision newer than the row change)
+   *
+   * ```ts
+   * import { coveredAfter, type ReviewRead } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
+   * const read: ReviewRead = {
+   *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
+   *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
+   *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
+   *   takenBack: [], columnsAt: [], fileName: "rows.csv", choices: [], mapping: [], unusedColumns: [],
+   *   progress: { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 0, fixedRows: 0, fixedCells: 0, rows: 1 },
+   *   storedItems: [], createdIds: [], suggestions: []
+   * }
+   *
+   * coveredAfter(read, "row-2", 3) // => true
+   * ```
+   */
   (read: ReviewRead, row: string, change: number): boolean
 } = dual(3, (read: ReviewRead, row: string, change: number): boolean =>
   A.some(read.groups, (group) => group.change > change && A.some(group.parts, (part) => A.contains(part.rows, row)))

@@ -356,11 +356,41 @@ const flagOptions = (listed: Counted) =>
  * @category combinators
  */
 export const withFilterValues: {
+  /**
+   * Data-last. Preserving the SKU column when applying filter choices.
+   *
+   * **Example** (Preserving the SKU column when applying filter choices)
+   *
+   * ```ts
+   * import { withFilterValues, buildColumns } from "@inventory/catalog-web/Items/ItemColumns.rules"
+   * import * as O from "effect/Option"
+   *
+   * const columns = buildColumns(false)
+   *
+   * const enriched = withFilterValues(O.none())(columns)
+   * enriched.find((column) => column.id === "sku") === columns.find((column) => column.id === "sku") // => true
+   * ```
+   */
   (
     found: O.Option<ItemFacets>
   ): (
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>
   ) => ReadonlyArray<ReturnType<typeof buildColumns>[number]>
+  /**
+   * Data-first. Showing an empty category menu before facets arrive.
+   *
+   * **Example** (Showing an empty category menu before facets arrive)
+   *
+   * ```ts
+   * import { withFilterValues, buildColumns } from "@inventory/catalog-web/Items/ItemColumns.rules"
+   * import * as O from "effect/Option"
+   *
+   * const columns = buildColumns(false)
+   *
+   * const enriched = withFilterValues(columns, O.none())
+   * enriched.find((column) => column.id === "category")?.meta?.options // => []
+   * ```
+   */
   (
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>,
     found: O.Option<ItemFacets>

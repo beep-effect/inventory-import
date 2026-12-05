@@ -21,7 +21,39 @@ import { AskedFrom } from "./values/AskedFrom.value.ts"
  * @category constructors
  */
 export const askingFrom: {
+  /**
+   * Data-last. Leaving the request unowned before sign-in.
+   *
+   * **Example** (Leaving the request unowned before sign-in)
+   *
+   * ```ts
+   * import { askingFrom } from "@inventory/catalog-web/Assistant/TableAssistant.runtime"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import * as O from "effect/Option"
+   *
+   * const registry = AtomRegistry.make()
+   *
+   * O.isNone(askingFrom("imports")(registry).member) // => true
+   * registry.dispose()
+   * ```
+   */
   (table: string): (registry: AtomRegistry.AtomRegistry) => AskedFrom
+  /**
+   * Data-first. Capturing a request before its table is mounted.
+   *
+   * **Example** (Capturing a request before its table is mounted)
+   *
+   * ```ts
+   * import { askingFrom } from "@inventory/catalog-web/Assistant/TableAssistant.runtime"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import * as O from "effect/Option"
+   *
+   * const registry = AtomRegistry.make()
+   *
+   * O.isNone(askingFrom(registry, "items").screen) // => true
+   * registry.dispose()
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom
 } = dual(2, (registry: AtomRegistry.AtomRegistry, table: string): AskedFrom =>
   AskedFrom.make({

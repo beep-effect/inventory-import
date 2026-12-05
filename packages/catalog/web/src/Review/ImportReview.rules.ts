@@ -319,7 +319,39 @@ export const readerRegionProblem = (options: ReaderProblemDisplay): RegionProble
  * @category converting
  */
 export const toRegionProblem: {
+  /**
+   * Data-last. Keeping the problem kind for grouping in the review.
+   *
+   * **Example** (Keeping the problem kind for grouping in the review)
+   *
+   * ```ts
+   * import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { Problem } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+   * import * as O from "effect/Option"
+   *
+   * const problem = Problem.make({ tone: "Blocker", kind: "Sku", field: O.some("sku"), reason: RowReason.cases.InvalidSku.make({ cell: "?" }), ask: O.none() })
+   *
+   * toRegionProblem({ withoutRivals: true, stored: [] })(problem).kind // => "Sku"
+   * ```
+   */
   (options: ProblemDisplay): (problem: Problem) => RegionProblem
+  /**
+   * Data-first. Offering a typed correction for an invalid SKU.
+   *
+   * **Example** (Offering a typed correction for an invalid SKU)
+   *
+   * ```ts
+   * import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { Problem } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+   * import * as O from "effect/Option"
+   *
+   * const problem = Problem.make({ tone: "Blocker", kind: "Sku", field: O.some("sku"), reason: RowReason.cases.InvalidSku.make({ cell: "?" }), ask: O.none() })
+   *
+   * toRegionProblem(problem, { withoutRivals: false, stored: [] }).answer.kind // => "Type"
+   * ```
+   */
   (problem: Problem, options: ProblemDisplay): RegionProblem
 } = dual(2, (problem: Problem, options: ProblemDisplay) =>
   readerRegionProblem({ ...options, problem, words: englishWords })
@@ -510,7 +542,43 @@ export const readerRegionRows = ({
  * @category converting
  */
 export const toRegionRows: {
+  /**
+   * Data-last. Keeping row identities when applying saved decisions.
+   *
+   * **Example** (Keeping row identities when applying saved decisions)
+   *
+   * ```ts
+   * import { toRegionRows } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+   * import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   * const current = review({ ...noHistory, table, formatters: englishReviewFormatters, choices: [], decisions: {}, storedItems: [] })
+   *
+   * toRegionRows({})(current).map((row) => row.id) // => ["row-2"]
+   * ```
+   */
   (decisions: SavedDecisions): (current: Review) => ReadonlyArray<ReviewRow>
+  /**
+   * Data-first. Keeping spreadsheet row numbers in the review.
+   *
+   * **Example** (Keeping spreadsheet row numbers in the review)
+   *
+   * ```ts
+   * import { toRegionRows } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+   * import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   * const current = review({ ...noHistory, table, formatters: englishReviewFormatters, choices: [], decisions: {}, storedItems: [] })
+   *
+   * toRegionRows(current, {}).map((row) => row.line) // => [2]
+   * ```
+   */
   (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow>
 } = dual(2, (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow> =>
   readerRegionRows({ current, decisions, words: englishWords })
@@ -618,10 +686,40 @@ const samplesOf: {
  * @category constructors
  */
 export const regionColumns: {
+  /**
+   * Data-last. Keeping the stored-item answer separate from the file columns.
+   *
+   * **Example** (Keeping the stored-item answer separate from the file columns)
+   *
+   * ```ts
+   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   *
+   * regionColumns([], table)([]).at(-1)?.label // => "Stored item"
+   * ```
+   */
   (
     unused: ReadonlyArray<UnusedColumn>,
     table: StagedTable
   ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
+  /**
+   * Data-first. Including the stored-item answer as a hidden column.
+   *
+   * **Example** (Including the stored-item answer as a hidden column)
+   *
+   * ```ts
+   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   *
+   * regionColumns([], [], table).find((column) => column.id === "storedItem")?.hidden // => true
+   * ```
+   */
   (
     mapping: ReadonlyArray<ColumnMatch>,
     unused: ReadonlyArray<UnusedColumn>,

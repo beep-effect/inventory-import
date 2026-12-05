@@ -205,7 +205,41 @@ export const applyChange = (input: {
  * @category combinators
  */
 export const revert: {
+  /**
+   * Data-last. Keeping column visibility when undoing a search.
+   *
+   * **Example** (Keeping column visibility when undoing a search)
+   *
+   * ```ts
+   * import { revert } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   * import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+   * import * as O from "effect/Option"
+   *
+   * const state = ViewState.make({ sorting: [], filters: [], visibility: { sku: false }, search: "bolt" })
+   * const patch = Patch.make({ search: O.some("washer") })
+   *
+   * revert(patch)(state).visibility // => { sku: false }
+   * ```
+   */
   (patch: Patch): (state: ViewState) => ViewState
+  /**
+   * Data-first. Restoring the previous search text.
+   *
+   * **Example** (Restoring the previous search text)
+   *
+   * ```ts
+   * import { revert } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   * import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+   * import * as O from "effect/Option"
+   *
+   * const state = ViewState.make({ sorting: [], filters: [], visibility: { sku: false }, search: "bolt" })
+   * const patch = Patch.make({ search: O.some("washer") })
+   *
+   * revert(state, patch).search // => "washer"
+   * ```
+   */
   (state: ViewState, patch: Patch): ViewState
 } = dual(2, (state: ViewState, patch: Patch): ViewState =>
   ViewState.make({
@@ -251,7 +285,42 @@ export const applyAll = (input: {
  * @category combinators
  */
 export const revertAll: {
+  /**
+   * Data-last. Retaining the current search with no changes to undo.
+   *
+   * **Example** (Retaining the current search with no changes to undo)
+   *
+   * ```ts
+   * import { revertAll } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   * import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+   * import * as O from "effect/Option"
+   *
+   * const state = ViewState.make({ sorting: [], filters: [], visibility: { sku: false }, search: "bolt" })
+   * const patch = Patch.make({ search: O.some("washer") })
+   *
+   * revertAll([])(revertAll(state, [patch])).search // => "washer"
+   * ```
+   */
   (patches: ReadonlyArray<Patch>): (state: ViewState) => ViewState
+  /**
+   * Data-first. Undoing successive searches in reverse order.
+   *
+   * **Example** (Undoing successive searches in reverse order)
+   *
+   * ```ts
+   * import { revertAll } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   * import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+   * import * as O from "effect/Option"
+   *
+   * const state = ViewState.make({ sorting: [], filters: [], visibility: { sku: false }, search: "bolt" })
+   * const patch = Patch.make({ search: O.some("washer") })
+   *
+   * const later = Patch.make({ search: O.some("nut") })
+   * revertAll(state, [patch, later]).search // => "washer"
+   * ```
+   */
   (state: ViewState, patches: ReadonlyArray<Patch>): ViewState
 } = dual(2, (state: ViewState, patches: ReadonlyArray<Patch>): ViewState =>
   A.reduceRight(patches, state, (view, patch) => revert(view, patch))
@@ -361,7 +430,46 @@ export type Kept = { readonly change: ViewChange; readonly patch: Patch; readonl
  * @category combinators
  */
 export const takeBack: {
+  /**
+   * Data-last. Skipping a previously removed search during undo.
+   *
+   * **Example** (Skipping a previously removed search during undo)
+   *
+   * ```ts
+   * import { takeBack } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   * import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   * import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+   * import * as O from "effect/Option"
+   *
+   * const state = ViewState.make({ sorting: [], filters: [], visibility: { sku: false }, search: "bolt" })
+   * const patch = Patch.make({ search: O.some("washer") })
+   * const kept = { change: ViewChange.cases.Search.make({ text: "bolt" }), patch, removed: false }
+   *
+   * const earlier = { ...kept, removed: true, patch: Patch.make({ search: O.some("nut") }) }
+   * takeBack(kept, [earlier])(state).search // => "nut"
+   * ```
+   */
   (kept: Kept, earlier: ReadonlyArray<Kept>): (state: ViewState) => ViewState
+  /**
+   * Data-first. Returning to the search before this change.
+   *
+   * **Example** (Returning to the search before this change)
+   *
+   * ```ts
+   * import { takeBack } from "@inventory/catalog-web/Assistant/ViewPatch.rules"
+   * import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewChange.value"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   * import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
+   * import * as O from "effect/Option"
+   *
+   * const state = ViewState.make({ sorting: [], filters: [], visibility: { sku: false }, search: "bolt" })
+   * const patch = Patch.make({ search: O.some("washer") })
+   * const kept = { change: ViewChange.cases.Search.make({ text: "bolt" }), patch, removed: false }
+   *
+   * takeBack(state, kept, []).search // => "washer"
+   * ```
+   */
   (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState
 } = dual(3, (state: ViewState, kept: Kept, earlier: ReadonlyArray<Kept>): ViewState => {
   const removed = Iterable.filter(A.reverse(earlier), (before) => overtaken(kept.change, [before.change]))
