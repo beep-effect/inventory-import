@@ -152,7 +152,9 @@ export const saveFile: {
    * const file = new File(["SKU,Quantity"], "items.csv")
    *
    * vi.stubGlobal("indexedDB", undefined)
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * const refusal = await saveFile(file)(scope).pipe(Effect.flip, Effect.runPromise)
    * refusal._tag // => "FileNotKept"
    * await file.text() // => "SKU,Quantity"
@@ -173,7 +175,9 @@ export const saveFile: {
    * const file = new File(["SKU,Quantity"], "items.csv")
    *
    * vi.stubGlobal("indexedDB", undefined)
-   * onTestFinished(() => vi.unstubAllGlobals())
+   * onTestFinished(() => {
+   *   vi.unstubAllGlobals()
+   * })
    * const refusal = await saveFile(scope, file).pipe(Effect.flip, Effect.runPromise)
    * refusal._tag // => "FileNotKept"
    * ```

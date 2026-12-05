@@ -32,7 +32,7 @@ import { FileProblem } from "./values/FileProblem.value.ts"
  * const codec = S.String.pipe(StagingOutcome, S.toCodecJson)
  * const problem = fileProblem.noRows({ fileName: "items.csv" })
  * const failure = Result.fail(problem)
- * const encoded = Effect.runSync(S.encodeEffect(codec)(failure))
+ * const encoded = failure.pipe(S.encodeEffect(codec), Effect.runSync)
  * const read = Effect.runSync(S.decodeEffect(codec)(encoded))
  * const fileName = Result.match(read, { onSuccess: () => "", onFailure: (error) => error.fileName })
  * fileName // => "items.csv"
