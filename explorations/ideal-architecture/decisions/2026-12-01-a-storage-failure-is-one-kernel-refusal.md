@@ -6,6 +6,7 @@ state: answered
 governs:
   - packages/access/host/src/internal/storage.ts
   - packages/kernel/src/Storage.errors.ts#StorageUnavailable
+  - packages/catalog/host/src/internal/storage.ts
 ---
 
 Step 6 of [reference-grade](../../../goals/reference-grade/PLAN.md) makes a storage failure a typed failure the screen
