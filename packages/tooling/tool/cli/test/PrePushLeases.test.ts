@@ -187,7 +187,7 @@ describe("the hook's old folders", () => {
     )
     assertSome(
       legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [], blind: O.none() }),
-      "a process works inside it"
+      "a process works inside it or has a path in it open"
     )
     assertSome(
       legacyKeptFor({
@@ -219,14 +219,14 @@ describe("the hook's old folders", () => {
   it("all stay where the processes cannot be read, since none is then proved out of use", () => {
     const blind = O.some("the processes in /proc cannot be listed here")
     expect(legacyKeptFor({ entry: clone, now, hooks: [], blind })).toEqual(blind)
-    const ref = LegacyRef.make({ ref: "refs/beep/pre-push/beep-base-3F6hYV", folder: O.none(), modified: hoursAgo(5) })
+    const ref = LegacyRef.make({ ref: "refs/beep/pre-push/beep-base-3F6hYV", folders: [], modified: hoursAgo(5) })
     expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false, blind })).toEqual(blind)
   })
 
   it("leave their base ref while a hook runs, while the base folder is kept, or for two hours", () => {
     const ref = LegacyRef.make({
       ref: "refs/beep/pre-push/beep-base-3F6hYV",
-      folder: O.none(),
+      folders: [],
       modified: hoursAgo(5)
     })
     expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false, blind: O.none() })).toEqual(O.none())
@@ -329,6 +329,7 @@ interface Opened {
 interface Fixture {
   readonly root: string
   readonly cache: string
+  readonly proc: string
   readonly git: (args: ReadonlyArray<string>) => Effect.Effect<string, RepoError>
 }
 
@@ -370,6 +371,16 @@ const withLeases = <A, E>(input: {
       })
       yield* fs.makeDirectory(path.join(proc, "self", "ns"), { recursive: true })
       yield* fs.symlink(`pid:[${input.namespace ?? namespace}]`, path.join(proc, "self", "ns", "pid"))
+      yield* Effect.forEach(
+        processes,
+        (process) => {
+          const task = path.join(proc, `${process.pid}`, "task", `${process.pid}`)
+          return fs
+            .makeDirectory(path.join(task, "fd"), { recursive: true })
+            .pipe(Effect.andThen(fs.symlink(root, path.join(task, "cwd"))))
+        },
+        { concurrency: 1, discard: true }
+      )
       const git = (args: ReadonlyArray<string>) =>
         repo.run("git", args).pipe(Effect.map((answer) => Str.trim(answer.stdout)))
       const leases = PrePushLeases.layerAt({ machineId }).pipe(
@@ -382,12 +393,41 @@ const withLeases = <A, E>(input: {
       })
       const built = yield* Layer.build(leases).pipe(Effect.provideService(ConfigProvider.ConfigProvider, variables))
       return yield* input
-        .body({ root, cache, git })
+        .body({ root, cache, proc, git })
         .pipe(Effect.provideContext(built), Effect.provideService(ConfigProvider.ConfigProvider, variables))
     })
   )
 
 describe("the sweep at a hook's start", () => {
+  it.effect("keeps the directory as proof of a prior-boot lease until its locked ref can be deleted", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const name = `0badbeef-${namespace}-200-7000-cc`
+        const folder = path.join(home.folder, name)
+        const ref = `refs/beep/pre-push/${name}`
+        const lock = path.join(root, ".git", `${ref}.lock`)
+        yield* fs.makeDirectory(folder)
+        yield* git(["update-ref", ref, "HEAD"])
+        yield* fs.writeFileString(lock, "")
+
+        const blocked = yield* leases.sweep
+        const kept = yield* fs.exists(folder)
+        expect([blocked.folders, blocked.refs, kept]).toEqual([0, 0, true])
+        expect(A.join(blocked.kept, " ")).toContain(`${ref} could not be deleted`)
+
+        yield* fs.remove(lock)
+        const retried = yield* leases.sweep
+        const left = yield* fs.exists(folder)
+        expect([retried.folders, retried.refs, left]).toEqual([1, 1, false])
+      })
+    })
+  )
+
   it.effect(
     "removes exactly the dead leases' folders and refs, and leaves the live, the doubtful and what is no lease",
     () =>
@@ -539,8 +579,8 @@ describe("the listing of leftovers", () => {
         expect(byFolder("beep-baseline-Cc2222")).toEqual(O.some(["Baseline", false]))
         expect(byFolder("other-clone")).toEqual(O.none())
         expect(byFolder("beep-base-Xy12Ab")).toEqual(O.some(["Base", true]))
-        expect(A.map(found.legacyRefs, (each) => [each.ref, each.folder])).toEqual([
-          ["refs/beep/pre-push/beep-base-Xy12Ab", O.some(path.join(temporary, "beep-base-Xy12Ab"))]
+        expect(A.map(found.legacyRefs, (each) => [each.ref, each.folders])).toEqual([
+          ["refs/beep/pre-push/beep-base-Xy12Ab", [path.join(temporary, "beep-base-Xy12Ab")]]
         ])
       })
     })
@@ -570,14 +610,92 @@ const oldCheckout = Effect.fnUntraced(function* (input: {
 })
 
 describe("the removal of the hook's old folders", () => {
-  it.effect("takes an old checkout of this repository that nothing works in, three hours untouched", () =>
+  it.effect("takes an unused old checkout found from a relative scan root", () =>
     withLeases({
       memoryCache: false,
       body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const path = yield* Path.Path
         const leases = yield* PrePushLeases
         const temporary = yield* oldCheckout({ root })
-        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const report = yield* leases.removeLegacy({ legacyIn: [path.relative(path.resolve("."), temporary)] })
         expect([report.folders, report.kept]).toEqual([1, []])
+      })
+    })
+  )
+
+  it.effect("keeps a checkout held open by a thread whose working folder is elsewhere", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, proc }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const folder = path.join(temporary, "beep-pre-push-Old111")
+        const task = path.join(proc, "200", "task", "201")
+        yield* fs.makeDirectory(path.join(task, "fd"), { recursive: true })
+        yield* fs.symlink(root, path.join(task, "cwd"))
+        yield* fs.symlink(path.join(folder, ".git", "objects", "info", "alternates"), path.join(task, "fd", "0"))
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const left = yield* fs.exists(folder)
+        expect([report.folders, left]).toEqual([0, true])
+        expect(A.join(report.kept, " ")).toContain("has a path in it open")
+      })
+    })
+  )
+
+  it.effect("keeps a checkout when a live process's descriptors cannot be listed", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, proc }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const folder = path.join(temporary, "beep-pre-push-Old111")
+        yield* fs.remove(path.join(proc, "200", "task", "200", "fd"), { recursive: true })
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const left = yield* fs.exists(folder)
+        expect([report.folders, left]).toEqual([0, true])
+        expect(A.join(report.kept, " ")).toContain("open paths could not be checked")
+      })
+    })
+  )
+
+  it.effect("keeps a legacy ref until every matching base folder can be removed", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, proc, git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const name = "beep-base-Xy12Ab"
+        const ref = `refs/beep/pre-push/${name}`
+        const roots = [path.join(root, "one"), path.join(root, "two")]
+        const first = path.join(root, "one", name)
+        const second = path.join(root, "two", name)
+        const cwd = path.join(proc, "200", "task", "200", "cwd")
+        yield* fs.makeDirectory(first, { recursive: true })
+        yield* fs.makeDirectory(second, { recursive: true })
+        yield* fs.remove(cwd)
+        yield* fs.symlink(second, cwd)
+        yield* git(["update-ref", ref, "HEAD"])
+        const midnight = DateTime.makeUnsafe("2020-01-01T00:00:00Z").pipe(DateTime.toEpochMillis) / 1000
+        yield* Effect.forEach(
+          [first, second, path.join(root, ".git", ref)],
+          (entry) => fs.utimes(entry, midnight, midnight),
+          { concurrency: 1 }
+        )
+        yield* DateTime.makeUnsafe("2020-01-01T03:00:00Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+
+        const held = yield* leases.removeLegacy({ legacyIn: roots })
+        expect([held.folders, held.refs]).toEqual([1, 0])
+        expect(A.join(held.kept, " ")).toContain("its base folder is kept")
+
+        yield* fs.remove(cwd)
+        yield* fs.symlink(root, cwd)
+        const cleared = yield* leases.removeLegacy({ legacyIn: roots })
+        expect([cleared.folders, cleared.refs]).toEqual([1, 1])
       })
     })
   )

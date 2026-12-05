@@ -28,6 +28,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Random from "effect/Random"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -83,8 +84,8 @@ export interface PrePushLeasesShape {
   /**
    * Opens this run's lease: `<home>/<name>/` with `tmp/` in it, made before anything else of the run, and the name of
    * its ref, which the fetch of main makes. When the scope closes, on success, failure and interruption alike, the ref
-   * is deleted and the folder removed. Without `/proc` the name is `nolease-<pid>-<nonce>`, which never decodes as a
-   * lease, so only this release ever removes it.
+   * is deleted before the folder is removed. Without `/proc` the name is `nolease-<pid>-<nonce>`. Only this release
+   * can remove that folder.
    */
   readonly open: Effect.Effect<HeldLease, RepoError, Scope.Scope>
   /**
@@ -319,14 +320,18 @@ const make = Effect.fnUntraced(function* (input: {
     )
   })
 
-  /** A lease's release: its ref deleted and its folder removed, each failure said and never raised. */
+  /** A lease's release deletes its ref before removing the folder, which a later sweep may need as proof of origin. */
   const release = Effect.fnUntraced(function* (input: {
     readonly parent: string
     readonly name: string
     readonly ref: string
   }): Effect.fn.Return<void> {
     const refKept = yield* deleteRef(input.ref)
-    if (O.isSome(refKept)) yield* Console.error(`Publication cleanup: ${refKept.value}.`)
+    if (O.isSome(refKept)) {
+      return yield* Console.error(
+        `Publication cleanup: ${refKept.value}. Kept ${path.join(input.parent, input.name)} with its ref.`
+      )
+    }
     const folderKept = yield* removeFolder({ parent: input.parent, name: input.name })
     if (O.isSome(folderKept)) yield* Console.error(`Publication cleanup: ${folderKept.value}.`)
   })
@@ -454,24 +459,33 @@ const make = Effect.fnUntraced(function* (input: {
     const leases = yield* judged({ leases: found.leases, machine: located.machine })
     const outcomes = yield* Effect.forEach(
       leases,
-      Effect.fnUntraced(function* (leftover: LeaseLeftover): Effect.fn.Return<SweepOutcome> {
-        if (!LeaseState.is.Dead(leftover.verdict.state))
-          return LeaseState.is.Unknown(leftover.verdict.state)
-            ? { folders: 0, refs: 0, kept: [`lease ${leftover.name}: ${leftover.verdict.reason}`] }
-            : { folders: 0, refs: 0, kept: A.empty<string>() }
-        const refKept = yield* O.match(leftover.ref, {
-          onNone: () => Effect.succeed(O.none<string>()),
-          onSome: deleteRef
-        })
-        const folderKept = O.isSome(leftover.folder)
-          ? yield* removeFolder({ parent: where.folder, name: leftover.name })
-          : O.none<string>()
-        return {
-          folders: O.isSome(leftover.folder) && O.isNone(folderKept) ? 1 : 0,
-          refs: O.isSome(leftover.ref) && O.isNone(refKept) ? 1 : 0,
-          kept: A.getSomes([refKept, folderKept])
-        }
-      }),
+      (leftover) =>
+        LeaseState.match({
+          Live: () => Effect.succeed<SweepOutcome>({ folders: 0, refs: 0, kept: [] }),
+          Unknown: () =>
+            Effect.succeed<SweepOutcome>({
+              folders: 0,
+              refs: 0,
+              kept: [`lease ${leftover.name}: ${leftover.verdict.reason}`]
+            }),
+          Dead: Effect.fnUntraced(function* (): Effect.fn.Return<SweepOutcome> {
+            const refKept = yield* O.match(leftover.ref, {
+              onNone: () => Effect.succeedNone,
+              onSome: deleteRef
+            })
+            if (O.isSome(refKept)) return { folders: 0, refs: 0, kept: A.fromOption(refKept) }
+
+            // The folder proves this machine owns a prior-boot lease. Remove it only after the ref is gone.
+            const folderKept = O.isSome(leftover.folder)
+              ? yield* removeFolder({ parent: where.folder, name: leftover.name })
+              : O.none<string>()
+            return {
+              folders: O.isSome(leftover.folder) && O.isNone(folderKept) ? 1 : 0,
+              refs: O.isSome(leftover.ref) ? 1 : 0,
+              kept: A.fromOption(folderKept)
+            }
+          })
+        })(leftover.verdict.state),
       { concurrency: 1 }
     )
     return SweepReport.make({
@@ -579,6 +593,31 @@ const make = Effect.fnUntraced(function* (input: {
       Effect.orElseSucceed(() => O.some("its files could not be walked, so it is not proved untouched for two hours"))
     )
 
+  /** Reads what the host can prove about process visibility and gives the reason when cleanup must be blocked. */
+  const processVisibility = Effect.gen(function* () {
+    const boot = yield* table.boot
+    const listed = yield* Effect.option(table.stats)
+    const namespace = yield* table.pidNamespace
+    const stats = O.getOrElse(listed, A.empty<ProcStat>)
+    if (O.isNone(boot))
+      return { stats, blind: O.some("/proc cannot be read here, so no owner can be proved gone and nothing is swept") }
+    if (O.isNone(listed))
+      return {
+        stats,
+        blind: O.some(
+          "the processes in /proc cannot be listed here, so no folder can be proved unused and nothing is swept"
+        )
+      }
+    if (!O.exists(namespace, isInitialPidNamespace))
+      return {
+        stats,
+        blind: O.some(
+          "this process runs in a PID namespace of its own, so it cannot see every process, and nothing is swept"
+        )
+      }
+    return { stats, blind: O.none<string>() }
+  })
+
   const leftovers: PrePushLeasesShape["leftovers"] = Effect.fnUntraced(function* (input: {
     readonly legacyIn: ReadonlyArray<string>
     readonly measure: boolean
@@ -586,25 +625,14 @@ const make = Effect.fnUntraced(function* (input: {
     const located = yield* locate
     const found = yield* scan(located.home.folder)
     const leases = yield* judged({ leases: found.leases, machine: located.machine })
-    const boot = yield* table.boot
-    // No process proved gone or out of use without both the boot and the list of processes.
-    const listed = yield* Effect.option(table.stats)
-    // Inside a PID namespace of its own, /proc lists only that namespace's processes: a hook outside it is unseen.
-    const namespace = yield* table.pidNamespace
-    const blind = O.isNone(boot)
-      ? O.some("/proc cannot be read here, so no owner can be proved gone and nothing is swept")
-      : O.isNone(listed)
-        ? O.some("the processes in /proc cannot be listed here, so no folder can be proved unused and nothing is swept")
-        : !O.exists(namespace, isInitialPidNamespace)
-          ? O.some(
-              "this process runs in a PID namespace of its own, so it cannot see every process, and nothing is swept"
-            )
-          : O.none<string>()
-    const stats = O.getOrElse(listed, A.empty<ProcStat>)
+    const { stats, blind } = yield* processVisibility
     const common = yield* commonDir
     const ours = yield* fs.realPath(path.join(common, "objects")).pipe(Effect.mapError(failed(common)))
-    const cwds = yield* workingFolders(stats)
-    const dirs = A.dedupe(input.legacyIn)
+    const roots = A.dedupe(A.map(input.legacyIn, (dir) => path.resolve(dir)))
+    const resolved = yield* Effect.forEach(roots, (dir) => fs.realPath(dir).pipe(Effect.orElseSucceed(() => dir)), {
+      concurrency: 1
+    })
+    const dirs = A.dedupe(resolved)
     const candidates = yield* Effect.forEach(
       dirs,
       (dir) =>
@@ -616,6 +644,16 @@ const make = Effect.fnUntraced(function* (input: {
         ),
       { concurrency: 1 }
     )
+    const openPaths =
+      O.isNone(blind) && A.some(candidates, A.isReadonlyArrayNonEmpty)
+        ? yield* table.openPaths.pipe(Effect.result)
+        : Result.succeed(A.empty<string>())
+    const legacyBlind = Result.isFailure(openPaths)
+      ? O.some(
+          `open paths could not be checked for every process (${openPaths.failure.reason}), so old folders are kept`
+        )
+      : O.none<string>()
+    const usedPaths = Result.isSuccess(openPaths) && O.isNone(blind) ? openPaths.success : yield* workingFolders(stats)
     const legacy = yield* Effect.forEach(
       A.flatten(candidates),
       Effect.fnUntraced(function* (candidate: {
@@ -651,7 +689,10 @@ const make = Effect.fnUntraced(function* (input: {
             modified,
             kib,
             ours: owned,
-            inUse: A.some(cwds, (cwd) => cwd === real || Str.startsWith(`${real}/`)(cwd))
+            inUse: A.some(
+              usedPaths,
+              (used) => used === real || used === `${real} (deleted)` || Str.startsWith(`${real}/`)(used)
+            )
           })
         )
       }),
@@ -666,7 +707,7 @@ const make = Effect.fnUntraced(function* (input: {
         const loose = yield* modifiedAt(path.join(common, ref))
         return LegacyRef.make({
           ref,
-          folder: O.map(A.head(there), (dir) => path.join(dir, name)),
+          folders: A.map(there, (dir) => path.join(dir, name)),
           modified: O.orElse(loose, () => packed)
         })
       }),
@@ -682,6 +723,7 @@ const make = Effect.fnUntraced(function* (input: {
     const hooks = A.filter(running, (pid) => !A.contains(liveOwners, pid))
     return Leftovers.make({
       blind,
+      legacyBlind,
       leases,
       strays: found.strays,
       legacy: A.getSomes(legacy),
@@ -694,11 +736,12 @@ const make = Effect.fnUntraced(function* (input: {
     readonly legacyIn: ReadonlyArray<string>
   }): Effect.fn.Return<SweepReport, RepoError> {
     const found = yield* leftovers({ legacyIn: input.legacyIn, measure: false })
+    const blind = O.orElse(found.blind, () => found.legacyBlind)
     const now = yield* DateTime.now
     const folders = yield* Effect.forEach(
       found.legacy,
       Effect.fnUntraced(function* (entry: LegacyFolder): Effect.fn.Return<FolderOutcome> {
-        const keptFor = legacyKeptFor({ entry, now, hooks: found.hooks, blind: found.blind })
+        const keptFor = legacyKeptFor({ entry, now, hooks: found.hooks, blind })
         if (O.isSome(keptFor))
           return { folder: entry.folder, removed: false, kept: O.some(`${entry.folder}: ${keptFor.value}`) }
         // Its top folders' times passed; the whole folder must have been left alone as long.
@@ -716,10 +759,11 @@ const make = Effect.fnUntraced(function* (input: {
     const refs = yield* Effect.forEach(
       found.legacyRefs,
       Effect.fnUntraced(function* (ref: LegacyRef): Effect.fn.Return<RefOutcome> {
-        const folderKept = O.exists(ref.folder, (folder) =>
-          A.some(folders, (each) => each.folder === folder && !each.removed)
+        const folderKept = A.some(
+          ref.folders,
+          (folder) => !A.some(folders, (each) => each.folder === folder && each.removed)
         )
-        const keptFor = legacyRefKeptFor({ ref, now, hooks: found.hooks, folderKept, blind: found.blind })
+        const keptFor = legacyRefKeptFor({ ref, now, hooks: found.hooks, folderKept, blind })
         if (O.isSome(keptFor)) return { removed: false, kept: O.some(`${ref.ref}: ${keptFor.value}`) }
         const notDeleted = yield* deleteRef(ref.ref)
         return { removed: O.isNone(notDeleted), kept: notDeleted }
