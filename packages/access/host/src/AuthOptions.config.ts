@@ -54,6 +54,8 @@ import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 
+import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
+import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /** The configured sign-in address is invalid. */
@@ -713,18 +715,17 @@ const verifiedAccountsOnly = {
 /** Everything of Better Auth's configuration but its database and its secret. */
 type AuthRules = ReturnType<typeof authRules>
 
-/** The configuration `rules` with the email-code plugin and its closed routes added. */
-const signInCodesAdded = <Rules extends AuthRules>({
-  rules,
-  delivery
-}: {
-  readonly rules: Rules
-  readonly delivery: SignInCodeDeliveryShape
-}) => ({
-  ...rules,
-  disabledPaths: [...rules.disabledPaths, ...signInCodeClosedPaths],
+/**
+ * Sign-in by emailed code, delivered through `delivery`, as one declaration: the email-code plugin, the hook that holds
+ * it to verified accounts, and the plugin's routes this app does not serve. No tables of its own (codes are
+ * `verification` rows), so it runs on both stores.
+ *
+ * @category constructors
+ */
+export const signInCodes = (delivery: SignInCodeDeliveryShape): AuthPluginDeclaration => ({
+  id: "email-otp",
+  stores: PluginStores.Enum.Both,
   plugins: [
-    ...rules.plugins,
     emailOTP({
       sendVerificationOTP: (data, context) =>
         hook(
@@ -744,8 +745,18 @@ const signInCodesAdded = <Rules extends AuthRules>({
       changeEmail: { enabled: false }
     }),
     verifiedAccountsOnly
-  ]
+  ],
+  disabledPaths: signInCodeClosedPaths
 })
+
+/** The configuration `rules` with the email-code plugin and its closed routes added. */
+const signInCodesAdded = <Rules extends AuthRules>({
+  rules,
+  delivery
+}: {
+  readonly rules: Rules
+  readonly delivery: SignInCodeDeliveryShape
+}) => withDeclared({ rules, declared: [signInCodes(delivery)] })
 
 /** Better Auth's configuration with sign-in by emailed code added. */
 type WithSignInCodes<Rules extends AuthRules> = ReturnType<typeof signInCodesAdded<Rules>>
