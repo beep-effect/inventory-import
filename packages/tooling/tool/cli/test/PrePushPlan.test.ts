@@ -57,10 +57,10 @@ import type { PrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import {
   CurrentPush,
   asPush,
-  prepareStepCache,
   prePushPlan,
   prePushStepEnv,
   prePushStepLine,
+  prepareStepCache,
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
