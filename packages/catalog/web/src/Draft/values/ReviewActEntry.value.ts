@@ -114,7 +114,10 @@ export const ReviewActEntry = ReviewActState.mapMembers(() =>
   withStatics((schema) => ({
     /** Whether the model refused the act or the tab could not save it. */
     isRefused: schema.isAnyOf([ReviewActState.Enum.Held, ReviewActState.Enum.NotSaved]),
-    Collection: schema.pipe(S.Array, withStatics((entries) => ({ empty: entries.make([]) })))
+    Collection: schema.pipe(
+      S.Array,
+      withStatics((entries) => ({ empty: entries.make([]) }))
+    )
   }))
 )
 /** The decoded value of `ReviewActEntry`. */

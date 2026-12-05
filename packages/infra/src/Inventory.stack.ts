@@ -21,7 +21,6 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare"

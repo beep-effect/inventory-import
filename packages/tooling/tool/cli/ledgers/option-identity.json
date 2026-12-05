@@ -1,7 +1,6 @@
 {
   "packages/tooling/tool/cli/src/commands/Check/CheckSummary.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.data.ts": 1,
-  "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectIdiomsExtract.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/EffectIdioms/EffectIdiomsRender.rules.ts": 1,
   "packages/tooling/tool/cli/src/commands/Infra/PlanCheck.check.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts": 4,

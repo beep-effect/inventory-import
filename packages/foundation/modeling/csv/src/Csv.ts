@@ -187,6 +187,18 @@ const noProgress = (): void => {}
 const fatal = (finding: InvalidUtf8 | TooManyBytes): CsvParseError =>
   CsvParseError.make({ diagnostics: [CsvFatal.make({ finding })] })
 
+/** Detects UTF-16 from its mark, otherwise validates UTF-8 before falling back to Windows-1252. */
+const detectEncoding = (bytes: Uint8Array): CsvEncodingFound => {
+  const mark = bomOf(bytes)
+  if (O.isSome(mark) && !CsvEncodingName.is["utf-8"](mark.value)) {
+    return CsvEncodingFromBom.make({ encoding: mark.value })
+  }
+  return O.match(firstInvalidUtf8(bytes), {
+    onSome: (firstInvalidByte) => CsvEncodingFallback.make({ firstInvalidByte }),
+    onNone: () => (O.isSome(mark) ? CsvEncodingFromBom.make({ encoding: "utf-8" }) : CsvEncodingValidUtf8.make({}))
+  })
+}
+
 /** Bytes to text: a BOM names the encoding; otherwise valid UTF-8, else Windows-1252 (the old reader's rule). */
 const decodeInput: {
   (options: ReadOptions): (bytes: Uint8Array) => Result.Result<Decoded, CsvParseError>
@@ -205,16 +217,7 @@ const decodeInput: {
     }
     found = CsvEncodingGiven.make({ encoding, bom: O.isSome(bomOf(bytes)) })
   } else {
-    const mark = bomOf(bytes)
-    if (O.isSome(mark) && !CsvEncodingName.is["utf-8"](mark.value)) {
-      found = CsvEncodingFromBom.make({ encoding: mark.value })
-    } else {
-      const invalid = firstInvalidUtf8(bytes)
-      found = O.match(invalid, {
-        onSome: (firstInvalidByte) => CsvEncodingFallback.make({ firstInvalidByte }),
-        onNone: () => (O.isSome(mark) ? CsvEncodingFromBom.make({ encoding: "utf-8" }) : CsvEncodingValidUtf8.make({}))
-      })
-    }
+    found = detectEncoding(bytes)
   }
   return Result.succeed(
     readSchemas.Decoded.make({ text: decodeBytes({ bytes, encoding: found.encoding }), encoding: found })
