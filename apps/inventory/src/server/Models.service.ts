@@ -9,7 +9,7 @@
  * Standalone Vite runs `modelsOn` in the site Worker with in-memory storage. It handles the same calls
  * but cannot push a live update to a different request.
  *
- * decision: 2026-11-30-bun-run-dev-starts-alchemys-stack-and-keeps-its-data
+ * decision: bun-run-dev-starts-alchemys-stack-and-keeps-its-data
  *
  * @packageDocumentation
  */
