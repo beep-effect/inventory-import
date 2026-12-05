@@ -468,24 +468,23 @@ const make = Effect.fnUntraced(function* (input: {
               refs: 0,
               kept: [`lease ${leftover.name}: ${leftover.verdict.reason}`]
             }),
-          Dead: () =>
-            Effect.gen(function* () {
-              const refKept = yield* O.match(leftover.ref, {
-                onNone: () => Effect.succeedNone,
-                onSome: deleteRef
-              })
-              if (O.isSome(refKept)) return { folders: 0, refs: 0, kept: A.fromOption(refKept) }
-
-              // The folder proves this machine owns a prior-boot lease. Remove it only after the ref is gone.
-              const folderKept = O.isSome(leftover.folder)
-                ? yield* removeFolder({ parent: where.folder, name: leftover.name })
-                : O.none<string>()
-              return {
-                folders: O.isSome(leftover.folder) && O.isNone(folderKept) ? 1 : 0,
-                refs: O.isSome(leftover.ref) ? 1 : 0,
-                kept: A.fromOption(folderKept)
-              }
+          Dead: Effect.fnUntraced(function* (): Effect.fn.Return<SweepOutcome> {
+            const refKept = yield* O.match(leftover.ref, {
+              onNone: () => Effect.succeedNone,
+              onSome: deleteRef
             })
+            if (O.isSome(refKept)) return { folders: 0, refs: 0, kept: A.fromOption(refKept) }
+
+            // The folder proves this machine owns a prior-boot lease. Remove it only after the ref is gone.
+            const folderKept = O.isSome(leftover.folder)
+              ? yield* removeFolder({ parent: where.folder, name: leftover.name })
+              : O.none<string>()
+            return {
+              folders: O.isSome(leftover.folder) && O.isNone(folderKept) ? 1 : 0,
+              refs: O.isSome(leftover.ref) ? 1 : 0,
+              kept: A.fromOption(folderKept)
+            }
+          })
         })(leftover.verdict.state),
       { concurrency: 1 }
     )
