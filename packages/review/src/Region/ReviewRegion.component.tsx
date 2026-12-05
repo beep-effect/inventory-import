@@ -39,6 +39,7 @@ import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
 import type { RegionReader } from "./RegionReader.atoms.ts"
 import { ReaderScope } from "./RegionReader.atoms.ts"
+import { useControls } from "./RegionReader.hook.ts"
 import { TableScope } from "./RegionTable.atoms.ts"
 import type { RegionTable } from "./RegionTable.runtime.ts"
 import { ReviewFiltersEmpty, ReviewFiltersNextDecision, ReviewFiltersTabs } from "./ReviewFilters.component.tsx"
@@ -419,187 +420,45 @@ function TableWithWorkList({
   )
 }
 
-function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
-  const reader = useAtomValue(ReaderScope.use())
-  const say = reader.words.say(regionControls)
-  const c = RegionControl.cases
-  const { region, table, regionTable } = props
-  // On its own page the region has an import button and a confirm step; inside another page it has neither.
-  const standalone = RegionMode.$match(props.mode, {
-    Standalone: (standalone) => O.some(standalone),
-    Embedded: () => O.none()
-  })
-  const embedded = O.isNone(standalone)
-  const importing = O.exists(standalone, (standalone) => standalone.importing === true)
-  // Only a region on its own page imports: inside another page the page's own button does.
-  const onImport = (done: ImportResult): void =>
-    RegionMode.$match(props.mode, {
-      Standalone: (standalone) => standalone.onImport(done),
-      Embedded: () => undefined
-    })
-  // Where the caller's rows stand: here when it says nothing.
-  const load = O.fromUndefinedOr(props.load)
-  const failure = O.flatMap(load, (load) =>
-    LoadState.$match(load, {
-      Ready: () => O.none(),
-      Loading: () => O.none(),
-      Failed: (failed) => O.some(failed)
-    })
-  )
-  const cellEditor = O.fromNullishOr(props.cellEditor)
-  const grid = useAtomValue(GridScope.use())
-  const layout = useAtomValue(regionLayout)
-  const narrow = Layout.is.Narrow(layout)
-  const titleId = React.useId()
-  const loading = O.exists(load, LoadState.$is("Loading"))
-  const readOnly = useAtomValue(region.input.readOnly)
-  useAtomMount(readOnly ? noKeys : regionTable.keys)
-  // After a decision focus goes to the next row that needs one; after an undo, back to the row.
-  useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
-
-  const own = useAtomValue(region.ui)
-  const change = region.change
+function useHistoryButtons({
+  region,
+  narrow,
+  readOnly,
+  run
+}: {
+  readonly region: Region
+  readonly narrow: boolean
+  readonly readOnly: boolean
+  readonly run: RegionTable["run"]
+}) {
   const state = useAtomValue(region.input.decisions)
   const stacks = useAtomValue(
     O.match(region.input.history, { onNone: () => noHistory, onSome: ({ stacks }) => stacks })
   )
-  const { activityOpen, whyOpen, confirmOpen, search, said } = own
-  const setPicked = (next: O.Option<FilterId>) => change(() => ({ picked: next }))
-  const setKind = (next: O.Option<string>) => change(() => ({ kind: next }))
-  const setActivityOpen = (next: boolean) => change(() => ({ activityOpen: next }))
-  const setWhyOpen = (next: boolean) => change(() => ({ whyOpen: next }))
-  const setConfirmOpen = (next: boolean) => change(() => ({ confirmOpen: next }))
-  const setSearch = (next: string) => change(() => ({ search: next }))
-
-  const problemKinds = useAtomValue(region.input.problemKinds)
-  const rows = useAtomValue(region.input.rows)
-  const columns = useAtomValue(region.input.columns)
-  const words = useAtomValue(region.words)
-  const views = useAtomValue(region.views)
-  const counts = useAtomValue(region.counts)
-  const opened = useAtomValue(region.opened)
-  const filter = useAtomValue(region.filter)
-  const work = useAtomValue(region.work)
-  const activeKind = useAtomValue(region.activeKind)
-  const ordered = useAtomValue(regionTable.ordered)
-  const leadInView = useAtomValue(grid.leadInView)
-  const listMode = useAtomValue(region.listMode)
-  // On the other tabs Import waits too while a decision is open: filled there, it invited skipping every row
-  // that still needs the person.
-  const waits = narrow
-    ? FilterId.is.Needs(filter) && counts.needs > 0
-    : !readOnly && (FilterId.is.Needs(filter) ? leadInView : counts.needs > 0)
-  // Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress.
-  const main = primary({
-    reader: reader.words,
-    columns,
-    counts,
-    noun: props.noun,
-    closing: O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.closingLabel)),
-    words
-  })
-
-  const importButton = React.useRef<HTMLButtonElement>(null)
-  const activityReturn = React.useRef<HTMLButtonElement>(null)
-  const { run, step } = regionTable
-
-  const chooseFilter = (next: FilterId) => {
-    setPicked(O.some(next))
-    setKind(O.none())
-  }
-  // A kind picked on the work list: the table shows it; focus stays on the list, where the arrow keys go on.
-  const pickKind = (kindId: string) => {
-    setPicked(O.some("Needs"))
-    setKind(O.some(kindId))
-  }
-  const importBlocked = () => O.exists(standalone, (mode) => mode.onImportBlocked?.() === true)
-  const pressMain = () =>
-    Primary.$match(main, {
-      Import: () => {
-        if (importBlocked()) return
-        if (counts.needs + counts.cannot + counts.out > 0) setConfirmOpen(true)
-        else onImport(result({ views, problemKinds, words }))
-      },
-      // Never offered as a press: an idle button is disabled, and a finished review shows words instead.
-      Idle: () => undefined,
-      Done: () => undefined,
-      Blocked: ({ columnId }) => {
-        // On a desk the choice is in the column's own header; on a phone it is in the columns sheet.
-        O.match(byId(`review-match-${columnId}`), {
-          onSome: (select) => select.focus(),
-          onNone: () => props.onShowMatching?.()
-        })
-      }
-    })
-  // The confirm step is opened by the import button without being its trigger, so it hands focus back itself.
-  const backToImport = (event: Event) => {
-    event.preventDefault()
-    importButton.current?.focus()
-  }
-  // From the confirm step, straight to the rows an outcome is made of.
-  const lookAt = (next: FilterId) => {
-    setConfirmOpen(false)
-    chooseFilter(next)
-  }
-  const confirm = () => {
-    setConfirmOpen(false)
-    if (!importBlocked()) onImport(result({ views, problemKinds, words }))
-  }
-
-  const noun = props.noun[1]
-  // The tabs say the caller's words (`words`), and the table's caption follows them.
-  const activeLabel = O.map(
-    A.findFirst(work, (item) => O.contains(activeKind, item.kind.id)),
-    (item) => item.kind.label
-  )
-  const statusCaption = `${props.title}: ${ReviewText.word(filterWord(words, filter))}`
-  const countCaption = say(c.CountNoun.make({ count: ordered.length, one: props.noun[0], many: noun }))
-  const caption = O.match(activeLabel, {
-    onNone: () => `${statusCaption}, ${countCaption}`,
-    onSome: (label) => `${statusCaption}, ${label}, ${countCaption}`
-  })
   const history = O.isNone(region.input.history)
     ? { undo: A.last(state.undo), redo: A.last(state.redo) }
     : { undo: A.head(stacks.undo), redo: A.head(stacks.redo) }
-  const held = notImported(counts)
+  return readOnly ? null : <ReviewHistoryButtons {...history} narrow={narrow} run={run} />
+}
 
-  const empty = (
-    <ReviewFiltersEmpty
-      hasRows={A.isReadonlyArrayNonEmpty(rows)}
-      filter={filter}
-      search={search}
-      counts={counts}
-      activeLabel={activeLabel}
-      noun={noun}
-      emptyAction={props.emptyAction}
-      next={() => step(false)}
-      showAll={() => chooseFilter("All")}
-    />
-  )
-
-  const undoButton = readOnly ? null : <ReviewHistoryButtons {...history} narrow={narrow} run={run} />
-
-  const filterGroup = (
-    <ReviewFiltersTabs filter={filter} counts={counts} words={words} narrow={narrow} chooseFilter={chooseFilter} />
-  )
-
-  const columnsMenu = (
-    <ReviewTableOptionsColumns table={table} columns={columns} onShowMatching={props.onShowMatching} narrow={narrow} />
-  )
-
-  // The rows that will not be imported, as a file with a reason on each line: written out when the person asks for
-  // it, never while they decide. Nothing to download while none is held.
-  const saveHeld = () =>
-    region.saveNotImported({
-      fileName: heldFileName,
-      deliver: props.deliverHeldCsv,
-      headings: props.heldCsvHeadings,
-      reader: reader.words
-    })
-  const downloading = useAtomValue(region.downloading)
-  const heldDownload = { held, downloading, saveHeld }
-  const download = <ReviewImportDownload {...heldDownload} narrow={narrow} />
-
+/** Each side panel shares its open state with its toolbar button, including the activity button's focus return. */
+function useReviewPanels(props: {
+  readonly activity: ReviewRegionProps["activity"]
+  readonly explain: ReviewRegionProps["explain"]
+  readonly region: Region
+  readonly regionTable: RegionTable
+  readonly ui: { readonly activityOpen: boolean; readonly whyOpen: boolean }
+  readonly narrow: boolean
+  readonly loading: boolean
+}) {
+  const { regionTable, loading, narrow } = props
+  const { activityOpen, whyOpen } = props.ui
+  const change = props.region.change
+  const say = useControls()
+  const c = RegionControl.cases
+  const activityReturn = React.useRef<HTMLButtonElement>(null)
+  const setActivityOpen = (next: boolean) => change(() => ({ activityOpen: next }))
+  const setWhyOpen = (next: boolean) => change(() => ({ whyOpen: next }))
   // "Why flagged?": every reason of every flagged row on screen, in the caller's words, in a side panel.
   const flaggedOnScreen = useAtomValue(regionTable.flagged)
   const whyButton =
@@ -631,22 +490,329 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       </ToolButton>
     )
 
-  const finished = isPrimaryDone(main)
-  const importButtonNode =
-    readOnly || loading || A.isReadonlyArrayEmpty(rows) || embedded ? null : (
-      <ReviewImportAction
-        main={main}
-        ready={counts.ready}
-        held={held}
-        importing={importing}
+  const activityPanel =
+    props.activity === undefined ? null : (
+      <ActivityPanel
+        activity={props.activity}
+        returnFocus={activityReturn}
+        open={activityOpen}
+        onOpenChange={setActivityOpen}
         narrow={narrow}
-        waits={waits}
-        confirmOpen={confirmOpen}
-        buttonRef={importButton}
-        onPress={pressMain}
-        emptyAction={props.emptyAction}
       />
     )
+
+  return {
+    buttons: (
+      <>
+        {whyButton}
+        {activityButton}
+      </>
+    ),
+    sheets: (
+      <>
+        {activityPanel}
+        {whyPanel}
+      </>
+    )
+  }
+}
+
+function RegionSearch({
+  wide,
+  noun,
+  search,
+  onSearch
+}: {
+  readonly wide: boolean
+  readonly noun: string
+  readonly search: string
+  readonly onSearch: (value: string) => void
+}) {
+  const say = useControls()
+  const c = RegionControl.cases
+  return (
+    <InputGroup className={wide ? "h-8 w-56" : "h-8 max-w-72 min-w-0 flex-1"}>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        type="search"
+        aria-label={say(c.SearchFor.make({ noun }))}
+        placeholder={say(c.Search.make({}))}
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+    </InputGroup>
+  )
+}
+
+/** On a phone the primary action waits on the Needs tab. The table also waits for decisions on other tabs. */
+const importWaits = ({
+  narrow,
+  readOnly,
+  filter,
+  leadInView,
+  needs
+}: {
+  readonly narrow: boolean
+  readonly readOnly: boolean
+  readonly filter: FilterId
+  readonly leadInView: boolean
+  readonly needs: number
+}): boolean => {
+  if (narrow) return FilterId.is.Needs(filter) && needs > 0
+  return !readOnly && (FilterId.is.Needs(filter) ? leadInView : needs > 0)
+}
+
+/** The import button and confirmation share the caller's preflight, the current result and the focus return. */
+function useImportConfirmation({
+  mode,
+  main,
+  needsConfirmation,
+  readResult,
+  chooseFilter,
+  setConfirmOpen,
+  onShowMatching
+}: {
+  readonly mode: RegionMode
+  readonly main: Primary
+  readonly needsConfirmation: boolean
+  readonly readResult: () => ImportResult
+  readonly chooseFilter: (filter: FilterId) => void
+  readonly setConfirmOpen: (open: boolean) => void
+  readonly onShowMatching: ReviewRegionProps["onShowMatching"]
+}) {
+  const importButton = React.useRef<HTMLButtonElement>(null)
+  // Only a region on its own page imports: inside another page the page's own button does.
+  const onImport = (done: ImportResult): void =>
+    RegionMode.$match(mode, {
+      Standalone: (standalone) => standalone.onImport(done),
+      Embedded: () => undefined
+    })
+  const importBlocked = () =>
+    RegionMode.$match(mode, { Standalone: (page) => page.onImportBlocked?.() === true, Embedded: () => false })
+  const pressMain = () =>
+    Primary.$match(main, {
+      Import: () => {
+        if (importBlocked()) return
+        if (needsConfirmation) setConfirmOpen(true)
+        else onImport(readResult())
+      },
+      // Never offered as a press: an idle button is disabled, and a finished review shows words instead.
+      Idle: () => undefined,
+      Done: () => undefined,
+      Blocked: ({ columnId }) => {
+        // On a desk the choice is in the column's own header; on a phone it is in the columns sheet.
+        O.match(byId(`review-match-${columnId}`), {
+          onSome: (select) => select.focus(),
+          onNone: () => onShowMatching?.()
+        })
+      }
+    })
+  // The confirm step is opened by the import button without being its trigger, so it hands focus back itself.
+  const backToImport = (event: Event) => {
+    event.preventDefault()
+    importButton.current?.focus()
+  }
+  // From the confirm step, straight to the rows an outcome is made of.
+  const lookAt = (next: FilterId) => {
+    setConfirmOpen(false)
+    chooseFilter(next)
+  }
+  const confirm = () => {
+    setConfirmOpen(false)
+    if (!importBlocked()) onImport(readResult())
+  }
+
+  return { importButton, pressMain, backToImport, lookAt, confirm }
+}
+
+/** The summary and import buttons change the review. A read-only grid also omits its column-matching callback. */
+const availableActions = (input: {
+  readonly readOnly: boolean
+  readonly loading: boolean
+  readonly embedded: boolean
+  readonly hasRows: boolean
+  readonly summaryAction: React.ReactNode
+  readonly onMatchColumn: ReviewRegionProps["onMatchColumn"]
+}) => {
+  const editable = !input.readOnly && !input.loading
+  return {
+    canImport: editable && !input.embedded && input.hasRows,
+    summaryAction: editable ? input.summaryAction : null,
+    onMatchColumn: input.readOnly ? undefined : input.onMatchColumn
+  }
+}
+
+function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
+  const reader = useAtomValue(ReaderScope.use())
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
+  const { region, table, regionTable } = props
+  // On its own page the region has an import button and a confirm step; inside another page it has neither.
+  const standalone = RegionMode.$match(props.mode, {
+    Standalone: (standalone) => O.some(standalone),
+    Embedded: () => O.none()
+  })
+  const embedded = O.isNone(standalone)
+  const importing = O.exists(standalone, (standalone) => standalone.importing === true)
+  // Where the caller's rows stand: here when it says nothing.
+  const load = O.fromUndefinedOr(props.load)
+  const failure = O.flatMap(load, (load) =>
+    LoadState.$match(load, {
+      Ready: () => O.none(),
+      Loading: () => O.none(),
+      Failed: (failed) => O.some(failed)
+    })
+  )
+  const cellEditor = O.fromNullishOr(props.cellEditor)
+  const grid = useAtomValue(GridScope.use())
+  const layout = useAtomValue(regionLayout)
+  const narrow = Layout.is.Narrow(layout)
+  const titleId = React.useId()
+  const loading = O.exists(load, LoadState.$is("Loading"))
+  const readOnly = useAtomValue(region.input.readOnly)
+  useAtomMount(readOnly ? noKeys : regionTable.keys)
+  // After a decision focus goes to the next row that needs one; after an undo, back to the row.
+  useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
+
+  const own = useAtomValue(region.ui)
+  const change = region.change
+  const { confirmOpen, search, said } = own
+  const setPicked = (next: O.Option<FilterId>) => change(() => ({ picked: next }))
+  const setKind = (next: O.Option<string>) => change(() => ({ kind: next }))
+  const setConfirmOpen = (next: boolean) => change(() => ({ confirmOpen: next }))
+  const searchRows = (next: string) => {
+    change(() => ({ search: next }))
+    table.setGlobalFilter(next)
+  }
+
+  const problemKinds = useAtomValue(region.input.problemKinds)
+  const rows = useAtomValue(region.input.rows)
+  const columns = useAtomValue(region.input.columns)
+  const words = useAtomValue(region.words)
+  const views = useAtomValue(region.views)
+  const counts = useAtomValue(region.counts)
+  const opened = useAtomValue(region.opened)
+  const filter = useAtomValue(region.filter)
+  const work = useAtomValue(region.work)
+  const activeKind = useAtomValue(region.activeKind)
+  const ordered = useAtomValue(regionTable.ordered)
+  const leadInView = useAtomValue(grid.leadInView)
+  const listMode = useAtomValue(region.listMode)
+  const waits = importWaits({ narrow, readOnly, filter, leadInView, needs: counts.needs })
+  const main = primary({
+    reader: reader.words,
+    columns,
+    counts,
+    noun: props.noun,
+    closing: O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.closingLabel)),
+    words
+  })
+
+  const { step } = regionTable
+
+  const chooseFilter = (next: FilterId) => {
+    setPicked(O.some(next))
+    setKind(O.none())
+  }
+  // A kind picked on the work list: the table shows it; focus stays on the list, where the arrow keys go on.
+  const pickKind = (kindId: string) => {
+    setPicked(O.some("Needs"))
+    setKind(O.some(kindId))
+  }
+  const { importButton, pressMain, backToImport, lookAt, confirm } = useImportConfirmation({
+    mode: props.mode,
+    main,
+    needsConfirmation: counts.needs + counts.cannot + counts.out > 0,
+    readResult: () => result({ views, problemKinds, words }),
+    chooseFilter,
+    setConfirmOpen,
+    onShowMatching: props.onShowMatching
+  })
+  const actions = availableActions({
+    readOnly,
+    loading,
+    embedded,
+    hasRows: A.isReadonlyArrayNonEmpty(rows),
+    summaryAction: props.summaryAction,
+    onMatchColumn: props.onMatchColumn
+  })
+  const noun = props.noun[1]
+  // The tabs say the caller's words (`words`), and the table's caption follows them.
+  const activeLabel = O.map(
+    A.findFirst(work, (item) => O.contains(activeKind, item.kind.id)),
+    (item) => item.kind.label
+  )
+  const statusCaption = `${props.title}: ${ReviewText.word(filterWord(words, filter))}`
+  const countCaption = say(c.CountNoun.make({ count: ordered.length, one: props.noun[0], many: noun }))
+  const caption = O.match(activeLabel, {
+    onNone: () => `${statusCaption}, ${countCaption}`,
+    onSome: (label) => `${statusCaption}, ${label}, ${countCaption}`
+  })
+  const held = notImported(counts)
+
+  const empty = (
+    <ReviewFiltersEmpty
+      hasRows={A.isReadonlyArrayNonEmpty(rows)}
+      filter={filter}
+      search={search}
+      counts={counts}
+      activeLabel={activeLabel}
+      noun={noun}
+      emptyAction={props.emptyAction}
+      next={() => step(false)}
+      showAll={() => chooseFilter("All")}
+    />
+  )
+
+  const undoButton = useHistoryButtons({ region, readOnly, narrow, run: regionTable.run })
+
+  const filterGroup = (
+    <ReviewFiltersTabs filter={filter} counts={counts} words={words} narrow={narrow} chooseFilter={chooseFilter} />
+  )
+
+  const columnsMenu = (
+    <ReviewTableOptionsColumns table={table} columns={columns} onShowMatching={props.onShowMatching} narrow={narrow} />
+  )
+
+  // The rows that will not be imported, as a file with a reason on each line: written out when the person asks for
+  // it, never while they decide. Nothing to download while none is held.
+  const saveHeld = () =>
+    region.saveNotImported({
+      fileName: heldFileName,
+      deliver: props.deliverHeldCsv,
+      headings: props.heldCsvHeadings,
+      reader: reader.words
+    })
+  const downloading = useAtomValue(region.downloading)
+  const heldDownload = { held, downloading, saveHeld }
+  const download = <ReviewImportDownload {...heldDownload} narrow={narrow} />
+
+  const panels = useReviewPanels({
+    region,
+    regionTable,
+    activity: props.activity,
+    explain: props.explain,
+    ui: own,
+    loading,
+    narrow
+  })
+  const finished = isPrimaryDone(main)
+  const importButtonNode = actions.canImport ? (
+    <ReviewImportAction
+      main={main}
+      ready={counts.ready}
+      held={held}
+      importing={importing}
+      narrow={narrow}
+      waits={waits}
+      confirmOpen={confirmOpen}
+      buttonRef={importButton}
+      onPress={pressMain}
+      emptyAction={props.emptyAction}
+    />
+  ) : null
 
   const titleLine = (
     <ReviewHeadingSummary
@@ -656,7 +822,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       narrow={narrow}
       chooseFilter={chooseFilter}
       initialFilter={O.match(opened, { onNone: () => "Needs", onSome: (opened) => opened.filter })}
-      action={readOnly || loading ? null : props.summaryAction}
+      action={actions.summaryAction}
     />
   )
 
@@ -670,24 +836,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       loading={loading}
     />
   )
-  const searchField = (
-    <InputGroup className={Layout.is.Wide(layout) ? "h-8 w-56" : "h-8 max-w-72 min-w-0 flex-1"}>
-      <InputGroupAddon>
-        <SearchIcon aria-hidden />
-      </InputGroupAddon>
-      <InputGroupInput
-        type="search"
-        aria-label={say(c.SearchFor.make({ noun }))}
-        placeholder={say(c.Search.make({}))}
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value)
-          table.setGlobalFilter(event.target.value)
-        }}
-      />
-    </InputGroup>
-  )
-
   const heading = <ReviewHeading title={props.title} titleId={titleId} embedded={embedded} />
   const failureNode = O.match(failure, {
     onNone: () => null,
@@ -701,7 +849,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       loading={loading}
       caption={caption}
       empty={empty}
-      onMatch={readOnly ? undefined : props.onMatchColumn}
+      onMatch={actions.onMatchColumn}
       cellEditor={cellEditor}
     />
   )
@@ -724,23 +872,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
-  const activityPanel =
-    props.activity === undefined ? null : (
-      <ActivityPanel
-        activity={props.activity}
-        returnFocus={activityReturn}
-        open={activityOpen}
-        onOpenChange={setActivityOpen}
-        narrow={narrow}
-      />
-    )
-
-  const panelButtons = (
-    <>
-      {whyButton}
-      {activityButton}
-    </>
-  )
   return (
     <section
       ref={region.attach}
@@ -754,7 +885,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
           loading={loading}
           failure={failureNode}
           columns={columnsMenu}
-          actions={panelButtons}
+          actions={panels.buttons}
           filters={filterGroup}
         >
           <PhoneQueue undo={undoButton} loading={loading} caption={caption} empty={empty} cellEditor={cellEditor} />
@@ -766,7 +897,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
             wide={Layout.is.Wide(layout)}
             loading={loading}
             readOnly={readOnly}
-            search={searchField}
+            search={<RegionSearch wide={Layout.is.Wide(layout)} noun={noun} search={search} onSearch={searchRows} />}
             views={filterGroup}
             history={undoButton}
             tableOptions={
@@ -777,7 +908,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
             }
             density={<ReviewTableOptionsDensity />}
             download={download}
-            panels={panelButtons}
+            panels={panels.buttons}
             importAction={importButtonNode}
           />
           <TableWithWorkList items={work} active={activeKind} onPick={pickKind} mode={listMode}>
@@ -801,8 +932,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
           </div>
         </TableFrame>
       )}
-      {activityPanel}
-      {whyPanel}
+      {panels.sheets}
       {confirmStep}
     </section>
   )
