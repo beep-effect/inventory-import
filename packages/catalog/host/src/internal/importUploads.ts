@@ -301,7 +301,7 @@ export const uploadsOf = (deps: ImportStoreKit & Pick<ImportReads, "findUploadCh
         actor: Member
       ): Effect.fn.Return<
         ReadonlyArray<{ readonly seq: number; readonly rows: ReadonlyArray<StagedRow> }>,
-        S.SchemaError | SqlError.SqlError
+        S.SchemaError | SqlError.SqlError | D1Error
       > {
         return yield* findUploadChunks(Scope.make({ org: actor.organizationId, id: upload.id }))
       },

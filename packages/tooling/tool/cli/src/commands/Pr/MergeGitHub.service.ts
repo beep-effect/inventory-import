@@ -1,9 +1,14 @@
 /**
  * What the merge gate asks GitHub, through `gh`: the pull request, its own run of CI on its head with that run's jobs
- * and the `main` it tested, `main`'s last finished push run, a wait for a run, and the merge. Every call the gate makes
- * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
+ * and the `main` it tested, `main`'s last finished push run, whether the pull request's base has a merge queue, a wait
+ * for a run, and the merge. Every call the gate makes to GitHub goes through this one service, so a test stands in for
+ * it and no test merges anything.
  *
- * The merge request uses `--match-head-commit` and never `--auto`. GitHub may land it or admit it to the queue.
+ * The merge request uses `--match-head-commit` and never `--auto`. Whether the base has a merge queue is read from the
+ * pull request's `isMergeQueueEnabled`, the same answer `gh pr merge` acts on: where it is true gh admits the request
+ * to the queue, and where it is false gh merges directly. When the pull request is not ready for the queue yet (most
+ * often a check of it has not reported), gh falls back to auto-merge, which the repository does not allow, and the
+ * service answers that as `ChecksPending`, not as a failure.
  *
  * @packageDocumentation
  */
@@ -19,9 +24,11 @@ import * as S from "effect/Schema"
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf, ghUndecoded } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
+import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { jobStateOf, testedMainOf } from "./PrMerge.rules.ts"
-import { CiJob, MainRun, MergeTarget, PrRun } from "./PrMerge.schema.ts"
+import { checksNotReported, jobStateOf, testedMainOf } from "./PrMerge.rules.ts"
+import type { MainLanding } from "./PrMerge.schema.ts"
+import { CiJob, MainRun, MergeSubmission, MergeTarget, PrRun } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
 
 /**
@@ -36,13 +43,21 @@ export interface MergeGitHubShape {
   readonly prRun: (head: string) => Effect.Effect<PrRun, RepoError>
   /** `main`'s last finished push run of `ci.yml`, a cancelled one passed over. */
   readonly mainRun: Effect.Effect<MainRun, RepoError>
+  /**
+   * How the pull request's base takes its merge, from its `isMergeQueueEnabled`, which `gh pr merge` also acts on:
+   * `Queue` where the base has a merge queue, `Direct` where it has none.
+   */
+  readonly landing: (number: PrNumber) => Effect.Effect<MainLanding, RepoError>
   /** Waits until a run has finished, whatever its end. */
   readonly watch: (runId: number) => Effect.Effect<void, RepoError>
-  /** Submits the checked head and reads the merge commit from GitHub. None means GitHub still shows the PR open. */
+  /**
+   * Submits the head and reads back what GitHub made of it: merged with its commit, in the merge queue (still open), or
+   * not taken yet because the pull request is not ready for the merge queue.
+   */
   readonly merge: (merge: {
     readonly number: PrNumber
     readonly head: string
-  }) => Effect.Effect<O.Option<string>, RepoError>
+  }) => Effect.Effect<MergeSubmission, RepoError>
 }
 
 /**
@@ -71,6 +86,32 @@ class MergeReadback extends S.Opaque<MergeReadback, { readonly brand: unique sym
     mergeCommit: S.OptionFromNullOr(S.Struct({ oid: S.String.annotateKey({ description: "The actual merge commit" }) }))
   }).pipe($I.annotate("MergeReadback", { description: "The pull request's state and merge commit after submission" }))
 ) {}
+
+/** Whether a pull request's base has a merge queue, as `gh api graphql` gives it. */
+class MergeQueueOnWire extends S.Opaque<MergeQueueOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    data: S.Struct({
+      repository: S.Struct({
+        pullRequest: S.Struct({
+          isMergeQueueEnabled: S.Boolean.pipe(
+            S.annotateKey({ description: "Whether the pull request's base has a merge queue" })
+          )
+        }).pipe(S.annotateKey({ description: "The pull request" }))
+      }).pipe(S.annotateKey({ description: "The repository" }))
+    }).pipe(S.annotateKey({ description: "GraphQL's answer" }))
+  }).pipe(
+    $I.annotate("MergeQueueOnWire", {
+      description: "Whether a pull request's base has a merge queue, as gh api graphql gives it"
+    })
+  )
+) {}
+
+/**
+ * The question whether a pull request's base has a merge queue, for `gh api graphql`: its owner and name filled in by
+ * gh, its number passed as `number`.
+ */
+const MERGE_QUEUE_QUERY =
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { isMergeQueueEnabled } } }"
 
 /** A run as `gh run list --json databaseId,headSha,conclusion` gives it. */
 class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
@@ -207,6 +248,31 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
       })
     }).pipe(Effect.withSpan("MergeGitHub.mainRun"))
 
+    const landing: MergeGitHubShape["landing"] = Effect.fn("MergeGitHub.landing")(function* (
+      number: PrNumber
+    ): Effect.fn.Return<MainLanding, RepoError> {
+      const step = `Asking whether #${number}'s base has a merge queue`
+      const said = yield* gh({
+        step,
+        args: [
+          "api",
+          "graphql",
+          "-F",
+          "owner={owner}",
+          "-F",
+          "name={repo}",
+          "-F",
+          `number=${number}`,
+          "-f",
+          `query=${MERGE_QUEUE_QUERY}`
+        ],
+        stdin: ""
+      })
+      const wire = yield* decoded(MergeQueueOnWire, step)(said)
+      const how: MainLanding = wire.data.repository.pullRequest.isMergeQueueEnabled ? "Queue" : "Direct"
+      return how
+    })
+
     const watch: MergeGitHubShape["watch"] = Effect.fn("MergeGitHub.watch")(function* (
       runId: number
     ): Effect.fn.Return<void, RepoError> {
@@ -217,12 +283,20 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
     const merge: MergeGitHubShape["merge"] = Effect.fn("MergeGitHub.merge")(function* (request: {
       readonly number: PrNumber
       readonly head: string
-    }): Effect.fn.Return<O.Option<string>, RepoError> {
-      yield* gh({
-        step: `Merging #${request.number}`,
-        args: ["pr", "merge", `${request.number}`, "--merge", "--match-head-commit", request.head],
-        stdin: ""
-      })
+    }): Effect.fn.Return<MergeSubmission, RepoError> {
+      const asked = yield* repo.run(
+        "gh",
+        ["pr", "merge", `${request.number}`, "--merge", "--match-head-commit", request.head],
+        { stdin: "" }
+      )
+      if (asked.code !== 0) {
+        const said = collapsedLine(asked.stderr)
+        if (checksNotReported(said)) return MergeSubmission.cases.ChecksPending.make({ said })
+        return yield* RepoError.make({
+          path: "gh",
+          message: `Merging #${request.number} failed (gh exited ${asked.code}): ${said}`
+        })
+      }
       const step = `Reading #${request.number} after submitting its merge request`
       const said = yield* gh({
         step,
@@ -230,14 +304,15 @@ export const MergeGitHubLive: Layer.Layer<MergeGitHub, never, Repo> = Layer.effe
         stdin: ""
       })
       const readback = yield* decoded(MergeReadback, step)(said)
-      if (readback.state === "OPEN") return O.none()
-      if (readback.state === "MERGED" && O.isSome(readback.mergeCommit)) return O.some(readback.mergeCommit.value.oid)
+      if (readback.state === "OPEN") return MergeSubmission.cases.Queued.make({})
+      if (readback.state === "MERGED" && O.isSome(readback.mergeCommit))
+        return MergeSubmission.cases.Merged.make({ commit: readback.mergeCommit.value.oid })
       return yield* RepoError.make({
         path: "pr merge",
         message: `GitHub returned ${readback.state} without confirming a merge commit for #${request.number}. Check the pull request before retrying.`
       })
     })
 
-    return MergeGitHub.of({ target, prRun, mainRun, watch, merge })
+    return MergeGitHub.of({ target, prRun, mainRun, landing, watch, merge })
   })
 )

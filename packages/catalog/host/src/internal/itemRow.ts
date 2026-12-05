@@ -7,7 +7,6 @@
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
-import * as SqlClient from "effect/sql/SqlClient"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { Stocking, stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
@@ -109,11 +108,6 @@ export type StoredItemFromRow = typeof StoredItemFromRow.Type
 export declare namespace StoredItemFromRow {
   export type Encoded = ItemRow.Encoded
 }
-
-/** The columns of `item` that `ItemRow` reads, in one place for every query that answers items. */
-export const itemColumns = (sql: SqlClient.SqlClient) =>
-  sql`id, sku, name, description, category, uom, unitCost, quantityOnHand, reorderPoint, isActive, lotTracked, tags,
-    firstReceivedOn, discontinuedOn, dimensions, vendors, createdAt, createdBy, revision`
 
 /**
  * The columns of `item` that `ItemRow` reads, as a Drizzle selection keyed by their stored names, so a select or a

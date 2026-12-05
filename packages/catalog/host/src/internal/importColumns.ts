@@ -239,7 +239,7 @@ export const columnsOf = (
         organizationId: OrganizationId
       ): Effect.fn.Return<
         ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>,
-        S.SchemaError | SqlError.SqlError
+        S.SchemaError | SqlError.SqlError | D1Error
       > {
         return yield* findCreatedRows(Scope.make({ org: organizationId, id: importId }))
       },
@@ -253,7 +253,7 @@ export const columnsOf = (
       function* (
         keys: ReadonlyArray<string>,
         organizationId: OrganizationId
-      ): Effect.fn.Return<ReadonlyArray<StoredItem>, S.SchemaError | SqlError.SqlError> {
+      ): Effect.fn.Return<ReadonlyArray<StoredItem>, S.SchemaError | SqlError.SqlError | D1Error> {
         // The keys travel as one JSON value per piece, each piece its own statement of two bound values.
         const pieces = yield* textPieces(keys)
         const found = yield* Effect.forEach(pieces, (some) => findStored({ org: organizationId, keys: some }), {

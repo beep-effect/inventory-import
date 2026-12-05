@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { D1 } from "@beep/d1/D1"
+import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
@@ -208,4 +209,4 @@ export const ImportStoreD1 = Layer.effect(
       items
     })
   })
-).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+).pipe(Layer.provide(SecureRandom.layerWebCrypto), Layer.provide(Drizzle.layer))
