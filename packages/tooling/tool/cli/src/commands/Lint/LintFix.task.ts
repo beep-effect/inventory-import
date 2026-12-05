@@ -15,6 +15,7 @@ import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -189,24 +190,37 @@ export const lintFix = Effect.fn("Lint.fix")(function* (
   return yield* CheckFailed.make()
 })
 
-/** The lines of a git answer that lists paths with `-z`, or a `RepoError` naming what git said. */
+/**
+ * The entries of a git answer that lists paths with `-z`, or a `RepoError` naming what git said. Every path given is
+ * read literally (`--literal-pathspecs`), so a file named like a glob never matches another file.
+ */
 const gitPaths = Effect.fn("LintFix.gitPaths")(function* (
   args: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
-  const answer = yield* repo.run("git", args)
+  const answer = yield* repo.run("git", ["--literal-pathspecs", ...args])
   if (answer.code !== 0)
     return yield* RepoError.make({ path: "git", message: `git ${A.join(args, " ")} failed: ${answer.stderr}` })
   return yield* readEntries(answer.stdout)
 })
+
+/** The modes git stores a symbolic link and a submodule under: neither is a file a fixer may rewrite. */
+const notAFile = ["120000 ", "160000 "] as const
+
+/** The paths of `git ls-files --stage -z` entries (`<mode> <object> <stage>\t<path>`) that are a link or a submodule. */
+const linksIn = (entries: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.map(
+    A.filter(entries, (entry) => A.some(notAFile, (mode) => Str.startsWith(mode)(entry))),
+    (entry) => A.join(A.drop(Str.split("\t")(entry), 1), "\t")
+  )
 
 /** Files per `git add`, as the plan batches its tools' files. */
 const addBatch = 400
 
 /**
  * The pre-commit hook's fixer: the staged files whose working copy is the staged one get every fix, and the fixes are
- * added to the commit. A partially staged file is left alone and named, so no held-back hunk is staged; a merge
- * being committed is left alone. Nothing it meets fails the commit: what it cannot fix, or a fixer it cannot start,
+ * added to the commit. A partially staged file is left alone and named, so no held-back hunk is staged; a symbolic
+ * link and a submodule are never handed to a fixer; a merge being committed is left alone. Nothing it meets fails the commit: what it cannot fix, or a fixer it cannot start,
  * is printed, and hosted CI stays the check.
  *
  * @category programs
@@ -219,9 +233,13 @@ export const lintFixStaged = Effect.fn("Lint.fixStaged")(
     const staged = yield* gitPaths(["diff", "--cached", "--name-only", "-z", leavesAFile, "--"])
     const unstaged = yield* gitPaths(["diff", "--name-only", "-z", "--"])
     const partial = A.intersection(staged, unstaged)
-    const whole = yield* Effect.filter(A.difference(staged, unstaged), (file) =>
+    const present = yield* Effect.filter(A.difference(staged, unstaged), (file) =>
       repo.exists(repo.join(repo.root, file))
     )
+    const links = A.isReadonlyArrayEmpty(present)
+      ? A.empty<string>()
+      : linksIn(yield* gitPaths(["ls-files", "--stage", "-z", "--", ...present]))
+    const whole = A.difference(present, links)
     yield* Effect.forEach(
       partial,
       (file) => Console.log(`lint:fix --staged: ${file} is partially staged; left as it is`),
@@ -229,7 +247,8 @@ export const lintFixStaged = Effect.fn("Lint.fixStaged")(
     )
     if (A.isReadonlyArrayEmpty(whole)) return yield* Console.log("lint:fix --staged: no wholly staged file to fix")
     const failed = yield* runFixers(LintFixInput.make({ files: whole, scope: "staged" }))
-    const fixed = yield* gitPaths(["diff", "--name-only", "-z", "--", ...whole])
+    // Only a path of the selection is added again, whatever git lists.
+    const fixed = A.intersection(yield* gitPaths(["diff", "--name-only", "-z", "--", ...whole]), whole)
     yield* Effect.forEach(A.chunksOf(fixed, addBatch), (batch) => gitPaths(["add", "--", ...batch]), {
       concurrency: 1,
       discard: true
@@ -241,5 +260,9 @@ export const lintFixStaged = Effect.fn("Lint.fixStaged")(
     )
     if (A.isReadonlyArrayNonEmpty(failed)) yield* Console.error(leftProblems(failed))
   },
-  Effect.catchTag("RepoError", (error) => Console.error(`lint:fix --staged: nothing fixed: ${error.message}`))
+  Effect.catchTag("RepoError", (error) =>
+    Console.error(
+      `lint:fix --staged: stopped: ${error.message}. Fixes made before it stopped may be in the working tree or the index; \`git status\` and \`git diff\` show them, and the commit goes ahead.`
+    )
+  )
 )

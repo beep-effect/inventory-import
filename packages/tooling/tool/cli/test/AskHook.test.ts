@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -30,7 +31,7 @@ const payload = (...labels: ReadonlyArray<string>): string =>
 
 describe("hook ask", () => {
   it("lets through a question whose first option, and only it, is recommended", () => {
-    expect(O.isNone(askRefusal(payload("Pre-commit (Recommended)", "Pre-push")))).toBe(true)
+    assertNone(askRefusal(payload("Pre-commit (Recommended)", "Pre-push")))
   })
 
   it("refuses a question with no recommended option, naming it", () => {
@@ -51,6 +52,6 @@ describe("hook ask", () => {
   })
 
   it("lets through a payload it cannot read", () => {
-    expect(O.isNone(askRefusal("not json"))).toBe(true)
+    assertNone(askRefusal("not json"))
   })
 })
