@@ -466,3 +466,18 @@ preceded the merge and had reason `manual`. The first `main` push run was cancel
 and documentation laws. This push is excluded from the queue streak. The root-law annotation says the
 operation was cancelled without giving a cause. [#1134 timeline](https://github.com/beep-effect/inventory-import/pull/1134) ·
 [Main-push CI](https://github.com/beep-effect/inventory-import/actions/runs/47467427114)
+
+## December 5 temporary bypass
+
+At 12:42 UTC [#1233](https://github.com/beep-effect/inventory-import/pull/1233) merged at `b6bc5097`.
+At 12:45 UTC [#1286](https://github.com/beep-effect/inventory-import/pull/1286) merged at `68280b3c`.
+Both rule evaluations record a bypass. Each says that both required status checks were expected and that changes
+must go through the merge queue. Their main-push runs can still supply evidence for the individual changes.
+Neither push counts toward the queue streak.
+[#1233 rule suite](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5593370322) ·
+[#1286 rule suite](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5593405320)
+
+From 12:30 through 12:46:11 UTC, GitHub recorded 33 distinct main tips with bypass results. The latest was
+`e8f92ef1`, leaving the current count at zero. The earlier sequence of 22 remains documented above. Count the next
+sequence in main push order from the first qualifying push after the last bypass.
+[Latest rule suite at readback](https://api.github.com/repos/beep-effect/inventory-import/rulesets/rule-suites/5593411046)

@@ -106,9 +106,9 @@ most of it is research.
 
 ## Acceptance
 
-- [x] **`main` is green.** Twenty push runs of CI on `main` in a row pass, each merge in that stretch made by the
+- [ ] **`main` is green.** Twenty push runs of CI on `main` in a row pass, each merge in that stretch made by the
       merge queue and none by the admin bypass: `gh run list --branch main --workflow CI --event push`, and the plan
-      names the runs.
+      names the runs. The earlier 22 passed. The [December 5 bypass](history/2026-12-04-live-queue-merge-runs.md#december-5-temporary-bypass) reset the current count.
 - [x] **The queue holds.** `main`'s ruleset has the merge queue, the required checks run for the queue's own event,
       and a planted pair of pull requests that each pass and fail together is refused by it: the stack's test, and
       the pair's run.
