@@ -85,7 +85,7 @@ export const trialSite = ({
     accessServices({
       ...build,
       emailCode: O.isSome(delivery),
-      widgetSiteKey: O.fromUndefinedOr(bindings.AUTH_TURNSTILE_SITE_KEY)
+      widgetSiteKey: bindings.AUTH_TURNSTILE_SITE_KEY
     }).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, trialDirectory(connection))))
   return { auth, access }
 }

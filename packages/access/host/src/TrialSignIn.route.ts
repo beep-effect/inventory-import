@@ -62,7 +62,7 @@ export const trialSignIn = (input: {
   readonly d1: D1Database
   readonly credential: Redacted.Redacted<string>
   readonly delivery: O.Option<SignInCodeDeliveryShape>
-  readonly challenge?: O.Option<AuthPluginDeclaration>
+  readonly challenge: O.Option<AuthPluginDeclaration>
   readonly production: boolean
 }) =>
   Layer.effect(
@@ -99,7 +99,7 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
-              challenge: directory ? O.none() : (input.challenge ?? O.none()),
+              challenge: directory ? O.none() : input.challenge,
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none()
             })

@@ -10,6 +10,7 @@
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 
+import { ChallengeResponse } from "@beep/better-auth/ChallengeResponse"
 import type { BetterAuthClient } from "@beep/better-auth/Client"
 import { betterAuthClient } from "@beep/better-auth/Client"
 import type { BetterAuthClientNotLoaded, BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -24,13 +25,16 @@ const asChunk = <A>(
 ): Effect.Effect<A, BetterAuthRefused | ChunkNotLoaded> =>
   Effect.catchTag(step, "BetterAuthClientNotLoaded", ({ cause }) => Effect.fail(ChunkNotLoaded.make({ cause })))
 
+const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>) =>
+  Effect.flatMap(takeChallenge, (token) => asChunk(step).pipe(Effect.provideService(ChallengeResponse, token)))
+
 /** The page's Better Auth client, for the access screens. */
 export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
-  signIn: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.signIn(input, token))),
-  requestCode: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.requestCode(input, token))),
-  redeemCode: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.redeemCode(input, token))),
-  signUp: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.signUp(input, token))),
+  signIn: flow(betterAuthClient.signIn, protectedRequest),
+  requestCode: flow(betterAuthClient.requestCode, protectedRequest),
+  redeemCode: flow(betterAuthClient.redeemCode, protectedRequest),
+  signUp: flow(betterAuthClient.signUp, protectedRequest),
   signOut: asChunk(betterAuthClient.signOut),
   createOrganization: flow(betterAuthClient.createOrganization, asChunk),
   setActiveOrganization: flow(betterAuthClient.setActiveOrganization, asChunk)

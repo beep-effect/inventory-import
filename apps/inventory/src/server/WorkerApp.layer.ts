@@ -26,6 +26,7 @@ import { makeApp, toTracedServe } from "./App.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
+import { turnstileFrame } from "./TurnstileFrame.rules.ts"
 
 /**
  * Keeps the request alive until its post-response work settles.
@@ -107,7 +108,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     sessions: SessionLookupLive
   }).pipe(Layer.provide(settings))
 
-  return toTracedServe({
+  const traced = toTracedServe({
     app,
     telemetry: RequestTelemetry.layer.pipe(
       Layer.provide(collector({ production: import.meta.env.PROD })),
@@ -117,4 +118,11 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     afterAnswer: (work) =>
       Effect.sync(() => afterAnswer(Effect.all([work, settled], { concurrency: 2, discard: true })))
   })
+  return {
+    ...traced,
+    serve: (request: Request) =>
+      new URL(request.url).pathname === "/api/sign-in-challenge"
+        ? Effect.sync(() => turnstileFrame(request, env.AUTH_TURNSTILE_SITE_KEY))
+        : traced.serve(request)
+  }
 }

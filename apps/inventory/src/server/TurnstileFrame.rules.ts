@@ -4,6 +4,9 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
+
 import { secure } from "./ApiResponse.rules.ts"
 
 /**
@@ -12,8 +15,11 @@ import { secure } from "./ApiResponse.rules.ts"
  *
  * @category constructors
  */
-export const turnstileFrame = (request: Request, sitekey: string | undefined): Response => {
-  if (!sitekey || !/^[A-Za-z0-9_-]+$/.test(sitekey)) return secure(new Response(null, { status: 404 }))
+export const turnstileFrame: {
+  (sitekey: string | undefined): (request: Request) => Response
+  (request: Request, sitekey: string | undefined): Response
+} = dual(2, (request: Request, sitekey: string | undefined): Response => {
+  if (P.isUndefined(sitekey) || !/^[A-Za-z0-9_-]+$/.test(sitekey)) return secure(new Response(null, { status: 404 }))
   if (request.method !== "GET") return secure(new Response(null, { status: 405, headers: { allow: "GET" } }))
   const page = secure(
     new Response(
@@ -29,4 +35,4 @@ export const turnstileFrame = (request: Request, sitekey: string | undefined): R
     "default-src 'none'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
   )
   return page
-}
+})

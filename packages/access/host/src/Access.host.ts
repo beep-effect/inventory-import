@@ -7,7 +7,6 @@
  */
 
 import * as Layer from "effect/Layer"
-import type * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { AuditTrailStoreD1 } from "./AuditTrailStore.adapter.ts"
@@ -32,7 +31,7 @@ export const AccessAdaptersD1 = Layer.mergeAll(MemberDirectoryD1, PeopleStoreD1,
 export const accessServices = (build: {
   readonly production: boolean
   readonly emailCode?: boolean
-  readonly widgetSiteKey?: O.Option<string>
+  readonly widgetSiteKey?: string | undefined
 }) => Sessions.layer(build).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /**
@@ -45,5 +44,5 @@ export const accessServices = (build: {
 export const AccessLive = (build: {
   readonly production: boolean
   readonly emailCode?: boolean
-  readonly widgetSiteKey?: O.Option<string>
+  readonly widgetSiteKey?: string | undefined
 }) => accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))

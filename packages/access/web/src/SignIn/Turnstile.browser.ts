@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -17,9 +18,9 @@ import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
  */
 export const takeChallenge = Effect.suspend(() => {
   const frame = globalThis.document?.querySelector<HTMLIFrameElement>("iframe[data-sign-in-verification]")
-  if (!frame) return Effect.succeed(undefined)
+  if (P.isNullish(frame)) return Effect.succeedNone
   const field = frame.contentDocument?.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')
-  if (!field?.value)
+  if (P.isNullish(field) || field.value.length === 0)
     return Effect.fail(
       BetterAuthRefused.make({
         status: O.none(),
@@ -30,5 +31,5 @@ export const takeChallenge = Effect.suspend(() => {
   const token = Redacted.make(field.value)
   field.value = ""
   frame.contentWindow?.location.reload()
-  return Effect.succeed(token)
+  return Effect.succeedSome(token)
 })

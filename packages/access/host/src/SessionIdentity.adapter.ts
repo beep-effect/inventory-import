@@ -96,7 +96,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
   static readonly layer = (build: {
     readonly production: boolean
     readonly emailCode?: boolean
-    readonly widgetSiteKey?: O.Option<string>
+    readonly widgetSiteKey?: string | undefined
   }) =>
     Layer.effect(
       Sessions,
@@ -114,7 +114,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             ? directory.testAccounts(userIds).pipe(Effect.asSome)
             : Effect.succeedNone
           const features = SignInFeatures.make({
-            widgetSiteKey: build.widgetSiteKey ?? O.none(),
+            widgetSiteKey: O.fromUndefinedOr(build.widgetSiteKey),
             emailCode: build.emailCode === true ? O.some(true) : O.none(),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })

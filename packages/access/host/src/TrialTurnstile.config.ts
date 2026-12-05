@@ -33,9 +33,10 @@ export const trialTurnstile = ({
   readonly secret: O.Option<Redacted.Redacted<string>>
   readonly baseURL: string | undefined
 }): Result.Result<O.Option<AuthPluginDeclaration>, string> => {
-  if (sitekey === undefined && O.isNone(secret)) return Result.succeed(O.none())
+  const publicKey = O.fromUndefinedOr(sitekey)
+  if (O.isNone(publicKey) && O.isNone(secret)) return Result.succeed(O.none())
   const configured = O.all({
-    sitekey: O.filter(O.fromUndefinedOr(sitekey), text),
+    sitekey: O.filter(publicKey, text),
     secret: O.filter(secret, flow(Redacted.value<string>, text)),
     url: O.filter(origin(baseURL), (value) => value.protocol === "https:")
   })
