@@ -10,6 +10,7 @@ import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Order from "effect/Order"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -43,13 +44,17 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
   let previous: Record<string, unknown> = yield* Effect.promise(() => generateDrizzleJson({}))
   for (const folder of folders) {
     const current = yield* fs.readFileString(root + folder + "/snapshot.json").pipe(Effect.flatMap(decodeSnapshot))
-    const migration = yield* fs.readFileString(root + folder + "/migration.sql")
+    const migration = yield* fs
+      .readFileString(root + folder + "/migration.sql")
+      .pipe(Effect.flatMap(S.decodeEffect(S.Trim)))
     const ddl = yield* Effect.promise(() => generateMigration(previous, current))
     const expected = folder === "20261204000000_trial" ? [...ddl, directorySessionView + ";"] : ddl
-    expect(statements(Str.split(Str.trim(migration), "\n--> statement-breakpoint\n"))).toEqual(statements(expected))
+    const applied = pipe(migration, Str.split("\n--> statement-breakpoint\n"), statements)
+    expect(applied).toEqual(statements(expected))
     yield* Effect.promise(() => pool.query(migration))
     previous = current
   }
   const declared = yield* Effect.promise(() => generateDrizzleJson({ ...schema, directoryLink }))
-  expect(yield* Effect.promise(() => generateMigration(previous, declared))).toEqual([])
+  const outstanding = yield* Effect.promise(() => generateMigration(previous, declared))
+  expect(outstanding).toEqual([])
 })
