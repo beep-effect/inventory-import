@@ -138,17 +138,23 @@ const transcriptOf = Effect.fn("replay.transcriptOf")(function* (input: {
   readonly read: SegmentReader
 }): Effect.fn.Return<string | UncutReason, never, Digest.Digest> {
   const digest = yield* Digest.Digest
-  const parts: Array<string> = []
-  for (const sha256 of input.session.evidence) {
-    const bytes = yield* input.read(sha256)
-    if (O.isNone(bytes)) return UncutReason.Enum.SegmentsMissing
-    const actual = yield* digest.digestHex(Digest.sha256, bytes.value)
-    if (actual !== sha256) return UncutReason.Enum.DigestMismatch
-    const text = decodeEvidenceText(bytes)
-    if (O.isNone(text)) return UncutReason.Enum.NotText
-    parts.push(text.value)
-  }
-  return A.join(parts, "")
+  const parts = yield* Effect.forEach(
+    input.session.evidence,
+    Effect.fnUntraced(function* (sha256): Effect.fn.Return<string, UncutReason> {
+      const bytes = yield* input.read(sha256)
+      if (O.isNone(bytes)) return yield* Effect.fail(UncutReason.Enum.SegmentsMissing)
+      const actual = yield* digest.digestHex(Digest.sha256, bytes.value)
+      if (actual !== sha256) return yield* Effect.fail(UncutReason.Enum.DigestMismatch)
+      const text = decodeEvidenceText(bytes)
+      if (O.isNone(text)) return yield* Effect.fail(UncutReason.Enum.NotText)
+      return text.value
+    }),
+    { concurrency: 1 }
+  ).pipe(
+    Effect.map((parts) => A.join(parts, "")),
+    Effect.catch(Effect.succeed)
+  )
+  return parts
 })
 
 /**
@@ -166,40 +172,55 @@ export const cutFailedMerges = Effect.fn("replay.cutFailedMerges")(function* (in
   CandidateStore | Digest.Digest
 > {
   const store = yield* CandidateStore
-  let written = 0
-  let alreadyStored = 0
-  const uncut: Array<Uncut> = []
   const refuse = (row: { readonly merge: CommitId; readonly reason: UncutReason }) =>
-    uncut.push(Uncut.make({ repository: input.repository, ...row }))
-  for (const failed of input.failed) {
-    const only = failed.sessions.length === 1 ? A.head(failed.sessions) : O.none<WitnessSession>()
-    if (O.isNone(only)) {
-      refuse({ merge: failed.merge, reason: UncutReason.Enum.SeveralSessions })
-      continue
-    }
-    const session = only.value
-    const transcript = yield* transcriptOf({ session, read: input.read })
-    if (S.is(UncutReason)(transcript)) {
-      refuse({ merge: failed.merge, reason: transcript })
-      continue
-    }
-    const candidate = yield* S.decodeUnknownEffect(S.toType(ReplayCandidate))({
-      repository: input.repository,
-      session: session.session,
-      merge: failed.merge,
-      failure: failed.failure,
-      segments: session.evidence,
-      transcript,
-      cutBy
-    })
-    const result = yield* store.put(candidate)
-    PutResult.match(result, {
-      Written: () => written++,
-      AlreadyStored: () => alreadyStored++,
-      Erased: () => refuse({ merge: failed.merge, reason: UncutReason.Enum.Erased })
-    })
+    O.some(Uncut.make({ repository: input.repository, ...row }))
+  const results = yield* Effect.forEach(
+    input.failed,
+    Effect.fnUntraced(function* (failed): Effect.fn.Return<
+      { readonly written: number; readonly alreadyStored: number; readonly uncut: O.Option<Uncut> },
+      CandidateStoreFailed | S.SchemaError,
+      Digest.Digest
+    > {
+      const only = failed.sessions.length === 1 ? A.head(failed.sessions) : O.none<WitnessSession>()
+      if (O.isNone(only)) {
+        return {
+          uncut: refuse({ merge: failed.merge, reason: UncutReason.Enum.SeveralSessions }),
+          written: 0,
+          alreadyStored: 0
+        }
+      }
+      const session = only.value
+      const transcript = yield* transcriptOf({ session, read: input.read })
+      if (S.is(UncutReason)(transcript)) {
+        return { uncut: refuse({ merge: failed.merge, reason: transcript }), written: 0, alreadyStored: 0 }
+      }
+      const candidate = yield* S.decodeUnknownEffect(S.toType(ReplayCandidate))({
+        repository: input.repository,
+        session: session.session,
+        merge: failed.merge,
+        failure: failed.failure,
+        segments: session.evidence,
+        transcript,
+        cutBy
+      })
+      const result = yield* store.put(candidate)
+      return PutResult.match(result, {
+        Written: () => ({ written: 1, alreadyStored: 0, uncut: O.none<Uncut>() }),
+        AlreadyStored: () => ({ written: 0, alreadyStored: 1, uncut: O.none<Uncut>() }),
+        Erased: () => ({
+          written: 0,
+          alreadyStored: 0,
+          uncut: refuse({ merge: failed.merge, reason: UncutReason.Enum.Erased })
+        })
+      })
+    }),
+    { concurrency: 1 }
+  )
+  return {
+    written: A.reduce(results, 0, (total, row) => total + row.written),
+    alreadyStored: A.reduce(results, 0, (total, row) => total + row.alreadyStored),
+    uncut: A.getSomes(A.map(results, (row) => row.uncut))
   }
-  return { written, alreadyStored, uncut }
 })
 
 /**
@@ -213,12 +234,15 @@ export const localSegments = Effect.fn("replay.localSegments")(function* (
 ): Effect.fn.Return<SegmentReader, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const runs: Array<string> = []
-  for (const queue of ["outbox", "sent"]) {
-    const folder = path.join(data, queue)
-    const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
-    for (const name of names) runs.push(path.join(folder, name, "segments"))
-  }
+  const runs = yield* Effect.forEach(
+    ["outbox", "sent"],
+    Effect.fnUntraced(function* (queue): Effect.fn.Return<ReadonlyArray<string>> {
+      const folder = path.join(data, queue)
+      const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
+      return A.map(names, (name) => path.join(folder, name, "segments"))
+    }),
+    { concurrency: 1 }
+  ).pipe(Effect.map(A.flatten))
   return (sha256) =>
     Effect.forEach(runs, (run) => fs.readFile(path.join(run, `${sha256}.seg`)).pipe(Effect.option), {
       concurrency: 1
@@ -250,14 +274,17 @@ const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
     program: "git",
     args: ["log", "-z", "--first-parent", "--grep=^This reverts commit ", "--format=%H%n%b", input.tip]
   })
-  const pairs: Array<readonly [string, CommitId]> = []
-  for (const record of A.filter(Str.split(log, "\0"), Str.isNonEmpty)) {
-    const [sha = ""] = Str.split(Str.trim(record), "\n")
-    const target = /^This reverts commit ([a-f0-9]{40})(?:\.|,|$)/m.exec(record)?.[1]
-    if (target === undefined || target === sha) continue
-    pairs.push([target, yield* S.decodeEffect(CommitId)(sha)])
-  }
-  return R.fromEntries(pairs)
+  const entries = yield* Effect.forEach(
+    A.filter(Str.split(log, "\0"), Str.isNonEmpty),
+    Effect.fnUntraced(function* (record): Effect.fn.Return<O.Option<readonly [string, CommitId]>, S.SchemaError> {
+      const [sha = ""] = Str.split(Str.trim(record), "\n")
+      const target = /^This reverts commit ([a-f0-9]{40})(?:\.|,|$)/m.exec(record)?.[1]
+      if (target === undefined || target === sha) return O.none()
+      return O.some([target, yield* S.decodeEffect(CommitId)(sha)] as const)
+    }),
+    { concurrency: 1 }
+  )
+  return R.fromEntries(A.getSomes(entries))
 })
 
 /**
@@ -284,54 +311,62 @@ export const replayCandidates = Effect.fn("agents.replayCandidates")(function* (
   })
   const merges = A.groupBy(linked, (row) => row.merge)
   const reverts = yield* revertsOn({ clone: enrolled.clones[0], tip })
-  let judged = 0
-  let unjudged = 0
-  const failed: Array<FailedMerge> = []
-  for (const rows of R.values(merges)) {
-    const merge = A.headNonEmpty(rows).merge
-    const linkedSessions = A.dedupeWith(
-      A.map(rows, (row) => row.session),
-      (a, b) => a.session.harness === b.session.harness && a.session.sessionId === b.session.sessionId
-    )
-    const revert = R.get(reverts, merge)
-    if (O.isSome(revert)) {
-      judged++
-      failed.push(
-        FailedMerge.make({
-          merge,
-          failure: Reverted.make({ kind: "Reverted", by: revert.value }),
-          sessions: linkedSessions
-        })
+  const judgments = yield* Effect.forEach(
+    R.values(merges),
+    Effect.fnUntraced(function* (rows): Effect.fn.Return<
+      { readonly judged: boolean; readonly failure: O.Option<FailedMerge> },
+      never,
+      ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const merge = A.headNonEmpty(rows).merge
+      const linkedSessions = A.dedupeWith(
+        A.map(rows, (row) => row.session),
+        (a, b) => a.session.harness === b.session.harness && a.session.sessionId === b.session.sessionId
       )
-      continue
-    }
-    const raw = yield* runOutcomeReader({
-      program: "beep-cli",
-      cwd: path.resolve("."),
-      args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
-    }).pipe(Effect.option)
-    const reading = O.isSome(raw)
-      ? yield* S.decodeEffect(S.fromJsonString(ReworkResult))(raw.value).pipe(Effect.option)
-      : O.none<ReworkResult>()
-    if (O.isNone(reading) || reading.value.merge !== merge || reading.value.mark === "Unknown") {
-      unjudged++
-      continue
-    }
-    judged++
-    const rewrites = reading.value.rewrites
-    if (reading.value.mark !== "Reworked" || !A.isReadonlyArrayNonEmpty(rewrites)) continue
-    failed.push(
-      FailedMerge.make({
-        merge,
-        failure: Reworked.make({
-          kind: "Reworked",
-          by: A.dedupe(A.map(rewrites, (row) => row.by)),
-          lines: A.reduce(rewrites, 0, (total, row) => total + row.lines)
-        }),
-        sessions: linkedSessions
-      })
-    )
-  }
+      const revert = R.get(reverts, merge)
+      if (O.isSome(revert)) {
+        return {
+          judged: true,
+          failure: O.some(
+            FailedMerge.make({
+              merge,
+              failure: Reverted.make({ kind: "Reverted", by: revert.value }),
+              sessions: linkedSessions
+            })
+          )
+        }
+      }
+      const reading = yield* runOutcomeReader({
+        program: "beep-cli",
+        cwd: path.resolve("."),
+        args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
+      }).pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(ReworkResult))), Effect.option)
+      if (O.isNone(reading) || reading.value.merge !== merge || reading.value.mark === "Unknown") {
+        return { judged: false, failure: O.none<FailedMerge>() }
+      }
+      const rewrites = reading.value.rewrites
+      if (reading.value.mark !== "Reworked" || !A.isReadonlyArrayNonEmpty(rewrites))
+        return { judged: true, failure: O.none<FailedMerge>() }
+      return {
+        judged: true,
+        failure: O.some(
+          FailedMerge.make({
+            merge,
+            failure: Reworked.make({
+              kind: "Reworked",
+              by: A.dedupe(A.map(rewrites, (row) => row.by)),
+              lines: A.reduce(rewrites, 0, (total, row) => total + row.lines)
+            }),
+            sessions: linkedSessions
+          })
+        )
+      }
+    }),
+    { concurrency: 1 }
+  )
+  const judged = A.reduce(judgments, 0, (total, row) => total + Number(row.judged))
+  const unjudged = judgments.length - judged
+  const failed = A.getSomes(A.map(judgments, (row) => row.failure))
   const read = yield* localSegments(input.data)
   const cut = yield* cutFailedMerges({ repository: enrolled.repository, failed, read })
   return CutSummary.make({

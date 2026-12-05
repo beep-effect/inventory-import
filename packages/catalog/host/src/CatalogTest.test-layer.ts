@@ -9,7 +9,11 @@
 import { Answerer } from "@inventory/catalog-domain/Answer/Answerer.port"
 import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 
-/** The catalog's test layers. */
+/**
+ * The catalog's test layers.
+ *
+ * @category constants
+ */
 export const CatalogTest = {
   /** Every port in memory. Pass `answerer` for a scripted model, `calls` for what is left of the day's allowance. */
   memory: catalogMemory,

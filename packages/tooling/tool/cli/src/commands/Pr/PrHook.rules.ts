@@ -4,6 +4,8 @@
  * provenance footer; and `gh pr merge`, which merges past the merge gate (`pr merge`), all but `--disable-auto`. The
  * refusal names the line to write instead.
  *
+ * **Details**
+ *
  * The command is split into simple commands the way a shell would at `;`, `&&`, `||`, `|`, `&`, a line break and
  * parentheses (so `$(gh pr create …)` is read too), and each into words with its quotes taken off. A simple command
  * is read when its first word, after `VAR=value` assignments and `env`, `command`, `exec`, `time` or `nohup`, is `gh`
@@ -79,7 +81,7 @@ const step: {
 /**
  * A shell command as its simple commands, each as its words with the quotes taken off.
  *
- * @category parsing
+ * @category getters
  */
 export const simpleCommands = (command: string): ReadonlyArray<Words> =>
   endCommand(A.reduce(A.fromIterable(command), started, step)).commands
@@ -89,7 +91,7 @@ const wrappers = ["env", "command", "exec", "time", "nohup"]
 /**
  * The words from the program on: assignments and wrappers before it dropped.
  *
- * @category parsing
+ * @category getters
  */
 export const program = (words: Words): Words =>
   A.dropWhile(words, (word) => A.contains(wrappers, word) || O.isSome(Str.match(/^[A-Za-z_][A-Za-z0-9_]*=/)(word)))
@@ -188,14 +190,12 @@ const mergeRefusal = (args: Words): string => {
 }
 
 /** The words without `-R <repo>` or `--repo <repo>`, whose value would otherwise read as the subcommand. */
-const withoutRepo = (args: Words): Words =>
-  A.reduce(args, { kept: A.empty<string>(), skip: false }, (state, word) =>
-    state.skip
-      ? { kept: state.kept, skip: false }
-      : word === "-R" || word === "--repo"
-        ? { kept: state.kept, skip: true }
-        : { kept: A.append(state.kept, word), skip: false }
-  ).kept
+const withoutRepo = (args: Words): Words => {
+  const [, kept] = A.mapAccum(args, false, (skip, word): [boolean, O.Option<string>] =>
+    skip ? [false, O.none()] : word === "-R" || word === "--repo" ? [true, O.none()] : [false, O.some(word)]
+  )
+  return A.getSomes(kept)
+}
 
 /** The refusal for one simple command, if it is one the hook refuses. */
 const refusalOf = (words: Words): O.Option<string> => {
@@ -225,7 +225,7 @@ const refusalOf = (words: Words): O.Option<string> => {
  * The refusal for a Bash command, if any of its simple commands runs `gh pr create`, `gh pr edit` with a body, or
  * `gh pr merge` other than `--disable-auto`.
  *
- * @category rules
+ * @category getters
  */
 export const refusalFor = (command: string): O.Option<string> =>
   A.head(A.filterMap(simpleCommands(command), Filter.fromPredicateOption(refusalOf)))

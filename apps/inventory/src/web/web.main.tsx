@@ -33,7 +33,7 @@ if (import.meta.env.DEV) {
   prefetchChunk(() => import("react-grab"))
 }
 
-// Install the model and Review messages before drawing the app.
+// Install the model's trouble messages before drawing the app.
 installTroubleSentences((reader) => R.map(modelSentences, (_english, kind) => reader.say(kind, modelTroubles)))
 installReviewActFailures()
 

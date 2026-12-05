@@ -15,13 +15,15 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type { DocApi, DocLink, DocLinkSymbol, DocRange } from "./DocModel.schema.ts"
-import { DocLinkResolution } from "./DocModel.schema.ts"
+import type { DocApi, DocLink, DocLinkSymbol, DocRange } from "@beep/doc-model/DocModel.schema"
+import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
 /**
  * A link as its text writes it: the whole, the name it points at, and the display text after a bar or a space.
@@ -75,7 +77,11 @@ export const writtenLinks = (source: string): ReadonlyArray<WrittenLink> =>
  */
 export const isUrlTarget = (target: string): boolean => /^https?:\/\//.test(target)
 
-/** The fields a link needs to identify its target across packages. */
+/**
+ * The fields a link needs to identify its target across packages.
+ *
+ * @category models
+ */
 export type LinkTarget = Pick<
   DocApi.Encoded,
   "id" | "moduleName" | "apiFqn" | "apiName" | "localName" | "source" | "twins"
@@ -139,20 +145,6 @@ const fromCandidates = (candidates: ReadonlyArray<LinkTarget>): O.Option<DocLink
 
 const rangeKey = (symbol: DocLinkSymbol.Encoded): string => `${symbol.file}:${symbol.range[0]}:${symbol.range[1]}`
 
-const pushInto =
-  (table: MutableHashMap.MutableHashMap<string, ReadonlyArray<LinkTarget>>) =>
-  (entry: readonly [string, LinkTarget]): void => {
-    const [key, api] = entry
-    MutableHashMap.set(
-      table,
-      key,
-      A.append(
-        O.getOrElse(MutableHashMap.get(table, key), () => A.empty<LinkTarget>()),
-        api
-      )
-    )
-  }
-
 /**
  * Where a link is read from: the module it is written in and the namespaces around it.
  *
@@ -172,23 +164,31 @@ export interface LinkPlace {
 export const linkResolver = (
   apis: ReadonlyArray<LinkTarget>
 ): ((place: LinkPlace) => (link: DocLink.Encoded) => DocLinkResolution.Encoded) => {
-  const byModuleAndName = MutableHashMap.empty<string, LinkTarget>()
-  const bySourceRange = MutableHashMap.empty<string, LinkTarget>()
-  const byName = MutableHashMap.empty<string, ReadonlyArray<LinkTarget>>()
-  const byFile = MutableHashMap.empty<string, ReadonlyArray<LinkTarget>>()
-  A.forEach(apis, (api) => {
-    MutableHashMap.set(byModuleAndName, `${api.moduleName}:${api.apiName}`, api)
-    MutableHashMap.set(bySourceRange, rangeKey(api.source), api)
-    // A link to a twin's declaration means the record it is folded into.
-    A.forEach(api.twins, (twin) => MutableHashMap.set(bySourceRange, rangeKey(twin.source), api))
-    pushInto(byFile)([api.source.file, api])
-    A.forEach(A.dedupe([api.apiName, api.localName]), (name) => pushInto(byName)([name, api]))
-  })
-  const inFile = (file: string): ReadonlyArray<LinkTarget> =>
-    O.getOrElse(MutableHashMap.get(byFile, file), () => A.empty<LinkTarget>())
+  const byModuleAndName = HashMap.fromIterable(A.map(apis, (api) => [`${api.moduleName}:${api.apiName}`, api] as const))
+  // A link to a twin's declaration means the record it is folded into.
+  const bySourceRange = HashMap.fromIterable(
+    Iterable.flatMap(apis, (api) =>
+      Iterable.map(
+        Iterable.prepend(
+          Iterable.map(api.twins, (twin) => twin.source),
+          api.source
+        ),
+        (source) => [rangeKey(source), api] as const
+      )
+    )
+  )
+  const byFile = A.groupBy(apis, (api) => api.source.file)
+  const byName = R.map(
+    A.groupBy(
+      A.flatMap(apis, (api) => A.map(A.dedupe([api.apiName, api.localName]), (name) => ({ name, api }))),
+      ({ name }) => name
+    ),
+    (named) => A.map(named, ({ api }) => api)
+  )
+  const inFile = (file: string): ReadonlyArray<LinkTarget> => O.getOrElse(R.get(byFile, file), A.empty)
   const bySymbol = (link: DocLink.Encoded): O.Option<DocLinkResolution.Encoded> =>
     O.flatMap(O.fromNullishOr(link.symbol), (symbol) =>
-      O.orElse(O.map(MutableHashMap.get(bySourceRange, rangeKey(symbol)), resolved), () => {
+      O.orElse(O.map(HashMap.get(bySourceRange, rangeKey(symbol)), resolved), () => {
         const names = namesOf(link.target)
         const named = A.filter(inFile(symbol.file), matchesNames(names))
         const near = A.sort(
@@ -208,19 +208,16 @@ export const linkResolver = (
     O.getOrElse(bySymbol(link), () => {
       const targets = targetForms(link.target)
       const local = A.findFirst(targets, (target) =>
-        O.orElse(MutableHashMap.get(byModuleAndName, `${place.moduleName}:${target}`), () =>
+        O.orElse(HashMap.get(byModuleAndName, `${place.moduleName}:${target}`), () =>
           Str.includes(".")(target) || A.isReadonlyArrayEmpty(place.namespacePath)
             ? O.none()
-            : MutableHashMap.get(
-                byModuleAndName,
-                `${place.moduleName}:${A.join([...place.namespacePath, target], ".")}`
-              )
+            : HashMap.get(byModuleAndName, `${place.moduleName}:${A.join([...place.namespacePath, target], ".")}`)
         )
       )
       return O.getOrElse(
         O.orElse(O.map(local, resolved), () =>
           fromCandidates(
-            A.flatMap(targets, (target) => O.getOrElse(MutableHashMap.get(byName, target), () => A.empty<LinkTarget>()))
+            A.flatMap(targets, (target) => O.getOrElse(R.get(byName, target), () => A.empty<LinkTarget>()))
           )
         ),
         () => notFound

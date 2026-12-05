@@ -23,6 +23,12 @@ import { GitHub } from "../Pr/GitHub.service.ts"
 import { openPr, openRequest, outcomeLines } from "../Pr/Pr.task.ts"
 import type { SessionSources } from "../Pr/SessionSources.service.ts"
 import type { DocExtractor, DocPackage } from "./DocExtract.service.ts"
+import {
+  categoryLedgerFile,
+  categoryReviewTargets,
+  encodeCategoryLedger,
+  readCategoryLedger
+} from "./DocLoopCategories.task.ts"
 import { stalePackage } from "./DocStale.task.ts"
 
 type PublicationServices =
@@ -51,15 +57,20 @@ const git = (args: ReadonlyArray<string>) => checked({ command: "git", args })
 const head = git(["rev-parse", "--verify", "HEAD"]).pipe(Effect.map(Str.trim))
 
 /**
- * Checks that review starts from a clean copy of the local main tracking ref.
+ * Pins the clean checkout used for review. Automatic publication starts at the local main tracking ref.
  *
  * @category programs
  */
-export const docLoopBase = Effect.fn("Docs.loopBase")(function* (): Effect.fn.Return<string, RepoError, Repo> {
+export const docLoopBase = Effect.fn("Docs.loopBase")(function* ({
+  applyOnly
+}: {
+  readonly applyOnly: boolean
+}): Effect.fn.Return<string, RepoError, Repo> {
   const state = yield* git(["status", "--porcelain=v1", "--untracked-files=all"])
   if (Str.isNonEmpty(state))
     return yield* RepoError.make({ path: "docs loop", message: "Start the loop in a clean dedicated checkout" })
   const current = yield* head
+  if (applyOnly) return current
   const base = yield* git(["rev-parse", "--verify", "refs/remotes/origin/main"]).pipe(Effect.map(Str.trim))
   if (current !== base)
     return yield* RepoError.make({ path: "docs loop", message: "Start the package review at origin/main" })
@@ -121,6 +132,14 @@ class ReviewReceipt extends S.Opaque<ReviewReceipt, { readonly brand: unique sym
     }),
     startedAt: S.NonEmptyString.annotateKey({ description: "The original branch ref or detached HEAD" }),
     branch: S.NonEmptyString.annotateKey({ description: "The branch owned by this review" }),
+    applyOnly: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the reviewed edits stay in the original checkout" }),
+      S.withDecodingDefaultKey(Effect.succeed(false))
+    ),
+    writtenCategories: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the review includes unchanged written categories" }),
+      S.withDecodingDefaultKey(Effect.succeed(false))
+    ),
     files: S.Array(ReviewFile).annotateKey({ description: "The expected updates at the current phase" }),
     reviewed: S.Array(S.String).annotateKey({ description: "The export IDs cleared by the review" }),
     ledgerBefore: S.String.annotateKey({ description: "The fingerprint ledger read at the reviewed base" }),
@@ -233,12 +252,13 @@ const savedWorktree = Effect.fn("Docs.savedLoopWorktree")(function* (input: {
   const { dir, files, branch, base } = receipt
   const refuse = (message: string) => RepoError.make({ path: branch, message })
   const current = yield* head
-  const actualBranch = yield* branchName
+  const actualBranch = yield* checkoutName
+  const expectedBranch = receipt.applyOnly ? receipt.startedAt : `refs/heads/${branch}`
   const actualFiles = yield* changedFiles()
   const names = A.map(files, (row) => row.file)
   if (
     current !== base ||
-    actualBranch !== branch ||
+    actualBranch !== expectedBranch ||
     (applying
       ? !A.every(actualFiles, (file) => A.contains(names, file))
       : !samePaths({ expected: names, actual: actualFiles }))
@@ -335,6 +355,36 @@ const applyReview = Effect.fn("Docs.applyLoopReview")(function* (
   yield* savedWorktree({ receipt, applying: false })
 })
 
+const planCategoryLedger = Effect.fn("Docs.planCategoryLedger")(function* (input: {
+  readonly pkg: DocPackage
+  readonly receipt: ReviewReceipt
+  readonly files: ReadonlyArray<ReviewFile>
+}): Effect.fn.Return<ReadonlyArray<ReviewFile>, RepoError, Repo | DocExtractor | FileSystem.FileSystem> {
+  const { pkg, receipt, files } = input
+  const categoryFile = categoryLedgerFile(pkg)
+  yield* checkDocLoopWrites({ dir: pkg.dir, files: [categoryFile] })
+  const ledger = yield* readCategoryLedger(categoryFile)
+  const categories = yield* categoryReviewTargets(pkg)
+  yield* savedWorktree({ receipt, applying: false })
+  const content = yield* encodeCategoryLedger({
+    file: categoryFile,
+    hashes: A.map(categories.rows, ({ hash }) => hash)
+  })
+  const original = yield* contentAt(categoryFile)
+  if (original.content !== ledger.before)
+    return yield* RepoError.make({ path: categoryFile, message: "The category ledger changed during the review" })
+  if (content !== ledger.before && (ledger.before !== null || A.isReadonlyArrayNonEmpty(categories.rows))) {
+    yield* assertBaseMode({
+      base: receipt.base,
+      file: categoryFile,
+      mode: original.mode,
+      isNew: ledger.before === null
+    })
+    return A.append(files, ReviewFile.make({ file: categoryFile, before: ledger.before, content, mode: original.mode }))
+  }
+  return files
+})
+
 const planLedger = Effect.fn("Docs.planLoopLedger")(function* (input: {
   readonly pkg: DocPackage
   readonly receipt: ReviewReceipt
@@ -356,7 +406,7 @@ const planLedger = Effect.fn("Docs.planLoopLedger")(function* (input: {
     O.exists(planned.update, (update) => update.before !== receipt.ledgerBefore)
   )
     return yield* refuse()
-  const files = O.match(planned.update, {
+  const fingerprintFiles = O.match(planned.update, {
     onNone: () => receipt.files,
     onSome: (update) =>
       A.append(
@@ -369,6 +419,9 @@ const planLedger = Effect.fn("Docs.planLoopLedger")(function* (input: {
         })
       )
   })
+  const files = receipt.writtenCategories
+    ? yield* planCategoryLedger({ pkg, receipt, files: fingerprintFiles })
+    : fingerprintFiles
   const checkpoint = ReviewReceipt.make({ ...receipt, files, planned: true })
   yield* putReceipt({ path, receipt: checkpoint, first: false })
   return checkpoint
@@ -427,13 +480,17 @@ const publishSaved = Effect.fn("Docs.continueLoopPublication")(function* (input:
   const github = yield* GitHub
   const refuse = (message: string) => RepoError.make({ path: receipt.branch, message })
   if (receipt.branch !== branchFor(receipt)) return yield* refuse("The receipt does not name its owned branch")
-  yield* reviewBranch(receipt)
+  if (!receipt.applyOnly) yield* reviewBranch(receipt)
   const current = yield* head
   if (current === receipt.base) {
     yield* applyReview(receipt)
     if (!receipt.planned) {
       receipt = yield* planLedger({ pkg, receipt, path })
       yield* applyReview(receipt)
+    }
+    if (receipt.applyOnly) {
+      yield* repo.remove(path)
+      return [receipt.body, "Reviewed edits and fingerprints are ready in the worktree."]
     }
     if (A.isReadonlyArrayEmpty(receipt.files)) {
       yield* repo.remove(path)
@@ -448,7 +505,8 @@ const publishSaved = Effect.fn("Docs.continueLoopPublication")(function* (input:
     yield* git(["--literal-pathspecs", "add", "--", ...files])
     yield* git(["--literal-pathspecs", "commit", "--only", "-m", receipt.title, "--", ...files])
   }
-  if (!receipt.planned) return yield* refuse("The branch advanced before its saved review was applied")
+  if (receipt.applyOnly || !receipt.planned)
+    return yield* refuse("The branch advanced before its saved review was applied")
   const commit = yield* head
   yield* confirmedCommit({ receipt, commit })
   const ref = `refs/heads/${receipt.branch}`
@@ -535,11 +593,14 @@ const continuePublication = Effect.fn("Docs.lockLoopPublication")(function* (
       const allowed = [
         ...pkg.files,
         `${pkg.dir}/ledgers/docs-reviewed.json`,
-        `${pkg.dir}/ledgers/docs-prose-reviewed.json`
+        `${pkg.dir}/ledgers/docs-prose-reviewed.json`,
+        ...(receipt.writtenCategories ? [categoryLedgerFile(pkg)] : [])
       ]
       if (
         receipt.branch !== input.receipt.branch ||
         receipt.base !== input.receipt.base ||
+        receipt.applyOnly !== input.receipt.applyOnly ||
+        receipt.writtenCategories !== input.receipt.writtenCategories ||
         receipt.dir !== pkg.dir ||
         !A.every(receipt.files, (row) => A.contains(allowed, row.file)) ||
         A.dedupe(A.map(receipt.files, (row) => row.file)).length !== receipt.files.length
@@ -557,6 +618,8 @@ const continuePublication = Effect.fn("Docs.lockLoopPublication")(function* (
  */
 export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
   readonly pkg: DocPackage
+  readonly applyOnly: boolean
+  readonly writtenCategories: boolean
 }): Effect.fn.Return<O.Option<ReadonlyArray<string>>, RepoError, PublicationServices> {
   const repo = yield* Repo
   const path = yield* receiptPath
@@ -570,6 +633,15 @@ export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
       path,
       message: `This worktree has a saved review for ${receipt.dir} on ${receipt.branch}`
     })
+  if (receipt.applyOnly !== input.applyOnly)
+    return yield* RepoError.make({
+      path,
+      message: receipt.applyOnly
+        ? "Resume the saved review with --apply-only"
+        : "Resume the saved review without --apply-only"
+    })
+  if (receipt.writtenCategories !== input.writtenCategories)
+    return yield* RepoError.make({ path, message: "Resume the saved review with its original written-category flag" })
   const lines = yield* continuePublication({ receipt, path, pkg: input.pkg })
   return O.some(lines)
 })
@@ -581,6 +653,8 @@ export const resumeDocLoop = Effect.fn("Docs.resumeLoop")(function* (input: {
  */
 export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   readonly pkg: DocPackage
+  readonly applyOnly: boolean
+  readonly writtenCategories: boolean
   readonly base: string
   readonly edits: ReadonlyArray<{ readonly file: string; readonly before: string | null; readonly content: string }>
   readonly reviewed: ReadonlyArray<string>
@@ -588,11 +662,11 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   readonly title: string
   readonly body: string
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, PublicationServices> {
-  const { pkg, base, edits, reviewed, ledgerBefore, title, body } = input
+  const { pkg, applyOnly, writtenCategories, base, edits, reviewed, ledgerBefore, title, body } = input
   const path = yield* receiptPath
   const refuse = (message: string) => RepoError.make({ path, message })
   const dir = pkg.dir
-  const current = yield* docLoopBase()
+  const current = yield* docLoopBase({ applyOnly })
   if (current !== base) return yield* refuse("The review base changed before its plan could be saved")
   const startedAt = yield* checkoutName
   const publicationId = Str.replaceAll("-", "")(SecureRandom.uuidV4Unsafe())
@@ -611,6 +685,8 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
   const receipt = ReviewReceipt.make({
     dir,
     branch,
+    applyOnly,
+    writtenCategories,
     base,
     publicationId,
     startedAt,
@@ -621,7 +697,7 @@ export const publishDocLoop = Effect.fn("Docs.publishLoop")(function* (input: {
     body,
     planned: false
   })
-  const still = yield* docLoopBase()
+  const still = yield* docLoopBase({ applyOnly })
   const checkout = yield* checkoutName
   if (still !== base || checkout !== startedAt) return yield* refuse("The original checkout changed during review")
   yield* putReceipt({ path, receipt, first: true })

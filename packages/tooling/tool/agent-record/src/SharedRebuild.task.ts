@@ -15,6 +15,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -66,7 +67,11 @@ const uploadWitnessTables = Effect.fn("agents.uploadWitnessTables")(function* (i
   }
 })
 
-/** Use the stamped object key for each sender and publish a compare-and-swap generation pointer. */
+/**
+ * Use the stamped object key for each sender and publish a compare-and-swap generation pointer.
+ *
+ * @category programs
+ */
 export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(input: {
   readonly url: string
   readonly erase?: true
@@ -89,32 +94,39 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const data = yield* fs.makeTempDirectoryScoped()
-  let senders = HashMap.empty<string, { readonly person: GitHubLogin; readonly machine: MachineName }>()
-  let cursor: string | undefined
-  do {
-    const page = yield* client
-      .list({ query: cursor === undefined ? {} : { cursor } })
-      .pipe(Effect.mapError(stopped("Could not list shared evidence.")))
-    for (const key of page.keys) {
-      const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-      const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
-        prefix,
-        personPart,
-        machinePart,
-        runPart,
-        A.join(rest, "/")
-      ])
-      const bytes = yield* client
-        .read({ query: { person, machine, run, file } })
-        .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
-      const folder = `${person}.${machine}.${run}`
-      senders = HashMap.set(senders, folder, { person, machine })
-      const target = path.join(data, "sent", folder, file)
-      yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-      yield* fs.writeFile(target, bytes)
-    }
-    cursor = page.cursor
-  } while (cursor !== undefined)
+  const senders = yield* Stream.paginate(O.none<string>(), (cursor) =>
+    client.list({ query: O.isNone(cursor) ? {} : { cursor: cursor.value } }).pipe(
+      Effect.mapBoth({
+        onFailure: stopped("Could not list shared evidence."),
+        onSuccess: (page) => [page.keys, O.map(O.fromUndefinedOr(page.cursor), O.some)]
+      })
+    )
+  ).pipe(
+    Stream.runFoldEffect(
+      HashMap.empty<string, { readonly person: GitHubLogin; readonly machine: MachineName }>,
+      Effect.fnUntraced(function* (senders, key): Effect.fn.Return<
+        HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>,
+        S.SchemaError | RebuildStopped | PlatformError.PlatformError
+      > {
+        const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
+        const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+          prefix,
+          personPart,
+          machinePart,
+          runPart,
+          A.join(rest, "/")
+        ])
+        const bytes = yield* client
+          .read({ query: { person, machine, run, file } })
+          .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
+        const folder = `${person}.${machine}.${run}`
+        const target = path.join(data, "sent", folder, file)
+        yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+        yield* fs.writeFile(target, bytes)
+        return HashMap.set(senders, folder, { person, machine })
+      })
+    )
+  )
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
   let unreadByRepository = HashMap.empty<RepositoryName, HashSet.HashSet<string>>()
   const summary = yield* rebuild({
@@ -160,5 +172,9 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   return { summary, generation }
 })
 
-/** Rebuild and print coverage through the existing command. */
+/**
+ * Publish the shared rebuild and return its summary.
+ *
+ * @category programs
+ */
 export const sharedRebuild = (url: string) => publishSharedRebuild({ url }).pipe(Effect.map((result) => result.summary))

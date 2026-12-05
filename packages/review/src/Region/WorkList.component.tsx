@@ -26,7 +26,11 @@ import { useControls } from "./RegionReader.hook.ts"
 import { StripScope } from "./WorkList.atoms.ts"
 import { ListMode } from "./values/ListMode.value.ts"
 
-/** What the work list is given: the kinds with their counts, the kind on screen, and how it stands. */
+/**
+ * What the work list is given: the kinds with their counts, the kind on screen, and how it stands.
+ *
+ * @category models
+ */
 export type WorkListProps = {
   readonly items: ReadonlyArray<WorkItem>
   /** The kind the table is showing; none while it shows another view (Ready, All). */
@@ -39,6 +43,8 @@ export type WorkListProps = {
  * The problem kinds as a work list: the person picks the kind to work on, sees how many of each are left, and a tick
  * once a kind is done. One component in two shapes: a narrow `Rail` beside the table where there is room for it, one
  * row of toggle chips above the table where there is not. The arrow keys move along it (a toggle group).
+ *
+ * @category constructors
  */
 export function WorkList(props: WorkListProps) {
   const reader = useAtomValue(ReaderScope.use())

@@ -3,6 +3,8 @@ type: Decision
 title: "create-package offers a fifth foundation kind, browser, and the shared browser package is made with it"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.schema.ts
 ---
 
 Raised by the dry run of 2026-11-29 on the decision that

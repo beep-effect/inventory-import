@@ -68,8 +68,7 @@ const drawn = (cell: unknown) =>
     : cell
 
 /**
- * The markup each cell drew while the cells were written inside ListTable.component.tsx (before ui-grammar step 8):
- * the classes and the hover words, byte for byte.
+ * Checks the rendered markup for each cell, including the classes and the text a hover reveals.
  */
 it("draws each kind of cell as it did, with its classes and its words on hover", () => {
   const registry = AtomRegistry.make()

@@ -15,7 +15,7 @@ import { authChecks } from "./internal/authChecks.ts"
 /**
  * `account`: one way a user signs in.
  *
- * @category tables
+ * @category models
  */
 export const account = sqliteTable(
   "account",

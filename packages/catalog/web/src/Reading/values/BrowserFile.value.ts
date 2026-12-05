@@ -38,5 +38,10 @@ export const BrowserFile = S.instanceOf(File, {
 
 export type BrowserFile = typeof BrowserFile.Type
 export declare namespace BrowserFile {
+  /**
+   * The encoded form accepted by the `BrowserFile` schema.
+   *
+   * @category models
+   */
   export type Encoded = File
 }

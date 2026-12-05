@@ -12,7 +12,15 @@ import { ViewChange } from "@inventory/catalog-contract/Assistant/values/ViewCha
 import { $I } from "../../internal/identity.ts"
 import { Patch } from "./Patch.value.ts"
 
-/** One change a request made, what it says, what takes it back, and whether the person removed it. */
+/**
+ * An assistant change with its label and inverse patch
+ *
+ * **Details**
+ *
+ * One change a request made, what it says, what takes it back, and whether the person removed it.
+ *
+ * @category models
+ */
 export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }>()(
   S.Struct({
     change: ViewChange,
@@ -22,6 +30,11 @@ export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }
   }).pipe($I.annotate("Applied", { description: "An assistant change with its label and inverse patch" }))
 ) {}
 export declare namespace Applied {
+  /**
+   * The encoded form accepted by the `Applied` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly change: ViewChange.Encoded
     readonly label: string

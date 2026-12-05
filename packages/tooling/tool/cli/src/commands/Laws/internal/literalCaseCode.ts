@@ -6,6 +6,8 @@
  * refused (`HttpError`, `Csv`, `Lf`), a single capital (`M`) is not. The empty string is never refused. The calls it
  * reads, each by the name its import gives:
  *
+ * **Details**
+ *
  * - `LiteralKit([...])`, imported from `@beep/schema/LiteralKit`: each string of its list.
  * - On `effect/Schema`'s namespace, whatever its local name: `S.Literals([...])`, each string of its list;
  *   `S.Literal("x")`, `S.tag("x")`, `S.tagDefaultOmit("x")` and `S.TaggedStruct("x", …)`, the string it is handed
@@ -43,6 +45,8 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -57,14 +61,22 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { children, isNode, nodes, parsedAs, sourceOf, syntaxNodeTypes } from "./tryCode.ts"
 
-/** One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead. */
+/**
+ * One member that is not PascalCase: its line, from 1, the member as written, and the word to write instead.
+ *
+ * @category models
+ */
 export interface LiteralCasePlace {
   readonly line: number
   readonly member: string
   readonly word: string
 }
 
-/** What reading one file gives: its places and its empty marks, or where and why the law stopped. */
+/**
+ * What reading one file gives: its places and its empty marks, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface LiteralCaseRead {
   /** Each member that is not PascalCase, in order of line; none when the law stopped. */
   readonly found: ReadonlyArray<LiteralCasePlace>
@@ -90,7 +102,15 @@ const escapes: Readonly<Record<string, string>> = { "\\": "\\\\", '"': '\\"', "\
  * Whether a word has PascalCase's shape: a capital, then letters and digits. A word `pascalWord` makes has it when it
  * has a letter; a member needs more (`isPascalCase`).
  *
- * @example isPascalWord("SignIn") // true
+ * **Example** (Whether a word has PascalCase's shape: a capital, then letters and digits)
+ *
+ * ```ts
+ * import { isPascalWord } from "./literalCaseCode.ts"
+ *
+ * isPascalWord("SignIn") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const isPascalWord = (word: string): boolean => pascal.test(word)
 
@@ -98,7 +118,15 @@ export const isPascalWord = (word: string): boolean => pascal.test(word)
  * A member as the law prints it: quoted, with a quote, a backslash, a tab and a line end written as escapes, so a
  * member that is only white space is seen.
  *
- * @example quoted("a\nb") // "\"a\\nb\""
+ * **Example** (Quoting a newline in generated source)
+ *
+ * ```ts
+ * import { quoted } from "./literalCaseCode.ts"
+ *
+ * quoted("a\nb") // => "\"a\\nb\""
+ * ```
+ *
+ * @category formatting
  */
 export const quoted = (member: string): string =>
   `"${A.join(
@@ -109,8 +137,16 @@ export const quoted = (member: string): string =>
 /**
  * The PascalCase word for a member: each of its words cased as one, an acronym too.
  *
- * @example pascalWord("sign-in") // "SignIn"
- * @example pascalWord("HTTPError") // "HttpError"
+ * **Example** (The PascalCase word for a member: each of its words cased as one, an acronym too)
+ *
+ * ```ts
+ * import { pascalWord } from "./literalCaseCode.ts"
+ *
+ * pascalWord("sign-in") // => "SignIn"
+ * pascalWord("HTTPError") // => "HttpError"
+ * ```
+ *
+ * @category formatting
  */
 export const pascalWord = (member: string): string =>
   A.join(
@@ -124,8 +160,16 @@ export const pascalWord = (member: string): string =>
  * Whether a member is PascalCase, or empty, which is never refused: a capital, then letters and digits, each word of
  * it cased as one, an acronym too: `Csv`, never `CSV`.
  *
- * @example isPascalCase("HttpError") // true
- * @example isPascalCase("HTTPError") // false
+ * **Example** (Recognizing a PascalCase error name)
+ *
+ * ```ts
+ * import { isPascalCase } from "./literalCaseCode.ts"
+ *
+ * isPascalCase("HttpError") // => true
+ * isPascalCase("HTTPError") // => false
+ * ```
+ *
+ * @category predicates
  */
 export const isPascalCase = (member: string): boolean =>
   Str.isEmpty(member) || (isPascalWord(member) && pascalWord(member) === member)
@@ -255,26 +299,25 @@ interface Held {
  * Every node of a tree once, each with the start of its nearest statement, property, class field or array element,
  * when no function and no call the law reads (`reads`) stands between them.
  */
-const heldNodes = (input: { readonly program: Node; readonly reads: (node: Node) => boolean }): ReadonlyArray<Held> => {
-  const all: Array<Held> = []
-  const left: Array<Held> = [{ node: input.program, holder: O.none() }]
-  while (A.isArrayNonEmpty(left)) {
-    const held = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    all.push(held)
+function* heldNodes(input: { readonly program: Node; readonly reads: (node: Node) => boolean }): Generator<Held> {
+  const heldChildren = (held: Held): Iterable<Held> => {
     const elements = held.node.type === "ArrayExpression" ? nodes(held.node["elements"]) : []
     const inherited = input.reads(held.node) ? O.none<number>() : held.holder
-    for (const next of children(held.node)) {
-      const holder =
-        isStatement(next) || isProperty(next) || A.contains(elements, next)
-          ? O.some(next.start)
-          : isFunction(next)
+    return Iterable.map(children(held.node), (node) => ({
+      node,
+      holder:
+        isStatement(node) || isProperty(node) || A.contains(elements, node)
+          ? O.some(node.start)
+          : isFunction(node)
             ? O.none<number>()
             : inherited
-      left.push({ node: next, holder })
-    }
+    }))
   }
-  return all
+  const left: Array<Held> = [{ node: input.program, holder: O.none() }]
+  for (let held = left.pop(); held !== undefined; held = left.pop()) {
+    yield held
+    for (const child of heldChildren(held)) left.push(child)
+  }
 }
 
 /** A line comment's text and where it starts; none for a block comment. */
@@ -289,7 +332,15 @@ const byLine: Order.Order<LiteralCasePlace> = Order.mapInput(Order.Number, (plac
  * Every member in `source` that is not PascalCase and carries no mark, and every mark with no why, or where and why it
  * was not read.
  *
- * @example readLiteralCase({ file: "src/a.ts", source: 'import * as S from "effect/Schema"\nS.Literal("sign-in")' }).found // [{ line: 2, member: "sign-in", word: "SignIn" }]
+ * **Example** (Finding a lowercase schema literal)
+ *
+ * ```ts
+ * import { readLiteralCase } from "./literalCaseCode.ts"
+ *
+ * readLiteralCase({ file: "src/a.ts", source: 'import * as S from "effect/Schema"\nS.Literal("sign-in")' }).found // => [{ line: 2, member: "sign-in", word: "SignIn" }]
+ * ```
+ *
+ * @category converting
  */
 export const readLiteralCase = (input: { readonly file: string; readonly source: string }): LiteralCaseRead => {
   const { file, source } = input
@@ -377,24 +428,21 @@ export const readLiteralCase = (input: { readonly file: string; readonly source:
     Order.mapInput(Order.Number, ({ held }: { readonly held: Held }) => held.node.start)
   )
   // A mark keeps one call: the first below it, directly or through what holds the call.
-  const { found } = A.reduce(
-    read,
-    { used: A.empty<number>(), found: A.empty<LiteralCasePlace>() },
-    ({ used, found }, { held, refusable }) => {
-      const above = A.map(A.append(A.fromOption(held.holder), held.node.start), (at) => lineAt(at) - 1)
-      const kept = A.findFirst(above, (line) => A.contains(markedLines, line) && !A.contains(used, line))
-      return O.match(kept, {
-        onSome: (line) => ({ used: A.append(used, line), found }),
-        onNone: () => ({
+  const [, findings] = A.mapAccum(read, HashSet.empty<number>(), (used, { held, refusable }) => {
+    const above = A.map(A.append(A.fromOption(held.holder), held.node.start), (at) => lineAt(at) - 1)
+    const kept = A.findFirst(above, (line) => A.contains(markedLines, line) && !HashSet.has(used, line))
+    return O.isSome(kept)
+      ? [HashSet.add(used, kept.value), []]
+      : [
           used,
-          found: A.appendAll(
-            found,
-            A.map(refusable, ({ member, at }) => ({ line: lineAt(at), member, word: pascalWord(member) }))
-          )
-        })
-      })
-    }
-  )
+          A.map(refusable, ({ member, at }): LiteralCasePlace => ({
+            line: lineAt(at),
+            member,
+            word: pascalWord(member)
+          }))
+        ]
+  })
+  const found = A.flatten(findings)
   const emptyMarks = A.sort(
     A.map(
       A.filter(marks, ({ why }) => !why),

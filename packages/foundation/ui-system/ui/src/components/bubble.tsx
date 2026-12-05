@@ -115,4 +115,29 @@ function BubbleReactions({
   )
 }
 
-export { BubbleGroup, Bubble, BubbleContent, BubbleReactions }
+export {
+  /**
+   * Read a sequence of related conversation bubbles together.
+   *
+   * @category constructors
+   */
+  BubbleGroup,
+  /**
+   * Read one contribution in the conversation.
+   *
+   * @category constructors
+   */
+  Bubble,
+  /**
+   * Read the text or other content inside a conversation bubble.
+   *
+   * @category constructors
+   */
+  BubbleContent,
+  /**
+   * See reactions associated with a particular bubble.
+   *
+   * @category constructors
+   */
+  BubbleReactions
+}

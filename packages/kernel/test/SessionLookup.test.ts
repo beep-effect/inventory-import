@@ -1,7 +1,6 @@
 /**
- * The session lookup's verdict: trusted for one minute at most (Benjamin, 2026-11-26, "One minute at most"), and
- * never past the session's own end. That its schema generates only values it accepts (SF-7) is in
- * Kernel.property.test.ts, with every other schema of the kernel.
+ * The session lookup's verdict expires at the earlier of one minute and the session's end. The kernel's property
+ * tests cover the values its schema generates.
  *
  * @packageDocumentation
  */

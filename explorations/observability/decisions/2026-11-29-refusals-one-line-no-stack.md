@@ -3,6 +3,8 @@ type: Decision
 title: "A routine refusal is one log line with no stack"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/foundation/primitive/observability/src/Logging.ts#logReporter
 reversal: "Remove the declarations; the reporter writes each refusal with its stack again."
 ---
 

@@ -20,10 +20,56 @@ import { PeopleStore } from "./People/PeopleStore.port.ts"
 import { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 import { $I } from "./internal/identity.ts"
 
-export { AccessMemoryState, MembershipLink, MemoryAccount, MemoryMembership } from "./AccessState.memory.ts"
-export { AccessMemoryRef } from "./AccessState.memory.ts"
+export {
+  /**
+   * The access tables in memory, initially empty
+   *
+   * @category models
+   */
+  AccessMemoryState
+} from "./AccessState.memory.ts"
+export {
+  /**
+   * How a membership row stands to a sign-in account
+   *
+   * @category models
+   */
+  MembershipLink
+} from "./AccessState.memory.ts"
+export {
+  /**
+   * A sign-in account and its normalized lookup key
+   *
+   * @category models
+   */
+  MemoryAccount
+} from "./AccessState.memory.ts"
+export {
+  /**
+   * A membership row in the access twin
+   *
+   * @category models
+   */
+  MemoryMembership
+} from "./AccessState.memory.ts"
+export {
+  /**
+   * The mutable access state shared by the in-memory service implementations.
+   *
+   * @category services
+   */
+  AccessMemoryRef
+} from "./AccessState.memory.ts"
 
-/** The accounts, memberships, and audit lines supplied to the access twin. */
+/**
+ * The twin seed boundary, normalizing account keys and filling absent tables
+ *
+ * **Details**
+ *
+ * The accounts, memberships, and audit lines supplied to the access twin.
+ *
+ * @category models
+ */
 export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
   S.Struct({
     ...AccessMemoryState.fields,
@@ -35,8 +81,12 @@ export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand:
   )
 ) {}
 
-/** The seed tables as supplied, with each table optional and lookup keys derived from email. */
 export declare namespace AccessSeedInput {
+  /**
+   * The optional seed tables supplied to the in-memory services. Email lookup keys are derived during decoding.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly accounts?: ReadonlyArray<SeedAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
@@ -44,14 +94,18 @@ export declare namespace AccessSeedInput {
   }
 }
 
-/** The input to the in-memory twins. */
+/**
+ * The input to the in-memory twins.
+ *
+ * @category models
+ */
 export type AccessSeed = AccessSeedInput.Encoded
 
 /**
  * The three ports in memory, starting from `seed`. Also provides the state itself, so a test can read what was
  * written.
  *
- * @category layers
+ * @category constructors
  */
 export const accessMemory = (seed?: AccessSeedInput.Encoded): Layer.Layer<AccessPorts | AccessMemoryRef> =>
   Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, AuditTrailStore.memory).pipe(

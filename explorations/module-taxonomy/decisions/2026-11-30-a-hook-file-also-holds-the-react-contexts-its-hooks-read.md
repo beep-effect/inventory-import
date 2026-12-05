@@ -3,6 +3,8 @@ type: Decision
 title: "a hook file also holds the React contexts its hooks read"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/foundation/ui-system/form/src/Form.hook.ts
 ---
 
 Step 8 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md) splits the form package's `FormHook.component.tsx`.

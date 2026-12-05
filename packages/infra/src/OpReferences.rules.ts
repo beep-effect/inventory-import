@@ -1,6 +1,8 @@
 /**
  * Which secrets a stage takes from 1Password, and where their references are written.
  *
+ * **Details**
+ *
  * The references live in one file, `env/op.env`: lines `NAME=op://vault/item/field`, references only. A stack reads
  * that file and asks 1Password for the ones its stage needs, through Alchemy's provider; no code holds a reference
  * and no process but that one is ever given a value.
@@ -22,7 +24,15 @@ import { PlanSource, StagePlan, TestPassword } from "./Stage.schema.ts"
 import { previewPasswordVariable, stagingPasswordVariable, testPasswordOf } from "./StagePlan.rules.ts"
 import { $I } from "./internal/identity.ts"
 
-/** One `NAME=value` line of an env file, read as its name and what follows the first `=`. */
+/**
+ * An env-file line's name and value
+ *
+ * **Details**
+ *
+ * One `NAME=value` line of an env file, read as its name and what follows the first `=`.
+ *
+ * @category models
+ */
 export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.check(S.isPattern(/^[^=]*$/)).pipe(S.annotateKey({ description: "What is left of the first =" })),
@@ -30,12 +40,12 @@ export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: uni
   }).pipe($I.annotate("EnvAssignment", { description: "An env-file line's name and value" }))
 ) {}
 
-/**
- * `EnvAssignment` on the wire.
- *
- * @category models
- */
 export declare namespace EnvAssignment {
+  /**
+   * The encoded form accepted by the `EnvAssignment` schema, with `name`, `value`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly value: string
@@ -43,10 +53,14 @@ export declare namespace EnvAssignment {
 }
 
 /**
+ * An env-file line read as its name and value
+ *
+ * **Details**
+ *
  * An env-file line, its surrounding whitespace removed, read as a name and a value. A line with no `=` is none; a
  * commented line keeps its `#` in its name, so it names no variable.
  *
- * @category schemas
+ * @category models
  */
 export const EnvLine = S.Trim.pipe(
   S.decodeTo(S.String.check(S.isPattern(/=/, { expected: "a NAME=value line" }))),
@@ -60,28 +74,29 @@ export const EnvLine = S.Trim.pipe(
   $I.annotate("EnvLine", { description: "An env-file line read as its name and value" })
 )
 
-/**
- * The decoded value of `EnvLine`.
- *
- * @category models
- */
 export type EnvLine = typeof EnvLine.Type
 
-/**
- * `EnvLine` on the wire.
- *
- * @category models
- */
 export declare namespace EnvLine {
+  /**
+   * The encoded form accepted by the `EnvLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The file of references, from this package's folder. */
+/**
+ * The file of references, from this package's folder.
+ *
+ * @category constants
+ */
 export const opEnvFile = "env/op.env"
 
 /**
  * The owner's own references, from this package's folder: a file git ignores, so the names of his vault and items
  * stay out of the repository. Its lines are read after `op.env`'s, so a name in both takes this file's.
+ *
+ * @category constants
  */
 export const ownEnvFile = "env/op.env.local"
 
@@ -103,27 +118,26 @@ const QuotedReference = S.String.check(S.isPattern(/^"op:\/\/[^<>"/]+\/[^<>"/]+\
 )
 
 /**
+ * A bare or quoted 1Password reference from an env file
+ *
+ * **Details**
+ *
  * An env-file reference, with only enclosing quotes removed; encoded bare where it can be, else in its quotes.
  *
- * @category schemas
+ * @category models
  */
 export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
   $I.annotate("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
 )
 
-/**
- * The decoded value of `ReferenceValue`.
- *
- * @category models
- */
 export type ReferenceValue = typeof ReferenceValue.Type
 
-/**
- * `ReferenceValue` on the wire.
- *
- * @category models
- */
 export declare namespace ReferenceValue {
+  /**
+   * The encoded form accepted by the `ReferenceValue` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -131,8 +145,15 @@ export declare namespace ReferenceValue {
  * The references `op.env` gives for the names asked for. A name with no line, a commented line, or a line that is
  * not a reference is left out; the last line of a name wins, as in any env file.
  *
- * @example
- * referencesIn({ text: "A=op://v/i/f\n# B=op://v/i/g\nC=hunter2", names: ["A", "B", "C"] }) // { A: "op://v/i/f" }
+ * **Example** (The references op.env gives for the names asked for)
+ *
+ * ```ts
+ * import { referencesIn } from "@beep/infra/OpReferences"
+ *
+ * referencesIn({ text: "A=op://v/i/f\n# B=op://v/i/g\nC=hunter2", names: ["A", "B", "C"] }) // => { A: "op://v/i/f" }
+ * ```
+ *
+ * @category getters
  */
 export const referencesIn = (input: {
   readonly text: string
@@ -163,8 +184,18 @@ const variablesOf = PlanSource.match({
  * and production's sign-up list. Staging reads a `SIGN_UP` too, but the line of that name is production's list, so
  * staging never asks 1Password for it: deployed from a workstation it is closed unless the shell gives one.
  *
- * @example
- * secretNamesOf(planOfProd) // ["OPENROUTER_API_KEY", "SIGN_UP"]
+ * **Example** (Looking up the production variable names)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { planFor } from "@beep/infra/StagePlan"
+ * import { secretNamesOf } from "@beep/infra/OpReferences"
+ *
+ * const production = planFor("prod").pipe(Result.getOrThrow)
+ * secretNamesOf(production) // => ["OPENROUTER_API_KEY", "SIGN_UP"]
+ * ```
+ *
+ * @category getters
  */
 export const secretNamesOf = (plan: StagePlan): ReadonlyArray<string> => [
   ...variablesOf(plan.modelKey),

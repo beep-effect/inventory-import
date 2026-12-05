@@ -4,6 +4,8 @@
  * exploration's and a goal's. A change of mind is a new decision whose `supersedes:` names the old one, and each
  * refusal says how.
  *
+ * **Details**
+ *
  * Four edits pass. A key `main` lacks may be added unless it records the choice. `governs:` may change, be added or be taken away (`UnfrozenKey`):
  * it says where the code cites the decision, which moves with the code, not what was decided. A link's destination may
  * change, its text and every other character of the body kept: the Markdown reader (`writtenLinks`) finds each link's
@@ -24,6 +26,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -47,6 +50,14 @@ import { inventory } from "./Decisions.check.ts"
 import { isDecisionFile } from "./Decisions.rules.ts"
 import { ChoiceKey, DecisionState, FreezeFinding, LinkKey, MaskedBody, UnfrozenKey } from "./Decisions.schema.ts"
 import { entryOf, idOf, referencesOf, stateOf } from "./Supersession.rules.ts"
+
+type DecisionRead = Data.TaggedEnum<{
+  readonly Skipped: {}
+  readonly Added: { readonly file: string; readonly after: string }
+  readonly Missing: { readonly file: string; readonly before: string }
+  readonly Compared: { readonly heldAnswer: boolean; readonly findings: ReadonlyArray<FreezeFinding> }
+}>
+const DecisionRead = Data.taggedEnum<DecisionRead>()
 
 /** How a frozen decision is changed instead, said after every refusal: put back as it was where the branch left main. */
 const instead = (input: { readonly file: string; readonly base: string }): string => {
@@ -73,7 +84,7 @@ const quoted = (text: string): string => (Str.length(text) > 80 ? `${Str.slice(0
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const freezeSentence: (finding: FreezeFinding) => Line = FreezeFinding.match({
   BodyChanged: ({ file, base, line, text }) =>
@@ -233,7 +244,7 @@ const isHeld = (fields: { readonly [key: string]: unknown }): boolean =>
  * otherwise each value of main's frontmatter that the branch changed beyond the marks, and the first line of the body
  * that differs beyond a link's destination.
  *
- * @category rules
+ * @category getters
  */
 export const decisionAgainstMain = (input: {
   readonly file: string
@@ -307,7 +318,11 @@ export const decisionAgainstMain = (input: {
   return A.flatten([values, added, confirmation, body])
 }
 
-/** The regular decisions on disk, the ones new to main and the findings for frozen decisions. */
+/**
+ * The regular decisions on disk, the ones new to main and the findings for frozen decisions.
+ *
+ * @category models
+ */
 export interface DecisionComparison {
   readonly files: ReadonlyArray<string>
   readonly fresh: HashSet.HashSet<string>
@@ -315,7 +330,11 @@ export interface DecisionComparison {
   readonly main: MainBase
 }
 
-/** Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path. */
+/**
+ * Compare both laws' decisions against the same tree and resolve each missing answer to at most one new path.
+ *
+ * @category programs
+ */
 export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function* (options?: {
   readonly members?: ReadonlyArray<string>
   readonly freezeOnly?: boolean
@@ -342,33 +361,35 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
   if (tree.code !== 0) return uncompared(MainBase.cases.Uncompared.make({ problem: tree.stderr }))
   const held = HashSet.fromIterable(Str.split(tree.stdout, "\0"))
   const visible = HashSet.fromIterable(files)
-  let fresh = HashSet.fromIterable(A.filter(files, (file) => !HashSet.has(held, file)))
-  let added = R.empty<string, string>()
-  let missing = R.empty<string, string>()
-  let findings = A.empty<FreezeFinding>()
-  let compared = 0
-  for (const file of A.sort(A.filter(found.changed, isDecisionFile), Order.String)) {
-    const path = repo.join(repo.root, file)
-    const exists = HashSet.has(visible, file)
-    if (!HashSet.has(held, file)) {
+  const checked = yield* Effect.forEach(
+    A.sort(A.filter(found.changed, isDecisionFile), Order.String),
+    Effect.fnUntraced(function* (file): Effect.fn.Return<DecisionRead, RepoError | MainBase.Uncompared> {
+      const path = repo.join(repo.root, file)
+      const exists = HashSet.has(visible, file)
+      if (!HashSet.has(held, file)) {
+        if (!exists) return DecisionRead.Skipped()
+        const after = yield* repo.text(path)
+        return DecisionRead.Added({ file, after })
+      }
+      const shown = yield* repo.run("git", ["show", `${base}:${file}`])
+      if (shown.code !== 0) return yield* Effect.fail(MainBase.cases.Uncompared.make({ problem: shown.stderr }))
+      const before = shown.stdout
+      const heldAnswer = O.exists(mappingOf(before), (main) => isHeld(main.fields))
       if (exists) {
         const after = yield* repo.text(path)
-        added = R.set(added, file, after)
+        return DecisionRead.Compared({ heldAnswer, findings: decisionAgainstMain({ file, base, before, after }) })
       }
-      continue
-    }
-    const shown = yield* repo.run("git", ["show", `${base}:${file}`])
-    if (shown.code !== 0) return uncompared(MainBase.cases.Uncompared.make({ problem: shown.stderr }))
-    const before = shown.stdout
-    const heldAnswer = O.exists(mappingOf(before), (main) => isHeld(main.fields))
-    if (heldAnswer) compared++
-    if (exists) {
-      const after = yield* repo.text(path)
-      findings = A.appendAll(findings, decisionAgainstMain({ file, base, before, after }))
-    } else if (heldAnswer) {
-      missing = R.set(missing, file, before)
-    }
-  }
+      return heldAnswer ? DecisionRead.Missing({ file, before }) : DecisionRead.Skipped()
+    }),
+    { concurrency: 1 }
+  ).pipe(Effect.catchTag("Uncompared", (main) => Effect.succeed(main)))
+  if (MainBase.guards.Uncompared(checked)) return uncompared(checked)
+  const isAdded = DecisionRead.$is("Added")
+  const isMissing = DecisionRead.$is("Missing")
+  const isCompared = DecisionRead.$is("Compared")
+  const added = R.fromEntries(A.flatMap(checked, (one) => (isAdded(one) ? [[one.file, one.after] as const] : [])))
+  const missing = R.fromEntries(A.flatMap(checked, (one) => (isMissing(one) ? [[one.file, one.before] as const] : [])))
+  const compared = A.countBy(checked, (one) => isMissing(one) || (isCompared(one) && one.heldAnswer))
   const matches = R.map(missing, (before) =>
     R.keys(
       R.filter(
@@ -378,24 +399,34 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
     )
   )
   const sources = A.groupBy(A.flatten(R.values(matches)), (path) => path)
-  for (const [file, paths] of R.toEntries(matches)) {
-    if (
-      A.isReadonlyArrayNonEmpty(paths) &&
-      A.length(paths) === 1 &&
-      O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => A.length(owners) === 1)
-    ) {
-      fresh = HashSet.remove(fresh, A.headNonEmpty(paths))
-      continue
-    }
-    findings = A.append(findings, FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
-  }
+  const [moved, removed] = A.partition(R.toEntries(matches), (entry) => {
+    const [, paths] = entry
+    return A.isReadonlyArrayNonEmpty(paths) &&
+      paths.length === 1 &&
+      O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => owners.length === 1)
+      ? Result.succeed(entry)
+      : Result.fail(entry)
+  })
+  const destinations = HashSet.fromIterable(A.flatMap(moved, ([, paths]) => paths))
+  const fresh = HashSet.difference(
+    HashSet.fromIterable(A.filter(files, (file) => !HashSet.has(held, file))),
+    destinations
+  )
+  const findings = A.appendAll(
+    A.flatMap(checked, (one) => (isCompared(one) ? one.findings : [])),
+    A.map(removed, ([file, paths]) => FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
+  )
   const frozen = A.isReadonlyArrayNonEmpty(findings)
     ? findings
     : A.of<FreezeFinding>(FreezeFinding.cases.Held.make({ decisions: compared }))
   return { main: found, files, fresh, frozen }
 })
 
-/** Every change to an answered decision that the freeze refuses. */
+/**
+ * Every change to an answered decision that the freeze refuses.
+ *
+ * @category programs
+ */
 export const freeze = Effect.fn("Decisions.freeze")(function* (): Effect.fn.Return<
   ReadonlyArray<FreezeFinding>,
   RepoError,

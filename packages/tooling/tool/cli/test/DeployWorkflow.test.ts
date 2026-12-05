@@ -247,6 +247,7 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.STAGING_CLOUDFLARE_API_TOKEN",
           "secrets.STAGING_TEST_ACCOUNT_PASSWORD",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
+          "vars.DOCS_PUBLIC_HOSTNAME",
           "vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID",
           "vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
           "vars.STAGING_CLOUDFLARE_ACCOUNT_ID",
@@ -610,7 +611,8 @@ layer(here)("the deploy workflow", (it) => {
           PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "${{ vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}",
           STAGING_DEPLOY_ENABLED: "${{ vars.STAGING_DEPLOY_ENABLED }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
-          ...telemetry
+          ...telemetry,
+          DOCS_PUBLIC_HOSTNAME: "${{ vars.DOCS_PUBLIC_HOSTNAME }}"
         },
         "release-tag": {},
         production: {

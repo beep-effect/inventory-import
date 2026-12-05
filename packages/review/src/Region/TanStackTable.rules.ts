@@ -22,7 +22,11 @@ const column: {
     O.fromUndefinedOr(table.getColumn(id))
 )
 
-/** The hook copies a TanStack table; its first leaf belongs to the original, when any leaf exists. */
+/**
+ * The hook copies a TanStack table; its first leaf belongs to the original, when any leaf exists.
+ *
+ * @category constants
+ */
 export const TanStackTable = {
   core: <T extends RowData>(table: Table<DataTableFeatures, T>): Table<DataTableFeatures, T> =>
     table.getAllLeafColumns()[0]?.table ?? table,

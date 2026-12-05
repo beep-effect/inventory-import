@@ -1,7 +1,6 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the boolean
- * words are `HashSet`s and the object URLs a table made a `MutableHashSet` for each table; `Option` and `Effect` stand
- * for upstream's `try` statements, as marked below.
+ * Parses grid cell values, prepares clipboard data and adapts caller-supplied actions. Each table tracks the
+ * object URLs it creates so it can revoke them when they are released.
  *
  * @packageDocumentation
  */
@@ -99,6 +98,11 @@ const LINE_COUNTS: Record<RowHeightValue, number> = {
   "extra-tall": 4
 }
 
+/**
+ * Write a cell value as text, preserving strings and using empty text when a value cannot be serialized.
+ *
+ * @category converting
+ */
 export function stringifyUnknown(value: unknown): string {
   if (value == null) return ""
   if (typeof value === "string") return value
@@ -111,9 +115,15 @@ export function stringifyUnknown(value: unknown): string {
 }
 
 /**
+ * A step of the grid's that the browser or a screen callback refused
+ *
+ * **Details**
+ *
  * Local change: a step of the grid's that the browser or a callback the screen gave refused (a clipboard read or
  * write, a row made, a file uploaded or deleted). Kept whole for the log; the person reads the grid's own sentence
- * for the step, never the error's own text, which can hold a provider's message or a path.
+ * for the step, never the error's own text, which can hold a provider's message or a path. The encoded failure retains its tag and cause.
+ *
+ * @category errors
  */
 export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly brand: unique symbol }>(
   $I.id("GridActionFailed")
@@ -125,8 +135,12 @@ export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly
   { description: "A step of the grid's that the browser or a screen callback refused" }
 ) {}
 
-/** `GridActionFailed` as it is encoded. */
 export declare namespace GridActionFailed {
+  /**
+   * The encoded form accepted by the `GridActionFailed` schema, with `cause`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "GridActionFailed"
     readonly cause: S.Json
@@ -136,9 +150,41 @@ export declare namespace GridActionFailed {
 /**
  * Local change: what a refused step leaves: its tag logged at Warn, and the grid's `sentence` for the step as the
  * failure the notice shows.
+ *
+ * @category programs
  */
 export const saidInstead: {
+  /**
+   * Data-last. Using the same notice for a failed paste.
+   *
+   * **Example** (Using the same notice for a failed paste)
+   *
+   * ```ts
+   * import { saidInstead } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { GridActionFailed } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * const refusal = GridActionFailed.make({ cause: new Error("Clipboard unavailable") })
+   * const result = saidInstead("Paste could not finish")(refusal)
+   * result.pipe(Effect.flip, Effect.runSync) // => "Paste could not finish"
+   * ```
+   */
   (sentence: string): (failed: GridActionFailed) => Effect.Effect<never, string>
+  /**
+   * Data-first. Substituting the screen notice for a low-level failure.
+   *
+   * **Example** (Substituting the screen notice for a low-level failure)
+   *
+   * ```ts
+   * import { saidInstead } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { GridActionFailed } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * const refusal = GridActionFailed.make({ cause: new Error("Write rejected") })
+   * const result = saidInstead(refusal, "Save the row again")
+   * result.pipe(Effect.flip, Effect.runSync) // => "Save the row again"
+   * ```
+   */
   (failed: GridActionFailed, sentence: string): Effect.Effect<never, string>
 } = dual(2, (failed: GridActionFailed, sentence: string): Effect.Effect<never, string> =>
   Effect.logWarning(sentence).pipe(
@@ -151,9 +197,36 @@ export const saidInstead: {
  * Local change: grid callbacks may finish inline or return an Effect. A synchronous throw is said with the grid's
  * `sentence` for the step with a log of the failure tag. A typed failure reaches the notice in the screen's own words.
  * Callbacks start inside the event that asked for them.
+ *
+ * @category programs
  */
 export const settle: {
+  /**
+   * Data-last. Preserving a callback’s typed refusal.
+   *
+   * **Example** (Preserving a callback’s typed refusal)
+   *
+   * ```ts
+   * import { settle } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * const result = settle("Update failed")(() => Effect.fail("Quantity must be positive"))
+   * result.pipe(Effect.flip, Effect.runSync) // => "Quantity must be positive"
+   * ```
+   */
   (sentence: string): <T>(run: () => T | Effect.Effect<T, string>) => Effect.Effect<T, string>
+  /**
+   * Data-first. Reading an inline callback result through the grid effect.
+   *
+   * **Example** (Reading an inline callback result through the grid effect)
+   *
+   * ```ts
+   * import { settle } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import * as Effect from "effect/Effect"
+   *
+   * Effect.runSync(settle(() => 12, "Update failed")) // => 12
+   * ```
+   */
   <T>(run: () => T | Effect.Effect<T, string>, sentence: string): Effect.Effect<T, string>
 } = dual(2, <T>(run: () => T | Effect.Effect<T, string>, sentence: string): Effect.Effect<T, string> =>
   Effect.try({ try: run, catch: (cause) => GridActionFailed.make({ cause }) }).pipe(
@@ -195,14 +268,29 @@ declare namespace FileCellEntry {
 
 const isFileCellEntry = S.is(FileCellEntry)
 
+/**
+ * Check that a file entry has an ID, a name, a media type and a finite nonnegative byte count.
+ *
+ * @category predicates
+ */
 export function getIsFileCellData(item: unknown): item is FileCellData {
   return isFileCellEntry(item)
 }
 
+/**
+ * Turn the raw value into the text used by a plain cell.
+ *
+ * @category converting
+ */
 export function getTextCellValue(value: unknown): string {
   return stringifyUnknown(value)
 }
 
+/**
+ * Read a finite number from a numeric value or nonblank numeric text, returning null on failure.
+ *
+ * @category converting
+ */
 export function getNumberCellValue(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null
   if (typeof value !== "string" || Str.isEmpty(Str.trim(value))) return null
@@ -215,8 +303,36 @@ const numberFormatCache = new WeakMap<Intl.NumberFormatOptions, Intl.NumberForma
 
 type NumberFormatOptions = { readonly format?: Intl.NumberFormatOptions | undefined }
 
+/**
+ * Format a number using the column’s locale-aware number options.
+ *
+ * @category formatting
+ */
 export const formatNumberForDisplay: {
+  /**
+   * Data-last. Sharing a fixed digit width across cells.
+   *
+   * **Example** (Sharing a fixed digit width across cells)
+   *
+   * ```ts
+   * import { formatNumberForDisplay } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const display = formatNumberForDisplay({ format: { minimumIntegerDigits: 3, numberingSystem: "latn" } })
+   * display(7) // => "007"
+   * ```
+   */
   (options: NumberFormatOptions): (value: number) => string
+  /**
+   * Data-first. Hiding the fractional part of a rounded cell value.
+   *
+   * **Example** (Hiding the fractional part of a rounded cell value)
+   *
+   * ```ts
+   * import { formatNumberForDisplay } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * formatNumberForDisplay(42.2, { format: { maximumFractionDigits: 0, numberingSystem: "latn" } }) // => "42"
+   * ```
+   */
   (value: number, options: NumberFormatOptions): string
 } = dual(2, (value: number, { format: options }: NumberFormatOptions): string => {
   if (options === undefined) {
@@ -231,6 +347,11 @@ export const formatNumberForDisplay: {
   return formatter.format(value)
 })
 
+/**
+ * Recognize a checked cell from a boolean, a supported truthy spelling or the number one.
+ *
+ * @category predicates
+ */
 export function getBooleanCellValue(value: unknown): boolean {
   if (typeof value === "boolean") return value
   if (typeof value === "string") {
@@ -239,6 +360,11 @@ export function getBooleanCellValue(value: unknown): boolean {
   return value === 1
 }
 
+/**
+ * Keep an existing date string or convert a valid Date into the cell’s calendar-date text.
+ *
+ * @category converting
+ */
 export function getDateCellValue(value: unknown): string {
   if (typeof value === "string") return value
   if (value instanceof Date) {
@@ -250,19 +376,39 @@ export function getDateCellValue(value: unknown): string {
   return ""
 }
 
+/**
+ * Read the selected option when the stored value is a string.
+ *
+ * @category getters
+ */
 export function getOptionCellValue(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined
 }
 
+/**
+ * Keep the string options in a multi-select cell, ignoring other entries.
+ *
+ * @category getters
+ */
 export function getOptionsCellValue(value: unknown): string[] {
   if (!A.isArray(value)) return []
   return A.filter(value, P.isString)
 }
 
+/**
+ * Read valid file entries from an array, preserving their order.
+ *
+ * @category getters
+ */
 export function getFilesCellValue(value: unknown): FileCellData[] {
   return A.isArray(value) ? A.filter(value, getIsFileCellData) : []
 }
 
+/**
+ * Choose the reset value for a cell, such as an empty array for files or false for a checkbox.
+ *
+ * @category constructors
+ */
 export function getEmptyCellValue(variant: ColumnVariant | undefined): unknown {
   if (variant === "multi-select" || variant === "file") return []
   if (variant === "number" || variant === "date" || variant === "select") {
@@ -272,8 +418,35 @@ export function getEmptyCellValue(variant: ColumnVariant | undefined): unknown {
   return ""
 }
 
+/**
+ * Produce clipboard text for a cell, using JSON for file lists and multiple selections.
+ *
+ * @category converting
+ */
 export const serializeCellValue: {
+  /**
+   * Data-last. Copying an empty numeric cell as blank text.
+   *
+   * **Example** (Copying an empty numeric cell as blank text)
+   *
+   * ```ts
+   * import { serializeCellValue } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * serializeCellValue("number")(null) // => ""
+   * ```
+   */
   (variant: ColumnVariant | undefined): (value: unknown) => string
+  /**
+   * Data-first. Copying multiple choices as JSON.
+   *
+   * **Example** (Copying multiple choices as JSON)
+   *
+   * ```ts
+   * import { serializeCellValue } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * serializeCellValue(["blue", "green"], "multi-select") // => '["blue","green"]'
+   * ```
+   */
   (value: unknown, variant: ColumnVariant | undefined): string
 } = dual(2, (value: unknown, variant: ColumnVariant | undefined): string => {
   if (variant === "file" || variant === "multi-select") {
@@ -351,8 +524,35 @@ export declare namespace NavigationDirections {
 
 type PastedValue = { value: unknown } | null
 
+/**
+ * Interpret clipboard text according to the destination column’s editor.
+ *
+ * @category converting
+ */
 export const parsePastedCellValue: {
+  /**
+   * Data-last. Rejecting unrecognized checkbox text.
+   *
+   * **Example** (Rejecting unrecognized checkbox text)
+   *
+   * ```ts
+   * import { parsePastedCellValue } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * parsePastedCellValue({ variant: "boolean" })("perhaps") // => null
+   * ```
+   */
   (meta: DataGridColumnMeta | undefined): (text: string) => PastedValue
+  /**
+   * Data-first. Reading a quantity from the clipboard.
+   *
+   * **Example** (Reading a quantity from the clipboard)
+   *
+   * ```ts
+   * import { parsePastedCellValue } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * parsePastedCellValue("12.5", { variant: "number" }) // => ({ value: 12.5 })
+   * ```
+   */
   (text: string, meta: DataGridColumnMeta | undefined): PastedValue
 } = dual(2, (text: string, meta: DataGridColumnMeta | undefined): PastedValue =>
   Match.value(meta).pipe(
@@ -407,8 +607,35 @@ export const parsePastedCellValue: {
   )
 )
 
+/**
+ * Split pasted tabular text into rows and cells, including quoted fields with embedded tabs or newlines.
+ *
+ * @category converting
+ */
 export const parseTsv: {
+  /**
+   * Data-last. Preserving a tab inside a quoted field.
+   *
+   * **Example** (Preserving a tab inside a quoted field)
+   *
+   * ```ts
+   * import { parseTsv } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * parseTsv(2)('"Unit\tprice"\tQty') // => [["Unit\tprice", "Qty"]]
+   * ```
+   */
   (fallbackColumnCount: number): (text: string) => string[][]
+  /**
+   * Data-first. Splitting pasted columns at a tab.
+   *
+   * **Example** (Splitting pasted columns at a tab)
+   *
+   * ```ts
+   * import { parseTsv } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * parseTsv("SKU\tQty", 2) // => [["SKU", "Qty"]]
+   * ```
+   */
   (text: string, fallbackColumnCount: number): string[][]
 } = dual(2, (text: string, fallbackColumnCount: number): string[][] => {
   if (Str.startsWith('"')(text) || Str.includes('\t"')(text)) {
@@ -504,11 +731,44 @@ export const parseTsv: {
   return A.isReadonlyArrayNonEmpty(rows) ? rows : A.map(A.filter(lines, Str.isNonEmpty), (l) => Str.split(l, "\t"))
 })
 
+/**
+ * Combine row and column identifiers into a key for locating the cell.
+ *
+ * @category converting
+ */
 export const getCellKey: {
+  /**
+   * Data-last. Identifying cells in the same column across rows.
+   *
+   * **Example** (Identifying cells in the same column across rows)
+   *
+   * ```ts
+   * import { getCellKey, parseCellKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const key = getCellKey("price")
+   * parseCellKey(key("row-2")).rowId // => "row-2"
+   * ```
+   */
   (columnId: string): (rowId: string) => string
+  /**
+   * Data-first. Recovering the column from a stored cell key.
+   *
+   * **Example** (Recovering the column from a stored cell key)
+   *
+   * ```ts
+   * import { getCellKey, parseCellKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * parseCellKey(getCellKey("row-7", "unit")).columnId // => "unit"
+   * ```
+   */
   (rowId: string, columnId: string): string
 } = dual(2, (rowId: string, columnId: string): string => `${rowId}${CELL_KEY_SEPARATOR}${columnId}`)
 
+/**
+ * Recover the row and column identifiers from a cell key, returning empty identifiers when the separator is absent.
+ *
+ * @category converting
+ */
 export function parseCellKey(cellKey: string): CellPosition {
   return O.match(Str.indexOf(CELL_KEY_SEPARATOR)(cellKey), {
     onNone: (): CellPosition => ({ rowId: "", columnId: "" }),
@@ -519,8 +779,37 @@ export function parseCellKey(cellKey: string): CellPosition {
   })
 }
 
+/**
+ * Encode the column spans that intersect one row so a change in its selection can be detected.
+ *
+ * @category converting
+ */
 export const getRowCellSelectionKey: {
+  /**
+   * Data-last. Ignoring a selection that excludes the row.
+   *
+   * **Example** (Ignoring a selection that excludes the row)
+   *
+   * ```ts
+   * import { getRowCellSelectionKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const bounds = [{ minRowIndex: 2, maxRowIndex: 4, minColumnIndex: 1, maxColumnIndex: 3 }]
+   * getRowCellSelectionKey(5)(bounds) // => ""
+   * ```
+   */
   (rowIndex: number): (bounds: CellSelectionBounds[]) => string
+  /**
+   * Data-first. Including the last row of a selected rectangle.
+   *
+   * **Example** (Including the last row of a selected rectangle)
+   *
+   * ```ts
+   * import { getRowCellSelectionKey } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const bounds = [{ minRowIndex: 2, maxRowIndex: 4, minColumnIndex: 1, maxColumnIndex: 3 }]
+   * getRowCellSelectionKey(bounds, 4) // => "1:3,"
+   * ```
+   */
   (bounds: CellSelectionBounds[], rowIndex: number): string
 } = dual(2, (bounds: CellSelectionBounds[], rowIndex: number): string => {
   let key = ""
@@ -531,16 +820,31 @@ export const getRowCellSelectionKey: {
   return key
 })
 
+/**
+ * Read the anchor of the active selection or return null when no cell is selected.
+ *
+ * @category getters
+ */
 export function getFocusedCellPosition(ranges: CellSelectionState): CellPosition | null {
   const range = getActiveCellRange(ranges)
   return range !== null ? { rowId: range.anchorRowId, columnId: range.anchorColumnId } : null
 }
 
+/**
+ * Read the moving end of the active selection or return null when no range is active.
+ *
+ * @category getters
+ */
 export function getSelectionEdgePosition(ranges: CellSelectionState): CellPosition | null {
   const range = getActiveCellRange(ranges)
   return range !== null ? { rowId: range.focusRowId, columnId: range.focusColumnId } : null
 }
 
+/**
+ * Tell whether the selection has several ranges or extends beyond a single cell.
+ *
+ * @category predicates
+ */
 export function getHasCellRangeSelection(ranges: CellSelectionState) {
   const range = getActiveCellRange(ranges)
   if (range === null) return false
@@ -548,10 +852,20 @@ export function getHasCellRangeSelection(ranges: CellSelectionState) {
   return ranges.length > 1 || range.anchorRowId !== range.focusRowId || range.anchorColumnId !== range.focusColumnId
 }
 
+/**
+ * Display the table’s rendered value as plain cell text.
+ *
+ * @category formatting
+ */
 export function renderDefaultCell(context: { renderValue: () => unknown }) {
   return getTextCellValue(context.renderValue())
 }
 
+/**
+ * Recognize a column with its own cell renderer and no built-in editor variant.
+ *
+ * @category predicates
+ */
 export function getHasCustomCell<TData extends RowData>(column: Column<DataGridFeatures, TData>) {
   const { cell, meta } = column.columnDef
 
@@ -560,16 +874,31 @@ export function getHasCustomCell<TData extends RowData>(column: Column<DataGridF
 
 // Local patch: a column with both `meta.variant` and its own `cell` shows that `cell` while the person is not
 // editing (a proposed value, a unit after the number) and the variant's editor while they are.
+/**
+ * Recognize a column that combines its own display renderer with a built-in editor.
+ *
+ * @category predicates
+ */
 export function getHasCustomDisplay<TData extends RowData>(column: Column<DataGridFeatures, TData>) {
   const { cell, meta } = column.columnDef
 
   return meta?.variant !== undefined && cell !== undefined && cell !== renderDefaultCell
 }
 
+/**
+ * Check whether cell selection is enabled, treating an unspecified setting as enabled.
+ *
+ * @category predicates
+ */
 export function getIsDataColumn<TData extends RowData>(column: Column<DataGridFeatures, TData> | undefined) {
   return column?.columnDef.enableCellSelection !== false
 }
 
+/**
+ * Build a reader that applies the column accessor to a row’s original data and index.
+ *
+ * @category constructors
+ */
 export function getColumnValueReader<TData extends RowData>(
   column: { accessorFn?: AccessorFn<TData> } | undefined
 ): ColumnValueReader<TData> {
@@ -578,6 +907,11 @@ export function getColumnValueReader<TData extends RowData>(
   return (row) => accessorFn?.(row.original, row.index)
 }
 
+/**
+ * Read the column label, falling back to its text header and then its identifier.
+ *
+ * @category getters
+ */
 export function getColumnLabel<TData extends RowData, TValue = unknown>(
   column: Column<DataGridFeatures, TData, TValue>
 ): string {
@@ -587,10 +921,47 @@ export function getColumnLabel<TData extends RowData, TValue = unknown>(
   return typeof header === "string" ? header : column.id
 }
 
+/**
+ * Read the editor options only when the column uses the requested variant.
+ *
+ * @category getters
+ */
 export const getColumnVariantOptions: {
+  /**
+   * Data-last. Ignoring number settings for a file editor.
+   *
+   * **Example** (Ignoring number settings for a file editor)
+   *
+   * ```ts
+   * import { getColumnVariantOptions } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("qty")))
+   * getColumnVariantOptions("file")(column) // => null
+   * ```
+   */
   <TVariant extends keyof ColumnVariantOptions>(
     variant: TVariant
   ): <TData extends RowData>(column: Column<DataGridFeatures, TData>) => ColumnVariantOptions[TVariant] | null
+  /**
+   * Data-first. Reading the lower bound of a number editor.
+   *
+   * **Example** (Reading the lower bound of a number editor)
+   *
+   * ```ts
+   * import { getColumnVariantOptions } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import * as O from "effect/Option"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * const column = O.getOrThrow(O.fromUndefinedOr(table.getColumn("qty")))
+   * getColumnVariantOptions(column, "number")?.min // => 0
+   * ```
+   */
   <TData extends RowData, TVariant extends keyof ColumnVariantOptions>(
     column: Column<DataGridFeatures, TData>,
     variant: TVariant
@@ -606,6 +977,11 @@ export const getColumnVariantOptions: {
   }
 )
 
+/**
+ * Find the display name and icon for the column’s configured editor.
+ *
+ * @category getters
+ */
 export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
   label: string
@@ -627,8 +1003,37 @@ export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
   })
 }
 
+/**
+ * Exchange occurrences of two items in a new array while keeping every other position intact.
+ *
+ * @category combinators
+ */
 export const swapItems: {
+  /**
+   * Data-last. Swapping repeated values without changing the input.
+   *
+   * **Example** (Swapping repeated values without changing the input)
+   *
+   * ```ts
+   * import { swapItems } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const before = ["A", "B", "A"]
+   * const after = swapItems("A", "B")(before)
+   * Array.of(before, after) // => [["A", "B", "A"], ["B", "A", "B"]]
+   * ```
+   */
   <T>(first: T, second: T): (items: T[]) => T[]
+  /**
+   * Data-first. Moving two selected columns past each other.
+   *
+   * **Example** (Moving two selected columns past each other)
+   *
+   * ```ts
+   * import { swapItems } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * swapItems(["sku", "name", "qty"], "sku", "qty") // => ["qty", "name", "sku"]
+   * ```
+   */
   <T>(items: T[], first: T, second: T): T[]
 } = dual(3, <T>(items: T[], first: T, second: T): T[] =>
   A.map(items, (item) => {
@@ -638,6 +1043,11 @@ export const swapItems: {
   })
 )
 
+/**
+ * Determine which column edges draw borders at the boundary between pinned and scrolling columns.
+ *
+ * @category getters
+ */
 export function getColumnBorderVisibility<TData extends RowData>({
   column,
   nextColumn
@@ -665,8 +1075,35 @@ type WindowedColumnEntry<T> =
   | { type: "column"; item: T; colIndex: number }
   | { type: "spacer"; key: string; size: number }
 
+/**
+ * Build the visible column sequence with spacers for gaps in the scrolling window.
+ *
+ * @category getters
+ */
 export const getWindowedColumns: {
+  /**
+   * Data-last. Drawing an empty table without spacer columns.
+   *
+   * **Example** (Drawing an empty table without spacer columns)
+   *
+   * ```ts
+   * import { getWindowedColumns } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * getWindowedColumns(null)([]) // => []
+   * ```
+   */
   (columnWindow: ColumnWindow | null): <T>(items: T[]) => WindowedColumnEntry<T>[]
+  /**
+   * Data-first. Retaining source indices when all columns are visible.
+   *
+   * **Example** (Retaining source indices when all columns are visible)
+   *
+   * ```ts
+   * import { getWindowedColumns } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * getWindowedColumns(["sku", "qty"], null) // => [{ type: "column", item: "sku", colIndex: 0 }, { type: "column", item: "qty", colIndex: 1 }]
+   * ```
+   */
   <T>(items: T[], columnWindow: ColumnWindow | null): WindowedColumnEntry<T>[]
 } = dual(2, <T>(items: T[], columnWindow: ColumnWindow | null): WindowedColumnEntry<T>[] => {
   if (columnWindow === null) {
@@ -713,6 +1150,11 @@ export const getWindowedColumns: {
   return entries
 })
 
+/**
+ * Compute the sticky position and offset for a pinned column.
+ *
+ * @category getters
+ */
 export function getColumnPinningStyle<TData extends RowData>(
   column: Column<DataGridFeatures, TData>
 ): React.CSSProperties {
@@ -728,6 +1170,11 @@ export function getColumnPinningStyle<TData extends RowData>(
   }
 }
 
+/**
+ * The background tints used for grid cell states.
+ *
+ * @category constants
+ */
 export const CELL_TINTS = {
   tinted: "bg-(--cell-tint,var(--background))",
   selected: "[--cell-tint:color-mix(in_srgb,var(--color-primary)_10%,var(--background))]",
@@ -737,6 +1184,11 @@ export const CELL_TINTS = {
   darkSearchMatch: "dark:[--cell-tint:color-mix(in_oklch,var(--color-warning)_40%,var(--background))]"
 } as const
 
+/**
+ * Combine a cell’s width and positioning rules into its layout style.
+ *
+ * @category getters
+ */
 export function getCellLayoutStyle({
   width,
   pinned,
@@ -755,10 +1207,20 @@ export function getCellLayoutStyle({
   }
 }
 
+/**
+ * Derive the CSS size variable for a header identifier.
+ *
+ * @category converting
+ */
 export function getHeaderSizeVar(headerId: string) {
   return getSizeVar(headerId, "header")
 }
 
+/**
+ * Measure the column’s contents and clamp its fitted width to the allowed range.
+ *
+ * @category getters
+ */
 export function getColumnFitSize({
   gridElement,
   columnId,
@@ -825,8 +1287,41 @@ export function getColumnFitSize({
   return Math.min(maxSize, Math.max(minSize, Math.ceil(contentSize)))
 }
 
+/**
+ * Find the row’s position in the displayed model, returning minus one when it is absent.
+ *
+ * @category getters
+ */
 export const getRowDisplayIndex: {
+  /**
+   * Data-last. Reporting a row absent from the grid.
+   *
+   * **Example** (Reporting a row absent from the grid)
+   *
+   * ```ts
+   * import { getRowDisplayIndex } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * getRowDisplayIndex("missing")(table) // => -1
+   * ```
+   */
   (rowId: string): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => number
+  /**
+   * Data-first. Finding the second visible row.
+   *
+   * **Example** (Finding the second visible row)
+   *
+   * ```ts
+   * import { getRowDisplayIndex } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [{ qty: 1 }, { qty: 2 }], columns: [{ id: "qty", accessorKey: "qty", meta: { variant: "number", min: 0 } }] })
+   * getRowDisplayIndex(table, "1") // => 1
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, rowId: string): number
 } = dual(
   2,
@@ -834,6 +1329,11 @@ export const getRowDisplayIndex: {
     table.getRowModel().rowsById[rowId]?.getDisplayIndex() ?? -1
 )
 
+/**
+ * Find the next or preceding tabbable cell, wrapping across rows within the grid.
+ *
+ * @category getters
+ */
 export function getTabTargetCell({
   rowIndex,
   columnId,
@@ -955,6 +1455,11 @@ function getActiveCellRange(ranges: CellSelectionState) {
 
 let rootFontScale: number | null = null
 
+/**
+ * Read the root font size relative to sixteen pixels, using a scale of one outside a document.
+ *
+ * @category getters
+ */
 export function getRootFontScale(): number {
   if (rootFontScale !== null) return rootFontScale
   if (typeof document === "undefined") return 1
@@ -970,14 +1475,29 @@ export function getRootFontScale(): number {
   return rootFontScale
 }
 
+/**
+ * Convert the chosen row density to a pixel height at the current root font size.
+ *
+ * @category getters
+ */
 export function getRowHeightValue(rowHeight: RowHeightValue): number {
   return Math.round(ROW_HEIGHTS[rowHeight] * getRootFontScale())
 }
 
+/**
+ * Read the number of text lines allowed by a row-height setting.
+ *
+ * @category getters
+ */
 export function getLineCount(rowHeight: RowHeightValue): number {
   return LINE_COUNTS[rowHeight]
 }
 
+/**
+ * Scroll the grid container until the requested cell is visible.
+ *
+ * @category programs
+ */
 export function scrollCellIntoView<TData extends RowData>(params: {
   container: HTMLDivElement
   targetCell: HTMLDivElement
@@ -1041,8 +1561,48 @@ export function scrollCellIntoView<TData extends RowData>(params: {
   container.scrollLeft += scrollDelta
 }
 
+/**
+ * Find the rendered cell for a row and column, excluding preview copies.
+ *
+ * @category getters
+ */
 export const getCellElement: {
+  /**
+   * Data-last. Choosing the editable cell beside its preview copy.
+   *
+   * **Example** (Choosing the editable cell beside its preview copy)
+   *
+   * ```ts
+   * import { JSDOM } from "jsdom"
+   * import { onTestFinished } from "vitest"
+   * import { getCellElement } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const dom = new JSDOM('<div data-slot="data-grid-cell" data-preview data-row-id="r1" data-column-id="cost">Preview</div><div data-slot="data-grid-cell" data-row-id="r1" data-column-id="cost">Editable</div>')
+   * onTestFinished(() => dom.window.close())
+   * const body = dom.window.document.body
+   * getCellElement("r1", "cost")(body)?.textContent // => "Editable"
+   * ```
+   */
   (rowId: string, columnId: string): (container: HTMLElement) => HTMLDivElement | null
+  /**
+   * Data-first. Looking up a row whose identifier contains a quotation mark.
+   *
+   * **Example** (Looking up a row whose identifier contains a quotation mark)
+   *
+   * ```ts
+   * import { JSDOM } from "jsdom"
+   * import { onTestFinished } from "vitest"
+   * import { getCellElement } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const dom = new JSDOM('<div data-slot="data-grid-cell" data-column-id="sku">Steel</div>')
+   * onTestFinished(() => dom.window.close())
+   * const body = dom.window.document.body
+   * const rowId = 'Lot "B"'
+   * body.firstElementChild?.setAttribute("data-row-id", rowId)
+   * getCellElement(body, rowId, "sku")?.textContent // => "Steel"
+   * getCellElement(body, rowId, "price") // => null
+   * ```
+   */
   (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null
 } = dual(3, (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null =>
   container.querySelector<HTMLDivElement>(
@@ -1050,11 +1610,21 @@ export const getCellElement: {
   )
 )
 
+/**
+ * Find the interactive child of a utility cell, falling back to the cell itself.
+ *
+ * @category getters
+ */
 export function getCellFocusTarget(cellElement: HTMLElement): HTMLElement {
   if (cellElement.dataset.utility === undefined) return cellElement
   return cellElement.querySelector<HTMLElement>('button, a[href], [role="checkbox"]') ?? cellElement
 }
 
+/**
+ * Recognize an event target inside a grid editor or floating menu.
+ *
+ * @category predicates
+ */
 export function getIsInPopover(element: unknown): boolean {
   if (!(element instanceof Element)) return false
 
@@ -1068,6 +1638,11 @@ export function getIsInPopover(element: unknown): boolean {
   )
 }
 
+/**
+ * Tell whether a target handles text input itself.
+ *
+ * @category predicates
+ */
 export function getIsEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
 
@@ -1079,8 +1654,36 @@ export function getIsEditableTarget(target: EventTarget | null) {
   )
 }
 
+/**
+ * Determine whether pointer coordinates fall within the element’s scrollbar.
+ *
+ * @category predicates
+ */
 export const getIsPointOnScrollbar: {
+  /**
+   * Data-last. Reusing pointer coordinates before the grid mounts.
+   *
+   * **Example** (Reusing pointer coordinates before the grid mounts)
+   *
+   * ```ts
+   * import { getIsPointOnScrollbar } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const atPointer = getIsPointOnScrollbar(12, 20)
+   * atPointer(null) // => false
+   * ```
+   */
   (clientX: number, clientY: number): (container: HTMLElement | null) => boolean
+  /**
+   * Data-first. Ignoring an unmounted grid during a pointer event.
+   *
+   * **Example** (Ignoring an unmounted grid during a pointer event)
+   *
+   * ```ts
+   * import { getIsPointOnScrollbar } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * getIsPointOnScrollbar(null, 4, 10) // => false
+   * ```
+   */
   (container: HTMLElement | null, clientX: number, clientY: number): boolean
 } = dual(3, (container: HTMLElement | null, clientX: number, clientY: number): boolean => {
   if (container === null) return false
@@ -1101,6 +1704,11 @@ export const getIsPointOnScrollbar: {
   return false
 })
 
+/**
+ * Check whether a mouse event hit the scrollbar of its current target.
+ *
+ * @category predicates
+ */
 export function getIsEventOnScrollbar(event: React.MouseEvent<HTMLElement>): boolean {
   return getIsPointOnScrollbar(
     event.currentTarget.closest<HTMLElement>('[data-slot="data-grid"]'),
@@ -1116,6 +1724,11 @@ export function getIsEventOnScrollbar(event: React.MouseEvent<HTMLElement>): boo
 // Local change: selects the whole text and leaves the typing to the browser. Upstream's `replaceEditableText(element,
 // text)` typed it here, and its exported `execInsertText(text)`, which called the deprecated `document.execCommand`,
 // stood further down (marked there): both are removed.
+/**
+ * Select the editable contents so that the next typed text replaces them.
+ *
+ * @category programs
+ */
 export function selectEditableText(element: HTMLElement) {
   element.focus()
   const selection = window.getSelection()
@@ -1125,6 +1738,11 @@ export function selectEditableText(element: HTMLElement) {
   selection?.addRange(range)
 }
 
+/**
+ * Place the insertion point at the end of the editable contents.
+ *
+ * @category programs
+ */
 export function moveCaretToEnd(element: HTMLElement) {
   const selection = window.getSelection()
   const range = document.createRange()
@@ -1135,6 +1753,11 @@ export function moveCaretToEnd(element: HTMLElement) {
   element.scrollLeft = getComputedStyle(element).direction === "rtl" ? -element.scrollWidth : element.scrollWidth
 }
 
+/**
+ * Trim a URL, reject disallowed protocols and supply HTTP when the scheme is missing.
+ *
+ * @category converting
+ */
 export function getUrlHref(urlString: string): string {
   const trimmed = Str.trim(urlString)
   if (Str.isEmpty(trimmed) || UNSAFE_PROTOCOL_REGEX.test(trimmed)) return ""
@@ -1173,6 +1796,11 @@ export function parseLocalDate(value: unknown): Date | null {
   return O.getOrNull(O.map(readLocalCalendar(value), DateTime.toDateUtc))
 }
 
+/**
+ * Write the local calendar date as year, month and day with zero-padded month and day.
+ *
+ * @category converting
+ */
 export function formatDateToString(date: Date): string {
   const year = date.getFullYear()
   const month = pad(date.getMonth() + 1, 2)
@@ -1185,6 +1813,11 @@ const pad: {
   (value: number, length: number): string
 } = dual(2, (value: number, length: number): string => Str.padStart(length, "0")(String(value)))
 
+/**
+ * Show a calendar date in the reader’s locale, preserving unrecognized input text.
+ *
+ * @category formatting
+ */
 export function formatDateForDisplay(dateStr: unknown): string {
   return O.match(readLocalCalendar(dateStr), {
     onNone: () => (P.isString(dateStr) ? dateStr : ""),
@@ -1192,6 +1825,11 @@ export function formatDateForDisplay(dateStr: unknown): string {
   })
 }
 
+/**
+ * Show a byte count in B, KB, MB or GB, using powers of 1024.
+ *
+ * @category formatting
+ */
 export function formatFileSize(bytes: number): string {
   if (bytes <= 0 || !Number.isFinite(bytes)) return "0 B"
   const k = 1024
@@ -1200,6 +1838,11 @@ export function formatFileSize(bytes: number): string {
   return `${Number.parseFloat((bytes / k ** i).toFixed(1))} ${sizes[i]}`
 }
 
+/**
+ * Choose an icon for a file’s media type.
+ *
+ * @category getters
+ */
 export function getFileIcon(type: string): React.ComponentType<React.SVGProps<SVGSVGElement>> {
   const startsWith = (prefix: string) => Str.startsWith(prefix)(type)
   const includes = (part: string) => Str.includes(part)(type)
@@ -1232,8 +1875,53 @@ function escapeAttributeValue(value: string) {
 
 const objectUrlsByStore = new WeakMap<object, MutableHashSet.MutableHashSet<string>>()
 
+/**
+ * Create a browser object URL for a file and record it against the table’s store.
+ *
+ * @category programs
+ */
 export const createFileObjectUrl: {
+  /**
+   * Data-last. Reading a selected file through its object URL.
+   *
+   * **Example** (Reading a selected file through its object URL)
+   *
+   * ```ts
+   * import { resolveObjectURL } from "node:buffer"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(file)(table)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * const blob = resolveObjectURL(url)
+   * await blob?.text() // => "SKU"
+   * ```
+   */
   (file: File): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => string
+  /**
+   * Data-first. Issuing separate URLs for the same file.
+   *
+   * **Example** (Issuing separate URLs for the same file)
+   *
+   * ```ts
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const first = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(first))
+   * const second = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(second))
+   * first === second // => false
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string
 } = dual(2, <TData extends RowData>(table: Table<DataGridFeatures, TData>, file: File): string => {
   const url = URL.createObjectURL(file)
@@ -1248,8 +1936,56 @@ export const createFileObjectUrl: {
 
 type RevokeFileObjectUrlsOptions = { readonly data?: ReadonlyArray<RowData> | undefined }
 
+/**
+ * Release the table’s tracked object URLs except those still referenced by the supplied rows.
+ *
+ * @category programs
+ */
 export const revokeFileObjectUrls: {
+  /**
+   * Data-last. Keeping the object URL still referenced by a row.
+   *
+   * **Example** (Keeping the object URL still referenced by a row)
+   *
+   * ```ts
+   * import { resolveObjectURL } from "node:buffer"
+   * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * revokeFileObjectUrls({ data: [{ attachments: [{ url }] }] })(table)
+   * const blob = resolveObjectURL(url)
+   * await blob?.text() // => "SKU"
+   * ```
+   */
   (options: RevokeFileObjectUrlsOptions): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => void
+  /**
+   * Data-first. Releasing an object URL after the row is gone.
+   *
+   * **Example** (Releasing an object URL after the row is gone)
+   *
+   * ```ts
+   * import { resolveObjectURL } from "node:buffer"
+   * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
+   * import { makeTable } from "../../../test/support/Table.twin.ts"
+   * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
+   * import { onTestFinished } from "vitest"
+   *
+   * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
+   * const file = new File(["SKU"], "columns.csv")
+   * const url = createFileObjectUrl(table, file)
+   * onTestFinished(() => URL.revokeObjectURL(url))
+   * revokeFileObjectUrls(table, {})
+   * resolveObjectURL(url) === undefined // => true
+   * ```
+   */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, options: RevokeFileObjectUrlsOptions): void
 } = dual(
   2,

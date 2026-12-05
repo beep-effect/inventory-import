@@ -122,13 +122,58 @@ function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) 
 }
 
 export {
+  /**
+   * Find a command by typing and choosing from the resulting list.
+   *
+   * @category constructors
+   */
   Command,
+  /**
+   * Open the command palette in a dialog.
+   *
+   * @category constructors
+   */
   CommandDialog,
+  /**
+   * Narrow the command list by entering a search term.
+   *
+   * @category constructors
+   */
   CommandInput,
+  /**
+   * Browse the commands matching the current search.
+   *
+   * @category constructors
+   */
   CommandList,
+  /**
+   * Learn that no command matches the current search.
+   *
+   * @category constructors
+   */
   CommandEmpty,
+  /**
+   * Browse related commands under a shared heading.
+   *
+   * @category constructors
+   */
   CommandGroup,
+  /**
+   * Run a command by selecting its entry in the list.
+   *
+   * @category constructors
+   */
   CommandItem,
+  /**
+   * Read the shortcut alongside a command.
+   *
+   * @category constructors
+   */
   CommandShortcut,
+  /**
+   * Distinguish neighboring groups of commands in the palette.
+   *
+   * @category constructors
+   */
   CommandSeparator
 }

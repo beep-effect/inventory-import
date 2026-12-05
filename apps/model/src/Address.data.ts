@@ -1,13 +1,13 @@
 /**
- * Where the model's Worker answers. Deployed, nowhere of its own: no `workers.dev` address and no domain on any
- * stage, so the site's service binding is the only way in. Under `alchemy dev`, its own port, so the site keeps
- * Alchemy's default one: the stack yields the model's Worker first, since the site's Worker binds it, and a Worker
- * on the default port would take it from the site (`@alchemy.run/cloudflare/src/Workers/Worker.ts`, `dev.port`: the
- * next free port when it is taken). The one thing not to break: `workersDev` stays `false`, and no `domain` or
- * `routes` is added (`test/Retention.test.ts` checks the declaration).
+ * The deployed model Worker accepts calls through the site's service binding. It has no public hostname or route.
+ * During local development it listens on port 1338 so the site can use Alchemy’s default port.
  *
  * @packageDocumentation
  */
 
-/** The model Worker's address props, spread into its declaration (`ModelWorker.main.ts`). */
+/**
+ * Disables the public Worker address and reserves its local development port.
+ *
+ * @category constants
+ */
 export const address = { workersDev: false, dev: { port: 1338 } } as const

@@ -102,7 +102,7 @@ export const mergeLinkEvidence = Effect.fn("agents.mergeLinkEvidence")(function*
 /**
  * Describe link coverage over the enrolled repository's first-parent history.
  *
- * @category getters
+ * @category formatting
  */
 export const coverageLine = (report: ReturnType<typeof sessionMergeLinks>): string =>
   `Coverage: ${report.witnessed}/${report.total} first-parent commits have session Git evidence; ${report.claimedOnly} additional commits have only an opener claim.`

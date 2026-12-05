@@ -4,6 +4,8 @@
  * carry them: all five once answered, `options` and `recommended` only while open. A decision `main` holds is never
  * refused for lacking them, and whatever of them it carries is held to the same shapes.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing here reads the disk or git. Whether a decision is new is the caller's answer,
  * from the comparison with `main` the freeze makes (`againstMain`).
  *
@@ -45,7 +47,7 @@ const readKey = <T>(input: {
  * The five fields a frontmatter gives, each decoded by its own schema, and the keys whose value is not its shape with
  * the schema's words. A key that does not decode is none in the choice.
  *
- * @category rules
+ * @category getters
  */
 export const choiceOf = (fields: {
   readonly [key: string]: unknown
@@ -87,6 +89,8 @@ const allKeys: ReadonlyArray<ChoiceKey> = ChoiceKey.literals
  * only then is a missing key refused. A decision whose frontmatter has no state it can read is left to the check that
  * refuses that.
  *
+ * **Details**
+ *
  * - Every key present is held to its shape (`Unread`).
  * - New and open: `options` and `recommended` are required; new and answered or superseded (a superseded decision was
  *   answered first): all five (`Missing`, at the line of `state:`, where they are written).
@@ -97,7 +101,7 @@ const allKeys: ReadonlyArray<ChoiceKey> = ChoiceKey.literals
  * - The orchestrator chooses only under delegation: `chose: orchestrator` goes with `asked: delegated` and nothing
  *   else, both ways (`Mismatched`).
  *
- * @category rules
+ * @category getters
  */
 export const choiceFindings = (input: {
   readonly file: string

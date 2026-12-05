@@ -41,22 +41,32 @@ import { assertionModule, collectorOf, fenceModule, fencesAmong, testName } from
 import type { ExamplesRun } from "./Examples.schema.ts"
 import { ExamplesFinding, FenceMode } from "./Examples.schema.ts"
 
-/** The folder of a package the generated examples are written in, from the package's folder. */
+/**
+ * The folder of a package the generated examples are written in, from the package's folder.
+ *
+ * @category constants
+ */
 export const examplesFolder = "test/doc-examples"
 
-/** The generated output of a configured workspace with no doc examples. */
+/**
+ * The generated output of a configured workspace with no doc examples.
+ *
+ * @category constants
+ */
 export const emptyExamplesFile = `${examplesFolder}/empty.txt`
 
 /**
  * Each package's `examples:write` script: its turbo task, which its check, tests and build wait for. `config-sync`
  * writes it into a package that has none.
+ *
+ * @category constants
  */
 export const examplesWriteScript = "beep-cli docs examples --write --package ."
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFinding.match({
   Clean: ({ packages, run, checked, broken }) =>
@@ -87,14 +97,15 @@ interface Wanted {
 
 const noneWanted: Wanted = { files: {}, run: 0, checked: 0, broken: 0, refused: [] }
 
-const joined = (wanted: ReadonlyArray<Wanted>): Wanted =>
-  A.reduce(wanted, noneWanted, (all, one): Wanted => ({
-    files: R.union(all.files, one.files, (_self, that) => that),
+const joined = (wanted: ReadonlyArray<Wanted>): Wanted => ({
+  files: R.fromEntries(A.flatMap(wanted, (one) => R.toEntries(one.files))),
+  ...A.reduce(wanted, { run: 0, checked: 0, broken: 0 }, (all, one) => ({
     run: all.run + one.run,
     checked: all.checked + one.checked,
-    broken: all.broken + one.broken,
-    refused: A.appendAll(all.refused, one.refused)
-  }))
+    broken: all.broken + one.broken
+  })),
+  refused: A.flatMap(wanted, (one) => one.refused)
+})
 
 // A tsconfig include that reads the whole of a package's tests, where the examples are written.
 const readsTests = (glob: string): boolean => A.contains(["test", "test/", "test/**", "test/**/*"], glob)
@@ -134,7 +145,7 @@ const untestedWhy = Effect.fnUntraced(function* (input: {
  * Writes, or checks, the generated examples of every package git would commit, or of the one `run.only` names: each
  * file missing or stale is written, and one no longer needed removed.
  *
- * @category rules
+ * @category programs
  */
 export const docsExamples = Effect.fn("Docs.examples")(function* (
   run: ExamplesRun

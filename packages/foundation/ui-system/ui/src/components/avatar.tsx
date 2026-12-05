@@ -82,4 +82,41 @@ function AvatarGroupCount({ className, ...props }: React.ComponentProps<"div">) 
   )
 }
 
-export { Avatar, AvatarImage, AvatarFallback, AvatarBadge, AvatarGroup, AvatarGroupCount }
+export {
+  /**
+   * Recognize a person by their picture or fallback in a consistently sized frame.
+   *
+   * @category constructors
+   */
+  Avatar,
+  /**
+   * Display the person’s picture once the image loads.
+   *
+   * @category constructors
+   */
+  AvatarImage,
+  /**
+   * Identify the person by initials or a placeholder while their picture is unavailable.
+   *
+   * @category constructors
+   */
+  AvatarFallback,
+  /**
+   * See a small status indicator over the edge of a person’s avatar.
+   *
+   * @category constructors
+   */
+  AvatarBadge,
+  /**
+   * See the people in a group as a row of overlapping avatars.
+   *
+   * @category constructors
+   */
+  AvatarGroup,
+  /**
+   * See how many additional people a group represents beyond the avatars shown.
+   *
+   * @category constructors
+   */
+  AvatarGroupCount
+}

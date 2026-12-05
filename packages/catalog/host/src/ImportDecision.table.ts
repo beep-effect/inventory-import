@@ -15,7 +15,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * The decision saved for one file row, its author and save revisions.
  *
- * @category tables
+ * @category models
  */
 export const importDecision = sqliteTable(
   "importDecision",

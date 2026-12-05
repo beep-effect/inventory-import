@@ -1,8 +1,10 @@
 /**
- * The person's sentence for a Better Auth refusal, by its code: every one is the app's own, never Better Auth's text,
- * which is the provider's and may change or be blank (decision "every failure in the app's words and a missing chunk
- * offers Reload", 2026-12-01). The one thing a reader must not break: each sentence says what to do next, and a code
- * this file does not know is said by the step that did not happen, never shown as it came.
+ * Maps a Better Auth refusal to the app's own wording and gives the person a next step. Provider messages can be
+ * blank or change independently. An unknown code uses the action that failed.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
  * @packageDocumentation
  */
@@ -29,7 +31,20 @@ const notDone = AuthStep.match({
  * The person's sentence for a Better Auth refusal: too many attempts first, then a test account the menu could not
  * sign in as, then the sentence for its code, then a session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
  *
- * @example authSentence({ refused, step: "SignIn" }) // "The email or password is wrong. Check both, then sign in again."
+ * **Example** (Explaining a rejected sign-in in the app’s words)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+ * import { authSentence } from "./AuthWords.rules.ts"
+ *
+ * const refused = BetterAuthRefused.make({
+ *   status: O.some(401), code: O.some("INVALID_EMAIL_OR_PASSWORD"), sentence: O.none()
+ * })
+ * authSentence({ refused, step: "SignIn" }) // => "The email or password is wrong. Check both, then sign in again."
+ * ```
+ *
+ * @category formatting
  */
 export const authSentence = ({
   refused,

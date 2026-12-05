@@ -1,6 +1,8 @@
 /**
  * No file `.gitignore` names is tracked: `git ls-files -ci --exclude-standard` prints nothing.
  *
+ * **Details**
+ *
  * A file the repository ignores is one a task writes (a generated `Encoded.types.test.ts`, a build's output). Ignored,
  * each checkout writes its own; tracked anyway, two lanes that each regenerate it both change it, and a merge meets
  * there. A file gets tracked by `git add -f`, or by a commit made before the `.gitignore` line reached its branch,
@@ -26,9 +28,13 @@ import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * No tracked file that .gitignore names, or a refusal and each such file
+ *
+ * **Details**
+ *
  * What `laws tracked-ignored` finds: nothing, or a refusal and each file tracked that `.gitignore` names.
  *
- * @category schemas
+ * @category models
  */
 export const TrackedIgnoredFinding = S.TaggedUnion({
   Clean: {},
@@ -40,41 +46,85 @@ export const TrackedIgnoredFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `TrackedIgnoredFinding`.
- *
- * @category models
- */
 export type TrackedIgnoredFinding = typeof TrackedIgnoredFinding.Type
 
-/** The encoded value of `TrackedIgnoredFinding`, written out, and each of its cases. */
 export declare namespace TrackedIgnoredFinding {
+  /**
+   * Narrows `TrackedIgnoredFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TrackedIgnoredFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TrackedIgnoredFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TrackedIgnoredFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TrackedIgnoredFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TrackedIgnoredFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TrackedIgnoredFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TrackedIgnoredFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TrackedIgnoredFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type At = Extract<TrackedIgnoredFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TrackedIgnoredFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TrackedIgnoredFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
     }
   }
+  /**
+   * The encoded form accepted by the `TrackedIgnoredFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const trackedIgnoredSentence: (finding: TrackedIgnoredFinding) => Line = TrackedIgnoredFinding.match({
   Clean: () => out("tracked-ignored:check OK  no tracked file is one .gitignore names"),
@@ -90,7 +140,7 @@ export const trackedIgnoredSentence: (finding: TrackedIgnoredFinding) => Line = 
 /**
  * Asks git for every tracked file that `.gitignore` names.
  *
- * @category rules
+ * @category programs
  */
 export const trackedIgnored = Effect.fn("TrackedIgnored.trackedIgnored")(function* (): Effect.fn.Return<
   ReadonlyArray<TrackedIgnoredFinding>,
