@@ -48,6 +48,12 @@ In the third step turbo ran 215 tasks and replayed none.
   The three runs differ by 34 seconds.
 - **The four at once are inside the warm row.** The record groups the four runs taken at once with the ten taken
   alone, under one name. The longest, 3m 19s, and the most memory, 8.1 GiB for one run, are of the four at once.
+  Matching the recorder's `Started` and `Ended` rows by ID separates these cases. Ten measured loop runs were
+  sequential (IDs `mx9sct1z-u3iy94` through `mx9svrm8-pt4gkd`), and four measured loop runs overlapped each
+  other. Under the exact label `baseline-20261205-node22`, the ten sequential runs had a median of 90.863 s
+  (86.001 to 117.998 s). The concurrent four had a median of 195.2955 s. The ten one-file runs had a median of
+  156.098 s. For the like-for-like comparison in step 13, half the sequential warm median is 45.4315 s, and
+  half the one-file median is 78.049 s. The warm-up runs have their own label.
 - **The failed test run** is one test of the recorder's own (`CheckRecorder.test.ts`, the Ended line when the full
   file cannot be moved aside), which failed once in three; `main` has since mended its order.
 - **The type check's memory** is mostly unseen: a run of two seconds ends before a sample falls while its children
