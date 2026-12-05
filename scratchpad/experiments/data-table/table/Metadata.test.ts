@@ -389,6 +389,15 @@ describe("the catalog's StoredItem", () => {
     expect([qty.displayName, qty.description]).toEqual([O.some("On hand"), O.some("Counted")])
   })
 
+  it("shows a field's title as written; a field with none is labelled from its name when its column resolves", () => {
+    const row = S.Struct({ k: S.String, sku: S.String.pipe(S.annotateKey({ title: "SKU" })), quantityOnHand: S.Int })
+    const read = succeeded(Metadata.fromSchema(row, ValueTypes.empty, { primaryKey: "k", titleProperty: "k" }))
+    expect([definitionOf(read, "sku").displayName, definitionOf(read, "quantityOnHand").displayName]).toEqual([
+      O.some("SKU"),
+      O.none()
+    ])
+  })
+
   it("names exactly StoredItem's fields less stocking, in order", () => {
     const fields = A.filter(R.keys(StoredItem.fields), (name) => name !== "stocking")
     expect(A.map(metadata.ordered, (reader) => reader.name)).toEqual(fields)
