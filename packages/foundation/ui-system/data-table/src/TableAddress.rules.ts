@@ -11,7 +11,6 @@
 import * as A from "effect/Array"
 import * as Chunk from "effect/Chunk"
 import { dual, identity, pipe } from "effect/Function"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -213,6 +212,10 @@ interface ListRead {
 
 const listStart: ListRead = { items: Chunk.empty(), item: "", quoted: false, wasQuoted: false, skip: false }
 
+// The item read so far as the list keeps it: a quoted one as written, a bare one without the spaces around it.
+const itemOf = (at: ListRead): Chunk.Chunk<string> =>
+  Chunk.fromIterable(at.wasQuoted ? [at.item] : O.toArray(readTrimmed(at.item)))
+
 const readList = (text: string): ReadonlyArray<string> => {
   const units = Str.split(text, "")
   const end = A.reduce(units, listStart, (at: ListRead, unit, index): ListRead =>
@@ -225,15 +228,13 @@ const readList = (text: string): ReadonlyArray<string> => {
         : unit === "," && !at.quoted
           ? {
               ...at,
-              items: Chunk.append(at.items, at.wasQuoted ? at.item : Str.trim(at.item)),
+              items: Chunk.appendAll(at.items, itemOf(at)),
               item: "",
               wasQuoted: false
             }
           : { ...at, item: `${at.item}${unit}` }
   )
-  return Str.isEmpty(text)
-    ? []
-    : end.items.pipe(Chunk.append(end.wasQuoted ? end.item : Str.trim(end.item)), Chunk.toReadonlyArray)
+  return Str.isEmpty(text) ? [] : end.items.pipe(Chunk.appendAll(itemOf(end)), Chunk.toReadonlyArray)
 }
 
 // -----------------------------------------------------------------------------
@@ -264,6 +265,20 @@ const conditionText = (condition: Condition): string =>
     Two: ({ operator, from, to }) => `${operatorNames[operator]}.${listText([scalarText(from), scalarText(to)])}`,
     Several: ({ operator, values }) => `${operatorNames[operator]}.${listText(A.map(values, scalarText))}`
   })
+
+// A list of exactly two items, as a range's two ends.
+const readPair = S.decodeUnknownOption(S.Tuple([S.String, S.String]))
+
+// A part split at a dot that is not its first character: the name before the dot and the rest after it.
+const splitAt =
+  (find: (part: string) => O.Option<number>) =>
+  (part: string): O.Option<readonly [string, string]> =>
+    find(part).pipe(
+      O.filter((dot) => dot > 0),
+      O.map((dot) => [Str.slice(0, dot)(part), Str.slice(dot + 1)(part)] as const)
+    )
+const atFirstDot = splitAt(Str.indexOf("."))
+const atLastDot = splitAt(Str.lastIndexOf("."))
 
 const isNoValue = S.is(NoValueOperator)
 const isOneValue = S.is(OneValueOperator)
@@ -310,17 +325,19 @@ const conditionOfText = (
   }
   const items = readList(rest.value)
   if (isTwoValue(operator)) {
-    return items.length === 2
-      ? Result.flatMap(read(items[0] ?? ""), (from) =>
-          Result.flatMap(read(items[1] ?? ""), (to) =>
+    return O.match(readPair(items), {
+      onNone: () => Result.fail(`${column.property.name}: "${name}" needs two values`),
+      onSome: ([first, second]) =>
+        Result.flatMap(read(first), (from) =>
+          Result.flatMap(read(second), (to) =>
             // The ends in order, as the filter menu holds them: never swapped silently, never a range that keeps nothing.
-            Result.match(conditionOfDraft(column, operator, [items[0] ?? "", items[1] ?? ""]), {
+            Result.match(conditionOfDraft(column, operator, [first, second]), {
               onSuccess: () => Result.succeed(Condition.cases.Two.make({ property, operator, from, to })),
-              onFailure: () => Result.fail(`${column.property.name}: "${items[0]}" is after "${items[1]}"`)
+              onFailure: () => Result.fail(`${column.property.name}: "${first}" is after "${second}"`)
             })
           )
         )
-      : Result.fail(`${column.property.name}: "${name}" needs two values`)
+    })
   }
   if (isSeveralValue(operator)) {
     const values = A.map(items, read)
@@ -371,10 +388,11 @@ const filterOfText = (text: string): Result.Result<ObjectFilter, string> =>
         )
       )
 
+// Two writings compared, one that could not be written the same as another that could not.
+const sameText = O.makeEquivalence(Str.Equivalence)
+
 const sameFilter = (a: O.Option<ObjectFilter>, b: O.Option<ObjectFilter>): boolean =>
-  O.isNone(a) || O.isNone(b)
-    ? O.isNone(a) && O.isNone(b)
-    : O.getOrUndefined(filterText(a.value)) === O.getOrUndefined(filterText(b.value))
+  O.isNone(a) || O.isNone(b) ? O.isNone(a) && O.isNone(b) : sameText(filterText(a.value), filterText(b.value))
 
 // -----------------------------------------------------------------------------
 // The sort
@@ -400,24 +418,21 @@ const orderingOfText = (text: string): Result.Result<ReadonlyArray<PropertyOrder
     ? Result.mapError(decodeOrderingJson(text), () => "sort: not a list of sort keys")
     : Result.all(
         A.map(Str.split(text, ","), (part): Result.Result<PropertyOrdering, string> => {
-          const dot = O.getOrElse(Str.lastIndexOf(".")(part), () => -1)
-          const suffix = Str.slice(dot + 1)(part)
-          const named = dot > 0 && (suffix === "asc" || suffix === "desc")
-          const property = named ? Str.slice(0, dot)(part) : part
+          const keyed = O.filter(atLastDot(part), ([, suffix]) => suffix === "asc" || suffix === "desc")
+          const property = O.match(keyed, { onNone: () => part, onSome: ([name]) => name })
           return Str.isEmpty(property)
             ? Result.fail("sort: a key names no column")
             : Result.succeed(
                 PropertyOrdering.make({
                   property: PropertyApiName.make(property),
-                  direction: named ? O.some(suffix === "desc" ? "Desc" : "Asc") : O.none()
+                  direction: O.map(keyed, ([, suffix]) => (suffix === "desc" ? ("Desc" as const) : ("Asc" as const)))
                 })
               )
         })
       )
 
 const sameOrdering = (a: ReadonlyArray<PropertyOrdering>, b: ReadonlyArray<PropertyOrdering>): boolean =>
-  encodeOrderingJson(a).pipe(Result.getSuccess, O.getOrUndefined) ===
-  encodeOrderingJson(b).pipe(Result.getSuccess, O.getOrUndefined)
+  sameText(Result.getSuccess(encodeOrderingJson(a)), Result.getSuccess(encodeOrderingJson(b)))
 
 // -----------------------------------------------------------------------------
 // The query
@@ -460,9 +475,11 @@ const isRange = S.is(RelativeRange)
 
 // One "column.Range" of the address's `within`: a column of days or instants of this table, and a range it knows.
 const withinOfText = (text: string, options: QueryAddressOptions): Result.Result<WithinRange, string> => {
-  const at = O.getOrElse(Str.lastIndexOf(".")(text), () => text.length)
-  const property = Str.slice(0, at)(text)
-  const range = Str.slice(at + 1)(text)
+  // With no dot, the whole text names the column and no range is written after it.
+  const [property, range] = O.match(Str.lastIndexOf(".")(text), {
+    onNone: () => [text, ""] as const,
+    onSome: (at) => [Str.slice(0, at)(text), Str.slice(at + 1)(text)] as const
+  })
   return O.match(
     A.findFirst(options.columns, (column) => column.property.name === property),
     {
@@ -483,30 +500,28 @@ const writeCompact = (
   options: QueryAddressOptions,
   compactSort: boolean
 ): ReadonlyArray<AddressEntry> => {
+  // The sort as JSON is written whenever its keys can be (a key the schema cannot encode writes no `sort`).
   const sort: ReadonlyArray<AddressEntry> = A.isReadonlyArrayEmpty(query.orderBy)
     ? []
-    : [
-        [
-          keyOf(options.prefix, "sort"),
-          compactSort
-            ? sortText(query.orderBy)
-            : encodeOrderingJson(query.orderBy).pipe(
-                Result.getSuccess,
-                O.getOrElse(() => "[]")
-              )
-        ]
-      ]
+    : compactSort
+      ? [[keyOf(options.prefix, "sort"), sortText(query.orderBy)]]
+      : encodeOrderingJson(query.orderBy).pipe(
+          Result.getSuccess,
+          O.match({ onNone: () => [], onSome: (json) => [[keyOf(options.prefix, "sort"), json]] })
+        )
   const search: ReadonlyArray<AddressEntry> = Str.isEmpty(query.search)
     ? []
     : [[keyOf(options.prefix, "search"), query.search]]
-  const where: ReadonlyArray<AddressEntry> = O.match(query.where, {
-    onNone: () => [],
-    onSome: (tree) =>
-      O.getOrElse(compactWhere(tree, options), () =>
-        O.match(filterText(tree), { onNone: () => [], onSome: (text) => [[keyOf(options.prefix, "where"), text]] })
-      )
+  // The tree as column keys where they say it, else whole in `where`.
+  const where = O.flatMap(query.where, (tree) =>
+    O.orElse(compactWhere(tree, options), () =>
+      O.map(filterText(tree), (text): ReadonlyArray<AddressEntry> => [[keyOf(options.prefix, "where"), text]])
+    )
+  )
+  return O.match(where, {
+    onNone: () => A.appendAll(sort, search),
+    onSome: (entries) => A.appendAll(A.appendAll(sort, search), entries)
   })
-  return A.appendAll(A.appendAll(sort, search), where)
 }
 
 const writeWhole = (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
@@ -602,18 +617,21 @@ export const readQuery: {
     onSome: (text) => A.map(readList(text), (item) => withinOfText(item, options))
   })
   const ranges = A.dedupeWith(A.getSuccesses(within), (a, b) => a.property === b.property)
-  const joined = join.pipe(
-    O.flatMap(Result.getSuccess),
-    O.getOrElse(() => "And" as const)
-  )
   const fromWhole = O.flatMap(whole, Result.getSuccess)
   const read = A.getSuccesses(chips)
+  // The column keys joined by `joinOperator`, and by and when it is not said (or refused).
+  const joinedRead = (): ObjectFilter =>
+    join.pipe(
+      O.flatMap(Result.getSuccess),
+      O.match({
+        onNone: () => FilterBehavior.every(read),
+        onSome: (joined) =>
+          Join.match(joined, { Or: () => FilterBehavior.some(read), And: () => FilterBehavior.every(read) })
+      })
+    )
   const where: O.Option<ObjectFilter> = O.match(fromWhole, {
     onSome: O.some,
-    onNone: () =>
-      A.isReadonlyArrayEmpty(read)
-        ? O.none()
-        : O.some(Join.match(joined, { Or: () => FilterBehavior.some(read), And: () => FilterBehavior.every(read) }))
+    onNone: () => (A.isReadonlyArrayEmpty(read) ? O.none() : O.some(joinedRead()))
   })
   // The whole tree and a column's key both said: the tree is read, each column key refused by name.
   const besideWhole = O.isSome(fromWhole)
@@ -626,17 +644,15 @@ export const readQuery: {
   const failure = <A>(found: O.Option<Result.Result<A, string>>): ReadonlyArray<string> =>
     found.pipe(O.flatMap(Result.getFailure), O.match({ onNone: () => [], onSome: A.of }))
   return {
+    // A sort or search the address does not say (or says wrongly) is left to the query's own starting value.
     value: TableQuery.make({
       where,
-      orderBy: sort.pipe(
+      within: ranges,
+      ...sort.pipe(O.flatMap(Result.getSuccess), O.match({ onNone: () => ({}), onSome: (orderBy) => ({ orderBy }) })),
+      ...search.pipe(
         O.flatMap(Result.getSuccess),
-        O.getOrElse(() => [])
-      ),
-      search: search.pipe(
-        O.flatMap(Result.getSuccess),
-        O.getOrElse(() => "")
-      ),
-      within: ranges
+        O.match({ onNone: () => ({}), onSome: (text) => ({ search: text }) })
+      )
     }),
     refused: A.flatten([
       failure(sort),
@@ -670,11 +686,13 @@ export const writeQuery: {
       sameFilter(back.value.where, query.where)
     )
   }
+  // The first writing that reads back as this query; the tree whole, which always holds it, is the last one tried.
   return A.appendAll(
-    pipe(
-      [writeCompact(query, options, true), writeCompact(query, options, false), writeWhole(query, options)],
-      A.findFirst(same),
-      O.getOrElse(() => writeWhole(query, options))
+    A.headNonEmpty(
+      A.append(
+        A.filter([writeCompact(query, options, true), writeCompact(query, options, false)], same),
+        writeWhole(query, options)
+      )
     ),
     withinEntries(query, options)
   )
@@ -753,9 +771,9 @@ const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> 
         columns: A.map(base.columns, (column) =>
           ColumnView.make({
             ...column,
-            pin: A.findFirst(view.columns, (found) => found.property === column.property).pipe(
-              O.map((found) => found.pin),
-              O.getOrElse(() => column.pin)
+            pin: O.match(
+              A.findFirst(view.columns, (found) => found.property === column.property),
+              { onNone: () => column.pin, onSome: (found) => found.pin }
             )
           })
         )
@@ -770,9 +788,10 @@ const widthsOf = (view: TableView, base: TableView): ReadonlyArray<string> =>
       A.findFirst(base.columns, (found) => found.property === column.property),
       (found) => found.width
     )
-    return O.isSome(column.width) && O.getOrElse(opened, () => -1) !== column.width.value
-      ? [`${column.property}.${column.width.value}`]
-      : []
+    return O.match(column.width, {
+      onNone: () => [],
+      onSome: (width) => (O.exists(opened, (was) => was === width) ? [] : [`${column.property}.${width}`])
+    })
   })
 
 /**
@@ -887,16 +906,16 @@ export const readView: {
     A.some(options.base.columns, (column) => column.property === name && ColumnPin.is.End(column.pin))
   const pins = O.map(at("pin"), (text) =>
     A.map(namesOf(text), (part): Result.Result<readonly [string, ColumnPin], string> => {
-      const dot = O.getOrElse(Str.lastIndexOf(".")(part), () => -1)
-      const side = Str.slice(dot + 1)(part)
-      const name = Str.slice(0, Num.max(dot, 0))(part)
-      return dot > 0 && (side === "start" || side === "end") && known(name)
-        ? side === "end" && !heldAtEnd(name)
-          ? Result.fail(`pin: "${part}" pins to the end, which a link cannot`)
-          : side === "start" && heldAtEnd(name)
-            ? Result.fail(`pin: "${part}" pins a column this table holds at the end`)
-            : Result.succeed([name, side === "start" ? "Start" : "End"] as const)
-        : Result.fail(`pin: "${part}"`)
+      const held = O.filter(atLastDot(part), ([name, side]) => (side === "start" || side === "end") && known(name))
+      return O.match(held, {
+        onNone: () => Result.fail(`pin: "${part}"`),
+        onSome: ([name, side]) =>
+          side === "end" && !heldAtEnd(name)
+            ? Result.fail(`pin: "${part}" pins to the end, which a link cannot`)
+            : side === "start" && heldAtEnd(name)
+              ? Result.fail(`pin: "${part}" pins a column this table holds at the end`)
+              : Result.succeed([name, side === "start" ? "Start" : "End"] as const)
+      })
     })
   )
   const refusedHidden = O.match(hidden, {
@@ -917,45 +936,43 @@ export const readView: {
   })
   const pinned = O.map(pins, A.getSuccesses)
   const choicesOf = (name: string): ReadonlyArray<FormatChoiceId> =>
-    O.match(
-      A.findFirst(options.formats ?? [], (column) => column.property === name),
-      { onNone: () => [], onSome: (column) => column.choices }
-    )
+    O.match(O.fromUndefinedOr(options.formats).pipe(O.flatMap(A.findFirst((column) => column.property === name))), {
+      onNone: () => [],
+      onSome: (column) => column.choices
+    })
   const formats = O.map(at("format"), (text) =>
     A.map(readList(text), (part, index): Result.Result<readonly [string, FormatChoiceId], string> => {
-      const dot = O.getOrElse(Str.indexOf(".")(part), () => -1)
-      const name = dot > 0 ? Str.slice(0, dot)(part) : part
-      const id = Str.slice(dot + 1)(part)
+      // A part with no dot after its first character names a column and no format.
+      const split = atFirstDot(part)
+      const name = O.match(split, { onNone: () => part, onSome: ([column]) => column })
       return !known(name)
         ? Result.fail(`format: no column "${name}"`)
         : namedBefore(readList(text), index, name)
           ? Result.fail(`format: "${part}" is a second format of ${name}`)
-          : O.match(
-              A.findFirst(choicesOf(name), (choice) => dot > 0 && choice === id),
-              {
-                onNone: () => Result.fail(`format: "${part}" is not a format of ${name}`),
-                onSome: (choice) => Result.succeed([name, choice] as const)
-              }
-            )
+          : O.match(split.pipe(O.flatMap(([, id]) => A.findFirst(choicesOf(name), (choice) => choice === id))), {
+              onNone: () => Result.fail(`format: "${part}" is not a format of ${name}`),
+              onSome: (choice) => Result.succeed([name, choice] as const)
+            })
     })
   )
   const formatted = O.map(formats, A.getSuccesses)
   const calculationsOf = (name: string): ReadonlyArray<Calculation> =>
-    O.match(
-      A.findFirst(options.totals ?? [], (column) => column.property === name),
-      { onNone: () => [], onSome: (column) => column.calculations }
-    )
+    O.match(O.fromUndefinedOr(options.totals).pipe(O.flatMap(A.findFirst((column) => column.property === name))), {
+      onNone: () => [],
+      onSome: (column) => column.calculations
+    })
   const totals = O.map(at("total"), (text) =>
     A.map(namesOf(text), (part, index): Result.Result<readonly [string, Calculation], string> => {
-      const dot = O.getOrElse(Str.indexOf(".")(part), () => -1)
-      const name = dot > 0 ? Str.slice(0, dot)(part) : part
-      const calculation = Str.slice(dot + 1)(part)
+      const split = atFirstDot(part)
+      const name = O.match(split, { onNone: () => part, onSome: ([column]) => column })
       return !known(name)
         ? Result.fail(`total: no column "${name}"`)
         : namedBefore(namesOf(text), index, name)
           ? Result.fail(`total: "${part}" is a second calculation of ${name}`)
           : O.match(
-              A.findFirst(calculationsOf(name), (offered) => dot > 0 && offered === calculation),
+              split.pipe(
+                O.flatMap(([, calculation]) => A.findFirst(calculationsOf(name), (offered) => offered === calculation))
+              ),
               {
                 onNone: () => Result.fail(`total: "${part}" is not a calculation of ${name}`),
                 onSome: (offered) => Result.succeed([name, offered] as const)
@@ -974,7 +991,7 @@ export const readView: {
     A.map(namesOf(text), (name, index): Result.Result<PropertyApiName, string> =>
       !known(name)
         ? Result.fail(`group: no column "${name}"`)
-        : !A.contains(options.groupable ?? [], name)
+        : !O.exists(O.fromUndefinedOr(options.groupable), A.contains(name))
           ? Result.fail(`group: rows are not grouped by "${name}" (a list or a group of fields)`)
           : A.contains(A.take(namesOf(text), index), name)
             ? Result.fail(`group: "${name}" twice`)
@@ -997,37 +1014,36 @@ export const readView: {
           : Result.succeed(name)
     )
   )
-  // Every column of the base is named or left out, so the list is never empty; the base is the fallback all the same.
-  const named = (names: ReadonlyArray<string>): ReadonlyArray<ColumnView> =>
-    A.appendAll(
-      A.filterMap(names, (name) =>
-        Result.fromOption(
-          A.findFirst(options.base.columns, (column) => column.property === name),
-          () => undefined
-        )
-      ),
-      A.filter(options.base.columns, (column) => !A.contains(names, column.property))
+  // The columns `order` names first, in its order; the ones it leaves out after them, in the table's order.
+  const named = (names: ReadonlyArray<string>): Order.Order<ColumnView> =>
+    Order.combine(
+      Order.mapInput(Order.Boolean, (column: ColumnView) => !A.contains(names, column.property)),
+      Order.mapInput(O.makeOrder(Order.Number), (column: ColumnView) =>
+        A.findFirstIndex(names, (name) => name === column.property)
+      )
     )
-  const ordered: A.NonEmptyReadonlyArray<ColumnView> = ordering.pipe(
-    O.map(A.getSuccesses),
-    O.map(named),
-    O.filter(A.isReadonlyArrayNonEmpty),
-    O.getOrElse(() => options.base.columns)
-  )
+  const ordered: A.NonEmptyReadonlyArray<ColumnView> = O.match(ordering, {
+    onNone: () => options.base.columns,
+    onSome: (read) => A.sort(options.base.columns, named(A.getSuccesses(read)))
+  })
   const isWidth = S.is(ColumnWidth)
   const sizes = O.map(at("width"), (text) =>
     A.map(namesOf(text), (part, index): Result.Result<readonly [string, ColumnWidth], string> => {
-      const dot = O.getOrElse(Str.lastIndexOf(".")(part), () => -1)
-      const name = dot > 0 ? Str.slice(0, dot)(part) : part
-      const digits = Str.slice(dot + 1)(part)
-      const pixels = /^\d{1,4}$/.test(digits) ? Number(digits) : Number.NaN
+      const split = atLastDot(part)
+      const name = O.match(split, { onNone: () => part, onSome: ([column]) => column })
+      const pixels = split.pipe(
+        O.filter(([, digits]) => /^\d{1,4}$/.test(digits)),
+        O.map(([, digits]) => Number(digits)),
+        O.filter(isWidth)
+      )
       return !known(name)
         ? Result.fail(`width: no column "${name}"`)
         : namedBefore(namesOf(text), index, name)
           ? Result.fail(`width: "${part}" is a second width of ${name}`)
-          : dot > 0 && isWidth(pixels)
-            ? Result.succeed([name, pixels] as const)
-            : Result.fail(`width: "${part}" is not a width from 48 to 800`)
+          : O.match(pixels, {
+              onNone: () => Result.fail(`width: "${part}" is not a width from 48 to 800`),
+              onSome: (width) => Result.succeed([name, width] as const)
+            })
     })
   )
   const sized = O.map(sizes, A.getSuccesses)
@@ -1047,8 +1063,10 @@ export const readView: {
   return {
     // Grouped by where the columns are held: in the `order` key's order where there is one, else in the definition's
     // order, as an address written before `order` read (`pin` names a set, not an order).
+    // What the address says is laid over the view the table opened with.
     value: groupByPin(
       TableView.make({
+        ...options.base,
         columns: A.map(laidOut, (column) =>
           ColumnView.make({
             ...column,
@@ -1062,9 +1080,10 @@ export const readView: {
               onSome: (found) =>
                 ColumnPin.is.End(column.pin)
                   ? column.pin
-                  : A.findFirst(found, ([name]) => name === column.property).pipe(
-                      O.map(([, pin]) => pin),
-                      O.getOrElse((): ColumnPin => "None")
+                  : // A column the key does not name is not held.
+                    O.match(
+                      A.findFirst(found, ([name]) => name === column.property),
+                      { onNone: (): ColumnPin => "None", onSome: ([, pin]) => pin }
                     )
             }),
             format: O.match(formatted, {
@@ -1085,16 +1104,11 @@ export const readView: {
             })
           })
         ),
-        coverage: coverage.pipe(
-          O.flatMap(O.getSuccess),
-          O.match({ onNone: () => options.base.coverage, onSome: (on) => on })
-        ),
-        typeIcons: icons.pipe(
-          O.flatMap(O.getSuccess),
-          O.match({ onNone: () => options.base.typeIcons, onSome: (on) => on })
-        ),
-        groupBy: O.getOrElse(grouped, () => options.base.groupBy),
-        closed: O.getOrElse(closed, () => options.base.closed)
+        // `coverage=on` and `icons=on` can only turn the line or the icons on.
+        coverage: options.base.coverage || coverage.pipe(O.flatMap(O.getSuccess), O.isSome),
+        typeIcons: options.base.typeIcons || icons.pipe(O.flatMap(O.getSuccess), O.isSome),
+        ...O.match(grouped, { onNone: () => ({}), onSome: (groupBy) => ({ groupBy }) }),
+        ...O.match(closed, { onNone: () => ({}), onSome: (paths) => ({ closed: paths }) })
       })
     ),
     refused: A.appendAll(
