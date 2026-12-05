@@ -11,7 +11,6 @@ options:
   - "Docs-only yes, code no"
 recommended: "Agent merges after reading the diff"
 answer: "Agent merges after reading the diff"
-decides: explorations/agent-autonomy
 ---
 
 [Merging through the gate when green](2026-12-04-agents-merge-through-the-gate-when-green.md) covers a repository
