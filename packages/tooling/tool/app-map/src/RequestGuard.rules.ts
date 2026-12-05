@@ -83,14 +83,19 @@ const socketPayload = (req: GuardRequest): unknown => {
   return P.isObject(frame) && A.contains(["subscribe", "start"], String(frame.type)) ? frame.payload : undefined
 }
 
+const postEnvelope = ({ type, body }: { readonly type: string; readonly body: string | undefined }): unknown => {
+  if (body === undefined) return undefined
+  if (type === "application/json") return readJson(body)
+  if (type === "application/graphql") return { query: body }
+  return undefined
+}
+
 const graphqlEnvelope = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }): unknown => {
   const { req, url } = ctx
   if (req.socket) return socketPayload(req)
   if (req.method === "GET" && req.body === undefined) return envelopeFromUrl(url)
   if (req.method !== "POST" || Str.isNonEmpty(url.search)) return undefined
-  if (type === "application/json") return readJson(req.body ?? "")
-  if (type === "application/graphql") return { query: req.body }
-  return undefined
+  return postEnvelope({ type, body: req.body })
 }
 
 const ambiguousEndpoint = ({ target, url }: RequestContext): boolean =>

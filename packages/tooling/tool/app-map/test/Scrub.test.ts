@@ -48,7 +48,7 @@ describe("output value check", () => {
     const hit = check({ file: "har", text: "é" + secret })
     expect(hit?.offset).toBe(2)
     expect(hit?.sha256).toMatch(/^[a-f0-9]{64}$/)
-    expect(Str.includes(hit?.message ?? "", secret)).toBe(false)
+    expect(hit?.message).toBe(`Withheld har at byte 2 (SHA-256 ${hit?.sha256})`)
   })
   it("detects percent encoding and form spaces", () => {
     const encoded = encodeURIComponent(secret)

@@ -36,8 +36,13 @@ export class ScrubHit extends S.TaggedError<ScrubHit, { readonly brand: unique s
   },
   { description: "A session value survived scrubbing" }
 ) {
-  override get message(): string {
-    return `Withheld ${this.file} at byte ${this.offset} (SHA-256 ${this.sha256})`
+  constructor(input: Omit<ScrubHit.Encoded, "_tag">, options?: S.MakeOptions) {
+    super(input, options)
+    Object.defineProperty(this, "message", {
+      value: `Withheld ${this.file} at byte ${this.offset} (SHA-256 ${this.sha256})`,
+      configurable: true,
+      writable: true
+    })
   }
 }
 
