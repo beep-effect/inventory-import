@@ -521,7 +521,7 @@ export class Metadata<Row> {
       const leavesOut = (name: string) => O.exists(omitted, (names) => A.contains(names, name))
       const results = A.flatMap(
         ast.propertySignatures,
-        (signature): Array<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
+        (signature): ReadonlyArray<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
           P.isSymbol(signature.name)
             ? [symbolKey(signature.name, [])]
             : P.isString(signature.name) && !leavesOut(signature.name)

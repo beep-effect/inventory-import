@@ -67,11 +67,15 @@ const mixed = (count: number) =>
 
 describe("laws fast-refresh", () => {
   it.effect(
-    "passes a file of components only, and refuses an export beside them that is not one",
+    "passes component-only files and refuses other exports in UI package and experiment source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const clean = yield* inTree({ [screen]: components }, inRepository())
       expect(clean).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
-      const said = yield* inTree({ [screen]: mixed(1) }, inRepository())
+      const scratch = "scratchpad/experiments/probe/Panel.component.tsx"
+      const said = yield* inTree({ [screen]: mixed(1), [scratch]: mixed(1) }, inRepository())
+      expect(said).toContain(
+        `err: ${scratch}:3  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
+      )
       expect(said).toContain(
         `err: ${screen}:3  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
       )
@@ -99,13 +103,15 @@ describe("laws fast-refresh", () => {
   )
 
   it.effect(
-    "does not read the registry's components and hooks, or code outside the screen folders",
+    "skips vendored components, non-UI packages, and experiment tests or build output",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(
         {
           "packages/foundation/ui-system/ui/src/components/button.tsx": mixed(1),
           "packages/foundation/ui-system/ui/src/hooks/use-x.tsx": mixed(1),
-          "packages/catalog/domain/src/Rules.tsx": mixed(1)
+          "packages/catalog/domain/src/Rules.tsx": mixed(1),
+          "scratchpad/experiments/probe/test/Panel.component.tsx": mixed(1),
+          "scratchpad/experiments/probe/dist/Panel.component.tsx": mixed(1)
         },
         inRepository()
       )

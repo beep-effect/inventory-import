@@ -5,7 +5,7 @@
  *
  * **Details**
  *
- * The blocks are read from every TypeScript file git lists, `vendor/`, `scratchpad/` and the patches' tests left out (`blocksIn`,
+ * The blocks are read from every TypeScript file git lists, `vendor/` and the patches' tests left out (`blocksIn`,
  * `AlchemyCeiling.rules.ts`). Each release's tarball is checked against the hash npm states for it, and its
  * declarations are read in memory by TypeScript's checker (`gapsIn`). With `--installed`, the packages installed in the
  * root's `node_modules` are read instead, with no network: the code type-checks against them, so they hold every
@@ -50,11 +50,11 @@ import { tarMembers } from "./AlchemyTar.rules.ts"
 import { Deflate } from "./Deflate.service.ts"
 
 /**
- * The folders whose TypeScript is not read: not the code's own (`vendor/`, `scratchpad/`, `.repos/`), and the patches'
+ * The folders whose TypeScript is not read: not the code's own (`vendor/`, `.repos/`), and the patches'
  * tests (`packages/patches/`), which read what their patch adds. Whether a patch still applies to a release, or is no
  * longer needed, is `beep patches check` and `beep patches prove` on that release, as a move of the pin runs them.
  */
-const leftOut = ["vendor/", "scratchpad/", ".repos/", "packages/patches/"]
+const leftOut = ["vendor/", ".repos/", "packages/patches/"]
 
 const decoder = new TextDecoder()
 

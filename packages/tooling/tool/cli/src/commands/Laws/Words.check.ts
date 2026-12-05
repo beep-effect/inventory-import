@@ -54,7 +54,7 @@ import {
   unreadFindingCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isUiFile, uiPackages } from "./internal/uiPackages.ts"
 import { WordsKind, readWords } from "./internal/wordsCode.ts"
 
 /**
@@ -145,7 +145,7 @@ const insteadOf = (at: { readonly kind: WordsKind; readonly name: string; readon
   })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
-const notRead = `the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
+const notRead = `UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${wordsLedger} are listed`
 
 /**
  * The line each finding prints.
@@ -171,8 +171,8 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
 })
 
 /**
- * Whether a file, from the root, is one the law reads: house source of a UI package, under its `src/` (the app's
- * `src/web/`), and no test.
+ * Whether the law reads a file. Includes scratchpad experiment source and UI package source outside tests,
+ * declarations, and the kit's vendored folders.
  *
  * **Example** (Including a notices rule in the UI words check)
  *
@@ -189,10 +189,11 @@ export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match
 export const isWordsRead =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
-    isUiFile(file, packages) &&
-    A.some(packages, (ui) => Str.startsWith(`${ui.dir}src/`)(file)) &&
-    !isTest(file) &&
-    !Str.endsWith(".d.ts")(file)
+    isScratchSource(file) ||
+    (isUiFile(file, packages) &&
+      A.some(packages, (ui) => Str.startsWith(`${ui.dir}src/`)(file)) &&
+      !isTest(file) &&
+      !Str.endsWith(".d.ts")(file))
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -231,7 +232,7 @@ const againstLedger =
 
 /**
  * Whether a file's package may hold a table of words: its layer is one the registry's `data` kind names, so a
- * `.data.ts` there passes `laws block-files`. The client's is not.
+ * `.data.ts` there passes `laws block-files`. Scratchpad experiment source can also hold tables.
  *
  * **Example** (Keeping word tables out of the client package)
  *
@@ -248,6 +249,7 @@ const againstLedger =
 export const holdsTables =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
+    isScratchSource(file) ||
     O.exists(
       A.findFirst(packages, (ui) => Str.startsWith(ui.folder)(file)),
       (ui) => O.exists(R.get(kinds, "data"), (data) => A.contains(data.heldBy, ui.layer))

@@ -22,8 +22,7 @@
  *
  * It reads code under `apps`, `packages`, `scripts` and `test`, the examples in their comments, and the standing
  * documents. The vendored kit packages (a `vendor.json` at their root) are not this repository's to change and are
- * skipped. The scratchpad (`scratchpad/`) is left out by name: an experiment is tried there under the type-checker
- * only, and this law applies to its code when it graduates into a package. With `write`, code that can be repaired
+ * skipped. With `write`, code that can be repaired
  * mechanically is repaired first; documents are checked, never rewritten: a sentence around an import has to be
  * reworded by a person.
  *
@@ -67,7 +66,7 @@ const standingDocuments = PathFilter.select(
 )
 
 // literal-case: repository folder names
-const codeRoots = ["apps", "packages", "scripts", "test"] as const
+const codeRoots = ["apps", "packages", scratchpadFolder, "scripts", "test"] as const
 /** The folder the app's `@/` names. */
 const web = "apps/inventory/src/web"
 /** The shadcn components of `@inventory/ui`, which keep the aliases `components.json` writes (IM-5). */
@@ -204,9 +203,7 @@ export const effectImports: {
     const vendorRecords = yield* tracked(["*vendor.json"])
     const vendored = A.map(vendorRecords, (file) => `${repo.dirname(file)}/`)
     const isVendored = (file: string) =>
-      A.some(vendored, (dir) => Str.startsWith(dir)(file)) ||
-      Str.includes("/dist/")(file) ||
-      Str.startsWith(`${scratchpadFolder}/`)(file)
+      A.some(vendored, (dir) => Str.startsWith(dir)(file)) || Str.includes("/dist/")(file)
     const inRoots = yield* tracked(
       A.flatMap(codeRoots, (root) => A.map(extensions, (extension) => `${root}/**/*.${extension}`))
     )

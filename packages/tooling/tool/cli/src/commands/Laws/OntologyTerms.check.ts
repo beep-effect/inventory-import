@@ -48,7 +48,6 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -99,12 +98,11 @@ const forbiddenTexts: ReadonlyArray<readonly [string, string]> = A.flatMap(
     ])
 )
 
-/** What is not read: the agents' skills and the scratchpad, as for the other source laws, and the law itself. */
+/** What is not read: the agents' skills and the law itself. */
 const ownFiles = PathFilter.select(
   [
     "**",
     "!.agents/**",
-    `!${scratchpadFolder}/**`,
     "!packages/tooling/tool/cli/src/commands/Laws/OntologyTerms*",
     "!packages/tooling/tool/cli/test/OntologyTerms*"
   ],

@@ -101,14 +101,14 @@ export declare namespace RootRun {
  * **Details**
  *
  * `tests` gives the fast tests, the models' proofs, Verify's search, the slow tests and the live test; `lint` gives
- * every package's lint and the module-cycles law; `build` gives the production build. Nothing is checked less than
+ * the scratchpad and package linters and the module-cycles law; `build` gives the production build. Nothing is checked less than
  * when each line called turbo itself.
  *
  * @category getters
  */
 export const rootRunTasks = RootRun.match({
   tests: (): ReadonlyArray<string> => ["test", "prove", "verify", "test:slow", "test:live"],
-  lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check"],
+  lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"],
   build: (): ReadonlyArray<string> => ["build"]
 })
 

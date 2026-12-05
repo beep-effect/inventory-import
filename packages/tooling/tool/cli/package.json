@@ -89,6 +89,7 @@
     "schema-messages:check": "bun src/bin.main.ts laws schema-messages",
     "schema-types:check": "bun src/bin.main.ts laws schema-types",
     "scopes:check": "bun src/bin.main.ts laws scopes",
+    "scratch-lint:check": "bun src/bin.main.ts scratch lint",
     "scratch:check": "bun src/bin.main.ts scratch check",
     "screens:check": "bun src/bin.main.ts laws screens",
     "scripts:check": "bun src/bin.main.ts laws scripts",

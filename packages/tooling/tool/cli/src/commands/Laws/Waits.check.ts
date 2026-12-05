@@ -69,7 +69,7 @@ const standard = "docs/standards/engineering.md"
  *
  * @category constants
  */
-export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why.

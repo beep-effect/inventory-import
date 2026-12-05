@@ -157,13 +157,24 @@ export type RunTests = (
   folder: string
 ) => Effect.Effect<{ readonly code: number; readonly output: string }, RepoError, Repo>
 
+const installWith = Effect.fn("Scratch.installWith")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<Effect.Success<Install>, RepoError, Repo> {
+  const repo = yield* Repo
+  const answer = yield* repo.run("bun", args, { cwd: repo.join(repo.root, scratchpad) })
+  return toolDisplay(answer)
+})
+
 /**
- * `bun install` in the scratchpad, which has its own lockfile: the root's install is never touched.
+ * Update the scratchpad's lockfile after changing its declared dependencies.
  *
  * @category programs
  */
-export const bunInstall: Install = Effect.gen(function* () {
-  const repo = yield* Repo
-  const answer = yield* repo.run("bun", ["install"], { cwd: repo.join(repo.root, scratchpad) })
-  return toolDisplay(answer)
-})
+export const bunInstall: Install = installWith(["install"])
+
+/**
+ * Restore the scratchpad's locked dependencies without allowing Bun to rewrite the lockfile.
+ *
+ * @category programs
+ */
+export const bunFrozenInstall: Install = installWith(["install", "--frozen-lockfile"])

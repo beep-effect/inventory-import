@@ -12,8 +12,7 @@
  * checker reads the directive in a string too: a test that needs one puts it together (`ScratchTemplates.data.ts`,
  * `diagnosticDirective`), so its file holds none.
  *
- * Not read, each by name: `.agents/`, `vendor/` and `docs/`, as the rule has it; and `scratchpad/`, whose own
- * check (`scratch:check`) refuses every directive.
+ * Not read, each by name: `.agents/`, `vendor/` and `docs/`, as the rule has it.
  * `ledgers/diagnostics.json` names the files that hold one today, each with how many, which only falls, held against
  * the files there are and against main (`internal/ledger.ts`).
  * A listed file with none left is refused
@@ -30,7 +29,6 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -45,7 +43,7 @@ import { readLedgerScope } from "./internal/listed.ts"
  *
  * @category constants
  */
-export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
+export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/"]
 
 const isLeftOut = (file: string): boolean => A.some(diagnosticsLeftOut, (path) => Str.startsWith(path)(file))
 

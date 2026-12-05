@@ -72,7 +72,7 @@ const standard = "docs/standards/schema-first.md"
  *
  * @category constants
  */
-export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * No constructor's checks are turned off outside a schema's decode, or a refusal and each place

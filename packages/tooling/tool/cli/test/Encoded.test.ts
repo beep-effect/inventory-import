@@ -119,7 +119,7 @@ describe("laws encoded --package", () => {
       expect(result.b).toBe(false)
       expect(printed(result.report)).toEqual([
         "out: encoded:write wrote packages/a/test/Encoded.types.test.ts",
-        "out: encoded:write OK  each written-out Encoded has its drift test: 1 in 1 packages (.agents/, .codex/, scratchpad/, vendor/ and the kit's hashed files are not read)"
+        "out: encoded:write OK  each written-out Encoded has its drift test: 1 in 1 packages (.agents/, .codex/, vendor/ and the kit's hashed files are not read)"
       ])
     })
   )

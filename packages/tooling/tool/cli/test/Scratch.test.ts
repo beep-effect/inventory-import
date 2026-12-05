@@ -26,6 +26,7 @@ import {
   readLogLine,
   readNote,
   scratchCheck,
+  scratchDependencies,
   scratchEnd,
   scratchList,
   scratchNew,
@@ -35,6 +36,7 @@ import {
 } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"
+import { bunFrozenInstall } from "../src/commands/Scratch/ScratchTools.task.ts"
 import { lines } from "./support/sync.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
@@ -152,6 +154,63 @@ const there = Effect.fnUntraced(function* (file: string): Effect.fn.Return<boole
   return yield* repo.exists(repo.join(repo.root, file))
 })
 
+describe("scratch dependencies", () => {
+  it.effect(
+    "an empty manifest without a lockfile needs no install",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const called = yield* inTree(
+        { "scratchpad/package.json": manifest([], {}) },
+        scratchDependencies(install).pipe(Effect.andThen(there("installed")))
+      )
+      expect(called).toBe(false)
+    })
+  )
+
+  it.effect(
+    "requires a lockfile, restores a clean install, and rejects a changed manifest without rewriting the lockfile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | void> {
+      yield* inTree(
+        {
+          "scratch-fixture/package.json": json({ name: "scratch-fixture", version: "1.0.0" }),
+          "changed/package.json": json({ name: "scratch-fixture", version: "2.0.0" }),
+          "scratchpad/package.json": manifest(['"scratch-fixture": "file:../scratch-fixture"'], {})
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const dir = repo.join(repo.root, "scratchpad")
+          const lockfile = "scratchpad/bun.lock"
+          const installedPackage = "scratchpad/node_modules/scratch-fixture/package.json"
+          const restore = scratchDependencies(bunFrozenInstall)
+          const missing = yield* Effect.flip(restore)
+          expect(missing.message).toContain("commit scratchpad/bun.lock")
+          const beforeLock = yield* there(lockfile)
+          const beforePackage = yield* there(installedPackage)
+          expect(beforeLock).toBe(false)
+          expect(beforePackage).toBe(false)
+
+          const recorded = yield* repo.run("bun", ["install", "--lockfile-only"], { cwd: dir })
+          expect(recorded.code).toBe(0)
+          const lock = yield* read(lockfile)
+          const clean = yield* there(installedPackage)
+          expect(clean).toBe(false)
+          yield* restore
+          const restored = yield* there(installedPackage)
+          const restoredLock = yield* read(lockfile)
+          expect(restored).toBe(true)
+          expect(restoredLock).toBe(lock)
+
+          yield* repo.write(repo.join(dir, "package.json"), manifest(['"scratch-fixture": "file:../changed"'], {}))
+          const stale = yield* Effect.flip(restore)
+          expect(stale.message).toContain("frozen scratchpad install failed")
+          expect(stale.message).toContain("lockfile is frozen")
+          const rejectedLock = yield* read(lockfile)
+          expect(rejectedLock).toBe(lock)
+        })
+      )
+    })
+  )
+})
+
 describe("scratch", () => {
   it.effect(
     "new writes an experiment from a template, with a note that says when it started",
@@ -183,13 +242,35 @@ describe("scratch", () => {
           found.libraries
         ])
       ).toEqual(O.some(["open", "2026-11-22", "service", []]))
-      expect(result.code).toContain('>()("@inventory/scratchpad/experiments/stock-count/StockCount") {')
+      expect(result.code).toContain(
+        'Context.Service<StockCount, StockCountShape>()(\n  "@inventory/scratchpad/experiments/stock-count/StockCount"\n) {'
+      )
       expect(result.test).toBe(true)
       // No library was added, so nothing is installed.
       expect(result.installed).toBe(false)
       expect(result.again).toBe(
         "scratchpad/experiments/stock-count is already there: choose another name, or end that experiment first"
       )
+    })
+  )
+
+  it.effect(
+    "leaves no experiment behind when the formatter fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | ReadonlyArray<ScratchFinding>> {
+      const result = yield* inTree(
+        repository({ "node_modules/.bin/oxfmt": "#!/bin/sh\nprintf '%s\\n' 'formatter failed' >&2\nexit 1\n" }, {}),
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("chmod", ["+x", repo.join(repo.root, "node_modules/.bin/oxfmt")])
+          const made = yield* Effect.flip(scratchNew({ name: "retry", template: "probe", question: "" }))
+          const created = yield* there("scratchpad/experiments/retry")
+          return { error: made.message, created }
+        })
+      )
+      expect(result).toEqual({
+        error: "could not format the generated file with oxfmt: formatter failed",
+        created: false
+      })
     })
   )
 
@@ -434,6 +515,7 @@ describe("scratch", () => {
             "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "verify", libraries: "" }),
             "scratchpad/experiments/shelf/Shelf.aggregate.ts": `${line}\nexport const decide = 1\n`,
             "scratchpad/experiments/shelf/Stray.test.tsx": "export {}\n",
+            "scratchpad/Loose.test.ts": "export {}\n",
             "scratchpad/experiments/shelf/Shelf.decision.ts": `// first\n${line}\n`,
             "scratchpad/experiments/shelf/Shelf.ts": `${line}\n`,
             "scratchpad/experiments/shelf/test/Shelf.test.ts": `// ${diagnosticDirective} floatingEffect:off\n`
@@ -444,8 +526,9 @@ describe("scratch", () => {
       )
       const refused = `turns an Effect diagnostic off. No file may: remove the line and fix what the diagnostic then says (an event or a rejection is built with \`.make\`, which the prover reads)`
       expect(result).toEqual([
-        "err: scratch:check FAIL  5 problems",
+        "err: scratch:check FAIL  6 problems",
         "err:   scratchpad/experiments/shelf/Stray.test.tsx: put this test under the experiment's test/ folder",
+        "err:   scratchpad/Loose.test.ts: put this test under its experiment's test/ folder",
         `err:   scratchpad/experiments/shelf/Shelf.aggregate.ts:1: ${refused}`,
         `err:   scratchpad/experiments/shelf/Shelf.decision.ts:2: ${refused}`,
         `err:   scratchpad/experiments/shelf/Shelf.ts:1: ${refused}`,

@@ -1,8 +1,7 @@
 /**
  * The scratchpad's own configuration, kept here: `scratch new` writes a file that is missing, `scratch check` names one
- * that differs, and the slow test of the templates builds its scratchpad from these texts. So CI reads nothing of the
- * scratchpad (decision "the scratchpad", 2026-11-22, its install: out of the workspaces, its own lock). The
- * package.json is written only when missing: an experiment's libraries change it afterwards.
+ * that differs, and the slow test of the templates builds its scratchpad from these texts. The scratchpad has its own lockfile.
+ * The CLI writes package.json only when missing because experiments can add their own libraries.
  *
  * @packageDocumentation
  */
@@ -37,6 +36,16 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       "  },",
       '  "dependencies": {},',
       '  "devDependencies": {}',
+      "}"
+    ])
+  }),
+  templateFile({
+    name: ".oxlintrc.json",
+    text: lines([
+      "{",
+      '  "$schema": "../node_modules/@effect/tsgo/oxlint-schema.json",',
+      '  "extends": ["../.oxlintrc.web.jsonc", "../.oxlintrc.atoms.jsonc"],',
+      '  "ignorePatterns": ["**/.state/**", "**/node_modules/**", "**/dist/**"]',
       "}"
     ])
   }),

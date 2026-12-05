@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Trying an idea in the scratchpad
-description: "How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a template whose test already runs, apart from the check, the build and a deploy, and ended by graduating its code into a package or dropping it."
+description: "How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a checked template, with the repository formatter, compiler and source laws, and ended by graduating its code into a package or dropping it."
 tags: [tooling, experiments, scratchpad]
 ---
 
@@ -10,9 +10,9 @@ tags: [tooling, experiments, scratchpad]
 `scratchpad/` is a folder beside the workspaces, not one of them, that can import every package of the repository:
 bun keeps one `node_modules` at the root, which holds every package and every library, and an experiment imports
 them from there. An idea is tried there in a
-folder of its own, with its tests under `test/` mirroring the source subfolders. The repository check checks formatting and types in the scratchpad, applies the shared Effect diagnostics,
-checks for secrets and machine-local paths, and enforces its import boundary. The enforcement section below lists
-the checks. An experiment ends when its code graduates into a package or it is dropped. Record what it taught in the log.
+folder of its own. Put its tests under `experiments/<name>/test/`, mirroring source subfolders. The repository check
+runs the scratchpad compiler with the shared Effect diagnostic profile, checks formatting, and applies the source
+laws to experiments and their tests. The application build and deployment stay independent of experiments.
 
 ## From an idea to its end
 
@@ -34,6 +34,11 @@ bun run beep scratch drop stock-count --learned "The table library already does 
 | `bun run beep scratch serve experiments/<name>` | A screen experiment's page, on the first free port from 5273 (so two can be served at once), with its cache in that experiment's `.state` |
 | `bun run beep scratch graduate <name> --to <path> --learned "<one line>"` | The code has moved into a package: deletes the folder, removes the libraries only it named, appends the line to `scratchpad/LOG.md` |
 | `bun run beep scratch drop <name> --learned "<one line>"` | The idea is not pursued: the same, without a place |
+
+Scratch check, test, and serve restore libraries from `scratchpad/bun.lock` with Bun's frozen install. If the
+manifest declares libraries, add or update the lockfile with `bun install --cwd scratchpad` and commit it. A
+missing or stale lockfile stops the command before it loads experiments. An empty manifest can omit the
+scratchpad lockfile.
 
 ## The five starting points
 
@@ -80,10 +85,8 @@ it); until then the test's name says they were not run, and they were checked by
 
   The scratchpad's `types`, `tests` and `serve` scripts are the CLI's as well: the type-check and the compiler's
   list both run through `bun run types`, so `bun run beep scratch check` fails on a script that says anything else.
-- **Not enforced inside:** the laws on how code is written (no `_tag` told apart by hand, the form of an Effect
-  import, a ref that stays the same across draws) and the linter. Each of those laws names the scratchpad as left
-  out. They apply the moment code graduates into a package, so write an experiment the way a package is written when
-  you mean to keep it.
+- **Repository checks:** run `bun run format -- scratchpad` to format experiments. The regular repository check
+  runs the scratch check, Oxlint and the applicable repository laws. Use `bun run beep scratch lint` to run scratchpad Oxlint alone. A test beside its source fails the scratch check.
 - **Still refused:** a secret, and a path that names a person's machine. `bun run check` reads every file git would
   commit for key-shaped strings, the experiments too (`keys:check`), and every file of the scratchpad for an absolute
   home path (`/home/<name>/`, `/Users/<name>/`, `C:\Users\<name>`) or a folder kept outside the repository
@@ -95,7 +98,15 @@ it); until then the test's name says they were not run, and they were checked by
   name, by a path, by an alias that climbs into it (`@/../../scratchpad/...`), through `import.meta.glob`, or a
   stylesheet's `@import` or `@source`. It reads each workspace's code, scripts, root files and stylesheets, and the
   files at the repository's root (`alchemy.run.ts`, what a deploy runs). A path built at run time is not seen
-  (`bun run beep laws boundaries`). That is the one thing the check enforces about it.
+  (`bun run beep laws boundaries`).
+
+## Formatting nested calls
+
+Run `bun run format -- scratchpad` from the repository root. The shared Oxfmt configuration uses a 120-column
+print width. For an Effect pipeline, writing each operation as an argument to `.pipe(...)` lets the formatter
+indent the stages together. Oxfmt chooses the breaks around a call such as `O.flatMap(days, callback)` and may
+put both arguments on one line. To keep the exact layout of a particular call, put `// oxfmt-ignore` on the line
+immediately above that call.
 
 ## Staying small
 
@@ -107,8 +118,7 @@ it); until then the test's name says they were not run, and they were checked by
 - **A library only an experiment needs** goes in the scratchpad's own `package.json`
   (`bun add --cwd scratchpad <name>`), installed in `scratchpad/node_modules` with the scratchpad's own lockfile,
   `scratchpad/bun.lock`, which is committed (bun writes it with the first library), and in the experiment's note
-  (`libraries: <name>`). It never goes in the app or a package, and the root's install, CI and a deploy never install
-  it. `bun run beep deps update` leaves both files alone, and ending the experiment removes the library unless another
+  (`libraries: <name>`). The scratchpad check installs it from the scratchpad lockfile in CI. The app and its deployment use the root install. `bun run beep deps update` leaves both files alone, and ending the experiment removes the library unless another
   experiment names it too.
 - **Never a library the root already has.** `effect`, `@effect/*`, React and every package of the repository come
   from the root's install, as they are: `bun run beep scratch check` refuses one in the scratchpad's `package.json`, since a second
@@ -128,9 +138,7 @@ import the packages, and `bun run beep scratch list` shows that it is still ther
 
 - **It is no workspace** (decision "the scratchpad", its install): the root's `bun install`, on CI and in a deploy,
   never installs anything of it, and a new package is importable from it as soon as `bun install` has run at the root.
-- **`bun run check` reads it for:** an import of it from anywhere else (`boundaries:check`), a key
-  (`keys:check`) and a home path or a private folder (`private-paths:check`). The repository formatter also checks experiment files.
 - **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts`):
   `bun run beep scratch new` writes a file that is missing, `bun run beep scratch check` names one that differs, and the CLI's slow test of the
-  templates builds its scratchpad from those texts, so CI reads nothing of this folder.
-- Turbo runs no task in it: it has no `check`, `lint`, `test` or `build` script.
+  templates builds its scratchpad from those texts, so the template suite also exercises these files.
+- The repository CLI owns the Turbo task `scratch:check`. Run one experiment’s tests with `bun run beep scratch test <name>`.

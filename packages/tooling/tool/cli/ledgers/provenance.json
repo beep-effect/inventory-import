@@ -1,6 +1,5 @@
 {
   "packages/tooling/tool/cli/src/Door.data.ts": 1,
-  "packages/tooling/tool/cli/src/Repo.schema.ts": 1,
   "packages/tooling/tool/cli/src/Specifier.schema.ts": 1,
   "packages/tooling/tool/cli/src/Text.schema.ts": 2,
   "packages/tooling/tool/cli/src/Tool.schema.ts": 2,
@@ -101,7 +100,6 @@
   "packages/tooling/tool/cli/src/commands/Release/ReleaseVersion.rules.ts": 1,
   "packages/tooling/tool/cli/src/commands/Scratch/Scratch.task.ts": 2,
   "packages/tooling/tool/cli/src/commands/Scratch/ScratchDirectives.rules.ts": 4,
-  "packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts": 1,
   "packages/tooling/tool/cli/test/BlockFiles.test.ts": 12,
   "packages/tooling/tool/cli/test/Boundaries.test.ts": 11,
   "packages/tooling/tool/cli/test/CheckAffects.test.ts": 1,
@@ -136,7 +134,6 @@
   "packages/tooling/tool/cli/test/Pr.test.ts": 1,
   "packages/tooling/tool/cli/test/PrMerge.test.ts": 3,
   "packages/tooling/tool/cli/test/RefCallbacks.test.ts": 1,
-  "packages/tooling/tool/cli/test/ScratchpadIsolation.test.ts": 1,
   "packages/tooling/tool/cli/test/Scripts.test.ts": 1,
   "packages/tooling/tool/cli/test/ShapeRules.test.ts": 1,
   "packages/tooling/tool/cli/test/Shapes.test.ts": 1,

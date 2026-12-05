@@ -54,7 +54,9 @@ export const isLeftOutBy =
  * @category getters
  */
 export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
-  `${A.join(A.dropRight(leftOut, 1), ", ")} and ${A.join(A.takeRight(leftOut, 1), "")} are not read`
+  leftOut.length === 1
+    ? `${A.join(leftOut, "")} is not read`
+    : `${A.join(A.dropRight(leftOut, 1), ", ")} and ${A.join(A.takeRight(leftOut, 1), "")} are not read`
 
 /**
  * The fields of the findings every law of this shape has beside its own: nothing found, the refusal that heads the

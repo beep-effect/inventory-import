@@ -20,6 +20,7 @@ import {
   bunTests,
   bunTypes,
   scratchCheck,
+  scratchDependencies,
   scratchEnd,
   scratchList,
   scratchNew,
@@ -27,6 +28,9 @@ import {
   scratchTest
 } from "./Scratch.task.ts"
 import { Template, templates } from "./ScratchTemplates.data.ts"
+import { bunFrozenInstall } from "./ScratchTools.task.ts"
+
+const prepare = scratchDependencies(bunFrozenInstall)
 
 const name = Argument.String("name").pipe(
   Argument.withDescription("The experiment's name: small letters, digits and hyphens (stock-count)")
@@ -52,7 +56,7 @@ export const scratchNewCommand = Command.make("new", { name, template, question 
 ).pipe(
   Command.withShortDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"),
   Command.withDescription(
-    'Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments\' tests, or one experiment\'s folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad\'s own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check`, the build and CI never read the scratchpad (`docs/scratchpad.md`)'
+    'Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments\' tests, or one experiment\'s folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad\'s own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check` applies the repository formatter, compiler, and source laws to experiments (`docs/scratchpad.md`)'
   ),
   example({
     words: 'stock-count --template service --question "Can a count fold into the item?"',
@@ -71,13 +75,23 @@ const testedName = Argument.String("name").pipe(
  * @category programs
  */
 export const scratchTestCommand = Command.make("test", { name: testedName }, (flags) =>
-  Effect.flatMap(scratchTest(flags.name, bunTests), emit(scratchSentence))
+  prepare.pipe(Effect.andThen(scratchTest(flags.name, bunTests)), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
   Command.withDescription("Run every experiment's tests, or one experiment's only"),
   examples([
     { does: "Runs every experiment's tests" },
     { words: "stock-count", does: "Runs the stock-count experiment's tests only" }
   ])
+)
+
+/**
+ * Lint all experiments and their tests with the shared browser and atom rules.
+ *
+ * @category programs
+ */
+export const scratchLintCommand = Command.make("lint", {}, () => runTool(tools.scratchLint)).pipe(
+  Command.withDescription("Lint the scratchpad with the repository's browser and atom rules"),
+  example({ does: "Checks every experiment and its tests with Oxlint" })
 )
 
 /**
@@ -98,7 +112,7 @@ export const scratchListCommand = Command.make("list", {}, () =>
  * @category programs
  */
 export const scratchCheckCommand = Command.make("check", {}, () =>
-  Effect.flatMap(scratchCheck(bunTypes, bunFiles), emit(scratchSentence))
+  prepare.pipe(Effect.andThen(scratchCheck(bunTypes, bunFiles)), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
   Command.withDescription(
     "No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them"
@@ -152,10 +166,12 @@ export const scratchDropCommand = Command.make("drop", { name, learned }, (flags
  *
  * @category programs
  */
-export const scratchServeCommand = Command.make("serve", {}, () => runTool(tools.scratchServe)).pipe(
+export const scratchServeCommand = Command.make("serve", {}, () =>
+  prepare.pipe(Effect.andThen(runTool(tools.scratchServe)))
+).pipe(
   Command.withShortDescription("Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts)"),
   Command.withDescription(
-    "Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page; the scratchpad is no workspace and no check reads it"
+    "Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page"
   ),
   example({ does: "Serves the scratchpad's pages with its own Vite server" })
 )
@@ -174,6 +190,7 @@ export const scratchCommand = Command.make("scratch").pipe(
     scratchCheckCommand,
     scratchDropCommand,
     scratchGraduateCommand,
+    scratchLintCommand,
     scratchListCommand,
     scratchNewCommand,
     scratchServeCommand,

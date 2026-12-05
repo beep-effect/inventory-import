@@ -6,7 +6,7 @@
  * screen code from the root (`.oxlintrc.fast-refresh.jsonc`): the app's `src/web`, and four of the five packages the
  * build names as having screens (`screenPackages` in `apps/inventory/vite.config.ts`:
  * `packages/foundation/ui-system/ui`, `packages/review`, `packages/access/web`, `packages/catalog/web`; not
- * `packages/foundation/ui-system/form`), each under `src/` (`screenFolders` in `internal/uiPackages.ts`).
+ * `packages/foundation/ui-system/form`), each under `src/` (`screenFolders` in `internal/uiPackages.ts`). The rule also reads scratchpad experiment source.
  *
  * **Details**
  *
@@ -38,7 +38,7 @@ import { $I } from "../../internal/identity.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
+import { fastRefreshLeftOut, isScratchSource, screenFolders } from "./internal/uiPackages.ts"
 
 /**
  * The profile, from the root.
@@ -57,9 +57,10 @@ export const fastRefreshLedger = ledgerShard("fast-refresh")
 const isCode = S.is(CodeFile)
 
 const isRead = (file: string): boolean =>
-  isCode(file) &&
-  A.some(screenFolders, (folder) => Str.startsWith(folder)(file)) &&
-  !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file))
+  isScratchSource(file) ||
+  (isCode(file) &&
+    A.some(screenFolders, (folder) => Str.startsWith(folder)(file)) &&
+    !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file)))
 
 /** The profile as it must be: the one rule, an error, every category of other rules off, no exception. */
 // literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
@@ -301,7 +302,7 @@ export declare namespace FastRefreshFinding {
     | Silenced.Encoded
 }
 
-const read = `${A.join(screenFolders, ", ")} are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
+const read = `${A.join(screenFolders, ", ")} and scratchpad experiment source are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
 
 /**
  * The line each finding prints.
