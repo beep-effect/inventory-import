@@ -39,6 +39,11 @@ import { ReviewLocal } from "./values/ReviewLocal.value.ts"
  */
 export const reviewReader = Atom.make((get) => ({ words: get(readerWording), formatters: get(readerFormatters) }))
 
+/**
+ * Holds the undo history and latest suggestions for one import. Each import starts with both empty.
+ *
+ * @category constructors
+ */
 export const reviewLocalOf = perKey((_id: ImportId) => Atom.make(ReviewLocal.make({})))
 
 /** The view's answer, once there is one. */
