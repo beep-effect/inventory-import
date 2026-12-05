@@ -21,6 +21,7 @@ import { checkDefinition } from "./Definition.rules.ts"
 import type { CellFor, CellsShape, Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
+import { ColumnAccess } from "./Edit.ts"
 import { FormatParameters } from "./FormatChoice.ts"
 import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
@@ -94,6 +95,8 @@ export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
 
 type ColumnOptions<Name extends string> = {
   readonly label?: string
+  /** That the column's value may be changed in its cell; a column that does not say it reads. */
+  readonly edit?: true
   readonly parameters?: FormatParameters
   readonly without?: Partial<Pick<OfferRemovals, "filters" | "metrics" | "groupings">>
   readonly opening?: Partial<Pick<ColumnOpening, "width" | "stepsAside" | "pin" | "plainHeading" | "filterKind" | "listed">>
@@ -170,6 +173,7 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
         return {
           property,
           label: O.fromUndefinedOr(options.label),
+          access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
           drawing: cell !== undefined
             ? { _tag: "Cell", name: cell, ...(rule !== undefined ? { rule } : {}) }
             : rule !== undefined ? { _tag: "Format", rule } : byType,
@@ -257,6 +261,7 @@ const fromDefinition: {
             const override: Override<Row, unknown> = {
               ...draw,
               ...O.match(column.label, { onNone: () => ({}), onSome: (label) => ({ label }) }),
+              ...(ColumnAccess.is.Edits(column.access) ? { edit: true as const } : {}),
               ...(A.isReadonlyArrayEmpty(filters) && A.isReadonlyArrayEmpty(metrics) && A.isReadonlyArrayEmpty(groupings)
                 ? {} : { without: column.without })
             }

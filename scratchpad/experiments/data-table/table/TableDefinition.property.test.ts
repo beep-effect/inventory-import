@@ -143,7 +143,10 @@ describe("a table's definition as a schema", () => {
   })
 
   it("reads the least definition, one column, with every default", () => {
-    const decoded = decode({ objectType: "@inventory/scratchpad/EveryTypeRow", columns: [{ property: "string" }] })
+    const decoded = decode({
+      objectType: "@inventory/scratchpad/EveryTypeRow",
+      columns: [{ property: "string", access: "Reads" }]
+    })
     expect(
       Result.map(decoded, (definition) => [
         definition.keep._tag,
@@ -153,6 +156,15 @@ describe("a table's definition as a schema", () => {
         definition.columns[0].label
       ])
     ).toEqual(Result.succeed(["Local", [], [], "ByType", O.none()]))
+  })
+
+  it("refuses a column that does not say whether it edits: an authority is never assumed", () => {
+    const silent = decode({ objectType: "@inventory/scratchpad/EveryTypeRow", columns: [{ property: "string" }] })
+    const unknown = decode({
+      objectType: "@inventory/scratchpad/EveryTypeRow",
+      columns: [{ property: "string", access: "Maybe" }]
+    })
+    expect([Result.isFailure(silent), Result.isFailure(unknown)]).toEqual([true, true])
   })
 
   it("refuses a key it does not know, and a cell and a format given together", () => {
@@ -195,7 +207,11 @@ describe("a table's definition as a schema", () => {
       Result.isSuccess(
         decode({
           objectType: "@inventory/scratchpad/EveryTypeRow",
-          columns: [{ property: "name" }, { property: "sku" }, { property: "tags", opening: { stepsAside: 1 } }]
+          columns: [
+            { property: "name", access: "Reads" },
+            { property: "sku", access: "Edits" },
+            { property: "tags", access: "Reads", opening: { stepsAside: 1 } }
+          ]
         })
       )
     ).toBe(true)
