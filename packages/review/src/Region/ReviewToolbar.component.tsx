@@ -31,8 +31,12 @@ function TableTools(props: Pick<ToolbarProps, "loading" | "tableOptions" | "dens
   )
 }
 
-/** On a desk the history stays at a fixed position as views and import counts change. On a tablet
- * the import stays beside the search, with the views and tools on a second line. */
+/**
+ * On a desk the history stays at a fixed position as views and import counts change. On a tablet
+ * the import stays beside the search, with the views and tools on a second line.
+ *
+ * @category constructors
+ */
 export function ReviewToolbar(props: ToolbarProps) {
   const divider = <Separator orientation="vertical" className="mx-1 h-6" />
   const historyDivider = props.readOnly ? null : divider
