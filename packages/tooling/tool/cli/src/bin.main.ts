@@ -16,6 +16,8 @@
  * @packageDocumentation
  */
 
+import * as Process from "node:process"
+
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as A from "effect/Array"
@@ -45,14 +47,36 @@ const call = (args: ReadonlyArray<string>) =>
     ({ run }) => run({ args, version: runOptions.version })
   )
 
+/** Sends this process SIGTERM, which the runtime turns into an interrupt, so every finalizer runs. */
+const terminateSelf = () => {
+  Process.kill(Process.pid, "SIGTERM")
+}
+
+/**
+ * While the program runs, a hangup (a closed terminal) is taken as SIGTERM. The runtime listens to SIGINT and SIGTERM
+ * only, and a hangup would otherwise end the process without a finalizer: its children, folders and refs left behind.
+ */
+const hangupAsTerminate = Effect.acquireRelease(
+  Effect.sync(() => {
+    Process.on("SIGHUP", terminateSelf)
+  }),
+  () =>
+    Effect.sync(() => {
+      Process.off("SIGHUP", terminateSelf)
+    })
+)
+
 // The entry point: the arguments decide what is loaded; Bun's services and the digest are given to each.
-Stdio.Stdio.use(({ args }) =>
-  Effect.flatMap(args, (args) =>
-    asksVersionOnly(args)
-      ? version(args)
-      : Config.option(Config.String("BEEP_GIT_PRE_PUSH")).pipe(
-          Effect.flatMap((hook) => call(O.contains(hook, "1") ? ["ci", "pre-push", "--", ...args] : args))
-        )
+Effect.andThen(
+  hangupAsTerminate,
+  Stdio.Stdio.use(({ args }) =>
+    Effect.flatMap(args, (args) =>
+      asksVersionOnly(args)
+        ? version(args)
+        : Config.option(Config.String("BEEP_GIT_PRE_PUSH")).pipe(
+            Effect.flatMap((hook) => call(O.contains(hook, "1") ? ["ci", "pre-push", "--", ...args] : args))
+          )
+    )
   )
 ).pipe(
   Effect.scoped,

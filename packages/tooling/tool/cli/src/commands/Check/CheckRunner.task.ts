@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
@@ -100,6 +101,12 @@ const ownRecord = Effect.fnUntraced(function* (input: {
   )
   return named.length === 1 ? A.head(named) : O.none()
 })
+
+/**
+ * How long turbo has to stop after SIGINT before its whole process group gets SIGKILL: turbo's own graceful stop of
+ * its tasks runs inside it.
+ */
+const turboGrace = Duration.seconds(20)
 
 /** Bun loads secret references from .env literally. Resolve only the cache token for the turbo child. */
 const cacheTokenEnv = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -227,7 +234,12 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
           stdout: "inherit",
           stderr: "inherit",
           env: { ...O.match(widths, { onNone: () => ({}), onSome: vitestWidthEnv }), ...tokenEnv },
-          extendEnv: true
+          extendEnv: true,
+          // The child leads its own process group (the spawner's default). When the run is interrupted (Ctrl-C,
+          // SIGTERM, or a hangup, which the entry turns into SIGTERM) the group is sent SIGINT, turbo's graceful
+          // stop, and SIGKILL if anything of it is left after the grace.
+          killSignal: "SIGINT",
+          forceKillAfter: turboGrace
         }
       )
     )

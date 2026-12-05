@@ -5,6 +5,7 @@
  */
 
 import * as Config from "effect/Config"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
@@ -25,6 +26,12 @@ const toolEnvironment = Config.all({
   JAVA_HOME: Config.option(Config.String("JAVA_HOME")),
   CHROME_PATH: Config.option(Config.String("CHROME_PATH"))
 })
+
+/**
+ * How long a step has to stop after SIGTERM before its whole process group gets SIGKILL. A step that runs a check
+ * gives its own turbo 20 seconds and then SIGKILL (`CheckRunner.task.ts`), so this is longer than that.
+ */
+const stepGrace = Duration.seconds(30)
 
 /**
  * The terminal output and exit status of a local publication process.
@@ -79,7 +86,11 @@ export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
           extendEnv: false,
           stdin: "ignore",
           stdout: live ? "inherit" : "pipe",
-          stderr: live ? "inherit" : "pipe"
+          stderr: live ? "inherit" : "pipe",
+          // The child leads its own process group; an interrupted push sends the group SIGTERM, then SIGKILL after
+          // the grace.
+          killSignal: "SIGTERM",
+          forceKillAfter: stepGrace
         })
       )
       const [code, stdout, stderr] = yield* Effect.all(
