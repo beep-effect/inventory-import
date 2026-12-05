@@ -138,10 +138,82 @@ export const Prediction = Data.taggedEnum<PredictionOfAny>()
 export interface PendingChange<Input> {
   /** Puts the press's change on the key it is about, if the screen holds that key's state now. */
   readonly put: {
+    /**
+     * Data-last. Preparing a press without opening a watch.
+     *
+     * **Example** (Preparing a press without opening a watch)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as DateTime from "effect/DateTime"
+     * import { dual } from "effect/Function"
+     * import * as Layer from "effect/Layer"
+     * import * as Stream from "effect/Stream"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { newRequestId } from "@inventory/client/Call.runtime"
+     * import { makeModelAtoms, type PendingChange } from "@inventory/client/Model.runtime"
+     * import { Sent } from "@inventory/client/Model.schema"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
+     * const view = model.predicted<string, number, never, never, never, never>({
+     *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   events: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   fold: dual(4, (_key: string, state: number | null, _event: never, _envelope: never) => state)
+     * })
+     * const change: PendingChange<number> = view.byHand({
+     *   key: () => "bin",
+     *   apply: dual(2, (_old: number | null, count: number) => count)
+     * })
+     * const registry = AtomRegistry.make()
+     * const pressed = { sent: Sent.make({ commandId: newRequestId() }), now: DateTime.makeUnsafe(0) }
+     *
+     * change.put(5, pressed)(registry)
+     * const opened = registry.getNodes().has(view.shown("bin"))
+     * registry.dispose()
+     * opened // => false
+     * ```
+     */
     (
       input: Input,
       pressed: { readonly sent: Sent; readonly now: DateTime.Utc }
     ): (registry: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Skipping predictions for bins outside the screen.
+     *
+     * **Example** (Skipping predictions for bins outside the screen)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as DateTime from "effect/DateTime"
+     * import { dual } from "effect/Function"
+     * import * as Layer from "effect/Layer"
+     * import * as Stream from "effect/Stream"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { newRequestId } from "@inventory/client/Call.runtime"
+     * import { makeModelAtoms, type PendingChange } from "@inventory/client/Model.runtime"
+     * import { Sent } from "@inventory/client/Model.schema"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const model = makeModelAtoms(Stock, { liveClient: () => Layer.succeed(Stock, { count: 4 }) })
+     * const view = model.predicted<string, number, never, never, never, never>({
+     *   watch: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   events: dual(2, (_stock: typeof Stock.Service, _key: string) => Stream.empty),
+     *   fold: dual(4, (_key: string, state: number | null, _event: never, _envelope: never) => state)
+     * })
+     * const change: PendingChange<number> = view.byHand({
+     *   key: () => "bin",
+     *   apply: dual(2, (_old: number | null, count: number) => count)
+     * })
+     * const registry = AtomRegistry.make()
+     * const pressed = { sent: Sent.make({ commandId: newRequestId() }), now: DateTime.makeUnsafe(0) }
+     *
+     * change.put(registry, 5, pressed)
+     * const opened = registry.getNodes().has(view.shown("bin"))
+     * registry.dispose()
+     * opened // => false
+     * ```
+     */
     (
       registry: AtomRegistry.AtomRegistry,
       input: Input,
@@ -292,11 +364,61 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    * want of a member is asked again as the page's member (`readAsPageMember`).
    */
   readonly queried: {
+    /**
+     * Data-last. Choosing invalidation keys before naming the query.
+     *
+     * **Example** (Choosing invalidation keys before naming the query)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeModelAtoms, type ModelAtoms } from "@inventory/client/Model.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const model: ModelAtoms<Stock, typeof Stock.Service> = makeModelAtoms(Stock, {
+     *   liveClient: () => Layer.succeed(Stock, { count: 4 })
+     * })
+     * const options = { keep: "Unwatched", reactivityKeys: ["stock"] } as const
+     * const registry = AtomRegistry.make()
+     *
+     * const read = model.queried(options)((stock) => Effect.succeed(stock.count))
+     * const owed = read.receiptsOf(registry)
+     * registry.dispose()
+     * owed // => []
+     * ```
+     */
     (
       options: QueriedOptions
     ): <A, E>(
       self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>
     ) => Queried<A, E>
+    /**
+     * Data-first. Starting a read before any writes are owed.
+     *
+     * **Example** (Starting a read before any writes are owed)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeModelAtoms, type ModelAtoms } from "@inventory/client/Model.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const model: ModelAtoms<Stock, typeof Stock.Service> = makeModelAtoms(Stock, {
+     *   liveClient: () => Layer.succeed(Stock, { count: 4 })
+     * })
+     * const options = { keep: "Unwatched", reactivityKeys: ["stock"] } as const
+     * const registry = AtomRegistry.make()
+     *
+     * const read = model.queried((stock) => Effect.succeed(stock.count), options)
+     * const owed = read.receiptsOf(registry)
+     * registry.dispose()
+     * owed // => []
+     * ```
+     */
     <A, E>(
       self: (client: Client, get: Atom.AtomContext, atLeast: ReadonlyArray<Commit>) => Effect.Effect<A, E>,
       options: QueriedOptions
@@ -382,7 +504,45 @@ const commandRegistry = Atom.make(true).pipe(Atom.keepAlive)
  * @category constructors
  */
 export const makeModelAtoms: {
+  /**
+   * Data-last. Keeping watches for different bins independent.
+   *
+   * **Example** (Keeping watches for different bins independent)
+   *
+   * ```ts
+   * import * as Context from "effect/Context"
+   * import * as Layer from "effect/Layer"
+   * import * as Stream from "effect/Stream"
+   * import { makeModelAtoms } from "@inventory/client/Model.runtime"
+   *
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * const live = { liveClient: () => Layer.succeed(Stock, { count: 7 }) }
+   *
+   * const model = makeModelAtoms(live)(Stock)
+   * const byBin = model.watched((stock, bin: string) => Stream.succeed({ bin, count: stock.count }))
+   * Object.is(byBin("A"), byBin("B")) // => false
+   * ```
+   */
   <Id, R>(live: LiveReads<Id, R>): <Client>(tag: Context.Key<Id, Client>) => ModelAtoms<Id, Client>
+  /**
+   * Data-first. Sharing one watch for repeated reads of the same bin.
+   *
+   * **Example** (Sharing one watch for repeated reads of the same bin)
+   *
+   * ```ts
+   * import * as Context from "effect/Context"
+   * import * as Layer from "effect/Layer"
+   * import * as Stream from "effect/Stream"
+   * import { makeModelAtoms } from "@inventory/client/Model.runtime"
+   *
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * const live = { liveClient: () => Layer.succeed(Stock, { count: 7 }) }
+   *
+   * const model = makeModelAtoms(Stock, live)
+   * const byBin = model.watched((stock, bin: string) => Stream.succeed({ bin, count: stock.count }))
+   * Object.is(byBin("A"), byBin("A")) // => true
+   * ```
+   */
   <Id, Client, R>(tag: Context.Key<Id, Client>, live: LiveReads<Id, R>): ModelAtoms<Id, Client>
 } = dual(2, <Id, Client, R>(tag: Context.Key<Id, Client>, live: LiveReads<Id, R>): ModelAtoms<Id, Client> => {
   const api = makeApiAtoms(tag)

@@ -160,7 +160,53 @@ export const apiNow = (registry: AtomRegistry.AtomRegistry): DateTime.Utc =>
  * @category programs
  */
 export const later: {
+  /**
+   * Data-last. Scheduling a prepared update on a registry.
+   *
+   * **Example** (Scheduling a prepared update on a registry)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { later } from "@inventory/client/Api.runtime"
+   *
+   * const registry = AtomRegistry.make()
+   * const turns: Array<string> = []
+   *
+   * const finished = Effect.callback<void>((resume) => {
+   *   const record = () => { turns.push("later"); resume(Effect.void) }
+   *   later(record)(registry)
+   *   turns.push("now")
+   * })
+   * await Effect.runPromise(finished)
+   * registry.dispose()
+   * turns // => ["now", "later"]
+   * ```
+   */
   (act: () => void): (registry: AtomRegistry.AtomRegistry) => void
+  /**
+   * Data-first. Finishing the current turn before updating a screen.
+   *
+   * **Example** (Finishing the current turn before updating a screen)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { later } from "@inventory/client/Api.runtime"
+   *
+   * const registry = AtomRegistry.make()
+   * const turns: Array<string> = []
+   *
+   * const finished = Effect.callback<void>((resume) => {
+   *   const record = () => { turns.push("later"); resume(Effect.void) }
+   *   later(registry, record)
+   *   turns.push("now")
+   * })
+   * await Effect.runPromise(finished)
+   * registry.dispose()
+   * turns // => ["now", "later"]
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry, act: () => void): void
 } = dual(2, (registry: AtomRegistry.AtomRegistry, act: () => void): void => {
   pageRuntime().runFork(
@@ -347,7 +393,53 @@ export interface Holds {
    * the read lets go of it too, so nothing is left of it for that member.
    */
   readonly left: {
+    /**
+     * Data-last. Releasing a former member when the registry is known.
+     *
+     * **Example** (Releasing a former member when the registry is known)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeHolds, type Holds } from "@inventory/client/Api.runtime"
+     * import { MemberKey } from "@inventory/kernel/Member"
+     *
+     * const registry = AtomRegistry.make()
+     * const released: Array<O.Option<MemberKey>> = []
+     * const previous = O.some(MemberKey.make("mem_dana/org_prairie"))
+     * const holds: Holds = makeHolds({ members: () => [], forget: () => {}, leave: (member) => { released.push(member) } })
+     * const held = Atom.make("draft")
+     *
+     * holds.left(previous, held)(registry)
+     * registry.dispose()
+     * released.includes(previous) // => true
+     * ```
+     */
     (member: O.Option<MemberKey>, held: Atom.Atom<unknown>): (registry: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Releasing a signed-out member’s draft immediately.
+     *
+     * **Example** (Releasing a signed-out member’s draft immediately)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeHolds, type Holds } from "@inventory/client/Api.runtime"
+     * import { MemberKey } from "@inventory/kernel/Member"
+     *
+     * const registry = AtomRegistry.make()
+     * const released: Array<O.Option<MemberKey>> = []
+     * const previous = O.some(MemberKey.make("mem_dana/org_prairie"))
+     * const holds: Holds = makeHolds({ members: () => [], forget: () => {}, leave: (member) => { released.push(member) } })
+     * const held = Atom.make("draft")
+     *
+     * holds.left(registry, previous, held)
+     * registry.dispose()
+     * released.includes(previous) // => true
+     * ```
+     */
     (registry: AtomRegistry.AtomRegistry, member: O.Option<MemberKey>, held: Atom.Atom<unknown>): void
   }
   /**
@@ -454,7 +546,57 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
    * the read is asked once more when it does.
    */
   readonly askAgain: {
+    /**
+     * Data-last. Preparing a refresh before any read is held.
+     *
+     * **Example** (Preparing a refresh before any read is held)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const api = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
+     *   reactivityKeys: O.none(), keep: "Unwatched"
+     * })
+     *
+     * stock.askAgain(O.none())(registry)
+     * const empty = O.isNone(stock.peek(registry))
+     * registry.dispose()
+     * empty // => true
+     * ```
+     */
     (since: O.Option<DateTime.Utc>): (self: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Leaving an unopened read empty on refresh.
+     *
+     * **Example** (Leaving an unopened read empty on refresh)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type Query } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const api = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const stock: Query<number, never> = api.query((client) => Effect.succeed(client.count), {
+     *   reactivityKeys: O.none(), keep: "Unwatched"
+     * })
+     *
+     * stock.askAgain(registry, O.none())
+     * const empty = O.isNone(stock.peek(registry))
+     * registry.dispose()
+     * empty // => true
+     * ```
+     */
     (self: AtomRegistry.AtomRegistry, since: O.Option<DateTime.Utc>): void
   }
 }
@@ -472,7 +614,55 @@ export interface ApiAtoms<Id, Client> {
    * comes (the Items table's paging).
    */
   readonly query: {
+    /**
+     * Data-last. Sharing retention options across reads.
+     *
+     * **Example** (Sharing retention options across reads)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const
+     *
+     * const read = api.query(options)((stock) => Effect.succeed(stock.count))
+     * registry.set(read, 4)
+     * const count = read.peek(registry)
+     * registry.dispose()
+     * O.getOrNull(count) // => 4
+     * ```
+     */
     (options: QueryOptions): <A, E>(self: (client: Client, get: Atom.AtomContext) => Effect.Effect<A, E>) => Query<A, E>
+    /**
+     * Data-first. Seeding a read with a count the screen already knows.
+     *
+     * **Example** (Seeding a read with a count the screen already knows)
+     *
+     * ```ts
+     * import * as Context from "effect/Context"
+     * import * as Effect from "effect/Effect"
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import { makeApiAtoms, type ApiAtoms } from "@inventory/client/Api.runtime"
+     *
+     * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+     * const api: ApiAtoms<Stock, typeof Stock.Service> = makeApiAtoms(Stock)
+     * const registry = AtomRegistry.make()
+     * const options = { keep: "Unwatched", reactivityKeys: O.none() } as const
+     *
+     * const read = api.query((stock) => Effect.succeed(stock.count), options)
+     * registry.set(read, 4)
+     * const count = read.peek(registry)
+     * registry.dispose()
+     * O.getOrNull(count) // => 4
+     * ```
+     */
     <A, E>(self: (client: Client, get: Atom.AtomContext) => Effect.Effect<A, E>, options: QueryOptions): Query<A, E>
   }
   /**
