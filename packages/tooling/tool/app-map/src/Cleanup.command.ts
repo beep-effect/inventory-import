@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as Order from "effect/Order"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
@@ -43,7 +44,7 @@ const inspect = Command.make(
   }): Effect.fn.Return<
     void,
     string | S.SchemaError | PlatformError.PlatformError | RecordJournalError,
-    FileSystem.FileSystem
+    FileSystem.FileSystem | Path.Path
   > {
     const fs = yield* FileSystem.FileSystem
     const data = yield* fs.readFileString(target)

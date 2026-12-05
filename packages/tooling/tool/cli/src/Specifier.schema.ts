@@ -1,14 +1,7 @@
 /**
- * What an import names and what a `package.json` dependency is written as, each read once by its schema into a union
- * (goals/schema-and-unions, step 7: clusters C05 and C07). The laws took a module specifier apart by hand (a path, a
- * runtime's built-in, an alias, a package and its subpath) and the dependency commands told a spec's kind by its
- * prefix (a workspace or catalog reference, a version, a local path, an address). Each is a union here, told apart
- * with its `.match` and `.guards`.
- *
- * **Details**
- *
- * The one thing not to break: each member keeps the text as written, and encoding gives that text back, so a caller
- * that rewrites a specifier or a spec writes exactly what it read.
+ * Classifies module imports and dependency specifications. An import can name a relative path, a built-in,
+ * an alias or a package subpath. A dependency can name a workspace, catalog entry, version, local package
+ * or remote address. Each union keeps the original spelling so callers can round-trip either form.
  *
  * @packageDocumentation
  */
@@ -83,7 +76,7 @@ export declare namespace BuiltinScheme {
  *
  * **Details**
  *
- * A path from the importing file: `./a`, `../b`.
+ * Resolves from the importing file’s directory. Leading dot segments can select the current or parent directory.
  *
  * @category models
  */
@@ -145,7 +138,7 @@ export declare namespace BuiltinSpecifier {
  *
  * **Details**
  *
- * A name the build maps to a path: a package's `#imports` (`#src/a`), the app's `@/`, `~/`.
+ * Covers package import-map keys starting with a hash and the app’s at-sign and tilde path prefixes.
  *
  * @category models
  */
@@ -536,7 +529,7 @@ export declare namespace VersionSpec {
  *
  * **Details**
  *
- * A package on disk: `file:../x.tgz`, `link:../y`, `./vendor/z`.
+ * Accepts local tarballs, linked folders and relative directory dependencies.
  *
  * @category models
  */

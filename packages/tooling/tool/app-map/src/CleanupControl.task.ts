@@ -10,6 +10,8 @@ import * as Net from "node:net"
 import * as Path from "node:path"
 
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import type * as EffectPath from "effect/Path"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as S from "effect/Schema"
@@ -86,7 +88,7 @@ const clearStaleSocket = (path: string) =>
 export const serveCleanup = Effect.fn("Map.serveCleanup")(function* <E, R>(
   target: Target,
   clean: Effect.Effect<typeof CleanupReport.Type, E, R>
-): Effect.fn.Return<void, string | RecordJournalError, Scope.Scope | R> {
+): Effect.fn.Return<void, string | RecordJournalError, Scope.Scope | FileSystem.FileSystem | EffectPath.Path | R> {
   const address = yield* endpoint(target)
   yield* clearStaleSocket(address.socketPath)
   const queue = yield* Queue.make<Http.ServerResponse>({ capacity: 1 })

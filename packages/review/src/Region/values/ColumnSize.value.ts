@@ -1,5 +1,5 @@
 /**
- * `ColumnSize`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Controls whether a column fits its longest value or shares the available space and truncates long text.
  *
  * @packageDocumentation
  */

@@ -15,10 +15,12 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 /**
- * The fourteen migrations re-housed on 2026-12-03 into drizzle-kit's folders, each by its folder's name: the time
- * its file was first committed (UTC, fourteen digits), then the file's old name. Fixed: a later migration is never
- * added here
- * (explorations/ideal-architecture/decisions/2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row.md).
+ * The fourteen migrations that need both flat-file and folder ledger rows. Each folder name starts with the
+ * original file's UTC commit time in fourteen digits. Migrations created directly in folders need only one row.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row
  *
  * @category constants
  */

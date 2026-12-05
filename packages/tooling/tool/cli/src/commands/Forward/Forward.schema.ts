@@ -1,8 +1,9 @@
 /**
- * `beep` is the one door to every CLI of the repository (Benjamin, 2026-12-03,
- * explorations/ideal-architecture/decisions/2026-12-03-beep-is-the-one-door-to-every-cli.md): `bun run beep app ...`
- * and `bun run beep ontology ...` hand every word after the group to the app's and the ontology's own CLIs, which keep
- * their commands. What is here: which CLIs are forwarded to, and the failure that carries a forwarded CLI's exit code.
+ * Models the CLI groups that forward arguments and the failure that carries the child process’s exit code.
+ *
+ * **Details**
+ *
+ * decision: beep-is-the-one-door-to-every-cli
  *
  * @packageDocumentation
  */
@@ -19,8 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A CLI `beep` forwards to, named by the group a call starts with: the app's (`apps/inventory/cli`) or the ontology's
- * (`packages/ontology`).
+ * The first argument selects the inventory app or ontology CLI. The selected CLI parses the remaining arguments.
  *
  * @category models
  */

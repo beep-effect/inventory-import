@@ -1,5 +1,5 @@
 /**
- * The page's trace context on a model's calls (web-08, src/web/Telemetry/TraceContext.layer.ts `traceContextHeld`). Until the
+ * The page's trace context on a model's calls under `traceContextHeld`. Until the
  * page's exporters are plugged in, a call and a live read of the usage model reach the model without the page's span,
  * so the model's spans name no parent that no collector received, and the page sends no span for them; once they are,
  * each carries the page's span, and the model's span for it is a child of a span the page sent. The usage model's

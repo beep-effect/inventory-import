@@ -30,7 +30,7 @@ import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -39,6 +39,7 @@ import {
   ImportNotFound,
   RevisionAhead
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { RemoveRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
@@ -457,6 +458,41 @@ describe("an import, over the twins", () => {
   })
 
   layer(App)("decisions and removal", (it) => {
+    it.effect(
+      "removes an open draft once for its editor and keeps one removal in activity after a retry",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | ImportKept
+        | ImportNotFound
+        | DraftMoved
+        | Forbidden
+        | StorageUnavailable,
+        Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+      > {
+        const imports = yield* importsEndpoints
+        const fileName = "remove-once.csv"
+        const staged = yield* stage(tableOf({ fileName, lines: A.take(fiveLines, 1) })).pipe(as(marcus))
+        const remove = imports.remove({
+          params: { id: staged.id },
+          payload: RemoveRequest.make({ commandId: SecureRandom.uuidV4Unsafe(), seen: pressOf(staged.press).seen })
+        })
+        const activity = said(`Removed an import: ${fileName}:`)
+        const viewer = yield* Effect.result(remove.pipe(as(priya)))
+        const otherOrganization = yield* Effect.result(remove.pipe(as(elena)))
+        expect(O.getOrThrow(Result.getFailure(viewer))).toBeInstanceOf(Forbidden)
+        expect(O.getOrThrow(Result.getFailure(otherOrganization))).toBeInstanceOf(ImportNotFound)
+        expect(yield* activity).toEqual([])
+
+        yield* remove.pipe(as(marcus))
+        const retry = yield* Effect.result(remove.pipe(as(marcus)))
+        expect(O.getOrThrow(Result.getFailure(retry))).toBeInstanceOf(ImportNotFound)
+        expect(yield* activity).toEqual([
+          "Marcus Oyelaran: Removed an import: remove-once.csv: 1 row, nothing had been imported"
+        ])
+      })
+    )
+
     it.effect(
       "offers the legacy save only to an unmodeled draft when both press pictures are absent",
       Effect.fnUntraced(function* (): Effect.fn.Return<

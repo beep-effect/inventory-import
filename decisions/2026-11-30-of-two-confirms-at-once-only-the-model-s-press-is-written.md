@@ -3,6 +3,9 @@ type: Decision
 title: "Of two confirms of one import pressed at once, only the press the model recorded is written in D1; a press after a known failure is written"
 date: 2026-11-30
 state: answered
+governs:
+  - apps/inventory/test/server/ConfirmRevision.slow.test.ts
+  - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
 ---
 
 **Decision:** Two presses of Confirm on the same picture (two tabs, or a second click with a new press) both reach the

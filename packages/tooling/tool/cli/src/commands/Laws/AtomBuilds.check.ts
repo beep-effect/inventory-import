@@ -1,28 +1,11 @@
 /**
- * An atom is built only in a `.atoms.ts` or a `.runtime.ts` file, and `Atom.family` only in the package that holds
- * `perKey`. A screen, a component or a hook reads atoms and builds none, so state has one home; a keyed atom is
- * made with `perKey`, which keeps every entry while the page is open.
+ * Checks that UI code builds atoms in atom or runtime modules. Only the workspace that exports `perKey` may
+ * call `Atom.family` directly. Using `perKey` keeps keyed entries while the page is open.
  *
  * **Details**
  *
- * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`.
- * Tests are not read (an atom a test builds is the case's input), nor the kit's vendored folders,
- * nor a declaration file. Which calls are builds, how one place is counted, and what it cannot see are in
- * `internal/atomBuildsCode.ts`; in short, it reads a file's syntax tree alone, so a builder reached through another
- * file (a re-export, a helper such as `perKey`, `ofMember` or a kit's `query` and `write`, a runtime known only by its
- * type) is not seen: that is the type-checker half, left for a follow-up.
- *
- * The package that holds `perKey` is found from the code, never written here: the one workspace whose source (`src/`,
- * not a test) has a file that exports a value named `perKey`: `@beep/browser`
- * (`PerKey.runtime.ts`); when it moved there from the client, the law followed with no edit. No such package, or more
- * than one, refuses the run, since the law cannot say where `Atom.family` may be called.
- *
- * `ledgers/atom-builds.json`, in each package: the files that held places when the law came, each with how many, which
- * only falls (`internal/ledger.ts`, compared with the ledger where the branch left main); a file not listed is refused
- * for its first place. The places leave as atoms move to their module's `.atoms.ts` and `Atom.family` becomes `perKey`.
- * The law has no exception.
- *
- * "Every file git would commit" is git's answer, so this asks git, and fails when git does not answer.
+ * The check inspects individual source files. It skips tests, declarations and vendored UI code and cannot trace
+ * a builder through an imported helper. It requires exactly one workspace to export `perKey`.
  *
  * @packageDocumentation
  */
@@ -45,18 +28,10 @@ import { $I } from "../../internal/identity.ts"
 import { AtomBuildFault, readAtomBuilds, sourceDeclaresPerKey } from "./internal/atomBuildsCode.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -77,8 +52,7 @@ export const atomBuildsLedger = ledgerShard("atom-builds")
 const standard = `docs/ui.md, "State is atoms"`
 
 /**
- * Whether the law reads a file, from the root: a UI file (`isUiFile`, the vendored folders left out) in a package's
- * `src/` or an app's `src/web/`, not a test and not a declaration.
+ * Selects owned UI source while excluding tests and TypeScript declarations.
  *
  * **Example** (Including an inventory screen in the atom build law)
  *
@@ -222,22 +196,6 @@ const answered = (input: {
       )
     : A.of(AtomBuildsFinding.cases.Clean.make({ listed: input.listed, home: input.home }))
 
-/** What one file's builds say against the ledger: its builds when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<AtomBuildsFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, atomBuildsLedger), {
-          onNone: () => A.empty<AtomBuildsFinding>(),
-          // A file that gained a build shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = AtomBuildsFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<AtomBuildsFinding>(said)
-          }
-        })
-    })
-
 /** The builds of one file that break the rule, each as a finding at its line, or why it was not read. */
 const buildsIn = Effect.fn("AtomBuilds.buildsIn")(function* (input: {
   readonly file: string
@@ -262,7 +220,7 @@ const longestFirst: Order.Order<string> = Order.flip(Order.mapInput(Order.Number
 
 /**
  * The folder, from the root with its closing slash, of the one package whose source exports `perKey`, or why there is
- * not one. git finds the files that write `const perKey` or `function perKey`; each in a workspace's `src/` (not a test,
+ * not one. git finds the files that write `const perKey` or `function perKey`; each candidate in workspace source (not a test,
  * not a declaration) is parsed, and kept when it exports a value named `perKey`.
  *
  * @category programs
@@ -346,16 +304,14 @@ export const atomBuilds = Effect.fn("AtomBuilds.atomBuilds")(function* (): Effec
     )
   }
   const files = listed.success
-  const found = yield* Effect.forEach(
+  const held = yield* heldFindings({
     files,
-    (file) => Effect.map(buildsIn({ file, home: home.success }), (builds) => ({ file, found: builds })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that: its builds are unknown, so it is never held to the ledger, where it
-  // would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: builds }) =>
-    A.some(builds, AtomBuildsFinding.guards.Unread) ? builds : againstLedger(ledger.success)({ file, found: builds })
-  )
+    ledger: ledger.success,
+    path: atomBuildsLedger,
+    read: (file) => buildsIn({ file, home: home.success }),
+    isUnread: AtomBuildsFinding.guards.Unread,
+    report: (at) => AtomBuildsFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: atomBuildsLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(

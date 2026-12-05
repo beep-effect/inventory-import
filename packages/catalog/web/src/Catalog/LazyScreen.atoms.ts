@@ -1,12 +1,14 @@
 /**
  * The code of a screen that is its own chunk, fetched through `loadChunk` when it is first drawn (`LazyScreen`). The
  * one thing a reader must not break: a chunk that did not load stays so until the person reloads, and the page never
- * reloads by itself (decision "lazy-screen-missing-chunk" in `explorations/observability/decisions/`).
+ * reloads by itself.
  *
  * **Details**
  *
  * It imports nothing of this package: the app's first download draws a `LazyScreen`, and must not bring the
  * catalog's code with it.
+ *
+ * decision: 2026-11-29-lazy-screen-missing-chunk
  *
  * @packageDocumentation
  */

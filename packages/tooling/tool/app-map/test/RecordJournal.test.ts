@@ -4,15 +4,18 @@
  * @packageDocumentation
  */
 
-import * as Fs from "node:fs/promises"
-import * as Path from "node:path"
-
-import { describe, expect, it } from "@effect/vitest"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { expect, layer } from "@effect/vitest"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { cleanupRecord } from "../src/Cleanup.task.ts"
 import { pass, refuse } from "../src/Guard.rules.ts"
@@ -21,40 +24,43 @@ import { RecordJournal } from "../src/RecordJournal.service.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 
-const fixture = Effect.acquireRelease(
-  Effect.promise(() => Fs.mkdtemp(Path.join("/tmp", "app-map-journal-"))),
-  (dir) => Effect.promise(() => Fs.rm(dir, { recursive: true, force: true }))
-).pipe(
-  Effect.map((dir) =>
-    Target.make({
-      id: "journal-fixture",
-      hosts: ["fixture.test"],
-      apiHost: "fixture.test",
-      graphqlPaths: [],
-      denyPaths: [],
-      prefix: "Fixture1-",
-      pace: { requestsPerMinute: 30, actionIntervalMs: 500 },
-      folders: { raw: dir, records: Path.join(dir, "records.json"), lock: Path.join(dir, "session.lock"), map: dir },
-      capture: { denyRoutes: [], denyDialogs: [], maskFields: [] },
-      components: [],
-      secrets: [],
-      rules: [
-        {
-          address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
-          action: Target.action.cases.Create.make({ nameField: "body.name" }),
-          fields: ["body.name"],
-          idFields: []
-        }
-      ]
-    })
-  )
-)
-
-const readDisk = (target: Target) =>
-  Effect.gen(function* () {
-    const data = yield* Effect.promise(() => Fs.readFile(target.folders.records ?? "", "utf8"))
-    return yield* S.decodeEffect(S.fromJsonString(RecordList))(data)
+const fixture = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const paths = yield* Path.Path
+  const dir = yield* fs.makeTempDirectoryScoped({ directory: "/tmp", prefix: "app-map-journal-" })
+  return Target.make({
+    id: "journal-fixture",
+    hosts: ["fixture.test"],
+    apiHost: "fixture.test",
+    graphqlPaths: [],
+    denyPaths: [],
+    prefix: "Fixture1-",
+    pace: { requestsPerMinute: 30, actionIntervalMs: 500 },
+    folders: { raw: dir, records: paths.join(dir, "records.json"), lock: paths.join(dir, "session.lock"), map: dir },
+    capture: { denyRoutes: [], denyDialogs: [], maskFields: [] },
+    components: [],
+    secrets: [],
+    rules: [
+      {
+        address: Target.address.cases.Http.make({ method: "POST", route: "/items" }),
+        action: Target.action.cases.Create.make({ nameField: "body.name" }),
+        fields: ["body.name"],
+        idFields: []
+      }
+    ]
   })
+})
+
+const readDisk = Effect.fnUntraced(function* (target: Target) {
+  const fs = yield* FileSystem.FileSystem
+  const data = yield* fs.readFileString(target.folders.records ?? "")
+  return yield* S.decodeEffect(S.fromJsonString(RecordList))(data)
+})
+
+const openJournal = Effect.fnUntraced(function* (target: Target) {
+  const services = yield* Layer.build(RecordJournal.layer(target))
+  return yield* RecordJournal.pipe(Effect.provideContext(services))
+})
 
 const create = <A, E, R>(input: {
   readonly target: Target
@@ -85,7 +91,7 @@ const create = <A, E, R>(input: {
   })
 })
 
-describe("RecordJournal", () => {
+layer(NodeServices.layer)("RecordJournal", (it) => {
   it.effect("inspection of a missing journal leaves it absent", () =>
     Effect.gen(function* () {
       const target = yield* fixture
@@ -93,51 +99,93 @@ describe("RecordJournal", () => {
         _tag: "Failure",
         failure: { message: "The configured record journal does not exist" }
       })
-      const files = yield* Effect.promise(() => Fs.readdir(target.folders.raw))
+      const fs = yield* FileSystem.FileSystem
+      const files = yield* fs.readDirectory(target.folders.raw)
       expect(files).toEqual([])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("reads an owner-only file and refuses unsafe journal files on reopen", () =>
+    Effect.gen(function* () {
+      const target = yield* fixture
+      const fs = yield* FileSystem.FileSystem
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const path = target.folders.records ?? ""
+      const journal = yield* openJournal(target)
+      const expected = yield* journal.read
+      yield* fs.chmod(path, 0o400)
+      const readOnly = yield* journal.read
+      expect(readOnly).toEqual(expected)
+      const refusedFile = {
+        _tag: "Failure",
+        failure: { _tag: "RecordJournalError", message: "Use an owner-only regular file for the record journal" }
+      }
+      yield* fs.chmod(path, 0o640)
+      const sharedMode = yield* Effect.result(openJournal(target))
+      expect(sharedMode).toMatchObject(refusedFile)
+      yield* fs.chmod(path, 0o600)
+      const original = path + ".original"
+      yield* fs.link(path, original)
+      const linked = yield* Effect.result(openJournal(target))
+      expect(linked).toMatchObject(refusedFile)
+      yield* fs.remove(path)
+      yield* fs.symlink(original, path)
+      const symlink = yield* Effect.result(openJournal(target))
+      expect(symlink).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "RecordJournalError", message: "Could not open the record journal" }
+      })
+      yield* fs.remove(path)
+      const made = yield* spawner.exitCode(ChildProcess.make("mkfifo", ["-m", "600", path]))
+      expect(Number(made)).toBe(0)
+      const pipe = yield* Effect.result(openJournal(target))
+      expect(pipe).toMatchObject(refusedFile)
+      yield* fs.remove(path)
+      yield* fs.rename(original, path)
+      const restored = yield* journal.read
+      expect(restored).toEqual(expected)
     }).pipe(Effect.scoped)
   )
 
   it.effect("persists the exact intent before sending and records a successful reply once", () =>
     Effect.gen(function* () {
       const target = yield* fixture
-      const finished = yield* Effect.gen(function* () {
-        const journal = yield* RecordJournal
-        const started = yield* Deferred.make<void>()
-        const finish = yield* Deferred.make<void>()
-        const input = create({
-          target,
-          requestId: "create-1",
-          send: (name) =>
-            Effect.gen(function* () {
-              expect(Str.startsWith(name, "Fixture1-")).toBe(true)
-              const beforeReply = yield* readDisk(target)
-              expect(beforeReply.entries).toEqual([
-                { _tag: "Pending", requestId: "create-1", operation: "Create item", name, ids: [] }
-              ])
-              yield* Deferred.succeed(started, undefined)
-              yield* Deferred.await(finish)
-              return [{ id: "item-1", version: "v1" }]
-            })
+      const journal = yield* openJournal(target)
+      const started = yield* Deferred.make<void>()
+      const finish = yield* Deferred.make<void>()
+      const input = create({
+        target,
+        requestId: "create-1",
+        send: Effect.fnUntraced(function* (name) {
+          expect(Str.startsWith(name, "Fixture1-")).toBe(true)
+          const beforeReply = yield* readDisk(target)
+          expect(beforeReply.entries).toEqual([
+            { _tag: "Pending", requestId: "create-1", operation: "Create item", name, ids: [] }
+          ])
+          yield* Deferred.succeed(started, undefined)
+          yield* Deferred.await(finish)
+          return [{ id: "item-1", version: "v1" }]
         })
-        const first = yield* Effect.forkChild(journal.write(input))
-        yield* Deferred.await(started)
-        const duplicate = yield* Effect.forkChild(Effect.result(journal.write(input)))
-        yield* Deferred.succeed(finish, undefined)
-        const result = yield* Fiber.join(first)
-        expect(yield* Fiber.join(duplicate)).toMatchObject({
-          _tag: "Failure",
-          failure: { _tag: "RecordJournalError", message: "The request already has a journal entry" }
-        })
-        return result
-      }).pipe(Effect.provide(RecordJournal.layer(target)))
+      })
+      const first = yield* Effect.forkChild(journal.write(input))
+      yield* Deferred.await(started)
+      const duplicate = yield* journal.write(input).pipe(Effect.result, Effect.forkChild)
+      yield* Deferred.succeed(finish, undefined)
+      const finished = yield* Fiber.join(first)
+      const duplicateResult = yield* Fiber.join(duplicate)
+      expect(duplicateResult).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "RecordJournalError", message: "The request already has a journal entry" }
+      })
 
       expect(finished.entries).toMatchObject([
         { _tag: "Pending", requestId: "create-1" },
         { _tag: "Confirmed", requestId: "create-1", operation: "Create item", id: "item-1", version: "v1" }
       ])
-      expect(yield* readDisk(target)).toEqual(finished)
-      const stat = yield* Effect.promise(() => Fs.stat(target.folders.records ?? ""))
+      const saved = yield* readDisk(target)
+      expect(saved).toEqual(finished)
+      const fs = yield* FileSystem.FileSystem
+      const stat = yield* fs.stat(target.folders.records ?? "")
       expect(stat.mode & 0o777).toBe(0o600)
     }).pipe(Effect.scoped)
   )
@@ -232,48 +280,45 @@ describe("RecordJournal", () => {
   it.effect("reopens after a lost reply with earlier records and the full unresolved name intact", () =>
     Effect.gen(function* () {
       const target = yield* fixture
-      const beforeReopen = yield* Effect.gen(function* () {
-        const journal = yield* RecordJournal
-        yield* journal.write(
-          create({ target, requestId: "earlier", send: () => Effect.succeed([{ id: "old", version: "3" }]) })
+      const journal = yield* openJournal(target)
+      yield* journal.write(
+        create({ target, requestId: "earlier", send: () => Effect.succeed([{ id: "old", version: "3" }]) })
+      )
+      const transport = yield* Deferred.make<string>()
+      const lost = yield* Effect.result(
+        journal.write(
+          create({
+            target,
+            requestId: "lost",
+            send: (name) => Deferred.succeed(transport, name).pipe(Effect.andThen(Effect.fail("lost reply")))
+          })
         )
-        const transport = yield* Deferred.make<string>()
-        const lost = yield* Effect.result(
-          journal.write(
-            create({
-              target,
-              requestId: "lost",
-              send: (name) => Deferred.succeed(transport, name).pipe(Effect.andThen(Effect.fail("lost reply")))
-            })
-          )
-        )
-        expect(lost).toMatchObject({ _tag: "Failure", failure: "lost reply" })
-        return { expected: yield* journal.read, name: yield* Deferred.await(transport) }
-      }).pipe(Effect.provide(RecordJournal.layer(target)))
+      )
+      expect(lost).toMatchObject({ _tag: "Failure", failure: "lost reply" })
+      const beforeReopen = { expected: yield* journal.read, name: yield* Deferred.await(transport) }
 
-      const reopened = yield* Effect.gen(function* () {
-        const journal = yield* RecordJournal
-        const list = yield* journal.read
-        expect(list).toEqual(beforeReopen.expected)
-        expect(list.entries).toMatchObject([
-          { _tag: "Pending", requestId: "earlier" },
-          { _tag: "Confirmed", requestId: "earlier", id: "old", version: "3" },
-          { _tag: "Pending", requestId: "lost", name: beforeReopen.name }
-        ])
-        expect(beforeReopen.name).toMatch(/^Fixture1-[a-f0-9-]{36}$/)
-        const later = yield* Effect.result(
-          journal.write(
-            create({ target, requestId: "later", send: () => Effect.die("An unresolved write reached the transport") })
-          )
+      const reopenedJournal = yield* openJournal(target)
+      const list = yield* reopenedJournal.read
+      expect(list).toEqual(beforeReopen.expected)
+      expect(list.entries).toMatchObject([
+        { _tag: "Pending", requestId: "earlier" },
+        { _tag: "Confirmed", requestId: "earlier", id: "old", version: "3" },
+        { _tag: "Pending", requestId: "lost", name: beforeReopen.name }
+      ])
+      expect(beforeReopen.name).toMatch(/^Fixture1-[a-f0-9-]{36}$/)
+      const later = yield* Effect.result(
+        reopenedJournal.write(
+          create({ target, requestId: "later", send: () => Effect.die("An unresolved write reached the transport") })
         )
-        expect(later).toMatchObject({
-          _tag: "Failure",
-          failure: { _tag: "RecordJournalError", decision: { _tag: "Refuse" } }
-        })
-        return yield* journal.read
-      }).pipe(Effect.provide(RecordJournal.layer(target)))
+      )
+      expect(later).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "RecordJournalError", decision: { _tag: "Refuse" } }
+      })
+      const reopened = yield* reopenedJournal.read
       expect(reopened).toEqual(beforeReopen.expected)
-      expect(yield* readDisk(target)).toEqual(reopened)
+      const saved = yield* readDisk(target)
+      expect(saved).toEqual(reopened)
     }).pipe(Effect.scoped)
   )
 
@@ -347,64 +392,64 @@ describe("RecordJournal", () => {
   it.effect("preserves intent on interruption and refuses a different target on reopen", () =>
     Effect.gen(function* () {
       const target = yield* fixture
-      const pending = yield* Effect.gen(function* () {
-        const journal = yield* RecordJournal
-        const entered = yield* Deferred.make<void>()
-        const fiber = yield* Effect.forkChild(
-          journal.write(
-            create({
-              target,
-              requestId: "interrupted",
-              send: () => Deferred.succeed(entered, undefined).pipe(Effect.andThen(Effect.never))
-            })
-          )
+      const journal = yield* openJournal(target)
+      const entered = yield* Deferred.make<void>()
+      const fiber = yield* Effect.forkChild(
+        journal.write(
+          create({
+            target,
+            requestId: "interrupted",
+            send: () => Deferred.succeed(entered, undefined).pipe(Effect.andThen(Effect.never))
+          })
         )
-        yield* Deferred.await(entered)
-        yield* Fiber.interrupt(fiber)
-        return yield* journal.read
-      }).pipe(Effect.provide(RecordJournal.layer(target)))
+      )
+      yield* Deferred.await(entered)
+      yield* Fiber.interrupt(fiber)
+      const pending = yield* journal.read
       expect(pending.entries).toMatchObject([{ _tag: "Pending", requestId: "interrupted" }])
 
       const other = Target.make({ ...target, id: "another-target" })
-      expect(yield* Effect.result(RecordJournal.pipe(Effect.provide(RecordJournal.layer(other))))).toMatchObject({
+      const otherResult = yield* Effect.result(openJournal(other))
+      expect(otherResult).toMatchObject({
         _tag: "Failure",
         failure: { _tag: "RecordJournalError", message: "The record journal belongs to another target" }
       })
-      expect(yield* readDisk(target)).toEqual(pending)
+      const saved = yield* readDisk(target)
+      expect(saved).toEqual(pending)
     }).pipe(Effect.scoped)
   )
 
   it.effect("keeps a reply without a version pending and leaves a refused request out", () =>
     Effect.gen(function* () {
       const target = yield* fixture
-      yield* Effect.gen(function* () {
-        const journal = yield* RecordJournal
-        const incomplete = journal.write(
-          create({
-            target,
-            requestId: "incomplete",
-            send: () => Effect.succeed([{ id: "unconfirmed" }])
-          })
-        )
-        expect(yield* Effect.result(incomplete)).toMatchObject({
-          _tag: "Failure",
-          failure: { _tag: "RecordJournalError", message: "The target reply did not confirm the write" }
+      const journal = yield* openJournal(target)
+      const incomplete = journal.write(
+        create({
+          target,
+          requestId: "incomplete",
+          send: () => Effect.succeed([{ id: "unconfirmed" }])
         })
+      )
+      const incompleteResult = yield* Effect.result(incomplete)
+      expect(incompleteResult).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "RecordJournalError", message: "The target reply did not confirm the write" }
+      })
 
-        const refused = journal.write(
-          create({
-            target: Target.make({ ...target, rules: [] }),
-            requestId: "refused",
-            send: () => Effect.die("The guard refused the request")
-          })
-        )
-        expect(yield* Effect.result(refused)).toMatchObject({
-          _tag: "Failure",
-          failure: { _tag: "RecordJournalError", decision: { _tag: "Refuse", reason: "Unlisted HTTP request" } }
+      const refused = journal.write(
+        create({
+          target: Target.make({ ...target, rules: [] }),
+          requestId: "refused",
+          send: () => Effect.die("The guard refused the request")
         })
-        const records = yield* readDisk(target)
-        expect(records.entries).toMatchObject([{ _tag: "Pending", requestId: "incomplete" }])
-      }).pipe(Effect.provide(RecordJournal.layer(target)))
+      )
+      const refusedResult = yield* Effect.result(refused)
+      expect(refusedResult).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "RecordJournalError", decision: { _tag: "Refuse", reason: "Unlisted HTTP request" } }
+      })
+      const records = yield* readDisk(target)
+      expect(records.entries).toMatchObject([{ _tag: "Pending", requestId: "incomplete" }])
     }).pipe(Effect.scoped)
   )
 })

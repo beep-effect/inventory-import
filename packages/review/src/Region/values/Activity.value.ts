@@ -1,5 +1,5 @@
 /**
- * `Activity`, as `internal/schema/activity.ts` first wrote it.
+ * Collects an import run's ordered steps, permissions and labeled facts for the activity panel.
  *
  * @packageDocumentation
  */

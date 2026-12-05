@@ -9,13 +9,15 @@
  * its one parent and its category parents (decision 12); a property its domain, where it ranges over a class or a
  * datatype its range, and the gist property it sits under (decision 16); a gist class a name, a link and the pairs
  * gist states; a gist property its declaration alone, never gist's domain or range (decision 16). Decision 16 also
- * copies a gist property's own gist parent, which no slice-1 term needs and the metamodel has no field for yet, so none
- * is written (PLAN, step 2). A retired term keeps its words, gains `owl:deprecated true`, its successor and the
+ * copies a gist property's own gist parent, which the metamodel cannot represent yet, so the projector
+ * omits that triple. A retired term keeps its words, gains `owl:deprecated true`, its successor and the
  * version, and loses every logical axiom, a retired concept's class assertion included (decision 33).
  * No kind tag, identity criterion, scope or ratification is written (decision 19). Nothing here writes an inverse, a
  * characteristic, a key, a restriction or a sameness: the vocabulary has no field for one, and gate 3 refuses each in
  * a file. A property that ranges over a scheme gets no `rdfs:range` (section 2.2), and a concept that is also an
  * individual is typed in the OWL file and described in the SKOS file, so no file holds a punned IRI (section 2.4).
+ *
+ * decision: 2026-11-26-defer-gist-property-parent-triples
  *
  * @packageDocumentation
  */

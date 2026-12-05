@@ -24,6 +24,11 @@
   "supportEntry": [
     "alchemy.run.ts",
     "traits.ts",
+    // Wrangler loads these four files by path only for the isolated-staging rehearsal.
+    "apps/model/src/internal/rehearsalSource.ts",
+    "apps/model/src/internal/rehearsalDestination.ts",
+    "apps/model/src/internal/rehearsalCaptureWorkflow.ts",
+    "apps/model/src/internal/rehearsalRestoreWorkflow.ts",
     "packages/foundation/ui-system/ui/test/support/renderButton.ts",
     "packages/infra/src/AgentRecord.stack.ts",
     "packages/infra/src/AuthTrialWorkflow.stack.ts",

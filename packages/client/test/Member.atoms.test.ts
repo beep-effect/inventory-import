@@ -1,9 +1,10 @@
 /**
- * A read belongs to the member who asked: switching organization shows nothing of the previous one's answer, not even
- * marked as waiting, and asks again for the new one. And a key said to have changed (`invalidate`) makes a read
- * registered under it ask again.
+ * Checks that switching organization clears the previous member's answer and starts a fresh read.
+ * Invalidating a key refreshes the reads registered under it.
  *
- * On the test's clock (`./TestWorld.fixture`): the server answers only when the test moves the clock.
+ * **Details**
+ *
+ * The server answers only when the test advances its clock.
  *
  * @packageDocumentation
  */

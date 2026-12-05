@@ -1,5 +1,5 @@
 /**
- * `ci`: the steps of the workflows that were inline shell or script, as commands (`docs/standards/commands-only.md`).
+ * The `ci` commands run individual workflow steps from the repository root.
  * A workflow's step runs one as `bun run beep ci <step>`, with the same `env:` it gave the shell; each hands its
  * results to the runner's files, and prints them on standard output where those are not set, so each runs on a
  * workstation too.
@@ -14,7 +14,7 @@
  * - `ci release-head <branch> <tag> <commit>` (`production`): deploy only while the commit CI checked is still the
  *   head.
  * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
- *   to the commit it checked (docs/reference.md).
+ *   to the commit it checked.
  * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.

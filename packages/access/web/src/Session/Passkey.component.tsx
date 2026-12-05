@@ -16,16 +16,18 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { passkeySettings, passkeysOpen, signInWithPasskey } from "./Passkey.atoms.ts"
+import { passkeySettingsOf, passkeysOpen, signInWithPasskey } from "./Passkey.atoms.ts"
 
-type MemberSettings = ReturnType<typeof passkeySettings>
+type MemberSettings = ReturnType<typeof passkeySettingsOf>
+
+type PasskeySignInProps = { readonly features: O.Option<SignInFeatures> }
 
 /**
  * Offer passkey sign-in where the server registered this site's HTTPS origin.
  *
  * @category constructors
  */
-export function PasskeySignIn({ features }: { readonly features: O.Option<SignInFeatures> }) {
+export function PasskeySignIn({ features }: PasskeySignInProps) {
   const [result, signIn] = useAtom(signInWithPasskey)
   if (!O.exists(features, (site) => O.contains(site.passkey, true))) return null
   return (
@@ -62,13 +64,13 @@ function RegisteredPasskeys({ settings }: { readonly settings: MemberSettings })
         <ul>
           {A.map(keys.value, (key) => (
             <li key={key.id} className="flex items-center justify-between gap-2">
-              <span>{O.getOrElse(key.name, () => "Passkey")}</span>
+              <span>{O.isSome(key.name) ? key.name.value : "Passkey"}</span>
               <Button
                 type="button"
                 variant="outline"
                 disabled={result.waiting}
                 onClick={() => remove(key.id)}
-                aria-label={`Remove ${O.getOrElse(key.name, () => "passkey")}`}
+                aria-label={O.match(key.name, { onNone: () => "Remove passkey", onSome: (name) => `Remove ${name}` })}
               >
                 Remove
               </Button>
@@ -104,14 +106,16 @@ function AddPasskey({ settings }: { readonly settings: MemberSettings }) {
   )
 }
 
+type PasskeySettingsProps = { readonly member: string }
+
 /**
  * Manage passkeys registered to the signed-in member on this site.
  *
  * @category constructors
  */
-export function PasskeySettings({ member }: { readonly member: string }) {
+export function PasskeySettings({ member }: PasskeySettingsProps) {
   const [open, setOpen] = useAtom(passkeysOpen)
-  const settings = passkeySettings(member)
+  const settings = passkeySettingsOf(member)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>

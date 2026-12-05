@@ -75,9 +75,12 @@ const entry = S.TaggedUnion({
   Pending: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
     operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" })),
-    name: S.optionalKey(text).pipe(S.annotateKey({ description: "Exact generated name sent for a create" })),
-    ids: S.optionalKey(S.Array(text.pipe(S.annotateKey({ description: "Selected record identifier" })))).pipe(
-      S.annotateKey({ description: "Existing records selected by the write" })
+    name: text.pipe(S.annotateKey({ description: "Exact generated name sent for a create" }), S.optionalKey),
+    ids: text.pipe(
+      S.annotateKey({ description: "Selected record identifier" }),
+      S.Array,
+      S.annotateKey({ description: "Existing records selected by the write" }),
+      S.optionalKey
     )
   },
   Confirmed: {
