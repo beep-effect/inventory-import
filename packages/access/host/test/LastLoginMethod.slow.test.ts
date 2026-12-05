@@ -177,13 +177,15 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in me
       const mark = yield* Effect.fromOption(Cookies.get(signedIn.set, lastLoginMethodCookie)).pipe(
         Effect.mapError(rejectedAuthCall)
       )
-      expect(session.options?.httpOnly).toBe(true)
-      expect(mark.options?.httpOnly).not.toBe(true)
-      expect(mark.options?.path).toBe(session.options?.path)
-      expect(mark.options?.sameSite).toBe(session.options?.sameSite)
-      expect(mark.options?.secure).toBe(session.options?.secure)
+      const sessionOptions = session.options ?? {}
+      const hintOptions = mark.options ?? {}
+      expect(sessionOptions.httpOnly).toBe(true)
+      expect(hintOptions.httpOnly).not.toBe(true)
+      expect(hintOptions.path).toBe(sessionOptions.path)
+      expect(hintOptions.sameSite).toBe(sessionOptions.sameSite)
+      expect(hintOptions.secure).toBe(sessionOptions.secure)
       expect(
-        O.map(O.fromUndefinedOr(mark.options?.maxAge), (age) => Duration.toSeconds(Duration.fromInputUnsafe(age)))
+        O.map(O.fromUndefinedOr(hintOptions.maxAge), (age) => Duration.toSeconds(Duration.fromInputUnsafe(age)))
       ).toEqual(O.some(thirtyDays))
     })
   )
