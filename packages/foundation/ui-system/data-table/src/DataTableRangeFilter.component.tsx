@@ -34,8 +34,8 @@ export interface DataTableRangeFilterProps extends Omit<React.ComponentProps<"di
   readonly inputId: string
   /** The column's lowest and highest value, shown in the empty boxes; "Min" and "Max" without them. */
   readonly bounds: O.Option<readonly [number, number]>
-  /** The two ends as typed, empty where none is. */
-  readonly value: readonly [string, string]
+  /** The two ends as typed, none where none is. */
+  readonly value: readonly [O.Option<string>, O.Option<string>]
   readonly onChange: (value: readonly [string, string]) => void
 }
 
@@ -156,12 +156,18 @@ export const DataTableRangeFilter = ({
   )
 }
 
-function getInputValue(value: string) {
-  if (isBlankText(value)) return value
-  return Num.parse(value).pipe(
-    O.filter((number) => !Number.isNaN(number)),
-    O.isSome
-  )
-    ? value
-    : ""
+// An end as its box shows it: as typed where it reads as a number or holds only spaces, else empty, and empty where none
+// is typed.
+function getInputValue(value: O.Option<string>) {
+  return O.match(value, {
+    onNone: () => "",
+    onSome: (typed) =>
+      isBlankText(typed) ||
+      Num.parse(typed).pipe(
+        O.filter((number) => !Number.isNaN(number)),
+        O.isSome
+      )
+        ? typed
+        : ""
+  })
 }

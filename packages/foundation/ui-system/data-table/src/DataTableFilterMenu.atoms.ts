@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
@@ -61,8 +62,8 @@ export const filterMenuShortcutOf = perKey((instance: string) =>
 
 /**
  * Which of one filter row's lists is open (the field, the comparison or the value), made for each row (its `useId`);
- * null while none is.
+ * none while none is.
  *
  * @category atoms
  */
-export const filterRowListOf = perKey((_instance: string) => Atom.make<string | null>(null))
+export const filterRowListOf = perKey((_instance: string) => Atom.make<O.Option<string>>(O.none()))
