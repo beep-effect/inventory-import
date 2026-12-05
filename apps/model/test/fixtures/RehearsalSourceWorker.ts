@@ -1,0 +1,34 @@
+/** Exercises the capture overlay with the native bridge's proxy method binding. */
+
+import { DurableObject } from "cloudflare:workers"
+
+import { type RehearsalBindings, withRehearsalCapture } from "../../src/internal/rehearsalEntrypoints.ts"
+
+class OriginalCatalogDomain extends DurableObject<RehearsalBindings> {
+  constructor(ctx: DurableObjectState, env: RehearsalBindings) {
+    super(ctx, env)
+    return new Proxy(this, {
+      get: (target, property) => {
+        const member: unknown = Reflect.get(target, property)
+        return typeof member === "function" ? member.bind(target) : member
+      }
+    })
+  }
+
+  seedFixture(alarmMs: number): Promise<string> {
+    this.ctx.storage.sql.exec("CREATE TABLE fixture (id INTEGER PRIMARY KEY, label TEXT)")
+    this.ctx.storage.sql.exec("INSERT INTO fixture VALUES (?, ?)", 1, "portable")
+    return this.ctx.storage
+      .put("fixture", "portable")
+      .then(() => this.ctx.storage.setAlarm(alarmMs))
+      .then(() => "ready")
+  }
+
+  alarm(): void {}
+}
+
+const CatalogSource = withRehearsalCapture({ base: OriginalCatalogDomain, model: "Catalog" })
+
+export type RehearsalSourceFixture = InstanceType<typeof CatalogSource>
+export { CatalogSource as "Catalog.Domain" }
+export default {}
