@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -53,10 +54,10 @@ const storedRows = Effect.fn("ConfirmPlanStore.storedRows")(function* (row: Plan
     Effect.flatMap(S.decodeEffect(storedChanges)),
     ownValue("ConfirmPlanStore.stage: the plan's changes did not round-trip through the D1 change codec")
   )
-  const saved = A.zipWith(row.changes, changes, (entry, change) => PlannedChange.make({ ...entry, change }))
+  const saved = A.zipWith(row.changes, changes, (entry, change) => PlannedChange.make(Struct.assign(entry, { change })))
   return PlannedRow.guards.Ready(row)
-    ? PlannedRow.cases.Ready.make({ ...row, changes: saved })
-    : PlannedRow.cases.Update.make({ ...row, changes: saved })
+    ? PlannedRow.cases.Ready.make(Struct.assign(row, { changes: saved }))
+    : PlannedRow.cases.Update.make(Struct.assign(row, { changes: saved }))
 })
 
 /**
@@ -94,7 +95,9 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
         generation
       })
       const rows = yield* Effect.forEach(plan.plan.rows, storedRows, { concurrency: 1 })
-      const saved = StagedConfirmPlan.make({ ...plan, plan: ConfirmPlan.make({ ...plan.plan, rows }) })
+      const saved = StagedConfirmPlan.make(
+        Struct.assign(plan, { plan: ConfirmPlan.make(Struct.assign(plan.plan, { rows })) })
+      )
       return yield* Ref.modify(plans, (stored) => {
         const organization = HashMap.get(stored, organizationId)
         const first = O.flatMap(organization, HashMap.get(plan.commandId))

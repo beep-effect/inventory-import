@@ -20,6 +20,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
@@ -206,14 +207,18 @@ export const applyPatch: {
   const d = O.match(before, { onNone: () => nothingDecided, onSome: identity })
   return Patch.match(patch, {
     Accept: ({ column }) =>
-      decisionOf({ ...d, reverted: without(d.reverted, column), accepted: [...without(d.accepted, column), column] }),
-    Edit: ({ column, value }) => decisionOf({ ...d, edits: { ...d.edits, [column]: value } }),
-    LeaveOut: () => decisionOf({ ...d, place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) }),
-    Keep: () => decisionOf({ ...d, place: RowPlace.cases.Kept.make({}) }),
-    PutBack: () => decisionOf({ ...d, place: putBack(d.place) }),
+      decisionOf(
+        Struct.assign(d, { reverted: without(d.reverted, column), accepted: [...without(d.accepted, column), column] })
+      ),
+    Edit: ({ column, value }) => decisionOf(Struct.assign(d, { edits: { ...d.edits, [column]: value } })),
+    LeaveOut: () => decisionOf(Struct.assign(d, { place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) })),
+    Keep: () => decisionOf(Struct.assign(d, { place: RowPlace.cases.Kept.make({}) })),
+    PutBack: () => decisionOf(Struct.assign(d, { place: putBack(d.place) })),
     Revert: ({ column }) =>
-      decisionOf({ ...d, reverted: [...without(d.reverted, column), column], accepted: without(d.accepted, column) }),
-    Stored: ({ choice }) => decisionOf({ ...d, stored: StoredChoice.cases[choice].make({}) })
+      decisionOf(
+        Struct.assign(d, { reverted: [...without(d.reverted, column), column], accepted: without(d.accepted, column) })
+      ),
+    Stored: ({ choice }) => decisionOf(Struct.assign(d, { stored: StoredChoice.cases[choice].make({}) }))
   })
 })
 

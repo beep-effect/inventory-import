@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaParser from "effect/SchemaParser"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { emptyWhenLeftOut } from "@beep/schema/Wire"
@@ -270,7 +271,7 @@ const DecisionParts = S.declareConstructor<RowDecisionParts, (typeof RowDecision
       S.link<RowDecisionParts>()(DrawnDecision, {
         decode: SchemaGetter.transform((drawn: DrawnDecision) =>
           // Checked: no field is both accepted and undone once the undone are only the drawn ones not accepted.
-          RowDecisionParts.make({ ...drawn, reverted: undoneOnly(drawn.reverted, drawn.accepted) })
+          RowDecisionParts.make(Struct.assign(drawn, { reverted: undoneOnly(drawn.reverted, drawn.accepted) }))
         ),
         encode: SchemaGetter.forbiddenEncoding
       })

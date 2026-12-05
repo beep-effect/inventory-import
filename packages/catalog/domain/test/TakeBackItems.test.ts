@@ -26,6 +26,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
@@ -85,7 +86,7 @@ class TakeBackModel extends Domain.Model("TakeBackModel", {
 const organizationId = "org_prairie"
 const by = "ana"
 const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
-const editor = Actor.make({ ...owner, memberId: "dana" })
+const editor = Actor.make(Struct.assign(owner, { memberId: "dana" }))
 const importId = ImportId.make("00000000-0000-4000-8000-000000000221")
 const seedImport = ImportId.make("00000000-0000-4000-8000-000000000222")
 const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000223")
@@ -224,7 +225,7 @@ const walkedAfter = Effect.fnUntraced(function* (
     const stored = yield* items.get(Item.ref(`${organizationId}/${sku}`))
     const version = stored.status === "Stored" ? stored.version : ""
     const fields = yield* S.encodeEffect(itemText)(
-      ItemFields.make({ ...(edit === "Created" ? ready.item : fieldsOf(bolt)), name: "Edited by Dana" })
+      ItemFields.make(Struct.assign(edit === "Created" ? ready.item : fieldsOf(bolt), { name: "Edited by Dana" }))
     ).pipe(Effect.orDie)
     yield* items
       .send(

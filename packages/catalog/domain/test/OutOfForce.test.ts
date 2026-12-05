@@ -21,6 +21,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { ReaderLocale } from "@beep/locale/ReaderLocale"
@@ -839,7 +840,7 @@ describe("the columns at each matching, from the import's events", () => {
       const read = yield* columnsAtOf([staged, matched])
       expect(read).toEqual(
         A.map(matchings(reviewed, [[to("sku", "Alt code")]]), (entry) =>
-          entry.matching === 1 ? MatchingColumns.make({ ...entry, change: 4 }) : entry
+          entry.matching === 1 ? MatchingColumns.make(Struct.assign(entry, { change: 4 })) : entry
         )
       )
       // A text the encoder did not write is not read as columns.
@@ -980,7 +981,7 @@ describe("what a match took back, read from the columns at each matching", () =>
                     revision: planned.at,
                     takenBack: [
                       ...today.takenBack,
-                      ...A.map(planned.notApplied, (part) => ({ ...part, matching: next.matching }))
+                      ...A.map(planned.notApplied, (part) => Struct.assign(part, { matching: next.matching }))
                     ]
                   }
                 }

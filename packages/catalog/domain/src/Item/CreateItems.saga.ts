@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
@@ -230,7 +231,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       yield* Activity.make({
         name: "CreateItems.finished",
         execute: imports
-          .send(MarkItemsWritten.Command.make({ importId, plan: confirmId, ...totals }), {
+          .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
             commandId: `items-written/${confirmId}`
           })
           .pipe(
@@ -244,11 +245,10 @@ export const CreateItemsLive = CreateItems.toLayer(
           )
       })
       const skipped = skippedWrites(totals)
-      return {
-        ...totals,
+      return Struct.assign(totals, {
         already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
         notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
-      }
+      })
     })
   })
 )

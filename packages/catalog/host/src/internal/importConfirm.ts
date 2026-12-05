@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
 import { and, eq, exists, or, sql } from "drizzle-orm"
@@ -590,12 +591,13 @@ export const confirmOf = Effect.fnUntraced(function* (
       const entries = (list: ReadonlyArray<readonly [(typeof written)[number], string]>) =>
         itemPieces(
           A.map(list, ([row, id]) =>
-            ItemInsert.make({
-              ...row.item,
-              id,
-              rowNumber: row.rowNumber,
-              part: row.part
-            })
+            ItemInsert.make(
+              Struct.assign(row.item, {
+                id,
+                rowNumber: row.rowNumber,
+                part: row.part
+              })
+            )
           )
         )
       const items = yield* entries(A.zip(ready, write.itemIds))
@@ -608,27 +610,31 @@ export const confirmOf = Effect.fnUntraced(function* (
       const cleared = yield* textPieces(write.unsaved.clear)
       const answers = yield* batch([
         ...reads,
-        insertBatch({
-          ...scope,
-          stamp: write.stamp,
-          expected: write.expected,
-          ...guardOf({ write: write.confirm, read: write.read })
-        }),
-        ...A.map(unsaved, (entries) => saveAtConfirm({ ...scope, entries })),
-        ...A.map(cleared, (rowIds) => clearAtConfirm({ ...scope, rowIds })),
+        insertBatch(
+          Struct.assign(
+            Struct.assign(scope, {
+              stamp: write.stamp,
+              expected: write.expected
+            }),
+            guardOf({ write: write.confirm, read: write.read })
+          )
+        ),
+        ...A.map(unsaved, (entries) => saveAtConfirm(Struct.assign(scope, { entries }))),
+        ...A.map(cleared, (rowIds) => clearAtConfirm(Struct.assign(scope, { rowIds }))),
         closeDraft(scope),
-        ...A.map(items, (chunk) => insertItems({ ...scope, items: chunk })),
-        ...A.map(replacements, (chunk) => keepReplaced({ ...scope, items: chunk })),
-        ...A.map(replacements, (chunk) => replaceItems({ ...scope, items: chunk })),
-        ...A.map(outcomes, (chunk) => insertOutcomes({ ...scope, outcomes: chunk })),
-        ...A.map(changes, (chunk) => insertChanges({ ...scope, changes: chunk })),
+        ...A.map(items, (chunk) => insertItems(Struct.assign(scope, { items: chunk }))),
+        ...A.map(replacements, (chunk) => keepReplaced(Struct.assign(scope, { items: chunk }))),
+        ...A.map(replacements, (chunk) => replaceItems(Struct.assign(scope, { items: chunk }))),
+        ...A.map(outcomes, (chunk) => insertOutcomes(Struct.assign(scope, { outcomes: chunk }))),
+        ...A.map(changes, (chunk) => insertChanges(Struct.assign(scope, { changes: chunk }))),
         countBatch(scope),
-        importedLine({
-          ...scope,
-          activity: audit.id,
-          fileName: write.fileName,
-          operator: O.getOrNull(audit.operator)
-        }),
+        importedLine(
+          Struct.assign(scope, {
+            activity: audit.id,
+            fileName: write.fileName,
+            operator: O.getOrNull(audit.operator)
+          })
+        ),
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.

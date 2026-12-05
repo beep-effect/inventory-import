@@ -8,6 +8,7 @@
 import { describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Struct from "effect/Struct"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -40,7 +41,7 @@ describe("a Confirm refused for a changed stored item", () => {
 
   it("names the first of two items it would replace, and counts the other", () => {
     const stock = A.map(confirmStock, (item) =>
-      item.sku === "AAA-0003" ? StoredItem.make({ ...item, name: "Older Nut" }) : item
+      item.sku === "AAA-0003" ? StoredItem.make(Struct.assign(item, { name: "Older Nut" })) : item
     )
     const rows = review({
       formatters: englishReviewFormatters,

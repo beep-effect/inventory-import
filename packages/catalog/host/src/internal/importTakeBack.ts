@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type * as SqlError from "effect/sql/SqlError"
 
 import type { SQL } from "drizzle-orm"
@@ -447,7 +448,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
         markConfirms(scope),
         ...passes,
         countTakeBack(scope),
-        takenBackLine({ ...scope, activity: audit.id, fileName: write.fileName, operator }),
+        takenBackLine(Struct.assign(scope, { activity: audit.id, fileName: write.fileName, operator })),
         markOutcomes(scope),
         markReplacedOutcomes(scope),
         removeItems(scope),

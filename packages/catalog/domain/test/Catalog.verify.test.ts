@@ -31,6 +31,7 @@ import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { Step } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
@@ -157,7 +158,7 @@ const replay = (...steps: ReadonlyArray<Step>): ReturnType<typeof story> => {
   const nextOf = (level: Level): Level => {
     if (level.change <= 0) return level
     const flags = flagsOf(level.flags)
-    return Level.make({ ...level, flags, flagsSize: level.flagsSize - level.flags.length + flags.length })
+    return Level.make(Struct.assign(level, { flags, flagsSize: level.flagsSize - level.flags.length + flags.length }))
   }
 
   const commandOf = (command: { readonly _tag: string }): { readonly _tag: string } => {

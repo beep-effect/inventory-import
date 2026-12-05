@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
@@ -151,7 +152,7 @@ it.effect.prop(
 
     // Flags: two equal decisions are one text, no decision is "{}", and the text reads back.
     const flags = yield* S.encodeEffect(FlagsText)(decision)
-    const equal = decisionOf({ ...decision, edits: R.fromEntries(A.reverse(R.toEntries(decision.edits))) })
+    const equal = decisionOf(Struct.assign(decision, { edits: R.fromEntries(A.reverse(R.toEntries(decision.edits))) }))
     expect(sameDecision(equal, decision)).toBe(true)
     const equalFlags = yield* S.encodeEffect(FlagsText)(equal)
     expect(equalFlags).toBe(flags)

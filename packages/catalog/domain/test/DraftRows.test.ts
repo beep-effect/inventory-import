@@ -28,6 +28,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
@@ -262,10 +263,11 @@ const NobodyStillIn = Layer.mock(SessionLookup, { memberNow: () => Effect.succee
 const handed = handedOver((state) => state)
 
 const oneRow = stagedTableOf({ fileName: "items.csv", headings: ["SKU"], lines: [{ SKU: "HBM-0008" }] })
-const handedWithFile = handedOver((state) => ({
-  ...state,
-  compared: HashMap.set(state.compared, id, { table: oneRow, storedItems: [], createdIds: [], suggestions: [] })
-}))
+const handedWithFile = handedOver((state) =>
+  Struct.assign(state, {
+    compared: HashMap.set(state.compared, id, { table: oneRow, storedItems: [], createdIds: [], suggestions: [] })
+  })
+)
 
 const byRow = Order.mapInput(Order.String, (row: DecisionRow) => row.row)
 /** The rows the twin holds for the import, in row order. */
@@ -326,7 +328,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
   it.effect(
     "a removal handed twice deletes the draft once and leaves one removal line and marker",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const start = ofImport(ImportStaged.Event.make({ ...staged, rows: oneRow.rows.length }), 1)
+      const start = ofImport(ImportStaged.Event.make(Struct.assign(staged, { rows: oneRow.rows.length })), 1)
       const act = ofImport(counted({ change: 1, row: "row-2", by: "ana", flags: leftOut }), 2)
       const remove = ofImport(ImportRemoved.Event.make({ change: 2, by: "ben" }), 3)
       const state = yield* handedWithFile([start, act], [remove], [remove])
@@ -363,7 +365,7 @@ describe("DraftRows, through the handler its Layer builds", () => {
   it.effect(
     "a reopen handed twice records one reopen line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const start = ofImport(ImportStaged.Event.make({ ...staged, rows: oneRow.rows.length }), 1)
+      const start = ofImport(ImportStaged.Event.make(Struct.assign(staged, { rows: oneRow.rows.length })), 1)
       const confirmed = ofImport(
         ImportConfirmed.Event.make({
           change: 1,
@@ -558,10 +560,11 @@ describe("DraftRows, through the handler its Layer builds", () => {
       createdIds: [],
       suggestions: []
     }
-    const handedFile = handedOver((state) => ({
-      ...state,
-      compared: HashMap.set(state.compared, id, file)
-    }))
+    const handedFile = handedOver((state) =>
+      Struct.assign(state, {
+        compared: HashMap.set(state.compared, id, file)
+      })
+    )
     const before = [
       ofImport(staged, 1),
       // Row 2 accepts its unit cost; Ana's group accepts unit cost on rows 3 and 4, and row 5 is left out.
@@ -750,10 +753,11 @@ describe("DraftRows, through the handler its Layer builds", () => {
           const detail = 'Unit cost reads column F "List price" in items.csv; took back 3 accepted proposals'
           const nameless = yield* handedFile([...before, group], [match])
           expect(linesOf(nameless)).toEqual(O.some([line({ byName: "Member ana", detail })]))
-          const left = yield* handedOverOn(NobodyStillIn)((state) => ({
-            ...state,
-            compared: HashMap.set(state.compared, id, file)
-          }))([...before, group], [match])
+          const left = yield* handedOverOn(NobodyStillIn)((state) =>
+            Struct.assign(state, {
+              compared: HashMap.set(state.compared, id, file)
+            })
+          )([...before, group], [match])
           expect(linesOf(left)).toEqual(O.some([line({ byName: "A former member", detail })]))
           // A recorded name is the line's, whatever the member record says now, even beside one of hers it names.
           const again = ofImport(

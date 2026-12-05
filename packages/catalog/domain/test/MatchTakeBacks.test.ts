@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -227,7 +228,7 @@ describe("what a judgement read, and whether it is still so", () => {
 
   it("is a schema of its own: an item's id is an ItemId, and nothing read is a value it built", () => {
     expect([S.is(ItemsAsRead)(read), S.is(ItemsAsRead)(noItemsRead), noItemsRead.asked]).toEqual([true, true, false])
-    expect(S.is(ItemsAsRead)({ ...read, items: [{ id: "item-1", revision: 1 }] })).toBe(false)
+    expect(S.is(ItemsAsRead)(Struct.assign(read, { items: [{ id: "item-1", revision: 1 }] }))).toBe(false)
   })
 
   it("is still so only while the items, the created rows and the suggestions it read are all as read", () => {

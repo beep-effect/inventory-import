@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 import { columnLetters } from "@beep/xlsx/XlsxAddress"
 
@@ -51,7 +52,7 @@ const ColumnsOnePerPlace = S.declare(
         decode: SchemaGetter.transform((columns: ReadonlyArray<StagedColumn>) =>
           A.map(
             A.dedupeWith(columns, (one, other) => one.index === other.index),
-            (column) => StagedColumn.make({ ...column, letter: columnLetters(column.index) })
+            (column) => StagedColumn.make(Struct.assign(column, { letter: columnLetters(column.index) }))
           )
         ),
         encode: SchemaGetter.forbiddenEncoding

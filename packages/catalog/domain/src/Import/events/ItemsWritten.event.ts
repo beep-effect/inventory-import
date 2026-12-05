@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -97,26 +98,28 @@ export const evolve: {
   if (ImportState.guards.Imported(s)) {
     const alreadyThere = s.created - e.created
     const changedSince = s.updated - e.updated
-    return ImportState.Imported.make({
-      ...s,
-      inForce: s.inForce - alreadyThere,
-      replaced: s.replaced - changedSince,
-      created: e.created,
-      updated: e.updated,
-      already: s.already + alreadyThere,
-      notImported: s.notImported + changedSince,
-      writtenAt: s.confirmedAt
-    })
+    return ImportState.Imported.make(
+      Struct.assign(s, {
+        inForce: s.inForce - alreadyThere,
+        replaced: s.replaced - changedSince,
+        created: e.created,
+        updated: e.updated,
+        already: s.already + alreadyThere,
+        notImported: s.notImported + changedSince,
+        writtenAt: s.confirmedAt
+      })
+    )
   }
   if (ImportState.guards.Open(s)) {
-    return ImportState.Open.make({
-      ...s,
-      inForce: s.inForce - (s.pendingCreates - e.created),
-      replaced: s.replaced - (s.pendingUpdates - e.updated),
-      pendingCreates: 0,
-      pendingUpdates: 0,
-      writtenAt: s.confirmedAt
-    })
+    return ImportState.Open.make(
+      Struct.assign(s, {
+        inForce: s.inForce - (s.pendingCreates - e.created),
+        replaced: s.replaced - (s.pendingUpdates - e.updated),
+        pendingCreates: 0,
+        pendingUpdates: 0,
+        writtenAt: s.confirmedAt
+      })
+    )
   }
   return s
 })

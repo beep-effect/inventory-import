@@ -16,6 +16,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -134,12 +135,12 @@ describe("a staged head's notes", () => {
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     ([head, drawn]) => {
       // As a reader writes it: the note names each row once.
-      const note = StagedNote.make({ ...drawn, rows: A.dedupe(drawn.rows) })
+      const note = StagedNote.make(Struct.assign(drawn, { rows: A.dedupe(drawn.rows) }))
       const full = [...head.notes, ...copies(note, maxNotes - head.notes.length)]
       expect(full.length).toBe(1000)
       expect(copies(note, maxNotes - full.length)).toEqual([])
-      expect(S.is(UploadHead)({ ...head, notes: full })).toBe(true)
-      expect(S.is(UploadHead)({ ...head, notes: [...full, note] })).toBe(false)
+      expect(S.is(UploadHead)(Struct.assign(head, { notes: full }))).toBe(true)
+      expect(S.is(UploadHead)(Struct.assign(head, { notes: [...full, note] }))).toBe(false)
     },
     { arbitrary: { runs: 20 } }
   )
@@ -148,7 +149,7 @@ describe("a staged head's notes", () => {
     "a file stored with more notes than an upload may send still reads, as the server reads it back",
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     Effect.fnUntraced(function* ([head, note]): Effect.fn.Return<void, S.SchemaError> {
-      const stored = StagedHead.make({ ...head, notes: [...head.notes, ...copies(note, maxNotes + 1)] })
+      const stored = StagedHead.make(Struct.assign(head, { notes: [...head.notes, ...copies(note, maxNotes + 1)] }))
       const json = yield* S.encodeEffect(StagedHeadJson)(stored)
       const read = yield* S.decodeEffect(StagedHeadJson)(json)
       expect(read.notes.length).toBe(head.notes.length + 1001)
@@ -164,7 +165,7 @@ describe("a staged head's notes", () => {
       // A label merged down a whole worksheet: 1,048,576 rows, Excel's last, far more than an import stages.
       const sheet = A.makeBy(1048576, Num.increment)
       expect(sheet.length).toBeGreaterThan(maxStagedRows)
-      expect(S.is(StagedNote)({ ...note, rows: sheet })).toBe(true)
+      expect(S.is(StagedNote)(Struct.assign(note, { rows: sheet }))).toBe(true)
     },
     { arbitrary: { runs: 5 } }
   )
@@ -219,7 +220,7 @@ describe("the start of an upload", () => {
     [Arbitrary.schema(UploadStart), Arbitrary.schema(StagedNote)],
     ([start, note]) => {
       const notes = [...start.head.notes, ...copies(note, maxNotes + 1 - start.head.notes.length)]
-      expect(S.is(UploadStart)({ ...start, head: { ...start.head, notes } })).toBe(false)
+      expect(S.is(UploadStart)({ ...start, head: Struct.assign(start.head, { notes }) })).toBe(false)
     },
     { arbitrary: { runs: 20 } }
   )

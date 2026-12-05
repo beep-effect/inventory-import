@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -47,12 +48,13 @@ const renamed: {
   (from: string, to: string): (table: StagedTable) => StagedTable
   (table: StagedTable, from: string, to: string): StagedTable
 } = dual(3, (table: StagedTable, from: string, to: string): StagedTable =>
-  StagedTable.make({
-    ...table,
-    columns: A.map(table.columns, (column) =>
-      column.label === from ? StagedColumn.make({ ...column, label: to }) : column
-    )
-  })
+  StagedTable.make(
+    Struct.assign(table, {
+      columns: A.map(table.columns, (column) =>
+        column.label === from ? StagedColumn.make(Struct.assign(column, { label: to })) : column
+      )
+    })
+  )
 )
 
 const offered = (table: StagedTable) => {
@@ -94,17 +96,19 @@ describe("Suggest fixes is offered", () => {
 
   it("for a column nobody reads beside a field with no column, and not once every field has its column", () => {
     const table = tableOf({ fileName: "ready.csv", lines: ready })
-    const noted = StagedTable.make({
-      ...table,
-      columns: [
-        ...table.columns,
-        StagedColumn.make({ index: table.columns.length, letter: "H", label: "Internal Notes" })
-      ],
-      rows: A.map(table.rows, (row) => ({
-        ...row,
-        cells: [...row.cells, StagedCell.make({ text: "ask purchasing", shown: O.none() })]
-      }))
-    })
+    const noted = StagedTable.make(
+      Struct.assign(table, {
+        columns: [
+          ...table.columns,
+          StagedColumn.make({ index: table.columns.length, letter: "H", label: "Internal Notes" })
+        ],
+        rows: A.map(table.rows, (row) =>
+          Struct.assign(row, {
+            cells: [...row.cells, StagedCell.make({ text: "ask purchasing", shown: O.none() })]
+          })
+        )
+      })
+    )
     const current = review({
       formatters: englishReviewFormatters,
       ...noHistory,

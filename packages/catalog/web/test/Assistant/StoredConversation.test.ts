@@ -13,6 +13,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { onTestFinished, vi } from "vitest"
 
@@ -218,10 +219,10 @@ it("undoes a request in reverse and keeps a later sort and the saved removal fla
     reason: O.none(),
     applied: [first, removed, last, appliedSort]
   })
-  const laterRequest = Entry.make({ ...request, id: "ask-2", prompt: "Sort by cost", applied: [later] })
+  const laterRequest = Entry.make(Struct.assign(request, { id: "ask-2", prompt: "Sort by cost", applied: [later] }))
   const view = ViewState.make({ sorting: [cost], search: "", filters: [filter("nut")], visibility: {} })
   const { entry, next } = Entry.undo({ entry: request, now: view, before: [], after: [later.change] })
-  expect(next).toEqual(ViewState.make({ ...view, filters: [] }))
+  expect(next).toEqual(ViewState.make(Struct.assign(view, { filters: [] })))
   writeConversation(key, Conversation.make({ entries: [entry, laterRequest] }))
   expect(
     A.map(readConversation(key).entries, ({ undone, applied }) => ({

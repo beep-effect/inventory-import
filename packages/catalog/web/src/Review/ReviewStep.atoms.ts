@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -70,7 +71,7 @@ const reviewOf = (id: ImportId) =>
               )
             )
           )
-          return A.map(rows, (row) => ReviewRow.make({ ...row, decidedBy: R.get(names, row.id) }))
+          return A.map(rows, (row) => ReviewRow.make(Struct.assign(row, { decidedBy: R.get(names, row.id) })))
         }
       }),
       columns: readerColumns({

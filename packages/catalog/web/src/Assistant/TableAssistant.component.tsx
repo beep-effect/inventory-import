@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
 import * as React from "react"
@@ -117,11 +118,12 @@ export function TableAssistant(props: TableAssistantProps) {
     const now = registry.get(conversationAtom)
     registry.set(
       conversationAtom,
-      Conversation.make({
-        ...now,
-        entries: [...now.entries, savedEntry(entry)],
-        visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
-      })
+      Conversation.make(
+        Struct.assign(now, {
+          entries: [...now.entries, savedEntry(entry)],
+          visibility: { ...O.match(visibility, { onNone: () => now.visibility, onSome: (visibility) => visibility }) }
+        })
+      )
     )
   })
 
@@ -237,7 +239,7 @@ export function TableAssistant(props: TableAssistantProps) {
         return [done.next, done.entry]
       })
       view.write(now, next)
-      save(Conversation.make({ ...conversation, entries, visibility: { ...next.visibility } }))
+      save(Conversation.make(Struct.assign(conversation, { entries, visibility: { ...next.visibility } })))
     }
   )
 
@@ -278,10 +280,13 @@ export function TableAssistant(props: TableAssistantProps) {
           applied.removed
             ? { entry, next: now }
             : {
-                entry: Entry.make({
-                  ...entry,
-                  applied: A.map(entry.applied, (a, i) => (i === index ? Applied.make({ ...a, removed: true }) : a))
-                }),
+                entry: Entry.make(
+                  Struct.assign(entry, {
+                    applied: A.map(entry.applied, (a, i) =>
+                      i === index ? Applied.make(Struct.assign(a, { removed: true })) : a
+                    )
+                  })
+                ),
                 next: overtaken(applied.change, laterThan(id, index))
                   ? now
                   : takeBack(now, applied, earlierThan(id, index))
@@ -337,7 +342,7 @@ export function TableAssistant(props: TableAssistantProps) {
             aria-label="New conversation"
             title="New conversation"
             disabled={A.isReadonlyArrayEmpty(conversation.entries) || O.isSome(pending)}
-            onClick={() => save({ ...conversation, entries: [] })}
+            onClick={() => save(Struct.assign(conversation, { entries: [] }))}
           >
             <MessageSquarePlus />
           </Button>

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
 import { sql } from "drizzle-orm"
@@ -196,6 +197,6 @@ export const auditLine = Effect.gen(function* () {
   })
   return (entry: { readonly line: Activity; readonly fact: O.Option<ActivityFact> }) =>
     withActingOperator(entry.line).pipe(
-      Effect.flatMap((line) => insert({ ...entry, line, ...auditColumns({ ...line, fact: entry.fact }) }))
+      Effect.flatMap((line) => insert({ ...entry, line, ...auditColumns(Struct.assign(line, { fact: entry.fact })) }))
     )
 })

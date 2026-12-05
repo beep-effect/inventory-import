@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -298,10 +299,10 @@ export const mapDraft: {
     organizationId: OrganizationId,
     id: string,
     change: (entry: MemDraft) => MemDraft
-  ): CatalogState => ({
-    ...state,
-    drafts: A.map(state.drafts, (entry) => (sameDraft(organizationId, id)(entry) ? change(entry) : entry))
-  })
+  ): CatalogState =>
+    Struct.assign(state, {
+      drafts: A.map(state.drafts, (entry) => (sameDraft(organizationId, id)(entry) ? change(entry) : entry))
+    })
 )
 
 /**

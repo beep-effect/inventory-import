@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { RowDecision, decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -227,13 +228,13 @@ describe("the fold, over any instances", () => {
 
   it.prop("reads the same however the groups are listed", [Generated], ([generated]) => {
     const instances = instancesOf(Generated.make(generated))
-    expect(fold({ ...instances, groups: A.reverse(instances.groups) })).toEqual(fold(instances))
+    expect(fold(Struct.assign(instances, { groups: A.reverse(instances.groups) }))).toEqual(fold(instances))
   })
 
   it.prop("reads a group taken back as if it had never been made", [Generated], ([generated]) => {
     const instances = instancesOf(Generated.make(generated))
     const inForce = A.filter(instances.groups, (group) => group.undoneAt === 0)
-    expect(fold({ ...instances, groups: inForce })).toEqual(fold(instances))
+    expect(fold(Struct.assign(instances, { groups: inForce }))).toEqual(fold(instances))
   })
 
   it.prop(
@@ -241,8 +242,8 @@ describe("the fold, over any instances", () => {
     [Generated],
     ([generated]) => {
       const instances = instancesOf(Generated.make(generated))
-      const own = R.map(instances.own, (held) => ({ ...held, change: instances.groups.length }))
-      expect(R.filter(fold({ ...instances, own }), (_decision, row) => R.has(own, row))).toEqual(
+      const own = R.map(instances.own, (held) => Struct.assign(held, { change: instances.groups.length }))
+      expect(R.filter(fold(Struct.assign(instances, { own })), (_decision, row) => R.has(own, row))).toEqual(
         R.map(own, (held) => held.decision)
       )
     }

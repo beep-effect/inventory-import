@@ -23,6 +23,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedNote, maxStagedNoteMessageLength } from "@inventory/catalog-contract/Staging/values/StagedNote.value"
@@ -73,7 +74,7 @@ const countsOf: {
       format: only === "Format" ? bound : 0
     })
   }
-  if (aim === "AtTheWarningsBound") return Counts.make({ ...drawn, warning: maxNotes - 1 + shift })
+  if (aim === "AtTheWarningsBound") return Counts.make(Struct.assign(drawn, { warning: maxNotes - 1 + shift }))
   return drawn
 })
 
@@ -136,31 +137,32 @@ describe("a staged file's notes", () => {
       const warnings: ReadonlyArray<Note> = A.map(
         tier(counts.warning, (n) => ({ kind: kindAt(n), level: "Warning" }), message),
         // The first warning is a total row, naming its rows: the review reads them.
-        (note, n) => (n === 0 ? Note.make({ ...note, kind: "TotalRow", rows: totalRows }) : note)
+        (note, n) => (n === 0 ? Note.make(Struct.assign(note, { kind: "TotalRow", rows: totalRows } as const)) : note)
       )
       const layouts = tier(counts.layout, (n) => ({ kind: kindAt(n), level: "Info" }), message)
       const formats = tier(counts.format, () => ({ kind: "FormatNotShown", level: "Info" }), message)
       const read = [...formats, ...layouts, ...warnings]
       const out = stageTable({
-        table: SpreadsheetTable.make({
-          ...table,
-          fileName: staged.fileName,
-          headerRowNumber: staged.headerRowNumber,
-          columns: A.map(columns, (column) => Column.make({ ...column, header: column.label })),
-          rows: A.map(staged.rows, (row) =>
-            Row.make({
-              rowNumber: row.rowNumber,
-              cells: A.map(row.cells, (cell) =>
-                Cell.make({
-                  text: cell.text,
-                  type: "Text",
-                  ...R.getSomes({ shown: cell.shown })
-                })
-              )
-            })
-          ),
-          notes: read
-        })
+        table: SpreadsheetTable.make(
+          Struct.assign(table, {
+            fileName: staged.fileName,
+            headerRowNumber: staged.headerRowNumber,
+            columns: A.map(columns, (column) => Column.make(Struct.assign(column, { header: column.label }))),
+            rows: A.map(staged.rows, (row) =>
+              Row.make({
+                rowNumber: row.rowNumber,
+                cells: A.map(row.cells, (cell) =>
+                  Cell.make({
+                    text: cell.text,
+                    type: "Text",
+                    ...R.getSomes({ shown: cell.shown })
+                  })
+                )
+              })
+            ),
+            notes: read
+          })
+        )
       })
 
       expect(S.is(StagedTable)(out)).toBe(true)

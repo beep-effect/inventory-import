@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 import { $I } from "../../internal/identity.ts"
 import { SheetChoice } from "./SheetChoice.value.ts"
@@ -42,7 +43,7 @@ const GeneratedWorkbook = S.declare(isWorkbook).pipe(
           const position = (index % sheets.length) + 1
           const selected = A.getUnsafe(sheets, position - 1)
           return WorkbookFields.make({
-            sheets: A.map(sheets, (sheet, i) => SheetSummary.make({ ...sheet, position: i + 1 })),
+            sheets: A.map(sheets, (sheet, i) => SheetSummary.make(Struct.assign(sheet, { position: i + 1 }))),
             chosen: SheetChoice.make({ name: selected.name, position, sheetCount: sheets.length, reason, explanation })
           })
         }),

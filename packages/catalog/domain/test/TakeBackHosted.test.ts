@@ -22,6 +22,7 @@ import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -61,7 +62,7 @@ import { EveryoneStillIn } from "./session.ts"
 const organizationId = "org_prairie"
 const by = "ana"
 const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
-const editor = Actor.make({ ...owner, memberId: "dana", name: "Dana" })
+const editor = Actor.make(Struct.assign(owner, { memberId: "dana", name: "Dana" }))
 const importId = ImportId.make("00000000-0000-4000-8000-000000000231")
 const seedImport = ImportId.make("00000000-0000-4000-8000-000000000232")
 const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000233")
@@ -195,9 +196,9 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
   // Dana edits the item the import created: it is on a version the import did not make.
   if (edit === "InModel") {
     const stored = yield* items.get(Item.ref(`${organizationId}/${ready.sku}`))
-    const fields = yield* S.encodeEffect(itemText)(ItemFields.make({ ...ready.item, name: "Edited by Dana" })).pipe(
-      Effect.orDie
-    )
+    const fields = yield* S.encodeEffect(itemText)(
+      ItemFields.make(Struct.assign(ready.item, { name: "Edited by Dana" }))
+    ).pipe(Effect.orDie)
     yield* items
       .send(
         ReplaceItem.Command.make({

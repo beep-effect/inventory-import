@@ -20,6 +20,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { JSONScanner } from "jsonc-parser"
 import { createScanner } from "jsonc-parser"
@@ -637,7 +638,9 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
 export const withPreferred = (input: { readonly text: string; readonly keep: number }): O.Option<string> =>
   O.flatMap(decodeVendors(input.text), (cell) =>
     encodeVendors(
-      A.map(cell, (vendor, index) => VendorCell.make({ ...vendor, is_preferred: O.some(index === input.keep) }))
+      A.map(cell, (vendor, index) =>
+        VendorCell.make(Struct.assign(vendor, { is_preferred: O.some(index === input.keep) }))
+      )
     )
   )
 

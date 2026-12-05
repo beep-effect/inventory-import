@@ -7,6 +7,7 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -124,7 +125,9 @@ export const evolve: {
         planHistory:
           isUnrecordedPlanHistory(s.planHistory.accepted) || containsPlanBoundary(e.plan)
             ? s.planHistory
-            : ConfirmPlanHistory.make({ ...s.planHistory, accepted: s.planHistory.accepted + planToken(e.plan) }),
+            : ConfirmPlanHistory.make(
+                Struct.assign(s.planHistory, { accepted: s.planHistory.accepted + planToken(e.plan) })
+              ),
         rows: s.rows,
         confirms: s.confirms + 1,
         matching: s.matching,

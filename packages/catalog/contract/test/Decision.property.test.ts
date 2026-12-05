@@ -18,6 +18,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -137,7 +138,7 @@ describe("a row's decision", () => {
     [Arbitrary.schema(RowDecisionFlags)],
     Effect.fnUntraced(function* ([flags]): Effect.fn.Return<void, S.SchemaError> {
       const { accepted } = flags
-      const both = RowDecisionFlags.make({ ...flags, reverted: A.dedupe([...flags.reverted, ...accepted]) })
+      const both = RowDecisionFlags.make(Struct.assign(flags, { reverted: A.dedupe([...flags.reverted, ...accepted]) }))
       const sent = yield* S.encodeEffect(RowDecisionFlags)(both)
       const read = yield* S.decodeEffect(RowDecision)(sent)
       expect(read.accepted).toEqual(accepted)
@@ -152,7 +153,7 @@ describe("a row's decision", () => {
     [Arbitrary.schema(RowDecisionFlags), junkField, Arbitrary.schema(S.String.check(S.isMaxLength(100)))],
     Effect.fnUntraced(function* ([flags, junk, value]): Effect.fn.Return<void, S.SchemaError> {
       const constructed = decisionFromFlags(
-        RowDecisionFlags.make({ ...flags, edits: { ...flags.edits, [junk]: value } })
+        RowDecisionFlags.make(Struct.assign(flags, { edits: { ...flags.edits, [junk]: value } }))
       )
       const sent = yield* S.encodeEffect(RowDecisionFlags)(flags)
       const decoded = yield* S.decodeEffect(RowDecision)({ ...sent, edits: { ...sent.edits, [junk]: value } })
@@ -167,8 +168,8 @@ describe("a row's decision", () => {
     "refuses an accept or an undo of something that is no field",
     [Arbitrary.schema(RowDecisionFlags), junkField],
     ([flags, junk]) => {
-      expect(S.is(RowDecisionFlags)({ ...flags, accepted: [...flags.accepted, junk] })).toBe(false)
-      expect(S.is(RowDecisionFlags)({ ...flags, reverted: [...flags.reverted, junk] })).toBe(false)
+      expect(S.is(RowDecisionFlags)(Struct.assign(flags, { accepted: [...flags.accepted, junk] }))).toBe(false)
+      expect(S.is(RowDecisionFlags)(Struct.assign(flags, { reverted: [...flags.reverted, junk] }))).toBe(false)
     },
     runs
   )
@@ -205,8 +206,8 @@ describe("a row's typed values", () => {
         Order.mapInput(Order.Number, ([rank]: readonly [number, readonly [string, string]]) => rank)
       )
       const shuffled = [...A.map(ranked, ([, entry]) => entry), ...A.drop(entries, ranks.length)]
-      const again = decisionOf({ ...decision, edits: R.fromEntries(shuffled) })
-      const backwards = decisionOf({ ...decision, edits: R.fromEntries(A.reverse(entries)) })
+      const again = decisionOf(Struct.assign(decision, { edits: R.fromEntries(shuffled) }))
+      const backwards = decisionOf(Struct.assign(decision, { edits: R.fromEntries(A.reverse(entries)) }))
       const text = yield* S.encodeEffect(DecisionText)(decision)
       for (const other of [again, backwards]) {
         expect(sameDecision(decision, other)).toBe(true)
@@ -244,7 +245,7 @@ describe("a row's typed values", () => {
       expect(written.reverted).toEqual(decision.reverted)
       for (const list of ["accepted", "reverted"] as const) {
         if (decision[list].length < 2) continue
-        const turned = decisionOf({ ...decision, [list]: A.reverse(decision[list]) })
+        const turned = decisionOf(Struct.assign(decision, { [list]: A.reverse(decision[list]) }))
         expect(sameDecision(decision, turned)).toBe(false)
         const turnedText = yield* S.encodeEffect(DecisionText)(turned)
         const text = yield* S.encodeEffect(DecisionText)(decision)
@@ -289,12 +290,12 @@ describe("the decisions of a draft", () => {
         const set = A.head(R.keys(request.set))
         if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
           assertTrue(O.isSome(set), "expected the tested value to be present")
-          expect(S.is(schema)({ ...request, clear: [...request.clear, set.value] })).toBe(false)
+          expect(S.is(schema)(Struct.assign(request, { clear: [...request.clear, set.value] }))).toBe(false)
         }
         const cleared = A.head(request.clear)
         if (A.isReadonlyArrayNonEmpty(request.clear)) {
           assertTrue(O.isSome(cleared), "expected the tested value to be present")
-          expect(S.is(schema)({ ...request, clear: [...request.clear, cleared.value] })).toBe(false)
+          expect(S.is(schema)(Struct.assign(request, { clear: [...request.clear, cleared.value] }))).toBe(false)
         }
       },
       runs

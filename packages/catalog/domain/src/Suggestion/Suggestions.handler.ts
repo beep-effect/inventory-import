@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
@@ -67,7 +68,7 @@ export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor"
  *
  * @category combinators
  */
-export const asSuggester = (actor: Actor): Actor => Actor.make({ ...actor, agent: O.some(suggester) })
+export const asSuggester = (actor: Actor): Actor => Actor.make(Struct.assign(actor, { agent: O.some(suggester) }))
 
 const toJson = S.encodeEffect(S.fromJsonString(SuggestDigest))
 

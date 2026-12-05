@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -60,12 +61,13 @@ const redoRowUndo = ({
   readonly read: Review
 }): QueuedReviewAct =>
   withCommand(
-    UndoRowStep.Command.make({
-      ...command,
-      madeOn: matchingOf(read),
-      sawUndone: undoneAt(read, command.row),
-      covered: coveredAfter(read, command.row, command.undo)
-    })
+    UndoRowStep.Command.make(
+      Struct.assign(command, {
+        madeOn: matchingOf(read),
+        sawUndone: undoneAt(read, command.row),
+        covered: coveredAfter(read, command.row, command.undo)
+      })
+    )
   )
 
 const groupsAfter = Effect.fnUntraced(function* ({

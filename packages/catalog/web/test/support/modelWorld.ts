@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -79,15 +80,16 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
   const drafts = yield* Layer.build(draftRowsMemory)
-  yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) => ({
-    ...state,
-    compared: HashMap.set(state.compared, input.importId, {
-      table: input.table,
-      storedItems: [],
-      createdIds: [],
-      suggestions: []
+  yield* Ref.update(Context.get(drafts, DraftRowsMemory).ref, (state) =>
+    Struct.assign(state, {
+      compared: HashMap.set(state.compared, input.importId, {
+        table: input.table,
+        storedItems: [],
+        createdIds: [],
+        suggestions: []
+      })
     })
-  }))
+  )
   const directory = Layer.sync(SessionLookup, () => {
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("ModelWorld.verdictOf")(function* (): Effect.fn.Return<
       never,

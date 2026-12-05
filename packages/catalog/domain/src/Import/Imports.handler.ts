@@ -22,6 +22,7 @@ import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { SourceHash } from "@beep/locale/Entry"
@@ -365,7 +366,7 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.Effect<void> =>
     Effect.flatMap(currentReference, (reference) =>
       auditLine(failure.actor, failedAction[failure.kind]).pipe(
-        Effect.map((line) => Activity.make({ ...line, reference })),
+        Effect.map((line) => Activity.make(Struct.assign(line, { reference }))),
         Effect.flatMap(failure.write),
         Effect.flatMap(imports.failed),
         Effect.flatMap((written) => {
@@ -1044,7 +1045,7 @@ export const importsEndpoints = Effect.gen(function* () {
     }
     // The head was decoded with its bounds, and the rows past theirs were refused above in words, so the table is built
     // with its checks on.
-    const table = StagedTable.make({ ...head, rows })
+    const table = StagedTable.make(Struct.assign(head, { rows }))
     if (O.isSome(stageUpload)) {
       yield* stageUpload.value.stage({ upload, table, actor })
     } else {
@@ -1167,14 +1168,15 @@ export const importsEndpoints = Effect.gen(function* () {
     const hex = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(digest)).pipe(
       ownValue("Imports.download: the CSV hash could not be encoded as hex")
     )
-    const fact = ActivityFact.cases.Downloaded.make({
-      ...stampFor(reader.reader.tag),
-      importId: draft.id,
-      revision: draft.revision,
-      fileName: draft.fileName,
-      rows: rows.length,
-      csvHash: SourceHash.make(hex)
-    })
+    const fact = ActivityFact.cases.Downloaded.make(
+      Struct.assign(stampFor(reader.reader.tag), {
+        importId: draft.id,
+        revision: draft.revision,
+        fileName: draft.fileName,
+        rows: rows.length,
+        csvHash: SourceHash.make(hex)
+      })
+    )
     if (yield* recordCsv({ actor, press: payload.commandId, fact })) return csv
     return yield* changed((yield* find(actor, params.id)).revision)
   }, Span.outcome())
@@ -1339,7 +1341,7 @@ export const importsEndpoints = Effect.gen(function* () {
           FailedWrite.cases.Confirm.make({
             draft: params.id,
             confirms,
-            line: Activity.make({ ...line, id: ActivityId.make(payload.commandId) })
+            line: Activity.make(Struct.assign(line, { id: ActivityId.make(payload.commandId) }))
           })
         )
       )

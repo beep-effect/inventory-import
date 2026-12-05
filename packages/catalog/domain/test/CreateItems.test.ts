@@ -18,6 +18,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -201,7 +202,7 @@ it.effect(
     const organizationId = "org_prairie"
     const by = "ana"
     const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
-    const editor = Actor.make({ ...owner, memberId: "dana" })
+    const editor = Actor.make(Struct.assign(owner, { memberId: "dana" }))
     const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
     const otherImport = ImportId.make("00000000-0000-4000-8000-000000000020")
     const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
@@ -217,9 +218,9 @@ it.effect(
     )
     const itemText = S.fromJsonString(ItemFields)
     const original = yield* S.encodeEffect(itemText)(fieldsOf(before)).pipe(Effect.orDie)
-    const edited = yield* S.encodeEffect(itemText)(ItemFields.make({ ...before, name: "Hex bolt M8 zinc" })).pipe(
-      Effect.orDie
-    )
+    const edited = yield* S.encodeEffect(itemText)(
+      ItemFields.make(Struct.assign(before, { name: "Hex bolt M8 zinc" }))
+    ).pipe(Effect.orDie)
     const sku = before.sku
     yield* items
       .send(

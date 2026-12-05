@@ -23,6 +23,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { sharedStorage, storageKey, storageText } from "@beep/browser/Storage"
@@ -159,12 +160,20 @@ export const leaveRemoved = (input: {
     of,
     tab,
     now,
-    notice: Notice.cases.Removed.make({
-      importId: from.id,
-      fileName: from.fileName,
-      ...named,
-      theirs: named.theirs,
-      at: now
-    })
+    notice: Notice.cases.Removed.make(
+      Struct.assign(
+        Struct.assign(
+          {
+            importId: from.id,
+            fileName: from.fileName
+          },
+          named
+        ),
+        {
+          theirs: named.theirs,
+          at: now
+        }
+      )
+    )
   })
 }

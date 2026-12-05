@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -71,12 +72,14 @@ export const evolve: {
 } = dual(2, (state: ImportState.State, event: Event) => {
   if (ImportState.guards.Unstaged(state)) return state
   const history = state.planHistory
-  const planHistory = ConfirmPlanHistory.make({ ...history, fenced: history.fenced + planToken(event.plan) })
+  const planHistory = ConfirmPlanHistory.make(
+    Struct.assign(history, { fenced: history.fenced + planToken(event.plan) })
+  )
   return ImportState.State.match(state, {
     Unstaged: (before) => before,
-    Open: (before) => ImportState.Open.make({ ...before, planHistory }),
-    Imported: (before) => ImportState.Imported.make({ ...before, planHistory }),
-    TakenBack: (before) => ImportState.TakenBack.make({ ...before, planHistory }),
-    Removed: (before) => ImportState.Removed.make({ ...before, planHistory })
+    Open: (before) => ImportState.Open.make(Struct.assign(before, { planHistory })),
+    Imported: (before) => ImportState.Imported.make(Struct.assign(before, { planHistory })),
+    TakenBack: (before) => ImportState.TakenBack.make(Struct.assign(before, { planHistory })),
+    Removed: (before) => ImportState.Removed.make(Struct.assign(before, { planHistory }))
   })
 })

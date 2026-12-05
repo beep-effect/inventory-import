@@ -17,6 +17,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -490,10 +491,17 @@ const takeUp = Effect.fnUntraced(function* ({
         resumeActs(found.value),
         ({ act }) => !A.some(own, (entry) => entry.act.commandId === act.commandId)
       )
-      const adopted = A.map(unseen, (entry) => ({
-        ...entry,
-        act: QueuedReviewAct.make({ ...entry.act, originTab: O.orElse(entry.act.originTab, () => O.some(other.tab)) })
-      }))
+      const adopted = A.map(unseen, (entry) => {
+        const act = QueuedReviewAct.make(
+          Struct.assign(entry.act, { originTab: O.orElse(entry.act.originTab, () => O.some(other.tab)) })
+        )
+        return ReviewActEntry.match(entry, {
+          Waiting: (waiting) => Struct.assign(waiting, { act }),
+          Sent: (sent) => Struct.assign(sent, { act }),
+          Held: (held) => Struct.assign(held, { act }),
+          NotSaved: (notSaved) => Struct.assign(notSaved, { act })
+        })
+      })
       // Save the command ids here first. If erasing the old entry fails, replaying either copy uses the same ids.
       yield* keep({ key, registry, queue: A.appendAll(own, adopted) })
       queueStorage.remove(other.key)
@@ -648,7 +656,9 @@ const runQueue = apiRuntime.fn<Input>()(
                 queue: A.append(
                   queue,
                   ActWaiting.make({
-                    act: QueuedReviewAct.make({ ...resent, settles: O.some(A.map(picked, ({ act }) => act.commandId)) })
+                    act: QueuedReviewAct.make(
+                      Struct.assign(resent, { settles: O.some(A.map(picked, ({ act }) => act.commandId)) })
+                    )
                   })
                 )
               })
@@ -677,7 +687,9 @@ const runQueue = apiRuntime.fn<Input>()(
                     : Retry.match(retried, {
                         Hold: () => [current],
                         Drop: () => [],
-                        Send: ({ act }) => [ActWaiting.make({ act: QueuedReviewAct.make({ ...entry.act, ...act }) })]
+                        Send: ({ act }) => [
+                          ActWaiting.make({ act: QueuedReviewAct.make(Struct.assign(entry.act, act)) })
+                        ]
                       })
                 )
               })

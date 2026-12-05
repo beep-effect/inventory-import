@@ -13,6 +13,7 @@ import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { toast } from "sonner"
@@ -519,12 +520,20 @@ describe("status words", () => {
       yield* Deferred.await(recorded)
       expect(receipt).toHaveBeenCalledExactlyOnceWith(
         view.id,
-        expect.objectContaining({
-          revision: view.revision,
-          ...stampFor(readerTags.spanish),
-          csvHash,
-          rows: 1
-        })
+        expect.objectContaining(
+          Struct.assign(
+            Struct.assign(
+              {
+                revision: view.revision
+              },
+              stampFor(readerTags.spanish)
+            ),
+            {
+              csvHash,
+              rows: 1
+            }
+          )
+        )
       )
       expect(saveCsv).not.toHaveBeenCalled()
       yield* Deferred.succeed(release, undefined)

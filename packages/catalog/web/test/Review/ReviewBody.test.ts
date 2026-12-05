@@ -38,10 +38,11 @@ vi.mock("sonner", () => ({ toast: vi.fn() }))
 it.effect(
   "draws the reader's warning to check before importing",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
-    const table = StagedTable.make({
-      ...emptyTable,
-      notes: [{ kind: "BlankRows", level: "Warning", message: "Check the skipped rows.", rows: [] }]
-    })
+    const table = StagedTable.make(
+      Struct.assign(emptyTable, {
+        notes: [{ kind: "BlankRows", level: "Warning", message: "Check the skipped rows.", rows: [] }]
+      } as const)
+    )
     const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
     const html = yield* rendered(
       React.createElement(RegistryContext, { value: registry }, React.createElement(ReaderWarnings, { table }))

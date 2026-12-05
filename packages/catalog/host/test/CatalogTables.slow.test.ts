@@ -12,6 +12,7 @@ import { identity } from "effect/Function"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -125,12 +126,13 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         const declared = yield* declaredShape(table)
         const stored = yield* D1Test.storedShape(declared.table)
         expect(
-          { ...declared, checks: A.map(declared.checks, (c) => c.sql) },
+          Struct.assign(declared, { checks: A.map(declared.checks, (c) => c.sql) }),
           `${declared.table}: match the declaration to the migrated table. For ALTER TABLE ADD, put the new column last in the declaration.`
-        ).toEqual({
-          ...stored,
-          checks: A.map(stored.checks, (c) => c.sql)
-        })
+        ).toEqual(
+          Struct.assign(stored, {
+            checks: A.map(stored.checks, (c) => c.sql)
+          })
+        )
         expect(A.sort(A.getSomes(A.map(stored.checks, (c) => c.name)), Str.Order), declared.table).toEqual(
           A.sort(A.getSomes(A.map(declared.checks, (c) => c.name)), Str.Order)
         )
