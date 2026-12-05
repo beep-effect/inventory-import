@@ -162,6 +162,7 @@ export const catalogFixtures = {
     skuKey: "ABC-0123",
     name: "Washer",
     description: null,
+    aisleLabel: null,
     category: "Components",
     uom: "EA",
     unitCost: "1.25",
