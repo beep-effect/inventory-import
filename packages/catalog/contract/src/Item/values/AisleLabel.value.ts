@@ -14,11 +14,13 @@ import { nullAsNone } from "@beep/schema/Wire"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * Free text identifying where an item is kept.
+ * Free text identifying where an item is kept
  *
  * **Details**
  *
  * Blank text is read as an absent label. An absent label is stored and sent as null.
+ *
+ * @category models
  */
 export const AisleLabel = S.NullOr(S.String).pipe(
   S.decodeTo(

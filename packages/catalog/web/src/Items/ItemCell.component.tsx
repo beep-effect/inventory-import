@@ -58,9 +58,17 @@ export type ItemCellCategoryProps = ItemCellRow
 export const ItemCellCategory = ({ row }: ItemCellCategoryProps) => categoryWords[row.original.category]
 export type ItemCellSkuProps = ItemCellRow
 export const ItemCellSku = ({ row }: ItemCellSkuProps) => <Code>{row.original.sku}</Code>
-/** The item whose aisle label the cell shows. */
+/**
+ * The item whose aisle label the cell shows.
+ *
+ * @category models
+ */
 export type ItemCellAisleLabelProps = ItemCellRow
-/** Shows the saved aisle label in the Items list. */
+/**
+ * Shows the saved aisle label in the Items list.
+ *
+ * @category formatting
+ */
 export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
   O.match(row.original.aisleLabel, {
     onNone: () => <NotSet />,
