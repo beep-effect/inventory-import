@@ -49,9 +49,13 @@ one you can run yourself, to put open decisions to him as questions.
 | Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
 
-After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit` (`.claude/settings.json`): it formats
-the file with oxfmt, writes it once, and refuses with exit 2 what the defaults, shapes and idioms laws refuse in it
-([laws](laws.md)); read the file again before the next edit: the hook may have reformatted it.
+After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit` (`.claude/settings.json`): in a code
+file it applies the safe fixes and repairs the Effect imports, formats the file with oxfmt, writes it once, and refuses
+with exit 2 what the defaults, shapes and idioms laws refuse in it ([laws](laws.md)). When it wrote more than
+formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
+hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
+one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir; `jq -c . "$(git rev-parse
+--git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries.
 
 ## Query local telemetry from an agent
 

@@ -213,9 +213,24 @@ copied tests included, with no override.
   file as it is edited and names the new line and what to write (`bun run beep hook edit`, called from `.claude/settings.json`
   after every Edit, Write and MultiEdit). Claude Code starts every hook of one event at once, so the four hooks before
   it (`laws format-hook` and `hook defaults`, `hook shapes` and `hook idioms`) ran together, the formatter writing the
-  file while the laws read it. `hook edit` formats the file first, writes it once, and then runs the three hooks' laws
-  on what it wrote, in that order, within 15 seconds: their refusals on standard error with exit 2 and the idioms hint
-  after them, or the hint alone with exit 0. The three stay as commands for a checkout that still calls them. An old
+  file while the laws read it. `hook edit` reads the file once and, for a code file, applies the safe fixes (the laws
+  of `safeFixSpecs` in `Fix/SafeFixes.data.ts`, as `lint:fix` applies them) and then the imports law's repairs of
+  Effect imports and paths, within 5 seconds. A fix that stops, fixing that does not settle, text that no longer
+  parses, the bound passing or any failure of the fixing keep the text it read, so the file is formatted only; a law's
+  fix leaves a file that law's ledger holds places for, which the sweep that lowers the ledger fixes. The hook never
+  runs `sort-imports`, `type-imports` or anything that needs the type program. It then formats the text, writes it
+  once, only while the file still holds what it read, and runs the three hooks' laws on what it wrote, in that order,
+  within what is left of 15 seconds: their refusals on standard error with exit 2, then the notice, then the idioms
+  hint; or the notice and the hint with exit 0. The notice is said only when the write held more than formatting:
+  "The hook changed this file after your edit: it applied the safe fixes of hazards (1 place), repaired its imports,
+  and formatted it. The file on disk now differs from what you wrote, so read it before your next edit." Every call
+  appends one line to `beep/edit-hook.ndjson` in the git common dir (`git rev-parse --git-common-dir`), shared by every
+  worktree of the clone and moved to `edit-hook.1.ndjson` past 2 MiB: the time, the file's ending, how the call and
+  the fixing ended, the passes, each law's places fixed and lines refused, and the milliseconds of the fixing and of
+  the call, never a path or code. Read it with `jq`: `jq -c 'select(.outcome == "Refused")'` for the refusals,
+  `jq -s 'map(.laws[]) | group_by(.law) | map({law: .[0].law, fixed: (map(.fixed) | add)})'` for the places each law
+  fixed, `jq -s 'map(.ms.total) | max'` for the slowest call. The three stay as commands for a checkout that still
+  calls them. An old
   place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
   The dual and shape-rules laws are answered the same way (`bun run beep hook edit`, through `hook shapes`; `bun run beep laws shapes
