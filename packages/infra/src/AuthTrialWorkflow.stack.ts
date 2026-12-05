@@ -25,7 +25,7 @@ const repository = { owner: "beep-effect", repository: "inventory-import" }
 /**
  * Configure the dedicated auth-integration environment from the preview profile.
  *
- * @category stacks
+ * @category programs
  */
 export default Alchemy.Stack(
   "inventory-auth-trial-workflow",
