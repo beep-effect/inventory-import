@@ -1,4 +1,4 @@
-name: Compare Excel serial conversions at both calendar boundaries
+name: Measure review table options with the no-canvas rendering fixture
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,13 +7,17 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measure:
+  measured:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 85
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        source: [913d315a37c49762b8077c6cc1f9655c84d8d848, a9e37805d8d8f5201b7d973c994863cf4ee194b5]
+        include:
+          - owner: packages/review
+            name: review-options
+            source: 0702d40914ad55b29d38ee3c32b577e2ea42a819
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,15 +30,19 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/foundation/modeling/xlsx
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/serial.ts --coverage.reportsDirectory="$RUNNER_TEMP/calendar"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/calendar" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Run package tests and measure its source
+        working-directory: ${{ matrix.owner }}
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Save all measured results for the owning package
+        env:
+          OWNER: ${{ matrix.owner }}
+        run: |
+          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: calendar-${{ matrix.source }}
+          name: measured-${{ matrix.name }}
           path: |
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/calendar/coverage-final.json
+            ${{ runner.temp }}/package-health.json
+            ${{ runner.temp }}/coverage/coverage-final.json
