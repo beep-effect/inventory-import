@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
@@ -65,7 +66,13 @@ import {
 } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import { LinePick } from "@inventory/catalog-web/Draft/values/LinePick.value"
 import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
-import { ActHeld, ActNotSaved, ActSent, ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+import {
+  ActHeld,
+  ActNotSaved,
+  ActSent,
+  ActWaiting,
+  ReviewActEntry
+} from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
   followLiveReviewOf,
@@ -1112,5 +1119,134 @@ it.effect.each(["rematch", "put-back"] as const)(
     } else {
       expect(A.some(final.decisions, (entry) => entry.decision.place.kind === "LeftOut")).toBe(false)
     }
+  })
+)
+
+it.effect(
+  "a save refused before the reopened read arrives stays in storage and can be chosen on Review",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* installTabStorage()
+    const world = yield* staged
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const planId = "confirm-one-left-out"
+    yield* world.server
+      .ConfirmImport({
+        importId,
+        planId,
+        seen: 0,
+        planAt: 0,
+        shown: "one left out",
+        plan: "one left out",
+        created: 0,
+        updated: 0,
+        already: 0,
+        notImported: 1
+      })
+      .pipe(Effect.orDie)
+    yield* world.server
+      .MarkItemsWritten({ importId, plan: planId, created: 0, updated: 0, skipped: [] })
+      .pipe(Effect.orDie)
+    yield* world.drain
+    yield* sender.ReopenImport({ importId, seen: 1 }).pipe(Effect.orDie)
+    yield* world.drain
+
+    // The page that saved the pending command saw the reopening. The page restoring it has read nothing yet.
+    const prior = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    const act = yield* queuePressOnReview({
+      importId,
+      commandId: firstId,
+      read: prior,
+      press: Act.cases.Row.make({
+        type: "Row",
+        step: "saved-leave-out",
+        row: press.row,
+        label: "Leave out row 2",
+        decision: ReviewDecision.make({ place: { kind: "LeftOut", wasKept: false } })
+      })
+    }).pipe(Effect.orDie)
+    const edit = yield* queuePressOnReview({
+      importId,
+      commandId: undoId,
+      read: prior,
+      press: Act.cases.Row.make({
+        type: "Row",
+        step: "colleague-edit",
+        row: press.row,
+        label: "Rename row 2",
+        decision: ReviewDecision.make({ edits: { name: "Dana's name" } })
+      })
+    }).pipe(Effect.orDie)
+    yield* sendQueuedReviewAct({ client: colleague, act: edit }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const requested = yield* Deferred.make<void>()
+    const deliver = yield* Deferred.make<void>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        ImportReview: (...args: Parameters<typeof sender.ImportReview>) =>
+          Deferred.succeed(requested, undefined).pipe(
+            Effect.andThen(Deferred.await(deliver)),
+            Effect.andThen(sender.ImportReview(...args))
+          ),
+        DecideRow: (...args: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...args).pipe(Effect.tap(() => world.drain))
+      }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (off) => Effect.sync(off)
+    )
+    yield* Deferred.await(requested)
+    const tab = yield* Effect.fromOption(registry.get(thisTab)).pipe(Effect.orDie)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab })
+    const browser = progressStorage(sharedStorage)
+    yield* claimReviewAct({ key, queue: [ActWaiting.make({ act })], storage: browser }).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+    registry.set(retryLiveReviewOf(importId), undefined)
+    yield* AtomRegistry.toStream(registry, liveReviewNotSavedOf(importId)).pipe(
+      Stream.filter((count) => count === 1),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    const saved = yield* restoreReviewQueue({ key, storage: browser }).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+    expect(saved).toHaveLength(1)
+    const held = yield* Effect.fromOption(A.findFirst(saved, ReviewActEntry.guards.Held)).pipe(Effect.orDie)
+    expect(held.act.commandId).toBe(firstId)
+    const refusal = yield* Effect.fromOption(held.refusal).pipe(Effect.orDie)
+    expect(refusal.outcome).toBe("Held")
+    const decided = yield* S.decodeUnknownEffect(DecideRow.DecidedSince)(refusal.rejection).pipe(Effect.orDie)
+    expect(decided.by).toBe(dana.id)
+    expect(AsyncResult.value(registry.get(read))).toEqual(O.none())
+    expect(registry.get(liveReviewLinesOf(importId))).toEqual({})
+
+    yield* Deferred.succeed(deliver, undefined)
+    const fresh = yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    expect(fresh.opening).toBe(prior.opening)
+    expect(fresh.decisions).toMatchObject([{ row: press.row, by: dana.id }])
+    const lines = registry.get(liveReviewLinesOf(importId))
+    const line = yield* Effect.fromOption(R.get(lines, press.row)).pipe(Effect.orDie)
+    expect(line.sides).toHaveLength(1)
+    const groups = lineGroups({ lines, canDecide: true, words: registry.get(readerWording) })
+    const actions = A.flatMap(groups, (group) => A.flatMap(group.lines, (entry) => entry.actions))
+    const mine = yield* Effect.fromOption(A.findFirst(actions, (button) => button.label === "Use mine")).pipe(
+      Effect.orDie
+    )
+    registry.set(settleLiveReviewOf(importId), [LinePick.make({ rowId: press.row, keep: mine.keep })])
+    yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+      Stream.filter((n) => n === 0),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    const after = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toMatchObject([{ row: press.row, by: ana.id, decision: { place: { kind: "LeftOut" } } }])
   })
 )
