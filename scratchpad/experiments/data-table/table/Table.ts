@@ -200,7 +200,10 @@ const definitionBuilder: {
     keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
     opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
     get definition() {
-      const unknownColumns = A.filter(HashMap.keys(columns), (name) => !A.contains(names, name))
+      const unknownColumns = columns.pipe(
+        HashMap.keys,
+        A.filter((name) => !A.contains(names, name))
+      )
       if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
         return Result.fail(
           A.of(

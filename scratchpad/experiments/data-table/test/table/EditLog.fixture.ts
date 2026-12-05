@@ -105,7 +105,10 @@ export const visitOf = Effect.fnUntraced(function* () {
   const rows = A.map(A.take(samples.Messy, 4), (item) => RecordKey.make(item.id))
 
   const storedOf = (row: RecordKey): Effect.Effect<O.Option<StoredItem>> =>
-    Effect.map(SubscriptionRef.get(store), (held) => A.findFirst(held.Messy, (item) => String(item.id) === row))
+    store.pipe(
+      SubscriptionRef.get,
+      Effect.map((held) => A.findFirst(held.Messy, (item) => String(item.id) === row))
+    )
 
   const quantityOf = (row: RecordKey) =>
     Effect.map(

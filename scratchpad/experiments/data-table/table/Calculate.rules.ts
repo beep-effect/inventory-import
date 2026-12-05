@@ -293,7 +293,7 @@ const medianOf: {
     onNone: () => TotalValue.cases.NotSet.make({}),
     onSome: ([low, high]) => {
       const sum = BigDecimal.sum(low, high)
-      return value(BigDecimal.normalize(BigDecimal.make(sum.value * 5n, sum.scale + 1)), "Decimal")
+      return BigDecimal.make(sum.value * 5n, sum.scale + 1).pipe(BigDecimal.normalize, value("Decimal"))
     }
   })
 })
@@ -316,10 +316,13 @@ const extremeOf: {
   ): TotalValue => {
     const sorted = ordered(column, values)
     const found = highest ? A.last(sorted) : A.head(sorted)
-    return O.match(O.filter(found, isTotalScalar), {
-      onNone: () => TotalValue.cases.NotSet.make({}),
-      onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
-    })
+    return found.pipe(
+      O.filter(isTotalScalar),
+      O.match({
+        onNone: () => TotalValue.cases.NotSet.make({}),
+        onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
+      })
+    )
   }
 )
 

@@ -233,9 +233,9 @@ function present(raw: unknown): O.Option<unknown> {
 const readingOf =
   (valueTypes: ValueTypes) =>
   (definition: PropertyDefinition): O.Option<(held: unknown) => O.Option<unknown>> =>
-    O.flatMap(
-      O.flatMap(definition.valueTypeApiName, (name) => HashMap.get(valueTypes.known, name)),
-      (type) => type.read
+    definition.valueTypeApiName.pipe(
+      O.flatMap((name) => HashMap.get(valueTypes.known, name)),
+      O.flatMap((type) => type.read)
     )
 
 /**
@@ -306,9 +306,9 @@ export class Metadata<Row> {
         get,
         value: (row) => {
           const stored = get(row)
-          return O.orElse(
-            O.flatMap(reading, (decode) => O.flatMap(stored, decode)),
-            () => stored
+          return reading.pipe(
+            O.flatMap((decode) => O.flatMap(stored, decode)),
+            O.orElse(() => stored)
           )
         },
         reads: O.isSome(reading)

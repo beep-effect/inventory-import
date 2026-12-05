@@ -163,11 +163,11 @@ export const openingOf = <Row>(table: DefinedTable<Row>) => {
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
     return (row: Row): string => {
-      const text = O.filter(
-        O.flatMap(reader, (found) => found.value(row)),
-        P.isString
+      const text = reader.pipe(
+        O.flatMap((found) => found.value(row)),
+        O.filter(P.isString)
       )
-      return A.join(O.toArray(text), "")
+      return text.pipe(O.toArray, A.join(""))
     }
   }
   return {

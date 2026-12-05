@@ -185,10 +185,13 @@ const columnProblems: {
             problem.FormatRefused.make({ column, violation })
           ),
         Cell: ({ name }): Problems =>
-          O.match(HashMap.get(kit.cells, name), {
-            onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
-            onSome: (entry) => cellProblems(column, type, entry, row)
-          })
+          kit.cells.pipe(
+            HashMap.get(name),
+            O.match({
+              onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
+              onSome: (entry) => cellProblems(column, type, entry, row)
+            })
+          )
       }),
       ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
         problem.ParameterRefused.make({ column, violation })

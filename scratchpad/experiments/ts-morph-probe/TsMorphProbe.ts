@@ -293,11 +293,12 @@ const readFile = ({
       const signatureCount = callSignatures.length
       const tooFew =
         dual && signatureCount < 2
-          ? O.some(
-              O.match(O.fromUndefinedOr(declaration.getSymbol()), {
+          ? O.fromUndefinedOr(declaration.getSymbol()).pipe(
+              O.match({
                 onNone: () => `?: ${signatureCount}`,
                 onSome: (named) => `${named.getName()}: ${signatureCount}`
-              })
+              }),
+              O.some
             )
           : O.none()
       const signatureBlocks = A.filter(callSignatures, (signature) => {

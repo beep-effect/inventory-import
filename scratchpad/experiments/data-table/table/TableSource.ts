@@ -102,10 +102,9 @@ const held: {
     ),
     summary: dual(2, (query: TableQuery, request: SummaryRequest) =>
       Effect.flatMap(resolved(query), (found) =>
-        Effect.fromResult(
-          Result.mapError(summarize({ rows, metadata, options }, found, request), (reasons) =>
-            QueryRefused.make({ reasons })
-          )
+        summarize({ rows, metadata, options }, found, request).pipe(
+          Result.mapError((reasons) => QueryRefused.make({ reasons })),
+          Effect.fromResult
         )
       )
     )

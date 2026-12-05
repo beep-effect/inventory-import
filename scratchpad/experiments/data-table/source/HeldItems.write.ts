@@ -95,9 +95,9 @@ export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<I
   const heldValue = (column: ResolvedColumn<ItemRow>, after: EditValue): O.Option<unknown> => {
     if (EditValue.guards.NotOwn(after)) return O.none()
     const definition = column.property.definition
-    const write = O.flatMap(
-      O.flatMap(definition.valueTypeApiName, (name) => HashMap.get(metadata.valueTypes.known, name)),
-      (type) => type.write
+    const write = definition.valueTypeApiName.pipe(
+      O.flatMap((name) => HashMap.get(metadata.valueTypes.known, name)),
+      O.flatMap((type) => type.write)
     )
     const written = O.match(heldOf(after), {
       onNone: () => O.some(O.none()),

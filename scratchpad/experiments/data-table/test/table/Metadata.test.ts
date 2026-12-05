@@ -58,11 +58,9 @@ const definitionOf: {
   (name: string): <Row>(metadata: Metadata<Row>) => PropertyDefinition
   <Row>(metadata: Metadata<Row>, name: string): PropertyDefinition
 } = dual(2, <Row>(metadata: Metadata<Row>, name: string): PropertyDefinition =>
-  O.getOrThrow(
-    O.flatMap(
-      A.findFirst(metadata.ordered, (reader) => reader.name === name),
-      (reader) => O.some(reader.definition)
-    )
+  A.findFirst(metadata.ordered, (reader) => reader.name === name).pipe(
+    O.flatMap((reader) => O.some(reader.definition)),
+    O.getOrThrow
   )
 )
 
@@ -93,7 +91,7 @@ const fieldOf: {
   (valueTypes: ValueTypes): (field: S.Top) => PropertyDefinition
   (field: S.Top, valueTypes: ValueTypes): PropertyDefinition
 } = dual(2, (field: S.Top, valueTypes: ValueTypes): PropertyDefinition =>
-  definitionOf(succeeded(deriveField(field, valueTypes)), "field")
+  field.pipe(deriveField(valueTypes), succeeded, definitionOf("field"))
 )
 
 // A local value type, matched by its identifier: a branded SKU on String.
@@ -494,9 +492,9 @@ describe("the catalog's StoredItem", () => {
         $I.annotate("QuantityLabelRow", { description: "A fixture for metadata inference" })
       )
     ) {}
-    const qty = definitionOf(
-      succeeded(Metadata.fromSchema(QuantityLabelRow, ValueTypes.empty, { primaryKey: "k", titleProperty: "k" })),
-      "qty"
+    const qty = Metadata.fromSchema(QuantityLabelRow, ValueTypes.empty, { primaryKey: "k", titleProperty: "k" }).pipe(
+      succeeded,
+      definitionOf("qty")
     )
     expect([qty.displayName, qty.description]).toEqual([O.some("On hand"), O.some("Counted")])
   })

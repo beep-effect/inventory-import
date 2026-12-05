@@ -108,7 +108,11 @@ export const instantFilterOfDays: {
       (
         instant: (day: string) => O.Option<DateTime.Utc>,
         leaf: (property: PropertyApiName, operand: string) => ObjectFilter
-      ) => O.map(O.flatMap(first, instant), (at) => leaf(property, iso(at)))
+      ) =>
+        first.pipe(
+          O.flatMap(instant),
+          O.map((at) => leaf(property, iso(at)))
+        )
     )
     return ConditionOperator.matchOrElse(
       operator,

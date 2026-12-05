@@ -143,8 +143,11 @@ export const tableQueryRefused = keptItems.refused
 const heldSource = runtime.atom((get) =>
   Effect.flatMap(get.result(itemRows), (rows) => {
     const locale = get(readerLocale)
-    return Effect.map(Effect.fromResult(itemsTable), ({ metadata }) =>
-      ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch, words: readableItemCodes }))
+    return itemsTable.pipe(
+      Effect.fromResult,
+      Effect.map(({ metadata }) =>
+        ItemsSource.of(TableSource.held(rows, metadata, { locale, search: itemsSearch, words: readableItemCodes }))
+      )
     )
   })
 )

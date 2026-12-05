@@ -302,11 +302,9 @@ describe("moving, pinning and sizing in the address", () => {
       'width: "vendors.310" is a second width of vendors'
     ])
     const widthOf = (property: string) =>
-      O.getOrThrow(
-        O.flatMap(
-          A.findFirst(read.value.columns, (column) => column.property === property),
-          (c) => c.width
-        )
+      A.findFirst(read.value.columns, (column) => column.property === property).pipe(
+        O.flatMap((c) => c.width),
+        O.getOrThrow
       )
     expect([widthOf("tags"), widthOf("vendors")]).toEqual([150, 300])
   })
@@ -323,11 +321,9 @@ describe("moving, pinning and sizing in the address", () => {
     )
     expect(read.refused).toEqual(['pin: "sku.start" is a second pin key', 'width: "name.200" is a second width key'])
     const widthOf = (property: string) =>
-      O.getOrThrow(
-        O.flatMap(
-          A.findFirst(read.value.columns, (column) => column.property === property),
-          (c) => c.width
-        )
+      A.findFirst(read.value.columns, (column) => column.property === property).pipe(
+        O.flatMap((c) => c.width),
+        O.getOrThrow
       )
     expect([widthOf("name"), order(read.value)[0]]).toEqual([300, "uom"])
     const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (found) => found.columns })

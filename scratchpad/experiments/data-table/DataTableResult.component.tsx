@@ -179,9 +179,9 @@ const wordsFor: {
   (value: unknown): <Row>(column: O.Option<ResolvedColumn<Row>>) => string
   <Row>(column: O.Option<ResolvedColumn<Row>>, value: unknown): string
 } = dual(2, <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): string => {
-  const words = O.flatMap(
-    O.flatMap(column, (found) => found.words),
-    (say) => say(value)
+  const words = column.pipe(
+    O.flatMap((found) => found.words),
+    O.flatMap((say) => say(value))
   )
   return O.isSome(words) ? words.value : String(value)
 })
@@ -208,12 +208,10 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
   const setQuery = useAtomSet(props.binding.query)
   const facets = useAtomValue(props.binding.facets)
   const column = columnNamed(props.binding, props.property)
-  const facet = O.filter(
-    O.flatMap(
-      AsyncResult.value(facets),
-      A.findFirst((found) => found.property === props.property)
-    ),
-    Facet.guards.Values
+  const facet = facets.pipe(
+    AsyncResult.value,
+    O.flatMap(A.findFirst((found) => found.property === props.property)),
+    O.filter(Facet.guards.Values)
   )
   const values = A.flatMap(O.toArray(facet), (found) => found.values)
   const chosen = facetChosen(query, props.property)
@@ -402,22 +400,22 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const properties = A.filterMap(
     A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
     ([[property, width], shown]) =>
-      Result.fromOption(
-        O.map(columnNamed(binding, property), (column): Slot<Row> =>
+      columnNamed(binding, property).pipe(
+        O.map((column): Slot<Row> =>
           Slot.Property<Row>({
             id: property,
-            width: O.match(
-              O.filter(draft, (sizing) => sizing.column === property),
-              {
+            width: draft.pipe(
+              O.filter((sizing) => sizing.column === property),
+              O.match({
                 onSome: (sizing) => sizing.width,
                 onNone: () => width
-              }
+              })
             ),
             pin: shown.pin,
             column: withFormat(column, shown.format)
           })
         ),
-        () => undefined
+        Result.fromOption(() => undefined)
       )
   )
   return placeHeld(
@@ -682,14 +680,14 @@ const DerivedTable = <Row,>(props: {
                 columns: A.filterMap(view.columns, (entry) =>
                   A.contains(binding.alwaysShown, entry.property)
                     ? Result.failVoid
-                    : Result.fromOption(
-                        O.map(columnNamed(binding, entry.property), (column) => ({
+                    : columnNamed(binding, entry.property).pipe(
+                        O.map((column) => ({
                           id: entry.property,
                           label: column.label,
                           shown: !entry.hidden,
                           run: runOf(view, opened, entry.property)
                         })),
-                        () => undefined
+                        Result.fromOption(() => undefined)
                       )
                 ),
                 onToggle: (id) =>
@@ -728,11 +726,11 @@ const DerivedTable = <Row,>(props: {
         {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
         <React.Suspense
           fallback={A.filterMap(binding.rangeFilters, (name) =>
-            Result.fromOption(
-              O.map(columnNamed(binding, name), (column) => (
+            columnNamed(binding, name).pipe(
+              O.map((column) => (
                 <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
               )),
-              () => undefined
+              Result.fromOption(() => undefined)
             )
           )}
         >
@@ -789,12 +787,9 @@ const DerivedTable = <Row,>(props: {
   )
   // The calculation chosen under a column, when the column offers it (an address's other choice is refused there).
   const chosenOf = (column: ResolvedColumn<Row>): O.Option<Calculation> =>
-    O.filter(
-      O.flatMap(
-        A.findFirst(view.columns, (entry) => entry.property === column.property.name),
-        (entry) => entry.total
-      ),
-      (total) => offers(column, total)
+    A.findFirst(view.columns, (entry) => entry.property === column.property.name).pipe(
+      O.flatMap((entry) => entry.total),
+      O.filter((total) => offers(column, total))
     )
   const resultOf = (column: ResolvedColumn<Row>): O.Option<TotalValue> =>
     O.flatMap(summary, (found) =>
@@ -853,13 +848,14 @@ const DerivedTable = <Row,>(props: {
         >
           {Slot.$is("Display")(slot)
             ? null
-            : O.toArray(
-                O.flatMap(summary, (found) =>
+            : summary.pipe(
+                O.flatMap((found) =>
                   O.map(
                     A.findFirst(found.coverage, (entry) => entry.property === slot.column.property.name),
                     (entry) => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`
                   )
-                )
+                ),
+                O.toArray
               )}
         </DataTableSubhead>
       ))
@@ -889,7 +885,12 @@ const DerivedTable = <Row,>(props: {
   const rowsOf = (node: GroupNode): ReadonlyArray<Row> =>
     A.map(
       A.sort(
-        A.filterMap(node.rows, (key) => Result.fromOption(HashMap.get(placed, key), () => undefined)),
+        A.filterMap(node.rows, (key) =>
+          placed.pipe(
+            HashMap.get(key),
+            Result.fromOption(() => undefined)
+          )
+        ),
         queryOrder
       ),
       (found) => found.row
@@ -912,9 +913,9 @@ const DerivedTable = <Row,>(props: {
       })
   )
   const grouping = A.isReadonlyArrayNonEmpty(view.groupBy)
-    ? O.filter(
-        O.map(summary, (found) => found.groups),
-        A.isReadonlyArrayNonEmpty
+    ? summary.pipe(
+        O.map((found) => found.groups),
+        O.filter(A.isReadonlyArrayNonEmpty)
       )
     : O.none()
   const queried: ReadonlyArray<Entry<Row>> = O.match(grouping, {
@@ -928,9 +929,9 @@ const DerivedTable = <Row,>(props: {
   const isKey = (key: string) => (row: Row) => binding.rowKey(row) === key
   const holding = O.map(hold, (held) => ({
     held,
-    row: O.getOrElse(
-      O.orElse(A.findFirst(props.rows, isKey(held.key)), () => A.findFirst(all, isKey(held.key))),
-      () => held.item
+    row: A.findFirst(props.rows, isKey(held.key)).pipe(
+      O.orElse(() => A.findFirst(all, isKey(held.key))),
+      O.getOrElse(() => held.item)
     )
   }))
   const entries: ReadonlyArray<Entry<Row>> = O.match(holding, {
@@ -956,12 +957,10 @@ const DerivedTable = <Row,>(props: {
     const text = A.lastNonEmpty(group.path)
     return Str.isEmpty(text)
       ? queryWords.notSet
-      : O.getOrElse(
-          O.flatMap(
-            O.flatMap(columnNamed(binding, group.node.property), (column) => column.words),
-            (say) => say(text)
-          ),
-          () => text
+      : columnNamed(binding, group.node.property).pipe(
+          O.flatMap((column) => column.words),
+          O.flatMap((say) => say(text)),
+          O.getOrElse(() => text)
         )
   }
   // What the quiet line under the held row says it will do when focus leaves it.
@@ -971,16 +970,13 @@ const DerivedTable = <Row,>(props: {
       heldMove({
         inTable: A.some(all, isKey(held.key)),
         inQuery: A.some(props.rows, isKey(held.key)),
-        groupThen: O.map(
-          O.flatMap(
-            A.findFirstIndex(entries, (entry) => O.exists(entryKey(entry), (key) => key === held.key)),
-            (index) => groupAbove(entries, index)
-          ),
-          (group) => groupLine(group.path)
+        groupThen: A.findFirstIndex(entries, (entry) => O.exists(entryKey(entry), (key) => key === held.key)).pipe(
+          O.flatMap((index) => groupAbove(entries, index)),
+          O.map((group) => groupLine(group.path))
         ),
-        groupNow: O.map(
-          O.flatMap(indexNow, (index) => groupAbove(queried, index)),
-          (group) => ({ line: groupLine(group.path), words: groupSaid(group) })
+        groupNow: indexNow.pipe(
+          O.flatMap((index) => groupAbove(queried, index)),
+          O.map((group) => ({ line: groupLine(group.path), words: groupSaid(group) }))
         ),
         indexThen: held.index,
         indexNow
@@ -993,9 +989,9 @@ const DerivedTable = <Row,>(props: {
     access,
     act: (intent: EditIntent) => {
       if (EditIntent.guards.Edit(intent))
-        O.map(
-          O.filter(rowKeyOfLine(intent.cell.line), (key) => !O.exists(hold, (held) => held.key === key)),
-          (key) =>
+        rowKeyOfLine(intent.cell.line).pipe(
+          O.filter((key) => !O.exists(hold, (held) => held.key === key)),
+          O.map((key) =>
             O.map(
               A.findFirst(
                 A.map(entries, (entry, index) => ({ entry, index })),
@@ -1005,13 +1001,14 @@ const DerivedTable = <Row,>(props: {
                 if (Entry.$is("Row")(entry)) setHold(O.some({ key, index, item: entry.row }))
               }
             )
+          )
         )
       kit.act(intent)
     },
     focusLine: (line: O.Option<string>) =>
-      O.map(
-        O.filter(hold, (held) => !O.exists(line, (found) => found === itemLine(held.key))),
-        () => setHold(O.none())
+      hold.pipe(
+        O.filter((held) => !O.exists(line, (found) => found === itemLine(held.key))),
+        O.map(() => setHold(O.none()))
       )
   }))
   // A group's button: its column's label, its value drawn as the column's cell draws it (in the chosen format), its
@@ -1125,9 +1122,9 @@ const DerivedTable = <Row,>(props: {
             )
           })}
         </DataTableRow>
-        {O.match(
-          O.filter(heldNote, (note) => note.key === binding.rowKey(entry.row)),
-          {
+        {heldNote.pipe(
+          O.filter((note) => note.key === binding.rowKey(entry.row)),
+          O.match({
             onNone: () => null,
             onSome: (note) => (
               <TableRow className="hover:bg-transparent">
@@ -1136,7 +1133,7 @@ const DerivedTable = <Row,>(props: {
                 </TableCell>
               </TableRow>
             )
-          }
+          })
         )}
       </React.Fragment>
     )
@@ -1231,9 +1228,9 @@ const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
     <p role="status" className="text-sm text-muted-foreground">
       {heldLetGoSentence(
         A.filterMap(released, (property) =>
-          Result.fromOption(
-            O.map(columnNamed(binding, property), (column) => column.label),
-            () => undefined
+          columnNamed(binding, property).pipe(
+            O.map((column) => column.label),
+            Result.fromOption(() => undefined)
           )
         )
       )}

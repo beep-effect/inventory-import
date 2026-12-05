@@ -131,7 +131,10 @@ export const readOutline: {
   )
   const first = A.findFirst(drawn, isBodyRow)
   const room = region.clientHeight - heightOf(region.querySelector("thead")) - heightOf(region.querySelector("tfoot"))
-  const measured = O.filter(O.map(first, heightOf), (height) => height > 0)
+  const measured = first.pipe(
+    O.map(heightOf),
+    O.filter((height) => height > 0)
+  )
   const line = O.isSome(measured) ? measured.value : estimatedLine
   return A.isReadonlyArrayNonEmpty(lines) && A.isReadonlyArrayNonEmpty(columns)
     ? O.some(GridOutline.make({ lines, columns, page: pageLines(room, line) }))

@@ -283,9 +283,9 @@ const isOrdered: {
 } = dual(
   2,
   (minimum: O.Option<number>, maximum: O.Option<number>): boolean =>
-    !O.exists(
-      O.zipWith(minimum, maximum, (least, most) => least > most),
-      (outOfOrder) => outOfOrder
+    !minimum.pipe(
+      O.zipWith(maximum, (least, most) => least > most),
+      O.exists((outOfOrder) => outOfOrder)
     )
 )
 

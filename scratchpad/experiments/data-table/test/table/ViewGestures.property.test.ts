@@ -265,7 +265,7 @@ const drawnEdges: {
   (frame: number): (widths: ReadonlyArray<number>) => ReadonlyArray<number>
   (widths: ReadonlyArray<number>, frame: number): ReadonlyArray<number>
 } = dual(2, (widths: ReadonlyArray<number>, frame: number): ReadonlyArray<number> => {
-  const total = A.reduce(widths, 0, (sum, width) => sum + width)
+  const total = Num.sumAll(widths)
   const scale = total < frame ? frame / total : 1
   return A.map(widths, (_, index) => A.reduce(A.take(widths, index + 1), 0, (sum, width) => sum + width * scale))
 })
@@ -275,7 +275,7 @@ const drawnEdges: {
 // neighbour in range beats; at an end of the range that also holds when the nearest whole width is the end itself,
 // not only when the pointer is past it.
 const dragSets = (row: DragRow) => {
-  const sum = (widths: ReadonlyArray<number>) => A.reduce(widths, 0, (total, width) => total + width)
+  const sum = (widths: ReadonlyArray<number>) => Num.sumAll(widths)
   const own = widthForEdge(
     row.pointer,
     { before: sum(row.before), after: sum(row.after) + sum(row.display), frame: row.frame },

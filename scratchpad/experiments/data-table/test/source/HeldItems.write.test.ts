@@ -55,7 +55,10 @@ const fresh = Effect.gen(function* () {
   const { write, meddle } = yield* heldItemsWrite(items).pipe(Effect.provideService(HeldItems, store))
   const first = A.headNonEmpty(samples.Messy as A.NonEmptyReadonlyArray<StoredItem>)
   const storedOf = (id: string) =>
-    Effect.map(SubscriptionRef.get(store), (held) => A.findFirst(held.Messy, (item) => item.id === id))
+    store.pipe(
+      SubscriptionRef.get,
+      Effect.map((held) => A.findFirst(held.Messy, (item) => item.id === id))
+    )
   return { store, write, meddle, first, storedOf }
 })
 

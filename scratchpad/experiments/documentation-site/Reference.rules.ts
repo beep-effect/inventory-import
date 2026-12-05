@@ -146,7 +146,7 @@ export const toMarkdown: {
             ...A.flatMap(api.see, (tag) =>
               A.map(tag.links, (link) =>
                 Resolution.match(link.resolution, {
-                  Resolved: () => `- [${link.target}](${link.target}.md): ${A.join(O.toArray(link.text), "")}`,
+                  Resolved: () => `- [${link.target}](${link.target}.md): ${link.text.pipe(O.toArray, A.join(""))}`,
                   Unresolved: ({ reason }) => `- ${link.target} (unresolved: ${reasonWord[reason]})`
                 })
               )

@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -39,7 +40,7 @@ describe("the totals of any column of whole numbers", () => {
     const filled = A.getSomes(A.map(values, O.fromUndefinedOr))
     const sum = calculate(cellsOf(values), column, "Sum")
     if (A.isReadonlyArrayNonEmpty(filled)) {
-      expect(TotalValue.guards.Value(sum) && sum.value).toEqual(A.reduce(filled, 0, (total, value) => total + value))
+      expect(TotalValue.guards.Value(sum) && sum.value).toEqual(Num.sumAll(filled))
     } else {
       expect(sum).toEqual(TotalValue.cases.NotSet.make({}))
     }

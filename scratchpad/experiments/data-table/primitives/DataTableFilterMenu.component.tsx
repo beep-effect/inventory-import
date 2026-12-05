@@ -580,7 +580,7 @@ function FilterValueInput(props: FilterValueInputProps) {
           label={column.label}
           inputId={inputId}
           bounds={O.none()}
-          value={[A.join(O.toArray(A.get(draft.texts, 0)), ""), A.join(O.toArray(A.get(draft.texts, 1)), "")]}
+          value={[A.get(draft.texts, 0).pipe(O.toArray, A.join("")), A.get(draft.texts, 1).pipe(O.toArray, A.join(""))]}
           onChange={(value) => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: value } })}
         />
       )
@@ -616,7 +616,7 @@ function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }:
       aria-label={`${column.label} filter value`}
       inputMode={isText ? undefined : "numeric"}
       placeholder="Enter a value..."
-      defaultValue={A.join(O.toArray(A.get(draft.texts, 0)), "")}
+      defaultValue={A.get(draft.texts, 0).pipe(O.toArray, A.join(""))}
       onChange={(event) => {
         const text = event.target.value
         pause.start(() => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: [text] } }), TYPING_PAUSE_MS)
@@ -642,7 +642,7 @@ function BooleanFilterValue({
       onOpenChange={onOpenChange}
       // Controlled from the start: "" shows the placeholder, where today's undefined made the select uncontrolled
       // until a value was chosen (React warned of the change).
-      value={A.join(O.toArray(A.get(draft.texts, 0)), "")}
+      value={A.get(draft.texts, 0).pipe(O.toArray, A.join(""))}
       onValueChange={(value) => onFilterUpdate({ key: filterKey, draft: { ...draft, texts: [value] } })}
     >
       <SelectTrigger
@@ -729,7 +729,7 @@ function SelectFilterValue({
       onOpenChange={onOpenChange}
       // Controlled when empty too, as today's (its value is then ""): undefined made the list keep its own last pick,
       // so a value unticked showed again.
-      value={A.join(O.toArray(A.get(draft.texts, 0)), "")}
+      value={A.get(draft.texts, 0).pipe(O.toArray, A.join(""))}
       onValueChange={(value) =>
         onFilterUpdate({ key: filterKey, draft: { ...draft, texts: P.isUndefined(value) ? [] : [value] } })
       }

@@ -211,25 +211,28 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
   // Each column's box, read once.
   const readings = MutableHashMap.empty<string, EditReading>()
   const readingFor = (column: ResolvedColumn<Row>): EditReading =>
-    O.getOrElse(MutableHashMap.get(readings, column.property.name), () => {
-      const reading = readingOf(config.kit, column, config.own(column))
-      MutableHashMap.set(readings, column.property.name, reading)
-      return reading
-    })
+    readings.pipe(
+      MutableHashMap.get(column.property.name),
+      O.getOrElse(() => {
+        const reading = readingOf(config.kit, column, config.own(column))
+        MutableHashMap.set(readings, column.property.name, reading)
+        return reading
+      })
+    )
   const editorOfColumn = (column: ResolvedColumn<Row>): EditorKind => editorOf(column.property.definition)
   const wordsOf = (column: ResolvedColumn<Row>, held: unknown): string =>
-    O.getOrElse(
-      O.flatMap(column.words, (say) => say(held)),
-      () => String(held)
+    column.words.pipe(
+      O.flatMap((say) => say(held)),
+      O.getOrElse(() => String(held))
     )
   const choicesOf = (column: ResolvedColumn<Row>): ReadonlyArray<Choice> => {
     const definition = column.property.definition
     const values: ReadonlyArray<EditValue> =
       definition.dataType.type === "Boolean"
         ? [EditValue.cases.Boolean.make({ value: true }), EditValue.cases.Boolean.make({ value: false })]
-        : A.map(
-            O.getOrElse(definition.options, (): ReadonlyArray<string> => []),
-            (value) => EditValue.cases.String.make({ value })
+        : definition.options.pipe(
+            O.getOrElse((): ReadonlyArray<string> => []),
+            A.map((value) => EditValue.cases.String.make({ value }))
           )
     return A.map(values, (value) => {
       const held = O.getOrElse(heldOf(value), () => "")
@@ -259,16 +262,19 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
       const rowOf = (key: string): O.Option<Row> => A.findFirst(rowsNow(), (row) => config.rowKey(row) === key)
       // Each record's name as it was when its editor opened: a record removed since is still named.
       const titles = MutableHashMap.empty<string, string>()
-      const titleOf = (key: RecordKey): string =>
-        O.getOrElse(
-          O.orElse(MutableHashMap.get(titles, key), () => O.map(rowOf(key), config.titleOf)),
-          () => key
+      const titleOf = (key: RecordKey): string => {
+        const name: string = key
+        return titles.pipe(
+          MutableHashMap.get(name),
+          O.orElse(() => O.map(rowOf(key), config.titleOf)),
+          O.getOrElse(() => key)
         )
+      }
       const spoken = (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string =>
         EditValue.guards.Integer(value) || EditValue.guards.Decimal(value) || EditValue.guards.Date(value)
-          ? O.getOrElse(
-              O.flatMap(rowOf(row), (found) => cellWords(column, found, value)),
-              () => boxWords(column, value)
+          ? rowOf(row).pipe(
+              O.flatMap((found) => cellWords(column, found, value)),
+              O.getOrElse(() => boxWords(column, value))
             )
           : boxWords(column, value)
       const say = (lead: string, undo: boolean, after: ReadonlyArray<string> = [], about = O.none<CellAt>()) =>
@@ -337,12 +343,12 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
           if (SentEdit.guards.Save(sent)) lineOfSave(edit, answer, next.notes)
           else lineOfUndo(edit, answer, next.log)
           config.answered?.(edit.row, Result.getSuccess(result))
-          O.map(
-            O.filter(registry.get(waiting), (cellWaiting) => cellWaiting.row === edit.row),
-            (cellWaiting) => {
+          registry.get(waiting).pipe(
+            O.filter((cellWaiting) => cellWaiting.row === edit.row),
+            O.map((cellWaiting) => {
               registry.set(waiting, O.none())
               if (SaveAnswer.guards.Saved(answer)) open(cellWaiting)
-            }
+            })
           )
         })
 
@@ -433,9 +439,9 @@ export const cellEditKit = <Row>(config: CellEditConfig<Row>): Atom.Atom<CellEdi
             notice(row, value)
           ),
         addonsOf: (cell) =>
-          O.getOrElse(
-            O.map(rowOf(cell.row), (row) => config.addons(cell.property, row)),
-            (): BoxAddons => ({ start: O.none(), end: O.none() })
+          rowOf(cell.row).pipe(
+            O.map((row) => config.addons(cell.property, row)),
+            O.getOrElse((): BoxAddons => ({ start: O.none(), end: O.none() }))
           ),
         storedOf: (cell) =>
           O.map(O.all({ row: rowOf(cell.row), column: columnOf(cell.property) }), ({ row, column }) =>

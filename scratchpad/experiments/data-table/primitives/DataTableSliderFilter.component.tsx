@@ -184,7 +184,10 @@ export const DataTableSliderFilter = ({
               <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
               <bdi className="truncate">
                 {formatValue(value.value[0])} - {formatValue(value.value[1])}
-                {A.map(O.toArray(unit), (label) => ` ${label}`)}
+                {unit.pipe(
+                  O.toArray,
+                  A.map((label) => ` ${label}`)
+                )}
               </bdi>
             </>
           ) : null}
@@ -194,7 +197,10 @@ export const DataTableSliderFilter = ({
         <div className="flex flex-col gap-3">
           <p className="leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
             {title}
-            {A.map(O.toArray(unit), (label) => ` (${label})`)}
+            {unit.pipe(
+              O.toArray,
+              A.map((label) => ` (${label})`)
+            )}
           </p>
           <div className="flex items-center gap-4" onBlur={onInputsBlur}>
             <Label htmlFor={`${id}-from`} className="sr-only">

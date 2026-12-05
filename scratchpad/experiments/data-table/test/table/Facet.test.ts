@@ -81,10 +81,9 @@ layer(scratchItemsLayer)("the facets of held rows", (it) => {
       const rows = yield* messyRows
       const held = { rows, metadata, options }
       const order = (property: string) =>
-        Result.getOrThrow(
-          Result.map(facetValues(held, TableQuery.empty, values(property)), (facet) =>
-            Facet.guards.Values(facet) ? A.map(facet.values, (found) => found.value) : []
-          )
+        facetValues(held, TableQuery.empty, values(property)).pipe(
+          Result.map((facet) => (Facet.guards.Values(facet) ? A.map(facet.values, (found) => found.value) : [])),
+          Result.getOrThrow
         )
       // Declared RawMaterials first; the words shown read components, finished-goods, packaging, raw-materials, supplies.
       expect(order("category")).toEqual(["Components", "FinishedGoods", "Packaging", "RawMaterials", "Supplies"])

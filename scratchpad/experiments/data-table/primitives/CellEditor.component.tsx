@@ -69,15 +69,15 @@ const focusCell = (cell: CellAt): void => {
 const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): void =>
   A.forEach(A.filter(intents, IntentOf.guards.Move), ({ leave }) => {
     if (leave === "Away") return
-    const columns = O.match(
-      O.flatMap(cellElement(cell), (element) => O.fromNullishOr(element.parentElement)),
-      {
+    const columns = cellElement(cell).pipe(
+      O.flatMap((element) => O.fromNullishOr(element.parentElement)),
+      O.match({
         onNone: () => [],
         onSome: (row) =>
           A.getSomes(
             A.map(A.fromIterable(row.children), (child) => O.fromNullishOr(child.getAttribute(gridMarks.column)))
           )
-      }
+      })
     )
     const to = O.getOrElse(tabTarget(columns, cell.property, leave, edits), () => cell.property)
     focusCell(CellAt.make({ row: cell.row, property: PropertyApiName.make(to) }))
@@ -268,9 +268,9 @@ const ChoiceEditor = <Row,>(
   const highlight = useAtomValue(highlighted(key))
   const setHighlight = useAtomSet(highlighted(key))
   const shown = O.orElse(highlight, () => O.map(opened, (choice) => choice.key))
-  const notice = O.flatMap(
-    O.flatMap(shown, (found) => A.findFirst(choices, (choice) => choice.key === found)),
-    (choice) => kit.noticeOf(cell, choice.value)
+  const notice = shown.pipe(
+    O.flatMap((found) => A.findFirst(choices, (choice) => choice.key === found)),
+    O.flatMap((choice) => kit.noticeOf(cell, choice.value))
   )
   const after = (intents: ReadonlyArray<Intent>) => {
     setHighlight(O.none())
@@ -321,11 +321,14 @@ const ChoiceEditor = <Row,>(
             {...O.match(shown, { onNone: () => ({}), onSome: (key) => ({ value: key }) })}
             onValueChange={(value: string) => setHighlight(O.some(value))}
             onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) =>
-              O.map(O.filter(editorKeyOf("Choice", event), EditorKey.guards.Keep), ({ leave }) => {
-                event.preventDefault()
-                event.stopPropagation()
-                after(kit.pick(cell, O.none(), leave))
-              })
+              editorKeyOf("Choice", event).pipe(
+                O.filter(EditorKey.guards.Keep),
+                O.map(({ leave }) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  after(kit.pick(cell, O.none(), leave))
+                })
+              )
             }
           >
             <CommandList>

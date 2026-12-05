@@ -85,10 +85,13 @@ describe("a table's definition as a schema", () => {
           })
           return (
             isDefinition(definition) &&
-            Result.match(Result.flatMap(S.encodeResult(TableDefinition)(definition), decode), {
-              onFailure: () => false,
-              onSuccess: (back) => equivalent(back, definition)
-            })
+            S.encodeResult(TableDefinition)(definition).pipe(
+              Result.flatMap(decode),
+              Result.match({
+                onFailure: () => false,
+                onSuccess: (back) => equivalent(back, definition)
+              })
+            )
           )
         },
         { runs: 50 }

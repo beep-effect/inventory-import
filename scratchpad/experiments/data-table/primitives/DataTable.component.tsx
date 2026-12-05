@@ -350,14 +350,12 @@ const focusIn: {
   (selector: string): (cell: Element | null) => void
   (cell: Element | null, selector: string): void
 } = dual(2, (cell: Element | null, selector: string): void =>
-  O.match(
-    O.orElse(O.fromNullishOr(cell?.querySelector<HTMLElement>(selector)), () =>
-      O.liftPredicate(cell, (node): node is HTMLElement => node instanceof HTMLElement)
-    ),
-    {
+  O.fromNullishOr(cell?.querySelector<HTMLElement>(selector)).pipe(
+    O.orElse(() => O.liftPredicate(cell, (node): node is HTMLElement => node instanceof HTMLElement)),
+    O.match({
       onNone: () => undefined,
       onSome: (found) => found.focus()
-    }
+    })
   )
 )
 
@@ -699,11 +697,14 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
             style={{ paddingInlineStart: `${props.depth}rem` }}
           >
             {props.toggle}
-            {A.map(O.toArray(O.fromNullishOr(props.cells[index])), (value) => (
-              <span key="subtotal" className="shrink-0 tabular-nums">
-                {value}
-              </span>
-            ))}
+            {O.fromNullishOr(props.cells[index]).pipe(
+              O.toArray,
+              A.map((value) => (
+                <span key="subtotal" className="shrink-0 tabular-nums">
+                  {value}
+                </span>
+              ))
+            )}
           </div>
         ) : (
           props.cells[index]

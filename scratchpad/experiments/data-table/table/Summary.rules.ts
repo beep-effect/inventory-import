@@ -173,12 +173,12 @@ export const summarize: {
       const coverage = collect(A.map(request.coverage, (property) => coverageFor(held, rows, property)))
       const key = readerOf(held, held.metadata.objectType.primaryKey)
       const keyOfRow = (row: Row): string =>
-        O.match(
-          O.flatMap(key, (reader) => reader.value(row)),
-          {
+        key.pipe(
+          O.flatMap((reader) => reader.value(row)),
+          O.match({
             onNone: () => "",
             onSome: (value) => (P.isString(value) ? value : String(value))
-          }
+          })
         )
       const groups = Result.flatMap(collect(A.map(request.groupBy, (level) => levelReader(held, level))), (levels) =>
         groupTree(

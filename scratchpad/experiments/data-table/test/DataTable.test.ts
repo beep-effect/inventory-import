@@ -166,16 +166,19 @@ describe("the experiment's table", () => {
   it("lays Active and Lot tracked out at today's width plus the heading arrow's, every other column at today's", () => {
     expect(headingArrowWidth).toBe(22)
     const catalogWidths: Readonly<Record<string, (typeof widths)[keyof typeof widths]>> = widths
-    const laid = A.map(
-      Result.getOrThrow(itemsLayout),
-      (column) => [column.property, O.getOrThrow(column.width)] as const
+    const laid = itemsLayout.pipe(
+      Result.getOrThrow,
+      A.map((column) => [column.property, O.getOrThrow(column.width)] as const)
     )
     expect(laid).toEqual(
-      A.map(Result.getOrThrow(itemsLayout), (column) => {
-        const today = R.get(catalogWidths, column.property).pipe(O.getOrThrow)[0]
-        const widens = column.property === "isActive" || column.property === "lotTracked"
-        return [column.property, widens ? today + headingArrowWidth : today] as const
-      })
+      itemsLayout.pipe(
+        Result.getOrThrow,
+        A.map((column) => {
+          const today = R.get(catalogWidths, column.property).pipe(O.getOrThrow)[0]
+          const widens = column.property === "isActive" || column.property === "lotTracked"
+          return [column.property, widens ? today + headingArrowWidth : today] as const
+        })
+      )
     )
     expect(A.filter(laid, ([property]) => property === "isActive" || property === "lotTracked")).toEqual([
       ["isActive", 98],
@@ -233,12 +236,9 @@ describe("the experiment's table", () => {
       (value: unknown): (name: string) => O.Option<string>
       (name: string, value: unknown): O.Option<string>
     } = dual(2, (name: string, value: unknown) =>
-      O.flatMap(
-        O.flatMap(
-          A.findFirst(columns, (column) => column.property.name === name),
-          (column) => column.words
-        ),
-        (say) => say(value)
+      A.findFirst(columns, (column) => column.property.name === name).pipe(
+        O.flatMap((column) => column.words),
+        O.flatMap((say) => say(value))
       )
     )
     // A text that is not one of the category's codes has no owner's words: it is said as typed, never "undefined".
@@ -498,27 +498,33 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       const compared = yield* Effect.forEach(
         fileSamples,
         (sample) =>
-          Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) =>
-            A.map(stored, (item) => {
-              const row = itemsDerived.row(item)
-              return {
-                active: [text("isActive", row), isActive(item.stocking) ? "Yes" : "No"],
-                // As today's ItemCellDiscontinued: the held instant written as its UTC day.
-                discontinued: [
-                  text("discontinuedOn", row),
-                  O.match(discontinuedOn(item.stocking), { onNone: () => "Not set", onSome: DateTime.formatIsoDateUtc })
-                ],
-                // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
-                quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],
-                reorder: [
-                  text("reorderPoint", row),
-                  O.match(item.reorderPoint, {
-                    onNone: () => "Not set",
-                    onSome: (n) => `${formatWhole(n)} ${item.uom}`
-                  })
-                ]
-              }
-            })
+          api.ScratchItems.entries({ sample }).pipe(
+            Stream.runCollect,
+            Effect.map((stored) =>
+              A.map(stored, (item) => {
+                const row = itemsDerived.row(item)
+                return {
+                  active: [text("isActive", row), isActive(item.stocking) ? "Yes" : "No"],
+                  // As today's ItemCellDiscontinued: the held instant written as its UTC day.
+                  discontinued: [
+                    text("discontinuedOn", row),
+                    O.match(discontinuedOn(item.stocking), {
+                      onNone: () => "Not set",
+                      onSome: DateTime.formatIsoDateUtc
+                    })
+                  ],
+                  // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
+                  quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],
+                  reorder: [
+                    text("reorderPoint", row),
+                    O.match(item.reorderPoint, {
+                      onNone: () => "Not set",
+                      onSome: (n) => `${formatWhole(n)} ${item.uom}`
+                    })
+                  ]
+                }
+              })
+            )
           ),
         { concurrency: 1 }
       )

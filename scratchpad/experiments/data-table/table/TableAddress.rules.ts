@@ -240,7 +240,7 @@ const readList = (text: string): ReadonlyArray<string> => {
             }
           : { ...at, item: `${at.item}${unit}` }
   )
-  return Str.isEmpty(text) ? [] : Chunk.toReadonlyArray(Chunk.append(end.items, readItem(end)))
+  return Str.isEmpty(text) ? [] : end.items.pipe(Chunk.append(readItem(end)), Chunk.toReadonlyArray)
 }
 
 // -----------------------------------------------------------------------------
@@ -442,12 +442,12 @@ const splitAddressField: {
   (separator: (text: string) => O.Option<number>): (text: string) => AddressField
   (text: string, separator: (text: string) => O.Option<number>): AddressField
 } = dual(2, (text: string, separator: (text: string) => O.Option<number>): AddressField =>
-  O.match(
-    O.filter(separator(text), (at) => at > 0),
-    {
+  separator(text).pipe(
+    O.filter((at) => at > 0),
+    O.match({
       onNone: () => ({ name: text, suffix: O.none() }),
       onSome: (at) => ({ name: Str.slice(text, 0, at), suffix: O.some(Str.slice(text, at + 1)) })
-    }
+    })
   )
 )
 
@@ -1004,11 +1004,9 @@ export const readView: {
   })
   const pinned = O.map(pins, A.getSuccesses)
   const choicesOf = (name: string): ReadonlyArray<FormatChoiceId> =>
-    O.match(
-      O.flatMap(O.fromUndefinedOr(options.formats), (columns) =>
-        A.findFirst(columns, (column) => column.property === name)
-      ),
-      { onNone: () => [], onSome: (column) => column.choices }
+    O.fromUndefinedOr(options.formats).pipe(
+      O.flatMap((columns) => A.findFirst(columns, (column) => column.property === name)),
+      O.match({ onNone: () => [], onSome: (column) => column.choices })
     )
   const formats = O.map(at("format"), (text) =>
     A.map(readList(text), (part, index): Result.Result<readonly [string, FormatChoiceId], string> => {
@@ -1028,11 +1026,9 @@ export const readView: {
   )
   const formatted = O.map(formats, A.getSuccesses)
   const calculationsOf = (name: string): ReadonlyArray<Calculation> =>
-    O.match(
-      O.flatMap(O.fromUndefinedOr(options.totals), (columns) =>
-        A.findFirst(columns, (column) => column.property === name)
-      ),
-      { onNone: () => [], onSome: (column) => column.calculations }
+    O.fromUndefinedOr(options.totals).pipe(
+      O.flatMap((columns) => A.findFirst(columns, (column) => column.property === name)),
+      O.match({ onNone: () => [], onSome: (column) => column.calculations })
     )
   const totals = O.map(at("total"), (text) =>
     A.map(namesOf(text), (part, index): Result.Result<readonly [string, Calculation], string> => {
@@ -1095,17 +1091,15 @@ export const readView: {
       ),
       A.filter(options.base.columns, (column) => !A.contains(names, column.property))
     )
-  const ordered = O.filter(O.map(O.map(ordering, A.getSuccesses), named), A.isReadonlyArrayNonEmpty)
+  const ordered = ordering.pipe(O.map(A.getSuccesses), O.map(named), O.filter(A.isReadonlyArrayNonEmpty))
   const isWidth = S.is(ColumnWidth)
   const sizes = O.map(at("width"), (text) =>
     A.map(namesOf(text), (part, index): Result.Result<readonly [string, ColumnWidth], string> => {
       const { name, suffix } = splitAddressField(part, Str.lastIndexOf("."))
-      const pixels = O.filter(
-        O.map(
-          O.filter(suffix, (digits) => /^\d{1,4}$/.test(digits)),
-          Number
-        ),
-        isWidth
+      const pixels = suffix.pipe(
+        O.filter((digits) => /^\d{1,4}$/.test(digits)),
+        O.map(Number),
+        O.filter(isWidth)
       )
       return !known(name)
         ? Result.fail(`width: no column "${name}"`)
@@ -1125,12 +1119,9 @@ export const readView: {
         width: O.match(sized, {
           onNone: () => column.width,
           onSome: (found) =>
-            O.orElse(
-              O.map(
-                A.findFirst(found, ([name]) => name === column.property),
-                ([, pixels]) => pixels
-              ),
-              () => column.width
+            A.findFirst(found, ([name]) => name === column.property).pipe(
+              O.map(([, pixels]) => pixels),
+              O.orElse(() => column.width)
             )
         })
       })

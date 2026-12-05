@@ -17,6 +17,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 
@@ -162,7 +163,11 @@ const sayOf: {
   (id: string, step: "lifted" | "over" | "dropped" | "putBack"): (columns: ReadonlyArray<ViewColumn>) => string
   (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string
 } = dual(3, (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string =>
-  A.join(O.toArray(O.map(placeOf(columns, id), (at) => movingSentence({ ...at, step }))), "")
+  placeOf(columns, id).pipe(
+    O.map((at) => movingSentence({ ...at, step })),
+    O.toArray,
+    A.join("")
+  )
 )
 
 // The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
@@ -297,17 +302,15 @@ const stepKey = ({
   // The list highlights by an option's words; the option carries its column's id.
   const id = O.fromNullishOr(highlighted?.getAttribute("data-column"))
   const by = event.key === "ArrowUp" ? -1 : 1
-  O.map(
-    O.flatMap(
-      O.flatMap(id, (found) => A.findFirst(columns, (column) => column.id === found)),
-      (column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)
-    ),
-    ([column, at]) =>
+  id.pipe(
+    O.flatMap((found) => A.findFirst(columns, (column) => column.id === found)),
+    O.flatMap((column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)),
+    O.map(([column, at]) =>
       O.match(stepInList(columns, column.id, by), {
         onNone: () =>
           // At the list's own end there is no why to give; elsewhere the column's run, or its being held, is it.
           say(
-            at.place + by < 1 || at.place + by > at.of
+            !Num.between(at.place + by, { minimum: 1, maximum: at.of })
               ? movingSentence({ ...at, step: "stays" })
               : movingSentence({ ...at, step: "stays", why: column.run })
           ),
@@ -316,6 +319,7 @@ const stepKey = ({
           say(movingSentence({ ...at, place: at.place + by, step: "moved" }))
         }
       })
+    )
   )
 }
 

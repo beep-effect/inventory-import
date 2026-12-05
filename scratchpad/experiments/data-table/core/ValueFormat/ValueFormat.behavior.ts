@@ -345,14 +345,13 @@ const throughIntl: {
     const parenthesis = O.contains(options.convertNegativeToParenthesis, true) && BigDecimal.isNegative(value)
     const shown = parenthesis ? BigDecimal.abs(value) : value
     const digits = BigDecimal.format(shown)
-    return Result.mapError(
-      Result.map(
-        isNumericText(digits)
-          ? Formatters.forLanguageTag(context.locale).number(digits, { ...intlOptions(options), ...extra })
-          : Result.succeed(digits),
-        (text) => (parenthesis ? `(${text})` : text)
-      ),
-      () => FormatRefused.make({ reason, text: fault })
+    return (
+      isNumericText(digits)
+        ? Formatters.forLanguageTag(context.locale).number(digits, { ...intlOptions(options), ...extra })
+        : Result.succeed(digits)
+    ).pipe(
+      Result.map((text) => (parenthesis ? `(${text})` : text)),
+      Result.mapError(() => FormatRefused.make({ reason, text: fault }))
     )
   }
 )
@@ -479,23 +478,18 @@ const formatNumber: {
       Duration: (format) => value.pipe(formatDuration(format), Result.succeed),
       Scale: (format) => {
         const [places, suffix] = scaleSettings[format.scaleType]
-        return Result.map(
-          throughIntl(
-            movePoint(value, places),
-            format.baseFormatOptions,
-            keptNonZero(format.baseFormatOptions),
-            context,
-            "BadSettings",
-            ""
-          ),
-          (number) => `${number}${suffix}`
+        return value.pipe(
+          movePoint(places),
+          throughIntl(format.baseFormatOptions, keptNonZero(format.baseFormatOptions), context, "BadSettings", ""),
+          Result.map((number) => `${number}${suffix}`)
         )
       },
       Ratio: (format) => {
         const [places, suffix] = ratioSettings[format.ratioType]
-        return Result.map(
-          throughIntl(movePoint(value, places), format.baseFormatOptions, {}, context, "BadSettings", ""),
-          (number) => `${number}${suffix}`
+        return value.pipe(
+          movePoint(places),
+          throughIntl(format.baseFormatOptions, {}, context, "BadSettings", ""),
+          Result.map((number) => `${number}${suffix}`)
         )
       }
     })
@@ -601,42 +595,41 @@ const zonedMoment: {
   (zone: string, millis: number): Result.Result<Moment, FormatRefused>
   (millis: number): (zone: string) => Result.Result<Moment, FormatRefused>
 } = dual(2, (zone: string, millis: number): Result.Result<Moment, FormatRefused> =>
-  Result.flatMap(
-    Result.mapError(
-      Formatters.forLanguageTag(Formatters.englishUnitedStates).dateTimeParts(millis, {
-        timeZone: zone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hourCycle: "h23"
-      }),
-      () => FormatRefused.make({ reason: "NotAZone", text: zone })
-    ),
-    (parts) => {
-      const part = (type: Intl.DateTimeFormatPartTypes) =>
-        O.map(
-          A.findFirst(parts, (found) => found.type === type),
-          (found) => found.value
+  Formatters.forLanguageTag(Formatters.englishUnitedStates)
+    .dateTimeParts(millis, {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    })
+    .pipe(
+      Result.mapError(() => FormatRefused.make({ reason: "NotAZone", text: zone })),
+      Result.flatMap((parts) => {
+        const part = (type: Intl.DateTimeFormatPartTypes) =>
+          O.map(
+            A.findFirst(parts, (found) => found.type === type),
+            (found) => found.value
+          )
+        return O.match(
+          O.all({
+            year: part("year"),
+            month: part("month"),
+            day: part("day"),
+            hour: part("hour"),
+            minute: part("minute"),
+            second: part("second")
+          }),
+          {
+            onNone: () => Result.fail(FormatRefused.make({ reason: "NotAZone", text: zone })),
+            onSome: Result.succeed
+          }
         )
-      return O.match(
-        O.all({
-          year: part("year"),
-          month: part("month"),
-          day: part("day"),
-          hour: part("hour"),
-          minute: part("minute"),
-          second: part("second")
-        }),
-        {
-          onNone: () => Result.fail(FormatRefused.make({ reason: "NotAZone", text: zone })),
-          onSome: Result.succeed
-        }
-      )
-    }
-  )
+      })
+    )
 )
 
 const dayMs = 86_400_000

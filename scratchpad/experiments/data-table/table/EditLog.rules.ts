@@ -79,10 +79,13 @@ const afterSave = (log: EditLog, edit: CellEdit, answer: SaveAnswer): AfterSent 
   // Written by this save: answered one revision on from the one it was sent at, and sent at the one this visit last
   // wrote (or at the first this visit saw of the row).
   const wroteIt = saved === edit.revision + 1
-  const chained = O.match(HashMap.get(log.wrote, edit.row), {
-    onNone: () => true,
-    onSome: (wrote) => wrote === edit.revision
-  })
+  const chained = log.wrote.pipe(
+    HashMap.get(edit.row),
+    O.match({
+      onNone: () => true,
+      onSome: (wrote) => wrote === edit.revision
+    })
+  )
   const dropped =
     wroteIt && chained
       ? { log, notes: [] }
@@ -162,11 +165,17 @@ export const undoOf: {
       O.match(log.out.pipe(A.fromIterable, A.head), {
         onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
         onNone: () => {
-          const wrote = O.getOrElse(HashMap.get(log.wrote, entry.row), () => entry.saved)
-          const changed = O.match(HashMap.get(rows, entry.row), {
-            onNone: () => true,
-            onSome: (held) => held > wrote
-          })
+          const wrote = log.wrote.pipe(
+            HashMap.get(entry.row),
+            O.getOrElse(() => entry.saved)
+          )
+          const changed = rows.pipe(
+            HashMap.get(entry.row),
+            O.match({
+              onNone: () => true,
+              onSome: (held) => held > wrote
+            })
+          )
           return changed
             ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
             : Result.succeed(

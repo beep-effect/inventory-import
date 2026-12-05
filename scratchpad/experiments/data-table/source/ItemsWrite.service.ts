@@ -15,10 +15,9 @@ import type { ItemRow } from "./ItemsSource.service.ts"
 export class ItemsWrite extends Context.Service<ItemsWrite, TableWrite<ItemRow>>()($I.id("ItemsWrite")) {}
 
 /** The items table's write side over the held items: their one writer. */
-export const itemsWriteLayer = Layer.effect(
-  ItemsWrite,
-  Effect.fromResult(itemsTable).pipe(
-    Effect.flatMap(heldItemsWrite),
-    Effect.map(({ write }) => write)
-  )
+export const itemsWriteLayer = itemsTable.pipe(
+  Effect.fromResult,
+  Effect.flatMap(heldItemsWrite),
+  Effect.map(({ write }) => write),
+  Layer.effect(ItemsWrite)
 )

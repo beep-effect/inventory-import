@@ -258,11 +258,12 @@ export const facetBounds: {
         const scope = O.match(O.fromUndefinedOr(within), {
           onNone: () => chips,
           onSome: (outside) =>
-            O.some(
-              O.match(chips, {
+            chips.pipe(
+              O.match({
                 onNone: () => outside,
                 onSome: (inside) => Filter.every([inside, outside])
-              })
+              }),
+              O.some
             )
         })
         const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)

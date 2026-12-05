@@ -102,7 +102,7 @@ describe("Kit.withCells", () => {
   it("keeps the first cell of a name and says the second", () => {
     const twice = Kit.withCells(kit, { Code: NamedCell.of(S.String, () => "second") })
     expect(twice.problems).toEqual([CellProblem.cases.CellNamedTwice.make({ cell: CellName.make("Code") })])
-    const first = O.getOrThrow(HashMap.get(twice.cells, CellName.make("Code")))
+    const first = twice.cells.pipe(HashMap.get(CellName.make("Code")), O.getOrThrow)
     const table = TablePreview.of(metadata, twice).columns("code").column("code", { named: first })
     expect(markup(O.getOrThrow(A.head(table.columns)).draw(line))).toBe("code not a sku")
   })

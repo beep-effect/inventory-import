@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -75,10 +76,14 @@ export const getRangeFilterBounds: {
     options: RangeFilterOptions
   ): readonly [number | undefined, number | undefined] => {
     const [min, max] = boundsOf(options)
-    const [start, end] = A.map(values, (value) => {
-      const number = Number(value)
-      return O.isNone(numberText(value)) || Number.isNaN(number) ? undefined : Math.min(Math.max(number, min), max)
-    })
+    const [start, end] = A.map(values, (value) =>
+      numberText(value).pipe(
+        O.flatMap(Num.parse),
+        O.filter((number) => !Number.isNaN(number)),
+        O.map(Num.clamp({ minimum: min, maximum: max })),
+        O.getOrUndefined
+      )
+    )
     return P.isNumber(start) && P.isNumber(end) && start > end ? [end, start] : [start, end]
   }
 )
@@ -126,11 +131,12 @@ export const dateOfDay = (day: string): O.Option<Date> =>
   O.flatMap(O.fromNullishOr(CALENDAR_DATE_PATTERN.exec(day)), (match) => {
     const [, year, month, date] = A.map(match, Number)
     if (!P.isNumber(year) || !P.isNumber(month) || !P.isNumber(date) || year < 100) return O.none()
-    const local = DateTime.toDateUtc(
-      DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
+    const local = DateTime.makeUnsafe(0).pipe(
+      DateTime.mutate((draft) => {
         draft.setHours(0, 0, 0, 0)
         draft.setFullYear(year, month - 1, date)
-      })
+      }),
+      DateTime.toDateUtc
     )
     return local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date
       ? O.some(local)
@@ -155,12 +161,12 @@ const dayInSentence: {
   (locale: string): (day: string) => string
   (day: string, locale: string): string
 } = dual(2, (day: string, locale: string): string =>
-  O.match(
-    O.flatMap(dateOfDay(day), () => DateTime.make(`${day}T00:00:00.000Z`)),
-    {
+  dateOfDay(day).pipe(
+    O.flatMap(() => DateTime.make(`${day}T00:00:00.000Z`)),
+    O.match({
       onNone: () => day,
       onSome: (midnight) => DateTime.formatUtc(midnight, { locale, month: "long", day: "numeric", year: "numeric" })
-    }
+    })
   )
 )
 
@@ -188,11 +194,11 @@ export const daysLabel: {
   (to: O.Option<string>, locale: string): (from: string) => string
   (from: string, to: O.Option<string>, locale: string): string
 } = dual(3, (from: string, to: O.Option<string>, locale: string): string =>
-  O.match(
-    O.filter(to, (last) => last !== from),
-    {
+  to.pipe(
+    O.filter((last) => last !== from),
+    O.match({
       onNone: () => dayInSentence(from, locale),
       onSome: (last) => `${dayInSentence(from, locale)} - ${dayInSentence(last, locale)}`
-    }
+    })
   )
 )

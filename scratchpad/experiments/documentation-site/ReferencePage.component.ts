@@ -110,7 +110,10 @@ const Section = <M>({
 const ExampleBlock = <M>({ h, example }: { readonly h: Html.H<M>; readonly example: Example }) =>
   h.div.class("flex flex-col gap-2").children(
     h.h3.class("text-sm font-medium text-muted-foreground").children(`Example (${example.title})`),
-    A.map(O.toArray(example.body), (text) => Prose({ h, text })),
+    example.body.pipe(
+      O.toArray,
+      A.map((text) => Prose({ h, text }))
+    ),
     CodeBlock({ h, code: example.code })
   )
 
@@ -185,25 +188,24 @@ const ReferencePage = Html.component({
         // The API.
         h.main.class("flex max-w-3xl flex-col gap-8 px-10 py-8").children(
           h.header.class("flex flex-wrap items-start justify-between gap-4").children(
-            h.div
-              .class("flex min-w-0 flex-1 flex-col gap-2")
-              .children(
-                h.p.class("font-mono text-xs text-muted-foreground").children(`${reference.package}/${moduleName}`),
-                h.h1.class("font-mono text-2xl font-semibold").children(apiName),
-                h.p.class("text-muted-foreground").children(api.description.short),
-                h.p
-                  .class("text-xs text-muted-foreground")
-                  .children(
-                    A.join(
-                      [
-                        ...O.toArray(api.tags.category),
-                        stabilityWord[api.tags.stability],
-                        ...A.map(O.toArray(api.tags.since), (since) => `since ${since}`)
-                      ],
-                      " · "
+            h.div.class("flex min-w-0 flex-1 flex-col gap-2").children(
+              h.p.class("font-mono text-xs text-muted-foreground").children(`${reference.package}/${moduleName}`),
+              h.h1.class("font-mono text-2xl font-semibold").children(apiName),
+              h.p.class("text-muted-foreground").children(api.description.short),
+              h.p.class("text-xs text-muted-foreground").children(
+                A.join(
+                  [
+                    ...O.toArray(api.tags.category),
+                    stabilityWord[api.tags.stability],
+                    ...api.tags.since.pipe(
+                      O.toArray,
+                      A.map((since) => `since ${since}`)
                     )
-                  )
-              ),
+                  ],
+                  " · "
+                )
+              )
+            ),
             Button.Button(h, { onPress: PageMessage.ClickedTheme() })
               .class("rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted")
               .children(model.dark ? "Light theme" : "Dark theme")
@@ -212,16 +214,19 @@ const ReferencePage = Html.component({
             h,
             id: "signature",
             title: "Signature",
-            body: [CodeBlock({ h, code: A.join(O.toArray(api.signature), "") })]
+            body: [CodeBlock({ h, code: api.signature.pipe(O.toArray, A.join("")) })]
           }),
-          A.map(O.toArray(api.description.whenToUse), (text) =>
-            Section({ h, id: "when-to-use", title: "When to use", body: [Prose({ h, text })] })
+          api.description.whenToUse.pipe(
+            O.toArray,
+            A.map((text) => Section({ h, id: "when-to-use", title: "When to use", body: [Prose({ h, text })] }))
           ),
-          A.map(O.toArray(api.description.details), (text) =>
-            Section({ h, id: "details", title: "Details", body: [Prose({ h, text })] })
+          api.description.details.pipe(
+            O.toArray,
+            A.map((text) => Section({ h, id: "details", title: "Details", body: [Prose({ h, text })] }))
           ),
-          A.map(O.toArray(api.description.gotchas), (text) =>
-            Section({ h, id: "gotchas", title: "Gotchas", body: [Prose({ h, text })] })
+          api.description.gotchas.pipe(
+            O.toArray,
+            A.map((text) => Section({ h, id: "gotchas", title: "Gotchas", body: [Prose({ h, text })] }))
           ),
           A.isReadonlyArrayEmpty(api.overloads)
             ? null
@@ -264,7 +269,10 @@ const ReferencePage = Html.component({
                             .attr("href", pagePath({ pkg: reference.package, moduleName, apiName: link.target }))
                             .class("font-mono text-sm underline underline-offset-4")
                             .children(link.target),
-                          A.map(O.toArray(link.text), (text) => ` ${text}`)
+                          link.text.pipe(
+                            O.toArray,
+                            A.map((text) => ` ${text}`)
+                          )
                         )
                       )
                     )

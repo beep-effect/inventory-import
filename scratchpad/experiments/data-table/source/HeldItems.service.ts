@@ -23,7 +23,8 @@ export class HeldItems extends Context.Service<HeldItems, SubscriptionRef.Subscr
 ) {}
 
 /** The store, holding the files' items as they were read and the long sample made from them. */
-export const heldItemsLayer = Layer.effect(
-  HeldItems,
-  Effect.flatMap(Effect.service(SampleItems), (files) => SubscriptionRef.make(heldSamples(files, longCopies)))
+export const heldItemsLayer = SampleItems.pipe(
+  Effect.service,
+  Effect.flatMap((files) => SubscriptionRef.make(heldSamples(files, longCopies))),
+  Layer.effect(HeldItems)
 )

@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -78,7 +79,7 @@ export const holdInPlace = <A>(input: {
   readonly keyOf: (item: A) => O.Option<string>
 }): ReadonlyArray<A> => {
   const others = A.filter(input.items, (item) => !O.exists(input.keyOf(item), (key) => key === input.held.key))
-  return A.insertAt(others, Math.min(Math.max(input.held.index, 0), others.length), input.held.item).pipe(
+  return A.insertAt(others, Num.clamp(input.held.index, { minimum: 0, maximum: others.length }), input.held.item).pipe(
     O.getOrElse(() => A.append(others, input.held.item))
   )
 }
@@ -108,15 +109,15 @@ export const heldMove = (input: {
     ? O.some(HeldMove.cases.Removed.make({}))
     : !input.inQuery
       ? O.some(HeldMove.cases.Leaves.make({}))
-      : O.match(
-          O.filter(input.groupNow, (now) => !O.exists(input.groupThen, (then) => then === now.line)),
-          {
+      : input.groupNow.pipe(
+          O.filter((now) => !O.exists(input.groupThen, (then) => then === now.line)),
+          O.match({
             onSome: (now) => O.some(HeldMove.cases.Regroups.make({ group: now.words })),
             onNone: () =>
               O.exists(input.indexNow, (now) => now !== input.indexThen)
                 ? O.some(HeldMove.cases.Reorders.make({}))
                 : O.none()
-          }
+          })
         )
 
 /**
