@@ -112,10 +112,18 @@ const EmailField = BlankText.pipe(
   S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
 )
 
-/** The prompt for an empty password sign-in identifier. */
+/**
+ * The prompt for an empty password sign-in identifier.
+ *
+ * @category constants
+ */
 export const identifierMissing = "Give your email or username."
 
-/** The prompt for a password sign-in identifier that is neither an email nor a valid username. */
+/**
+ * The prompt for a password sign-in identifier that is neither an email nor a valid username.
+ *
+ * @category constants
+ */
 export const identifierRefused = "Enter an email address or a username of 3–30 letters, digits, periods or underscores."
 
 const SignInIdentifier = BlankText.pipe(
@@ -301,7 +309,7 @@ export const makeSignInForms = (options: {
   const signIn = Effect.fn("SignIn.signIn")(function* (
     fields: SignInForm
   ): Effect.fn.Return<void, SignInRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
-    const entered = Redacted.value(fields.email)
+    const entered = Redacted.value<string>(fields.email)
     const signIn = O.match(S.decodeOption(Email)(entered), {
       onSome: (email) => options.auth.signIn(Credentials.make({ email, password: fields.password })),
       onNone: () => options.auth.signInUsername({ username: fields.email, password: fields.password })

@@ -189,7 +189,7 @@ describe("password sign-in with an email or username", () => {
     if (tried.browser === "valid") {
       assertSuccess(
         Result.map(read, ({ email, password }) => ({
-          email: Redacted.value(email),
+          email: Redacted.value<string>(email),
           password: Redacted.value(password)
         })),
         { email: tried.sent, password: "local-test-password" }

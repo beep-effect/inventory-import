@@ -16,28 +16,44 @@ import { UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../internal/identity.ts"
 
-/** The account now signs in with this name. */
+/**
+ * The account now signs in with this name
+ *
+ * @category models
+ */
 export class AccountUsernameSet extends Domain.Event(
   "AccountUsernameSet",
   { username: Username },
   $I.named("AccountUsernameSet", { description: "The account now signs in with this name" })
 ) {}
 
-/** The named account has acquired this username. */
+/**
+ * The account that acquired this username
+ *
+ * @category models
+ */
 export class UsernameClaimed extends Domain.Event(
   "UsernameClaimed",
   { userId: UserId },
   $I.named("UsernameClaimed", { description: "The account that acquired this username" })
 ) {}
 
-/** The account relinquished its claim as part of a successful rename. */
+/**
+ * The account that released this username
+ *
+ * @category models
+ */
 export class UsernameReleased extends Domain.Event(
   "UsernameReleased",
   { userId: UserId },
   $I.named("UsernameReleased", { description: "The account that released this username" })
 ) {}
 
-/** Which name a stable sign-in account currently holds. */
+/**
+ * The current sign-in name of a stable account
+ *
+ * @category models
+ */
 export class AccountUsername extends Domain.Aggregate(
   "AccountUsername",
   {
@@ -50,7 +66,11 @@ export class AccountUsername extends Domain.Aggregate(
   $I.named("AccountUsername", { description: "The current sign-in name of a stable account" })
 ) {}
 
-/** One globally unique sign-in name, keyed by its canonical lowercase spelling. */
+/**
+ * The account that holds this sign-in name
+ *
+ * @category models
+ */
 export class UsernameClaim extends Domain.Aggregate(
   "UsernameClaim",
   {
@@ -63,21 +83,33 @@ export class UsernameClaim extends Domain.Aggregate(
   $I.named("UsernameClaim", { description: "The account that holds this sign-in name" })
 ) {}
 
-/** Another account holds the requested name. */
+/**
+ * Another account holds the requested sign-in name
+ *
+ * @category errors
+ */
 export class UsernameTaken extends Domain.Rejection(
   "UsernameTaken",
   {},
   $I.named("UsernameTaken", { description: "Another account holds the requested sign-in name" })
 ) {}
 
-/** The account or prior claim has changed since the setting was read. */
+/**
+ * The account setting has changed since it was read
+ *
+ * @category errors
+ */
 export class UsernameChanged extends Domain.Rejection(
   "UsernameChanged",
   {},
   $I.named("UsernameChanged", { description: "The account setting has changed since it was read" })
 ) {}
 
-/** Claim an available name for an account that has no sign-in name. */
+/**
+ * Give an account its first sign-in name
+ *
+ * @category models
+ */
 export class ClaimUsername extends Domain.Command(
   "ClaimUsername",
   {
@@ -88,7 +120,11 @@ export class ClaimUsername extends Domain.Command(
   $I.named("ClaimUsername", { description: "Give an account its first sign-in name" })
 ) {}
 
-/** Acquire the username and set the account's sign-in name together. */
+/**
+ * Reserve a username and assign it to the account together
+ *
+ * @category models
+ */
 export class ClaimingUsername extends Domain.Decision(
   ClaimUsername,
   {
@@ -96,18 +132,22 @@ export class ClaimingUsername extends Domain.Decision(
     keyOf: (command: ClaimUsername) => ({ account: command.userId, claim: command.username }),
     decide: ({ account, claim }) => {
       if (account.state === claim.id && claim.state === account.id) return []
-      if (account.state !== null) return new UsernameChanged()
-      if (claim.state !== null) return new UsernameTaken()
+      if (account.state !== null) return UsernameChanged.make({})
+      if (claim.state !== null) return UsernameTaken.make({})
       return [
-        account.record(new AccountUsernameSet({ username: claim.id })),
-        claim.record(new UsernameClaimed({ userId: account.id }))
+        account.record(AccountUsernameSet.make({ username: claim.id })),
+        claim.record(UsernameClaimed.make({ userId: account.id }))
       ]
     }
   },
   $I.named("ClaimingUsername", { description: "Reserve a username and assign it to the account together" })
 ) {}
 
-/** Replace the name last seen by the authenticated account. */
+/**
+ * Replace the account's expected sign-in name
+ *
+ * @category models
+ */
 export class ReplaceUsername extends Domain.Command(
   "ReplaceUsername",
   {
@@ -118,7 +158,11 @@ export class ReplaceUsername extends Domain.Command(
   $I.named("ReplaceUsername", { description: "Replace the account's expected sign-in name" })
 ) {}
 
-/** Move ownership, make the old name available, and update the account in one commit. */
+/**
+ * Release the old claim and take its replacement atomically
+ *
+ * @category models
+ */
 export class ReplacingUsername extends Domain.Decision(
   ReplaceUsername,
   {
@@ -130,26 +174,34 @@ export class ReplacingUsername extends Domain.Decision(
     }),
     decide: ({ account, previous, replacement }) => {
       if (account.state === replacement.id && replacement.state === account.id) return []
-      if (account.state !== previous.id || previous.state !== account.id) return new UsernameChanged()
-      if (replacement.state !== null) return new UsernameTaken()
+      if (account.state !== previous.id || previous.state !== account.id) return UsernameChanged.make({})
+      if (replacement.state !== null) return UsernameTaken.make({})
       return [
-        account.record(new AccountUsernameSet({ username: replacement.id })),
-        previous.record(new UsernameReleased({ userId: account.id })),
-        replacement.record(new UsernameClaimed({ userId: account.id }))
+        account.record(AccountUsernameSet.make({ username: replacement.id })),
+        previous.record(UsernameReleased.make({ userId: account.id })),
+        replacement.record(UsernameClaimed.make({ userId: account.id }))
       ]
     }
   },
   $I.named("ReplacingUsername", { description: "Release the old claim and take its replacement atomically" })
 ) {}
 
-/** The current sign-in name of the authenticated account. */
+/**
+ * The account's current sign-in name
+ *
+ * @category models
+ */
 export class CurrentUsername extends Domain.Query(
   "CurrentUsername",
   { input: { userId: UserId }, success: S.NullOr(Username) },
   $I.named("CurrentUsername", { description: "The account's current sign-in name" })
 ) {}
 
-/** The stable user ID whose current assignment matches the claim. */
+/**
+ * The account that can use this username for sign-in
+ *
+ * @category models
+ */
 export class UsernameOwner extends Domain.Query(
   "UsernameOwner",
   { input: { username: Username }, success: S.NullOr(UserId) },
@@ -181,10 +233,18 @@ const usernameOwner = UsernameOwner.toLayer(
   })
 )
 
-/** The two private account reads, built on the same aggregate instances as the decisions. */
+/**
+ * The two private account reads, built on the same aggregate instances as the decisions.
+ *
+ * @category layers
+ */
 export const UsernameReads = Layer.merge(currentUsername, usernameOwner)
 
-/** The sign-in names of accounts in one deployment. */
+/**
+ * The accounts that hold unique sign-in names
+ *
+ * @category models
+ */
 export class Usernames extends Domain.Model(
   "Usernames",
   {

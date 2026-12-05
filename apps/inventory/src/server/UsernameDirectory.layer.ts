@@ -18,7 +18,11 @@ import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/
 
 import type { ModelBinding } from "./Models.service.ts"
 
-/** Keep RPC acquisition inside the request that uses the Worker's private binding. */
+/**
+ * Keep RPC acquisition inside the request that uses the Worker's private binding.
+ *
+ * @category layers
+ */
 export const usernameDirectoryOver = (binding: ModelBinding) =>
   Layer.effect(
     UsernameDirectory,
@@ -36,7 +40,11 @@ export const usernameDirectoryOver = (binding: ModelBinding) =>
     })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 
-/** A plain local Vite site or an app test owns one instance of the same model for its lifetime. */
+/**
+ * A plain local Vite site or an app test owns one instance of the same model for its lifetime.
+ *
+ * @category layers
+ */
 export const UsernameDirectoryMemory = Layer.effect(
   UsernameDirectory,
   Effect.gen(function* () {

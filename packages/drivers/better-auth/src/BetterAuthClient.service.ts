@@ -25,7 +25,7 @@ const decodeAnswer = S.decodeUnknownEffect(ClientAnswer)
 
 const decodeSessionUsername = S.decodeUnknownEffect(
   S.Struct({
-    data: S.Struct({ username: S.OptionFromNullOr(S.RedactedFromValue(S.String)) })
+    data: S.Struct({ username: S.String.pipe(S.RedactedFromValue, S.OptionFromNullOr) })
   })
 )
 

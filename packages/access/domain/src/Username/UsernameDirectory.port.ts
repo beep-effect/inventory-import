@@ -13,10 +13,18 @@ import type { ClientOf } from "@alchemy.run/domain/Api"
 import { $I } from "../internal/identity.ts"
 import type { UsernameServerApi } from "./UsernameServer.api.ts"
 
-/** The binding or in-process client, scoped to one authentication request. */
+/**
+ * The binding or in-process client, scoped to one authentication request.
+ *
+ * @category models
+ */
 export type UsernameClient = Effect.Effect<ClientOf<typeof UsernameServerApi>, never, Scope.Scope>
 
-/** How Better Auth reaches the authoritative sign-in name registry. */
+/**
+ * How Better Auth reaches the authoritative sign-in name registry.
+ *
+ * @category services
+ */
 export class UsernameDirectory extends Context.Service<UsernameDirectory, { readonly client: UsernameClient }>()(
   $I.id("UsernameDirectory")
 ) {}
