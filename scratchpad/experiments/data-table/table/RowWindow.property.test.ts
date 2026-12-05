@@ -4,6 +4,7 @@
  * and no more is drawn than the view, the overscan and the kept line need. A view rounded to steps holds the view.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Num from "effect/Number"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -55,7 +56,7 @@ describe("a window over any body", () => {
       if (count === 0) expect(window.segments).toEqual([])
       else {
         // Every line the view meets (held inside the body) is drawn.
-        const start = Math.min(Math.max(body.offset, 0), total)
+        const start = Num.clamp(body.offset, { minimum: 0, maximum: total })
         const end = start + body.viewport
         A.forEach(A.range(0, count - 1), (line) => {
           const meets = tops[line]! < end && tops[line + 1]! > start
@@ -63,10 +64,7 @@ describe("a window over any body", () => {
         })
         expect(drawn.length).toBeGreaterThan(0)
         // The kept line is drawn wherever the view is.
-        O.map(
-          O.filter(body.keep, (line) => line < count),
-          (line) => expect(drawn).toContain(line)
-        )
+        body.keep.pipe(O.filter(line => line < count), O.map(line => expect(drawn).toContain(line)))
         // No more than the lines the view meets, the overscan each side and the kept line.
         const met = A.filter(A.range(0, count - 1), (line) => tops[line]! < end && tops[line + 1]! > start).length
         expect(drawn.length).toBeLessThanOrEqual(Math.max(met, 1) + 2 * body.overscan + 1)

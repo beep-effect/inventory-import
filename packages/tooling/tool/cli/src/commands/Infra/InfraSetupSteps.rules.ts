@@ -90,7 +90,7 @@ const whoseAccount: (role: Role) => string = Role.match({
 
 /**
  * What a step is about, in a few words naming the account it works in: the heading a run prints above it and the
- * line the map at the start lists it by, so "Step 4 of 8" never stands alone.
+ * line the map at the start lists it by, so `Step 4 of 8` never stands alone.
  *
  * **Example** (Describing the preview deployment state store)
  *

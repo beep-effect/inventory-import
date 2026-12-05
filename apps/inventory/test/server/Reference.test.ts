@@ -32,8 +32,8 @@ const DyingModel = dyingModel(Invariant.make({ message: "the model client broke"
 
 /** The in-memory app acting as `member`, its model dying, logging JSON into one test console the test reads too. */
 const appAs = (member: Member) =>
-  Layer.unwrap(
-    Effect.map(TestConsole.make, (console) => {
+  TestConsole.make.pipe(
+    Effect.map((console) => {
       const captured = Layer.succeed(Console.Console)(console)
       const app = inMemoryApp({
         docs: false,
@@ -43,7 +43,8 @@ const appAs = (member: Member) =>
         ai: DyingModel
       }).pipe(Layer.provideMerge(captured))
       return Layer.merge(TestFetch.layer(app), captured)
-    })
+    }),
+    Layer.unwrap
   )
 
 /** The lines the app wrote for a defect, one string each. */

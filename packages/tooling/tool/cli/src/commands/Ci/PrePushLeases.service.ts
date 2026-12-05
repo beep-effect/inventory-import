@@ -382,8 +382,14 @@ const make = Effect.fnUntraced(function* (input: {
       home: Config.option(Config.String("HOME"))
     }).pipe(Effect.mapError(failed("XDG_CACHE_HOME")))
     const absolute = (value: string) => Str.isNonEmpty(value) && path.isAbsolute(value)
-    const cache = O.orElse(O.filter(named.cache, absolute), () =>
-      O.map(O.filter(named.home, absolute), (dir) => path.join(dir, ".cache"))
+    const cache = named.cache.pipe(
+      O.filter(absolute),
+      O.orElse(() =>
+        named.home.pipe(
+          O.filter(absolute),
+          O.map((dir) => path.join(dir, ".cache"))
+        )
+      )
     )
     if (O.isNone(cache))
       return yield* RepoError.make({
@@ -721,9 +727,9 @@ const make = Effect.fnUntraced(function* (input: {
             O.exists(lease, (text) => text === found.name)
         )
         if (heldHere) return { temporary: O.none<TmpFolder>(), stray: O.none<Stray>() }
-        const owned = O.filter(
-          O.flatMap(lease, decodeLeaseName),
-          (decoded) => decoded.nonce === name || staged === leaseNameOf(decoded)
+        const owned = lease.pipe(
+          O.flatMap(decodeLeaseName),
+          O.filter((decoded) => decoded.nonce === name || staged === leaseNameOf(decoded))
         )
         const verdict = yield* O.match(owned, {
           onNone: () => Effect.succeed(O.none<LeaseVerdict>()),

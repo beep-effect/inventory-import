@@ -64,7 +64,9 @@ const recorded = Effect.fnUntraced(function* (reader: "csv" | "xlsx"): Effect.fn
     )
   })
   const ran = yield* ranIn({ tree: {}, run })
-  const written = yield* Effect.forEach(MutableRef.get(kept), (file) => asData(file.text), { concurrency: 1 }).pipe(
+  const written = yield* kept.pipe(
+    MutableRef.get,
+    Effect.forEach((file) => asData(file.text), { concurrency: 1 }),
     Effect.orDie
   )
   return {

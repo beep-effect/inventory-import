@@ -1,5 +1,5 @@
 /**
- * The production identity check's list (src/build/ProductionIdentity.rules.ts), held without a build: a bundle
+ * The production identity check's list (`markers`), held without a build: a bundle
  * text that carries a model's test session is refused, and one that carries none is let through; and Better Auth's
  * Test Utils plugin, as the installed package ships it, carries a string the check refuses. A test session gives
  * a member with no sign-in, so the one thing not to break is that the site's build fails on it.

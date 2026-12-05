@@ -37,6 +37,9 @@ const issuingRequest = ({
   )
 
 /** Include the issuing origin in the lookup even when two hostnames reach the same database. */
+/** The new session keeps the source's organization; the stored row says none as NULL. */
+const storedOrganization = S.encodeEffect(S.OptionFromNullOr(S.String))
+
 const tokensAt = (origin: string) =>
   oneTimeToken({
     disableClientRequest: true,
@@ -112,6 +115,8 @@ export const browserHandoff: AuthPluginDeclaration = {
               })
               const source = session.session
               const scope = S.decodeUnknownOption(S.Struct({ activeOrganizationId: S.String }))(source)
+              const organization = scope.pipe(O.map((value) => value.activeOrganizationId))
+              const activeOrganizationId = yield* storedOrganization(organization).pipe(Effect.mapError(handoffRefused))
               const independent = yield* Effect.tryPromise({
                 try: () =>
                   ctx.context.internalAdapter.createSession(
@@ -121,10 +126,7 @@ export const browserHandoff: AuthPluginDeclaration = {
                       token: newHandoffToken(source.expiresAt),
                       expiresAt: source.expiresAt,
                       createdAt: source.createdAt,
-                      activeOrganizationId: scope.pipe(
-                        O.map((value) => value.activeOrganizationId),
-                        O.getOrNull
-                      )
+                      activeOrganizationId
                     },
                     true
                   ),

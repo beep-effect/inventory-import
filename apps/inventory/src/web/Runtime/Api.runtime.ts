@@ -48,11 +48,12 @@ const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     > {
       if (request.method !== "GET") return yield* response
       // Keyed by the address within the site, as it was asked for: an absolute URL is read for its path and query.
-      const answer = takeEarly(
-        O.match(S.decodeOption(S.URLFromString)(request.url), {
+      const answer = S.decodeOption(S.URLFromString)(request.url).pipe(
+        O.match({
           onNone: () => request.url,
           onSome: (url) => `${url.pathname}${url.search}`
-        })
+        }),
+        takeEarly
       )
       return yield* O.match(answer, {
         onNone: () => response,
@@ -97,8 +98,8 @@ export const appRuntime = ManagedRuntime.make(
   Layer.mergeAll(
     // The access and the catalog screens' clients are this one client, each seen through the groups it may call.
     Layer.mergeAll(
-      Layer.effect(AccessClient, Effect.service(ApiClient)),
-      Layer.effect(CatalogClient, Effect.service(ApiClient))
+      ApiClient.pipe(Effect.service, Layer.effect(AccessClient)),
+      ApiClient.pipe(Effect.service, Layer.effect(CatalogClient))
     ).pipe(Layer.provideMerge(ApiClient.layer)),
     UsageClientLive,
     CatalogClientLive,

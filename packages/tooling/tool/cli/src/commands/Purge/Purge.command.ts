@@ -36,9 +36,9 @@ const purge = Effect.fn("Purge.run")(function* ({
 }): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const manifest = yield* repo.json(Manifest)(repo.join(repo.root, "package.json"))
-  const patterns = A.map(
-    O.getOrElse(manifest.workspaces, () => []),
-    (glob) => `:(glob)${glob}/package.json`
+  const patterns = manifest.workspaces.pipe(
+    O.getOrElse(() => []),
+    A.map((glob) => `:(glob)${glob}/package.json`)
   )
   const manifests = A.isReadonlyArrayNonEmpty(patterns)
     ? yield* git(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...patterns]).pipe(

@@ -47,9 +47,9 @@ const namedLeaves: ReadonlyArray<string> = ["effect/Function", "@effect/vitest/u
 
 /** A specifier read into its package and the path inside it, when the package is Effect's: `effect` or `@effect/…`. */
 const effectPackageOf = (source: string): O.Option<PackageSpecifier> =>
-  O.filter(
-    O.filter(readModuleSpecifier(source), ModuleSpecifierParts.guards.Package),
-    ({ name }) => name === "effect" || Str.startsWith("@effect/")(name)
+  readModuleSpecifier(source).pipe(
+    O.filter(ModuleSpecifierParts.guards.Package),
+    O.filter(({ name }) => name === "effect" || Str.startsWith("@effect/")(name))
   )
 
 /**

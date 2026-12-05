@@ -45,7 +45,9 @@ const heldBack = (settings: BrowserSettings["Service"]) => (): boolean =>
  *
  * @category layers
  */
-export const traceContextGate = Layer.effect(HttpClient.TracerDisabledWhen, Effect.map(BrowserSettings, heldBack)).pipe(
+export const traceContextGate = BrowserSettings.pipe(
+  Effect.map(heldBack),
+  Layer.effect(HttpClient.TracerDisabledWhen),
   Layer.provide(publicSettings)
 )
 
