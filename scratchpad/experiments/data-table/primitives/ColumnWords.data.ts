@@ -21,5 +21,26 @@ export const columnWords = {
   /** The resize handle's value, for a screen reader: "104 pixels". */
   pixels: { one: "pixel", many: "pixels" },
   /** The View list's handle, for a screen reader: "Reorder Tags column". */
-  reorder: { before: "Reorder", after: "column" }
+  reorder: { before: "Reorder", after: "column" },
+  /**
+   * What the View list says while a column moves in it, for a screen reader: the column by its label, its place among
+   * the listed columns ("2 of 14 columns"), and, where a move is refused, why.
+   */
+  moving: {
+    position: (place: number, of: number) => `position ${place} of ${of} columns`,
+    lifted: "picked up at",
+    over: "over",
+    dropped: "dropped at",
+    moved: "moved to",
+    putBack: "put back at",
+    stays: "stays at",
+    keys: "Up and Down move it, Space drops it, Escape puts it back.",
+    /** Why a column stays, by the run it moves within. */
+    within: {
+      Start: "it moves only among the pinned columns",
+      None: "it moves only among the columns not pinned",
+      End: "it moves only among the columns pinned to the end",
+      Held: "the table holds it in place"
+    }
+  }
 } as const

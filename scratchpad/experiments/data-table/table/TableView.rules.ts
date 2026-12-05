@@ -16,7 +16,7 @@ import type { FormatChoiceId } from "./FormatChoice.ts"
 import type { GroupPath } from "./Group.ts"
 import type { Calculation } from "./Totals.ts"
 import type { ColumnLayout } from "./TableView.ts"
-import { ColumnPin } from "./TableView.ts"
+import { ColumnPin, ColumnRun } from "./TableView.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
 /**
@@ -425,6 +425,57 @@ export const reorderColumns: {
   )
   return !moved ? O.some(view) : keepsGroups && keepsHeld ? O.some(withColumns(view, placed)) : O.none()
 })
+
+/**
+ * The run a column moves within in the View list: where it is held, or `Held` for a column the definition holds, which
+ * does not move. {@link reorderColumns} refuses a move out of it, so the list offers none.
+ *
+ * @category rules
+ */
+export const runOf: {
+  (base: TableView, property: PropertyApiName): (view: TableView) => ColumnRun
+  (view: TableView, base: TableView, property: PropertyApiName): ColumnRun
+} = dual(3, (view: TableView, base: TableView, property: PropertyApiName): ColumnRun =>
+  heldByDefinition(base, property)
+    ? "Held"
+    : O.getOrElse(
+        O.map(
+          A.findFirst(view.columns, (column) => column.property === property),
+          (column): ColumnRun => column.pin
+        ),
+        (): ColumnRun => "None"
+      )
+)
+
+// A column as the View list holds it: its id and the run it moves within.
+interface ListedColumn {
+  readonly id: string
+  readonly run: ColumnRun
+}
+
+/**
+ * One step of a column in the View list's order, by key: the listed ids with the column swapped with its neighbour
+ * above (-1) or below (1). None at the list's ends and where the neighbour is of another run, so a step never leaves
+ * the column's run and never moves a held one.
+ *
+ * @category rules
+ */
+export const stepInList: {
+  (id: string, by: -1 | 1): (listed: ReadonlyArray<ListedColumn>) => O.Option<ReadonlyArray<string>>
+  (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>>
+} = dual(3, (listed: ReadonlyArray<ListedColumn>, id: string, by: -1 | 1): O.Option<ReadonlyArray<string>> =>
+  O.flatMap(A.findFirstIndex(listed, (column) => column.id === id), (at) =>
+    O.flatMap(O.all([A.get(listed, at), A.get(listed, at + by)]), ([column, neighbour]) =>
+      ColumnRun.is.Held(column.run) || column.run !== neighbour.run
+        ? O.none()
+        : O.some(
+            A.map(listed, (entry, index) =>
+              index === at ? neighbour.id : index === at + by ? column.id : entry.id
+            )
+          )
+    )
+  )
+)
 
 // The width a column takes in the rules below: its own, else the least a flexible column gets.
 const setWidth = (column: ColumnView): number => O.getOrElse(column.width, () => leastFlexible)

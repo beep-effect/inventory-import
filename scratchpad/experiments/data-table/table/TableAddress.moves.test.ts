@@ -69,7 +69,7 @@ describe("moving, pinning and sizing in the address", () => {
     ])
     expect(order(readView(writeView(view, options), options).value).slice(0, 3)).toEqual(["unitCost", "sku", "name"])
     // Pinned in the definition's order, the pins alone give it: no order key.
-    const inOrder = sure(pinColumn(sure(pinColumn(base, base, name("sku"), room)), base, name("unitCost"), room))
+    const inOrder = pinColumn(base, base, name("sku"), room).pipe(O.flatMap(pinColumn(base, name("unitCost"), room)), sure)
     expect(writeView(inOrder, options)).toEqual([["pin", "sku.start,unitCost.start"]])
   })
 

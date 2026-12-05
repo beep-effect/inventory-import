@@ -34,3 +34,24 @@ export const widthSentence = (pixels: number): string =>
  */
 export const reorderSentence = (label: string): string =>
   sentence([columnWords.reorder.before, label, columnWords.reorder.after])
+
+/**
+ * A step of a column's move in the View list, in words: "Unit cost moved to position 2 of 14 columns.", or, for a move
+ * refused, "Unit cost stays at position 1 of 14 columns: it moves only among the pinned columns."
+ *
+ * @category rules
+ */
+export const movingSentence = (options: {
+  readonly label: string
+  readonly step: "lifted" | "over" | "dropped" | "moved" | "putBack" | "stays"
+  readonly place: number
+  readonly of: number
+  readonly why?: keyof typeof columnWords.moving.within
+}): string => {
+  const said = sentence([options.label, columnWords.moving[options.step], columnWords.moving.position(options.place, options.of)])
+  return options.why === undefined
+    ? options.step === "lifted"
+      ? `${said}. ${columnWords.moving.keys}`
+      : `${said}.`
+    : `${said}: ${columnWords.moving.within[options.why]}.`
+}

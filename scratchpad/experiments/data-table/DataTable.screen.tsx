@@ -118,6 +118,7 @@ import {
   reorderColumns,
   resetWidth,
   resizeColumn,
+  runOf,
   shownColumns,
   shownWidths,
   switchCoverage,
@@ -611,7 +612,8 @@ const DerivedTable = <Row,>(props: {
                       O.map(columnNamed(binding, entry.property), (column) => ({
                         id: entry.property,
                         label: column.label,
-                        shown: !entry.hidden
+                        shown: !entry.hidden,
+                        run: runOf(view, opened, entry.property)
                       })),
                       () => undefined
                     )

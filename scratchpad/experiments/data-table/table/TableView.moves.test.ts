@@ -18,6 +18,8 @@ import {
   reorderColumns,
   resetWidth,
   resizeColumn,
+  runOf,
+  stepInList,
   unpinColumn,
   widthForEdge,
   widthRange
@@ -155,5 +157,45 @@ describe("one order everywhere", () => {
     expect(inViewOrder(things, items, (thing) => thing)).toEqual(["name", "sku", "vendors", "extra"])
     const moved = sure(moveColumn(items, items, name("name"), "Right"))
     expect(inViewOrder(things, moved, (thing) => thing)).toEqual(["sku", "name", "vendors", "extra"])
+  })
+})
+
+describe("a step in the View list", () => {
+  const listed = (view: TableView) =>
+    A.map(view.columns, (column) => ({ id: column.property, run: runOf(view, items, column.property) }))
+
+  it("swaps a column with its neighbour within its run, and reorders the view as the list does", () => {
+    const steps = pinColumn(items, items, name("unitCost"), room).pipe(O.flatMap(pinColumn(items, name("uom"), room)), sure)
+    expect(order(steps).slice(0, 3)).toEqual(["unitCost", "uom", "name"])
+    const down = O.getOrThrow(stepInList(listed(steps), "sku", 1))
+    expect(down.slice(0, 5)).toEqual(["unitCost", "uom", "name", "category", "sku"])
+    expect(order(sure(reorderColumns(steps, items, A.map(down, (id) => name(id)))))).toEqual(down)
+    expect(O.getOrThrow(stepInList(listed(steps), "uom", -1)).slice(0, 2)).toEqual(["uom", "unitCost"])
+  })
+
+  it("refuses a step out of the column's run and at the list's ends", () => {
+    const steps = pinColumn(items, items, name("unitCost"), room).pipe(O.flatMap(pinColumn(items, name("uom"), room)), sure)
+    // SKU is the first column not pinned, after Name: it never moves up past the pinned ones.
+    expect(stepInList(listed(steps), "name", -1)).toEqual(O.none())
+    expect(stepInList(listed(steps), "uom", 1)).toEqual(O.none())
+    expect(stepInList(listed(steps), "unitCost", -1)).toEqual(O.none())
+    expect(stepInList(listed(steps), "createdAt", 1)).toEqual(O.none())
+  })
+
+  it("never moves a column the definition holds, nor a column past it", () => {
+    const run = A.map(everyType.columns, (column) => ({ id: column.property, run: runOf(everyType, everyType, column.property) }))
+    const held = A.filter(run, (column) => column.run === "Held")
+    expect(held.length).toBeGreaterThan(0)
+    A.forEach(held, (column) => {
+      expect(stepInList(run, column.id, 1)).toEqual(O.none())
+      expect(stepInList(run, column.id, -1)).toEqual(O.none())
+    })
+    A.forEach(run, (column) =>
+      A.forEach([-1, 1] as const, (by) =>
+        O.map(stepInList(run, column.id, by), (next) =>
+          expect(O.isSome(reorderColumns(everyType, everyType, A.map(next, (id) => name(id))))).toBe(true)
+        )
+      )
+    )
   })
 })
