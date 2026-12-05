@@ -16,8 +16,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
-import type { Forbidden } from "@inventory/kernel/AccessError"
-import { Activity } from "@inventory/kernel/Activity"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
+import { Activity, withActingOperator } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -28,11 +28,23 @@ import type { Said } from "../internal/peopleAudit.ts"
 import { PeopleChange, saidOf } from "../internal/peopleAudit.ts"
 import { alreadyMember, noAccount } from "./AddPerson.rules.ts"
 import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
+import { OperatorMembership } from "./OperatorMembership.port.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
 import { AddPersonWrite, PeopleStore, RemovePersonWrite, RoleLine, SetRoleWrite } from "./PeopleStore.port.ts"
 import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
+
+/** An account on the operator list cannot change memberships, in any organization. */
+const refuseOperator = Effect.fn("People.operator")(function* (): Effect.fn.Return<void, Forbidden, CurrentActor> {
+  const operator = yield* Effect.serviceOption(OperatorMembership)
+  if (O.isNone(operator)) return
+  const actor = yield* CurrentActor
+  return yield* Forbidden.make({
+    detail: AccessReason.cases.OperatorMembership.make({ organization: actor.organizationName }),
+    required: "admin"
+  })
+})
 
 /** The audit line of something `actor` did to their organization's people, stamped now. */
 const auditLine: {
@@ -89,16 +101,18 @@ export const addPerson = Effect.fnUntraced(function* (
   Forbidden | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const account = yield* store.accountByEmail(command.email)
   if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome
   const random = yield* SecureRandom.SecureRandom
   const member = yield* random.uuidV4()
-  const audit = yield* auditLine(
+  const drafted = yield* auditLine(
     actor,
     saidOf(PeopleChange.cases.Added.make({ name: account.value.name, role: command.role }))
   )
+  const audit = yield* withActingOperator(drafted)
   const write = yield* store.add(
     AddPersonWrite.make({ member: MemberId.make(member), account: account.value, role: command.role, audit })
   )
@@ -151,6 +165,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const before = yield* personNamed(store, { organization: actor.organizationId, member: change.member })
@@ -160,6 +175,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   const lines = yield* Effect.all(
     A.map(Role.literals, (from) =>
       auditLine(actor, saidOf(PeopleChange.cases.RoleChanged.make({ name: before.name, from, to }))).pipe(
+        Effect.flatMap(withActingOperator),
         Effect.map((audit) => RoleLine.make({ from, audit }))
       )
     ),
@@ -188,13 +204,15 @@ export const removePerson = Effect.fnUntraced(function* (
   Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
+  yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const before = yield* personNamed(store, { organization: actor.organizationId, member })
-  const audit = yield* auditLine(
+  const drafted = yield* auditLine(
     actor,
     saidOf(PeopleChange.cases.Removed.make({ name: before.name, role: before.role }))
   )
+  const audit = yield* withActingOperator(drafted)
   const write = yield* store.remove(RemovePersonWrite.make({ member, audit }))
   return yield* RemoveWrite.match(write, {
     Removed: (): Effect.Effect<void, PersonNotFound | LastAdmin> => Effect.void,

@@ -22,6 +22,7 @@ import { activity } from "@inventory/access-host/Activity.table"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
+import { withActingOperator } from "@inventory/kernel/Activity"
 
 import { importBatch } from "../ImportBatch.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
@@ -51,6 +52,7 @@ const insertLine = (input: {
           action: sql`${tag}`.as("action"),
           detail: sql`''`.as("detail"),
           agent: sql`${line.agent}`.as("agent"),
+          operator: sql`${line.operator}`.as("operator"),
           reference: sql`${line.reference}`.as("reference"),
           createdAt: sql`${line.at}`.as("createdAt"),
           fact: sql`json_object('_tag', ${tag}, 'fileName', ${importDraft.fileName})`.as("fact")
@@ -111,7 +113,7 @@ export const failedOf = Effect.fnUntraced(function* (
 
   const failed = Effect.fn("Imports.failed")(
     function* (write: FailedWrite): Effect.fn.Return<boolean, D1Error> {
-      const line = write.line
+      const line = yield* withActingOperator(write.line)
       const written = yield* FailedWrite.match(write, {
         Confirm: (tried) => run(confirmLine({ line, draft: tried.draft, confirms: tried.confirms })),
         TakeBack: (tried) => run(takeBackLine({ line, draft: tried.draft, takeBack: tried.takeBack }))

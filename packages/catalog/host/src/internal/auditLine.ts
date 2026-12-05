@@ -12,13 +12,17 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import type { SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
+
 import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { Drizzle } from "@beep/d1/Drizzle"
 
 import { activity } from "@inventory/access-host/Activity.table"
-import { Activity } from "@inventory/kernel/Activity"
+import { Activity, withActingOperator } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { ActingOperator } from "@inventory/kernel/Actor"
 import { ActivityId, MemberId, OrganizationId, TraceId } from "@inventory/kernel/Ids"
 
 import { $I } from "./identity.ts"
@@ -37,6 +41,7 @@ export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
     action: S.String,
     detail: S.String,
     agent: S.OptionFromNullOr(S.String),
+    operator: S.OptionFromNullOr(S.String),
     reference: S.OptionFromNullOr(TraceId),
     at: D1Instant
   }).pipe($I.annotate("Line", { description: "One audit line as the activity table holds it" }))
@@ -55,6 +60,7 @@ export declare namespace Line {
     readonly action: string
     readonly detail: string
     readonly agent: string | null
+    readonly operator: string | null
     readonly reference: TraceId.Encoded | null
     readonly at: D1Instant.Encoded
   }
@@ -70,6 +76,7 @@ const lineOf = (activity: Activity): Line =>
     action: activity.action,
     detail: activity.detail,
     agent: activity.agent,
+    operator: activity.operator,
     reference: activity.reference,
     at: activity.createdAt
   })
@@ -84,6 +91,7 @@ const activityOf = (line: Line): Activity =>
     action: line.action,
     detail: line.detail,
     agent: line.agent,
+    operator: line.operator,
     reference: line.reference,
     createdAt: line.at
   })
@@ -113,6 +121,34 @@ export declare namespace ActivityLine {
    */
   export type Encoded = Line.Encoded
 }
+
+/** The operator's name while this session is signed in as the person, or null when the person signed in. */
+export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOption(ActingOperator).pipe(
+  Effect.map(O.match({ onNone: () => null, onSome: (acting) => acting.name }))
+)
+
+/** The activity columns every catalog insert shares: who, the operator beside them, and what happened. */
+export const activityColumns = (
+  line: {
+    readonly activity: string
+    readonly org: string
+    readonly actor: string
+    readonly name: string
+    readonly operator: string | null
+    readonly at: string
+  },
+  rest: { readonly action: SQL; readonly detail: SQL; readonly fact: SQL }
+) => ({
+  id: sql`${line.activity}`.as("id"),
+  organizationId: sql`${line.org}`.as("organizationId"),
+  actorId: sql`${line.actor}`.as("actorId"),
+  actorName: sql`${line.name}`.as("actorName"),
+  operator: sql`${line.operator}`.as("operator"),
+  action: rest.action,
+  detail: rest.detail,
+  createdAt: sql`${line.at}`.as("createdAt"),
+  fact: rest.fact
+})
 
 /**
  * The two original columns of a historical line, or the code of the fact recorded today.
@@ -153,10 +189,13 @@ export const auditLine = Effect.gen(function* () {
         detail,
         createdAt: r.at,
         agent: r.agent,
+        operator: r.operator,
         reference: r.reference,
         fact
       })
   })
   return (entry: { readonly line: Activity; readonly fact: O.Option<ActivityFact> }) =>
-    insert({ ...entry, ...auditColumns({ ...entry.line, fact: entry.fact }) })
+    withActingOperator(entry.line).pipe(
+      Effect.flatMap((line) => insert({ ...entry, line, ...auditColumns({ ...line, fact: entry.fact }) }))
+    )
 })

@@ -25,10 +25,11 @@ import type { SessionState } from "@inventory/access-contract/Session/SessionSta
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
+import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
-import { CurrentActor } from "@inventory/kernel/Actor"
+import { ActingOperator, CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -63,12 +64,19 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
         yield* Span.note(who)
         // Reported here, inside who acted, so a refusal's line or a defect's names them; the HTTP layer's own report
         // of the same failure, outside, finds it written and writes nothing.
-        return yield* httpEffect.pipe(
+        const provided = httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
           Span.under(who),
           Span.logAnnotations(who)
         )
+        const withOperator = verdict.operator
+          ? provided.pipe(Effect.provideService(OperatorMembership, { held: true }))
+          : provided
+        return yield* O.match(verdict.impersonator, {
+          onNone: () => withOperator,
+          onSome: (name) => withOperator.pipe(Effect.provideService(ActingOperator, { name }))
+        })
       })
     )
   })
