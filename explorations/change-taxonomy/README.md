@@ -4,7 +4,7 @@ title: Change taxonomy
 description: Names and a closed vocabulary for CI jobs, pull requests and commits, so the history can be queried, fed to a knowledge base and later read by a change ontology that runs only the checks a change needs.
 status: active
 stage: research
-next: Benjamin answers report 04's four questions on the Change-Class values; the CI job names wait for ci-plan step 3.
+next: A brief for the commit check and the census as goals; the CI job names wait for ci-plan step 3.
 ---
 
 # Change taxonomy
@@ -29,13 +29,17 @@ All five answered by Benjamin, each as recommended.
 - [Labels are computed marks](decisions/2026-12-04-labels-are-computed-marks.md)
 - [Which commit carries the record](decisions/2026-12-04-the-merge-commit-is-the-record.md)
 - [Census now, renames after ci-plan](decisions/2026-12-05-census-now-renames-after-ci-plan.md) (2026-12-05)
+- [Change-Class is pre-filled from paths](decisions/2026-12-05-change-class-is-pre-filled-from-paths.md) (2026-12-05)
+- [Doc comments are their own class](decisions/2026-12-05-doc-comments-are-their-own-class.md) (2026-12-05)
+- [Scope aliases for synonyms](decisions/2026-12-05-scope-aliases-for-synonyms.md) (2026-12-05)
+- [Fifteen change classes](decisions/2026-12-05-fifteen-change-classes.md) (2026-12-05)
 
 ## Questions not yet run
 
 - **CI job names** (held until ci-plan step 3 settles the job list). Job ids are short words (`rest`, `web`, `model`), names are house-voice sentences, and the two
   required contexts are matched by name. Should a job's id be a key in the same vocabulary (lane, change class) and
   its name stay prose? A rename of a required job is a ruleset change.
-- **The change classes themselves** (report 04 proposes them; four questions open). The list of `Change-Class` values, and how it maps onto check lanes, is the seed
+- **The change classes themselves** (settled 2026-12-05: report 04's fifteen, pre-filled from paths). The list of `Change-Class` values, and how it maps onto check lanes, is the seed
   of the change ontology; it wants a census command over history before a list is written.
 - **Breaking changes.** No commit in 3,680 uses `!`, though schemas and contracts changed. What counts as breaking in a
   repository with no published packages?
@@ -50,3 +54,5 @@ All five answered by Benjamin, each as recommended.
   commit carries the record.
 - 2026-12-05: Benjamin chose the census now and the job names after ci-plan. `beep changes census` written and run
   over `main` (report 04).
+- 2026-12-05: report 04's four questions answered as recommended: the trailer pre-filled from paths, a `doc-comment`
+  class, scope aliases for synonyms with kind words and goal slugs out of the scope, and the fifteen classes.

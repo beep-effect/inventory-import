@@ -143,6 +143,8 @@ Read with research 03: the derived set is the change profile a selector reads; t
 
 ## Needs Benjamin
 
+All four answered on 2026-12-05, each as recommended; each answer is a file in [decisions/](../decisions/).
+
 1. **Who writes the `Change-Class` trailer?** 65% of commits touch two classes or more.
    - *Pre-filled from the paths; the author confirms* (recommended): `beep commits check` writes the derived set, and
      the author may add `doc-comment`, the one class paths cannot see. Nothing to remember, nothing to get wrong.
