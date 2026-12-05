@@ -27,15 +27,19 @@ import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
+import type { CandidateStoreShape } from "@beep/agent-record-model/CandidateStore"
 import { CandidateStore } from "@beep/agent-record-model/CandidateStore"
+import type { RepositoryName } from "@beep/agent-record-model/Common"
 import { Harness } from "@beep/agent-record-model/Common"
 import { Redactor } from "@beep/agent-record-model/Redactor"
+import type { ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
 import { candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
+import type { WitnessSession } from "@beep/agent-record-model/Witness"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 
-import type { LedgerUnreadable, OutboxUnwritable, TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
+import type { LedgerUnreadable, OutboxUnwritable, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
@@ -351,14 +355,27 @@ const ratesCommand = Command.make("rates", mergeReportArgs, (args) =>
   })
 )
 
+const loopWorkerFlag = Flag.String("worker").pipe(
+  Flag.withDescription("The ingest Worker origin (default the enrollment's, then AGENT_RECORD_WORKER)"),
+  Flag.optional
+)
+
+const openLoopStore = Effect.fn("agents.openLoopStore")(function* (input: {
+  readonly enrollment: LocalEnrollment
+  readonly worker: O.Option<string>
+}): Effect.fn.Return<CandidateStoreShape, Config.ConfigError | TransferStopped, HttpClient.HttpClient> {
+  const { enrollment, worker } = input
+  const origin = O.getOrUndefined(worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
+  const url = yield* urlOf(origin)
+  const credential = yield* Config.Redacted("AGENT_LOOP")
+  return yield* workerStore({ url, credential })
+})
+
 const replayCandidatesCommand = Command.make(
   "replay-candidates",
   {
     ...mergeReportArgs,
-    worker: Flag.String("worker").pipe(
-      Flag.withDescription("The ingest Worker origin (default the enrollment's, then AGENT_RECORD_WORKER)"),
-      Flag.optional
-    )
+    worker: loopWorkerFlag
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
@@ -372,11 +389,7 @@ const replayCandidatesCommand = Command.make(
     FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
   > {
     const input = yield* mergeReportInput(args)
-    const origin =
-      O.getOrUndefined(args.worker) ?? input.enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
-    const url = yield* urlOf(origin)
-    const credential = yield* Config.Redacted("AGENT_LOOP")
-    const store = yield* workerStore({ url, credential })
+    const store = yield* openLoopStore({ enrollment: input.enrollment, worker: args.worker })
     const summary = yield* replayCandidates(input).pipe(Effect.provideService(CandidateStore, store))
     yield* Effect.forEach(cutLines(summary), (line) => Console.log(line), { discard: true, concurrency: 1 })
   })
@@ -390,6 +403,56 @@ const replayCandidatesCommand = Command.make(
   })
 )
 
+const enrolledLoopRepository = (input: { readonly repository: string; readonly enrollment: LocalEnrollment }) =>
+  A.findFirst(input.enrollment.repositories, (row) => row.repository === input.repository).pipe(
+    O.map((row) => row.repository),
+    Effect.fromOption(() => TransferStopped.make({ reason: "Repository is outside enrollment." }))
+  )
+
+const readLoopEvidence = Effect.fn("agents.readLoopEvidence")(function* (input: {
+  readonly file: string
+  readonly data: string
+  readonly repository: RepositoryName
+  readonly store: CandidateStoreShape
+}): Effect.fn.Return<
+  {
+    readonly assessment: LoopAssessment
+    readonly sessions: ReadonlyArray<WitnessSession>
+    readonly candidates: ReadonlyArray<ReplayCandidate>
+  },
+  PlatformError.PlatformError | TransferStopped | ViewStopped,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { file, data, repository, store } = input
+  const refused = (reason: string) => () => TransferStopped.make({ reason })
+  const assessment = yield* fs
+    .readFileString(file)
+    .pipe(
+      Effect.flatMap(S.decodeEffect(S.fromJsonString(LoopAssessment))),
+      Effect.mapError(refused("Could not read the private loop assessment."))
+    )
+  const pointer = path.resolve(data, "tables")
+  const tables = yield* fs.realPath(pointer)
+  const sessions = yield* Effect.scoped(repositorySessions({ tables, repository }))
+  const keys = yield* store.keys(repository).pipe(Effect.mapError(refused("Could not list private replay candidates.")))
+  const candidates = yield* Effect.forEach(
+    A.dedupe(keys),
+    (key) =>
+      store.get(key).pipe(
+        Effect.mapBoth({
+          onSuccess: O.filter((candidate) => candidateKey(candidate) === key),
+          onFailure: refused("Could not read a private replay candidate.")
+        })
+      ),
+    { concurrency: 4 }
+  ).pipe(Effect.map(A.getSomes))
+  if ((yield* fs.realPath(pointer)) !== tables)
+    return yield* TransferStopped.make({ reason: "Witness generation changed during the read. Retry the command." })
+  return { assessment, sessions, candidates }
+})
+
 const loopProposalCommand = Command.make(
   "loop-proposal",
   {
@@ -397,74 +460,40 @@ const loopProposalCommand = Command.make(
     assessment: Flag.String("assessment").pipe(
       Flag.withDescription("Private JSON file of assessed replay cases and the prepared change")
     ),
-    worker: Flag.String("worker").pipe(
-      Flag.withDescription("The ingest Worker origin (default the enrollment's, then AGENT_RECORD_WORKER)"),
-      Flag.optional
-    ),
+    worker: loopWorkerFlag,
     publish: Flag.Boolean("publish").pipe(
       Flag.withDescription("Push the verified proposal commit and open its labelled pull request"),
       Flag.withDefault(false)
     )
   },
-  (args) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const cwd = path.resolve(".")
-      const input = yield* mergeReportInput(args)
-      const enrolled = A.findFirst(input.enrollment.repositories, (row) => row.repository === input.repository)
-      if (O.isNone(enrolled)) return yield* TransferStopped.make({ reason: "Repository is outside enrollment." })
-      const repository = enrolled.value.repository
-      if (args.publish) {
-        if (repository !== "beep-effect/inventory-import")
-          return yield* TransferStopped.make({
-            reason: "The repository's publication command only publishes to Inventory Import."
-          })
-        const occupied = yield* loopOpenRefusal(cwd)
-        if (O.isSome(occupied)) return yield* Console.log(occupied.value)
-      }
-
-      const refused = (reason: string) => () => TransferStopped.make({ reason })
-      const assessment = yield* fs
-        .readFileString(args.assessment)
-        .pipe(
-          Effect.flatMap(S.decodeEffect(S.fromJsonString(LoopAssessment))),
-          Effect.mapError(refused("Could not read the private loop assessment."))
-        )
-      const origin =
-        O.getOrUndefined(args.worker) ?? input.enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
-      const url = yield* urlOf(origin)
-      const credential = yield* Config.Redacted("AGENT_LOOP")
-      const store = yield* workerStore({ url, credential })
-      const pointer = path.resolve(input.data, "tables")
-      const tables = yield* fs.realPath(pointer)
-      const sessions = yield* Effect.scoped(repositorySessions({ tables, repository }))
-      const keys = yield* store
-        .keys(repository)
-        .pipe(Effect.mapError(refused("Could not list private replay candidates.")))
-      const candidates = yield* Effect.forEach(
-        A.dedupe(keys),
-        (key) =>
-          store
-            .get(key)
-            .pipe(
-              Effect.map(O.filter((candidate) => candidateKey(candidate) === key)),
-              Effect.mapError(refused("Could not read a private replay candidate."))
-            ),
-        { concurrency: 4 }
-      ).pipe(Effect.map(A.getSomes))
-      if ((yield* fs.realPath(pointer)) !== tables)
-        return yield* TransferStopped.make({ reason: "Witness generation changed during the read. Retry the command." })
-      const now = yield* DateTime.now
-      const result = assessLoop({ repository, sessions, candidates, assessment, now })
-      yield* Console.log(
-        `Read ${result.sessionsRead} sessions and ${result.candidatesRead} replay candidates. Pattern: ${result.reworked} reworked, ${result.reverted} reverted, ${result.spanDays} days. Sessions not judged: ${result.notJudged}.`
-      )
-      if (O.isNone(result.proposal))
-        return yield* Console.log("No valid proposal meets the evidence bar. This run opens none.")
-      if (!args.publish) return yield* Console.log("The proposal clears the evidence bar. This run opens none.")
-      yield* publishLoopProposal({ cwd, proposal: result.proposal.value, candidates }).pipe(Effect.flatMap(Console.log))
+  Effect.fnUntraced(function* (args): Effect.fn.Return<
+    void,
+    Config.ConfigError | EnrollmentUnreadable | PlatformError.PlatformError | TransferStopped | ViewStopped,
+    FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const path = yield* Path.Path
+    const cwd = path.resolve(".")
+    const input = yield* mergeReportInput(args)
+    const repository = yield* enrolledLoopRepository(input)
+    const occupied = yield* args.publish ? loopOpenRefusal({ cwd, target: repository }) : Effect.succeedNone
+    if (O.isSome(occupied)) return yield* Console.log(occupied.value)
+    const store = yield* openLoopStore({ enrollment: input.enrollment, worker: args.worker })
+    const { assessment, sessions, candidates } = yield* readLoopEvidence({
+      file: args.assessment,
+      data: input.data,
+      repository,
+      store
     })
+    const now = yield* DateTime.now
+    const result = assessLoop({ repository, sessions, candidates, assessment, now })
+    yield* Console.log(
+      `Read ${result.sessionsRead} sessions and ${result.candidatesRead} replay candidates. Pattern: ${result.reworked} reworked, ${result.reverted} reverted, ${result.spanDays} days. Sessions not judged: ${result.notJudged}.`
+    )
+    if (O.isNone(result.proposal))
+      return yield* Console.log("No valid proposal meets the evidence bar. This run opens none.")
+    if (!args.publish) return yield* Console.log("The proposal clears the evidence bar. This run opens none.")
+    yield* publishLoopProposal({ cwd, proposal: result.proposal.value, candidates }).pipe(Effect.flatMap(Console.log))
+  })
 ).pipe(
   Command.withDescription(
     "Count private replay cases of one assessed pattern against current Witness records and optionally publish the one checked change."

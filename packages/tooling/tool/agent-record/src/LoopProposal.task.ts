@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -15,7 +16,8 @@ import * as Str from "effect/String"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { ChangeKind, LoopProposal, Measure, loopBar, quotesSession } from "@beep/agent-record-model/LoopProposal"
-import { type ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
+import type { ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
+import { candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 import type { SessionKey, WitnessSession } from "@beep/agent-record-model/Witness"
 
 import { $I } from "./internal/identity.ts"
@@ -32,7 +34,11 @@ class CaseAssessment extends S.Opaque<CaseAssessment, { readonly brand: unique s
 ) {}
 
 /**
- * The headless agent's private assessments and the one change it prepared. All counts and dates come from the runner.
+ * The assessing agent's private input to the loop
+ *
+ * **Details**
+ *
+ * The runner derives counts and dates from the evidence.
  *
  * @category models
  */
@@ -49,7 +55,11 @@ export class LoopAssessment extends S.Opaque<LoopAssessment, { readonly brand: u
 ) {}
 
 export declare namespace LoopAssessment {
-  /** The assessment as it is read from the private file. */
+  /**
+   * The assessment as it is read from the private file.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: ChangeKind.Encoded
     readonly path: string
@@ -59,9 +69,12 @@ export declare namespace LoopAssessment {
   }
 }
 
-const sessionId = (session: SessionKey) => `${session.harness}:${session.sessionId}`
-const sameSegments = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
-  left.length === right.length && A.every(left, (segment, index) => segment === right[index])
+const sessionId = (session: Pick<SessionKey, "harness" | "sessionId">) => `${session.harness}:${session.sessionId}`
+const sameSegments = (input: { readonly witnessed: ReadonlyArray<string>; readonly stored: ReadonlyArray<string> }) =>
+  input.witnessed.length === input.stored.length &&
+  A.every(input.witnessed, (segment, index) => segment === input.stored[index])
+
+const only = <T>(rows: ReadonlyArray<T>) => (rows.length === 1 ? A.head(rows) : O.none<T>())
 
 /**
  * Count one case per distinct session and merge, with a matching current Witness row and exactly one assessment.
@@ -81,20 +94,41 @@ export const assessLoop = (input: {
   const bySession = A.groupBy(candidates, (row) => sessionId(row.session))
   const byMerge = A.groupBy(candidates, (row) => row.merge)
   const assessments = A.groupBy(input.assessment.cases, (row) => row.key)
-  const assessed = A.flatMap(candidates, (candidate) => {
-    const key = sessionId(candidate.session)
-    if (bySession[key]?.length !== 1 || byMerge[candidate.merge]?.length !== 1) return []
-    const reviews = assessments[candidateKey(candidate)]
-    const witnesses = sessions[key]
-    if (reviews?.length !== 1 || witnesses?.length !== 1) return []
-    const [review] = reviews
-    const [{ evidence, startedAt }] = witnesses
-    if (!sameSegments(evidence, candidate.segments) || DateTime.isGreaterThan(startedAt, input.now)) return []
-    return [{ pattern: review.pattern, failure: candidate.failure.kind, startedAt }]
-  })
+  const distinct = A.filter(
+    candidates,
+    (candidate) =>
+      O.isSome(O.flatMap(R.get(bySession, sessionId(candidate.session)), only)) &&
+      O.isSome(O.flatMap(R.get(byMerge, candidate.merge), only))
+  )
+  const assessed = pipe(
+    distinct,
+    A.map((candidate) => {
+      const key = sessionId(candidate.session)
+      const review = O.flatMap(R.get(assessments, candidateKey(candidate)), only)
+      const witness = O.flatMap(R.get(sessions, key), only).pipe(
+        O.filter(
+          ({ evidence, startedAt }) =>
+            sameSegments({ witnessed: evidence, stored: candidate.segments }) &&
+            DateTime.isLessThanOrEqualTo(startedAt, input.now)
+        )
+      )
+      return O.all({ review, witness }).pipe(
+        O.map(({ review, witness }) => ({
+          pattern: review.pattern,
+          failure: candidate.failure.kind,
+          startedAt: witness.startedAt
+        }))
+      )
+    }),
+    A.getSomes
+  )
   const groups = A.groupBy(assessed, (row) => row.pattern)
   const matching = R.get(groups, input.assessment.pattern).pipe(O.getOrElse(() => []))
-  const times = A.map(matching, (row) => row.startedAt).pipe(A.sort(DateTime.Order))
+  const times = pipe(
+    matching,
+    A.map((row) => row.startedAt),
+    A.sort(DateTime.Order)
+  )
   const spanDays = O.all({ first: A.head(times), last: A.last(times) }).pipe(
     O.map(({ first, last }) => Math.floor(Duration.toDays(DateTime.distance(first, last)))),
     O.getOrElse(() => 0)
@@ -107,7 +141,7 @@ export const assessLoop = (input: {
   const proposal =
     matching.length < loopBar.cases || spanDays < loopBar.spanDays
       ? O.none<LoopProposal>()
-      : S.decodeUnknownOption(LoopProposal)({
+      : S.decodeOption(LoopProposal)({
           repository: input.repository,
           kind,
           path,
@@ -127,16 +161,47 @@ export const assessLoop = (input: {
  *
  * @category predicates
  */
-export const carriesLoopEvidence = (text: string, candidates: ReadonlyArray<ReplayCandidate>): boolean =>
-  Str.includes("[REDACTED:")(text) ||
-  quotesSession(
-    text,
-    A.map(candidates, (row) => row.transcript)
-  ) ||
-  A.some(
-    candidates,
-    (row) =>
-      Str.includes(candidateKey(row))(text) ||
-      (row.session.sessionId.length >= 12 && Str.includes(row.session.sessionId)(text)) ||
-      A.some(row.segments, (digest) => Str.includes(digest)(text))
-  )
+export const carriesLoopEvidence: {
+  /**
+   * Data-last: supply the private candidates first, for a pipe.
+   *
+   * **Example** (Checking publication text in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { carriesLoopEvidence } from "./LoopProposal.task.ts"
+   *
+   * pipe("The validation was missed.", carriesLoopEvidence([]))
+   * // => false
+   * ```
+   */
+  (candidates: ReadonlyArray<ReplayCandidate>): (text: string) => boolean
+  /**
+   * Data-first: supply the publication text and private candidates.
+   *
+   * **Example** (Refusing a redaction placeholder)
+   *
+   * ```ts
+   * import { carriesLoopEvidence } from "./LoopProposal.task.ts"
+   *
+   * carriesLoopEvidence("A placeholder remains [REDACTED:key].", [])
+   * // => true
+   * ```
+   */
+  (text: string, candidates: ReadonlyArray<ReplayCandidate>): boolean
+} = dual(
+  2,
+  (text: string, candidates: ReadonlyArray<ReplayCandidate>): boolean =>
+    Str.includes("[REDACTED:")(text) ||
+    quotesSession(
+      text,
+      A.map(candidates, (row) => row.transcript)
+    ) ||
+    A.some(
+      candidates,
+      (row) =>
+        Str.includes(candidateKey(row))(text) ||
+        (row.session.sessionId.length >= 12 && Str.includes(row.session.sessionId)(text)) ||
+        A.some(row.segments, (digest) => Str.includes(digest)(text))
+    )
+)

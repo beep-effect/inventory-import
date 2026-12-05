@@ -298,10 +298,33 @@ const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Re
   )
 })
 
+const isLoopTarget = (input: { readonly base: string; readonly branch: string }) =>
+  input.base === "main" && /^agent-loop\/proposal-[a-f0-9]{40}$/.test(input.branch)
+
+const verifyOpenTarget = Effect.fn("Pr.verifyOpenTarget")(function* (input: {
+  readonly request: OpenRequest
+  readonly branch: string
+}): Effect.fn.Return<void, RepoError, Repo | GitHub> {
+  const { request, branch } = input
+  if (request.agentLoop && !isLoopTarget({ base: request.base, branch }))
+    return yield* RepoError.make({
+      path: branch,
+      message: "Open a loop proposal into main from its prepared branch through agents loop-proposal."
+    })
+  yield* pushed(branch)
+  if (!request.revert) yield* notReverting(`origin/${request.base}`)
+  if (request.sweep) yield* oneSweep(branch)
+})
+
+const openingLabels = (request: OpenRequest): ReadonlyArray<string> => [
+  ...(request.sweep ? [SWEEP_LABEL] : []),
+  ...(request.agentLoop ? [loopLabel] : [])
+]
+
 /**
  * `pr open`: refuses unless the branch's head is on origin, a branch that puts a file back to its copy before a change
  * its base has (unless `revert`), and a sweep while another sweep is open; opens the pull
- * request with the body (labelled `sweep` when it is one) and stamps it `opened`, or, when one is open for the branch,
+ * request with the body and labels and stamps it `opened`, or, when one is open for the branch,
  * leaves its title, body text and labels alone and stamps it again.
  *
  * @category commands
@@ -311,14 +334,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
 ): Effect.fn.Return<PrOutcome, RepoError, Repo | GitHub | SessionSources> {
   const github = yield* GitHub
   const branch = yield* currentBranch
-  if (request.agentLoop && (request.base !== "main" || !/^agent-loop\/proposal-[a-f0-9]{40}$/.test(branch)))
-    return yield* RepoError.make({
-      path: branch,
-      message: "Open a loop proposal into main from its prepared branch through agents loop-proposal."
-    })
-  yield* pushed(branch)
-  if (!request.revert) yield* notReverting(`origin/${request.base}`)
-  if (request.sweep) yield* oneSweep(branch)
+  yield* verifyOpenTarget({ request, branch })
   const open = yield* github.openFor(branch)
   if (O.isSome(open)) {
     const result = yield* stampLive({ pr: open.value, role: "Pushed", replacement: O.none() })
@@ -346,7 +362,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
       base: request.base,
       head: branch,
       draft: request.draft,
-      labels: [...(request.sweep ? [SWEEP_LABEL] : []), ...(request.agentLoop ? [loopLabel] : [])]
+      labels: openingLabels(request)
     })
   )
   const created = yield* github.view(number)

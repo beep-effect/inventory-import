@@ -30,6 +30,10 @@ before its outcomes are read. The Worker withholds candidates whose session or s
 
 Step 3 stays doing until real capture and a qualifying published proposal provide the acceptance evidence. Hosted CI
 has tests with invented records for grouping, the exact fourteen-day boundary, duplicate and stale evidence,
-planted transcript text and erase marks. The rollout still needs the deployed loop route and credential, the
-`agent-loop` label, the rebuild machine’s weekly timer and the first qualifying record. Step 4 still needs that first PR’s own outcome
-rows and the thirty-day observation after its merge.
+planted transcript text and erase marks. The [repository has the `agent-loop` label](https://github.com/beep-effect/inventory-import/labels/agent-loop).
+The [ingest stack](../../../packages/infra/src/AgentRecord.stack.ts) declares the `AGENT_LOOP` binding and the
+Worker exposes the loop candidate routes in source. The [outcome](../../../packages/tooling/tool/agent-record/systemd/agent-outcomes.timer)
+and [briefing](../../../packages/tooling/tool/agent-record/systemd/agent-briefings.timer) timers in the checkout
+are hourly. The checkout has no weekly loop unit or named rebuild host. Its presence on a host and the live
+Worker route and credential remain unverified. Step 4 still needs the first qualifying PR’s own outcome rows
+and the thirty-day observation after its merge.

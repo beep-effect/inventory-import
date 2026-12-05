@@ -85,11 +85,10 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("the Worker's l
         O.map(kept, (row) => row.transcript),
         sample.transcript
       )
-      yield* Effect.promise(async () => {
-        const bucket = await worker.getR2Bucket("EVIDENCE")
-        await bucket.put(erasedSessionMark(candidate.session), "")
-      })
-      expect(yield* store.get(candidateKey(candidate))).toEqual(O.none())
+      const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
+      yield* Effect.promise(() => bucket.put(erasedSessionMark(candidate.session), ""))
+      const erased = yield* store.get(candidateKey(candidate))
+      expect(erased).toEqual(O.none())
       const outside = yield* S.decodeEffect(ObjectKey)("evidence/octocat/invented/run/file.seg")
       const refusedOutside = yield* Effect.match(store.get(outside), {
         onFailure: () => "refused",
