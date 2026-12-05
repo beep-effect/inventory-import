@@ -219,6 +219,7 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       memory,
       commandLine,
       cwd,
+      openPaths: Effect.succeed(A.empty<string>()),
       uptime,
       host,
       self,
@@ -356,7 +357,7 @@ export const guardSpawner = (input: {
         yield* Ref.update(input.events, A.append("spawn"))
         const released = input.released
         if (P.isNotUndefined(released)) yield* Effect.addFinalizer(() => Ref.update(input.events, A.append(released)))
-        const Exited = Data.tagged<Extract<ChildProcessSpawner.ExitStatus, { readonly _tag: "Exited" }>>("Exited")
+        const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
         const exitCode = Effect.map(Deferred.await(input.exit), ChildProcessSpawner.ExitCode)
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(900),

@@ -61,8 +61,7 @@ export declare namespace WorkStatus {
   export type Encoded = string
 }
 
-const Exited = Data.tagged<Extract<ChildProcessSpawner.ExitStatus, { readonly _tag: "Exited" }>>("Exited")
-const Signaled = Data.tagged<Extract<ChildProcessSpawner.ExitStatus, { readonly _tag: "Signaled" }>>("Signaled")
+const { Exited, Signaled } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 
 /**
  * The child-process exit status read from the supervisor's private pipe.

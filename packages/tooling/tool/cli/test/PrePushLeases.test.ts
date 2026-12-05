@@ -29,6 +29,7 @@ import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as Random from "effect/Random"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -208,7 +209,7 @@ describe("the hook's old folders", () => {
     )
     assertSome(
       legacyKeptFor({ entry: LegacyFolder.make({ ...clone, inUse: true }), now, hooks: [], blind: O.none() }),
-      "a process works inside it"
+      "a process works inside it or has a path in it open"
     )
     assertSome(
       legacyKeptFor({
@@ -240,14 +241,14 @@ describe("the hook's old folders", () => {
   it("all stay where the processes cannot be read, since none is then proved out of use", () => {
     const blind = O.some("the processes in /proc cannot be listed here")
     expect(legacyKeptFor({ entry: clone, now, hooks: [], blind })).toEqual(blind)
-    const ref = LegacyRef.make({ ref: "refs/beep/pre-push/beep-base-3F6hYV", folder: O.none(), modified: hoursAgo(5) })
+    const ref = LegacyRef.make({ ref: "refs/beep/pre-push/beep-base-3F6hYV", folders: [], modified: hoursAgo(5) })
     expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false, blind })).toEqual(blind)
   })
 
   it("leave their base ref while a hook runs, while the base folder is kept, or for two hours", () => {
     const ref = LegacyRef.make({
       ref: "refs/beep/pre-push/beep-base-3F6hYV",
-      folder: O.none(),
+      folders: [],
       modified: hoursAgo(5)
     })
     expect(legacyRefKeptFor({ ref, now, hooks: [], folderKept: false, blind: O.none() })).toEqual(O.none())
@@ -356,6 +357,7 @@ interface Opened {
 interface Fixture {
   readonly root: string
   readonly cache: string
+  readonly proc: string
   readonly git: (args: ReadonlyArray<string>) => Effect.Effect<string, RepoError>
 }
 
@@ -368,6 +370,7 @@ interface Fixture {
 const withLeases = <A, E>(input: {
   readonly memoryCache: boolean
   readonly memoryTmp?: boolean
+  readonly cacheSuffix?: string
   readonly blind?: boolean
   readonly namespace?: number
   readonly body: (fixture: Fixture) => Effect.Effect<A, E, Needs>
@@ -382,7 +385,11 @@ const withLeases = <A, E>(input: {
       const hostPath = yield* Config.String("PATH")
       const root = yield* fs.realPath(repo.root)
       const proc = path.join(root, ".fixture-proc")
-      const cache = path.join(root, ".fixture-cache")
+      // The fixture's leases have a usable socket budget even when tests inherit a nested TMPDIR from a hook.
+      const shortCache = yield* fs
+        .makeTempDirectoryScoped({ directory: "/tmp", prefix: "beep-" })
+        .pipe(Effect.flatMap(fs.realPath))
+      const cache = path.join(shortCache, input.cacheSuffix ?? "cache")
       const machineId = path.join(root, ".fixture-machine-id")
       yield* fs.makeDirectory(cache, { recursive: true })
       yield* fs.writeFileString(machineId, "0123456789abcdef0123456789abcdef\n")
@@ -398,6 +405,16 @@ const withLeases = <A, E>(input: {
       })
       yield* fs.makeDirectory(path.join(proc, "self", "ns"), { recursive: true })
       yield* fs.symlink(`pid:[${input.namespace ?? namespace}]`, path.join(proc, "self", "ns", "pid"))
+      yield* Effect.forEach(
+        processes,
+        (process) => {
+          const task = path.join(proc, `${process.pid}`, "task", `${process.pid}`)
+          return fs
+            .makeDirectory(path.join(task, "fd"), { recursive: true })
+            .pipe(Effect.andThen(fs.symlink(root, path.join(task, "cwd"))))
+        },
+        { discard: true }
+      )
       const git = (args: ReadonlyArray<string>) =>
         repo.run("git", args).pipe(Effect.map((answer) => Str.trim(answer.stdout)))
       const leases = PrePushLeases.layerAt({ machineId }).pipe(
@@ -410,12 +427,41 @@ const withLeases = <A, E>(input: {
       })
       const built = yield* Layer.build(leases).pipe(Effect.provideService(ConfigProvider.ConfigProvider, variables))
       return yield* input
-        .body({ root, cache, git })
+        .body({ root, cache, proc, git })
         .pipe(Effect.provideContext(built), Effect.provideService(ConfigProvider.ConfigProvider, variables))
     })
   )
 
 describe("the sweep at a hook's start", () => {
+  it.effect("keeps the directory as proof of a prior-boot lease until its locked ref can be deleted", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const name = `0badbeef-${namespace}-200-7000-cc`
+        const folder = path.join(home.folder, name)
+        const ref = `refs/beep/pre-push/${name}`
+        const lock = path.join(root, ".git", `${ref}.lock`)
+        yield* fs.makeDirectory(folder)
+        yield* git(["update-ref", ref, "HEAD"])
+        yield* fs.writeFileString(lock, "")
+
+        const blocked = yield* leases.sweep
+        const kept = yield* fs.exists(folder)
+        expect([blocked.folders, blocked.refs, kept]).toEqual([0, 0, true])
+        expect(A.join(blocked.kept, " ")).toContain(`${ref} could not be deleted`)
+
+        yield* fs.remove(lock)
+        const retried = yield* leases.sweep
+        const left = yield* fs.exists(folder)
+        expect([retried.folders, retried.refs, left]).toEqual([1, 1, false])
+      })
+    })
+  )
+
   it.effect(
     "removes exactly the dead leases' folders and refs, and leaves the live, the doubtful and what is no lease",
     () =>
@@ -529,6 +575,10 @@ describe("a lease's folder", () => {
           strictEqual(passed.tmp, path.join(cache, "beep", "t", owner.nonce))
           strictEqual(passed.holds, passed.name)
           strictEqual(failed.holds, failed.name)
+          const entries = yield* fs.readDirectory(tmpRootOf(cache))
+          const listed = yield* leases.leftovers({ legacyIn: [], measure: false })
+          deepStrictEqual(entries, [".steps-lock.sqlite"])
+          deepStrictEqual([listed.temporary, listed.strays], [[], []])
         })
       })
   )
@@ -555,6 +605,43 @@ describe("a lease's folder", () => {
     })
   )
 
+  it.effect("rejects a cache path beyond the UTF-8 socket budget before making the lease home or TMPDIR", () =>
+    withLeases({
+      memoryCache: false,
+      cacheSuffix: Str.repeat(25)("é"),
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
+        assertTrue(Str.includes(`${tmpRootOf(cache)} is too long`)(refused.message))
+        assertTrue(Str.includes("Set XDG_CACHE_HOME to a shorter folder on disk")(refused.message))
+        assertFalse(yield* fs.exists(path.join(cache, "beep")))
+      })
+    })
+  )
+
+  it.live("gives exactly one concurrent open a shared nonce and leaves the winner's TMPDIR intact", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const attempt = leases.open.pipe(Random.withSeed("same nonce"), Effect.result)
+        const outcomes = yield* Effect.all([attempt, attempt], { concurrency: 2 })
+        const successes = A.filter(outcomes, Result.isSuccess)
+        const failures = A.filter(outcomes, Result.isFailure)
+        strictEqual(A.length(successes), 1)
+        strictEqual(A.length(failures), 1)
+        const { success: lease } = O.getOrThrow(A.head(successes))
+        const { failure } = O.getOrThrow(A.head(failures))
+        assertTrue(Str.includes(`${lease.tmp} is already there`)(failure.message))
+        strictEqual(yield* fs.readFileString(path.join(lease.tmp, ".beep-lease")), lease.name)
+      })
+    })
+  )
+
   it.effect("is not opened where its TMPDIR's name is taken, and the folder there is left as it is", () =>
     withLeases({
       memoryCache: false,
@@ -577,6 +664,26 @@ describe("a lease's folder", () => {
         strictEqual(work, "another session's\n")
         assertFalse(leaseFileMade)
         deepStrictEqual(leaseFolders, [])
+      })
+    })
+  )
+
+  it.effect("refuses a linked coordination file before it creates the lease", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const tmpRoot = tmpRootOf(cache)
+        const elsewhere = path.join(cache, "elsewhere")
+        yield* fs.makeDirectory(tmpRoot, { recursive: true })
+        yield* fs.writeFileString(elsewhere, "someone's file")
+        yield* fs.symlink(elsewhere, path.join(tmpRoot, ".steps-lock.sqlite"))
+        const refused = yield* leases.open.pipe(Effect.scoped, Effect.flip)
+        assertTrue(Str.includes("is not a regular file")(refused.message))
+        strictEqual(yield* fs.readFileString(elsewhere), "someone's file")
+        assertFalse(yield* fs.exists(path.join(cache, "beep", "pre-push")))
       })
     })
   )
@@ -636,11 +743,110 @@ describe("the steps' temporary folders", () => {
         const report = yield* leases.sweep
         const left = yield* fs.readDirectory(tmpRoot)
         const pointedAt = yield* fs.exists(path.join(elsewhere, ".beep-lease"))
-        deepStrictEqual(A.sort(left, Order.String), ["bb", "cc"])
+        deepStrictEqual(A.sort(left, Order.String), [".steps-lock.sqlite", "bb", "cc"])
         assertTrue(pointedAt)
         deepStrictEqual([report.leftovers, report.folders, report.kept.length], [3, 4, 2])
         assertTrue(A.some(report.kept, Str.includes(`does not hold lease ${namesAnother}`)))
         assertTrue(A.some(report.kept, Str.includes("is not a folder itself (a link, a file, or unread)")))
+      })
+    })
+  )
+
+  it.effect("retries an earlier-boot lease after Git fails and after the TMPDIR marker has been removed", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache, git, root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const name = `0badbeef-${namespace}-300-5555-aa`
+        const ref = `refs/beep/pre-push/${name}`
+        const locked = path.join(root, ".git", ref + ".lock")
+        const local = path.join(home.folder, name)
+        const tmpRoot = tmpRootOf(cache)
+        const staged = path.join(tmpRoot, `.lease-${name}`)
+        const reused = path.join(tmpRoot, "aa")
+        const live = `${boot}-${namespace}-200-7000-aa`
+        yield* fs.makeDirectory(local)
+        yield* git(["update-ref", ref, "HEAD"])
+        yield* fs.writeFileString(locked, "")
+        // An interrupted sweep has already staged the retired TMPDIR and deleted its marker.
+        yield* fs.makeDirectory(staged, { recursive: true })
+        yield* fs.writeFileString(path.join(staged, "remaining"), "old data")
+        yield* fs.makeDirectory(reused)
+        yield* fs.writeFileString(path.join(reused, ".beep-lease"), live)
+        const first = yield* leases.sweep
+        const retained = yield* fs.exists(local)
+        const stagedAfter = yield* fs.exists(staged)
+        deepStrictEqual([first.folders, first.refs, retained, stagedAfter], [1, 0, true, false])
+        assertTrue(A.some(first.kept, Str.includes(`${ref} could not be deleted`)))
+
+        yield* fs.remove(locked)
+        const retry = yield* leases.sweep
+        const remainingHome = yield* fs.exists(local)
+        const liveMarker = yield* fs.readFileString(path.join(reused, ".beep-lease"))
+        deepStrictEqual([retry.folders, retry.refs, remainingHome, liveMarker], [1, 1, false, live])
+      })
+    })
+  )
+
+  it.effect("keeps the earlier-boot home when the confirmed TMPDIR cannot be removed, then retries", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache, git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const name = `0badbeef-${namespace}-300-5555-aa`
+        const ref = `refs/beep/pre-push/${name}`
+        const local = path.join(home.folder, name)
+        const tmpRoot = tmpRootOf(cache)
+        const staged = path.join(tmpRoot, `.lease-${name}`)
+        const temporary = path.join(tmpRoot, "aa")
+        yield* fs.makeDirectory(local)
+        yield* git(["update-ref", ref, "HEAD"])
+        yield* fs.makeDirectory(temporary, { recursive: true })
+        yield* fs.writeFileString(path.join(temporary, ".beep-lease"), name)
+        yield* fs.writeFileString(staged, "a conflicting path blocks removal")
+        const first = yield* leases.sweep
+        deepStrictEqual([first.folders, first.refs], [0, 1])
+        assertTrue(yield* fs.exists(local))
+        assertTrue(yield* fs.exists(temporary))
+        yield* fs.remove(staged)
+        const retry = yield* leases.sweep
+        deepStrictEqual([retry.folders, retry.refs], [2, 0])
+        assertFalse(yield* fs.exists(local))
+        assertFalse(yield* fs.exists(temporary))
+      })
+    })
+  )
+
+  it.live("two sweeps retire one orphan even when both start at once", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const tmp = path.join(tmpRootOf(cache), "aa")
+        const name = `${boot}-${namespace}-300-5555-aa`
+        yield* fs.makeDirectory(tmp, { recursive: true })
+        yield* fs.writeFileString(path.join(tmp, ".beep-lease"), name)
+        const reports = yield* Effect.all([leases.sweep, leases.sweep], { concurrency: 2 })
+        deepStrictEqual(
+          A.sort(
+            A.map(reports, (report) => report.folders),
+            Order.Number
+          ),
+          [0, 1]
+        )
+        deepStrictEqual(
+          A.flatMap(reports, (report) => report.kept),
+          []
+        )
+        assertFalse(yield* fs.exists(tmp))
       })
     })
   )
@@ -693,7 +899,7 @@ describe("the steps' temporary folders", () => {
         assertTrue(A.some(lines, (line) => Str.startsWith("TEMP")(line) && Str.includes(`DEAD lease ${dead}`)(line)))
         const report = yield* leases.sweep
         const left = yield* fs.readDirectory(tmpRoot)
-        deepStrictEqual(A.sort(left, Order.String), ["ee", "gg", "hh", "zz"])
+        deepStrictEqual(A.sort(left, Order.String), [".steps-lock.sqlite", "ee", "gg", "hh", "zz"])
         deepStrictEqual([report.leftovers, report.folders, report.kept.length], [1, 1, 1])
         assertTrue(
           A.every(
@@ -753,8 +959,8 @@ describe("the listing of leftovers", () => {
         expect(byFolder("beep-baseline-Cc2222")).toEqual(O.some(["Baseline", false]))
         expect(byFolder("other-clone")).toEqual(O.none())
         expect(byFolder("beep-base-Xy12Ab")).toEqual(O.some(["Base", true]))
-        expect(A.map(found.legacyRefs, (each) => [each.ref, each.folder])).toEqual([
-          ["refs/beep/pre-push/beep-base-Xy12Ab", O.some(path.join(temporary, "beep-base-Xy12Ab"))]
+        expect(A.map(found.legacyRefs, (each) => [each.ref, each.folders])).toEqual([
+          ["refs/beep/pre-push/beep-base-Xy12Ab", [path.join(temporary, "beep-base-Xy12Ab")]]
         ])
       })
     })
@@ -784,14 +990,90 @@ const oldCheckout = Effect.fnUntraced(function* (input: {
 })
 
 describe("the removal of the hook's old folders", () => {
-  it.effect("takes an old checkout of this repository that nothing works in, three hours untouched", () =>
+  it.effect("takes an unused old checkout found from a relative scan root", () =>
     withLeases({
       memoryCache: false,
       body: Effect.fnUntraced(function* ({ root }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const path = yield* Path.Path
         const leases = yield* PrePushLeases
         const temporary = yield* oldCheckout({ root })
-        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const report = yield* leases.removeLegacy({ legacyIn: [path.relative(path.resolve("."), temporary)] })
         expect([report.folders, report.kept]).toEqual([1, []])
+      })
+    })
+  )
+
+  it.effect("keeps a checkout held open by a thread whose working folder is elsewhere", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, proc }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const folder = path.join(temporary, "beep-pre-push-Old111")
+        const task = path.join(proc, "200", "task", "201")
+        yield* fs.makeDirectory(path.join(task, "fd"), { recursive: true })
+        yield* fs.symlink(root, path.join(task, "cwd"))
+        yield* fs.symlink(path.join(folder, ".git", "objects", "info", "alternates"), path.join(task, "fd", "0"))
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const left = yield* fs.exists(folder)
+        expect([report.folders, left]).toEqual([0, true])
+        expect(A.join(report.kept, " ")).toContain("has a path in it open")
+      })
+    })
+  )
+
+  it.effect("keeps a checkout when a live process's descriptors cannot be listed", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, proc }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const temporary = yield* oldCheckout({ root })
+        const folder = path.join(temporary, "beep-pre-push-Old111")
+        yield* fs.remove(path.join(proc, "200", "task", "200", "fd"), { recursive: true })
+        const report = yield* leases.removeLegacy({ legacyIn: [temporary] })
+        const left = yield* fs.exists(folder)
+        expect([report.folders, left]).toEqual([0, true])
+        expect(A.join(report.kept, " ")).toContain("open paths could not be checked")
+      })
+    })
+  )
+
+  it.effect("keeps a legacy ref until every matching base folder can be removed", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ root, proc, git }: Fixture): Effect.fn.Return<void, Failure, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const name = "beep-base-Xy12Ab"
+        const ref = `refs/beep/pre-push/${name}`
+        const roots = [path.join(root, "one"), path.join(root, "two")]
+        const first = path.join(root, "one", name)
+        const second = path.join(root, "two", name)
+        const cwd = path.join(proc, "200", "task", "200", "cwd")
+        yield* fs.makeDirectory(first, { recursive: true })
+        yield* fs.makeDirectory(second, { recursive: true })
+        yield* fs.remove(cwd)
+        yield* fs.symlink(second, cwd)
+        yield* git(["update-ref", ref, "HEAD"])
+        const midnight = DateTime.makeUnsafe("2020-01-01T00:00:00Z").pipe(DateTime.toEpochMillis) / 1000
+        yield* Effect.forEach([first, second, path.join(root, ".git", ref)], (entry) =>
+          fs.utimes(entry, midnight, midnight)
+        )
+        yield* DateTime.makeUnsafe("2020-01-01T03:00:00Z").pipe(DateTime.toEpochMillis, TestClock.setTime)
+
+        const held = yield* leases.removeLegacy({ legacyIn: roots })
+        expect([held.folders, held.refs]).toEqual([1, 0])
+        expect(A.join(held.kept, " ")).toContain("its base folder is kept")
+
+        yield* fs.remove(cwd)
+        yield* fs.symlink(root, cwd)
+        const cleared = yield* leases.removeLegacy({ legacyIn: roots })
+        expect([cleared.folders, cleared.refs]).toEqual([1, 1])
       })
     })
   )

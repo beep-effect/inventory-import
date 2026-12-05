@@ -127,30 +127,24 @@ the lease folder for a short folder of the lease's own, `<cache>/beep/t/<nonce>`
 `<nonce>` the one the lease's name ends with), a real folder and not a link, so a tool that resolves `TMPDIR` gets the
 short path too. The clones, the baseline and the base ref stay where they were; the `TOOLS` line names both folders.
 
-- **Made with the lease.** `open` makes `<cache>/beep/t`, then the nonce's folder not recursively, so a folder already
-  there fails the open with a sentence naming it and is never taken over. Failing, not drawing another nonce: the
-  nonce is drawn from 36^6 values, so a folder already there is almost never a chance clash and is worth a look, and
-  nothing of the run is made yet. It writes `.beep-lease` with the lease's name. The tmpfs and ramfs refusal is read
-  for this folder on its own, since a mount may lie between it and the lease home.
-- **Removed with the lease.** The release removes it after the lease folder and its ref, each failure said. The
-  sweep, for a lease it judged dead, removes `<cache>/beep/t/<that lease's decoded nonce>` only when `lstat` says it is
-  a folder, `<cache>/beep/t` is a folder itself and not a link, and its `.beep-lease` (a file of at most 64 bytes)
-  holds exactly that lease's name, with the same `removeFolder`; anything else is kept on a `KEPT` line. A live or
-  doubted lease keeps it.
-- **A TMPDIR with no lease** (a hook killed between the two removals, or between making the two) is listed by
-  `ci leftovers` as `TEMP` with its age, size and the lease its `.beep-lease` names. The sweep removes it only when that
-  file decodes as a lease name whose nonce is the folder's own name and `leaseVerdictOf` proves its owner gone, by a
-  path built from the decoded nonce. Because `<cache>/beep/t` is shared by every repository and by machines sharing a
-  home, that owner is judged as one with no folder in this machine's lease home: another boot is a doubt, not a death.
-  A folder with no readable `.beep-lease`, or one that names no lease of its own name, is listed and never removed;
-  a link there is a stray.
-- **The length, as a test.** `tmpRootOf` and `tmpFolderOf`, which `open` builds the folder with, and `fitsUnixSocket`
-  show that for a home of ordinary length the failing test's socket fits under the new folder and did not under the
-  lease's `tmp`.
+- **Made with the lease.** The hook resolves the cache path and checks the UTF-8 byte length for the longest
+  nonce and the PostgreSQL socket before creating anything. A path that is too long asks for a shorter disk
+  `XDG_CACHE_HOME`. The hook still checks the temporary folder's mount separately from the lease home. It refuses an
+  occupied nonce, records the local lease folder, writes the marker in a folder named for the full lease, then renames
+  that folder into place as the short TMPDIR.
+- **Removed with the lease.** Opens, releases and sweeps hold a SQLite writer lock on the same temporary root. The CLI
+  process owns the lock, and the database stays in place when the lock is released. The sweep verifies the short
+  folder's exact marker before renaming the folder to a path named for its full lease. A process that stops during
+  recursive deletion leaves that path as proof of ownership even if deletion already removed the marker. The home
+  folder still proves local ownership until the ref and confirmed matching TMPDIR are both gone.
+- **A TMPDIR with no lease** is listed by `ci leftovers` as `TEMP` with its age, size and owner evidence. The sweep
+  requires a decodable lease with a matching nonce and marker, or a staged folder named for that lease. With no lease
+  folder in the machine-keyed home, an earlier boot remains a doubt. Unmarked nonce folders and symlinks are kept.
 
 Nothing was run for the mend: no test, type check, law or hook, while the host measures. CI runs the new cases of
-`PrePushLeases.test.ts` first. Not checked: the full preflight to its PASS line under the new `TMPDIR`. The cases of
-a folder already there (a fixed seed draws the same nonce twice) and of a `TMPDIR` alone on a tmpfs have tests.
+`PrePushLeases.test.ts` first. Not checked: the full preflight to its PASS line under the new `TMPDIR`. Tests cover
+an occupied nonce, a tmpfs mount at the temporary root, the UTF-8 socket budget, simultaneous opens and sweeps,
+and cleanup retry after a ref lock or an interrupted deletion.
 
 ## The kill test, to run on the host
 
