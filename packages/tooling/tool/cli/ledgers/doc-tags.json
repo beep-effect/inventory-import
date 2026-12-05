@@ -1,8 +1,4 @@
 {
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.rules.ts#@example": 1,
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCheck.check.ts#@example": 3,
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyPin.rules.ts#@example": 10,
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetupSteps.rules.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts#@example": 2,
   "packages/tooling/tool/cli/src/commands/Laws/Reach.schema.ts#@example": 1,

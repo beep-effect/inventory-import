@@ -556,8 +556,6 @@ const fullChecked = Effect.fn("AlchemyRepin.fullChecked")(function* ({
  * A move of the pin to `commit` (seven to forty hex characters, or "main"), with the full check at the end unless
  * `fullCheck` is false.
  *
- * @example yield* alchemyRepin({ commit: "449ba5c", fullCheck: false })
- *
  * @category programs
  */
 export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({

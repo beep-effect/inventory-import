@@ -193,7 +193,14 @@ const memberPaths = ({
  * The blocks of Alchemy one file imports: each name imported or re-exported from a module of Alchemy, the names read
  * off a namespace import, and a module imported for nothing more.
  *
- * @example blocksIn({ file: "a.ts", source: 'import * as D from "@alchemy.run/domain"\nD.Decision' })
+ * **Example** (Reading a domain block through its imported namespace)
+ *
+ * ```ts
+ * import { blocksIn } from "./AlchemyCeiling.rules.ts"
+ *
+ * const source = 'import * as D from "@alchemy.run/domain"\nD.Decision'
+ * blocksIn({ file: "sample.ts", source }) // => [{ module: "@alchemy.run/domain", path: [] }, { module: "@alchemy.run/domain", path: ["Decision"] }]
+ * ```
  */
 export const blocksIn = ({ file, source }: { readonly file: string; readonly source: string }): ReadonlyArray<Read> => {
   const parsed = parseSync(file, source, { sourceType: "module", lang: Str.endsWith(".tsx")(file) ? "tsx" : "ts" })

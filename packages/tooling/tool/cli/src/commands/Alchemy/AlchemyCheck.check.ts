@@ -37,8 +37,6 @@ export const readPin = Effect.gen(function* () {
 /**
  * Every manifest git would commit but the root's, from the root, in git's order, the ones that are there.
  *
- * @example yield* workspaceManifests // ["apps/inventory/package.json", …]
- *
  * @category programs
  */
 export const workspaceManifests = Effect.gen(function* () {
@@ -68,7 +66,16 @@ export const workspaceManifests = Effect.gen(function* () {
 /**
  * The hash the lockfile names a file by: `sha512-` and the SHA-512 of its bytes in base64.
  *
- * @example yield* integrityOf(bytes) // "sha512-…"
+ * **Example** (Writing the SHA-512 integrity of empty input)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+import * as Digest from "effect/crypto/Digest"
+ * import { integrityOf } from "./AlchemyCheck.check.ts"
+ *
+ * const digest = await Effect.runPromise(integrityOf(new Uint8Array(0)).pipe(Effect.provide(Digest.layerWebCrypto)))
+ * digest // => "sha512-z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg=="
+ * ```
  *
  * @category programs
  */
@@ -122,8 +129,6 @@ export const pinState = Effect.fn("AlchemyCheck.pinState")(function* (
 
 /**
  * The check of a pin: each problem said on standard error and the run failed, or the sentence that says it agrees.
- *
- * @example yield* alchemyCheck(pin) // "  19 files of commit 449ba5c match sources.json; …"
  *
  * @category programs
  */
