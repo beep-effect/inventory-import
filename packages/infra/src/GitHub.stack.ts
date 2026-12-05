@@ -340,7 +340,8 @@ export const github = Effect.gen(function* () {
     conditions: { include: ["~DEFAULT_BRANCH"] },
     bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
-    mergeQueue: { mergeMethod: "MERGE", groupingStrategy: "ALLGREEN" },
+    // Two groups leave half the runners for pull requests. Every entry must pass, including the hold check.
+    mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 2, groupingStrategy: "ALLGREEN" },
     requiredStatusChecks: {
       checks: A.map(requiredChecks, (context) => ({ context })),
       strictRequiredStatusChecksPolicy: false

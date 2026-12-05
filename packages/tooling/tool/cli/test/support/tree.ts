@@ -213,3 +213,44 @@ export const mergedTwice = Effect.fn("mergedTwice")(function* <E, R>(input: {
   yield* mergeWork("2099-01-01T12:51:00Z")
   yield* git(["checkout", "-q", "--detach", Str.trim(pull.stdout)])
 })
+
+/** Commits everything in the tree on the branch HEAD is on, with a test's name and no signature. */
+export const committed = Effect.fn("committed")(function* (message: string): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  yield* repo.run("git", ["add", "--all"])
+  yield* repo.run("git", [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.test",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    message
+  ])
+})
+
+/**
+ * Builds the checkout of a merge group's run from the branch `onMain` leaves: the group queued ahead commits what
+ * `earlier` writes on top of the `main` it left, which `main` does not hold yet; HEAD then moves to a branch named by
+ * `branch` from that commit's hash, as GitHub names a group's branch for the commit it built the group on, and this
+ * pull request's change, what `ours` writes, is committed there. Gives back the earlier group's commit.
+ */
+export const queuedBehind = Effect.fn("queuedBehind")(function* <E, R>(input: {
+  readonly earlier: Effect.Effect<void, E, R>
+  readonly ours: Effect.Effect<void, E, R>
+  readonly branch: (earlier: string) => string
+}): Effect.fn.Return<string, E | RepoError, R | Repo> {
+  const repo = yield* Repo
+  yield* input.earlier
+  yield* committed("the group queued ahead")
+  const ahead = yield* repo.run("git", ["rev-parse", "HEAD"])
+  const earlier = Str.trim(ahead.stdout)
+  yield* repo.run("git", ["checkout", "-q", "-b", input.branch(earlier)])
+  yield* input.ours
+  yield* committed("this pull request")
+  return earlier
+})

@@ -17,12 +17,17 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
-import type * as Statement from "effect/sql/Statement"
 
-import { D1, NoRows } from "@beep/d1/D1"
+import type { SQL } from "drizzle-orm"
+import { and, desc, eq, exists, inArray, isNull, notExists, notInArray, sql } from "drizzle-orm"
+
+import { NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { TakeBackState, changedItemsShown } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
@@ -38,135 +43,342 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import type { Scope as ImportScope, ImportStoreKit } from "./importKit.ts"
+import { importBatch } from "../ImportBatch.table.ts"
+import { importDraft } from "../ImportDraft.table.ts"
+import { importOutcome } from "../ImportOutcome.table.ts"
+import { importReplaced } from "../ImportReplaced.table.ts"
+import { item } from "../Item.table.ts"
+import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
-/** The members that take a confirm back and read what confirms and take-backs did. */
-export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches">) => {
-  const { sql, batch, run, Scope, Ids, Count, TakeBackScope, findBatches } = deps
+// The confirms a take-back marked, as a subquery.
+const ofTakeBack = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly takeBack: string }) =>
+  input.db
+    .select({ id: importBatch.id })
+    .from(importBatch)
+    .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.takeBackId, input.takeBack)))
+// The confirms of an import still in force, as a subquery.
+const inForce = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }) =>
+  input.db
+    .select({ id: importBatch.id })
+    .from(importBatch)
+    .where(
+      and(eq(importBatch.organizationId, input.org), eq(importBatch.importId, input.id), isNull(importBatch.takeBackId))
+    )
+// The sum of one count over the confirms a take-back marked.
+const takenBackSum = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly takeBack: string
+  readonly count: SQL
+}): SQL =>
+  sql`${input.db
+    .select({ n: sql`COALESCE(SUM(${input.count}), 0)` })
+    .from(importBatch)
+    .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.takeBackId, input.takeBack)))}`
+// How many rows of a table match, as a value inside a statement.
+const countOf = (input: {
+  readonly db: DrizzleBuilders
+  readonly from: typeof item | typeof importReplaced
+  readonly where: SQL | undefined
+}): SQL =>
+  sql`${input.db
+    .select({ n: sql`COUNT(*)` })
+    .from(input.from)
+    .where(input.where)}`
+// An outcome row whose take-back undid it: it reads as taken back, with no reason and no decider.
+const takenBackOutcome = {
+  outcome: sql`'TakenBack'`,
+  reason: sql`''`,
+  reasonFormat: sql`NULL`,
+  decidedBy: sql`NULL`,
+  decidedByName: sql`NULL`
+}
+// Items the import created that changed since (`kept`: those an earlier take-back kept; otherwise those a take-back
+// now would keep), as the condition over `item`.
+const changedCreated = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+  readonly kept: boolean
+}): SQL | undefined =>
+  and(
+    eq(item.organizationId, input.org),
+    eq(item.importId, input.id),
+    sql`${item.revision} > 1`,
+    input.kept ? notInArray(item.batchId, inForce(input)) : inArray(item.batchId, inForce(input))
+  )
+// Stored items the import replaced that changed since the replace, as the condition over `importReplaced` joined to
+// the item; `kept` as above.
+const changedReplaced = (input: {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+  readonly kept: boolean
+}): SQL | undefined =>
+  and(
+    eq(importReplaced.organizationId, input.org),
+    eq(importReplaced.importId, input.id),
+    ...(input.kept
+      ? [eq(importReplaced.restored, sql`0`), notInArray(importReplaced.batchId, inForce(input))]
+      : [sql`${item.revision} <> ${importReplaced.revisionAfter}`, inArray(importReplaced.batchId, inForce(input))])
+  )
+const replacedItem = and(eq(item.organizationId, importReplaced.organizationId), eq(item.id, importReplaced.itemId))
+
+/** The members that take a confirm back and read what confirms and take-backs did, their statements resolved once. */
+export const takeBackOf = Effect.fnUntraced(function* (
+  deps: ImportStoreKit & Pick<ImportReads, "findBatches">
+): Effect.fn.Return<
+  Pick<ImportStoreShape, "takeBack" | "history" | "takeBackState" | "takeBackCounts"> &
+    Pick<TakeBackPreviewStoreShape, "preview">,
+  never,
+  Drizzle
+> {
+  const { batch, run, Scope, Ids, Count, TakeBackScope, findBatches } = deps
 
   // -- Taking a confirm back -----------------------------------------------------------------------------
 
-  const ofTakeBack: {
-    (takeBack: string): (org: string) => Statement.Fragment
-    (org: string, takeBack: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, takeBack: string): Statement.Fragment =>
-      sql`(SELECT id FROM importBatch WHERE organizationId = ${org} AND takeBackId = ${takeBack})`
-  )
   // First: mark the confirms in force that were asked for. Every later statement acts only on the confirms this
   // take-back marked, so a second press, which marks none, writes nothing.
-  const markConfirms = D1.statement({
+  const markConfirms = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: Ids,
-    execute: (r) => sql`UPDATE importBatch SET takeBackId = ${r.takeBack}, takenBackById = ${r.actor},
-          takenBackByName = ${r.name}, takenBackAt = ${r.at}
-        WHERE organizationId = ${r.org} AND importId = ${r.id} AND takeBackId IS NULL
-          AND id IN (SELECT value FROM json_each(${r.confirms}))
-        RETURNING id`
+    build: ({ request: r, db }) =>
+      db
+        .update(importBatch)
+        .set({ takeBackId: r.takeBack, takenBackById: r.actor, takenBackByName: r.name, takenBackAt: r.at })
+        .where(
+          and(
+            eq(importBatch.organizationId, r.org),
+            eq(importBatch.importId, r.id),
+            isNull(importBatch.takeBackId),
+            sql`${importBatch.id} IN (SELECT value FROM json_each(${r.confirms}))`
+          )
+        )
+        .returning({ id: importBatch.id })
   })
   // Then the stored items those confirms replaced go back to their copies, each only while it is still at the
   // revision the replace gave it: one someone edited, or a later import replaced again, is kept as it is. A pass
   // marks the copies it will use, then writes them; a second pass reaches an item two confirms of this take-back
   // replaced in turn, now back at the revision the earlier replace gave it.
-  const flagRestorable = D1.statement({
+  const flagRestorable = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importReplaced SET restored = 1
-        WHERE organizationId = ${r.org} AND restored = 0 AND batchId IN ${ofTakeBack(r.org, r.takeBack)}
-          AND EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org} AND item.id = importReplaced.itemId
-            AND item.revision = importReplaced.revisionAfter)`
+    build: ({ request: r, db }) =>
+      db
+        .update(importReplaced)
+        .set({ restored: sql`1` })
+        .where(
+          and(
+            eq(importReplaced.organizationId, r.org),
+            eq(importReplaced.restored, sql`0`),
+            inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack })),
+            exists(
+              db
+                .select({ one: sql`1` })
+                .from(item)
+                .where(
+                  and(
+                    eq(item.organizationId, r.org),
+                    eq(item.id, importReplaced.itemId),
+                    eq(item.revision, importReplaced.revisionAfter)
+                  )
+                )
+            )
+          )
+        )
   })
-  const restoreItems = D1.statement({
+  const restoreItems = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE item SET name = p.name, description = p.description, category = p.category,
-          uom = p.uom, unitCost = p.unitCost, quantityOnHand = p.quantityOnHand, reorderPoint = p.reorderPoint,
-          isActive = p.isActive, lotTracked = p.lotTracked, tags = p.tags, firstReceivedOn = p.firstReceivedOn,
-          discontinuedOn = p.discontinuedOn, dimensions = p.dimensions, vendors = p.vendors, revision = p.revision,
-          updatedById = p.updatedById, updatedBy = p.updatedBy, updatedAt = p.updatedAt
-        FROM importReplaced AS p
-        WHERE item.organizationId = ${r.org} AND p.organizationId = ${r.org} AND p.itemId = item.id
-          AND p.restored = 1 AND item.revision = p.revisionAfter
-          AND p.batchId IN ${ofTakeBack(r.org, r.takeBack)}`
+    build: ({ request: r, db }) =>
+      db
+        .update(item)
+        .set({
+          name: sql`${importReplaced.name}`,
+          description: sql`${importReplaced.description}`,
+          category: sql`${importReplaced.category}`,
+          uom: sql`${importReplaced.uom}`,
+          unitCost: sql`${importReplaced.unitCost}`,
+          quantityOnHand: sql`${importReplaced.quantityOnHand}`,
+          reorderPoint: sql`${importReplaced.reorderPoint}`,
+          isActive: sql`${importReplaced.isActive}`,
+          lotTracked: sql`${importReplaced.lotTracked}`,
+          tags: sql`${importReplaced.tags}`,
+          firstReceivedOn: sql`${importReplaced.firstReceivedOn}`,
+          discontinuedOn: sql`${importReplaced.discontinuedOn}`,
+          dimensions: sql`${importReplaced.dimensions}`,
+          vendors: sql`${importReplaced.vendors}`,
+          revision: sql`${importReplaced.revision}`,
+          updatedById: sql`${importReplaced.updatedById}`,
+          updatedBy: sql`${importReplaced.updatedBy}`,
+          updatedAt: sql`${importReplaced.updatedAt}`
+        })
+        .from(importReplaced)
+        .where(
+          and(
+            eq(item.organizationId, r.org),
+            eq(importReplaced.organizationId, r.org),
+            eq(importReplaced.itemId, item.id),
+            eq(importReplaced.restored, sql`1`),
+            eq(item.revision, importReplaced.revisionAfter),
+            inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+          )
+        )
   })
   // Counted once the items are put back and before any is removed: what this take-back removes (items still at
   // revision 1), restores (copies it used) and keeps (items it created, or replaced, that someone changed since).
-  const countTakeBack = D1.statement({
+  const countTakeBack = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importBatch SET
-          removed = (SELECT COUNT(*) FROM item
-            WHERE organizationId = ${r.org} AND batchId = importBatch.id AND revision = 1),
-          restored = (SELECT COUNT(*) FROM importReplaced
-            WHERE organizationId = ${r.org} AND batchId = importBatch.id AND restored = 1),
-          kept = (SELECT COUNT(*) FROM item
-            WHERE organizationId = ${r.org} AND batchId = importBatch.id AND revision > 1)
-            + (SELECT COUNT(*) FROM importReplaced
-              WHERE organizationId = ${r.org} AND batchId = importBatch.id AND restored = 0)
-        WHERE organizationId = ${r.org} AND takeBackId = ${r.takeBack}`
+    build: ({ request: r, db }) => {
+      const items = (revision: SQL) =>
+        countOf({
+          db,
+          from: item,
+          where: and(eq(item.organizationId, r.org), eq(item.batchId, importBatch.id), revision)
+        })
+      const copies = (restored: SQL) =>
+        countOf({
+          db,
+          from: importReplaced,
+          where: and(
+            eq(importReplaced.organizationId, r.org),
+            eq(importReplaced.batchId, importBatch.id),
+            eq(importReplaced.restored, restored)
+          )
+        })
+      return db
+        .update(importBatch)
+        .set({
+          removed: items(sql`${item.revision} = 1`),
+          restored: copies(sql`1`),
+          kept: sql`${items(sql`${item.revision} > 1`)} + ${copies(sql`0`)}`
+        })
+        .where(and(eq(importBatch.organizationId, r.org), eq(importBatch.takeBackId, r.takeBack)))
+    }
   })
-  const takenBackLine = D1.statement({
+  const takenBackLine = yield* Drizzle.statement({
     Request: S.Struct({ ...TakeBackScope.fields, activity: S.String, fileName: S.String }),
     Result: NoRows,
-    execute: (r) => {
-      const removed = sql`(SELECT COALESCE(SUM(removed), 0) FROM importBatch
-          WHERE organizationId = ${r.org} AND takeBackId = ${r.takeBack})`
-      const kept = sql`(SELECT COALESCE(SUM(kept), 0) FROM importBatch
-          WHERE organizationId = ${r.org} AND takeBackId = ${r.takeBack})`
-      const restored = sql`(SELECT COALESCE(SUM(restored), 0) FROM importBatch
-          WHERE organizationId = ${r.org} AND takeBackId = ${r.takeBack})`
-      return sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-          SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'TookBack', '', ${r.at},
-            json_object('_tag', 'TookBack', 'fileName', ${r.fileName}, 'removed', ${removed},
-              'restored', ${restored}, 'kept', ${kept})
-          WHERE EXISTS ${ofTakeBack(r.org, r.takeBack)}`
+    build: ({ request: r, db }) => {
+      const sum = (count: SQL) => takenBackSum({ db, org: r.org, takeBack: r.takeBack, count })
+      return db.insert(activity).select(
+        db
+          .select({
+            id: sql`${r.activity}`.as("id"),
+            organizationId: sql`${r.org}`.as("organizationId"),
+            actorId: sql`${r.actor}`.as("actorId"),
+            actorName: sql`${r.name}`.as("actorName"),
+            action: sql`'TookBack'`.as("action"),
+            detail: sql`''`.as("detail"),
+            createdAt: sql`${r.at}`.as("createdAt"),
+            fact: sql`json_object('_tag', 'TookBack', 'fileName', ${r.fileName}, 'removed', ${sum(sql`${importBatch.removed}`)},
+              'restored', ${sum(sql`${importBatch.restored}`)}, 'kept', ${sum(sql`${importBatch.kept}`)})`.as("fact")
+          })
+          .from(sql`(SELECT 1)`)
+          .where(exists(ofTakeBack({ db, org: r.org, takeBack: r.takeBack })))
+      )
     }
   })
   // The rows whose items go, while the items are still there to say which rows they are.
-  const markOutcomes = D1.statement({
+  const markOutcomes = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (
-      r
-    ) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', reasonFormat = NULL, decidedBy = NULL,
-          decidedByName = NULL
-        WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Created'
-          AND EXISTS (SELECT 1 FROM item WHERE item.organizationId = ${r.org} AND item.importId = ${r.id}
-            AND item.sourceRow = importOutcome.rowNumber AND item.sourcePart = importOutcome.part
-            AND item.revision = 1 AND item.batchId IN ${ofTakeBack(r.org, r.takeBack)})`
+    build: ({ request: r, db }) =>
+      db
+        .update(importOutcome)
+        .set(takenBackOutcome)
+        .where(
+          and(
+            eq(importOutcome.organizationId, r.org),
+            eq(importOutcome.importId, r.id),
+            eq(importOutcome.outcome, sql`'Created'`),
+            exists(
+              db
+                .select({ one: sql`1` })
+                .from(item)
+                .where(
+                  and(
+                    eq(item.organizationId, r.org),
+                    eq(item.importId, r.id),
+                    eq(item.sourceRow, importOutcome.rowNumber),
+                    eq(item.sourcePart, importOutcome.part),
+                    eq(item.revision, sql`1`),
+                    inArray(item.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+                  )
+                )
+            )
+          )
+        )
   })
   // The rows whose replace was undone, from the copies this take-back used.
-  const markReplacedOutcomes = D1.statement({
+  const markReplacedOutcomes = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (
-      r
-    ) => sql`UPDATE importOutcome SET outcome = 'TakenBack', reason = '', reasonFormat = NULL, decidedBy = NULL,
-          decidedByName = NULL
-        WHERE organizationId = ${r.org} AND importId = ${r.id} AND outcome = 'Updated'
-          AND EXISTS (SELECT 1 FROM importReplaced p WHERE p.organizationId = ${r.org} AND p.importId = ${r.id}
-            AND p.sourceRow = importOutcome.rowNumber AND p.sourcePart = importOutcome.part AND p.restored = 1
-            AND p.batchId IN ${ofTakeBack(r.org, r.takeBack)})`
+    build: ({ request: r, db }) =>
+      db
+        .update(importOutcome)
+        .set(takenBackOutcome)
+        .where(
+          and(
+            eq(importOutcome.organizationId, r.org),
+            eq(importOutcome.importId, r.id),
+            eq(importOutcome.outcome, sql`'Updated'`),
+            exists(
+              db
+                .select({ one: sql`1` })
+                .from(importReplaced)
+                .where(
+                  and(
+                    eq(importReplaced.organizationId, r.org),
+                    eq(importReplaced.importId, r.id),
+                    eq(importReplaced.sourceRow, importOutcome.rowNumber),
+                    eq(importReplaced.sourcePart, importOutcome.part),
+                    eq(importReplaced.restored, sql`1`),
+                    inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+                  )
+                )
+            )
+          )
+        )
   })
-  const removeItems = D1.statement({
+  const removeItems = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`DELETE FROM item WHERE organizationId = ${r.org} AND revision = 1
-        AND batchId IN ${ofTakeBack(r.org, r.takeBack)}`
+    build: ({ request: r, db }) =>
+      db
+        .delete(item)
+        .where(
+          and(
+            eq(item.organizationId, r.org),
+            eq(item.revision, sql`1`),
+            inArray(item.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+          )
+        )
   })
   // Taken back once nothing of it is in force; a confirm made in between (another tab) keeps it imported.
-  const settleDraft = D1.statement({
+  const settleDraft = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
-    execute: (r) => sql`UPDATE importDraft SET revision = revision + 1,
-          status = CASE WHEN status = 'Imported' AND NOT EXISTS (SELECT 1 FROM importBatch
-            WHERE organizationId = ${r.org} AND importId = ${r.id} AND takeBackId IS NULL) THEN 'TakenBack'
-            ELSE status END
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND EXISTS ${ofTakeBack(r.org, r.takeBack)}`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDraft)
+        .set({
+          revision: sql`${importDraft.revision} + 1`,
+          status: sql`CASE WHEN ${importDraft.status} = 'Imported' AND ${notExists(
+            inForce({ db, org: r.org, id: r.id })
+          )} THEN 'TakenBack' ELSE ${importDraft.status} END`
+        })
+        .where(
+          and(
+            eq(importDraft.organizationId, r.org),
+            eq(importDraft.id, r.id),
+            exists(ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+          )
+        )
   })
 
   // What the span says: the import, how many confirms were asked for, how it ended, and `refused` when none of them
@@ -245,7 +457,7 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
       function* (
         importId: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError> {
+      ): Effect.fn.Return<ReadonlyArray<ImportEvent>, S.SchemaError | SqlError.SqlError | D1Error> {
         const confirms = yield* findBatches(Scope.make({ org: organizationId, id: importId }))
         // One take-back can reverse several confirms of the import. It is one event, and its numbers are the sums
         // over every confirm it reversed, so "removed" is every item that take-back removed, not the last confirm's.
@@ -282,76 +494,87 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   )
 
   // What a take-back would do now: four reads in one batch, so they describe the same moment.
-  const inForce: {
-    (id: string): (org: string) => Statement.Fragment
-    (org: string, id: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, id: string): Statement.Fragment => sql`(SELECT id FROM importBatch
-      WHERE organizationId = ${org} AND importId = ${id} AND takeBackId IS NULL)`
-  )
-  const confirmsInForce = D1.statement({
+  const confirmsInForce = yield* Drizzle.statement({
     Request: Scope,
     Result: S.Array(S.Struct({ id: ConfirmId })),
-    execute: (r) => sql`SELECT id FROM importBatch WHERE organizationId = ${r.org} AND importId = ${r.id}
-        AND takeBackId IS NULL ORDER BY confirmedAt, rowid`
+    build: ({ request: r, db }) => inForce({ db, org: r.org, id: r.id }).orderBy(importBatch.confirmedAt, sql`rowid`)
   })
-  const removableCount = D1.statement({
+  const removableCount = yield* Drizzle.statement({
     Request: Scope,
     Result: Count,
-    execute: (r) => sql`SELECT COUNT(*) AS n FROM item WHERE organizationId = ${r.org} AND importId = ${r.id}
-        AND revision = 1 AND batchId IN ${inForce(r.org, r.id)}`
+    build: ({ request: r, db }) =>
+      db
+        .select({ n: sql`COUNT(*)`.as("n") })
+        .from(item)
+        .where(
+          and(
+            eq(item.organizationId, r.org),
+            eq(item.importId, r.id),
+            eq(item.revision, sql`1`),
+            inArray(item.batchId, inForce({ db, org: r.org, id: r.id }))
+          )
+        )
   })
   // A stored item a confirm in force replaced, still as the replace left it: a take-back puts it back.
-  const restorableCount = D1.statement({
+  const restorableCount = yield* Drizzle.statement({
     Request: Scope,
     Result: Count,
-    execute: (r) => sql`SELECT COUNT(*) AS n FROM importReplaced p
-        JOIN item i ON i.organizationId = p.organizationId AND i.id = p.itemId
-        WHERE p.organizationId = ${r.org} AND p.importId = ${r.id} AND p.batchId IN ${inForce(r.org, r.id)}
-          AND i.revision = p.revisionAfter`
+    build: ({ request: r, db }) =>
+      db
+        .select({ n: sql`COUNT(*)`.as("n") })
+        .from(importReplaced)
+        .innerJoin(item, replacedItem)
+        .where(
+          and(
+            eq(importReplaced.organizationId, r.org),
+            eq(importReplaced.importId, r.id),
+            inArray(importReplaced.batchId, inForce({ db, org: r.org, id: r.id })),
+            eq(item.revision, importReplaced.revisionAfter)
+          )
+        )
   })
-  // Items the import created that changed since, and stored items it replaced that changed since the replace.
-  // `kept`: those an earlier take-back kept; otherwise those a take-back now would keep.
-  const changedCreated: {
-    (kept: boolean): (r: ImportScope.Encoded) => Statement.Fragment
-    (r: ImportScope.Encoded, kept: boolean): Statement.Fragment
-  } = dual(
-    2,
-    (r: ImportScope.Encoded, kept: boolean): Statement.Fragment =>
-      sql`FROM item
-        WHERE organizationId = ${r.org} AND importId = ${r.id} AND revision > 1
-          AND ${kept ? sql`batchId NOT IN ${inForce(r.org, r.id)}` : sql`batchId IN ${inForce(r.org, r.id)}`}`
-  )
-  const changedReplaced: {
-    (kept: boolean): (r: ImportScope.Encoded) => Statement.Fragment
-    (r: ImportScope.Encoded, kept: boolean): Statement.Fragment
-  } = dual(
-    2,
-    (r: ImportScope.Encoded, kept: boolean): Statement.Fragment =>
-      sql`FROM importReplaced p JOIN item i ON i.organizationId = p.organizationId AND i.id = p.itemId
-        WHERE p.organizationId = ${r.org} AND p.importId = ${r.id}
-          AND ${
-            kept
-              ? sql`p.restored = 0 AND p.batchId NOT IN ${inForce(r.org, r.id)}`
-              : sql`i.revision <> p.revisionAfter AND p.batchId IN ${inForce(r.org, r.id)}`
-          }`
-  )
-  const changedItems = (kept: boolean) =>
-    D1.statement({
+  const changedFields = {
+    sku: item.sku,
+    name: item.name,
+    changedBy: sql`${item.updatedBy}`.as("changedBy"),
+    changedAt: sql`${item.updatedAt}`.as("changedAt")
+  }
+  const changedItemsOf = (kept: boolean) =>
+    Drizzle.statement({
       Request: Scope,
       Result: S.Array(ChangedItem),
-      execute: (r) => sql`SELECT sku, name, updatedBy AS changedBy, updatedAt AS changedAt ${changedCreated(r, kept)}
-          UNION
-          SELECT i.sku, i.name, i.updatedBy AS changedBy, i.updatedAt AS changedAt ${changedReplaced(r, kept)}
-          ORDER BY changedAt DESC, sku`
+      build: ({ request: r, db }) =>
+        db
+          .select(changedFields)
+          .from(item)
+          .where(changedCreated({ db, org: r.org, id: r.id, kept }))
+          .union(
+            db
+              .select(changedFields)
+              .from(importReplaced)
+              .innerJoin(item, replacedItem)
+              .where(changedReplaced({ db, org: r.org, id: r.id, kept }))
+          )
+          .orderBy(desc(sql`changedAt`), sql`sku`)
     })
-  const changedCounts = D1.statement({
+  const changedItems = yield* changedItemsOf(false)
+  const keptItems = yield* changedItemsOf(true)
+  const changedCounts = yield* Drizzle.statement({
     Request: Scope,
     Result: S.Array(TakeBackCounts),
-    execute: (r) => sql`SELECT
-        (SELECT COUNT(*) ${changedCreated(r, false)}) AS kept,
-        (SELECT COUNT(*) ${changedReplaced(r, false)}) AS keptReplaced`
+    build: ({ request: r, db }) =>
+      db
+        .select({
+          kept: countOf({ db, from: item, where: changedCreated({ db, org: r.org, id: r.id, kept: false }) }).as(
+            "kept"
+          ),
+          keptReplaced: sql`${db
+            .select({ n: sql`COUNT(*)` })
+            .from(importReplaced)
+            .innerJoin(item, replacedItem)
+            .where(changedReplaced({ db, org: r.org, id: r.id, kept: false }))}`.as("keptReplaced")
+        })
+        .from(sql`(SELECT 1)`)
   })
 
   /** The five reads `takeBackState` is made of, as one batch hands them back. */
@@ -392,8 +615,8 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
           confirmsInForce(scope),
           removableCount(scope),
           restorableCount(scope),
-          changedItems(false)(scope),
-          changedItems(true)(scope)
+          changedItems(scope),
+          keptItems(scope)
         ])
         return yield* stateOf({ confirms, removable, restorable, changed, kept })
       },
@@ -427,8 +650,8 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
           confirmsInForce(scope),
           removableCount(scope),
           restorableCount(scope),
-          changedItems(false)(scope),
-          changedItems(true)(scope),
+          changedItems(scope),
+          keptItems(scope),
           changedCounts(scope)
         ])
         const state = yield* stateOf({ confirms, removable, restorable, changed, kept })
@@ -443,4 +666,4 @@ export const takeBackOf = (deps: ImportStoreKit & Pick<ImportReads, "findBatches
   )
 
   return { takeBack, history, takeBackState, takeBackCounts, preview }
-}
+})

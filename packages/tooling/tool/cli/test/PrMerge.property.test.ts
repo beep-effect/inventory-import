@@ -23,6 +23,7 @@ import {
   MergeTarget,
   MergeVerdict,
   PrRun,
+  QueueStanding,
   RecheckOutcome
 } from "../src/commands/Pr/PrMerge.schema.ts"
 
@@ -40,6 +41,7 @@ generates({ name: "MergeVerdict", schema: MergeVerdict })
 generates({ name: "RecheckOutcome", schema: RecheckOutcome })
 generates({ name: "MainLanding", schema: MainLanding })
 generates({ name: "MergeSubmission", schema: MergeSubmission })
+generates({ name: "QueueStanding", schema: QueueStanding })
 
 const redOf = (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === "Red")
 

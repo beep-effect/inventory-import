@@ -29,11 +29,12 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * It wrote the candidate, or found one already stored under its key and left it as it was.
+ * It wrote the candidate, found one already stored under its key and left it as it was, or kept nothing because an
+ * erase removed the candidate's session or one of its segments.
  *
  * @category models
  */
-export const PutResult = LiteralKit(["Written", "AlreadyStored"]).pipe(
+export const PutResult = LiteralKit(["Written", "AlreadyStored", "Erased"]).pipe(
   $I.annotate("PutResult", { description: "What a put of a replay candidate did" })
 )
 export type PutResult = typeof PutResult.Type
