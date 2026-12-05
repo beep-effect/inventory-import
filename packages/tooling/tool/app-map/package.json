@@ -33,7 +33,9 @@
     "@noble/hashes": "catalog:",
     "effect": "catalog:",
     "graphql": "16.11.0",
-    "playwright-core": "catalog:"
+    "har-to-openapi": "3.0.1",
+    "playwright-core": "catalog:",
+    "quicktype-core": "26.0.0"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
