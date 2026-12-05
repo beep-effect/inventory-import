@@ -194,7 +194,10 @@ export interface ResolvedColumn<Row> {
 }
 
 // The first place inside a column's type that the floor's list or fields cell cannot draw as its own, by path.
-const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>> => {
+const nestedNotDrawn: {
+  (type: PropertyType, path: ReadonlyArray<string>): (kit: Kit) => O.Option<ReadonlyArray<string>>
+  (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>>
+} = dual(3, (kit: Kit, type: PropertyType, path: ReadonlyArray<string>): O.Option<ReadonlyArray<string>> => {
   const entryOf = (identity: O.Option<ValueTypeApiName>) =>
     O.flatMap(identity, (found) => HashMap.get(kit.byValueType, found))
   const container = PropertyType.isAnyOf(["Array", "Struct"])
@@ -210,10 +213,14 @@ const nestedNotDrawn = (kit: Kit, type: PropertyType, path: ReadonlyArray<string
             : nestedNotDrawn(kit, field.dataType, at)
         })
       : O.none()
-}
+})
 
-const removing = <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> =>
+const removing: {
+  <N extends string>(removed: ReadonlyArray<N> | undefined): (names: ReadonlyArray<N>) => Array<N>
+  <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N>
+} = dual(2, <N extends string>(names: ReadonlyArray<N>, removed: ReadonlyArray<N> | undefined): Array<N> =>
   A.filter(names, (name) => !O.exists(O.fromUndefinedOr(removed), A.contains(name)))
+)
 
 // The data types a total is drawn as when it is not the column's own (a sum of bytes is a whole number, an average a
 // decimal, a sum of floats a double): the floor's cell of that type holds the value to it.
@@ -229,11 +236,19 @@ const drawnAs = (as: PropertyTypeKind): O.Option<PropertyType> =>
     () => O.none()
   )
 
-const entryFor = (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry> =>
+const entryFor: {
+  (definition: PropertyDefinition): (kit: Kit) => O.Option<ValueEntry>
+  (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry>
+} = dual(2, (kit: Kit, definition: PropertyDefinition): O.Option<ValueEntry> =>
   O.flatMap(definition.valueTypeApiName, (identity) => HashMap.get(kit.byValueType, identity))
+)
 
-const matchingType = (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry> =>
+const matchingType: {
+  (tag: PropertyTypeKind): (entry: O.Option<ValueEntry>) => O.Option<ValueEntry>
+  (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry>
+} = dual(2, (entry: O.Option<ValueEntry>, tag: PropertyTypeKind): O.Option<ValueEntry> =>
   O.filter(entry, (found) => found.type.dataType === tag)
+)
 
 // Which level gives the offers: the value type's entry where it says them, else the floor's for the data type.
 const offersLevelOf = (entry: O.Option<ValueEntry>): OffersLevel =>
@@ -245,11 +260,15 @@ const offersLevelOf = (entry: O.Option<ValueEntry>): OffersLevel =>
     })
   )
 
-const offersFrom = (kit: Kit, tag: PropertyTypeKind, level: OffersLevel): Offers =>
+const offersFrom: {
+  (tag: PropertyTypeKind, level: OffersLevel): (kit: Kit) => Offers
+  (kit: Kit, tag: PropertyTypeKind, level: OffersLevel): Offers
+} = dual(3, (kit: Kit, tag: PropertyTypeKind, level: OffersLevel): Offers =>
   OffersLevel.match(level, {
     FromValueType: ({ offers }) => offers,
     FromDataType: () => kit.offersByDataType(tag)
   })
+)
 
 /**
  * The offers a property inherits before a column takes any of them away.
@@ -261,7 +280,7 @@ export const inheritedOffers: {
   (kit: Kit, definition: PropertyDefinition): Offers
 } = dual(2, (kit: Kit, definition: PropertyDefinition): Offers => {
   const tag = definition.dataType.type
-  return offersFrom(kit, tag, offersLevelOf(matchingType(entryFor(kit, definition), tag)))
+  return offersFrom(kit, tag, entryFor(kit, definition).pipe(matchingType(tag), offersLevelOf))
 })
 
 /**
@@ -321,8 +340,12 @@ export const resolveReader: {
   // operand that is not a code ("Foo", "raw-materials") is not, and gets no owner's words.
   const ofItsType = isValueOf(property.definition.dataType)
   // A list of codes holds codes only.
-  const isCode = (codes: ReadonlyArray<string>, value: unknown): boolean =>
+  const isCode: {
+    (value: unknown): (codes: ReadonlyArray<string>) => boolean
+    (codes: ReadonlyArray<string>, value: unknown): boolean
+  } = dual(2, (codes: ReadonlyArray<string>, value: unknown): boolean =>
     A.isArray(value) ? A.every(value, (element) => isCode(codes, element)) : A.some(codes, (code) => code === value)
+  )
   const isOwn = (value: unknown): boolean =>
     ofItsType(value) &&
     O.match(property.definition.options, { onNone: () => true, onSome: (codes) => isCode(codes, value) })
@@ -357,22 +380,34 @@ export const resolveReader: {
   const format = O.fromUndefinedOr(override.format)
   // Absence and a blank value are said alike whatever draws the value. The value is the table's (`value`): a held value
   // its value type reads (a catalog day held as an instant) is drawn as what it reads as.
-  const present = (row: Row, drawValue: (value: unknown) => Drawn): Drawn =>
+  const present: {
+    (drawValue: (value: unknown) => Drawn): (row: Row) => Drawn
+    (row: Row, drawValue: (value: unknown) => Drawn): Drawn
+  } = dual(2, (row: Row, drawValue: (value: unknown) => Drawn): Drawn =>
     O.match(reader.value(row), {
       onNone: () => (required ? Drawn.Missing() : Drawn.Blank()),
       onSome: (value) => (isBlank(O.some(value)) ? Drawn.Blank() : drawValue(value))
     })
-  const drawAs = (row: Row, rule: ValueFormat): Drawn =>
+  )
+  const drawAs: {
+    (rule: ValueFormat): (row: Row) => Drawn
+    (row: Row, rule: ValueFormat): Drawn
+  } = dual(2, (row: Row, rule: ValueFormat): Drawn =>
     present(row, (value) =>
       isOwn(value)
         ? drawFormatted({ tag, value }, rule, rowContext(row, readerSettings()))
         : Drawn.Mismatch({ expected: tag })
     )
-  const previewAs = (row: Row, rule: ValueFormat): O.Option<string> =>
+  )
+  const previewAs: {
+    (rule: ValueFormat): (row: Row) => O.Option<string>
+    (row: Row, rule: ValueFormat): O.Option<string>
+  } = dual(2, (row: Row, rule: ValueFormat): O.Option<string> =>
     reader.value(row).pipe(
       O.filter((value) => !isBlank(O.some(value)) && isOwn(value)),
       O.flatMap((value) => Result.getSuccess(printFormatted({ tag, value }, rule, rowContext(row, readerSettings()))))
     )
+  )
   // An override's cell reads the row as it is held (`get`), once the table's reading of it is of the column's type; a
   // named cell draws the table's value, and reads of the row only the fields it declares.
   const draw = (row: Row): Drawn =>
@@ -405,12 +440,10 @@ export const resolveReader: {
             })
         })
     })
-  const drawTotal = (
-    value: unknown,
-    as: PropertyTypeKind,
-    rule: O.Option<ValueFormat>,
-    unit: O.Option<string>
-  ): Drawn =>
+  const drawTotal: {
+    (as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  } = dual(4, (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
     rule.pipe(
       O.orElse(() => format),
       O.match({
@@ -446,7 +479,11 @@ export const resolveReader: {
         }
       })
     )
-  const drawValue = (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
+  )
+  const drawValue: {
+    (rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
+  } = dual(3, (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn =>
     isBlank(O.some(value))
       ? Drawn.Blank()
       : !isOwn(value)
@@ -475,6 +512,7 @@ export const resolveReader: {
               }
             })
           )
+  )
   return {
     property,
     // The screen's label, else the property's title, else a label made from its name.

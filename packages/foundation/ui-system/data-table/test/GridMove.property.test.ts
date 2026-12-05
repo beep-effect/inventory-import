@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -84,7 +85,10 @@ const outlineOf = (shape: Shape.Encoded): GridOutline =>
     page: shape.page
   })
 
-const atOf = (outline: GridOutline, shape: Shape.Encoded): GridAt => {
+const atOf: {
+  (shape: Shape.Encoded): (outline: GridOutline) => GridAt
+  (outline: GridOutline, shape: Shape.Encoded): GridAt
+} = dual(2, (outline: GridOutline, shape: Shape.Encoded): GridAt => {
   const line = shape.line % outline.lines.length
   const column = shape.column % outline.columns.length
   return GridAt.make({
@@ -96,13 +100,23 @@ const atOf = (outline: GridOutline, shape: Shape.Encoded): GridAt => {
     control: shape.control,
     handle: shape.handle
   })
-}
+})
 
-const exists = (outline: GridOutline, cell: GridCell): boolean =>
-  A.some(outline.lines, (line) => lineKey(line) === cell.line) && A.contains(outline.columns, cell.column)
+const exists: {
+  (cell: GridCell): (outline: GridOutline) => boolean
+  (outline: GridOutline, cell: GridCell): boolean
+} = dual(
+  2,
+  (outline: GridOutline, cell: GridCell): boolean =>
+    A.some(outline.lines, (line) => lineKey(line) === cell.line) && A.contains(outline.columns, cell.column)
+)
 
-const lineIndex = (outline: GridOutline, key: string): number =>
+const lineIndex: {
+  (key: string): (outline: GridOutline) => number
+  (outline: GridOutline, key: string): number
+} = dual(2, (outline: GridOutline, key: string): number =>
   O.getOrThrow(A.findFirstIndex(outline.lines, (line) => lineKey(line) === key))
+)
 
 const isBody = (line: GridLine) => GridLine.guards.Group(line) || GridLine.guards.Item(line)
 
@@ -138,7 +152,10 @@ describe("a key press over any grid", () => {
     ([shape]) => {
       const outline = outlineOf(shape)
       const at = { ...atOf(outline, shape), handle: false }
-      const back = (forward: "Down" | "Right", backward: "Up" | "Left") => {
+      const back: {
+        (backward: "Up" | "Left"): (forward: "Down" | "Right") => void
+        (forward: "Down" | "Right", backward: "Up" | "Left"): void
+      } = dual(2, (forward: "Down" | "Right", backward: "Up" | "Left"): void => {
         const moved = gridIntent(outline, at, forward)
         if (!GridIntent.guards.Focus(moved)) return
         const there = GridAt.make({
@@ -150,7 +167,7 @@ describe("a key press over any grid", () => {
         // On a group's row Left closes the group; it is one stop and does not move.
         if (GridLine.guards.Group(A.getUnsafe(outline.lines, there.focus.line))) return
         expect(returned).toEqual(GridIntent.cases.Focus.make({ cell: at.focus.cell }))
-      }
+      })
       back("Down", "Up")
       back("Right", "Left")
     },

@@ -59,8 +59,12 @@ export const DataTableRangeFilter = ({
   const instance = React.useId()
   const [draft, setDraft] = useAtom(boundsDraftOf(instance))
   const invalidTimer = useAtomValue(oneTimer(instance))
-  const setBoxes = (start: BoxText, end: BoxText) =>
+  const setBoxes: {
+    (end: BoxText): (start: BoxText) => void
+    (start: BoxText, end: BoxText): void
+  } = dual(2, (start: BoxText, end: BoxText): void =>
     setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
+  )
   const setShowInvalid = (next: boolean) =>
     setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
   const settled = BoxText.cases.Settled.make({})

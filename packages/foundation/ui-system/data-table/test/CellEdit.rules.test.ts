@@ -5,12 +5,14 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 import { initial } from "@inventory/data-table/CellEdit.data"
+import type { Step } from "@inventory/data-table/CellEdit.rules"
 import { update } from "@inventory/data-table/CellEdit.rules"
 import { DraftReading } from "@inventory/data-table/values/DraftReading.value"
 import { Intent } from "@inventory/data-table/values/Intent.value"
@@ -44,7 +46,10 @@ const answered = Message.cases.Answered.make({ answer: SaveAnswer.cases.Saved.ma
 const keptMine = Message.cases.KeptMine.make({})
 const tookStored = Message.cases.TookStored.make({})
 
-const step = (state: State, message: Message) => update(state, cell, message)
+const step: {
+  (message: Message): (state: State) => Step
+  (state: State, message: Message): Step
+} = dual(2, (state: State, message: Message): Step => update(state, cell, message))
 const reading = { state: initial, intents: [] }
 
 describe("each dash of the table: no change, no work", () => {

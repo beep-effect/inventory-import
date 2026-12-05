@@ -62,11 +62,18 @@ const withOptions = (options: A.NonEmptyReadonlyArray<string>): Classified => ({
   options: O.some(options)
 })
 const nullable = (classified: Classified): Classified => ({ ...classified, presence: "Nullable" })
-const refused = (
-  path: ReadonlyArray<string>,
-  reason: UntypedReason
-): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> => Result.fail(A.of(UntypedField.make({ path, reason })))
-const refuse = (path: ReadonlyArray<string>, reason: UntypedReason): Classify => refused(path, reason)
+const refused: {
+  (reason: UntypedReason): (path: ReadonlyArray<string>) => Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
+  (path: ReadonlyArray<string>, reason: UntypedReason): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
+} = dual(
+  2,
+  (path: ReadonlyArray<string>, reason: UntypedReason): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> =>
+    Result.fail(A.of(UntypedField.make({ path, reason })))
+)
+const refuse: {
+  (reason: UntypedReason): (path: ReadonlyArray<string>) => Classify
+  (path: ReadonlyArray<string>, reason: UntypedReason): Classify
+} = dual(2, (path: ReadonlyArray<string>, reason: UntypedReason): Classify => refused(path, reason))
 
 /** The identifiers that mean a calendar day: the repository's `CalendarDay`, and the port's `DateValue`. */
 const dayIdentifiers: ReadonlyArray<string> = A.filter(
@@ -94,7 +101,10 @@ const fits: { readonly [T in PropertyTypeKind]: ReadonlyArray<PropertyTypeKind> 
   Struct: ["Struct"]
 }
 
-const hasCheck = (checks: ReadonlyArray<SchemaAST.Check<never>>, id: string): boolean =>
+const hasCheck: {
+  (id: string): (checks: ReadonlyArray<SchemaAST.Check<never>>) => boolean
+  (checks: ReadonlyArray<SchemaAST.Check<never>>, id: string): boolean
+} = dual(2, (checks: ReadonlyArray<SchemaAST.Check<never>>, id: string): boolean =>
   A.some(
     checks,
     (check) =>
@@ -103,6 +113,7 @@ const hasCheck = (checks: ReadonlyArray<SchemaAST.Check<never>>, id: string): bo
         Match.tagsExhaustive({ Filter: () => false, FilterGroup: (group) => hasCheck(group.checks, id) })
       )
   )
+)
 
 /** Reads `annotations.representation.id` on the node itself (not through `resolveAt`, which reads the last check). */
 const representationId = (ast: SchemaAST.AST): O.Option<string> =>
@@ -132,14 +143,17 @@ export const heldRepresentation = (field: HeldField): HeldRepresentation => {
 
 // The value a held field holds inside its absence (an Option's, or a union's one member that is not null or
 // undefined); none where the field is the value itself.
-const heldInside = (field: SchemaAST.AST, representation: HeldRepresentation): O.Option<SchemaAST.AST> => {
+const heldInside: {
+  (representation: HeldRepresentation): (field: SchemaAST.AST) => O.Option<SchemaAST.AST>
+  (field: SchemaAST.AST, representation: HeldRepresentation): O.Option<SchemaAST.AST>
+} = dual(2, (field: SchemaAST.AST, representation: HeldRepresentation): O.Option<SchemaAST.AST> => {
   if (representation === "Option" && SchemaAST.isDeclaration(field)) return A.head(field.typeParameters)
   if (SchemaAST.isUnion(field)) {
     const present = A.filter(field.types, (member) => !isNullish(member))
     if (present.length === 1) return A.head(present)
   }
   return O.none()
-}
+})
 
 // What a field missing from a held shape is compared as: "Unknown".
 const heldThen =
@@ -205,8 +219,12 @@ export const heldMismatch: {
         path
       })
     }
-    const member = (node: SchemaAST.Objects, name: string): O.Option<SchemaAST.AST> =>
+    const member: {
+      (name: string): (node: SchemaAST.Objects) => O.Option<SchemaAST.AST>
+      (node: SchemaAST.Objects, name: string): O.Option<SchemaAST.AST>
+    } = dual(2, (node: SchemaAST.Objects, name: string): O.Option<SchemaAST.AST> =>
       A.findFirst(node.propertySignatures, (field) => field.name === name).pipe(O.map((signature) => signature.type))
+    )
     return A.findFirst(type.fields, ({ apiName, dataType }) =>
       heldThen(member(wantedStruct.value, apiName))((wantedMember) =>
         heldThen(member(foundStruct.value, apiName))((foundMember) =>
@@ -232,20 +250,26 @@ const samePath = A.makeEquivalence(Str.Equivalence)
 // scalar or a struct value type says what it is), and a union of shapes (a struct value type, such as a tagged union
 // of classes). A recursive tree, a tuple, an index signature, a field of no table type, or a refusal below the node
 // stays refused whatever the identifier says.
-const settles = (
-  refused: A.NonEmptyReadonlyArray<UntypedField>,
-  path: ReadonlyArray<string>,
-  declared: PropertyTypeKind
-) => {
-  const [first, ...more] = refused
-  return (
-    A.isReadonlyArrayEmpty(more) &&
-    samePath(first.path, path) &&
-    (UntypedReason.guards.UnknownDeclaration(first.reason)
-      ? isScalar(declared) || declared === "Struct"
-      : UntypedReason.guards.MixedUnion(first.reason) && declared === "Struct")
-  )
-}
+const settles: {
+  (path: ReadonlyArray<string>, declared: PropertyTypeKind): (refused: A.NonEmptyReadonlyArray<UntypedField>) => boolean
+  (refused: A.NonEmptyReadonlyArray<UntypedField>, path: ReadonlyArray<string>, declared: PropertyTypeKind): boolean
+} = dual(
+  3,
+  (
+    refused: A.NonEmptyReadonlyArray<UntypedField>,
+    path: ReadonlyArray<string>,
+    declared: PropertyTypeKind
+  ): boolean => {
+    const [first, ...more] = refused
+    return (
+      A.isReadonlyArrayEmpty(more) &&
+      samePath(first.path, path) &&
+      (UntypedReason.guards.UnknownDeclaration(first.reason)
+        ? isScalar(declared) || declared === "Struct"
+        : UntypedReason.guards.MixedUnion(first.reason) && declared === "Struct")
+    )
+  }
+)
 
 /**
  * A field matched to a known value type by its identifier. When its structure gives a data type, the value type
@@ -253,39 +277,54 @@ const settles = (
  * column. When the structure says nothing (an `S.declare`d cost, a union of classes), the value type says it; any
  * other refusal stands (`settles`).
  */
-const agree = (
-  type: ValueType<unknown, PropertyTypeKind>,
-  identity: ValueTypeApiName,
-  found: Classify,
-  path: ReadonlyArray<string>
-): Classify => {
-  const named = (classified: Classified): Classified => ({
-    ...classified,
-    valueType: O.some(identity),
-    format: type.format
-  })
-  const declared = type.dataType
-  // A decimal value type states the most decimals its values may hold as its column's scale.
-  const declaredType = (tag: SharedValueKind): PropertyType =>
-    tag === "Decimal" ? DecimalType.make({ scale: type.decimals }) : scalarPropertyType(tag)
-  return Result.match(found, {
-    onFailure: (refused) =>
-      !settles(refused, path, declared)
-        ? Result.fail(refused)
-        : isScalar(declared)
-          ? Result.succeed(named(plain(declaredType(declared))))
-          : Result.succeed(named(plain(StructType.make({ fields: [] })))),
-    onSuccess: (classified) =>
-      !A.contains(fits[classified.dataType.type], declared)
-        ? refuse(
-            path,
-            UntypedReason.cases.ValueTypeDisagrees.make({ identity, declared, found: classified.dataType.type })
-          )
-        : isScalar(declared)
-          ? Result.succeed(named({ ...classified, dataType: declaredType(declared) }))
-          : Result.succeed(named(classified))
-  })
-}
+const agree: {
+  (
+    identity: ValueTypeApiName,
+    found: Classify,
+    path: ReadonlyArray<string>
+  ): (type: ValueType<unknown, PropertyTypeKind>) => Classify
+  (
+    type: ValueType<unknown, PropertyTypeKind>,
+    identity: ValueTypeApiName,
+    found: Classify,
+    path: ReadonlyArray<string>
+  ): Classify
+} = dual(
+  4,
+  (
+    type: ValueType<unknown, PropertyTypeKind>,
+    identity: ValueTypeApiName,
+    found: Classify,
+    path: ReadonlyArray<string>
+  ): Classify => {
+    const named = (classified: Classified): Classified => ({
+      ...classified,
+      valueType: O.some(identity),
+      format: type.format
+    })
+    const declared = type.dataType
+    // A decimal value type states the most decimals its values may hold as its column's scale.
+    const declaredType = (tag: SharedValueKind): PropertyType =>
+      tag === "Decimal" ? DecimalType.make({ scale: type.decimals }) : scalarPropertyType(tag)
+    return Result.match(found, {
+      onFailure: (refused) =>
+        !settles(refused, path, declared)
+          ? Result.fail(refused)
+          : isScalar(declared)
+            ? Result.succeed(named(plain(declaredType(declared))))
+            : Result.succeed(named(plain(StructType.make({ fields: [] })))),
+      onSuccess: (classified) =>
+        !A.contains(fits[classified.dataType.type], declared)
+          ? refuse(
+              path,
+              UntypedReason.cases.ValueTypeDisagrees.make({ identity, declared, found: classified.dataType.type })
+            )
+          : isScalar(declared)
+            ? Result.succeed(named({ ...classified, dataType: declaredType(declared) }))
+            : Result.succeed(named(classified))
+    })
+  }
+)
 
 /**
  * Gives the decoded side of one node the port's data type, or refuses it with its path. The mapping:
@@ -337,24 +376,39 @@ export const classify: {
   )
 })
 
-const structField = (
-  name: string,
-  signature: SchemaAST.PropertySignature,
-  valueTypes: ValueTypes,
-  path: ReadonlyArray<string>
-): Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>> =>
-  O.match(decodeFieldName(name), {
-    onNone: () => refused(A.append(path, name), UntypedReason.cases.NotAName.make({ name })),
-    onSome: (apiName) =>
-      Result.map(classify(signature.type, valueTypes, A.append(path, name)), (inner) =>
-        StructFieldType.make({
-          apiName,
-          dataType: inner.dataType,
-          valueTypeApiName: inner.valueType,
-          presence: SchemaAST.isOptional(signature.type) ? "Optional" : inner.presence
-        })
-      )
-  })
+const structField: {
+  (
+    signature: SchemaAST.PropertySignature,
+    valueTypes: ValueTypes,
+    path: ReadonlyArray<string>
+  ): (name: string) => Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>>
+  (
+    name: string,
+    signature: SchemaAST.PropertySignature,
+    valueTypes: ValueTypes,
+    path: ReadonlyArray<string>
+  ): Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>>
+} = dual(
+  4,
+  (
+    name: string,
+    signature: SchemaAST.PropertySignature,
+    valueTypes: ValueTypes,
+    path: ReadonlyArray<string>
+  ): Result.Result<StructFieldType, A.NonEmptyReadonlyArray<UntypedField>> =>
+    O.match(decodeFieldName(name), {
+      onNone: () => refused(A.append(path, name), UntypedReason.cases.NotAName.make({ name })),
+      onSome: (apiName) =>
+        Result.map(classify(signature.type, valueTypes, A.append(path, name)), (inner) =>
+          StructFieldType.make({
+            apiName,
+            dataType: inner.dataType,
+            valueTypeApiName: inner.valueType,
+            presence: SchemaAST.isOptional(signature.type) ? "Optional" : inner.presence
+          })
+        )
+    })
+)
 
 /**
  * A field keyed by a symbol: no column can be named by it, so it is refused, its path read from the symbol.
@@ -412,7 +466,10 @@ const absentInside =
 const noTableType = (path: ReadonlyArray<string>) => (astTag: SchemaAST.AST["_tag"]) => (): Classify =>
   refuse(path, UntypedReason.cases.NoTableType.make({ astTag }))
 
-const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify =>
+const structural: {
+  (valueTypes: ValueTypes, path: ReadonlyArray<string>): (ast: SchemaAST.AST) => Classify
+  (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify
+} = dual(3, (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify =>
   pipe(
     Match.value(ast),
     Match.tagsExhaustive({
@@ -524,3 +581,4 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
       ObjectKeyword: noTableType(path)("ObjectKeyword")
     })
   )
+)

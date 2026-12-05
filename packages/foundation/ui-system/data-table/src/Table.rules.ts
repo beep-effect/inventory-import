@@ -155,79 +155,100 @@ const byType = ColumnDrawing.cases.ByType.make({})
 const unchecked = { disableChecks: true } as const
 const decodeBuilder = S.decodeUnknownResult(S.toType(TableDefinition), { errors: "all", onExcessProperty: "error" })
 
-const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
-  metadata: Metadata<Row>,
-  kit: Kit<Cells>,
-  names: ReadonlyArray<string>,
-  columns: HashMap.HashMap<string, ColumnOptions<string>>,
-  keep: TableKeep,
-  opening: OpeningOptions<string>
-): DefinitionBuilder<Row, Names, Cells> => ({
-  column: (name, options) =>
-    definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening),
-  keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
-  opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
-  get definition() {
-    const unknownColumns = columns.pipe(
-      HashMap.keys,
-      A.filter((name) => !A.contains(names, name))
-    )
-    if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
-      return Result.fail(
-        A.of(
-          DefinitionProblem.cases.NotADefinition.make({
-            issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
-          })
+const definitionBuilder: {
+  <Cells extends CellsShape>(
+    kit: Kit<Cells>,
+    names: ReadonlyArray<string>,
+    columns: HashMap.HashMap<string, ColumnOptions<string>>,
+    keep: TableKeep,
+    opening: OpeningOptions<string>
+  ): <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
+    metadata: Metadata<Row>
+  ) => DefinitionBuilder<Row, Names, Cells>
+  <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
+    metadata: Metadata<Row>,
+    kit: Kit<Cells>,
+    names: ReadonlyArray<string>,
+    columns: HashMap.HashMap<string, ColumnOptions<string>>,
+    keep: TableKeep,
+    opening: OpeningOptions<string>
+  ): DefinitionBuilder<Row, Names, Cells>
+} = dual(
+  6,
+  <Row, Names extends ReadonlyArray<ColumnName<Row>>, Cells extends CellsShape>(
+    metadata: Metadata<Row>,
+    kit: Kit<Cells>,
+    names: ReadonlyArray<string>,
+    columns: HashMap.HashMap<string, ColumnOptions<string>>,
+    keep: TableKeep,
+    opening: OpeningOptions<string>
+  ): DefinitionBuilder<Row, Names, Cells> => ({
+    column: (name, options) =>
+      definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening),
+    keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
+    opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
+    get definition() {
+      const unknownColumns = columns.pipe(
+        HashMap.keys,
+        A.filter((name) => !A.contains(names, name))
+      )
+      if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
+        return Result.fail(
+          A.of(
+            DefinitionProblem.cases.NotADefinition.make({
+              issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
+            })
+          )
         )
+      }
+      const input = {
+        objectType: metadata.objectType.apiName,
+        keep,
+        derived: metadata.derived,
+        columns: A.map(names, (property) => {
+          const columnWith = (options: ColumnOptions<string>) => {
+            const rule = O.fromUndefinedOr(options.format)
+            return {
+              property,
+              label: O.fromUndefinedOr(options.label),
+              access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
+              drawing: O.match(O.fromUndefinedOr(options.cell), {
+                onNone: () =>
+                  O.match(rule, {
+                    onNone: () => byType,
+                    onSome: (format) => ColumnDrawing.cases.Format.make({ rule: format }, unchecked)
+                  }),
+                onSome: (cell) => ({
+                  // Built unchecked: the definition's decode below checks the name, and refuses a format beside it.
+                  ...ColumnDrawing.cases.Cell.make({ name: CellName.make(cell, unchecked) }, unchecked),
+                  ...O.match(rule, { onNone: () => ({}), onSome: (format) => ({ rule: format }) })
+                })
+              }),
+              parameters: { ...noParameters, ...options.parameters },
+              without: { ...defaultRemovals, ...options.without },
+              opening: { ...defaultOpening, ...options.opening }
+            }
+          }
+          // A column given no options takes none.
+          return columns.pipe(HashMap.get(property), O.match({ onNone: () => columnWith({}), onSome: columnWith }))
+        }),
+        opening: {
+          ...TableOpening.make({}),
+          ...opening,
+          order: O.match(O.fromUndefinedOr(opening.order), {
+            onNone: () => [],
+            onSome: (order) =>
+              A.map(order, ({ property, direction }) => ({ property, direction: O.fromUndefinedOr(direction) }))
+          })
+        }
+      }
+      return decodeBuilder(input).pipe(
+        Result.mapError((error) => A.of(DefinitionProblem.cases.NotADefinition.make({ issue: error.message }))),
+        Result.flatMap(checkDefinition(metadata, kit))
       )
     }
-    const input = {
-      objectType: metadata.objectType.apiName,
-      keep,
-      derived: metadata.derived,
-      columns: A.map(names, (property) => {
-        const columnWith = (options: ColumnOptions<string>) => {
-          const rule = O.fromUndefinedOr(options.format)
-          return {
-            property,
-            label: O.fromUndefinedOr(options.label),
-            access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
-            drawing: O.match(O.fromUndefinedOr(options.cell), {
-              onNone: () =>
-                O.match(rule, {
-                  onNone: () => byType,
-                  onSome: (format) => ColumnDrawing.cases.Format.make({ rule: format }, unchecked)
-                }),
-              onSome: (cell) => ({
-                // Built unchecked: the definition's decode below checks the name, and refuses a format beside it.
-                ...ColumnDrawing.cases.Cell.make({ name: CellName.make(cell, unchecked) }, unchecked),
-                ...O.match(rule, { onNone: () => ({}), onSome: (format) => ({ rule: format }) })
-              })
-            }),
-            parameters: { ...noParameters, ...options.parameters },
-            without: { ...defaultRemovals, ...options.without },
-            opening: { ...defaultOpening, ...options.opening }
-          }
-        }
-        // A column given no options takes none.
-        return columns.pipe(HashMap.get(property), O.match({ onNone: () => columnWith({}), onSome: columnWith }))
-      }),
-      opening: {
-        ...TableOpening.make({}),
-        ...opening,
-        order: O.match(O.fromUndefinedOr(opening.order), {
-          onNone: () => [],
-          onSome: (order) =>
-            A.map(order, ({ property, direction }) => ({ property, direction: O.fromUndefinedOr(direction) }))
-        })
-      }
-    }
-    return decodeBuilder(input).pipe(
-      Result.mapError((error) => A.of(DefinitionProblem.cases.NotADefinition.make({ issue: error.message }))),
-      Result.flatMap(checkDefinition(metadata, kit))
-    )
-  }
-})
+  })
+)
 
 const noParameters = FormatParameters.make({})
 

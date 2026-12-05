@@ -67,14 +67,17 @@ const decodeIdentity = S.decodeOption(ValueTypeApiName)
 // at which a value (2, 1.1, 1.01, ...) is still one of its values. None when it admits a value at the table's bound on a
 // decimal's scale (it bounds none), when it refuses 2 (its guard says nothing of decimals this way), or for any other
 // data type.
-const decimalsOf = (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number> => {
+const decimalsOf: {
+  (schema: S.Schema<unknown>): (dataType: PropertyTypeKind) => O.Option<number>
+  (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number>
+} = dual(2, (dataType: PropertyTypeKind, schema: S.Schema<unknown>): O.Option<number> => {
   if (dataType !== "Decimal") return O.none()
   const is = S.is(schema)
   const admits = (decimals: number): boolean => is(BigDecimal.make(10n ** BigInt(decimals) + 1n, decimals))
   return admits(maximumDecimalScale) || !admits(0)
     ? O.none()
     : A.findFirst(A.range(0, maximumDecimalScale), (decimals) => !admits(decimals + 1))
-}
+})
 
 /**
  * A named value type: a schema, the data type it rests on, and its identity, read from the schema's `identifier`

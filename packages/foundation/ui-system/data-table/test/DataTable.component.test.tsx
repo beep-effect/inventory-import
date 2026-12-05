@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -182,7 +183,10 @@ describe("today's heading, carried", () => {
   })
 
   it("gives a plain heading the others' arrow when Format or Group by applies, and keeps it a label when neither does", () => {
-    const plain = (grouping: boolean, options: ReadonlyArray<{ readonly id: string; readonly words: string }>) =>
+    const plain: {
+      (options: ReadonlyArray<{ readonly id: string; readonly words: string }>): (grouping: boolean) => string
+      (grouping: boolean, options: ReadonlyArray<{ readonly id: string; readonly words: string }>): string
+    } = dual(2, (grouping: boolean, options: ReadonlyArray<{ readonly id: string; readonly words: string }>): string =>
       ReactDOMServer.renderToStaticMarkup(
         <DataTableColumnHeader
           label="Active"
@@ -201,6 +205,7 @@ describe("today's heading, carried", () => {
           {...(grouping ? { grouping: { grouped: false, onToggle: () => undefined } } : {})}
         />
       )
+    )
     const sortable = ReactDOMServer.renderToStaticMarkup(
       <DataTableColumnHeader
         label="Active"
@@ -291,7 +296,10 @@ describe("a long body", () => {
         }}
       />
     )
-  const count = (html: string, text: string) => Str.split(html, text).length - 1
+  const count: {
+    (text: string): (html: string) => number
+    (html: string, text: string): number
+  } = dual(2, (html: string, text: string): number => Str.split(html, text).length - 1)
 
   it("draws every row of 500 or fewer, with no spacer, row count or row index", () => {
     const html = body(155)

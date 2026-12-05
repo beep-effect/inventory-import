@@ -117,8 +117,12 @@ export const DataTableSliderFilter = ({
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const [draft, setDraft] = useAtom(boundsDraftOf(id))
   const invalidTimer = useAtomValue(oneTimer(id))
-  const setBoxes = (start: BoxText, end: BoxText) =>
+  const setBoxes: {
+    (end: BoxText): (start: BoxText) => void
+    (start: BoxText, end: BoxText): void
+  } = dual(2, (start: BoxText, end: BoxText): void =>
     setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
+  )
   const setShowInvalid = (next: boolean) =>
     setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
   const settled = BoxText.cases.Settled.make({})

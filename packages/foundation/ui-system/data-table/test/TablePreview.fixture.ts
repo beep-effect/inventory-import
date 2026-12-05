@@ -1,5 +1,6 @@
 /** Low-level fixtures for resolving rows and error cases outside a checked screen definition. */
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
@@ -23,11 +24,10 @@ interface Preview<Row, Names extends ReadonlyArray<ColumnName<Row>>> extends Tab
 const noParameters = FormatParameters.make({})
 
 // What an override's format breaks: a cell beside it, or the formats policy of the column's data type.
-const formatProblems = <Row, A>(
-  metadata: Metadata<Row>,
-  name: string,
-  override: Override<Row, A>
-): ReadonlyArray<TableProblem> =>
+const formatProblems: {
+  <Row, A>(name: string, override: Override<Row, A>): (metadata: Metadata<Row>) => ReadonlyArray<TableProblem>
+  <Row, A>(metadata: Metadata<Row>, name: string, override: Override<Row, A>): ReadonlyArray<TableProblem>
+} = dual(3, <Row, A>(metadata: Metadata<Row>, name: string, override: Override<Row, A>): ReadonlyArray<TableProblem> =>
   O.match(O.fromUndefinedOr(override.format), {
     onNone: (): ReadonlyArray<TableProblem> => [],
     onSome: (rule) =>
@@ -59,35 +59,49 @@ const formatProblems = <Row, A>(
         )
       )
   })
+)
 
-const makeTable = <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
-  metadata: Metadata<Row>,
-  kit: Kit,
-  named: Named<Row>
-): Preview<Row, Names> => ({
-  metadata,
-  kit,
-  shows: (name) => A.some(named.columns, (column) => column.property.name === name),
-  columns: named.columns,
-  problems: named.problems,
-  column: (name, override) =>
-    A.some(named.columns, (column) => column.property.name === name)
-      ? makeTable(metadata, kit, {
-          columns: A.map(named.columns, (column) =>
-            column.property.name === name
-              ? O.match(O.fromUndefinedOr(override.formats), {
-                  onNone: () => catalogued(metadata, resolve(kit, metadata, name, override), noParameters),
-                  onSome: (formats) => catalogued(metadata, resolve(kit, metadata, name, override), formats)
-                })
-              : column
-          ),
-          problems: A.appendAll(named.problems, formatProblems(metadata, name, override))
-        })
-      : makeTable(metadata, kit, {
-          columns: named.columns,
-          problems: A.append(named.problems, TableProblem.NotAColumn({ name }))
-        })
-})
+const makeTable: {
+  <Row>(
+    kit: Kit,
+    named: Named<Row>
+  ): <Names extends ReadonlyArray<ColumnName<Row>>>(metadata: Metadata<Row>) => Preview<Row, Names>
+  <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
+    metadata: Metadata<Row>,
+    kit: Kit,
+    named: Named<Row>
+  ): Preview<Row, Names>
+} = dual(
+  3,
+  <Row, Names extends ReadonlyArray<ColumnName<Row>>>(
+    metadata: Metadata<Row>,
+    kit: Kit,
+    named: Named<Row>
+  ): Preview<Row, Names> => ({
+    metadata,
+    kit,
+    shows: (name) => A.some(named.columns, (column) => column.property.name === name),
+    columns: named.columns,
+    problems: named.problems,
+    column: (name, override) =>
+      A.some(named.columns, (column) => column.property.name === name)
+        ? makeTable(metadata, kit, {
+            columns: A.map(named.columns, (column) =>
+              column.property.name === name
+                ? O.match(O.fromUndefinedOr(override.formats), {
+                    onNone: () => catalogued(metadata, resolve(kit, metadata, name, override), noParameters),
+                    onSome: (formats) => catalogued(metadata, resolve(kit, metadata, name, override), formats)
+                  })
+                : column
+            ),
+            problems: A.appendAll(named.problems, formatProblems(metadata, name, override))
+          })
+        : makeTable(metadata, kit, {
+            columns: named.columns,
+            problems: A.append(named.problems, TableProblem.NotAColumn({ name }))
+          })
+  })
+)
 
 interface Named<Row> {
   readonly columns: ReadonlyArray<ResolvedColumn<Row>>
@@ -96,7 +110,10 @@ interface Named<Row> {
 
 // The columns of the names, in order. A name the metadata lacks, or a name given before, makes no column and is said
 // as a problem: a column is never dropped without a word.
-const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArray<string>): Named<Row> =>
+const resolveNamed: {
+  (kit: Kit, names: ReadonlyArray<string>): <Row>(metadata: Metadata<Row>) => Named<Row>
+  <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArray<string>): Named<Row>
+} = dual(3, <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArray<string>): Named<Row> =>
   A.reduce(names, { columns: [], problems: [] }, (acc: Named<Row>, name): Named<Row> =>
     A.some(acc.columns, (column) => column.property.name === name)
       ? { columns: acc.columns, problems: A.append(acc.problems, TableProblem.NamedTwice({ name })) }
@@ -114,6 +131,7 @@ const resolveNamed = <Row>(metadata: Metadata<Row>, kit: Kit, names: ReadonlyArr
           }
         )
   )
+)
 
 /** The raw resolver path exercised by the before/after and malformed-row fixtures. */
 export const TablePreview = {

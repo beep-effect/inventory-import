@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 
 import { headingLine, totalsLine } from "@inventory/data-table/GridMove.data"
@@ -206,8 +206,12 @@ describe("a key press in the grid", () => {
 })
 
 describe("the cell that holds the tab stop", () => {
-  const stopAt = (line: string, column: string, lineAt: number, columnAt: number) =>
+  const stopAt: {
+    (column: string, lineAt: number, columnAt: number): (line: string) => O.Option<GridFocus>
+    (line: string, column: string, lineAt: number, columnAt: number): O.Option<GridFocus>
+  } = dual(4, (line: string, column: string, lineAt: number, columnAt: number): O.Option<GridFocus> =>
     O.some(GridFocus.make({ cell: { line, column }, line: lineAt, column: columnAt }))
+  )
 
   it("is the heading's first cell before any cell held it", () => {
     expect(settle(plain, O.none()).cell).toEqual({ line: headingLine, column: "name" })

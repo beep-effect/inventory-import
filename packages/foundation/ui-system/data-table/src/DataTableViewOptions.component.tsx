@@ -15,6 +15,7 @@
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -154,11 +155,12 @@ const placeOf = (columns: ReadonlyArray<ViewColumn>, id: string) =>
     })
   )
 
-const sayOf = (
-  columns: ReadonlyArray<ViewColumn>,
-  id: string,
-  step: "lifted" | "over" | "dropped" | "putBack"
-): string => O.match(placeOf(columns, id), { onNone: () => "", onSome: (at) => movingSentence({ ...at, step }) })
+const sayOf: {
+  (id: string, step: "lifted" | "over" | "dropped" | "putBack"): (columns: ReadonlyArray<ViewColumn>) => string
+  (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string
+} = dual(3, (columns: ReadonlyArray<ViewColumn>, id: string, step: "lifted" | "over" | "dropped" | "putBack"): string =>
+  O.match(placeOf(columns, id), { onNone: () => "", onSome: (at) => movingSentence({ ...at, step }) })
+)
 
 // The drag's words by the columns' labels and places in the whole list: dnd-kit's own say a column's id and count
 // only the columns of the drag's own run.
@@ -278,43 +280,58 @@ const ReorderedColumns = (props: {
 )
 
 // Ctrl+Up and Ctrl+Down in the search box move the highlighted column a place within its run, or say why it stays.
-const stepKey = (
-  event: React.KeyboardEvent<HTMLInputElement>,
-  columns: ReadonlyArray<ViewColumn>,
-  onReorder: (order: ReadonlyArray<string>) => void,
-  say: (text: string) => void
-) => {
-  if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-  event.preventDefault()
-  // The list highlights by an option's words; the option carries its column's id.
-  const id = O.fromNullOr(event.currentTarget.closest("[cmdk-root]")).pipe(
-    O.flatMap((root) => O.fromNullOr(root.querySelector('[cmdk-item][aria-selected="true"]'))),
-    O.flatMap((highlighted) => attributeOf(highlighted, "data-column"))
-  )
-  const by = event.key === "ArrowUp" ? -1 : 1
-  O.flatMap(id, (highlighted) => A.findFirst(columns, (column) => column.id === highlighted)).pipe(
-    O.flatMap((column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)),
-    O.map(([column, at]) =>
-      O.match(stepInList(columns, column.id, by), {
-        onNone: () => {
-          // At the list's own end there is no why to give; elsewhere the column's run, or its being held, is it.
-          const target = at.place + by
-          const outOfBounds = !Num.between(target, { minimum: 1, maximum: at.of })
-          say(
-            outOfBounds
-              ? movingSentence({ ...at, step: "stays" })
-              : movingSentence({ ...at, step: "stays", why: column.run })
-          )
-        },
-        onSome: (order) => {
-          onReorder(order)
-          say(movingSentence({ ...at, place: at.place + by, step: "moved" }))
-        }
-      })
+const stepKey: {
+  (
+    columns: ReadonlyArray<ViewColumn>,
+    onReorder: (order: ReadonlyArray<string>) => void,
+    say: (text: string) => void
+  ): (event: React.KeyboardEvent<HTMLInputElement>) => void
+  (
+    event: React.KeyboardEvent<HTMLInputElement>,
+    columns: ReadonlyArray<ViewColumn>,
+    onReorder: (order: ReadonlyArray<string>) => void,
+    say: (text: string) => void
+  ): void
+} = dual(
+  4,
+  (
+    event: React.KeyboardEvent<HTMLInputElement>,
+    columns: ReadonlyArray<ViewColumn>,
+    onReorder: (order: ReadonlyArray<string>) => void,
+    say: (text: string) => void
+  ): void => {
+    if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+    event.preventDefault()
+    // The list highlights by an option's words; the option carries its column's id.
+    const id = O.fromNullOr(event.currentTarget.closest("[cmdk-root]")).pipe(
+      O.flatMap((root) => O.fromNullOr(root.querySelector('[cmdk-item][aria-selected="true"]'))),
+      O.flatMap((highlighted) => attributeOf(highlighted, "data-column"))
     )
-  )
-}
+    const by = event.key === "ArrowUp" ? -1 : 1
+    O.flatMap(id, (highlighted) => A.findFirst(columns, (column) => column.id === highlighted)).pipe(
+      O.flatMap((column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)),
+      O.map(([column, at]) =>
+        O.match(stepInList(columns, column.id, by), {
+          onNone: () => {
+            // At the list's own end there is no why to give; elsewhere the column's run, or its being held, is it.
+            const target = at.place + by
+            const outOfBounds = !Num.between(target, { minimum: 1, maximum: at.of })
+            say(
+              outOfBounds
+                ? movingSentence({ ...at, step: "stays" })
+                : movingSentence({ ...at, step: "stays", why: column.run })
+            )
+          },
+          onSome: (order) => {
+            onReorder(order)
+            say(movingSentence({ ...at, place: at.place + by, step: "moved" }))
+          }
+        })
+      )
+    )
+  }
+)
 
 /**
  * The View button and its list of columns.

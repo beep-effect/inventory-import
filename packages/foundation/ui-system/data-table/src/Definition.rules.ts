@@ -75,7 +75,10 @@ const samePropertyType = S.toEquivalence(PropertyType)
 // Two derivations said and applied, one missing the same as another missing.
 const sameDerivation = O.makeEquivalence<unknown>((a, b) => a === b)
 
-const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems => {
+const derivedProblems: {
+  (row: RowFacts): (definition: TableDefinition) => Problems
+  (definition: TableDefinition, row: RowFacts): Problems
+} = dual(2, (definition: TableDefinition, row: RowFacts): Problems => {
   const saidByName = R.fromEntries(A.map(definition.derived, ({ property, derivation }) => [property, derivation]))
   const appliedByName = R.fromEntries(A.map(row.derived, ({ property, derivation }) => [property, derivation]))
   return A.flatMap(A.dedupe(A.appendAll(R.keys(saidByName), R.keys(appliedByName))), (property) => {
@@ -83,9 +86,12 @@ const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems =
     const applied = R.get(appliedByName, property)
     return sameDerivation(said, applied) ? [] : [problem.DerivedDiffers.make({ property, said, applied })]
   })
-}
+})
 
-const cellProblems = (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems => [
+const cellProblems: {
+  (type: PropertyType, entry: CellEntry, row: RowFacts): (column: PropertyApiName) => Problems
+  (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems
+} = dual(4, (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems => [
   ...(samePropertyType(type, entry.type)
     ? []
     : [problem.CellForAnotherType.make({ column, cell: entry.name, registered: entry.type, property: type })]),
@@ -119,107 +125,133 @@ const cellProblems = (column: PropertyApiName, type: PropertyType, entry: CellEn
       }
     })
   )
-]
+])
 
-const columnProblems = (
-  specification: ColumnDefinition,
-  definition: PropertyDefinition,
-  row: RowFacts,
-  kit: Kit,
-  tableOpening: TableDefinition["opening"]
-): Problems => {
-  const { property: column, parameters, without, opening, drawing } = specification
-  const properties = row.objectType.properties
-  const type = definition.dataType
-  const dataType = type.type
-  const inherited = inheritedOffers(kit, definition)
-  const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
-  const facet = A.contains(offered, "Facet")
-  // The kind the opening names, else the definition's own.
-  const isDateKind = O.match(opening.filterKind, {
-    onNone: () => conditionKindOf(definition) === "Date",
-    onSome: (kind) => kind === "Date"
-  })
-  const range =
-    dataType === "Date"
-      ? isDateKind && A.contains(offered, "DateRange")
-      : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
-  const listed = PropertyType.guards.Array(type)
-    ? !PropertyType.guards.Array(type.elementType) &&
-      !PropertyType.guards.Struct(type.elementType) &&
-      A.contains(offered, "Contains")
-    : dataType !== "Struct" && facet
-  const parameterSiblings = A.flatMap(
-    A.getSomes([
-      parameters.currency,
-      parameters.unit,
-      parameters.standardUnit,
-      parameters.zone,
-      O.flatMap(parameters.affix, (affix) => affix.prefix),
-      O.flatMap(parameters.affix, (affix) => affix.postfix)
-    ]),
-    (source) => (PropertyOrConstant.guards.PropertyType(source) ? [source.propertyApiName] : [])
-  )
-
-  return [
-    ...ColumnDrawing.match(drawing, {
-      ByType: (): Problems => [],
-      Format: ({ rule }): Problems =>
-        A.map(checkFormat(rule, { name: column, type }, properties), (violation) =>
-          problem.FormatRefused.make({ column, violation })
-        ),
-      Cell: ({ name }): Problems =>
-        kit.cells.pipe(
-          HashMap.get(name),
-          O.match({
-            onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
-            onSome: (entry) => cellProblems(column, type, entry, row)
-          })
-        )
-    }),
-    ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
-      problem.ParameterRefused.make({ column, violation })
-    ),
-    ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
-      kind === conditionKindOf(definition) || (kind === "Select" && facet)
-        ? []
-        : [problem.FilterKindNotFor.make({ column, kind, dataType })]
-    ),
-    ...(A.contains(tableOpening.rangeFilters, column) && !range
-      ? [problem.RangeFilterNotFor.make({ column, dataType })]
-      : []),
-    ...(A.contains(tableOpening.quickFacets, column) && !facet
-      ? [problem.QuickFacetNotFor.make({ column, dataType })]
-      : []),
-    ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
-    ...A.map(
-      [
-        ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),
-        ...A.filter(without.metrics, (offer) => !A.contains(inherited.metrics, offer)),
-        ...A.filter(without.groupings, (offer) => !A.contains(inherited.groupings, offer))
-      ],
-      (offer) => problem.RemovalNotOffered.make({ column, offer })
+const columnProblems: {
+  (
+    definition: PropertyDefinition,
+    row: RowFacts,
+    kit: Kit,
+    tableOpening: TableDefinition["opening"]
+  ): (specification: ColumnDefinition) => Problems
+  (
+    specification: ColumnDefinition,
+    definition: PropertyDefinition,
+    row: RowFacts,
+    kit: Kit,
+    tableOpening: TableDefinition["opening"]
+  ): Problems
+} = dual(
+  5,
+  (
+    specification: ColumnDefinition,
+    definition: PropertyDefinition,
+    row: RowFacts,
+    kit: Kit,
+    tableOpening: TableDefinition["opening"]
+  ): Problems => {
+    const { property: column, parameters, without, opening, drawing } = specification
+    const properties = row.objectType.properties
+    const type = definition.dataType
+    const dataType = type.type
+    const inherited = inheritedOffers(kit, definition)
+    const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
+    const facet = A.contains(offered, "Facet")
+    // The kind the opening names, else the definition's own.
+    const isDateKind = O.match(opening.filterKind, {
+      onNone: () => conditionKindOf(definition) === "Date",
+      onSome: (kind) => kind === "Date"
+    })
+    const range =
+      dataType === "Date"
+        ? isDateKind && A.contains(offered, "DateRange")
+        : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
+    const listed = PropertyType.guards.Array(type)
+      ? !PropertyType.guards.Array(type.elementType) &&
+        !PropertyType.guards.Struct(type.elementType) &&
+        A.contains(offered, "Contains")
+      : dataType !== "Struct" && facet
+    const parameterSiblings = A.flatMap(
+      A.getSomes([
+        parameters.currency,
+        parameters.unit,
+        parameters.standardUnit,
+        parameters.zone,
+        O.flatMap(parameters.affix, (affix) => affix.prefix),
+        O.flatMap(parameters.affix, (affix) => affix.postfix)
+      ]),
+      (source) => (PropertyOrConstant.guards.PropertyType(source) ? [source.propertyApiName] : [])
     )
-  ]
-}
+
+    return [
+      ...ColumnDrawing.match(drawing, {
+        ByType: (): Problems => [],
+        Format: ({ rule }): Problems =>
+          A.map(checkFormat(rule, { name: column, type }, properties), (violation) =>
+            problem.FormatRefused.make({ column, violation })
+          ),
+        Cell: ({ name }): Problems =>
+          kit.cells.pipe(
+            HashMap.get(name),
+            O.match({
+              onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
+              onSome: (entry) => cellProblems(column, type, entry, row)
+            })
+          )
+      }),
+      ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
+        problem.ParameterRefused.make({ column, violation })
+      ),
+      ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
+        kind === conditionKindOf(definition) || (kind === "Select" && facet)
+          ? []
+          : [problem.FilterKindNotFor.make({ column, kind, dataType })]
+      ),
+      ...(A.contains(tableOpening.rangeFilters, column) && !range
+        ? [problem.RangeFilterNotFor.make({ column, dataType })]
+        : []),
+      ...(A.contains(tableOpening.quickFacets, column) && !facet
+        ? [problem.QuickFacetNotFor.make({ column, dataType })]
+        : []),
+      ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
+      ...A.map(
+        [
+          ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),
+          ...A.filter(without.metrics, (offer) => !A.contains(inherited.metrics, offer)),
+          ...A.filter(without.groupings, (offer) => !A.contains(inherited.groupings, offer))
+        ],
+        (offer) => problem.RemovalNotOffered.make({ column, offer })
+      )
+    ]
+  }
+)
 
 // A column marked to edit: never a property a named derivation works out (a value the row already holds may edit),
 // and never one whose data type the editing policy gives no editor.
-const editProblems = (
-  specification: ColumnDefinition,
-  definition: PropertyDefinition,
-  derived: ReadonlyArray<PropertyApiName>
-): Problems => {
-  const column = specification.property
-  return ColumnAccess.is.Edits(specification.access)
-    ? [
-        ...(A.contains(derived, column) ? [problem.DerivedDoesNotEdit.make({ column })] : []),
-        ...(EditorKind.is.None(editorOf(definition))
-          ? [problem.KindDoesNotEdit.make({ column, dataType: definition.dataType.type })]
-          : [])
-      ]
-    : []
-}
+const editProblems: {
+  (
+    definition: PropertyDefinition,
+    derived: ReadonlyArray<PropertyApiName>
+  ): (specification: ColumnDefinition) => Problems
+  (specification: ColumnDefinition, definition: PropertyDefinition, derived: ReadonlyArray<PropertyApiName>): Problems
+} = dual(
+  3,
+  (
+    specification: ColumnDefinition,
+    definition: PropertyDefinition,
+    derived: ReadonlyArray<PropertyApiName>
+  ): Problems => {
+    const column = specification.property
+    return ColumnAccess.is.Edits(specification.access)
+      ? [
+          ...(A.contains(derived, column) ? [problem.DerivedDoesNotEdit.make({ column })] : []),
+          ...(EditorKind.is.None(editorOf(definition))
+            ? [problem.KindDoesNotEdit.make({ column, dataType: definition.dataType.type })]
+            : [])
+        ]
+      : []
+  }
+)
 
 /**
  * Holds a definition against its row and kit and collects every incompatibility.

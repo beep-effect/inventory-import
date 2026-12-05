@@ -29,10 +29,10 @@ const isTableAnnotation = S.is(TableAnnotation)
 const readDefinition = S.decodeUnknownResult(S.toType(TableDefinition), { errors: "all", onExcessProperty: "error" })
 const readObjectName = S.decodeUnknownOption(ObjectTypeApiName)
 
-const readColumn = (
-  fields: S.Struct.Fields,
-  name: PropertyApiName
-): Result.Result<ColumnDefinition, AnnotationProblem> =>
+const readColumn: {
+  (name: PropertyApiName): (fields: S.Struct.Fields) => Result.Result<ColumnDefinition, AnnotationProblem>
+  (fields: S.Struct.Fields, name: PropertyApiName): Result.Result<ColumnDefinition, AnnotationProblem>
+} = dual(2, (fields: S.Struct.Fields, name: PropertyApiName): Result.Result<ColumnDefinition, AnnotationProblem> =>
   O.match(R.get(fields, name), {
     onNone: () => Result.fail(problem.ListedFieldMissing.make({ field: name })),
     onSome: (field) =>
@@ -44,9 +44,13 @@ const readColumn = (
             : Result.fail(problem.AnnotationNotRead.make({ field: name }))
       })
   })
+)
 
 // The row's default table from its table annotation, once that is read.
-const fromTableAnnotation = (row: AnnotatedRow, keep: TableKeep, annotation: TableAnnotation): AnnotationResult => {
+const fromTableAnnotation: {
+  (keep: TableKeep, annotation: TableAnnotation): (row: AnnotatedRow) => AnnotationResult
+  (row: AnnotatedRow, keep: TableKeep, annotation: TableAnnotation): AnnotationResult
+} = dual(3, (row: AnnotatedRow, keep: TableKeep, annotation: TableAnnotation): AnnotationResult => {
   const fields: S.Struct.Fields = row.fields
   const columns = A.map(annotation.columns, (name) => readColumn(fields, name))
   const notListed = A.flatMap(R.toEntries(fields), ([name, field]) => {
@@ -74,7 +78,7 @@ const fromTableAnnotation = (row: AnnotatedRow, keep: TableKeep, annotation: Tab
       })
     }
   })
-}
+})
 
 /**
  * Reads the row's own default table, using the caller's choice of where to keep its state.

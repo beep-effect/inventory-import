@@ -6,7 +6,7 @@
  */
 
 import * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -149,34 +149,51 @@ export interface Spec<Properties extends { readonly [name: string]: PropertySpec
 // One field of a row: its name decoded as a property's, then its type classified; its words read from its key.
 type ClassifiedField = readonly [PropertyApiName, PropertyDefinition, HeldField]
 
-const field = (
-  name: string,
-  signature: SchemaAST.PropertySignature,
-  valueTypes: ValueTypes
-): Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>> =>
-  O.match(decodePropertyName(name), {
-    onNone: () =>
-      Result.fail(A.of(UntypedField.make({ path: [name], reason: UntypedReason.cases.NotAName.make({ name }) }))),
-    onSome: (apiName) =>
-      Result.map(classify(signature.type, valueTypes, [name]), (classified) => {
-        const words = keyAnnotations(signature)
-        const definition = PropertyDefinition.make({
-          dataType: classified.dataType,
-          displayName: words.displayName,
-          description: words.description,
-          valueTypeApiName: classified.valueType,
-          valueFormatting: classified.format,
-          presence: SchemaAST.isOptional(signature.type) ? "Optional" : classified.presence,
-          options: classified.options
+const field: {
+  (
+    signature: SchemaAST.PropertySignature,
+    valueTypes: ValueTypes
+  ): (name: string) => Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>
+  (
+    name: string,
+    signature: SchemaAST.PropertySignature,
+    valueTypes: ValueTypes
+  ): Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>
+} = dual(
+  3,
+  (
+    name: string,
+    signature: SchemaAST.PropertySignature,
+    valueTypes: ValueTypes
+  ): Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>> =>
+    O.match(decodePropertyName(name), {
+      onNone: () =>
+        Result.fail(A.of(UntypedField.make({ path: [name], reason: UntypedReason.cases.NotAName.make({ name }) }))),
+      onSome: (apiName) =>
+        Result.map(classify(signature.type, valueTypes, [name]), (classified) => {
+          const words = keyAnnotations(signature)
+          const definition = PropertyDefinition.make({
+            dataType: classified.dataType,
+            displayName: words.displayName,
+            description: words.description,
+            valueTypeApiName: classified.valueType,
+            valueFormatting: classified.format,
+            presence: SchemaAST.isOptional(signature.type) ? "Optional" : classified.presence,
+            options: classified.options
+          })
+          return [apiName, definition, signature.type] as const
         })
-        return [apiName, definition, signature.type] as const
-      })
-  })
+    })
+)
 
 type Derived<Row> = Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>
 
-const refuse = <Row>(path: ReadonlyArray<string>, reason: UntypedField["reason"]): Derived<Row> =>
+const refuse: {
+  (reason: UntypedField["reason"]): <Row>(path: ReadonlyArray<string>) => Derived<Row>
+  <Row>(path: ReadonlyArray<string>, reason: UntypedField["reason"]): Derived<Row>
+} = dual(2, <Row>(path: ReadonlyArray<string>, reason: UntypedField["reason"]): Derived<Row> =>
   Result.fail(A.of(UntypedField.make({ path, reason })))
+)
 
 const decodePropertyName = S.decodeOption(PropertyApiName)
 const decodeObjectName = S.decodeOption(ObjectTypeApiName)

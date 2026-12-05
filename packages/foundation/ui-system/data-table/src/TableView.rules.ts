@@ -27,12 +27,20 @@ import { leastFlexible, typeIconRoom, widthLeast, widthMost } from "./TableView.
 import type { MoveSide } from "./values/MoveSide.value.ts"
 
 // A column's width added to `sum`: its own, else the least a flexible column gets.
-const plusWidth = (sum: number, layout: ColumnLayout): number =>
+const plusWidth: {
+  (layout: ColumnLayout): (sum: number) => number
+  (sum: number, layout: ColumnLayout): number
+} = dual(2, (sum: number, layout: ColumnLayout): number =>
   O.match(layout.width, { onNone: () => sum + leastFlexible, onSome: (width) => sum + width })
+)
 
 // A column's width taken from `sum`: its own, else the least a flexible column gets.
-const lessWidth = (sum: number, layout: ColumnLayout): number =>
+const lessWidth: {
+  (layout: ColumnLayout): (sum: number) => number
+  (sum: number, layout: ColumnLayout): number
+} = dual(2, (sum: number, layout: ColumnLayout): number =>
   O.match(layout.width, { onNone: () => sum - leastFlexible, onSome: (width) => sum - width })
+)
 
 /**
  * Which columns step aside when a table opens in `room` pixels, as today's Items table decides it (`fitting`): none
@@ -80,15 +88,15 @@ export const initialView: {
   })
 })
 
-const changeColumn = (
-  view: TableView,
-  property: PropertyApiName,
-  change: (column: ColumnView) => ColumnView
-): TableView =>
+const changeColumn: {
+  (property: PropertyApiName, change: (column: ColumnView) => ColumnView): (view: TableView) => TableView
+  (view: TableView, property: PropertyApiName, change: (column: ColumnView) => ColumnView): TableView
+} = dual(3, (view: TableView, property: PropertyApiName, change: (column: ColumnView) => ColumnView): TableView =>
   TableView.make({
     ...view,
     columns: A.map(view.columns, (column) => (column.property === property ? change(column) : column))
   })
+)
 
 /**
  * Hides a column, as its heading's "Hide" does; a hidden one stays hidden.
@@ -172,8 +180,13 @@ export const toggleGroupBy: {
   )
 )
 
-const samePath = (a: GroupPath, b: GroupPath): boolean =>
-  a.length === b.length && A.every(a, (text, index) => text === b[index])
+const samePath: {
+  (b: GroupPath): (a: GroupPath) => boolean
+  (a: GroupPath, b: GroupPath): boolean
+} = dual(
+  2,
+  (a: GroupPath, b: GroupPath): boolean => a.length === b.length && A.every(a, (text, index) => text === b[index])
+)
 
 /**
  * Whether a group is closed.
@@ -329,8 +342,12 @@ export const shownLayout: {
 // -----------------------------------------------------------------------------
 
 // The view with these columns, in this order; a view always has a column, so an empty list leaves it as it was.
-const withColumns = (view: TableView, columns: ReadonlyArray<ColumnView>): TableView =>
+const withColumns: {
+  (columns: ReadonlyArray<ColumnView>): (view: TableView) => TableView
+  (view: TableView, columns: ReadonlyArray<ColumnView>): TableView
+} = dual(2, (view: TableView, columns: ReadonlyArray<ColumnView>): TableView =>
   A.isReadonlyArrayNonEmpty(columns) ? TableView.make({ ...view, columns }) : view
+)
 
 /**
  * The view with its columns grouped by where they are held: the ones held at the start first, then the rest, then the
@@ -373,8 +390,12 @@ export const heldByDefinition: {
   A.some(base.columns, (column) => column.property === property && !ColumnPin.is.None(column.pin))
 )
 
-const indexOf = (view: TableView, property: PropertyApiName): O.Option<number> =>
+const indexOf: {
+  (property: PropertyApiName): (view: TableView) => O.Option<number>
+  (view: TableView, property: PropertyApiName): O.Option<number>
+} = dual(2, (view: TableView, property: PropertyApiName): O.Option<number> =>
   A.findFirstIndex(view.columns, (column) => column.property === property)
+)
 
 /**
  * The shown column a move would swap a column with: the nearest shown one on that side held where it is held (a
@@ -512,11 +533,15 @@ export const stepInList: {
 
 // The width a column is drawn at in the rules below: its own, else the least a flexible column gets, with the view's
 // icon room.
-const setWidth = (view: TableView, column: ColumnView): number =>
+const setWidth: {
+  (column: ColumnView): (view: TableView) => number
+  (view: TableView, column: ColumnView): number
+} = dual(2, (view: TableView, column: ColumnView): number =>
   O.match(column.width, {
     onNone: () => leastFlexible + iconRoom(view),
     onSome: (width) => width + iconRoom(view)
   })
+)
 
 const heldTotal = (view: TableView): number =>
   A.reduce(

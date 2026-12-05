@@ -36,18 +36,24 @@ const readDayParts = S.decodeUnknownOption(S.Tuple([S.Unknown, S.Finite, S.Finit
 // today's filter reads it (`startOfDay` and `endOfDay` set the local clock): each person filters by their own
 // calendar, and "today" is the day their clock says. Every instant below is made and read here, so another zone
 // changes this one place.
-const localInstant = (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number) =>
-  O.fromNullishOr(dayPattern.exec(day)).pipe(
-    O.flatMap((match) => readDayParts(A.map(match, Number))),
-    O.flatMap(([, year, month, date]) => {
-      const made = DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
-        draft.setFullYear(year, month - 1, date + later)
-        draft.setHours(hours, minutes, seconds, ms)
+const localInstant: {
+  (later: number, hours: number, minutes: number, seconds: number, ms: number): (day: string) => O.Option<DateTime.Utc>
+  (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number): O.Option<DateTime.Utc>
+} = dual(
+  6,
+  (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number): O.Option<DateTime.Utc> =>
+    O.fromNullishOr(dayPattern.exec(day)).pipe(
+      O.flatMap((match) => readDayParts(A.map(match, Number))),
+      O.flatMap(([, year, month, date]) => {
+        const made = DateTime.mutate(DateTime.makeUnsafe(0), (draft) => {
+          draft.setFullYear(year, month - 1, date + later)
+          draft.setHours(hours, minutes, seconds, ms)
+        })
+        // A day that does not exist (the thirtieth of February) rolls into the next month: it is not a day.
+        return later === 0 && dayOf(made) !== day ? O.none() : O.some(made)
       })
-      // A day that does not exist (the thirtieth of February) rolls into the next month: it is not a day.
-      return later === 0 && dayOf(made) !== day ? O.none() : O.some(made)
-    })
-  )
+    )
+)
 
 const startOf = (day: string) => localInstant(day, 0, 0, 0, 0, 0)
 const endOf = (day: string) => localInstant(day, 0, 23, 59, 59, 999)
@@ -159,14 +165,27 @@ const endsDay = boundsDay(endOf)
  * @category rules
  */
 export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> => {
-  const leaf = (
-    operator: ConditionOperator,
-    found: FilterModel.PropertyFilter & { readonly value: unknown },
-    day: (value: unknown) => O.Option<string>
-  ): O.Option<RowDraft> =>
-    O.flatMap(nameOf(found), (property) =>
-      O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) }))
-    )
+  const leaf: {
+    (
+      found: FilterModel.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): (operator: ConditionOperator) => O.Option<RowDraft>
+    (
+      operator: ConditionOperator,
+      found: FilterModel.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): O.Option<RowDraft>
+  } = dual(
+    3,
+    (
+      operator: ConditionOperator,
+      found: FilterModel.PropertyFilter & { readonly value: unknown },
+      day: (value: unknown) => O.Option<string>
+    ): O.Option<RowDraft> =>
+      O.flatMap(nameOf(found), (property) =>
+        O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) }))
+      )
+  )
   // "is" a day: from its start to the start of the next; "between": from a start to an end.
   const range = (filters: ReadonlyArray<ObjectFilter>): O.Option<RowDraft> => {
     const onLow = (property: PropertyApiName) => (other: FilterModel.PropertyFilter) =>

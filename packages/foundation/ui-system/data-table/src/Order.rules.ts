@@ -62,17 +62,22 @@ export interface Scalar {
 }
 
 // A value that is not the data type's own never reaches `order` or `equals`: the interpreter reads it as a blank.
-const scalar = <A>(
-  is: P.Refinement<unknown, A>,
-  order: Order.Order<A>,
-  equals: (self: A, that: A) => boolean
-): Scalar => ({
-  is,
-  order: Order.make((self, that) => (is(self) && is(that) ? order(self, that) : 0)),
-  equals: (self, that) => is(self) && is(that) && equals(self, that)
-})
+const scalar: {
+  <A>(order: Order.Order<A>, equals: (self: A, that: A) => boolean): (is: P.Refinement<unknown, A>) => Scalar
+  <A>(is: P.Refinement<unknown, A>, order: Order.Order<A>, equals: (self: A, that: A) => boolean): Scalar
+} = dual(
+  3,
+  <A>(is: P.Refinement<unknown, A>, order: Order.Order<A>, equals: (self: A, that: A) => boolean): Scalar => ({
+    is,
+    order: Order.make((self, that) => (is(self) && is(that) ? order(self, that) : 0)),
+    equals: (self, that) => is(self) && is(that) && equals(self, that)
+  })
+)
 
-const same = <A>(self: A, that: A): boolean => self === that
+const same: {
+  <A>(that: A): (self: A) => boolean
+  <A>(self: A, that: A): boolean
+} = dual(2, <A>(self: A, that: A): boolean => self === that)
 
 // The order and equality of each scalar data type over its decoded values. A decimal is never read as a float, a long
 // is a bigint, a day compares as its `YYYY-MM-DD` text, an instant by its time; text orders in the person's language
@@ -151,24 +156,26 @@ export const isBlankFor =
 
 // One sort key over rows: its value read and held to the data type (anything else reads as a blank), a blank after
 // every value in both directions (decision a-blank-sorts-last-both-ways), the value order flipped for `Desc` only.
-const keyOrder = <Row>(
-  read: (row: Row) => O.Option<unknown>,
-  order: Order.Order<unknown>,
-  descending: boolean
-): Order.Order<Row> =>
-  Order.make((self, that) => {
-    const left = read(self)
-    const right = read(that)
-    return O.isNone(left)
-      ? O.isNone(right)
-        ? 0
-        : 1
-      : O.isNone(right)
-        ? -1
-        : descending
-          ? order(right.value, left.value)
-          : order(left.value, right.value)
-  })
+const keyOrder: {
+  (order: Order.Order<unknown>, descending: boolean): <Row>(read: (row: Row) => O.Option<unknown>) => Order.Order<Row>
+  <Row>(read: (row: Row) => O.Option<unknown>, order: Order.Order<unknown>, descending: boolean): Order.Order<Row>
+} = dual(
+  3,
+  <Row>(read: (row: Row) => O.Option<unknown>, order: Order.Order<unknown>, descending: boolean): Order.Order<Row> =>
+    Order.make((self, that) => {
+      const left = read(self)
+      const right = read(that)
+      return O.isNone(left)
+        ? O.isNone(right)
+          ? 0
+          : 1
+        : O.isNone(right)
+          ? -1
+          : descending
+            ? order(right.value, left.value)
+            : order(left.value, right.value)
+    })
+)
 
 /**
  * The owner's words for a column of codes, as the sort reads them: the property, and the words of one of its values
@@ -265,8 +272,12 @@ export const groupOrder: {
     PropertyType.guards.Boolean(type) ? Order.flip(own) : shownOrder(own, name, type, reading)
 )
 
-const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+const readerOf: {
+  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
+  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
+} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(metadata.ordered, (reader) => reader.name === name)
+)
 
 /**
  * The order of rows by a list of sort keys, the first deciding and each later one breaking ties. A column of codes is

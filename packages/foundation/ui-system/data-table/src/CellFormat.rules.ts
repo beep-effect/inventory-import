@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -39,13 +39,19 @@ const money = NumberOptions.make({
 const plain = NumberOptions.make({ maximumFractionDigits: O.some(20) })
 
 // A decimal's digits through a format, read from its digits, or the digits as they are where the format refuses.
-const throughDigits = (options: NumberOptions, value: BigDecimal.BigDecimal): string =>
-  english.number(value, options).pipe(
-    O.match({
-      onNone: () => Said.cases.AsWritten.make({ text: BigDecimal.format(value) }),
-      onSome: (text) => Said.cases.InWords.make({ text })
-    })
-  ).text
+const throughDigits: {
+  (value: BigDecimal.BigDecimal): (options: NumberOptions) => string
+  (options: NumberOptions, value: BigDecimal.BigDecimal): string
+} = dual(
+  2,
+  (options: NumberOptions, value: BigDecimal.BigDecimal): string =>
+    english.number(value, options).pipe(
+      O.match({
+        onNone: () => Said.cases.AsWritten.make({ text: BigDecimal.format(value) }),
+        onSome: (text) => Said.cases.InWords.make({ text })
+      })
+    ).text
+)
 
 /**
  * A total of money in US dollars, read from the decimal's digits with every decimal it holds: "$0.00015".

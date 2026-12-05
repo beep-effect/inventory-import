@@ -169,17 +169,30 @@ const shownBy =
 
 // An empty box reads as blank where the column may be empty, and is refused where it may not. A text is empty only
 // when nothing is typed: its spaces are the person's (decision typed-text-is-trimmed-only-where-its-column-says).
-const orBlank =
-  (column: ReadColumn, read: (text: string) => Result.Result<EditValue, string>) =>
-  (text: string): Result.Result<EditValue, string> => {
-    const kind = column.property.definition.dataType.type
-    const empty = PropertyTypeKind.is.String(kind) ? Str.isEmpty(text) : isBlankText(text)
-    return !empty
-      ? read(text)
-      : Presence.is.Required(column.property.definition.presence)
-        ? Result.fail(emptySentence(column))
-        : Result.succeed(EditValue.cases.Blank.make({}))
-  }
+const orBlank: {
+  (
+    read: (text: string) => Result.Result<EditValue, string>
+  ): (column: ReadColumn) => (text: string) => Result.Result<EditValue, string>
+  (
+    column: ReadColumn,
+    read: (text: string) => Result.Result<EditValue, string>
+  ): (text: string) => Result.Result<EditValue, string>
+} = dual(
+  2,
+  (
+    column: ReadColumn,
+    read: (text: string) => Result.Result<EditValue, string>
+  ): ((text: string) => Result.Result<EditValue, string>) =>
+    (text: string): Result.Result<EditValue, string> => {
+      const kind = column.property.definition.dataType.type
+      const empty = PropertyTypeKind.is.String(kind) ? Str.isEmpty(text) : isBlankText(text)
+      return !empty
+        ? read(text)
+        : Presence.is.Required(column.property.definition.presence)
+          ? Result.fail(emptySentence(column))
+          : Result.succeed(EditValue.cases.Blank.make({}))
+    }
+)
 
 const decodeDecimal = S.decodeUnknownOption(DecimalText)
 const decodeDay = S.decodeUnknownOption(CalendarDay)
@@ -259,12 +272,16 @@ export const valueTypeReading: {
   return { read: orBlank(column, read), show: shownBy((held) => reading.show(held)) }
 })
 
-const kitReading = (kit: Kit, column: ReadColumn): O.Option<ColumnReading> =>
+const kitReading: {
+  (column: ReadColumn): (kit: Kit) => O.Option<ColumnReading>
+  (kit: Kit, column: ReadColumn): O.Option<ColumnReading>
+} = dual(2, (kit: Kit, column: ReadColumn): O.Option<ColumnReading> =>
   column.property.definition.valueTypeApiName.pipe(
     O.flatMap((name) => HashMap.get(kit.valueTypes.known, name)),
     O.flatMap((type: ValueType<unknown, PropertyTypeKind>) => type.reading),
     O.map((reading) => valueTypeReading(column, reading))
   )
+)
 
 /**
  * The reading of a column's box: the column's own, where its table names one, else its value type's, where the owner

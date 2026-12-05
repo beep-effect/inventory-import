@@ -106,12 +106,16 @@ export const gridKeyOf = (event: {
           : O.none()
       : R.get(plainKeys, event.key)
 
-const placeOf = (outline: GridOutline, line: number, column: number): GridFocus =>
+const placeOf: {
+  (line: number, column: number): (outline: GridOutline) => GridFocus
+  (outline: GridOutline, line: number, column: number): GridFocus
+} = dual(3, (outline: GridOutline, line: number, column: number): GridFocus =>
   GridFocus.make({
     cell: { line: lineKey(A.getUnsafe(outline.lines, line)), column: A.getUnsafe(outline.columns, column) },
     line,
     column
   })
+)
 
 /**
  * The cell that holds the tab stop in `outline`: the one that held it while its line and its column are drawn; when
@@ -200,10 +204,14 @@ export const gridIntent: {
   const line = A.getUnsafe(outline.lines, here.line)
   const lastLine = outline.lines.length - 1
   const lastColumn = outline.columns.length - 1
-  const to = (lineAt: number, columnAt: number): GridIntent =>
+  const to: {
+    (columnAt: number): (lineAt: number) => GridIntent
+    (lineAt: number, columnAt: number): GridIntent
+  } = dual(2, (lineAt: number, columnAt: number): GridIntent =>
     lineAt === here.line && columnAt === here.column
       ? stay
       : GridIntent.cases.Focus.make({ cell: placeOf(outline, lineAt, columnAt).cell })
+  )
   const group = Line.guards.Group(line) ? O.some(line) : O.none()
   const page = (direction: -1 | 1): GridIntent => {
     const firstBody = A.findFirstIndex(outline.lines, isBody)
@@ -243,7 +251,10 @@ export const gridIntent: {
 
 // How far one axis scrolls so the span from `low` to `high` shows between `portLow` and `portHigh`: none when it
 // shows, else to its nearer edge; a span longer than the room is brought to its start.
-const reveal = (low: number, high: number, portLow: number, portHigh: number): number =>
+const reveal: {
+  (high: number, portLow: number, portHigh: number): (low: number) => number
+  (low: number, high: number, portLow: number, portHigh: number): number
+} = dual(4, (low: number, high: number, portLow: number, portHigh: number): number =>
   high - low >= portHigh - portLow
     ? low - portLow
     : low < portLow
@@ -251,6 +262,7 @@ const reveal = (low: number, high: number, portLow: number, portHigh: number): n
       : high > portHigh
         ? high - portHigh
         : 0
+)
 
 /**
  * How far the region scrolls (added to its scroll offsets) so a focused cell shows in `port`, the part of the region

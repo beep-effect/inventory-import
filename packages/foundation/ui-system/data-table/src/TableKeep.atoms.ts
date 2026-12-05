@@ -54,7 +54,10 @@ export interface KeptView {
 const entriesOf = (params: URLSearchParams): ReadonlyArray<AddressEntry> => A.fromIterable(params.entries())
 
 // The address with the table's own keys replaced, kept in history's place (a filter is no step back).
-const writeOwned = (owns: (key: string) => boolean, written: ReadonlyArray<AddressEntry>): void => {
+const writeOwned: {
+  (written: ReadonlyArray<AddressEntry>): (owns: (key: string) => boolean) => void
+  (owns: (key: string) => boolean, written: ReadonlyArray<AddressEntry>): void
+} = dual(2, (owns: (key: string) => boolean, written: ReadonlyArray<AddressEntry>): void => {
   const now = addressNow()
   const mark = Str.indexOf("?")(now)
   const path = O.match(mark, { onNone: () => now, onSome: (at) => Str.slice(0, at)(now) })
@@ -65,7 +68,7 @@ const writeOwned = (owns: (key: string) => boolean, written: ReadonlyArray<Addre
     A.map(replaceOwned(current, owns, written), ([key, value]) => [key, value])
   ).toString()
   navigate(Str.isEmpty(text) ? path : `${path}?${text}`, { replace: true })
-}
+})
 
 /**
  * The atoms of one table's query: `query`, kept where `keep` says, and `refused`, what the address held that could

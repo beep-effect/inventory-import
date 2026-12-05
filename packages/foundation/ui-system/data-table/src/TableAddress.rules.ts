@@ -112,24 +112,29 @@ export interface AddressRead<A> {
 // Keys
 // -----------------------------------------------------------------------------
 
-const keyOf = (prefix: string, key: string): string => (Str.isEmpty(prefix) ? key : `${prefix}.${key}`)
+const keyOf: {
+  (key: string): (prefix: string) => string
+  (prefix: string, key: string): string
+} = dual(2, (prefix: string, key: string): string => (Str.isEmpty(prefix) ? key : `${prefix}.${key}`))
 
 // A key the address holds more than once is one setting said twice: the first is read, each later one refused by name,
 // so no value of the address is dropped without a word. Decided (a key a link says twice reads the first).
-const secondKeys = (
-  entries: ReadonlyArray<AddressEntry>,
-  prefix: string,
-  keys: ReadonlyArray<string>
-): ReadonlyArray<string> =>
-  A.flatMap(keys, (key) =>
-    A.map(
-      A.drop(
-        A.filter(entries, ([found]) => found === keyOf(prefix, key)),
-        1
-      ),
-      ([, text]) => `${key}: "${text}" is a second ${key} key`
+const secondKeys: {
+  (prefix: string, keys: ReadonlyArray<string>): (entries: ReadonlyArray<AddressEntry>) => ReadonlyArray<string>
+  (entries: ReadonlyArray<AddressEntry>, prefix: string, keys: ReadonlyArray<string>): ReadonlyArray<string>
+} = dual(
+  3,
+  (entries: ReadonlyArray<AddressEntry>, prefix: string, keys: ReadonlyArray<string>): ReadonlyArray<string> =>
+    A.flatMap(keys, (key) =>
+      A.map(
+        A.drop(
+          A.filter(entries, ([found]) => found === keyOf(prefix, key)),
+          1
+        ),
+        ([, text]) => `${key}: "${text}" is a second ${key} key`
+      )
     )
-  )
+)
 
 /** The query's own keys, as today's names them (`page` and `perPage` are gone with the page footer). */
 const queryKeys = QueryKey.literals
@@ -286,10 +291,10 @@ const isTwoValue = S.is(TwoValueOperator)
 const isSeveralValue = S.is(SeveralValueOperator)
 
 // A column's key text read back as a condition, or why not.
-const conditionOfText = (
-  column: { readonly property: PropertyDescription },
-  text: string
-): Result.Result<Condition, string> => {
+const conditionOfText: {
+  (text: string): (column: { readonly property: PropertyDescription }) => Result.Result<Condition, string>
+  (column: { readonly property: PropertyDescription }, text: string): Result.Result<Condition, string>
+} = dual(2, (column: { readonly property: PropertyDescription }, text: string): Result.Result<Condition, string> => {
   const property = PropertyApiName.make(column.property.name)
   const found = A.findFirst(allNamesLongestFirst, ([, name]) => text === name || Str.startsWith(`${name}.`)(text))
   if (O.isNone(found)) {
@@ -350,7 +355,7 @@ const conditionOfText = (
         : Result.fail(`${column.property.name}: "${name}" needs a value`)
   }
   return Result.fail(`${column.property.name}: "${name}" names no comparison`)
-}
+})
 
 // -----------------------------------------------------------------------------
 // The tree whole, as base64url JSON
@@ -391,8 +396,12 @@ const filterOfText = (text: string): Result.Result<ObjectFilter, string> =>
 // Two writings compared, one that could not be written the same as another that could not.
 const sameText = O.makeEquivalence(Str.Equivalence)
 
-const sameFilter = (a: O.Option<ObjectFilter>, b: O.Option<ObjectFilter>): boolean =>
+const sameFilter: {
+  (b: O.Option<ObjectFilter>): (a: O.Option<ObjectFilter>) => boolean
+  (a: O.Option<ObjectFilter>, b: O.Option<ObjectFilter>): boolean
+} = dual(2, (a: O.Option<ObjectFilter>, b: O.Option<ObjectFilter>): boolean =>
   O.isNone(a) || O.isNone(b) ? O.isNone(a) && O.isNone(b) : sameText(filterText(a.value), filterText(b.value))
+)
 
 // -----------------------------------------------------------------------------
 // The sort
@@ -431,8 +440,12 @@ const orderingOfText = (text: string): Result.Result<ReadonlyArray<PropertyOrder
         })
       )
 
-const sameOrdering = (a: ReadonlyArray<PropertyOrdering>, b: ReadonlyArray<PropertyOrdering>): boolean =>
+const sameOrdering: {
+  (b: ReadonlyArray<PropertyOrdering>): (a: ReadonlyArray<PropertyOrdering>) => boolean
+  (a: ReadonlyArray<PropertyOrdering>, b: ReadonlyArray<PropertyOrdering>): boolean
+} = dual(2, (a: ReadonlyArray<PropertyOrdering>, b: ReadonlyArray<PropertyOrdering>): boolean =>
   sameText(Result.getSuccess(encodeOrderingJson(a)), Result.getSuccess(encodeOrderingJson(b)))
+)
 
 // -----------------------------------------------------------------------------
 // The query
@@ -442,7 +455,10 @@ const isAnd = FilterModel.ObjectFilter.guards.And
 const isOr = FilterModel.ObjectFilter.guards.Or
 
 // The query's keys as compact text, or none when a part of the tree is not a condition of one column.
-const compactWhere = (where: ObjectFilter, options: QueryAddressOptions): O.Option<ReadonlyArray<AddressEntry>> => {
+const compactWhere: {
+  (options: QueryAddressOptions): (where: ObjectFilter) => O.Option<ReadonlyArray<AddressEntry>>
+  (where: ObjectFilter, options: QueryAddressOptions): O.Option<ReadonlyArray<AddressEntry>>
+} = dual(2, (where: ObjectFilter, options: QueryAddressOptions): O.Option<ReadonlyArray<AddressEntry>> => {
   if (!isAnd(where) && !isOr(where)) {
     return O.none()
   }
@@ -458,10 +474,13 @@ const compactWhere = (where: ObjectFilter, options: QueryAddressOptions): O.Opti
         A.appendAll(A.getSomes(entries), isOr(where) ? [[keyOf(options.prefix, "joinOperator"), "or"] as const] : [])
       )
     : O.none()
-}
+})
 
 // The columns kept within a relative range, as "firstReceivedOn.Last30Days", in a list: the range, never its days.
-const withinEntries = (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
+const withinEntries: {
+  (options: QueryAddressOptions): (query: TableQuery) => ReadonlyArray<AddressEntry>
+  (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry>
+} = dual(2, (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
   A.isReadonlyArrayEmpty(query.within)
     ? []
     : [
@@ -470,11 +489,15 @@ const withinEntries = (query: TableQuery, options: QueryAddressOptions): Readonl
           listText(A.map(query.within, (within) => `${within.property}.${within.range}`))
         ]
       ]
+)
 
 const isRange = S.is(RelativeRange)
 
 // One "column.Range" of the address's `within`: a column of days or instants of this table, and a range it knows.
-const withinOfText = (text: string, options: QueryAddressOptions): Result.Result<WithinRange, string> => {
+const withinOfText: {
+  (options: QueryAddressOptions): (text: string) => Result.Result<WithinRange, string>
+  (text: string, options: QueryAddressOptions): Result.Result<WithinRange, string>
+} = dual(2, (text: string, options: QueryAddressOptions): Result.Result<WithinRange, string> => {
   // With no dot, the whole text names the column and no range is written after it.
   const [property, range] = O.match(Str.lastIndexOf(".")(text), {
     onNone: () => [text, ""] as const,
@@ -493,13 +516,12 @@ const withinOfText = (text: string, options: QueryAddressOptions): Result.Result
             : Result.fail(`within: "${range}" is not a range of days`)
     }
   )
-}
+})
 
-const writeCompact = (
-  query: TableQuery,
-  options: QueryAddressOptions,
-  compactSort: boolean
-): ReadonlyArray<AddressEntry> => {
+const writeCompact: {
+  (options: QueryAddressOptions, compactSort: boolean): (query: TableQuery) => ReadonlyArray<AddressEntry>
+  (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry>
+} = dual(3, (query: TableQuery, options: QueryAddressOptions, compactSort: boolean): ReadonlyArray<AddressEntry> => {
   // The sort as JSON is written whenever its keys can be (a key the schema cannot encode writes no `sort`).
   const sort: ReadonlyArray<AddressEntry> = A.isReadonlyArrayEmpty(query.orderBy)
     ? []
@@ -522,9 +544,12 @@ const writeCompact = (
     onNone: () => A.appendAll(sort, search),
     onSome: (entries) => A.appendAll(A.appendAll(sort, search), entries)
   })
-}
+})
 
-const writeWhole = (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
+const writeWhole: {
+  (options: QueryAddressOptions): (query: TableQuery) => ReadonlyArray<AddressEntry>
+  (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry>
+} = dual(2, (query: TableQuery, options: QueryAddressOptions): ReadonlyArray<AddressEntry> =>
   A.appendAll(
     A.filter(
       writeCompact(query, options, false),
@@ -536,6 +561,7 @@ const writeWhole = (query: TableQuery, options: QueryAddressOptions): ReadonlyAr
         O.match(filterText(tree), { onNone: () => [], onSome: (text) => [[keyOf(options.prefix, "where"), text]] })
     })
   )
+)
 
 /**
  * Reads a table's query from the address: its sort, its search, and either the conditions of its column keys joined
@@ -748,14 +774,24 @@ const pathItemText = (text: string): string => (Str.isEmpty(text) ? '""' : listT
 const closedText = (view: TableView): string =>
   listText(A.map(view.closed, (path) => A.join(A.map(path, pathItemText), ",")))
 
-const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
-  a.length === b.length && A.every(a, (item, index) => item === b[index])
+const sameList: {
+  (b: ReadonlyArray<string>): (a: ReadonlyArray<string>) => boolean
+  (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
+    a.length === b.length && A.every(a, (item, index) => item === b[index])
+)
 
 // An empty list writes no key, so `?hide=` never stays in the address. Every column shown where the table opened with
 // some hidden is written as `show`, the columns shown that it opened hidden, so the view is still kept. No held column
 // where it opened with some held writes no key and reads back as opened (no control of the screen reaches it).
-const listKey = (prefix: string, key: ViewKey, list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
+const listKey: {
+  (key: ViewKey, list: ReadonlyArray<string>): (prefix: string) => ReadonlyArray<AddressEntry>
+  (prefix: string, key: ViewKey, list: ReadonlyArray<string>): ReadonlyArray<AddressEntry>
+} = dual(3, (prefix: string, key: ViewKey, list: ReadonlyArray<string>): ReadonlyArray<AddressEntry> =>
   A.isReadonlyArrayEmpty(list) ? [] : [[keyOf(prefix, key), A.join(list, ",")] as const]
+)
 
 const namesIn = (columns: ReadonlyArray<ColumnView>): ReadonlyArray<string> =>
   A.map(columns, (column) => column.property)
@@ -763,7 +799,10 @@ const namesIn = (columns: ReadonlyArray<ColumnView>): ReadonlyArray<string> =>
 // The order the view's columns would have from the table's opening order and the view's `pin` key alone: `pin` is a
 // set, so its columns keep the definition's order within their group, whatever order the key names them in. An
 // address written before `order` read so, and still does; an order the pins alone do not give is kept by `order`.
-const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> =>
+const orderFromPins: {
+  (base: TableView): (view: TableView) => ReadonlyArray<string>
+  (view: TableView, base: TableView): ReadonlyArray<string>
+} = dual(2, (view: TableView, base: TableView): ReadonlyArray<string> =>
   namesIn(
     groupByPin(
       TableView.make({
@@ -780,9 +819,13 @@ const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> 
       })
     ).columns
   )
+)
 
 // Each column sized apart from how the table opened as `<column>.<pixels>` (`unitCost.144`).
-const widthsOf = (view: TableView, base: TableView): ReadonlyArray<string> =>
+const widthsOf: {
+  (base: TableView): (view: TableView) => ReadonlyArray<string>
+  (view: TableView, base: TableView): ReadonlyArray<string>
+} = dual(2, (view: TableView, base: TableView): ReadonlyArray<string> =>
   A.flatMap(view.columns, (column) => {
     const opened = O.flatMap(
       A.findFirst(base.columns, (found) => found.property === column.property),
@@ -793,6 +836,7 @@ const widthsOf = (view: TableView, base: TableView): ReadonlyArray<string> =>
       onSome: (width) => (O.exists(opened, (was) => was === width) ? [] : [`${column.property}.${width}`])
     })
   })
+)
 
 /**
  * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is),
@@ -866,8 +910,12 @@ const namesOf = (text: string): ReadonlyArray<string> => (Str.isEmpty(text) ? []
 
 // Whether an earlier part of a `<column>.<choice>` list names the same column: a column has one format and one
 // calculation, so a second is refused and the first kept.
-const namedBefore = (parts: ReadonlyArray<string>, index: number, name: string): boolean =>
+const namedBefore: {
+  (index: number, name: string): (parts: ReadonlyArray<string>) => boolean
+  (parts: ReadonlyArray<string>, index: number, name: string): boolean
+} = dual(3, (parts: ReadonlyArray<string>, index: number, name: string): boolean =>
   A.some(A.take(parts, index), (part) => Str.startsWith(`${name}.`)(part))
+)
 
 /**
  * Reads a view from the address over the view the table opened with: `hide` says every hidden column (else `show`, the

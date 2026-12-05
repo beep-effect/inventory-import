@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { virtualFrom } from "@inventory/data-table/RowWindow.data"
@@ -19,8 +20,12 @@ import { LinePitch, WindowInput } from "@inventory/data-table/values/RowWindow.v
 // The long sample's 15,035 rows, each 37 pixels.
 const long = lineTops(A.replicate(37, 15_035))
 const total = 15_035 * 37
-const inputKeeping = (offset: number, keep: O.Option<number>) =>
+const inputKeeping: {
+  (keep: O.Option<number>): (offset: number) => WindowInput
+  (offset: number, keep: O.Option<number>): WindowInput
+} = dual(2, (offset: number, keep: O.Option<number>): WindowInput =>
   WindowInput.make({ offset, viewport: 630, overscan: 10, keep })
+)
 const input = (offset: number) => inputKeeping(offset, O.none())
 
 describe("which lines a long body draws", () => {

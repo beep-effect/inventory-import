@@ -18,6 +18,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
@@ -363,7 +364,10 @@ const frameWidth = (from: Element): number =>
   })
 
 // Focuses what the selector finds in a cell, else the cell itself (a heading with no menu).
-const focusIn = (cell: Element | null, selector: string): void =>
+const focusIn: {
+  (selector: string): (cell: Element | null) => void
+  (cell: Element | null, selector: string): void
+} = dual(2, (cell: Element | null, selector: string): void =>
   O.fromNullOr(cell).pipe(
     O.flatMap((drawn) =>
       O.orElse(O.fromNullOr(drawn.querySelector<HTMLElement>(selector)), () =>
@@ -372,6 +376,7 @@ const focusIn = (cell: Element | null, selector: string): void =>
     ),
     O.match({ onNone: () => undefined, onSome: (found) => found.focus() })
   )
+)
 
 /**
  * A heading's resize handle: a strip on its trailing edge that is not drawn at rest, shown while hovered, focused or

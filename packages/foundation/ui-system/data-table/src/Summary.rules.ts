@@ -40,14 +40,21 @@ import type { PropertyReader } from "./Metadata.rules.ts"
 
 type Summed<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
 
-const readerOf = <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+const readerOf: {
+  (name: string): <Row>(held: Held<Row>) => O.Option<PropertyReader<Row, unknown>>
+  <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
+} = dual(2, <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(held.metadata.ordered, (reader) => reader.name === name)
+)
 
 const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Refusal> =>
   A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" }))
 
 // The port's metric a calculation is held to; Count reads no property and is always offered.
-const metricOf = (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation> =>
+const metricOf: {
+  (property: PropertyApiName): (calculation: Calculation) => O.Option<Aggregation>
+  (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation>
+} = dual(2, (calculation: Calculation, property: PropertyApiName): O.Option<Aggregation> =>
   Calculation.match(calculation, {
     Count: () => O.none(),
     Sum: () => O.some(sum(property)),
@@ -58,12 +65,16 @@ const metricOf = (calculation: Calculation, property: PropertyApiName): O.Option
     Filled: () => O.some(filled(property)),
     Median: () => O.some(median(property))
   })
+)
 
 // A sibling's text, as a format reads a unit: a present text that is not empty.
 const textOf = (value: O.Option<unknown>): O.Option<string> =>
   O.flatMap(value, (found) => (P.isString(found) ? O.liftPredicate(found, Str.isNonEmpty) : O.none()))
 
-const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalRequest): Summed<ColumnTotal> =>
+const totalOf: {
+  <Row>(rows: ReadonlyArray<Row>, request: TotalRequest): (held: Held<Row>) => Summed<ColumnTotal>
+  <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalRequest): Summed<ColumnTotal>
+} = dual(3, <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalRequest): Summed<ColumnTotal> =>
   O.match(readerOf(held, request.property), {
     onNone: () => Result.fail(unknownProperty(request.property)),
     onSome: (reader) => {
@@ -107,12 +118,12 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
       return Result.succeed(ColumnTotal.make({ property: request.property, calculation: request.calculation, result }))
     }
   })
+)
 
-const coverageFor = <Row>(
-  held: Held<Row>,
-  rows: ReadonlyArray<Row>,
-  property: PropertyApiName
-): Summed<ColumnCoverage> =>
+const coverageFor: {
+  <Row>(rows: ReadonlyArray<Row>, property: PropertyApiName): (held: Held<Row>) => Summed<ColumnCoverage>
+  <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, property: PropertyApiName): Summed<ColumnCoverage>
+} = dual(3, <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, property: PropertyApiName): Summed<ColumnCoverage> =>
   O.match(readerOf(held, property), {
     onNone: () => Result.fail(unknownProperty(property)),
     onSome: (reader) =>
@@ -126,6 +137,7 @@ const coverageFor = <Row>(
         })
       )
   })
+)
 
 const collect = <A>(results: ReadonlyArray<Summed<A>>): Summed<ReadonlyArray<A>> => {
   const refused = A.flatten(A.getFailures(results))

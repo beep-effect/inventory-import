@@ -95,8 +95,12 @@ export const facetScope: {
   })
 )
 
-const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
+const readerOf: {
+  (name: string): <Row>(metadata: Metadata<Row>) => O.Option<PropertyReader<Row, unknown>>
+  <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
+} = dual(2, <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
   A.findFirst(metadata.ordered, (reader) => reader.name === name)
+)
 
 // Every scalar a value holds: the value, or each element of a list.
 const elementsOf = (value: unknown): ReadonlyArray<unknown> =>
@@ -119,11 +123,15 @@ export interface Held<Row> {
 }
 
 // A facet's filter kept within the held rows' outside filter, when there is one.
-const keptWithin = (filter: ObjectFilter, within: ObjectFilter | undefined): ObjectFilter =>
+const keptWithin: {
+  (within: ObjectFilter | undefined): (filter: ObjectFilter) => ObjectFilter
+  (filter: ObjectFilter, within: ObjectFilter | undefined): ObjectFilter
+} = dual(2, (filter: ObjectFilter, within: ObjectFilter | undefined): ObjectFilter =>
   O.match(O.fromUndefinedOr(within), {
     onNone: () => filter,
     onSome: (outside) => FilterBehavior.every([filter, outside])
   })
+)
 
 // A column of no order: nothing is its own value, no two are equal, and every one keeps its place.
 const unordered: Scalar = { is: () => false, order: Order.make<unknown>(() => 0), equals: () => false }

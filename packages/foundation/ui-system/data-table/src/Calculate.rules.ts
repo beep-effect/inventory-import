@@ -107,19 +107,17 @@ const isFloatKind = (tag: PropertyTypeKind): boolean => A.contains<PropertyTypeK
 // A sum, an average or a median of floats is held at the 7 significant digits a float keeps ("763.4", out of range
 // beyond single precision's range) and of doubles at 15, so binary noise is never shown, as
 // the decision "a float total shows the digits its type keeps" says.
-const floatTotal = (
-  tag: PropertyTypeKind,
-  calculation: Calculation,
-  total: number,
-  unit: O.Option<string>
-): TotalValue => {
+const floatTotal: {
+  (calculation: Calculation, total: number, unit: O.Option<string>): (tag: PropertyTypeKind) => TotalValue
+  (tag: PropertyTypeKind, calculation: Calculation, total: number, unit: O.Option<string>): TotalValue
+} = dual(4, (tag: PropertyTypeKind, calculation: Calculation, total: number, unit: O.Option<string>): TotalValue => {
   // 15 digits of the largest doubles can round past the range; those keep their own digits.
   const rounded = Number(total.toPrecision(15))
   const held = tag === "Float" ? Math.fround(Number(total.toPrecision(7))) : Number.isFinite(rounded) ? rounded : total
   return Number.isFinite(total) && Number.isFinite(held)
     ? TotalValue.cases.Value.make({ value: held, as: tag === "Float" ? "Float" : "Double", unit })
     : TotalValue.cases.OutOfRange.make({ calculation, as: tag === "Float" ? "Float" : "Double" })
-}
+})
 
 const longMin = -(2n ** 63n)
 const longMax = 2n ** 63n - 1n
@@ -136,8 +134,10 @@ const exact = (value: unknown): O.Option<BigDecimal.BigDecimal> =>
         : O.none()
 
 // The digits of a decimal at a scale at least its own, as a whole number of that scale's units.
-const unitsAt = (value: BigDecimal.BigDecimal, scale: number): bigint =>
-  value.value * 10n ** BigInt(scale - value.scale)
+const unitsAt: {
+  (scale: number): (value: BigDecimal.BigDecimal) => bigint
+  (value: BigDecimal.BigDecimal, scale: number): bigint
+} = dual(2, (value: BigDecimal.BigDecimal, scale: number): bigint => value.value * 10n ** BigInt(scale - value.scale))
 
 // Whole digits of a decimal: 0 for |x| < 1.
 const wholeDigits = (value: BigDecimal.BigDecimal): number => {
@@ -148,23 +148,32 @@ const wholeDigits = (value: BigDecimal.BigDecimal): number => {
 
 // A decimal sum leaves its type's range only where the column's decimal type states a precision (M1): more whole
 // digits than precision less scale. With none stated, a decimal sum is exact and has no range to leave.
-const decimalFits = (type: PropertyType, value: BigDecimal.BigDecimal): boolean =>
-  !PropertyType.guards.Decimal(type) ||
-  O.match(type.precision, {
-    onNone: () => true,
-    // A decimal type that states no scale holds whole numbers: all its precision is whole digits.
-    onSome: (precision) =>
-      O.match(type.scale, {
-        onNone: () => wholeDigits(value) <= precision,
-        onSome: (scale) => wholeDigits(value) <= precision - scale
-      })
-  })
+const decimalFits: {
+  (value: BigDecimal.BigDecimal): (type: PropertyType) => boolean
+  (type: PropertyType, value: BigDecimal.BigDecimal): boolean
+} = dual(
+  2,
+  (type: PropertyType, value: BigDecimal.BigDecimal): boolean =>
+    !PropertyType.guards.Decimal(type) ||
+    O.match(type.precision, {
+      onNone: () => true,
+      // A decimal type that states no scale holds whole numbers: all its precision is whole digits.
+      onSome: (precision) =>
+        O.match(type.scale, {
+          onNone: () => wholeDigits(value) <= precision,
+          onSome: (scale) => wholeDigits(value) <= precision - scale
+        })
+    })
+)
 
 // PT6, read from the port and not asked: the port gives a Sum a Numeric result, not a value of the column's own type,
 // so a sum of bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer),
 // not by the column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as
 // `floatTotal` says).
-const sumOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+const sumOf: {
+  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
+  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
+} = dual(3, (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   const tag = type.type
   const value = (scalar: TotalScalar, as: PropertyTypeKind) => TotalValue.cases.Value.make({ value: scalar, as, unit })
   const outOfRange = (as: PropertyTypeKind) => TotalValue.cases.OutOfRange.make({ calculation: "Sum", as })
@@ -189,14 +198,17 @@ const sumOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, uni
     return whole >= longMin && whole <= longMax ? value(whole, "Long") : outOfRange("Long")
   }
   return decimalFits(type, total) ? value(total, "Decimal") : outOfRange("Decimal")
-}
+})
 
-const halfEven = (numerator: bigint, divisor: bigint): bigint => {
+const halfEven: {
+  (divisor: bigint): (numerator: bigint) => bigint
+  (numerator: bigint, divisor: bigint): bigint
+} = dual(2, (numerator: bigint, divisor: bigint): bigint => {
   const quotient = numerator / divisor
   const twice = 2n * (numerator % divisor < 0n ? -(numerator % divisor) : numerator % divisor)
   const away = numerator < 0n ? -1n : 1n
   return twice > divisor || (twice === divisor && quotient % 2n !== 0n) ? quotient + away : quotient
-}
+})
 
 // An average of a decimal whose type states the most decimals its values may hold (a unit cost's, read from its value
 // type's schema) is rounded once, half to even, to those decimals, as
@@ -207,11 +219,10 @@ const statedDecimals = (type: PropertyType): O.Option<number> =>
 // An average of a column whose type states no decimals is exact division rounded once, half to even, at two decimals
 // more than the most any value holds (an Integer's to 2; of floats and doubles, a double, printed with every digit it
 // holds), as the decision "an average of whole numbers shows two decimals" says.
-const averageOf = (
-  type: PropertyType,
-  values: A.NonEmptyReadonlyArray<unknown>,
-  unit: O.Option<string>
-): TotalValue => {
+const averageOf: {
+  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (type: PropertyType) => TotalValue
+  (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
+} = dual(3, (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })
@@ -242,7 +253,7 @@ const averageOf = (
   }
   // At the decimals the type states, else at two more than the values hold.
   return O.match(statedDecimals(type), { onNone: () => averageAt(held + 2), onSome: averageAt })
-}
+})
 
 // -----------------------------------------------------------------------------
 // Order: lowest, highest, median
@@ -250,22 +261,25 @@ const averageOf = (
 
 const isDay = S.is(CalendarDay)
 
-const ordered = (column: TotalColumn, values: ReadonlyArray<unknown>): ReadonlyArray<unknown> =>
+const ordered: {
+  (values: ReadonlyArray<unknown>): (column: TotalColumn) => ReadonlyArray<unknown>
+  (column: TotalColumn, values: ReadonlyArray<unknown>): ReadonlyArray<unknown>
+} = dual(2, (column: TotalColumn, values: ReadonlyArray<unknown>): ReadonlyArray<unknown> =>
   O.match(sortable(column.type, column.locale), {
     onNone: () => values,
     onSome: (scalar) => A.sort(values, scalar.order)
   })
+)
 
 // The median of an even count is the mean of the middle two, and of days the earlier, as
 // the decision "the median of an even count" says.
 // The mean is exact for whole numbers, longs and decimals (half of a sum has at most one more decimal: 1 and 2 give
 // 1.5) and a / 2 + b / 2 as a double for floats and doubles (no overflow); a whole-number median is drawn as a decimal,
 // since it may carry .5.
-const medianOf = (
-  column: TotalColumn,
-  values: A.NonEmptyReadonlyArray<unknown>,
-  unit: O.Option<string>
-): TotalValue => {
+const medianOf: {
+  (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): (column: TotalColumn) => TotalValue
+  (column: TotalColumn, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
+} = dual(3, (column: TotalColumn, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   const tag = column.type.type
   const sorted = ordered(column, values)
   const lower = sorted[Math.floor((sorted.length - 1) / 2)]
@@ -283,25 +297,35 @@ const medianOf = (
       return value(BigDecimal.normalize(BigDecimal.make(sum.value * 5n, sum.scale + 1)), "Decimal")
     }
   })
-}
+})
 
 // The lowest or the highest value, of the column's own type.
-const extremeOf = (
-  column: TotalColumn,
-  values: A.NonEmptyReadonlyArray<unknown>,
-  unit: O.Option<string>,
-  highest: boolean
-): TotalValue => {
-  const sorted = ordered(column, values)
-  const found = highest ? A.last(sorted) : A.head(sorted)
-  return found.pipe(
-    O.filter(isTotalScalar),
-    O.match({
-      onNone: () => TotalValue.cases.NotSet.make({}),
-      onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
-    })
-  )
-}
+const extremeOf: {
+  (
+    values: A.NonEmptyReadonlyArray<unknown>,
+    unit: O.Option<string>,
+    highest: boolean
+  ): (column: TotalColumn) => TotalValue
+  (column: TotalColumn, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>, highest: boolean): TotalValue
+} = dual(
+  4,
+  (
+    column: TotalColumn,
+    values: A.NonEmptyReadonlyArray<unknown>,
+    unit: O.Option<string>,
+    highest: boolean
+  ): TotalValue => {
+    const sorted = ordered(column, values)
+    const found = highest ? A.last(sorted) : A.head(sorted)
+    return found.pipe(
+      O.filter(isTotalScalar),
+      O.match({
+        onNone: () => TotalValue.cases.NotSet.make({}),
+        onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
+      })
+    )
+  }
+)
 
 const isTotalScalar = S.is(TotalScalar)
 
@@ -311,14 +335,20 @@ const isTotalScalar = S.is(TotalScalar)
 
 // A field of a group of fields, read as the guard reads it: an absent, null or `None` field is none, an `Option` read
 // through.
-const fieldOf = (group: object, name: string): O.Option<unknown> => {
+const fieldOf: {
+  (name: string): (group: object) => O.Option<unknown>
+  (group: object, name: string): O.Option<unknown>
+} = dual(2, (group: object, name: string): O.Option<unknown> => {
   const raw: unknown = P.hasProperty(group, name) ? group[name] : undefined
   return O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw)
-}
+})
 
 // Whether two values of a type are the same: a scalar by its data type's equality (1.5 and 1.50 are one decimal, two
 // instants at the same time one instant), a group of fields field by field, a list element by element.
-const equalsOf = (type: PropertyType, locale: string): ((self: unknown, that: unknown) => boolean) =>
+const equalsOf: {
+  (locale: string): (type: PropertyType) => (self: unknown, that: unknown) => boolean
+  (type: PropertyType, locale: string): (self: unknown, that: unknown) => boolean
+} = dual(2, (type: PropertyType, locale: string): ((self: unknown, that: unknown) => boolean) =>
   PropertyType.matchOrElse(
     type,
     {
@@ -349,6 +379,7 @@ const equalsOf = (type: PropertyType, locale: string): ((self: unknown, that: un
         onSome: (scalar) => scalar.equals
       })
   )
+)
 
 // A value of a column whose own format reads a unit is its number and its unit together, for its groups and its
 // Distinct alike, as the decision "a quantity groups by its value and unit" says.
@@ -370,7 +401,10 @@ const sameUnit = O.makeEquivalence(Str.Equivalence)
 
 // A list column counts its distinct elements, as the facets and the filters read a list, and a blank is never a
 // distinct value, as the decision "distinct of a list counts its elements" says.
-const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number =>
+const distinctOf: {
+  (values: ReadonlyArray<unknown>): (column: TotalColumn) => number
+  (column: TotalColumn, values: ReadonlyArray<unknown>): number
+} = dual(2, (column: TotalColumn, values: ReadonlyArray<unknown>): number =>
   PropertyType.matchOrElse(
     column.type,
     {
@@ -382,6 +416,7 @@ const distinctOf = (column: TotalColumn, values: ReadonlyArray<unknown>): number
     },
     () => A.dedupeWith(values, equalsOf(column.type, column.locale)).length
   )
+)
 
 // -----------------------------------------------------------------------------
 // One calculation

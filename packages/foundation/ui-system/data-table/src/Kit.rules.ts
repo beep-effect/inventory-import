@@ -119,94 +119,141 @@ export type Drawn = Data.TaggedEnum<{
 export const Drawn = Data.taggedEnum<Drawn>()
 
 // A cell is drawn as an element, never called as a function, so a cell may use hooks.
-const element = <A>(cell: Component<CellProps<A>>, value: A, property: PropertyDescription): React.ReactElement =>
+const element: {
+  <A>(value: A, property: PropertyDescription): (cell: Component<CellProps<A>>) => React.ReactElement
+  <A>(cell: Component<CellProps<A>>, value: A, property: PropertyDescription): React.ReactElement
+} = dual(3, <A>(cell: Component<CellProps<A>>, value: A, property: PropertyDescription): React.ReactElement =>
   React.createElement(cell, { value, property })
+)
 
 // Draws a value through the floor. Generic in `T`, so `entries[tag]` and `isValue[tag]` belong to the same data type
 // (the correlated-union pattern): the guard narrows the value to `DecodedValue[T]`, and the entry takes it. No cast.
 // The tag's guard is shallow for a list or a group of fields, so the property's own type holds every element and
 // field too: a list of the wrong elements is a Mismatch, never a count.
-const drawByDataType = <T extends PropertyTypeKind>(
-  entries: DataTypeEntries,
-  tag: T,
-  value: unknown,
-  property: PropertyDescription
-): Drawn => {
-  const entry: Entry<DecodedValue[T], T> = entries[tag]
-  const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
-  return guard(value) && isValueOf(property.definition.dataType)(value)
-    ? Drawn.Shown({ element: element(entry.cell, value, property) })
-    : Drawn.Mismatch({ expected: tag })
-}
+const drawByDataType: {
+  <T extends PropertyTypeKind>(
+    tag: T,
+    value: unknown,
+    property: PropertyDescription
+  ): (entries: DataTypeEntries) => Drawn
+  <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T, value: unknown, property: PropertyDescription): Drawn
+} = dual(
+  4,
+  <T extends PropertyTypeKind>(
+    entries: DataTypeEntries,
+    tag: T,
+    value: unknown,
+    property: PropertyDescription
+  ): Drawn => {
+    const entry: Entry<DecodedValue[T], T> = entries[tag]
+    const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
+    return guard(value) && isValueOf(property.definition.dataType)(value)
+      ? Drawn.Shown({ element: element(entry.cell, value, property) })
+      : Drawn.Mismatch({ expected: tag })
+  }
+)
 
 // A total through a value type's total cell, when it has one: held to its data type's guard, as the floor holds a value.
-const totalOf = <T extends PropertyTypeKind>(
-  cell: Component<CellProps<DecodedValue[T]>> | undefined,
-  tag: T,
-  value: unknown,
-  property: PropertyDescription,
-  mismatch: () => Drawn
-): Drawn => {
-  const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
-  return O.match(O.fromUndefinedOr(cell), {
-    onNone: mismatch,
-    onSome: (found) =>
-      guard(value) && isValueOf(property.definition.dataType)(value)
-        ? Drawn.Shown({ element: element(found, value, property) })
-        : mismatch()
-  })
-}
+const totalOf: {
+  <T extends PropertyTypeKind>(
+    tag: T,
+    value: unknown,
+    property: PropertyDescription,
+    mismatch: () => Drawn
+  ): (cell: Component<CellProps<DecodedValue[T]>> | undefined) => Drawn
+  <T extends PropertyTypeKind>(
+    cell: Component<CellProps<DecodedValue[T]>> | undefined,
+    tag: T,
+    value: unknown,
+    property: PropertyDescription,
+    mismatch: () => Drawn
+  ): Drawn
+} = dual(
+  5,
+  <T extends PropertyTypeKind>(
+    cell: Component<CellProps<DecodedValue[T]>> | undefined,
+    tag: T,
+    value: unknown,
+    property: PropertyDescription,
+    mismatch: () => Drawn
+  ): Drawn => {
+    const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
+    return O.match(O.fromUndefinedOr(cell), {
+      onNone: mismatch,
+      onSome: (found) =>
+        guard(value) && isValueOf(property.definition.dataType)(value)
+          ? Drawn.Shown({ element: element(found, value, property) })
+          : mismatch()
+    })
+  }
+)
 
 // A draw that does not match, named by what the column expected: the type's own name where it has one, else its data
 // type's.
-const mismatchOf = (identity: O.Option<string>, dataType: string) => (): Drawn =>
-  O.match(identity, {
-    onNone: () => Drawn.Mismatch({ expected: dataType }),
-    onSome: (expected) => Drawn.Mismatch({ expected })
-  })
+const mismatchOf: {
+  (dataType: string): (identity: O.Option<string>) => () => Drawn
+  (identity: O.Option<string>, dataType: string): () => Drawn
+} = dual(
+  2,
+  (identity: O.Option<string>, dataType: string): (() => Drawn) =>
+    (): Drawn =>
+      O.match(identity, {
+        onNone: () => Drawn.Mismatch({ expected: dataType }),
+        onSome: (expected) => Drawn.Mismatch({ expected })
+      })
+)
 
 // The floor's words for a value of a data type, when its entry says it in words; generic, as `drawByDataType`.
-const floorSentence = <T extends PropertyTypeKind>(
-  entries: DataTypeEntries,
-  tag: T
-): O.Option<(value: unknown) => O.Option<string>> => {
-  const entry: Entry<DecodedValue[T], T> = entries[tag]
-  const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
-  return O.map(
-    O.fromUndefinedOr(entry.words),
-    (say) =>
-      (value: unknown): O.Option<string> =>
-        guard(value) ? O.some(say(value)) : O.none()
-  )
-}
+const floorSentence: {
+  <T extends PropertyTypeKind>(tag: T): (entries: DataTypeEntries) => O.Option<(value: unknown) => O.Option<string>>
+  <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T): O.Option<(value: unknown) => O.Option<string>>
+} = dual(
+  2,
+  <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T): O.Option<(value: unknown) => O.Option<string>> => {
+    const entry: Entry<DecodedValue[T], T> = entries[tag]
+    const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
+    return O.map(
+      O.fromUndefinedOr(entry.words),
+      (say) =>
+        (value: unknown): O.Option<string> =>
+          guard(value) ? O.some(say(value)) : O.none()
+    )
+  }
+)
 
 // The floor's offers for a data type; generic, so `entries[tag]` is that type's entry.
-const floorOffers = <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T): Offers => {
+const floorOffers: {
+  <T extends PropertyTypeKind>(tag: T): (entries: DataTypeEntries) => Offers
+  <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T): Offers
+} = dual(2, <T extends PropertyTypeKind>(entries: DataTypeEntries, tag: T): Offers => {
   const entry: Entry<DecodedValue[T], T> = entries[tag]
   return { filters: entry.filters, metrics: entry.metrics, groupings: entry.groupings }
-}
+})
 
 // An entry's offers held to its data type's policy row at run time: what the row allows is kept, the rest dropped.
-const withinPolicy = (
-  dataType: PropertyTypeKind,
-  offers: Offers
-): { readonly kept: Offers; readonly dropped: ReadonlyArray<string> } => {
-  const filters: ReadonlyArray<string> = filterInputsFor(dataType)
-  const metrics: ReadonlyArray<string> = allowedMetrics[dataType]
-  const groupings: ReadonlyArray<string> = allowedGroupings[dataType]
-  return {
-    kept: {
-      filters: A.filter(offers.filters, (offer) => A.contains(filters, offer)),
-      metrics: A.filter(offers.metrics, (offer) => A.contains(metrics, offer)),
-      groupings: A.filter(offers.groupings, (offer) => A.contains(groupings, offer))
-    },
-    dropped: [
-      ...A.filter(offers.filters, (offer) => !A.contains(filters, offer)),
-      ...A.filter(offers.metrics, (offer) => !A.contains(metrics, offer)),
-      ...A.filter(offers.groupings, (offer) => !A.contains(groupings, offer))
-    ]
+const withinPolicy: {
+  (offers: Offers): (dataType: PropertyTypeKind) => { readonly kept: Offers; readonly dropped: ReadonlyArray<string> }
+  (dataType: PropertyTypeKind, offers: Offers): { readonly kept: Offers; readonly dropped: ReadonlyArray<string> }
+} = dual(
+  2,
+  (dataType: PropertyTypeKind, offers: Offers): { readonly kept: Offers; readonly dropped: ReadonlyArray<string> } => {
+    const filters: ReadonlyArray<string> = filterInputsFor(dataType)
+    const metrics: ReadonlyArray<string> = allowedMetrics[dataType]
+    const groupings: ReadonlyArray<string> = allowedGroupings[dataType]
+    return {
+      kept: {
+        filters: A.filter(offers.filters, (offer) => A.contains(filters, offer)),
+        metrics: A.filter(offers.metrics, (offer) => A.contains(metrics, offer)),
+        groupings: A.filter(offers.groupings, (offer) => A.contains(groupings, offer))
+      },
+      dropped: [
+        ...A.filter(offers.filters, (offer) => !A.contains(filters, offer)),
+        ...A.filter(offers.metrics, (offer) => !A.contains(metrics, offer)),
+        ...A.filter(offers.groupings, (offer) => !A.contains(groupings, offer))
+      ]
+    }
   }
-}
+)
 
 /**
  * A value type's entry, its value's type closed behind its schema's guard, so a kit holds many in one map with no
@@ -371,79 +418,107 @@ const valueEntryOf = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entr
 }
 
 // One value type's entry where `Kit.valueType` is given how to draw it.
-const entryOf = <A, T extends PropertyTypeKind>(
-  type: ValueType<A, T>,
-  entry: Entry<A, T>,
-  is: (value: unknown) => value is A,
-  mismatch: () => Drawn
-): ValueEntry => {
-  const policy = withinPolicy(type.dataType, entry)
-  return new ValueEntry(
-    type,
-    (value, property) =>
-      is(value) && isValueOf(property.definition.dataType)(value)
-        ? Drawn.Shown({ element: element(entry.cell, value, property) })
-        : mismatch(),
-    (value, property) => totalOf(entry.total, type.dataType, value, property, mismatch),
-    O.some(policy.kept),
-    A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
-      ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
-    ),
-    O.fromUndefinedOr(entry.writes),
-    O.map(
-      O.fromUndefinedOr(entry.words),
-      (say) =>
-        (value: unknown): O.Option<string> =>
-          is(value) ? O.some(say(value)) : O.none()
+const entryOf: {
+  <A, T extends PropertyTypeKind>(
+    entry: Entry<A, T>,
+    is: (value: unknown) => value is A,
+    mismatch: () => Drawn
+  ): (type: ValueType<A, T>) => ValueEntry
+  <A, T extends PropertyTypeKind>(
+    type: ValueType<A, T>,
+    entry: Entry<A, T>,
+    is: (value: unknown) => value is A,
+    mismatch: () => Drawn
+  ): ValueEntry
+} = dual(
+  4,
+  <A, T extends PropertyTypeKind>(
+    type: ValueType<A, T>,
+    entry: Entry<A, T>,
+    is: (value: unknown) => value is A,
+    mismatch: () => Drawn
+  ): ValueEntry => {
+    const policy = withinPolicy(type.dataType, entry)
+    return new ValueEntry(
+      type,
+      (value, property) =>
+        is(value) && isValueOf(property.definition.dataType)(value)
+          ? Drawn.Shown({ element: element(entry.cell, value, property) })
+          : mismatch(),
+      (value, property) => totalOf(entry.total, type.dataType, value, property, mismatch),
+      O.some(policy.kept),
+      A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
+        ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
+      ),
+      O.fromUndefinedOr(entry.writes),
+      O.map(
+        O.fromUndefinedOr(entry.words),
+        (say) =>
+          (value: unknown): O.Option<string> =>
+            is(value) ? O.some(say(value)) : O.none()
+      )
     )
-  )
-}
+  }
+)
 
 // One named cell's registration: its schema and each field it reads classified against the kit's value types, or every
 // field the adapter refused, each path starting at the cell's name. The cell's draw is held to its column's property
 // type, then to its own schema, before it is called.
-const register = (
-  valueTypes: ValueTypes,
-  name: CellName,
-  cell: NamedCell<unknown>
-): Result.Result<CellEntry, A.NonEmptyReadonlyArray<UntypedField>> => {
-  const value = classify(cell.schema.ast, valueTypes, [name])
-  const reads = classifyStructFields(cell.reads, valueTypes, [name])
-  const refused = A.flatten(A.getFailures([value, reads]))
-  const identifier = O.fromNullishOr(SchemaAST.resolveIdentifier(SchemaAST.toType(cell.schema.ast)))
-  return A.match(refused, {
-    onNonEmpty: (fields) => Result.fail(fields),
-    onEmpty: () =>
-      Result.map(Result.all({ value, reads }), ({ value: classified, reads }) => {
-        const mismatch = mismatchOf(identifier, classified.dataType.type)
-        return new CellEntry(
-          name,
-          classified.dataType,
-          classified.valueType,
-          A.map(reads, ({ apiName, dataType, presence }) => ({
-            field: PropertyApiName.make(apiName),
-            type: dataType,
-            presence,
-            held: O.match(
-              A.findFirst(cell.reads.propertySignatures, (signature) => signature.name === apiName),
-              {
-                onNone: (): HeldField => "Unknown",
-                onSome: ({ type }) => type
-              }
-            )
-          })),
-          (drawn, property, row) =>
-            isValueOf(property.definition.dataType)(drawn)
-              ? O.match(cell.element(drawn, property, row), {
-                  onNone: mismatch,
-                  onSome: (element) => Drawn.Shown({ element })
-                })
-              : mismatch(),
-          cell.words
-        )
-      })
-  })
-}
+const register: {
+  (
+    name: CellName,
+    cell: NamedCell<unknown>
+  ): (valueTypes: ValueTypes) => Result.Result<CellEntry, A.NonEmptyReadonlyArray<UntypedField>>
+  (
+    valueTypes: ValueTypes,
+    name: CellName,
+    cell: NamedCell<unknown>
+  ): Result.Result<CellEntry, A.NonEmptyReadonlyArray<UntypedField>>
+} = dual(
+  3,
+  (
+    valueTypes: ValueTypes,
+    name: CellName,
+    cell: NamedCell<unknown>
+  ): Result.Result<CellEntry, A.NonEmptyReadonlyArray<UntypedField>> => {
+    const value = classify(cell.schema.ast, valueTypes, [name])
+    const reads = classifyStructFields(cell.reads, valueTypes, [name])
+    const refused = A.flatten(A.getFailures([value, reads]))
+    const identifier = O.fromNullishOr(SchemaAST.resolveIdentifier(SchemaAST.toType(cell.schema.ast)))
+    return A.match(refused, {
+      onNonEmpty: (fields) => Result.fail(fields),
+      onEmpty: () =>
+        Result.map(Result.all({ value, reads }), ({ value: classified, reads }) => {
+          const mismatch = mismatchOf(identifier, classified.dataType.type)
+          return new CellEntry(
+            name,
+            classified.dataType,
+            classified.valueType,
+            A.map(reads, ({ apiName, dataType, presence }) => ({
+              field: PropertyApiName.make(apiName),
+              type: dataType,
+              presence,
+              held: O.match(
+                A.findFirst(cell.reads.propertySignatures, (signature) => signature.name === apiName),
+                {
+                  onNone: (): HeldField => "Unknown",
+                  onSome: ({ type }) => type
+                }
+              )
+            })),
+            (drawn, property, row) =>
+              isValueOf(property.definition.dataType)(drawn)
+                ? O.match(cell.element(drawn, property, row), {
+                    onNone: mismatch,
+                    onSome: (element) => Drawn.Shown({ element })
+                  })
+                : mismatch(),
+            cell.words
+          )
+        })
+    })
+  }
+)
 
 const decodeCellName = S.decodeOption(CellName)
 

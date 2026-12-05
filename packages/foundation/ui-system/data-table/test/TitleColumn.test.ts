@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -15,10 +16,13 @@ const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
 const drawn = (names: ReadonlyArray<string | undefined>) => A.map(names, O.fromUndefinedOr)
 
 // The place among the drawn columns that is the title column.
-const titleIndex = (names: ReadonlyArray<string | undefined>, title: string): O.Option<number> => {
+const titleIndex: {
+  (title: string): (names: ReadonlyArray<string | undefined>) => O.Option<number>
+  (names: ReadonlyArray<string | undefined>, title: string): O.Option<number>
+} = dual(2, (names: ReadonlyArray<string | undefined>, title: string): O.Option<number> => {
   const place = titleAt(drawn(names), title)
   return A.findFirstIndex(names, (_name, index) => isTitleColumn(place, index))
-}
+})
 
 describe("the title column's place", () => {
   it("is where the title is drawn, moved or pinned", () => {

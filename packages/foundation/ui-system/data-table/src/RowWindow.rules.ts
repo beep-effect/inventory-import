@@ -50,7 +50,10 @@ export const lineTops = (heights: ReadonlyArray<number>): ReadonlyArray<number> 
   A.scan(heights, 0, (top, height) => top + Num.max(0, height))
 
 // The line whose span holds `y` (its top at or above `y`, its bottom below), clamped to the lines there are.
-const lineAt = (tops: ReadonlyArray<number>, y: number): number => {
+const lineAt: {
+  (y: number): (tops: ReadonlyArray<number>) => number
+  (tops: ReadonlyArray<number>, y: number): number
+} = dual(2, (tops: ReadonlyArray<number>, y: number): number => {
   const count = tops.length - 1
   let low = 0
   let high = count - 1
@@ -60,7 +63,7 @@ const lineAt = (tops: ReadonlyArray<number>, y: number): number => {
     else high = middle - 1
   }
   return low
-}
+})
 
 /**
  * The lines to draw of a body whose line tops are `tops` (`lineTops`), for a view `input.offset` pixels into it and

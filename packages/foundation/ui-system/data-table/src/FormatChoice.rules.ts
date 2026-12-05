@@ -42,13 +42,21 @@ import type { PropertyDescription } from "./Metadata.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { unitSiblingOf } from "./TotalChoice.rules.ts"
 
-const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
+const choice: {
+  (words: string, rule: ValueFormat): (id: string) => FormatChoice
+  (id: string, words: string, rule: ValueFormat): FormatChoice
+} = dual(3, (id: string, words: string, rule: ValueFormat): FormatChoice =>
   FormatChoice.make({ id: FormatChoiceId.make(id), words, rule })
+)
 
 // A choice's words with its parameter: a constant is named ("Currency (USD)"); a sibling is not, since the preview
 // beside the words shows the row's own value.
-const withSource = (words: string, source: PropertyOrConstant): string =>
+const withSource: {
+  (source: PropertyOrConstant): (words: string) => string
+  (words: string, source: PropertyOrConstant): string
+} = dual(2, (words: string, source: PropertyOrConstant): string =>
   PropertyOrConstant.guards.Constant(source) ? `${words} (${source.value})` : words
+)
 
 const inNumber = (format: NumberFormat) => ValueFormat.cases.Number.make({ format })
 
@@ -179,24 +187,32 @@ const relativeLast = (presets: ReadonlyArray<DatetimePreset>): ReadonlyArray<Dat
   )
 
 // A day's or an instant's ways to be written: each preset its type admits, then each declared pattern.
-const datetimeFormats = (
-  type: "Date" | "Timestamp",
-  parameters: FormatParameters
-): ReadonlyArray<readonly [string, string, DatetimeFormat]> => [
-  ...A.map(
-    relativeLast(allowedDatetimePresets[type]),
-    (preset) => [preset, formatWords.preset[preset], DatetimeFormat.cases.LocalizedFormat.make({ preset })] as const
-  ),
-  ...A.map(
-    parameters.patterns,
-    (pattern) =>
-      [
-        `Pattern.${pattern}`,
-        `${formatWords.pattern} ${pattern}`,
-        DatetimeFormat.cases.StringFormat.make({ pattern })
-      ] as const
-  )
-]
+const datetimeFormats: {
+  (
+    parameters: FormatParameters
+  ): (type: "Date" | "Timestamp") => ReadonlyArray<readonly [string, string, DatetimeFormat]>
+  (type: "Date" | "Timestamp", parameters: FormatParameters): ReadonlyArray<readonly [string, string, DatetimeFormat]>
+} = dual(
+  2,
+  (
+    type: "Date" | "Timestamp",
+    parameters: FormatParameters
+  ): ReadonlyArray<readonly [string, string, DatetimeFormat]> => [
+    ...A.map(
+      relativeLast(allowedDatetimePresets[type]),
+      (preset) => [preset, formatWords.preset[preset], DatetimeFormat.cases.LocalizedFormat.make({ preset })] as const
+    ),
+    ...A.map(
+      parameters.patterns,
+      (pattern) =>
+        [
+          `Pattern.${pattern}`,
+          `${formatWords.pattern} ${pattern}`,
+          DatetimeFormat.cases.StringFormat.make({ pattern })
+        ] as const
+    )
+  ]
+)
 
 const dayChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
   A.map(datetimeFormats("Date", parameters), ([id, words, format]) =>
@@ -331,7 +347,10 @@ export const choiceOf: {
 // (the decision "a quantity groups by its value and unit", `sameInItsUnit` in `Calculate.rules.ts`), so a
 // group names its unit after the value when the chosen rule reads none of its own (Number, Thousands), and the headings
 // of 0 BX and 0 EA never read the same; a rule that reads the sibling already says it.
-const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
+const namingUnit: {
+  (unit: O.Option<string>): (drawn: Drawn) => Drawn
+  (drawn: Drawn, unit: O.Option<string>): Drawn
+} = dual(2, (drawn: Drawn, unit: O.Option<string>): Drawn =>
   O.match(unit, {
     onNone: () => drawn,
     onSome: (found) =>
@@ -339,6 +358,7 @@ const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
         ? Drawn.Shown({ element: React.createElement(React.Fragment, null, drawn.element, ` ${found}`) })
         : drawn
   })
+)
 
 // One set of words per column, read from the chosen format
 // (the decision "a yes no column offers the words its table declares"): a yes or no chosen in its table's

@@ -17,6 +17,7 @@
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -72,7 +73,10 @@ const focusCell = (cell: CellAt): void => {
 
 // Where focus goes after an editor's step: Enter keeps it on the cell, Tab and Shift+Tab take it to the next column
 // that edits in the row, or keep it on the cell at the row's last (decided); focus leaving moves nothing.
-const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): void =>
+const moveAfter: {
+  (intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): (cell: CellAt) => void
+  (cell: CellAt, intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): void
+} = dual(3, (cell: CellAt, intents: ReadonlyArray<Intent>, edits: ReadonlyArray<string>): void =>
   A.forEach(A.filter(intents, IntentOf.guards.Move), ({ leave }) => {
     if (leave === "Away") return
     const columns = cellElement(cell).pipe(
@@ -91,6 +95,7 @@ const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: Readonly
       onSome: (to) => focusCell(CellAt.make({ row: cell.row, property: PropertyApiName.make(to) }))
     })
   })
+)
 
 const sameValue = S.toEquivalence(EditValue)
 

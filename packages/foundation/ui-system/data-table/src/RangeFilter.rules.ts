@@ -219,7 +219,10 @@ export const dayOfDate = (date: Date): string => {
 // A day in words, printed at its midnight in UTC so it reads as itself in every zone (as `formatValue` prints a day),
 // the month in full, day and year, as today's Items button writes it: "January 3, 2024" in English (decision
 // a-picked-days-month-is-written-in-full). Text that is not a day reads as written.
-const dayInSentence = (day: string, locale: string): string =>
+const dayInSentence: {
+  (locale: string): (day: string) => string
+  (day: string, locale: string): string
+} = dual(2, (day: string, locale: string): string =>
   dateOfDay(day).pipe(
     O.flatMap(() => DateTime.make(`${day}T00:00:00.000Z`)),
     O.match({
@@ -227,6 +230,7 @@ const dayInSentence = (day: string, locale: string): string =>
       onSome: (midnight) => DateTime.formatUtc(midnight, { locale, month: "long", day: "numeric", year: "numeric" })
     })
   )
+)
 
 /**
  * How a chosen day or range reads on a filter's button: in words, in the reader's language (decision

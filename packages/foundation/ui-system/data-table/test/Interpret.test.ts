@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -95,12 +96,16 @@ const everyRow: DynamicRow = R.fromEntries(
 const decodeFilter = (input: unknown) => Result.getOrThrow(S.decodeUnknownResult(FilterModel.ObjectFilter)(input))
 
 // A leaf of any operator, written as the wire writes it.
-const leaf = (operator: FilterPolicy.PropertyOperator, property: string, operand: unknown): FilterModel.ObjectFilter =>
+const leaf: {
+  (property: string, operand: unknown): (operator: FilterPolicy.PropertyOperator) => FilterModel.ObjectFilter
+  (operator: FilterPolicy.PropertyOperator, property: string, operand: unknown): FilterModel.ObjectFilter
+} = dual(3, (operator: FilterPolicy.PropertyOperator, property: string, operand: unknown): FilterModel.ObjectFilter =>
   decodeFilter({
     type: operator,
     property: { type: "Property", apiName: property },
     value: operator === "In" ? [operand] : operator === "IsNull" ? true : operand
   })
+)
 
 const options: HeldOptions<DynamicRow> = { locale: readerTags.english, search: [] }
 
@@ -325,10 +330,14 @@ const run = runIn(readerTags.english)
 
 const names = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => row.name)
 const skus = (rows: ReadonlyArray<Item>) => A.map(rows, (row) => row.sku)
-const orderedBy = (property: string, direction: "Asc" | "Desc") =>
+const orderedBy: {
+  (direction: "Asc" | "Desc"): (property: string) => TableQuery
+  (property: string, direction: "Asc" | "Desc"): TableQuery
+} = dual(2, (property: string, direction: "Asc" | "Desc"): TableQuery =>
   TableQuery.make({
     orderBy: [PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })]
   })
+)
 const sortedBy = (property: string) => orderedBy(property, "Asc")
 
 describe("text in the person's language", () => {

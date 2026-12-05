@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -44,20 +45,37 @@ const rowsOf = (drawn: ReadonlyArray<SomeRow>): ReadonlyArray<Row> =>
     colour: O.fromUndefinedOr(row.colour)
   }))
 
-const level = (
-  property: string,
-  valueOf: (row: Row) => O.Option<unknown>,
-  order: Order.Order<unknown>,
-  unitOf: (row: Row) => O.Option<string>
-): LevelReader<Row> => ({
-  property: PropertyApiName.make(property),
-  valueOf,
-  unitOf,
-  equals: (self, that) => self === that,
-  order,
-  encode: (value) =>
-    O.some(GroupedValue.cases.Value.make({ value: typeof value === "number" ? value : String(value), unit: O.none() }))
-})
+const level: {
+  (
+    valueOf: (row: Row) => O.Option<unknown>,
+    order: Order.Order<unknown>,
+    unitOf: (row: Row) => O.Option<string>
+  ): (property: string) => LevelReader<Row>
+  (
+    property: string,
+    valueOf: (row: Row) => O.Option<unknown>,
+    order: Order.Order<unknown>,
+    unitOf: (row: Row) => O.Option<string>
+  ): LevelReader<Row>
+} = dual(
+  4,
+  (
+    property: string,
+    valueOf: (row: Row) => O.Option<unknown>,
+    order: Order.Order<unknown>,
+    unitOf: (row: Row) => O.Option<string>
+  ): LevelReader<Row> => ({
+    property: PropertyApiName.make(property),
+    valueOf,
+    unitOf,
+    equals: (self, that) => self === that,
+    order,
+    encode: (value) =>
+      O.some(
+        GroupedValue.cases.Value.make({ value: typeof value === "number" ? value : String(value), unit: O.none() })
+      )
+  })
+)
 
 // The test's own values are of one type a level.
 const sizeLevel = level(
