@@ -209,7 +209,7 @@ whole number beyond the safe integers; a test of its own writes 2^53, 2^53 + 2 a
 range from 2^62, and sees each take exactly what its schema takes. The twins of the hand-written rules: the auth
 tables' in `apps/inventory/test/server/AuthChecks.slow.test.ts`; the item's SKU, key and cost, and the replaced copy's
 cost, in `apps/inventory/test/server/ItemChecks.slow.test.ts`; `importBatch`'s, `importBatchRow`'s and the
-discontinued item's rules across columns in `packages/catalog/host/test/HandWrittenChecks.slow.test.ts`; and
+discontinued item's rules across columns, with the item's derived revision check against the stored item's schema, in `packages/catalog/host/test/HandWrittenChecks.slow.test.ts`; and
 `activity_reference_trace` in `packages/access/host/test/ActivityChecks.slow.test.ts`.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
@@ -485,6 +485,10 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and at step 16 of goals/dri
 | `json_each(?)` as a source: a list's rows or keys bound as one JSON value | `ImportBatchStore`, `ItemStore`; `importConfirm`, `importLists` (with `importRows` and `pieces`, which make the value) | Drizzle has no table-valued function, and one bound value keeps a long list under D1's 100 bound values a statement (`D1BoundValuesLimit`) |
 | `IN (SELECT value FROM json_each(?))` and its `NOT IN` | `ItemRowStore`, `ItemStore`; `importConfirm`, `importFailed`, `importReads` and `importTakeBack` | `inArray` binds one value a member, and D1 takes 100 bound values a statement |
 | `MATCH` against `itemSearch`, as a `rowid IN (…)` filter and as an `EXISTS` for each phrase | `ItemStore` | Drizzle has neither the FTS5 table nor `MATCH` |
+| A bound JSON list joined to the stored items, `json_each(?) AS j CROSS JOIN item ON …` on the item's key, as the source of the copies a replace keeps | `importConfirm` | Drizzle has no table-valued function, so a join that starts from one is SQL text as a whole |
+| The items a replace writes, `(SELECT found.rowid AS at, j.value AS value FROM json_each(?) AS j CROSS JOIN item AS found ON … LIMIT -1) AS e`, the source of an `UPDATE … FROM` that writes each item by its rowid | `importConfirm` | Drizzle has no `rowid` column nor a table-valued function; `LIMIT -1` keeps SQLite from flattening the subquery into the update, so each item is found once |
+| A stored list read as rows, `importWriteList, json_each(importWriteList.piece) AS j`, the source of the reads and writes of a confirm's lists | `importLists` | Drizzle has no table-valued function, here over a stored column |
+| A text that matches any of several patterns, `EXISTS (SELECT 1 FROM json_each(?) WHERE name LIKE value … OR …)` | `ItemStore` (`anyLike`, the search's text alternatives) | Drizzle has no table-valued function, and the patterns travel as one bound value under `D1BoundValuesLimit` |
 
 ## The steps that build the checks
 
