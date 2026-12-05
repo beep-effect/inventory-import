@@ -22,6 +22,20 @@ import { ResultFilter } from "./values/ResultFilter.value.ts"
 /** An item count as it appears in the history and the take-back confirmation. */
 export const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`
 
+const takeBackFromSnapshot = (input: {
+  readonly view: ImportView
+  readonly state: ImportState.Open | ImportState.Imported | ImportState.TakenBack
+}) => {
+  const { view, state } = input
+  const press = O.exists(view.press, ({ seen }) => seen === state.changes) ? "Ready" : "Refresh"
+  // The model can accept the take-back before D1 finishes. A fresh Result that still has batches
+  // in force can retry the D1 write through the existing handler's NotImported branch.
+  if (state.standing === 0 && state.tookBackAt > 0) return press
+  const confirm = A.last(view.takeBack.confirms)
+  if (!O.exists(confirm, (id) => O.contains(state.confirmedPlan, id))) return "Refresh"
+  return state.writtenAt === state.confirmedAt ? press : "Writing"
+}
+
 /**
  * Whether the Result has a current press for a finished confirm. The last standing D1 batch and
  * model plan share the confirm command id. Check both that id and the change named by the press:
@@ -40,14 +54,7 @@ export const takeBackAvailability = (input: {
   if (AsyncResult.isFailure(status)) return "Unavailable"
   const state = status.value.state
   if (state === null || !ImportState.isAnyOf(["Open", "Imported", "TakenBack"])(state)) return "Unavailable"
-  const seen = O.exists(view.press, (press) => press.seen === state.changes)
-  // The model can accept the take-back before D1 finishes. A fresh Result that still has batches
-  // in force can retry the D1 write through the existing handler's NotImported branch.
-  if (state.standing === 0 && state.tookBackAt > 0) return seen ? "Ready" : "Refresh"
-  const confirm = A.last(view.takeBack.confirms)
-  if (!O.exists(confirm, (id) => O.contains(state.confirmedPlan, id))) return "Refresh"
-  if (state.writtenAt !== state.confirmedAt) return "Writing"
-  return seen ? "Ready" : "Refresh"
+  return takeBackFromSnapshot({ view, state })
 }
 
 /** One line of the import's history, from what its confirms and take-backs stored. */

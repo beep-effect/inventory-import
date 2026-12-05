@@ -17,6 +17,7 @@ import { wordsFor } from "@beep/locale/Words"
 import { DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
@@ -40,7 +41,15 @@ const view = viewAt({
   revision: 1,
   status: "Imported",
   press: O.some(PressPicture.make({ seen: 4, shown: "same" })),
-  takeBack: { confirms: [plan], removable: 1, restorable: 0, changed: [], changedCount: 0, kept: [], keptCount: 0 }
+  takeBack: TakeBackState.make({
+    confirms: [plan],
+    removable: 1,
+    restorable: 0,
+    changed: [],
+    changedCount: 0,
+    kept: [],
+    keptCount: 0
+  })
 })
 
 describe("taking back from the Result", () => {
@@ -59,7 +68,10 @@ describe("taking back from the Result", () => {
 
   it("waits for a fresh press and rejects a finished snapshot from an earlier confirm", () => {
     const stale = viewAt({ ...view, press: O.some(PressPicture.make({ seen: 3, shown: "old" })) })
-    const reconfirmed = viewAt({ ...view, takeBack: { ...view.takeBack, confirms: [plan, nextPlan] } })
+    const reconfirmed = viewAt({
+      ...view,
+      takeBack: TakeBackState.make({ ...view.takeBack, confirms: [plan, nextPlan] })
+    })
     expect(takeBackAvailability({ view: stale, status: snapshot(written) })).toBe("Refresh")
     expect(takeBackAvailability({ view: reconfirmed, status: snapshot(written) })).toBe("Refresh")
     expect(takeBackAvailability({ view, status: snapshot(written) })).toBe("Ready")

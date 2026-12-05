@@ -62,7 +62,11 @@ export const takeBackAvailabilityOf = perKey((id: ImportId) => {
   })
 })
 
-/** Refresh the live state after a command refusal, so a retry uses a fresh model snapshot. */
+/**
+ * Refresh the live state after a command refusal, so a retry uses a fresh model snapshot.
+ *
+ * @category constants
+ */
 export const refreshTakeBackStatus = Atom.fnSync((id: ImportId, get) => get.refresh(importStatus(id)))
 
 /** Saves the CSV the server issued and recorded for this result revision. */
