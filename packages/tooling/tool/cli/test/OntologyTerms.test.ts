@@ -300,6 +300,8 @@ export const Member = S.Struct({ id: S.String.pipe(S.annotateKey(${call})) }).pi
     'aboutProperty(...["inv:membershipIn"])',
     'noTerm("Screen", "party")',
     'noTerm("Deferred", key)',
+    'noTerm("Deferred", "party", "extra")',
+    'aboutPath([{ property: "inv:grantsRole" },,])',
     "aboutPath([{ property: key }])",
     'aboutPath([{ ["property"]: "inv:grantsRole" }])',
     'aboutPath([{ property: "inv:grantsRole", reverse: false }])',
