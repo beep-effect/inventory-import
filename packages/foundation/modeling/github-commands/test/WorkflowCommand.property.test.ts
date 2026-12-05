@@ -3,7 +3,7 @@ import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { constant } from "effect/Function"
+import { constant, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -15,6 +15,7 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const text = Arbitrary.schema(S.String).pipe(Arbitrary.map((value) => `${value}%0A%25\r\n:,=::##[error]`))
+// literal-case: the workflow command names as the GitHub Actions runner reads them
 const names = Arbitrary.schema(S.Literals(["debug", "notice", "warning", "error", "group", "endgroup", "add-mask"]))
 
 const oracleDecodedMessage = (value: string): string =>
@@ -23,7 +24,7 @@ const oracleDecodedProperty = (value: string): string =>
   oracleDecodedMessage(Str.replaceAll("%2C", ",")(Str.replaceAll("%3A", ":")(value)))
 const parse = (wire: string) => {
   const match = /^::([^ :]+)(?: ([\s\S]*?))?::([\s\S]*)$/.exec(wire)
-  if (match === null) throw new Error("Malformed workflow command")
+  if (match === null) return assert.fail("Malformed workflow command")
   const name = match[1]
   const message = match[3]
   assertDefined(name)
@@ -40,7 +41,10 @@ const parse = (wire: string) => {
 const stringify = (command: ReturnType<typeof parse>): string =>
   WorkflowCommand.render(command.name, command.properties, command.message)
 const canonicalize = (wire: string): string => stringify(parse(wire))
-const fidelity = (wire: string, name: string, properties: Readonly<Record<string, string>>, message: string): void => {
+const fidelity: {
+  (name: string, properties: Readonly<Record<string, string>>, message: string): (wire: string) => void
+  (wire: string, name: string, properties: Readonly<Record<string, string>>, message: string): void
+} = dual(4, (wire: string, name: string, properties: Readonly<Record<string, string>>, message: string): void => {
   const parsed = parse(wire)
   assert.deepStrictEqual(parsed, { name, properties, message })
   assert.deepStrictEqual(parse(stringify(parsed)), parsed)
@@ -48,20 +52,19 @@ const fidelity = (wire: string, name: string, properties: Readonly<Record<string
   assert.strictEqual(canonicalize(canonicalize(wire)), canonicalize(wire))
   assert.strictEqual(Str.includes("\r")(wire), false)
   assert.strictEqual(Str.includes("\n")(wire), false)
-}
+})
 
 describe("WorkflowCommand property floor", () => {
   it.effect.prop(
     "AnnotationProperties decode(encode(x)) equals x and decoding never fails",
     [Arbitrary.schema(AnnotationProperties)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(AnnotationProperties)(value)
-        const decoded = yield* S.decodeEffect(AnnotationProperties)(encoded)
-        assertTrue(S.toEquivalence(AnnotationProperties)(decoded, value))
-        const value1 = yield* S.encodeEffect(AnnotationProperties)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(AnnotationProperties)(value)
+      const decoded = yield* S.decodeEffect(AnnotationProperties)(encoded)
+      assertTrue(S.toEquivalence(AnnotationProperties)(decoded, value))
+      const value1 = yield* S.encodeEffect(AnnotationProperties)(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
 

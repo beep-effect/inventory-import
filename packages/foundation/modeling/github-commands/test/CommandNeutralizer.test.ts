@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -15,10 +15,13 @@ const ZWSP = String.fromCodePoint(0x200b)
 
 const COMMAND_TRIGGER_ALPHABET = [":", "#", "[", " ", "\t", "\u0085", "\r", "\n", "x"]
 
-// decision: exhaustive-command-strings-length-five
+// Every string of up to five characters of the alphabet is checked, so each trigger meets each other one.
 const EXHAUSTIVE_STRING_LENGTH = 5
 
-const stringsUpToLength = (alphabet: ReadonlyArray<string>, length: number): ReadonlyArray<string> => {
+const stringsUpToLength: {
+  (length: number): (alphabet: ReadonlyArray<string>) => ReadonlyArray<string>
+  (alphabet: ReadonlyArray<string>, length: number): ReadonlyArray<string>
+} = dual(2, (alphabet: ReadonlyArray<string>, length: number): ReadonlyArray<string> => {
   let level: ReadonlyArray<string> = [""]
   const all: Array<string> = [""]
   for (let i = 0; i < length; i++) {
@@ -26,7 +29,7 @@ const stringsUpToLength = (alphabet: ReadonlyArray<string>, length: number): Rea
     for (const item of level) all.push(item)
   }
   return all
-}
+})
 
 describe("CommandNeutralizer: the runner's two parsers", () => {
   it("returns a quiet BOM-prefixed line unchanged", () => {

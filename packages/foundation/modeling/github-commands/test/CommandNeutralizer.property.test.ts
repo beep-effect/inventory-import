@@ -13,6 +13,7 @@ import { fcRuns } from "./support/fcRuns.ts"
 const runs = { arbitrary: fcRuns(100) }
 const hostileText = S.Union([
   S.String,
+  // literal-case: hostile text as a workflow log carries it
   S.Literals(["::error::x", "##[warning]x", "\u0085::notice::x", "\r", "\n", "\r\n", "## heading", "\u200b", "\ufeff"])
 ]).pipe(S.Array, Arbitrary.schema, Arbitrary.map(A.join("")))
 

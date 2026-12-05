@@ -86,7 +86,14 @@ export declare namespace AnnotationProperties {
    *
    * @category models
    */
-  export type Encoded = typeof AnnotationProperties.Encoded
+  export interface Encoded {
+    readonly title?: string
+    readonly file?: string
+    readonly startLine?: number
+    readonly endLine?: number
+    readonly startColumn?: number
+    readonly endColumn?: number
+  }
 }
 
 /** Property values the runner accepts on a command. */
@@ -213,7 +220,7 @@ export class WorkflowCommand {
         A.flatMap(([key, value]) => (P.isUndefined(value) ? [] : [`${key}=${escapeProperty(String(value))}`])),
         A.join(",")
       )
-      const head = rendered === "" ? `::${name}::` : `::${name} ${rendered}::`
+      const head = Str.isEmpty(rendered) ? `::${name}::` : `::${name} ${rendered}::`
       return `${head}${escapeMessage(message)}`
     }
   )
