@@ -256,7 +256,10 @@ copied tests included, with no override.
   - A hazard in a function's body is a line `// hazard: <what can go wrong>`, in that spelling; on a declaration it is
     the **Gotchas** section of its doc block (`hazards:check`, `bun run beep laws hazards`). The mark in a doc block,
     in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
-    or `Careful:` is refused.
+    or `Careful:` is refused. Its safe fix (in `safeFixSpecs`) writes a line comment in a body whose mark is the word
+    `hazard`, in any case and with any separator or spacing, as `// hazard: ` and every word after the mark
+    (`hazardRewrites`); another word, a block or doc block, a mark outside a body and a mark with nothing after it stay
+    refused, for a person to word.
 
   Provenance and paths each keep a ledger (`ledgers/<law>.json`, in each package), compared with main's as the bans'
   ledgers are, which only falls; a ledger worked down to nothing keeps its root part, `{}`, so main holds it at
@@ -348,7 +351,11 @@ copied tests included, with no override.
   dropped on purpose names its log level, `Effect.ignore({ log: "Warn", message })`, never a bare `Effect.ignore`,
   `Effect.ignoreCause` or a promise's `.catch(() => {})` (`swallow:check`); and every error class with a 4xx
   `httpApiStatus` declares `[ErrorReporter.severity]`, Warn for a 409 and a 429 and Info for the rest, so a refusal
-  is one line at that level with no stack (`reporting:check`); and `Effect.die` takes an `Invariant`
+  is one line at that level with no stack (`reporting:check`; its safe fix, in `safeFixSpecs`, gives a refusal on
+  `S.TaggedError`, its fields written out under plain keys, whose status asks Info and that declares no severity the
+  getter returning `"Info"`, the level a reporter writes it at undeclared, and imports `ErrorReporter` and `LogLevel`
+  where the file binds neither name (`reportingRewrites`); a 409, a 429, a wrong level, a `Domain.Rejection` and any
+  other base stay refused, for a person to write); and `Effect.die` takes an `Invariant`
   (`@inventory/kernel/Invariant`) or another tagged error, never a string or a template (`die:check`); and browser
   code (the app's `src/web`, a context's `web` package, `packages/client`, `packages/review`, the UI package and a
   foundation package of the kind `browser`, `@beep/browser` among them) runs
@@ -383,7 +390,12 @@ copied tests included, with no override.
   emptiness test is `A.isReadonlyArrayEmpty`, `A.isReadonlyArrayNonEmpty`, `Str.isEmpty` or `Str.isNonEmpty`, never a
   `.length` against zero or one, a `.length` as a condition or a comparison with `""` (`empty-checks:check`); and every
   module opens with a JSDoc header closed by `@packageDocumentation`, never a `//` comment, every source module with
-  one (`module-headers:check`). Both read the vendored ui components too. And every list method the type-check's
+  one (`module-headers:check`). Its safe fix (`moduleHeaderRewrites`, listed in `safeFixSpecs`) writes an opening `//`
+  run or `/* */` block that a blank line follows as that header, word for word, and adds the blank line a header
+  lacks; the run's first line must start its line, and an indented `//` line right under it is joined to the run; a
+  comment that touches the first statement, a JSDoc block with no `@packageDocumentation`, a header after
+  `"use client"`, an indented first line, and a run holding a pragma, a tool's marker or a licence are left refused,
+  for a person to read. Both read the vendored ui components too. And every list method the type-check's
   `preferEffectArray` leaves alone (`.includes`, `.slice`, `.at`, `.indexOf`, `.lastIndexOf`, `.sort`, `.reverse`,
   `.concat`, and `Array.from`/`Array.of`) is an `effect/Array` call (`native-arrays:check`, ID-3), outside the vendored
   ui components and the `.mjs` scripts. No law has a ledger (goals/idiom-rules emptied and deleted the first two, the
@@ -458,15 +470,29 @@ copied tests included, with no override.
   narrows a `Result`, an `Exit` or an `Option` with the assert of `@effect/vitest/utils` that names the expected
   value, never `assertTrue(Result.isSuccess(x))` (and `assertFalse`, of `isSuccess`, `isFailure`, `isSome` and
   `isNone`) nor `expect(O.isSome(x)).toBe(true)` (or `false`, for a guard of `Result`, `Exit`, `Option`, `Schema` or
-  `Predicate`) (`test-asserts:check`). An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
+  `Predicate`) (`test-asserts:check`). Its safe fix (in `safeFixSpecs`) writes `expect(O.isNone(x)).toBe(true)`,
+  `expect(O.isSome(x)).toBe(false)`, `assertTrue(O.isNone(x))` and `assertFalse(O.isSome(x))` as `assertNone(x)`, and
+  `expect(G).toBe(true)` as `assertTrue(G)` and `.toBe(false)` as `assertFalse(G)` for a guard `G` the law reads (a
+  call of a member named `is…` of `S`, `Schema`, `P`, `Predicate`, `O`, `Option`, `Result` or `Exit`, or a call of
+  one, as `S.is(X)(v)`) that is no hand narrowing (`O.isOption(v)` is written, `O.isSome(v)` is not), adding the
+  assert's import and removing one left unread (`testAssertsRewrites`); every `Some`, `Result` and `Exit` shape and an
+  assert given a message stay refused, for the reviewed sweep or a person, and a file that counts its asserts
+  (`expect.assertions`) is left whole.
+  An `O.match` whose `onSome` is `identity` or `(a) => a` is a fallback: the
   defaults law counts it as one wherever it reads, beside `getOrElse` (Benjamin, 2026-12-01, "an O.match identity is a
-  fallback"), and where it does not read (packages/tooling, the kit's vendored folders, `apps/inventory/cli`:
-  `defaultsReads`) it is written `O.getOrElse` (`option-identity:check`). A named set of words is a `LiteralKit` and its type, never a type
+  fallback"), and where it does not read (packages/tooling, `apps/inventory/cli`: `defaultsReads`) it is written
+  `O.getOrElse` (`option-identity:check`); the kit's vendored components are not read by either (Benjamin, 2026-12-05,
+  "the option-identity law leaves the vendored components"). A named set of words is a `LiteralKit` and its type, never a type
   alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
   written out, is not read (`literal-aliases:check`). A test body that runs a generator is
   `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or
-  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Each reads
-  the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
+  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Three of the
+  four have a safe fix (`safeFixSpecs` in `Fix/SafeFixes.data.ts`; the first's is said above), which rewrites only a place its law refuses and
+  only where what the code does is kept, and leaves every other place refused: `option-identity`'s writes the
+  `O.match` as `O.getOrElse` where `O` and the `identity` it names can only be Effect's (`optionIdentityRewrites`), and
+  `test-bodies`'s writes the arrow as `Effect.fnUntraced(G)`, or `Effect.fnUntraced(G, Effect.scoped)`, where the
+  arrow is plain, the generator `G` reads neither `this` nor `arguments`, and `Effect` is the module, declared nowhere
+  else (`testBodyRewrites`). Each reads the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
   the kit's hashed files. Each has a ledger of the places on 2026-12-01 (`ledgers/<law>.json` in each package: 707,
   44, 33 and 64), and the number only falls. What they do not see, each passed as no place: a guard called through
   another name, `expect(...).toEqual(true)`, an `O.match` reached through a helper, a union alias
@@ -740,7 +766,12 @@ ledger part, so a base from before the marker is still a base.
   (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
   which is asked for one when it takes props. A component with no parameter, one the file does not export and a
   re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
-  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`. Its safe fix
+  (`propsTypesRewrites`, listed in `safeFixSpecs` and given the same files) declares `type <Component>Props = …` of a
+  type written in place (an inline type, a type written out, a type of another name) above the component and its doc
+  block, unexported, and writes that name where the type was; an imported `<Component>Props`, a default export with no
+  name, a component with a type parameter or overloads, a name the file already carries anywhere, and a place where a
+  comment or a tool's directive would part from its line stay refused, for a person to write.
 
 - **`laws schema-messages`** (`schema-messages:check`, [reader locale](standards/locale.md)) finds a `message` in annotation or filter options
   on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in

@@ -649,8 +649,31 @@ const RefusalStatus = S.Int.check(S.isBetween({ minimum: 400, maximum: 499 })).p
   $I.annotate("RefusalStatus", { description: "An HTTP status that refuses a request: 400 to 499" })
 )
 
-/** The 4xx status a class's heritage declares, as an `httpApiStatus` with a number, anywhere in its annotations. */
-const refusalStatus = (heritage: unknown): O.Option<number> =>
+/**
+ * The 4xx status a class's heritage declares, as an `httpApiStatus` with a number, anywhere in its annotations; none
+ * for another status, or for one that is not a number written out.
+ *
+ * **When to use**
+ *
+ * To read the status `undeclaredRefusals` reads, as the reporting law's safe fix does to keep a 409 and a 429 out.
+ *
+ * **Example** (Reading the status of a refusal)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { refusalStatus } from "./failuresCode.ts"
+ * import { child, nodes, parsedAs } from "./tryCode.ts"
+ *
+ * const source = 'class Gone extends S.TaggedError<Gone>()("Gone", {}, { httpApiStatus: 404 }) {}'
+ * const program = O.getOrThrow(parsedAs({ file: "reader.ts", source }).program)
+ * const heritage = O.flatMap(A.head(nodes(program["body"])), child("superClass"))
+ * O.flatMap(heritage, refusalStatus) // => O.some(404)
+ * ```
+ *
+ * @category getters
+ */
+export const refusalStatus = (heritage: unknown): O.Option<number> =>
   isNode(heritage)
     ? A.findFirst(nodesOf(heritage), (node) =>
         node.type === syntaxNodeTypes.Property && isNamed(node["key"], ["httpApiStatus"])

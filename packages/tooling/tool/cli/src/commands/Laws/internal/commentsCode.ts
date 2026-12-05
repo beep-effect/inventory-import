@@ -31,6 +31,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
+import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, nodes } from "./tryCode.ts"
@@ -344,8 +345,8 @@ export const pathOffsets = (comments: ReadonlyArray<unknown>): ReadonlyArray<num
 
 // The hazard form.
 
-/** A line that marks a hazard, in any spelling: `hazard:`, `Warning:`, `Gotcha -`, `Careful!`. */
-const hazardMark = /^\s*(?:hazard|gotchas?|warning|caution|danger|beware|careful)\b\s*[:!—-]/i
+/** A line that marks a hazard, in any spelling: `hazard:`, `Warning:`, `Gotcha -`, `Careful!`; the word is its group. */
+const hazardMark = /^\s*(hazard|gotchas?|warning|caution|danger|beware|careful)\b\s*[:!—-]/i
 
 /** The one spelling of the mark: `hazard: ` and what it warns of. */
 const hazardForm = /^ hazard: \S/
@@ -367,6 +368,34 @@ const bodiesOf = (program: Node): ReadonlyArray<{ readonly start: number; readon
     )
   )
 
+/** A hazard line the law refuses, with whether it is a comment that starts inside a function's body. */
+interface RefusedHazard {
+  readonly line: CommentLine
+  readonly inBody: boolean
+}
+
+/**
+ * Each hazard written in another form than the one allowed: a mark in a doc block (it is **Gotchas**), in a block
+ * comment, outside a function's body, or spelt another way than `// hazard: `. The law's offsets and its fix read
+ * these lines and nothing else.
+ */
+const refusedHazards = (input: {
+  readonly program: Node
+  readonly comments: ReadonlyArray<unknown>
+}): ReadonlyArray<RefusedHazard> => {
+  const marked = A.filter(proseLines(input.comments), (line) => hazardMark.test(line.text))
+  if (A.isReadonlyArrayEmpty(marked)) return []
+  const bodies = bodiesOf(input.program)
+  const inBody = (at: number) => A.some(bodies, (body) => at > body.start && at < body.end)
+  return A.filterMap(
+    marked,
+    Filter.fromPredicateOption((line) => {
+      const placed = { line, inBody: inBody(line.comment) }
+      return line.line && hazardForm.test(line.text) && placed.inBody ? O.none() : O.some(placed)
+    })
+  )
+}
+
 /**
  * The offsets of each hazard written in another form than the one allowed: a mark in a doc block (it is **Gotchas**),
  * in a block comment, outside a function's body, or spelt another way than `// hazard: `.
@@ -376,18 +405,72 @@ const bodiesOf = (program: Node): ReadonlyArray<{ readonly start: number; readon
 export const hazardOffsets = (input: {
   readonly program: Node
   readonly comments: ReadonlyArray<unknown>
-}): ReadonlyArray<number> => {
-  const marked = A.filter(proseLines(input.comments), (line) => hazardMark.test(line.text))
-  if (A.isReadonlyArrayEmpty(marked)) return []
-  const bodies = bodiesOf(input.program)
-  const inBody = (at: number) => A.some(bodies, (body) => at > body.start && at < body.end)
-  return A.filterMap(
-    marked,
-    Filter.fromPredicateOption((line) =>
-      line.line && hazardForm.test(line.text) && inBody(line.comment) ? O.none() : O.some(line.at)
+}): ReadonlyArray<number> => A.map(refusedHazards(input), ({ line }) => line.at)
+
+/** Whether the word a mark opens with is `hazard`, in any case: the one word the fix may write as the mark. */
+const isHazardWord = (found: RegExpMatchArray): boolean =>
+  O.exists(A.get(found, 1), (word) => Str.toLowerCase(word) === "hazard")
+
+/** What a line says after its mark, its leading blanks left out: none when the mark is not `hazard` or says nothing. */
+const hazardSaid = (text: string): O.Option<string> =>
+  pipe(
+    Str.match(hazardMark)(text),
+    O.filter(isHazardWord),
+    O.map((found) => pipe(text, Str.slice(Str.length(found[0])), Str.trimStart)),
+    O.filter(Str.isNonEmpty)
+  )
+
+/** The rewrite of one refused hazard, when it is in the safe set: the line comment's text after `//` written again. */
+const hazardRewriteOf = (refused: RefusedHazard): O.Option<RewriteDraft> =>
+  pipe(
+    O.liftPredicate(refused.line, (line: CommentLine) => line.line && refused.inBody),
+    O.flatMap((line: CommentLine) =>
+      O.map(hazardSaid(line.text), (said) =>
+        RewriteDraft.make({
+          at: line.at,
+          what: "// hazard: for another spelling of the mark",
+          edits: [SpanEdit.make({ start: line.at, end: line.at + Str.length(line.text), text: ` hazard: ${said}` })]
+        })
+      )
     )
   )
-}
+
+/**
+ * The safe fix of `hazardOffsets`: each refused line comment in a function's body whose mark is the word `hazard`,
+ * written in the one spelling, `// hazard: ` and what it warns of.
+ *
+ * **Details**
+ *
+ * The word may be in any case and followed by any of `:`, `!`, `—` or `-`, with any blanks around it, or none after
+ * `//`. The one edit is the comment's text after `//`, written as ` hazard: ` and the rest of the line with its leading
+ * blanks left out, so every word after the mark is kept; its offset is the place `hazardOffsets` gives. No code
+ * changes, and no import.
+ *
+ * A place is left as it is, still refused, when the mark is another word (`Warning:`, `Gotcha`, `Caution`, `Danger`,
+ * `Beware`, `Careful`: calling it a hazard is a reading a person makes), when it is in a block comment or a doc block,
+ * when it stands outside a function's body (it is the declaration's **Gotchas**, which a person words), or when
+ * nothing follows the mark.
+ *
+ * **Example** (Writing a hazard spelt with a capital)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { hazardRewrites } from "./commentsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const f = () => {\n  // HAZARD - the cache is shared\n}\n"
+ * const parsed = parsedAs({ file: "a.ts", source })
+ * const program = O.getOrThrow(parsed.program)
+ * A.map(hazardRewrites({ program, comments: parsed.comments }), (draft) => A.headNonEmpty(draft.edits).text) // => [" hazard: the cache is shared"]
+ * ```
+ *
+ * @category getters
+ */
+export const hazardRewrites = (input: {
+  readonly program: Node
+  readonly comments: ReadonlyArray<unknown>
+}): ReadonlyArray<RewriteDraft> => A.filterMap(refusedHazards(input), Filter.fromPredicateOption(hazardRewriteOf))
 
 // The decision pointer.
 
