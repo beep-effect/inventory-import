@@ -27,9 +27,10 @@ import { refusalOf, reloadOffered } from "../../src/SignIn/SignIn.rules.ts"
 import { makeRegistry } from "../Fixtures.ts"
 
 const missing = vi.hoisted(() => ({ cause: new TypeError("Failed to fetch dynamically imported module") }))
-vi.mock("@beep/better-auth/Client", () => {
+vi.mock("@beep/better-auth/Client", async (importOriginal) => {
   const notLoaded = Effect.failSync(() => BetterAuthClientNotLoaded.make({ cause: missing.cause }))
   return {
+    ...(await importOriginal<typeof import("@beep/better-auth/Client")>()),
     betterAuthClient: {
       preload: Effect.void,
       requestCode: () => notLoaded,

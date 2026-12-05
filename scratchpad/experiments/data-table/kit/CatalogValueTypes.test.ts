@@ -17,10 +17,10 @@ import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { interpret } from "../table/Interpret.rules.ts"
 import { Drawn } from "../table/Kit.ts"
 import { Metadata } from "../table/Metadata.ts"
-import { Table } from "../table/Table.ts"
 import { TableQuery } from "../table/TableQuery.ts"
 import { catalogDayOf, catalogValueTypes } from "./CatalogValueTypes.data.ts"
 import { experimentKit } from "./ExperimentKit.data.ts"
+import { TablePreview } from "../table/TablePreview.fixture.ts"
 
 // A row of the catalog's days under names no catalog field has: the day is found by IsoDate's identity, never by a name.
 const Delivery = S.Struct({
@@ -41,7 +41,7 @@ const first = O.getOrThrow(A.head(deliveries))
 const metadata = Result.getOrThrow(
   Metadata.fromSchema(Delivery, catalogValueTypes, { primaryKey: "code", titleProperty: "code" })
 )
-const table = Table.of(metadata, experimentKit).columns("code", "arrived", "returned")
+const table = TablePreview.of(metadata, experimentKit).columns("code", "arrived", "returned")
 const columnOf = (name: string) => O.getOrThrow(A.findFirst(table.columns, (column) => column.property.name === name))
 
 const textOf = (element: React.ReactElement): string =>
@@ -120,7 +120,7 @@ describe("the catalog's day in the table", () => {
   })
 
   it("gives an override the instant the row holds, and the table's own cells the day", () => {
-    const withOverride = Table.of(metadata, experimentKit)
+    const withOverride = TablePreview.of(metadata, experimentKit)
       .columns("arrived")
       .column("arrived", { cell: ({ value }) => `held ${DateTime.formatIso(value)}` })
     expect(A.map(deliveries, (row) => said(O.getOrThrow(A.head(withOverride.columns)).draw(row)))).toEqual([

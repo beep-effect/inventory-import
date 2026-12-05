@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: the handling slice is built, checked on screen and answered (moving, pinning and resizing a column, keyboard movement through the cells, long lists; fifteen answers of 2026-12-04), built one agent at a time under Benjamin's compute limit; next in this order, the three answers not yet built (type icons from View, the Yes group first, a picked day in words on its filter), the definition as a schema (report 10), editing in a cell (report 11); then the brief is revised and put to Benjamin again before a goal is seeded.
+next: build editing in a cell from report 11, one worker at a time, then revise the brief and bring it to Benjamin before seeding a goal.
 ---
 
 # Data table
@@ -54,10 +54,17 @@ rows, facets, groups and totals (in the browser over held rows, or on the server
 | [10 The definition as a schema](research/10-the-definition-as-a-schema.md) | A design, read from source and not run: one `TableDefinition` value holds a table's columns, labels, drawing, format parameters and how it opens; a cell and a derivation are named in a registry; one check holds a definition against a row's metadata and returns every problem by column; the builder emits a definition and a reader makes one from annotations on a row schema. Nothing is stored. |
 | [11 Editing in a cell](research/11-editing-in-a-cell.md) | A design, read from source and not run: a column edits only when its table says so; a cell is one machine of five states; a save is sent at the revision its editor opened on, so a change by someone else is always shown; undo walks back only along this visit's own writes; the source gains a write service beside its read side, mapped onto Items' save field by field. |
 
+Items and Every type now run from checked definitions in the scratchpad. Named cells declare which other fields
+they read. Both tables can also be described by annotations on the row schema. The sample comparisons cover all
+180 Items rows and all 40 Every type rows. [Implementation and verification](../../scratchpad/experiments/data-table/NOTE.md#the-definition-as-a-schema)
+
 ## What is decided
 
 Ninety-three answers on 2026-12-04, each a file: 39 in this packet's `decisions/` and 54, which a person sees
 directly, in the root's `decisions/` (`bun run beep docs packet explorations/data-table` lists them all).
+
+Two further answers on 2026-12-05 fix [the toolbar order of range filters](decisions/2026-12-05-range-filters-in-toolbar-order.md)
+and [the operations a column inherits](decisions/2026-12-05-a-column-inherits-its-types-offers.md).
 
 - A table is derived from the port's metadata, which an adapter builds from a row's schema.
 - The experiment carries the table's core of the port only; Foundry's wire is no longer a constraint.

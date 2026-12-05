@@ -96,7 +96,8 @@ const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
   providerSignIn: vi.fn<BetterAuthClient["signIn"]>(),
   providerPreload: vi.fn<() => Effect.Effect<void>>()
 }))
-vi.mock("@beep/better-auth/Client", () => ({
+vi.mock("@beep/better-auth/Client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@beep/better-auth/Client")>()),
   betterAuthClient: {
     preload: Effect.suspend(() => providerPreload()),
     requestCode: () => Effect.void,

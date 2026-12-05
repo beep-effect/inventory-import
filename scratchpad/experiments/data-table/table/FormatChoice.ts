@@ -81,41 +81,48 @@ export declare namespace FlagWords {
  */
 export class FormatParameters extends S.Opaque<FormatParameters, { readonly brand: unique symbol }>()(
   S.Struct({
-    currency: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "The currency code a currency rule prints in, or the sibling naming it." })
+    currency: PropertyOrConstant.pipe(
+      S.annotateKey({ description: "The currency code a currency rule prints in, or the sibling naming it." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
-    unit: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "The unit a custom unit rule prints after the number, or the sibling naming it." })
+    unit: PropertyOrConstant.pipe(
+      S.annotateKey({ description: "The unit a custom unit rule prints after the number, or the sibling naming it." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
-    standardUnit: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "The measurement unit Intl prints, or the sibling naming it." })
+    standardUnit: PropertyOrConstant.pipe(
+      S.annotateKey({ description: "The measurement unit Intl prints, or the sibling naming it." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     affix: S.OptionFromOptionalKey(Affix).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "The text printed before and after the number." })
     ),
-    labels: S.OptionFromOptionalKey(S.Record(S.String, S.String)).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "A label for each whole number, keyed by its digits." })
+    labels: S.Record(S.String, S.String).pipe(
+      S.annotateKey({ description: "A label for each whole number, keyed by its digits." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
-    duration: S.OptionFromOptionalKey(DurationInputUnit).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "The unit a number counts time in, when it is a duration." })
+    duration: DurationInputUnit.pipe(
+      S.annotateKey({ description: "The unit a number counts time in, when it is a duration." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     ),
     flagWords: S.OptionFromOptionalKey(FlagWords).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "The two words a yes or no may be printed as besides Yes and No." })
     ),
-    patterns: S.Array(S.NonEmptyString).pipe(
-      S.withConstructorDefault(Effect.succeed([])),
-      S.annotateKey({ description: "The date patterns offered, each written as the port's pattern." })
+    patterns: S.Array(S.NonEmptyString.annotateKey({ description: "One date or time pattern." })).pipe(
+      S.annotateKey({ description: "The date patterns offered, each written as the port's pattern; none when not said." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<string>>([])),
+      S.withConstructorDefault(Effect.succeed<ReadonlyArray<string>>([]))
     ),
-    zone: S.OptionFromOptionalKey(PropertyOrConstant).pipe(
-      S.withConstructorDefault(Effect.succeedNone),
-      S.annotateKey({ description: "The fixed time zone an instant may be printed in, or the sibling naming it." })
+    zone: PropertyOrConstant.pipe(
+      S.annotateKey({ description: "The fixed time zone an instant may be printed in, or the sibling naming it." }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe(
     $I.annotate("FormatParameters", { description: "What a table declares a column's parametric rules may use." })
@@ -141,7 +148,7 @@ export declare namespace FormatParameters {
     readonly labels?: { readonly [key: string]: string }
     readonly duration?: DurationInputUnit.Encoded
     readonly flagWords?: FlagWords.Encoded
-    readonly patterns: ReadonlyArray<string>
+    readonly patterns?: ReadonlyArray<string>
     readonly zone?: PropertyOrConstant.Encoded
   }
 }

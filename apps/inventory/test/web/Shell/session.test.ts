@@ -80,7 +80,8 @@ const auth: {
   readonly refuses: MutableRef.MutableRef<boolean>
   readonly hold: MutableRef.MutableRef<O.Option<Deferred.Deferred<void>>>
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
-vi.mock("@beep/better-auth/Client", () => ({
+vi.mock("@beep/better-auth/Client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@beep/better-auth/Client")>()),
   betterAuthClient: {
     // Read as the session's module loads; no test here signs in or out through Better Auth.
     signOut: Effect.void,

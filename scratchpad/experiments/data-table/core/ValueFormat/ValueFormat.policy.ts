@@ -395,16 +395,23 @@ const presetOf = (rule: ValueFormat): O.Option<DatetimePreset> =>
     ? O.some(rule.format.preset)
     : O.none()
 
-const checkSibling =
-  (property: PropertyApiName, properties: PropertyTable) =>
-  (sibling: PropertyApiName): ReadonlyArray<FormatViolation> =>
-    O.match(R.get(properties, sibling), {
-      onNone: () => [SiblingMissing.make({ property, sibling })],
-      onSome: (definition) =>
-        definition.dataType.type === "String"
-          ? []
-          : [SiblingNotText.make({ property, sibling, siblingType: definition.dataType.type })]
-    })
+/**
+ * Checks whether a named format parameter can read text from its sibling.
+ *
+ * @category validation
+ */
+export const checkFormatSibling: {
+  (property: PropertyApiName, properties: PropertyTable): (sibling: PropertyApiName) => ReadonlyArray<FormatViolation>
+  (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation>
+} = dual(3, (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation> =>
+  O.match(R.get(properties, sibling), {
+    onNone: () => [SiblingMissing.make({ property, sibling })],
+    onSome: (definition) =>
+      definition.dataType.type === "String"
+        ? []
+        : [SiblingNotText.make({ property, sibling, siblingType: definition.dataType.type })]
+  })
+)
 
 /**
  * Checks a column's formatting rule against the property it prints and the object type's properties, and returns
@@ -460,6 +467,6 @@ export const checkFormat: {
         ]
       }
     )
-    return A.flatten([kind, number, preset, A.flatMap(siblingsOf(rule), checkSibling(property.name, properties))])
+    return A.flatten([kind, number, preset, A.flatMap(siblingsOf(rule), checkFormatSibling(property.name, properties))])
   }
 )

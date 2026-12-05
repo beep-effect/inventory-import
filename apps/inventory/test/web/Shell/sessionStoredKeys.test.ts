@@ -45,7 +45,8 @@ import type { SessionFiles } from "../support/session.ts"
 import { importSession } from "../support/session.ts"
 
 // Better Auth agrees to every sign-out and sign-in.
-vi.mock("@beep/better-auth/Client", () => ({
+vi.mock("@beep/better-auth/Client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@beep/better-auth/Client")>()),
   betterAuthClient: { signOut: Effect.void, signIn: () => Effect.void, setActiveOrganization: () => Effect.void }
 }))
 

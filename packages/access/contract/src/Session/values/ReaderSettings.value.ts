@@ -63,6 +63,12 @@ declare namespace ResolvedDefaults {
   }
 }
 
+type ReaderRequestSettings = {
+  readonly stored: O.Option<ReaderSettings>
+  readonly acceptLanguage: string | null | undefined
+  readonly browserZone: string | undefined
+}
+
 /** The preferences as stored. A null column leaves its choice to the next source. */
 export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -74,23 +80,19 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
     timeZone: ZoneName.pipe(S.annotateKey({ description: "The person's saved time zone" }), S.OptionFromNullOr)
   }).pipe($I.annotate("ReaderSettings", { description: "The stored settings used to resolve a reader" }))
 ) {
-  /** The request language and zone in precedence order. */
-  static resolve(input: {
-    readonly stored: O.Option<ReaderSettings>
-    readonly acceptLanguage: string | undefined
-    readonly browserZone: string | undefined
-  }): Reader {
+  /** The reader with the request's resolved settings. */
+  static resolve(input: ReaderRequestSettings): Reader {
+    return Reader.make(ReaderSettings.preferences(input))
+  }
+
+  /** The shipped language and time zone before creating the reader. */
+  static preferences(input: ReaderRequestSettings): ResolvedDefaults {
     const language = O.flatMap(input.stored, (settings) => O.orElse(settings.language, () => settings.defaultLanguage))
     const zone = O.flatMap(input.stored, (settings) => settings.timeZone).pipe(
       O.orElse(() => S.decodeUnknownOption(ZoneName)(input.browserZone))
     )
     const tag = O.orElse(language, () => negotiated(input.acceptLanguage))
-    return Reader.make(
-      ResolvedDefaults.make({
-        ...R.getSomes({ tag }),
-        ...R.getSomes({ zone })
-      })
-    )
+    return ResolvedDefaults.make({ ...R.getSomes({ tag }), ...R.getSomes({ zone }) })
   }
 }
 export declare namespace ReaderSettings {
@@ -126,7 +128,7 @@ const rangePattern =
 /** Bound the ASCII header before splitting or decoding any ranges. */
 const withinLanguageBudget = S.is(S.String.check(S.isMaxLength(1024)))
 const mexicanRange = S.decodeOption(normalizedRange)(readerTags.mexicanSpanish)
-const negotiated = (header: string | undefined): O.Option<Shipped> => {
+const negotiated = (header: string | null | undefined): O.Option<Shipped> => {
   if (!withinLanguageBudget(header)) return O.none()
   const parts = Str.split(header, ",")
   if (parts.length > 32) return O.none()

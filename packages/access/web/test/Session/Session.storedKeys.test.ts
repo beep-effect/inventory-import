@@ -94,7 +94,8 @@ const wrongPassword = BetterAuthRefused.make({
 })
 /** What the app says of `refused`, which came with no answer: never Better Auth's "Refused". */
 const unreached = "The server could not be reached. Check the connection and try again."
-vi.mock("@beep/better-auth/Client", () => ({
+vi.mock("@beep/better-auth/Client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@beep/better-auth/Client")>()),
   betterAuthClient: {
     preload: Effect.void,
     setActiveOrganization: (id) =>
