@@ -21,7 +21,6 @@
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyPin.rules.ts": 30,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRegistry.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyTar.rules.ts": 4,
   "packages/tooling/tool/cli/src/commands/Check/Check.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Check/CheckAffects.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Check/CheckAffects.schema.ts": 15,

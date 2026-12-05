@@ -11,7 +11,6 @@
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyInstall.task.ts": 1,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRegistry.service.ts": 1,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyTar.rules.ts": 1,
   "packages/tooling/tool/cli/src/commands/Alchemy/Deflate.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Check/CheckAffects.schema.ts": 2,
   "packages/tooling/tool/cli/src/commands/Check/CheckChanged.schema.ts": 1,

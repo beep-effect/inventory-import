@@ -13,7 +13,6 @@
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyPin.rules.ts": 2,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRegistry.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts": 4,
-  "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyTar.rules.ts": 2,
   "packages/tooling/tool/cli/src/commands/Alchemy/Deflate.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Alchemy/RefusingProxy.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Check/CheckSummary.schema.ts": 2,
