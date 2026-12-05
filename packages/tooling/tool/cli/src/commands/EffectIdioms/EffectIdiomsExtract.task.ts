@@ -148,7 +148,31 @@ const patternTarget: {
  * @category getters
  */
 export const resolvePackageExport: {
+  /**
+   * Data-last. Leaving a blocked subpath unresolved.
+   *
+   * **Example** (Leaving a blocked subpath unresolved)
+   *
+   * ```ts
+   * import { resolvePackageExport } from "./EffectIdiomsExtract.task.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(resolvePackageExport("./internal")({ "./internal": O.none() })) // => true
+   * ```
+   */
   (subpath: string): (exportsMap: ExportsMap) => O.Option<string>
+  /**
+   * Data-first. Resolving a wildcard export to its compiled module.
+   *
+   * **Example** (Resolving a wildcard export to its compiled module)
+   *
+   * ```ts
+   * import { resolvePackageExport } from "./EffectIdiomsExtract.task.ts"
+   * import * as O from "effect/Option"
+   *
+   * resolvePackageExport({ "./*.js": O.some("./dist/*.js") }, "./Array.js") // => O.some("./dist/Array.js")
+   * ```
+   */
   (exportsMap: ExportsMap, subpath: string): O.Option<string>
 } = dual(2, (exportsMap: ExportsMap, subpath: string): O.Option<string> =>
   pipe(

@@ -744,7 +744,43 @@ const findFrom: {
  * @category combinators
  */
 export const applyMutant: {
+  /**
+   * Data-last. Rejecting an ambiguous change.
+   *
+   * **Example** (Rejecting an ambiguous change)
+   *
+   * ```ts
+   * import { applyMutant } from "./Mutants.task.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   *
+   * Result.isFailure(applyMutant(mutant)("const quantity = 1 + 1")) // => true
+   * ```
+   */
   (mutant: Mutant): (text: string) => Result.Result<string, string>
+  /**
+   * Data-first. Changing the unique match after the anchor.
+   *
+   * **Example** (Changing the unique match after the anchor)
+   *
+   * ```ts
+   * import { applyMutant } from "./Mutants.task.ts"
+   * import * as Result from "effect/Result"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   *
+   * Result.getOrThrow(applyMutant("const price = 1; const quantity = 1", mutant)) // => "const price = 1; const quantity = 0"
+   * ```
+   */
   (text: string, mutant: Mutant): Result.Result<string, string>
 } = dual(2, (text: string, mutant: Mutant): Result.Result<string, string> => {
   const origin: Result.Result<number, string> = Result.succeed(0)
@@ -1050,7 +1086,48 @@ const trialOf: {
  * @category getters
  */
 export const weakerRules: {
+  /**
+   * Data-last. Naming a rule absent from the later trial.
+   *
+   * **Example** (Naming a rule absent from the later trial)
+   *
+   * ```ts
+   * import { weakerRules } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * const fewer = Trial.cases.Rule.make({ ...trial, rules: ["OtherRule"] })
+   * weakerRules(fewer)(mutant) // => ["NonNegative"]
+   * ```
+   */
   (trial: Trial): (mutant: Mutant) => ReadonlyArray<string>
+  /**
+   * Data-first. Keeping a rule still named in the current trial.
+   *
+   * **Example** (Keeping a rule still named in the current trial)
+   *
+   * ```ts
+   * import { weakerRules } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * weakerRules(mutant, trial) // => []
+   * ```
+   */
   (mutant: Mutant, trial: Trial): ReadonlyArray<string>
 } = dual(2, (mutant: Mutant, trial: Trial): ReadonlyArray<string> => {
   const first = A.sort(A.dedupe(A.filterMap(mutant.trialRules, Filter.fromPredicateOption(ruleName))), Order.String)
@@ -1063,7 +1140,48 @@ export const weakerRules: {
  * @category getters
  */
 export const verdictOf: {
+  /**
+   * Data-last. Reporting weaker detection when only another rule holds.
+   *
+   * **Example** (Reporting weaker detection when only another rule holds)
+   *
+   * ```ts
+   * import { verdictOf } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * const other = Trial.cases.Rule.make({ ...trial, rules: ["OtherRule"] })
+   * verdictOf(other)(mutant) // => "Weaker"
+   * ```
+   */
   (trial: Trial): (mutant: Mutant) => Verdict
+  /**
+   * Data-first. Confirming that the original rule still detects the change.
+   *
+   * **Example** (Confirming that the original rule still detects the change)
+   *
+   * ```ts
+   * import { verdictOf } from "./Mutants.task.ts"
+   * import * as Duration from "effect/Duration"
+   * import { Trial } from "./Mutants.schema.ts"
+   * import * as O from "effect/Option"
+   * import { Mutant } from "./Mutants.schema.ts"
+   *
+   * const mutant = Mutant.make({ key: "quantity", target: "Stock", kind: "Check", file: "src/Stock.ts",
+   *   anchors: ["const quantity"], until: O.none(), old: "1", new: "0", proof: O.some("test/Stock.prove.test.ts"),
+   *   expect: "Rule", trialRules: ["NonNegative"], trialStories: [] })
+   * const trial = Trial.cases.Rule.make({ key: mutant.key, took: Duration.zero, why: ["NonNegative"], rules: ["NonNegative"], stories: [], notes: [] })
+   *
+   * verdictOf(mutant, trial) // => "Same"
+   * ```
+   */
   (mutant: Mutant, trial: Trial): Verdict
 } = dual(2, (mutant: Mutant, trial: Trial): Verdict =>
   Trial.match(trial, {

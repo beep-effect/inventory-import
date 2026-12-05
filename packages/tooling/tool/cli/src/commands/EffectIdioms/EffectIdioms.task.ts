@@ -90,9 +90,44 @@ const exclusionOf =
  * @category programs
  */
 export const classifyEffectModules: {
+  /**
+   * Data-last. Refusing tables that name an uninstalled module.
+   *
+   * **Example** (Refusing tables that name an uninstalled module)
+   *
+   * ```ts
+   * import { classifyEffectModules } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { EffectInstalledModules, EffectModuleTables } from "./EffectIdioms.schema.ts"
+   * import * as SemVer from "effect/SemVer"
+   *
+   * const installed = EffectInstalledModules.make({ effectVersion: SemVer.make({ major: 4, minor: 0, patch: 0 }), modules: [] })
+   * const tables = EffectModuleTables.make({ needs: {}, exclusions: {}, overlay: {} })
+   *
+   * const stale = EffectModuleTables.make({ ...tables, needs: { "effect/Old": ["text"] } })
+   * Effect.runSync(Effect.flip(classifyEffectModules(stale)(installed)))._tag // => "EffectIdiomsError"
+   * ```
+   */
   (
     tables: EffectModuleTables
   ): (installed: EffectInstalledModules) => Effect.Effect<EffectModuleIndex, EffectIdiomsError>
+  /**
+   * Data-first. Building an empty index for an empty installation.
+   *
+   * **Example** (Building an empty index for an empty installation)
+   *
+   * ```ts
+   * import { classifyEffectModules } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { EffectInstalledModules, EffectModuleTables } from "./EffectIdioms.schema.ts"
+   * import * as SemVer from "effect/SemVer"
+   *
+   * const installed = EffectInstalledModules.make({ effectVersion: SemVer.make({ major: 4, minor: 0, patch: 0 }), modules: [] })
+   * const tables = EffectModuleTables.make({ needs: {}, exclusions: {}, overlay: {} })
+   *
+   * Effect.runSync(classifyEffectModules(installed, tables)).modules // => []
+   * ```
+   */
   (installed: EffectInstalledModules, tables: EffectModuleTables): Effect.Effect<EffectModuleIndex, EffectIdiomsError>
 } = dual(
   2,
