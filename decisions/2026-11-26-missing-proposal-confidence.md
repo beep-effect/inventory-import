@@ -13,6 +13,7 @@ recommended: "Report no confidence and ask for review"
 answer: "Report no confidence and ask for review"
 governs:
   - packages/catalog/contract/src/Import/values/Change.value.ts#unrecordedBasis
+  - packages/foundation/ui-system/ui/src/ProposalSource.rules.ts#sourceLead
 ---
 
 A stored proposal without a confidence value must never be applied automatically. Its description makes no
