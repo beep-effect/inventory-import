@@ -19,6 +19,7 @@ import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -110,7 +111,7 @@ const sentence: Record<McpRefused["reason"], string> = {
 }
 
 const jsonText = (body: unknown): string =>
-  O.match(S.encodeOption(S.fromJsonString(S.Unknown))(body), {
+  O.match(UnknownValue.FromJson.encodeOption(body), {
     onNone: () => "{}",
     onSome: (text) => text
   })

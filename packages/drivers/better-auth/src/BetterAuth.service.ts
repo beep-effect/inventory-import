@@ -40,6 +40,7 @@ import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
 import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
@@ -170,15 +171,16 @@ const endpointTemplate: {
     )
 )
 
+export type McpBearerVerdict = Data.TaggedEnum<{
+  Verified: { readonly claims: Readonly<Record<string, unknown>> }
+  Rejected: { readonly response: Response }
+}>
+
 /**
  * A verified MCP access token, or the response that refuses it.
  *
  * @category models
  */
-export type McpBearerVerdict = Data.TaggedEnum<{
-  Verified: { readonly claims: Readonly<Record<string, unknown>> }
-  Rejected: { readonly response: Response }
-}>
 export const McpBearerVerdict = Data.taggedEnum<McpBearerVerdict>()
 
 /** The auth instance's stored key set and consent rows, as the MCP check reads them. */
@@ -195,7 +197,7 @@ interface GrantStore {
 
 const bearerChallenge = (status: 401 | 403): Response => {
   const body = O.getOrElse(
-    S.encodeOption(S.fromJsonString(S.Unknown))({
+    UnknownValue.FromJson.encodeOption({
       error: status === 401 ? "invalid_token" : "insufficient_scope"
     }),
     () => "{}"
@@ -217,7 +219,7 @@ const expiryMillis = (expiresAt: unknown): number => {
   return Number.NaN
 }
 
-const readJson = (text: string): O.Option<unknown> => S.decodeOption(S.fromJsonString(S.Unknown))(text)
+const readJson = (text: string): O.Option<unknown> => UnknownValue.FromJson.decodeOption(text)
 
 const asJwk = (value: unknown): O.Option<Record<string, unknown>> =>
   typeof value === "object" && value !== null ? O.some(value as Record<string, unknown>) : O.none()

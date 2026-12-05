@@ -22,6 +22,7 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
 import { McpBearerVerdict, oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import {
   AccessMemoryRef,
@@ -46,11 +47,11 @@ const asGrant = (auth: object) => auth as never
 
 type Handled = { readonly handler: (request: Request) => Promise<Response> }
 
-const jsonText = (value: unknown): string => {
-  const encoded = S.encodeOption(S.fromJsonString(S.Unknown))(value)
-  if (O.isNone(encoded)) return "{}"
-  return encoded.value
-}
+const jsonText = (value: unknown): string =>
+  O.match(UnknownValue.FromJson.encodeOption(value), {
+    onNone: () => "{}",
+    onSome: (text) => text
+  })
 
 const issuer = loopbackIssuer
 const resource = mcpResourceOf(issuer)
