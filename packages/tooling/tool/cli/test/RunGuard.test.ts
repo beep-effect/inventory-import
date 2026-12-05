@@ -721,12 +721,15 @@ describe("a guard whose owner is killed outright", () => {
         Effect.forkChild({ startImmediately: true })
       )
       yield* TestClock.adjust("2 seconds")
-      deepStrictEqual(yield* Ref.get(sent), [])
+      const beforeRetry = yield* Ref.get(sent)
+      deepStrictEqual(beforeRetry, [])
       yield* Ref.set(direct, present)
       yield* TestClock.adjust("2 seconds")
-      deepStrictEqual(yield* Ref.get(sent), ["SIGINT group 200"])
+      const afterRetry = yield* Ref.get(sent)
+      deepStrictEqual(afterRetry, ["SIGINT group 200"])
       yield* TestClock.adjust("18 seconds")
-      deepStrictEqual(yield* Ref.get(sent), ["SIGINT group 200"])
+      const beforeEscalation = yield* Ref.get(sent)
+      deepStrictEqual(beforeEscalation, ["SIGINT group 200"])
       yield* Fiber.interrupt(running)
     })
   )
@@ -937,18 +940,28 @@ const ownerSide = Effect.fnUntraced(function* (input: {
 })
 
 describe("the owner's side of the supervisor", () => {
-  it.effect("starts a detached supervisor with the workload's streams, environment, command and launcher", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "starts a detached supervisor with the workload's streams, environment, command and launcher",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | PlatformError.BadArgument | S.SchemaError,
+      Scope.Scope
+    > {
       const { commands, events, watched } = yield* ownerSide({ parent: launcher })
-      deepStrictEqual(yield* Ref.get(events), ["spawn", "unref"])
-      const command = O.getOrThrow(A.head(yield* Ref.get(commands)))
-      strictEqual(command.command, Process.execPath)
+      const onSpawn = yield* Ref.get(events)
+      deepStrictEqual(onSpawn, ["spawn", "unref"])
+      const spawned = yield* Ref.get(commands)
+      const command = A.head(spawned).pipe(O.getOrThrow)
+      strictEqual(command.command, "/bin/sh")
       const words = A.filter(command.args, P.isString)
-      strictEqual(words[0], "--smol")
-      assertInclude(words[1], "Guard/bin.main.ts")
-      const request = S.decodeSync(SupervisorOrder)(O.getOrThrow(A.get(words, 2)))
+      strictEqual(words[0], "-c")
+      strictEqual(words[3], Process.execPath)
+      strictEqual(words[4], "--smol")
+      assertInclude(words[5], "Guard/bin.main.ts")
+      const encoded = A.get(words, 6).pipe(O.getOrThrow)
+      const request = yield* S.decodeEffect(S.fromJsonString(SupervisorOrder))(encoded)
       assertSome(request.launcher, launcherId)
-      deepStrictEqual(A.drop(words, 3), ["turbo", "run", "test"])
+      deepStrictEqual(A.drop(words, 7), ["turbo", "run", "test"])
       deepStrictEqual(
         [command.options.cwd, command.options.stdin, command.options.stdout, command.options.stderr],
         ["/work", "inherit", "pipe", "inherit"]
@@ -958,33 +971,53 @@ describe("the owner's side of the supervisor", () => {
       strictEqual(command.options.detached, true)
       deepStrictEqual(command.options.additionalFds, { fd3: { type: "output" }, fd4: { type: "input" } })
       yield* Scope.close(watched, Exit.void)
-      deepStrictEqual(yield* Ref.get(events), ["spawn", "unref", "stop fd 4"])
+      const afterClose = yield* Ref.get(events)
+      deepStrictEqual(afterClose, ["spawn", "unref", "stop fd 4"])
     })
   )
 
-  it.effect("does not stamp a launcher newer than the CLI", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "does not stamp a launcher newer than the CLI",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | PlatformError.BadArgument | S.SchemaError,
+      Scope.Scope
+    > {
       const { commands, watched } = yield* ownerSide({ parent: { ...launcher, start: 5100 } })
-      const command = O.getOrThrow(A.head(yield* Ref.get(commands)))
+      const spawned = yield* Ref.get(commands)
+      const command = A.head(spawned).pipe(O.getOrThrow)
       const words = A.filter(command.args, P.isString)
-      const request = S.decodeSync(SupervisorOrder)(O.getOrThrow(A.get(words, 2)))
+      const encoded = A.get(words, 6).pipe(O.getOrThrow)
+      const request = yield* S.decodeEffect(S.fromJsonString(SupervisorOrder))(encoded)
       assertNone(request.launcher)
       yield* Scope.close(watched, Exit.void)
     })
   )
 
-  it.effect("reports the workload's actual status after the supervisor finishes its own group", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reports the workload's actual status after the supervisor finishes its own group",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | PlatformError.BadArgument,
+      Scope.Scope
+    > {
       const { child, events, exit, watched } = yield* ownerSide({ statusLine: "23\n", supervisorExit: "SIGKILL" })
       yield* Deferred.succeed(exit, 0)
-      strictEqual(yield* child.exitCode, 23)
+      const code = yield* child.exitCode
+      strictEqual(code, 23)
       yield* Scope.close(watched, Exit.void)
-      deepStrictEqual(yield* Ref.get(events), ["spawn", "unref"])
+      const afterExit = yield* Ref.get(events)
+      deepStrictEqual(afterExit, ["spawn", "unref"])
     })
   )
 
-  it.effect("fails if the supervisor exits without running the workload", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails if the supervisor exits without running the workload",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | PlatformError.BadArgument,
+      Scope.Scope
+    > {
       const { child, exit, watched } = yield* ownerSide({})
       yield* Deferred.succeed(exit, 0)
       yield* Effect.flip(child.exitCode)
@@ -992,11 +1025,19 @@ describe("the owner's side of the supervisor", () => {
     })
   )
 
-  it.effect("warns and falls back to direct spawn if it cannot read the CLI's identity", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "warns and falls back to direct spawn if it cannot read the CLI's identity",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | PlatformError.BadArgument,
+      Scope.Scope
+    > {
       const { commands, exit, watched } = yield* ownerSide({ self: 777 })
-      strictEqual(O.getOrThrow(A.head(yield* Ref.get(commands))).command, "turbo")
-      deepStrictEqual(yield* TestConsole.errorLines, [
+      const spawned = yield* Ref.get(commands)
+      const command = A.head(spawned).pipe(O.getOrThrow)
+      strictEqual(command.command, "turbo")
+      const errors = yield* TestConsole.errorLines
+      deepStrictEqual(errors, [
         "the guard of turbo could not start: this process's own stat is unreadable: a kill -9 of this run now leaves it running"
       ])
       yield* Deferred.succeed(exit, 0)

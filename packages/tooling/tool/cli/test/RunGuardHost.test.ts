@@ -9,7 +9,7 @@ import * as Process from "node:process"
 import * as Url from "node:url"
 
 import { expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
@@ -19,6 +19,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
+import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -131,10 +132,49 @@ const signal = (input: {
   living(input).pipe(
     Effect.flatMap((alive) =>
       alive && input.identity.pid > 1
-        ? Effect.try(() => Process.kill(input.identity.pid, input.signal)).pipe(Effect.orElseSucceed(() => false))
+        ? Effect.try({
+            try: () => Process.kill(input.identity.pid, input.signal),
+            catch: () =>
+              RepoError.make({ path: "run guard host test", message: "Could not signal the fixture process" })
+          }).pipe(Effect.orElseSucceed(() => false))
         : Effect.succeed(false)
     )
   )
+
+it.live.runIf(Process.platform === "linux")(
+  "forwards workload streams separately from the supervisor's private stop and status pipes",
+  () =>
+    inGitTree(
+      { "package.json": json({ name: "guard-streams", workspaces: ["packages/*"] }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+        const hostPath = yield* Config.String("PATH")
+        const child = yield* spawner.spawn(
+          ChildProcess.make("bun", [entry, "check", "run", "--", "python3", "-c", "print('work:' + input())"], {
+            cwd: repo.root,
+            stdin: Stream.make("sample\n").pipe(Stream.encodeText),
+            stdout: "pipe",
+            stderr: "inherit",
+            env: {
+              PATH: hostPath,
+              HOME: repo.root,
+              BEEP_CHECK_RECORD: "0",
+              XDG_CACHE_HOME: repo.join(repo.root, "cache")
+            }
+          })
+        )
+        const [output, code] = yield* Effect.all(
+          [child.stdout.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
+          { concurrency: "unbounded" }
+        )
+        expect(output).toContain("work:sample\n")
+        expect(output.split("\n")).not.toContain("0")
+        expect(code).toBe(0)
+      })
+    ),
+  { timeout: 60_000 }
+)
 
 it.live.runIf(Process.platform === "linux")(
   "cleans up an unseen orphan after the outer Bun launcher dies and leaves an unrelated process alive",
@@ -245,7 +285,10 @@ it.live.runIf(Process.platform === "linux")(
         })
         expect(reparented.group).toBe(leader.pid)
         const stillStopped = yield* stopped
-        assertTrue(O.isSome(stillStopped))
+        assertSome(
+          O.map(stillStopped, () => true),
+          true
+        )
         yield* Effect.forEach(
           [sentinel, workIdentity, orphanIdentity],
           (identity) => living({ table, identity }).pipe(Effect.map(assertTrue)),

@@ -76,8 +76,10 @@ const endSupervisor = Effect.fnUntraced(function* (input: {
   yield* Stream.make("stop\n").pipe(
     Stream.encodeText,
     Stream.run(input.handle.getInputFd(4)),
-    Effect.ignore,
-    Effect.andThen(Effect.ignore(input.handle.exitStatus)),
+    Effect.ignore({ log: "Debug", message: "The supervisor control pipe had already closed" }),
+    Effect.andThen(
+      Effect.ignore(input.handle.exitStatus, { log: "Warn", message: "Could not read the supervisor exit status" })
+    ),
     Effect.timeoutOption(Duration.sum(input.grace, Duration.seconds(5))),
     Effect.interruptible
   )
@@ -160,13 +162,15 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
             )
           return yield* spawner.spawn(input.child)
         }
-        const request = SupervisorOrder.make({
+        const request = yield* SupervisorOrder.makeEffect({
           owner: ProcessIdentity.of(self.value),
           launcher,
           signal: input.signal,
           grace: input.grace
-        })
-        const encoded = yield* S.encodeEffect(SupervisorOrder)(request).pipe(
+        }).pipe(
+          Effect.mapError((cause) => PlatformError.badArgument({ module: "ChildProcess", method: "spawn", cause }))
+        )
+        const encoded = yield* S.encodeEffect(S.fromJsonString(SupervisorOrder))(request).pipe(
           Effect.mapError((cause) => PlatformError.badArgument({ module: "ChildProcess", method: "spawn", cause }))
         )
         const entry = yield* path.fromFileUrl(new URL("./bin.main.ts", import.meta.url))
@@ -174,8 +178,20 @@ export class RunGuard extends Context.Service<RunGuard, RunGuardShape>()($I.id("
           spawner
             .spawn(
               ChildProcess.make(
-                Process.execPath,
-                ["--smol", entry, encoded, input.child.command, ...input.child.args],
+                "/bin/sh",
+                [
+                  "-c",
+                  // Save the workload streams on 5 and 6, then give Bun its private pipes on standard input and output.
+                  // exec preserves the group leader and passes each argument verbatim.
+                  'exec "$@" 5<&0 6>&1 0<&4 1>&3 3>&- 4<&-',
+                  "beep-run-guard",
+                  Process.execPath,
+                  "--smol",
+                  entry,
+                  encoded,
+                  input.child.command,
+                  ...input.child.args
+                ],
                 {
                   ...input.child.options,
                   detached: true,

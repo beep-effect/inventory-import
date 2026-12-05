@@ -33,7 +33,6 @@ import { procMemoryOf, procStatOf } from "../../src/commands/Check/ProcessTable.
 import type { ProcessTableShape } from "../../src/commands/Check/ProcessTable.service.ts"
 import { ProcUnreadable, ProcessTable } from "../../src/commands/Check/ProcessTable.service.ts"
 import type { RunGuardShape } from "../../src/commands/Guard/RunGuard.service.ts"
-import { RunGuard } from "../../src/commands/Guard/RunGuard.service.ts"
 
 /** One fixture process: what its stat, status and command line say. */
 export interface FixtureProcess {
@@ -408,5 +407,5 @@ export const guardRecorded = (input: {
     )
     return handle
   })
-  return RunGuard.of({ spawn })
+  return { spawn }
 }

@@ -27,11 +27,17 @@ const runSupervisor = Runtime.makeRunMain(({ fiber, teardown }) => {
   fiber.addObserver((exit) => teardown(exit, (code) => Process.exit(code)))
 })
 
-Effect.gen(function* () {
+const run = Effect.gen(function* () {
   const encoded = A.head(args)
   const command = A.get(args, 1)
   if (O.isNone(encoded) || O.isNone(command))
     return yield* RepoError.make({ path: "run guard", message: "The supervisor did not receive its launch request." })
-  const order = yield* S.decodeEffect(SupervisorOrder)(encoded.value)
+  const order = yield* S.decodeEffect(S.fromJsonString(SupervisorOrder))(encoded.value)
   yield* supervise({ order, command: command.value, args: A.drop(args, 2) })
-}).pipe(Effect.scoped, Effect.provide(services), runSupervisor)
+})
+
+Layer.build(services).pipe(
+  Effect.flatMap((context) => Effect.provideContext(run, context)),
+  Effect.scoped,
+  runSupervisor
+)

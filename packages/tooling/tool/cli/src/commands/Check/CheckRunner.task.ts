@@ -23,6 +23,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import type { RunGuardShape } from "../Guard/RunGuard.service.ts"
 import { RunGuard } from "../Guard/RunGuard.service.ts"
 import type { TurboCounts } from "./CheckRecord.schema.ts"
 import { TurboNote, TurboRunCounts, noteWords, recordWidthOf } from "./CheckRecord.schema.ts"
@@ -324,10 +325,11 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
     }
   )
   const guard = yield* Effect.serviceOption(RunGuard)
-  const handle = yield* O.match(guard, {
+  const spawn: ReturnType<RunGuardShape["spawn"]> = O.match(guard, {
     onNone: () => spawner.spawn(child),
     onSome: (owner) => owner.spawn({ child, command: command.value, signal: "SIGINT", grace: turboGrace })
-  }).pipe(
+  })
+  const handle = yield* spawn.pipe(
     Effect.mapError((cause) =>
       RepoError.make({ path: "turbo", message: `turbo could not be run: ${Formatter.format(cause)}` })
     )

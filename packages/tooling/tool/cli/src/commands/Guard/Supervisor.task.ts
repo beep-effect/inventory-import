@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import * as Fs from "node:fs"
 import * as Process from "node:process"
 
 import * as A from "effect/Array"
@@ -18,6 +17,8 @@ import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stdio from "effect/Stdio"
+import * as Stream from "effect/Stream"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -56,21 +57,12 @@ const sendToProcess = Effect.fnUntraced(function* (input: {
   return yield* signals.toProcess({ pid: input.identity.pid, signal: input.signal })
 })
 
-/** A byte or EOF is a stop request. Retry when the child end of the control socket is nonblocking. */
-const readControl = Effect.callback<boolean, RepoError>((resume) => {
-  Fs.read(4, new Uint8Array(1), 0, 1, null, (error) => {
-    if (error === null) resume(Effect.succeed(true))
-    else if (error.code === "EAGAIN" || error.code === "EWOULDBLOCK" || error.code === "EINTR")
-      resume(Effect.succeed(false))
-    else
-      resume(
-        Effect.fail(RepoError.make({ path: "run guard", message: "Could not read the supervisor's control pipe." }))
-      )
-  })
-})
-
 /** The listener is in place before the work starts. An owner that disappears closes the control pipe as well. */
-const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<Deferred.Deferred<void>, never, Scope.Scope> {
+const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Deferred.Deferred<void>,
+  never,
+  Scope.Scope | Stdio.Stdio
+> {
   const stopped = yield* Deferred.make<void>()
   const request = () => {
     Deferred.doneUnsafe(stopped, Effect.void)
@@ -90,27 +82,31 @@ const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<Deferred.De
         Process.off("SIGPIPE", ignorePipe)
       })
   )
-  yield* Effect.gen(function* () {
-    while (!(yield* readControl)) yield* Effect.sleep(Duration.millis(100))
-    yield* Deferred.succeed(stopped, undefined)
-  }).pipe(Effect.ignore, Effect.forkScoped)
+  const stdio = yield* Stdio.Stdio
+  yield* stdio.stdin.pipe(
+    Stream.runHead,
+    Effect.ignore({ log: "Warn", message: "Control pipe lost; stopping the guarded run" }),
+    Effect.andThen(Deferred.succeed(stopped, undefined)),
+    Effect.forkScoped
+  )
   return stopped
 })
 
 /** A write to the owner may fail after its death. The work's cleanup still needs to run. */
-const report = (status: ChildProcessSpawner.ExitStatus): Effect.Effect<void> =>
-  Effect.try(() =>
-    Fs.writeSync(
-      3,
-      `${S.encodeSync(WorkStatus)(
-        Match.value(status).pipe(
-          Match.tag("Signaled", ({ signal }) => signal),
-          Match.tag("Exited", ({ code }) => code),
-          Match.exhaustive
-        )
-      )}\n`
-    )
-  ).pipe(Effect.ignore)
+const report = Effect.fnUntraced(function* (
+  status: ChildProcessSpawner.ExitStatus
+): Effect.fn.Return<void, never, Stdio.Stdio> {
+  const stdio = yield* Stdio.Stdio
+  const value = Match.value(status).pipe(
+    Match.tag("Signaled", ({ signal }) => signal),
+    Match.tag("Exited", ({ code }) => code),
+    Match.exhaustive
+  )
+  yield* S.encodeUnknownEffect(WorkStatus)(value).pipe(
+    Effect.flatMap((line) => Stream.make(line + "\n").pipe(Stream.run(stdio.stdout()))),
+    Effect.ignore({ log: "Debug", message: "The workload's exit status could not be delivered to its owner" })
+  )
+})
 
 interface GroupScan {
   readonly recorded: ReadonlyArray<ProcessIdentity>
@@ -226,7 +222,7 @@ const finishGroup = Effect.fnUntraced(function* ({
   readonly other: ReadonlyArray<ProcessIdentity>
   readonly finished: boolean
   readonly completed: Completion
-}): Effect.fn.Return<void, RepoError, ProcessTable | ProcessSignals> {
+}): Effect.fn.Return<void, RepoError, ProcessTable | ProcessSignals | Stdio.Stdio> {
   const signals = yield* ProcessSignals
   yield* signalOutsideGroup({ other, group, signal: "SIGKILL" })
   if (finished) {
@@ -261,7 +257,7 @@ const holdGroup = Effect.fnUntraced(function* ({
   readonly order: SupervisorOrder
   readonly stopped: Deferred.Deferred<void>
   readonly completed: Completion
-}): Effect.fn.Return<void, RepoError, ProcessTable | ProcessSignals> {
+}): Effect.fn.Return<void, RepoError, ProcessTable | ProcessSignals | Stdio.Stdio> {
   const signals = yield* ProcessSignals
   const poll = Effect.fnUntraced(function* (
     recorded: ReadonlyArray<ProcessIdentity>
@@ -305,7 +301,7 @@ export const supervise = Effect.fn("Guard.supervise")(function* (input: {
 }): Effect.fn.Return<
   void,
   RepoError | ProcUnreadable | PlatformError.PlatformError | PlatformError.BadArgument,
-  Scope.Scope | ProcessTable | ProcessSignals | ChildProcessSpawner.ChildProcessSpawner
+  Scope.Scope | ProcessTable | ProcessSignals | Stdio.Stdio | ChildProcessSpawner.ChildProcessSpawner
 > {
   const table = yield* ProcessTable
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -316,24 +312,16 @@ export const supervise = Effect.fn("Guard.supervise")(function* (input: {
   const stopped = yield* stopRequest()
   if (!(yield* canLaunch({ order: input.order, stopped }))) return
   const own = ProcessIdentity.of(self)
-  const work = yield* Effect.acquireUseRelease(
-    Effect.try({
-      try: () => Fs.openSync("/dev/null", "r+"),
-      catch: () => RepoError.make({ path: "/dev/null", message: "Could not isolate the supervisor's private pipes." })
-    }),
-    (discard) =>
-      spawner.spawn(
-        ChildProcess.make(input.command, input.args, {
-          detached: false,
-          stdin: "inherit",
-          stdout: "inherit",
-          stderr: "inherit",
-          additionalFds: { fd3: discard, fd4: discard },
-          killSignal: input.order.signal,
-          forceKillAfter: input.order.grace
-        })
-      ),
-    (discard) => Effect.try(() => Fs.closeSync(discard)).pipe(Effect.ignore)
+  // The launcher's exec saved only the workload streams here. The child cannot inherit the private control channels.
+  const work = yield* spawner.spawn(
+    ChildProcess.make(input.command, input.args, {
+      detached: false,
+      stdin: 5,
+      stdout: 6,
+      stderr: "inherit",
+      killSignal: input.order.signal,
+      forceKillAfter: input.order.grace
+    })
   )
   const completed = yield* Deferred.make<O.Option<ChildProcessSpawner.ExitStatus>>()
   yield* Deferred.complete(completed, Effect.option(work.exitStatus)).pipe(Effect.forkScoped)

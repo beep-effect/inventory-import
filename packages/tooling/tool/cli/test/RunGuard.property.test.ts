@@ -8,13 +8,14 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
-import * as Match from "effect/Match"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ProcessIdentity, ProcessSignal, ProcessState, StopSignal } from "../src/commands/Check/ProcessTable.schema.ts"
@@ -51,20 +52,27 @@ describe("the guard's schemas", () => {
     new TestSchema.Asserts(ProcessIdentity).verifyRoundTripEffect()
   )
 
+  it("admits only grace periods that round trip through JSON milliseconds", () => {
+    const valid = S.is(SupervisorOrder.fields.grace)
+    assertFalse(valid(Duration.infinity))
+    assertFalse(valid(Duration.nanos(1n)))
+    assertTrue(valid(Duration.zero))
+    assertTrue(valid(Duration.seconds(20)))
+  })
+
   it.effect("the private supervisor launch request encodes and decodes back to itself", () =>
-    new TestSchema.Asserts(SupervisorOrder).verifyRoundTripEffect()
+    new TestSchema.Asserts(S.fromJsonString(SupervisorOrder)).verifyRoundTripEffect()
   )
 
-  it("reads the actual work's exit code or signal from the private pipe", () => {
-    const read = (line: string) =>
-      Match.value(workExitStatus(S.decodeSync(WorkStatus)(line))).pipe(
-        Match.tag("Exited", ({ code }) => code),
-        Match.tag("Signaled", ({ signal }) => signal),
-        Match.exhaustive
-      )
-    strictEqual(read("23"), 23)
-    strictEqual(read('"SIGINT"'), "SIGINT")
-  })
+  it.effect(
+    "reads the actual work's exit code or signal from the private pipe",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const code = yield* S.decodeEffect(WorkStatus)("23")
+      const signal = yield* S.decodeEffect(WorkStatus)('"SIGINT"')
+      deepStrictEqual(workExitStatus(code), { _tag: "Exited", code: ChildProcessSpawner.ExitCode(23) })
+      deepStrictEqual(workExitStatus(signal), { _tag: "Signaled", signal: "SIGINT" })
+    })
+  )
 })
 
 describe("the words of an order", () => {

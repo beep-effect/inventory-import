@@ -7,12 +7,14 @@
 import * as Os from "node:os"
 
 import * as Data from "effect/Data"
+import * as Duration from "effect/Duration"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { $I } from "../../internal/identity.ts"
+import type { ProcessIdentity, StopSignal } from "../Check/ProcessTable.schema.ts"
 import { GuardOrder } from "./RunGuard.schema.ts"
 
 /**
@@ -25,14 +27,20 @@ import { GuardOrder } from "./RunGuard.schema.ts"
  * @category models
  */
 export class SupervisorOrder extends S.Opaque<SupervisorOrder, { readonly brand: unique symbol }>()(
-  S.fromJsonString(
-    S.Struct({
-      owner: GuardOrder.fields.owner,
-      launcher: GuardOrder.fields.launcher,
-      signal: GuardOrder.fields.signal,
-      grace: GuardOrder.fields.grace
-    })
-  ).pipe($I.annotate("SupervisorOrder", { description: "The owner, launcher and shutdown settings for a run" }))
+  S.Struct({
+    owner: GuardOrder.fields.owner,
+    launcher: GuardOrder.fields.launcher,
+    signal: GuardOrder.fields.signal,
+    grace: GuardOrder.fields.grace.check(
+      S.makeFilter(
+        (grace) => {
+          const millis = Duration.toMillis(grace)
+          return Number.isSafeInteger(millis) && millis >= 0 && Duration.equals(grace, Duration.millis(millis))
+        },
+        { expected: "a nonnegative grace period in whole milliseconds" }
+      )
+    )
+  }).pipe($I.annotate("SupervisorOrder", { description: "The owner, launcher and shutdown settings for a run" }))
 ) {}
 
 export declare namespace SupervisorOrder {
@@ -41,7 +49,12 @@ export declare namespace SupervisorOrder {
    *
    * @category models
    */
-  export type Encoded = string
+  export interface Encoded {
+    readonly owner: ProcessIdentity.Encoded
+    readonly launcher?: ProcessIdentity.Encoded
+    readonly signal: StopSignal.Encoded
+    readonly grace: number
+  }
 }
 
 /**
