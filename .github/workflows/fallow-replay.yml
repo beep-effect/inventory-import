@@ -1,0 +1,49 @@
+name: Replay historical Fallow verdicts
+on:
+  push:
+    branches: [fallow-burndown/audit-attribution]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 1087
+            merge: 9d5a0f62375b75a75d81f58b4ee51c331295e97d
+          - pr: 1204
+            merge: ec93c37dd520b68d92d17fc47576e708e95dbaa6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.merge }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd
+        with:
+          command: audit
+          config: .fallowrc.jsonc
+          changed-since: 6c7d088235190ca2353e8d8cc4a7c160b114a72c
+          comment: false
+          annotations: false
+          branded-token: false
+      - name: Compare the checked-out merge with its first parent
+        if: ${{ !cancelled() }}
+        run: bunx fallow audit --root . --config .fallowrc.jsonc --base HEAD^1 --quiet --format json > "$RUNNER_TEMP/first-parent.json"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: attribution-${{ matrix.pr }}
+          path: |
+            fallow-results.json
+            ${{ runner.temp }}/first-parent.json
