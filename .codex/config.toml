@@ -124,6 +124,18 @@ name = "in-your-own-words"
 enabled = true
 
 [[skills.config]]
+name = "map-test-generator"
+enabled = true
+
+[[skills.config]]
+name = "map-test-healer"
+enabled = true
+
+[[skills.config]]
+name = "map-test-planner"
+enabled = true
+
+[[skills.config]]
 name = "okf-open-knowledge-format"
 enabled = true
 
