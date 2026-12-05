@@ -14,6 +14,7 @@ import * as Fiber from "effect/Fiber"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { pass, refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { RecordJournal } from "../src/RecordJournal.service.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
@@ -185,6 +186,73 @@ describe("RecordJournal", () => {
       }).pipe(Effect.provide(RecordJournal.layer(target)))
       expect(reopened).toEqual(beforeReopen.expected)
       expect(yield* readDisk(target)).toEqual(reopened)
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("recovers an unanswered create only from a complete unique whole-name lookup", () =>
+    Effect.gen(function* () {
+      const target = yield* fixture
+      yield* Effect.gen(function* () {
+        const journal = yield* RecordJournal
+        const lost = yield* Effect.result(
+          journal.write(
+            create({
+              target,
+              requestId: "lost",
+              send: () => Effect.fail("lost reply")
+            })
+          )
+        )
+        expect(lost._tag).toBe("Failure")
+        const initial = yield* journal.read
+        const recover = (response: (name: string) => unknown) =>
+          journal.reconcileCreate({
+            requestId: "lost",
+            prepare: ({ name, operation }) => {
+              expect(operation).toBe("Create item")
+              return { decision: pass, lookup: Effect.sync(() => response(name)) }
+            }
+          })
+        const blocked = yield* Effect.result(
+          journal.reconcileCreate({
+            requestId: "lost",
+            prepare: () => ({ decision: refuse("Read withheld"), lookup: Effect.die("Unexpected lookup") })
+          })
+        )
+        expect(blocked).toMatchObject({ _tag: "Failure", failure: { decision: { _tag: "Refuse" } } })
+        for (const lookup of [
+          () => ({ exhaustive: true, matches: [] }),
+          (name: string) => ({ exhaustive: false, matches: [{ name, id: "a", createdVersion: "1" }] }),
+          (name: string) => ({ exhaustive: true, matches: [{ name: name + "-other", id: "a", createdVersion: "1" }] }),
+          (name: string) => ({ exhaustive: true, matches: [{ name, id: "a", currentVersion: "3" }] }),
+          (name: string) => ({
+            exhaustive: true,
+            matches: [
+              { name, id: "a", createdVersion: "1" },
+              { name, id: "b", createdVersion: "1" }
+            ]
+          })
+        ]) {
+          expect((yield* Effect.result(recover(lookup)))._tag).toBe("Failure")
+          expect(yield* journal.read).toEqual(initial)
+        }
+        const resolved = yield* recover((name) => ({
+          exhaustive: true,
+          matches: [{ name, id: "a", createdVersion: "1", currentVersion: "3" }]
+        }))
+        expect(resolved.entries).toMatchObject([
+          { _tag: "Pending", requestId: "lost" },
+          { _tag: "Confirmed", requestId: "lost", id: "a", version: "1" }
+        ])
+        const repeated = yield* Effect.result(
+          journal.reconcileCreate({
+            requestId: "lost",
+            prepare: () => ({ decision: pass, lookup: Effect.die("Unexpected second lookup") })
+          })
+        )
+        expect(repeated._tag).toBe("Failure")
+        expect(yield* readDisk(target)).toEqual(resolved)
+      }).pipe(Effect.provide(RecordJournal.layer(target)))
     }).pipe(Effect.scoped)
   )
 
