@@ -73,11 +73,17 @@ const at = (
     )
   )
 
-const focus = (line: string, column: string) => GridIntent.cases.Focus.make({ cell: { line, column } })
+const focus: {
+  (column: string): (line: string) => GridIntent
+  (line: string, column: string): GridIntent
+} = dual(2, (line: string, column: string): GridIntent => GridIntent.cases.Focus.make({ cell: { line, column } }))
 const stay = GridIntent.cases.Stay.make({})
 const pass = GridIntent.cases.Pass.make({})
 
-const press = (outline: GridOutline, from: GridAt, key: GridKey) => gridIntent(outline, from, key)
+const press: {
+  (from: GridAt, key: GridKey): (outline: GridOutline) => GridIntent
+  (outline: GridOutline, from: GridAt, key: GridKey): GridIntent
+} = dual(3, (outline: GridOutline, from: GridAt, key: GridKey): GridIntent => gridIntent(outline, from, key))
 
 describe("the keys the grid reads", () => {
   // A key pressed with no modifier, unless `mods` holds some down.

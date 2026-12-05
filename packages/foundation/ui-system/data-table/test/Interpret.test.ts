@@ -390,8 +390,12 @@ describe("a column of codes", () => {
   // Every row here has a note.
   const notes = (rows: ReadonlyArray<Item>) => A.getSomes(A.map(rows, (row) => row.note))
   const rows = A.map(["Apple", "Zinc", "Kiwi", "Mango"], (code) => item({ name: code, note: O.some(code) }))
-  const sortNotes = (direction: "Asc" | "Desc", options: HeldOptions<Item>) =>
+  const sortNotes: {
+    (options: HeldOptions<Item>): (direction: "Asc" | "Desc") => ReadonlyArray<string>
+    (direction: "Asc" | "Desc", options: HeldOptions<Item>): ReadonlyArray<string>
+  } = dual(2, (direction: "Asc" | "Desc", options: HeldOptions<Item>): ReadonlyArray<string> =>
     notes(Result.getOrThrow(interpret(orderedBy("note", direction), rows, items, options)).rows)
+  )
 
   it("sorts by the words shown, a code with no words by its stored value, compared as other text", () => {
     // anode (Zinc), drupe (Mango), Kiwi (no words), pome (Apple): the words and the bare code in one text order.

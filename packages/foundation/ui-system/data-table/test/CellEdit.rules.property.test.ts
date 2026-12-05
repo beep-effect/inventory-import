@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -24,11 +25,17 @@ const sameValue = S.toEquivalence(EditValue)
 const Messages = S.Array(Message).check(S.isMaxLength(10))
 
 // Every step of a run from `state`: the state before it, the message, and what it gave.
-const run = (cell: CellAt, state: State, messages: ReadonlyArray<Message>) =>
-  A.reduce(messages, { state, steps: A.empty<readonly [State, Message, Step]>() }, (acc, message) => {
-    const next = update(acc.state, cell, message)
-    return { state: next.state, steps: A.append(acc.steps, [acc.state, message, next] as const) }
-  }).steps
+const run: {
+  (state: State, messages: ReadonlyArray<Message>): (cell: CellAt) => ReadonlyArray<readonly [State, Message, Step]>
+  (cell: CellAt, state: State, messages: ReadonlyArray<Message>): ReadonlyArray<readonly [State, Message, Step]>
+} = dual(
+  3,
+  (cell: CellAt, state: State, messages: ReadonlyArray<Message>): ReadonlyArray<readonly [State, Message, Step]> =>
+    A.reduce(messages, { state, steps: A.empty<readonly [State, Message, Step]>() }, (acc, message) => {
+      const next = update(acc.state, cell, message)
+      return { state: next.state, steps: A.append(acc.steps, [acc.state, message, next] as const) }
+    }).steps
+)
 
 const saves = (step: Step) => A.filter(step.intents, Intent.guards.Save)
 

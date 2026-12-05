@@ -144,25 +144,33 @@ const isTextLeaf = PropertyFilter.isAnyOf(["ContainsText", "StartsWith", "EndsWi
 const emptyText = "An empty text matches every value; type the text to look for."
 
 // Each operand read as the property's data type, once; every operand that cannot be read is a refusal.
-const decodeOperands = (
-  leaf: PropertyFilter,
-  type: PropertyType
-): Result.Result<ReadonlyArray<unknown>, A.NonEmptyReadonlyArray<Refusal>> => {
-  const decode = S.decodeUnknownResult(operandCodec(type))
-  const unreadable: {
-    (message: string): (operand: ScalarValue) => OperandUnreadable
-    (operand: ScalarValue, message: string): OperandUnreadable
-  } = dual(2, (operand: ScalarValue, message: string): OperandUnreadable =>
-    OperandUnreadable.make({ property: leaf.property, operator: leaf.type, operand, message })
-  )
-  const results = A.map(operandsOf(leaf), (operand) =>
-    isTextLeaf(leaf) && P.isString(operand) && isBlankText(operand)
-      ? Result.fail(unreadable(operand, emptyText))
-      : Result.mapError(decode(operand), (error) => unreadable(operand, error.message))
-  )
-  const refused = A.getFailures(results)
-  return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
-}
+const decodeOperands: {
+  (
+    type: PropertyType
+  ): (leaf: PropertyFilter) => Result.Result<ReadonlyArray<unknown>, A.NonEmptyReadonlyArray<Refusal>>
+  (leaf: PropertyFilter, type: PropertyType): Result.Result<ReadonlyArray<unknown>, A.NonEmptyReadonlyArray<Refusal>>
+} = dual(
+  2,
+  (
+    leaf: PropertyFilter,
+    type: PropertyType
+  ): Result.Result<ReadonlyArray<unknown>, A.NonEmptyReadonlyArray<Refusal>> => {
+    const decode = S.decodeUnknownResult(operandCodec(type))
+    const unreadable: {
+      (message: string): (operand: ScalarValue) => OperandUnreadable
+      (operand: ScalarValue, message: string): OperandUnreadable
+    } = dual(2, (operand: ScalarValue, message: string): OperandUnreadable =>
+      OperandUnreadable.make({ property: leaf.property, operator: leaf.type, operand, message })
+    )
+    const results = A.map(operandsOf(leaf), (operand) =>
+      isTextLeaf(leaf) && P.isString(operand) && isBlankText(operand)
+        ? Result.fail(unreadable(operand, emptyText))
+        : Result.mapError(decode(operand), (error) => unreadable(operand, error.message))
+    )
+    const refused = A.getFailures(results)
+    return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
+  }
+)
 
 // The three text leaves fold both sides (capitals and accents ignored, `fold`) and "is" on text is exact (a code), as
 // decided (text-matches-with-capitals-and-accents-ignored). PROVISIONAL R13, the rest, not asked: the filter's

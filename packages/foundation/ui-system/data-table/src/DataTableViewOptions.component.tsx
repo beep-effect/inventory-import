@@ -145,15 +145,31 @@ const keepListOpen = (event: KeyboardEvent) => {
 }
 
 // A column's label and its place among the listed columns, by its id.
-const placeOf = (columns: ReadonlyArray<ViewColumn>, id: string) =>
-  O.map(
-    A.findFirstIndex(columns, (column) => column.id === id),
-    (index) => ({
-      label: A.getUnsafe(columns, index).label,
-      place: index + 1,
-      of: columns.length
-    })
-  )
+const placeOf: {
+  (
+    id: string
+  ): (
+    columns: ReadonlyArray<ViewColumn>
+  ) => O.Option<{ readonly label: string; readonly place: number; readonly of: number }>
+  (
+    columns: ReadonlyArray<ViewColumn>,
+    id: string
+  ): O.Option<{ readonly label: string; readonly place: number; readonly of: number }>
+} = dual(
+  2,
+  (
+    columns: ReadonlyArray<ViewColumn>,
+    id: string
+  ): O.Option<{ readonly label: string; readonly place: number; readonly of: number }> =>
+    O.map(
+      A.findFirstIndex(columns, (column) => column.id === id),
+      (index) => ({
+        label: A.getUnsafe(columns, index).label,
+        place: index + 1,
+        of: columns.length
+      })
+    )
+)
 
 const sayOf: {
   (id: string, step: "lifted" | "over" | "dropped" | "putBack"): (columns: ReadonlyArray<ViewColumn>) => string

@@ -101,14 +101,25 @@ export const instantFilterOfDays: {
     const isDay = (start: DateTime.Utc) => (next: DateTime.Utc) =>
       FilterBehavior.every([FilterBehavior.gte(property, iso(start)), FilterBehavior.lt(property, iso(next))])
     const on = (day: string) => O.zipWith(startOf(day), nextStartOf(day), (start, next) => isDay(start)(next))
-    const bound = (
-      instant: (day: string) => O.Option<DateTime.Utc>,
-      leaf: (property: PropertyApiName, operand: string) => ObjectFilter
-    ) =>
-      first.pipe(
-        O.flatMap(instant),
-        O.map((at) => leaf(property, iso(at)))
-      )
+    const bound: {
+      (
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ): (instant: (day: string) => O.Option<DateTime.Utc>) => O.Option<ObjectFilter>
+      (
+        instant: (day: string) => O.Option<DateTime.Utc>,
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ): O.Option<ObjectFilter>
+    } = dual(
+      2,
+      (
+        instant: (day: string) => O.Option<DateTime.Utc>,
+        leaf: (property: PropertyApiName, operand: string) => ObjectFilter
+      ): O.Option<ObjectFilter> =>
+        first.pipe(
+          O.flatMap(instant),
+          O.map((at) => leaf(property, iso(at)))
+        )
+    )
     return ConditionOperator.matchOrElse(
       operator,
       {

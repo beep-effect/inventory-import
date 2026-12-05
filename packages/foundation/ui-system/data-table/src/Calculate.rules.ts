@@ -175,7 +175,12 @@ const sumOf: {
   (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue
 } = dual(3, (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   const tag = type.type
-  const value = (scalar: TotalScalar, as: PropertyTypeKind) => TotalValue.cases.Value.make({ value: scalar, as, unit })
+  const value: {
+    (as: PropertyTypeKind): (scalar: TotalScalar) => TotalValue
+    (scalar: TotalScalar, as: PropertyTypeKind): TotalValue
+  } = dual(2, (scalar: TotalScalar, as: PropertyTypeKind): TotalValue =>
+    TotalValue.cases.Value.make({ value: scalar, as, unit })
+  )
   const outOfRange = (as: PropertyTypeKind) => TotalValue.cases.OutOfRange.make({ calculation: "Sum", as })
   if (isFloatKind(tag)) {
     const numbers = A.filter(values, P.isNumber)
@@ -284,7 +289,12 @@ const medianOf: {
   const sorted = ordered(column, values)
   const lower = sorted[Math.floor((sorted.length - 1) / 2)]
   const upper = sorted[Math.floor(sorted.length / 2)]
-  const value = (scalar: TotalScalar, as: PropertyTypeKind) => TotalValue.cases.Value.make({ value: scalar, as, unit })
+  const value: {
+    (as: PropertyTypeKind): (scalar: TotalScalar) => TotalValue
+    (scalar: TotalScalar, as: PropertyTypeKind): TotalValue
+  } = dual(2, (scalar: TotalScalar, as: PropertyTypeKind): TotalValue =>
+    TotalValue.cases.Value.make({ value: scalar, as, unit })
+  )
   if (tag === "Date") return isDay(lower) ? value(lower, "Date") : TotalValue.cases.NotSet.make({})
   if (isFloatKind(tag))
     return P.isNumber(lower) && P.isNumber(upper)
@@ -294,7 +304,7 @@ const medianOf: {
     onNone: () => TotalValue.cases.NotSet.make({}),
     onSome: ([low, high]) => {
       const sum = BigDecimal.sum(low, high)
-      return value(BigDecimal.normalize(BigDecimal.make(sum.value * 5n, sum.scale + 1)), "Decimal")
+      return BigDecimal.make(sum.value * 5n, sum.scale + 1).pipe(BigDecimal.normalize, value("Decimal"))
     }
   })
 })
@@ -446,7 +456,10 @@ export const calculate: {
   const filled = filledCells(cells, column.type)
   // A filled cell always holds its value (`filledCells`).
   const values = A.getSomes(A.map(filled, (cell) => cell.value))
-  const counted = (count: number, of: O.Option<number>) => TotalValue.cases.Counted.make({ count, of })
+  const counted: {
+    (of: O.Option<number>): (count: number) => TotalValue
+    (count: number, of: O.Option<number>): TotalValue
+  } = dual(2, (count: number, of: O.Option<number>): TotalValue => TotalValue.cases.Counted.make({ count, of }))
   const ofValues = (
     read: (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>) => TotalValue
   ): TotalValue =>
