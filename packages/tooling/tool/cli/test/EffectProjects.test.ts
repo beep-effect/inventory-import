@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
@@ -11,6 +12,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
+import { lintFix } from "../src/commands/Lint/LintFix.task.ts"
 import { noCheck } from "../src/commands/Scratch/ScratchDirectives.rules.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import { compilerProfileSource } from "./support/rootSources.ts"
@@ -31,14 +33,27 @@ const fixture = Effect.fnUntraced(function* ({
   test,
   changeProfile = (profile) => profile
 }: {
-  readonly test: Effect.Effect<void, never, Repo>
+  readonly test: Effect.Effect<void, never, Repo | NodeServices.NodeServices>
   readonly changeProfile?: (profile: string) => string
 }): Effect.fn.Return<void, RepoError | PlatformError.PlatformError, Repo | FileSystem.FileSystem> {
   const { root } = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const profile = yield* fs.readFileString(`${root}/${compilerProfileSource}`)
+  const fixConfigs = [
+    ".oxlintrc.effect-fixes.jsonc",
+    ".oxlintrc.sort-imports.jsonc",
+    ".oxlintrc.type-imports.jsonc",
+    ".oxfmtrc.json",
+    ".oxfmtrc.scratchpad.mjs"
+  ]
+  const configs = yield* Effect.forEach(
+    fixConfigs,
+    (path) => fs.readFileString(`${root}/${path}`).pipe(Effect.map((text) => [path, text] as const)),
+    { concurrency: 1 }
+  )
   return yield* inTree(
     {
+      ...R.fromEntries(configs),
       [compilerProfileSource]: changeProfile(profile),
       "package.json": json({ name: "compiler-witness", type: "module", workspaces: ["packages/*"] }),
       ".gitignore": "node_modules/\n",
@@ -68,7 +83,12 @@ describe("Effect project coverage", () => {
         yield* repo.write(repo.join(repo.root, source), dataFirst).pipe(Effect.orDie)
         const rejected = yield* Effect.flip(checkEffectProjects())
         expect(rejected.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
-        yield* repo.write(repo.join(repo.root, source), dataLast).pipe(Effect.orDie)
+        yield* lintFix(false)
+        const fixed = yield* repo.text(repo.join(repo.root, source))
+        expect(fixed).toContain("key.pipe(O.filter(Str.isNonEmpty), O.map(Redacted.make))")
+        yield* lintFix(false)
+        const repeated = yield* repo.text(repo.join(repo.root, source))
+        expect(repeated).toBe(fixed)
         const repaired = yield* Effect.result(checkEffectProjects())
         expect(repaired).toStrictEqual(Result.succeed(undefined))
       }).pipe(Effect.orDie)
