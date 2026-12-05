@@ -5,7 +5,6 @@
   "packages/infra/src/OpReferences.stack.ts": 1,
   "packages/infra/src/Stage.schema.ts": 2,
   "packages/infra/src/StagePlan.rules.ts": 5,
-  "packages/infra/src/TurboCache.rules.ts": 1,
   "packages/infra/src/internal/deployment.ts": 2,
   "packages/infra/test/StagePlan.test.ts": 2
 }
