@@ -48,7 +48,9 @@ to what any law refuses.
 
 ## Acceptance
 
-- [ ] One applier takes the span edits of every fix for a file, refuses edits that overlap, and has a test for each.
+- [ ] One applier takes the span edits of every fix for a file, makes a rewrite that overlaps one already taken wait
+  for the next pass ([the decision](../../explorations/codemods/decisions/2026-12-05-an-overlapping-rewrite-waits-for-the-next-pass.md)),
+  and has a test for each.
 - [ ] Every fix has a test that a second run over its own output makes no edit.
 - [ ] `.claude/settings.json` names one hook command where it named `laws format-hook`, `hook defaults`,
   `hook shapes` and `hook idioms`; that command reads and parses the edited file once.
@@ -56,12 +58,15 @@ to what any law refuses.
 - [ ] Seen in a real agent edit: a file written with `import { Option } from "effect"` reads back with the import
   the law asks for, and the hook's message names what it repaired.
 - [ ] The hook applies `imports`, `sort-imports` and `type-imports`, and the seven new fixes: `option-identity`,
-  `test-bodies`, `props-types`, the `None` shapes of `test-asserts`, the Info of `reporting`, the spelling of
+  `test-bodies`, `props-types`, the `None` shapes and the guard shape of `test-asserts`
+  ([the guard shape](../../explorations/codemods/decisions/2026-12-05-the-guard-shape-of-test-asserts-is-fixed-with-the-none-shapes.md)), the Info of `reporting`, the spelling of
   `hazards`, the comment form of `module-headers`.
 - [ ] `bun run lint:fix` applies every safe fix to the changed files, and with `--full` to every file.
 - [ ] The ledgers of `option-identity` and `test-bodies` are empty on `main`, each by a pull request labelled
-  `sweep`; the other new fixes' ledgers hold only places their fix does not cover.
-- [ ] The hook appends one line a call to a git-ignored file with each law's count of places fixed and refused, and
+  `sweep`, `option-identity` no longer reading the vendored components
+  ([the decision](../../explorations/codemods/decisions/2026-12-05-option-identity-leaves-the-vendored-components.md)); the other new fixes' ledgers hold only places their fix does not cover.
+- [ ] The hook appends one line a call to one file in the git common dir
+  ([where](../../explorations/codemods/decisions/2026-12-05-the-hooks-record-is-one-file-in-the-git-common-dir.md)) with each law's count of places fixed and refused, and
   no code or path ([the record](../../explorations/codemods/decisions/2026-12-05-the-hook-records-counts-in-a-local-file.md)).
 - [ ] `docs/laws.md`, `docs/commands.md` and `docs/agents.md` say what the hook does and which laws repair.
 - [ ] `bun run beep goals done safe-fixes` prints `goals/safe-fixes: complete`.

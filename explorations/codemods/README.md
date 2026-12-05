@@ -21,7 +21,7 @@ make the quality checks cheaper ([capture](CAPTURE.md)). Graduated on 2026-12-05
 
 ## Decisions
 
-Sixteen, answered by Benjamin on 2026-12-05, each as recommended.
+Twenty, answered by Benjamin on 2026-12-05, each as recommended.
 `bun run beep decisions list explorations/codemods` prints them.
 
 - [Repairs first, sweeps second, one engine later](decisions/2026-12-05-repairs-first-sweeps-second.md)
@@ -40,6 +40,10 @@ Sixteen, answered by Benjamin on 2026-12-05, each as recommended.
 - [The hook records counts in a local file](decisions/2026-12-05-the-hook-records-counts-in-a-local-file.md)
 - [The brief matches](decisions/2026-12-05-the-codemods-brief-matches.md)
 - [The hook's timing is taken on the workstation](decisions/2026-12-05-the-hook-timing-is-taken-on-the-workstation.md)
+- [The option-identity law leaves the vendored components](decisions/2026-12-05-option-identity-leaves-the-vendored-components.md)
+- [The guard shape of test-asserts is fixed with the None shapes](decisions/2026-12-05-the-guard-shape-of-test-asserts-is-fixed-with-the-none-shapes.md)
+- [The hook's record is one file in the git common dir](decisions/2026-12-05-the-hooks-record-is-one-file-in-the-git-common-dir.md)
+- [An overlapping rewrite waits for the next pass](decisions/2026-12-05-an-overlapping-rewrite-waits-for-the-next-pass.md)
 
 ## Deferred
 

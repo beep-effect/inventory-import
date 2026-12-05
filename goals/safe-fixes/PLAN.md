@@ -9,7 +9,8 @@ description: The steps of the safe-fixes goal, their status, and what each waits
 [SPEC](SPEC.md) holds the objective, the constraints and acceptance; the
 [brief](../../explorations/codemods/BRIEF.md) holds the sketch. Status is `todo`, `doing`, `done` or `dropped`.
 
-Started by Benjamin on 2026-12-05. Each fix names its law's row in
+Started by Benjamin on 2026-12-05. The rewrites, case by case, are in [the fix designs](history/2026-12-05-fix-designs.md) and the hook in
+[the hook fold design](history/2026-12-05-hook-fold-design.md). Each fix names its law's row in
 [the census](../../explorations/codemods/research/01-law-census.md), which gives the rewrite; the census read some
 checks by their header alone, so each step first reads its law's check end to end and confirms the rewrite is safe.
 
@@ -25,7 +26,7 @@ checks by their header alone, so each step first reads its law's check end to en
 | 8 | The fix for `option-identity`, then its sweep | 1 | todo |
 | 9 | The fix for `test-bodies`, then its sweep | 1 | todo |
 | 10 | The fix for `props-types` | 1 | todo |
-| 11 | The fix for the `None` shapes of `test-asserts`, then its sweep | 9 | todo |
+| 11 | The fix for the `None` shapes and the guard shape of `test-asserts`, then its sweep | 9 | todo |
 | 12 | The fix for the Info of `reporting` | 1 | todo |
 | 13 | The fix for the spelling of `hazards` | 1 | todo |
 | 14 | The fix for the comment form of `module-headers` | 1 | todo |
