@@ -60,7 +60,7 @@ const written = (folders: ReadonlyArray<string>) =>
     tree,
     Effect.gen(function* () {
       const repo = yield* Repo
-      const lines = yield* writeOverrides({ folders, format: () => Effect.void })
+      const lines = yield* writeOverrides({ folders, format: () => Effect.void, stage: false })
       const read = (file: string) => repo.text(repo.join(repo.root, file))
       const domainConfig = yield* read("packages/catalog/domain/.oxlintrc.json")
       const domainOverride = yield* read(`packages/catalog/domain/${overrideFile}`)
@@ -117,20 +117,22 @@ describe("laws boundaries --write", () => {
   )
 
   it.effect(
-    "writes the same files a second time",
+    "writes the same files a second time, and nothing at all a third",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
       const result = yield* inTree(
         tree,
         Effect.gen(function* () {
           const repo = yield* Repo
-          yield* writeOverrides({ folders: [], format: () => Effect.void })
+          yield* writeOverrides({ folders: [], format: () => Effect.void, stage: false })
           const first = yield* repo.text(repo.join(repo.root, "packages/catalog/web/.oxlintrc.json"))
-          yield* writeOverrides({ folders: [], format: () => Effect.void })
+          yield* writeOverrides({ folders: [], format: () => Effect.void, stage: false })
           const second = yield* repo.text(repo.join(repo.root, "packages/catalog/web/.oxlintrc.json"))
-          return { first, second }
+          const again = yield* writeOverrides({ folders: [], format: () => Effect.void, stage: false })
+          return { first, second, again: A.map(again, (line) => line.text) }
         })
       )
       expect(result.second).toEqual(result.first)
+      expect(result.again).toEqual(["boundaries:write 0 files written, 4 generated restrictions already current"])
     })
   )
 
@@ -143,11 +145,15 @@ describe("laws boundaries --write", () => {
           "packages/catalog/domain/vendor.json": "{}\n",
           "packages/usage/domain/.oxlintrc.json": json({ rules: { "no-restricted-imports": ["error", {}] } })
         },
-        writeOverrides({ folders: ["packages/catalog/domain", "packages/usage/domain"], format: () => Effect.void })
+        writeOverrides({
+          folders: ["packages/catalog/domain", "packages/usage/domain"],
+          format: () => Effect.void,
+          stage: false
+        })
       )
       expect(A.map(lines, (line) => line.text)).toEqual([
-        "boundaries:write packages/catalog/domain: vendored with no Oxlint config of its own, left alone",
-        "boundaries:write packages/usage/domain: .oxlintrc.json sets no-restricted-imports itself, which would hide the generated file; move its patterns into a profile it extends"
+        "boundaries:write packages/usage/domain: .oxlintrc.json sets no-restricted-imports itself, which would hide the generated file; move its patterns into a profile it extends",
+        "boundaries:write 0 files written, 0 generated restrictions already current"
       ])
     })
   )
@@ -162,7 +168,7 @@ describe("laws boundaries --write", () => {
           const at = (file: string) => repo.join(repo.root, file)
           const texts = (lines: ReadonlyArray<{ readonly text: string }>) => A.map(lines, (line) => line.text)
           const before = yield* staleOverrides()
-          yield* writeOverrides({ folders: [], format: () => Effect.void })
+          yield* writeOverrides({ folders: [], format: () => Effect.void, stage: false })
           const current = yield* staleOverrides()
           // A new context's domain: every restriction now misses it, and it has none of its own; and a stray file in a
           // workspace the table gives nothing.

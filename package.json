@@ -29,7 +29,7 @@
     "format": "oxfmt",
     "lint": "bun packages/tooling/tool/cli/src/bin.main.ts check lint --",
     "lint:fix": "bun packages/tooling/tool/cli/src/bin.main.ts lint fix",
-    "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install",
+    "prepare": "effect-tsgo patch --typescript --oxlint --tsrs && bun run beep conflicts install && bun run --silent beep laws boundaries --write --installed",
     "purge": "bun packages/tooling/tool/cli/src/bin.main.ts purge",
     "start": "bun run --cwd apps/inventory preview",
     "test": "bun packages/tooling/tool/cli/src/bin.main.ts check tests --",

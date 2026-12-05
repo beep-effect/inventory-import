@@ -267,31 +267,68 @@ const encodedAt =
       Effect.mapError((cause) => RepoError.make({ path, message: `${path} could not be written: ${cause.message}` }))
     )
 
+/** Whether a generated file already says what `generated` says, whatever the formatter made of its layout. */
+const isCurrent = Effect.fnUntraced(function* (
+  override: string,
+  generated: string
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  const present = yield* repo.exists(override)
+  if (!present) return false
+  const text = yield* repo.text(override)
+  const written = yield* decodeJsonc(S.Unknown)(override, text)
+  const same = yield* encodedAt(override)(written)
+  return same === generated
+})
+
 /**
- * Writes the generated restriction of each workspace in `folders` (every workspace with a name when none is given),
- * and makes its config extend it; formats what it wrote. Each line says what was written or why nothing was.
+ * Writes the generated restriction of each workspace in `folders` (every workspace with a name when none is given)
+ * that differs from what is there, and makes its config extend it; formats what it wrote, and with `stage` adds it to
+ * git's index. A line names each file written and each refusal, and the last counts what was already current.
  *
  * @category programs
  */
 export const writeOverrides = Effect.fn("BoundaryOverrides.writeOverrides")(function* ({
   folders,
-  format
+  format,
+  stage
 }: {
   readonly folders: ReadonlyArray<string>
   readonly format: FormatWritten
+  readonly stage: boolean
 }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   const repo = yield* Repo
   const { planned } = yield* planOverrides(folders)
-  return yield* Effect.forEach(
+  const done = yield* Effect.forEach(
     planned,
-    Effect.fnUntraced(function* (plan): Effect.fn.Return<Line, RepoError, Repo> {
-      if (plan._tag === "Skip") return plan.line
-      yield* repo.write(plan.generated)(plan.override)
-      if (!O.contains(plan.configText, plan.extended)) yield* repo.write(plan.extended)(plan.config)
-      yield* format([plan.override, plan.config])
-      return out(`boundaries:write ${plan.where}: ${plan.forbidden} workspaces forbidden, ${overrideFile} written`)
+    Effect.fnUntraced(function* (plan): Effect.fn.Return<
+      { readonly line: O.Option<Line>; readonly files: ReadonlyArray<string> },
+      RepoError,
+      Repo
+    > {
+      if (plan._tag === "Skip") return { line: plan.line.to === "Err" ? O.some(plan.line) : O.none(), files: [] }
+      const current = yield* isCurrent(plan.override, plan.generated)
+      const extendsIt = O.contains(plan.configText, plan.extended)
+      if (current && extendsIt) return { line: O.none(), files: [] }
+      if (!current) yield* repo.write(plan.generated)(plan.override)
+      if (!extendsIt) yield* repo.write(plan.extended)(plan.config)
+      const files = A.appendAll(current ? [] : [plan.override], extendsIt ? [] : [plan.config])
+      yield* format(files)
+      return {
+        line: O.some(out(`boundaries:write ${plan.where}: ${plan.forbidden} workspaces forbidden, written`)),
+        files
+      }
     }),
     { concurrency: 1 }
+  )
+  const written = A.flatMap(done, (one) => one.files)
+  if (stage && A.isReadonlyArrayNonEmpty(written)) yield* repo.run("git", A.prepend(written, "add"), { cwd: repo.root })
+  const kept =
+    A.filter(planned, (plan) => plan._tag === "Write").length -
+    A.filter(done, (one) => A.isReadonlyArrayNonEmpty(one.files)).length
+  return A.append(
+    A.flatMap(done, (one) => O.toArray(one.line)),
+    out(`boundaries:write ${written.length} files written, ${kept} generated restrictions already current`)
   )
 })
 

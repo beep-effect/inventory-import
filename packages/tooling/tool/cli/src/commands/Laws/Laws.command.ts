@@ -5,14 +5,16 @@
  */
 
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
-import { emit } from "../../Report.schema.ts"
+import { emit, out } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import { diagnosticDirective } from "../Scratch/ScratchTemplates.data.ts"
@@ -242,6 +244,16 @@ export const boundariesCommand = Command.make(
     folders: Flag.String("package").pipe(
       Flag.withDescription("Only the workspace in this folder, from where the command is run; may be given again"),
       Flag.atLeast(0)
+    ),
+    stage: Flag.Boolean("stage").pipe(
+      Flag.withDescription("With --write: add what was written to git's index, as the pre-commit hook runs it"),
+      Flag.withDefault(false)
+    ),
+    installed: Flag.Boolean("installed").pipe(
+      Flag.withDescription(
+        "With --write, as bun install runs it: nothing where CI is set, so CI checks what was committed, and a refusal is said without failing the install"
+      ),
+      Flag.withDefault(false)
     )
   },
   (flags) =>
@@ -249,8 +261,22 @@ export const boundariesCommand = Command.make(
       ? Effect.flatMap(
           Effect.promise(() => import("./BoundaryOverrides.task.ts")),
           ({ writeOverrides }) =>
-            Effect.promise(() => import("../CreatePackage/CreatePackage.task.ts")).pipe(
-              Effect.flatMap(({ rootFormat }) => writeOverrides({ folders: flags.folders, format: rootFormat })),
+            Effect.all(
+              [
+                Config.option(Config.String("CI")),
+                Effect.promise(() => import("../CreatePackage/CreatePackage.task.ts"))
+              ],
+              {
+                concurrency: 1
+              }
+            ).pipe(
+              Effect.flatMap(([ci, { rootFormat }]) =>
+                flags.installed && O.isSome(ci)
+                  ? Effect.succeed(A.empty<Line>())
+                  : writeOverrides({ folders: flags.folders, format: rootFormat, stage: flags.stage })
+              ),
+              // A refusal during an install is said on standard output, so it never fails `bun install`.
+              Effect.map((lines) => (flags.installed ? A.map(lines, (line) => out(line.text)) : lines)),
               Effect.flatMap(emit((line: Line) => line))
             )
         )

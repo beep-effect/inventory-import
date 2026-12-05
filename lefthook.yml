@@ -16,3 +16,11 @@ pre-commit:
     # (explorations/ideal-architecture/decisions/2026-12-05-pre-commit-runs-lint-fix.md).
     - name: lint-fix
       run: bun run --silent beep lint fix --staged || true
+    # A staged manifest may change what a workspace may use: each generated Oxlint restriction is written again and
+    # joins the commit. Like lint-fix it never refuses one; the law refuses a stale file
+    # (explorations/architectural-boundaries/decisions/2026-12-05-what-regenerates-the-boundary-overrides.md).
+    - name: boundary-overrides
+      glob:
+        - "package.json"
+        - "**/package.json"
+      run: bun run --silent beep laws boundaries --write --stage || true
