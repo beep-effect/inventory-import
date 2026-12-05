@@ -20,7 +20,7 @@ import * as Str from "effect/String"
  *
  * **Details**
  *
- * decision: 2026-12-03-db-migrate-adds-the-missing-twin-of-each-ledger-row
+ * decision: db-migrate-adds-the-missing-twin-of-each-ledger-row
  *
  * @category constants
  */
