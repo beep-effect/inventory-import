@@ -492,3 +492,276 @@ export declare namespace EditLog {
     readonly out: HashSet.HashSet<RecordKey.Encoded>
   }
 }
+
+/**
+ * What this visit sent to the source: a save of an edit, or an undo of its newest saved edit.
+ *
+ * @category models
+ */
+export const SentEdit = S.TaggedUnion({
+  Save: { edit: CellEdit.pipe(S.annotateKey({ description: "The edit sent." })) },
+  Undo: { edit: CellEdit.pipe(S.annotateKey({ description: "The newest saved edit's values swapped, sent back." })) }
+}).pipe($I.annotate("SentEdit", { description: "A save or an undo this visit sent." }))
+
+/**
+ * Runtime type of {@link SentEdit}.
+ *
+ * @category models
+ */
+export type SentEdit = typeof SentEdit.Type
+
+/**
+ * Companion namespace for {@link SentEdit}: each case and its encoded form.
+ *
+ * @category type-level
+ */
+export declare namespace SentEdit {
+  /**
+   * A save of an edit.
+   *
+   * @category type-level
+   */
+  export type Save = Extract<SentEdit, { readonly _tag: "Save" }>
+  /**
+   * Encoded forms of {@link Save}.
+   *
+   * @category type-level
+   */
+  export namespace Save {
+    /**
+     * Encoded form of {@link Save}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "Save"
+      readonly edit: CellEdit.Encoded
+    }
+  }
+  /**
+   * An undo.
+   *
+   * @category type-level
+   */
+  export type Undo = Extract<SentEdit, { readonly _tag: "Undo" }>
+  /**
+   * Encoded forms of {@link Undo}.
+   *
+   * @category type-level
+   */
+  export namespace Undo {
+    /**
+     * Encoded form of {@link Undo}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "Undo"
+      readonly edit: CellEdit.Encoded
+    }
+  }
+  /**
+   * Encoded form of {@link SentEdit}.
+   *
+   * @category type-level
+   */
+  export type Encoded = Save.Encoded | Undo.Encoded
+}
+
+/**
+ * What the line says of the log after an answer: the row's earlier edits can no longer be undone (someone wrote in
+ * between), a saved edit cannot be undone (the value it replaced was not one its column can hold), or an undo was
+ * refused.
+ *
+ * @category models
+ */
+export const LogNote = S.TaggedUnion({
+  EarlierDropped: { row: RecordKey.pipe(S.annotateKey({ description: "The row whose earlier edits left the log." })) },
+  CannotUndo: { edit: SavedEdit.pipe(S.annotateKey({ description: "The saved edit whose old value is not held." })) },
+  NotUndone: { row: RecordKey.pipe(S.annotateKey({ description: "The row whose undo the source refused." })) }
+}).pipe($I.annotate("LogNote", { description: "What the line says of the log after an answer." }))
+
+/**
+ * Runtime type of {@link LogNote}.
+ *
+ * @category models
+ */
+export type LogNote = typeof LogNote.Type
+
+/**
+ * Companion namespace for {@link LogNote}: each case and its encoded form.
+ *
+ * @category type-level
+ */
+export declare namespace LogNote {
+  /**
+   * A row's earlier edits left the log.
+   *
+   * @category type-level
+   */
+  export type EarlierDropped = Extract<LogNote, { readonly _tag: "EarlierDropped" }>
+  /**
+   * Encoded forms of {@link EarlierDropped}.
+   *
+   * @category type-level
+   */
+  export namespace EarlierDropped {
+    /**
+     * Encoded form of {@link EarlierDropped}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "EarlierDropped"
+      readonly row: RecordKey.Encoded
+    }
+  }
+  /**
+   * A saved edit cannot be undone.
+   *
+   * @category type-level
+   */
+  export type CannotUndo = Extract<LogNote, { readonly _tag: "CannotUndo" }>
+  /**
+   * Encoded forms of {@link CannotUndo}.
+   *
+   * @category type-level
+   */
+  export namespace CannotUndo {
+    /**
+     * Encoded form of {@link CannotUndo}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "CannotUndo"
+      readonly edit: SavedEdit.Encoded
+    }
+  }
+  /**
+   * An undo was refused by the source.
+   *
+   * @category type-level
+   */
+  export type NotUndone = Extract<LogNote, { readonly _tag: "NotUndone" }>
+  /**
+   * Encoded forms of {@link NotUndone}.
+   *
+   * @category type-level
+   */
+  export namespace NotUndone {
+    /**
+     * Encoded form of {@link NotUndone}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "NotUndone"
+      readonly row: RecordKey.Encoded
+    }
+  }
+  /**
+   * Encoded form of {@link LogNote}.
+   *
+   * @category type-level
+   */
+  export type Encoded = EarlierDropped.Encoded | CannotUndo.Encoded | NotUndone.Encoded
+}
+
+/**
+ * Why no undo is sent: nothing is left to undo, a save or undo of this visit is still on its way, or the row was
+ * changed since this visit last wrote it (or is gone).
+ *
+ * @category models
+ */
+export const UndoRefused = S.TaggedUnion({
+  Nothing: {},
+  StillSaving: { row: RecordKey.pipe(S.annotateKey({ description: "A row with a save on its way." })) },
+  ChangedSince: { row: RecordKey.pipe(S.annotateKey({ description: "The row someone changed since." })) }
+}).pipe($I.annotate("UndoRefused", { description: "Why no undo is sent." }))
+
+/**
+ * Runtime type of {@link UndoRefused}.
+ *
+ * @category models
+ */
+export type UndoRefused = typeof UndoRefused.Type
+
+/**
+ * Companion namespace for {@link UndoRefused}: each case and its encoded form.
+ *
+ * @category type-level
+ */
+export declare namespace UndoRefused {
+  /**
+   * Nothing is left to undo.
+   *
+   * @category type-level
+   */
+  export type Nothing = Extract<UndoRefused, { readonly _tag: "Nothing" }>
+  /**
+   * Encoded forms of {@link Nothing}.
+   *
+   * @category type-level
+   */
+  export namespace Nothing {
+    /**
+     * Encoded form of {@link Nothing}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "Nothing"
+    }
+  }
+  /**
+   * A save of this visit is on its way.
+   *
+   * @category type-level
+   */
+  export type StillSaving = Extract<UndoRefused, { readonly _tag: "StillSaving" }>
+  /**
+   * Encoded forms of {@link StillSaving}.
+   *
+   * @category type-level
+   */
+  export namespace StillSaving {
+    /**
+     * Encoded form of {@link StillSaving}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "StillSaving"
+      readonly row: RecordKey.Encoded
+    }
+  }
+  /**
+   * The row changed since this visit wrote it.
+   *
+   * @category type-level
+   */
+  export type ChangedSince = Extract<UndoRefused, { readonly _tag: "ChangedSince" }>
+  /**
+   * Encoded forms of {@link ChangedSince}.
+   *
+   * @category type-level
+   */
+  export namespace ChangedSince {
+    /**
+     * Encoded form of {@link ChangedSince}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "ChangedSince"
+      readonly row: RecordKey.Encoded
+    }
+  }
+  /**
+   * Encoded form of {@link UndoRefused}.
+   *
+   * @category type-level
+   */
+  export type Encoded = Nothing.Encoded | StillSaving.Encoded | ChangedSince.Encoded
+}

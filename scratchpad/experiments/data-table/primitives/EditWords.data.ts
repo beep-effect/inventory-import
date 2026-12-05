@@ -46,3 +46,18 @@ export const catalogUnreadWords = {
  * @category data
  */
 export const cannotHoldWords = "cannot hold"
+
+/**
+ * What the line says of this visit's saved edits and their undo, the record's name, the column's heading and the
+ * values put in by `EditLog.rules.ts`'s sentences.
+ *
+ * @category data
+ */
+export const logWords = {
+  earlierDropped: { before: "Your earlier edits to", after: "can no longer be undone: someone changed it since." },
+  setTo: "set to",
+  cannotUndo: "so this cannot be undone.",
+  nothing: "Nothing to undo.",
+  stillSaving: { before: "Wait:", after: "is still saving." },
+  changedSince: { before: "Not undone: someone changed", after: "since." }
+} as const

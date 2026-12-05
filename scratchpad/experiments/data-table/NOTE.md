@@ -1912,7 +1912,7 @@ including phone cards, keyboard controls and the long list, is in the
 
 ## Editing a value in its cell
 
-Steps 1 to 5 of section 8 of
+Steps 1 to 7 of section 8 of
 [the editing report](../../../explorations/data-table/research/11-editing-in-a-cell.md#8-the-steps) are built,
 one commit each. Nothing on screen changes yet: no editor opens, and the screen is not given the write service.
 
@@ -1944,7 +1944,24 @@ one commit each. Nothing on screen changes yet: no editor opens, and the screen 
     publish nothing. It checks the item whole against `S.toType(StoredItem)`, so -5 is Invalid whatever the box let
     through, and it stores the item at one revision more.
   - `source/ItemsWrite.service.ts` is the service tag and its layer.
-- Tests: 1028 in 75 files, up from 952 in 70. They cover each schema's generation and round trip; the policy matrix;
+- The machine (`primitives/CellEdit.state.ts`). One cell's editing: `State` (Reading, Editing, Saving, Refused,
+  Conflicted), `Message`, `Intent` (Save, Move, Log), `Refusal`, `Leave`, `DraftReading`, `SaveAnswer`, `initial`
+  and `update`. Its transition table is example tests, state by message, every dash included
+  (`CellEdit.state.test.ts`). Section 2.4's six invariants are property tests over arbitrary states and message
+  sequences (`CellEdit.state.property.test.ts`).
+- The log and undo (`table/EditLog.rules.ts`). `sending` marks a row's save or undo as out. `afterSent` gives the log
+  after an answer and the line's notes. `undoOf` gives the next undo, or why none. `forgetRow` drops a row whose
+  undo was refused before sending. The line's sentences are `earlierDroppedSentence`, `cannotUndoSentence` and
+  `undoRefusedSentence`, with their words in `primitives/EditWords.data.ts` (`logWords`). `SentEdit`, `LogNote` and
+  `UndoRefused` are schemas in `table/Edit.ts`. The tests run on the held items through `table/EditLog.fixture.ts`,
+  a visit with its own store, log and editor, which records who made each write:
+  - three examples, as section 2.5 lists them;
+  - an undo of a row changed since;
+  - an undo while a save is out;
+  - the rule of 2026-12-05;
+  - two properties of section 2.5;
+  - the property of a meddle between Opened and Confirmed, over the machine and the held source.
+- Tests: 1028 in 75 files, up from 952 in 70, after step 5; 1074 in 79 after step 7. They cover each schema's generation and round trip; the policy matrix;
   section 3.2's table with Items' words; `read(show(v)) = v` for each kind; 1.005 read exactly; Items and Every type
   with no problems; both definition refusals; each of section 8's write tests; and the revision property over random
   sequences of saves, meddles and removals.
@@ -1975,6 +1992,35 @@ one commit each. Nothing on screen changes yet: no editor opens, and the screen 
   - "<Column> cannot hold <value>." for Invalid from the store's check.
 - A test of "5.5" in Reorder point is added to section 3.2's table.
 - The matrix test's round trip for each kind is in `EditReading.test.ts`, as property tests per kind.
+- `update` is a dual, `update(state, cell, message)` or `update(cell, message)(state)`. It answers
+  `{ state, intents }`, as Items' `ItemEditor.state.ts` does, not a tuple.
+- `Refusal`'s identifier is `CellEditRefusal`, since `QueryRefused.ts` already declares a `Refusal`.
+- Two cases the report's table does not name now close the editor with nothing sent, so that no save carries its
+  own before (invariant 2):
+  - a ChangedMeanwhile whose stored value is the very value sent;
+  - a KeptMine whose stored value is already the person's.
+- A confirm by focus leaving (`Away`) is a dash in Refused, as the report says of every state but Editing. Note (f)
+  read alone would send it again.
+- Invariant 1 is tested from every state but Saving. Saving has no editor to press Escape in, and a KeptMine after its
+  answer is a new choice by the person.
+- `afterSent` takes a `SentEdit` (Save or Undo), not a bare edit. It answers the log and a list of notes rather than
+  one optional sentence, since one answer can both drop earlier entries and be an edit that cannot be undone. The
+  words are made by the sentence rules from the record's name, so the rules stay free of the rows.
+- `undoOf` takes each row's revision as the table holds it (a `HashMap`), not the rows. A row it does not hold is
+  gone, and is ChangedSince.
+- `UndoRefused` has no `NotOwn` case. By the decision of 2026-12-05 an edit over a value its column cannot hold never
+  enters the log: its save gives the `CannotUndo` note. Its line names the column and the old value,
+  as the decision asks and the report's sentence did not: "Brass Pallet Wrap · Qty on hand: set to 21 · Qty on hand
+  cannot hold 21.5, so this cannot be undone." "cannot hold" is the five-sentence decision's word.
+- The chain counts a save as this visit's only when it was answered one revision on from the revision it was sent at.
+  A revision rises by one with each write. A save answered at another revision wrote nothing: someone else had stored
+  the very value. That save drops the row's earlier entries and does not join the log.
+- Known limit, not fixed. Someone else may store the very value typed exactly one revision after the one the editor
+  opened on. The answer is then the same as for this visit's own write: Items' "safe to send twice" answers the stored
+  item and does not say who wrote it. The log takes that save as this visit's, and its undo puts the opened value back
+  over a value the person typed themselves. The property test states this case: an undo passes over another's
+  write only when a save of this visit was answered with it, at the same value. Telling the two apart needs a source
+  that says whether it wrote.
 
 ### Seen on screen
 
