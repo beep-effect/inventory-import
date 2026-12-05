@@ -1,5 +1,5 @@
 /**
- * The rows, cell editors and import button share the same review and draft epoch.
+ * The review of one import on the catalog's model: its rows, cell editors and import button read the live review.
  *
  * @packageDocumentation
  */
@@ -13,7 +13,6 @@ import * as Exit from "effect/Exit"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -79,34 +78,22 @@ import { saveReviewCsv } from "./ReviewDownload.atoms.ts"
 import {
   confirmHeldBackOf,
   confirmingImportOf,
-  dismissTakeBackOf,
   draftEventsOf,
-  followDraftOf,
   followModelDraftOf,
-  regionEpochOf,
-  reviewLinesOf,
   reviewLocalOf,
   reviewReader,
-  reviewUntickedOf,
-  rowsNotSavedOf,
-  takeBackLinesOf
+  reviewUntickedOf
 } from "./ReviewDraft.atoms.ts"
 import { ReviewLines } from "./ReviewLines.component.tsx"
 import { ReviewRefusals } from "./ReviewRefusals.component.tsx"
 import { ReviewScreen, reviewFieldLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
 import {
   currentLiveReviewOf,
-  currentReviewOf,
   kinds,
   liveColumnsOf,
   liveRowsOf,
-  lookingOnly,
-  modelBackedOf,
   modelLookingOnlyOf,
-  noLiveReview,
-  noWaiting,
   recheckOf,
-  regionGivenOf,
   ruleFixesShown,
   words
 } from "./ReviewStep.atoms.ts"
@@ -181,20 +168,17 @@ export function ReviewBody(props: ReviewBodyProps) {
   const c = ReviewScreen.cases
   const notImportedColumn = (column: { readonly label: string; readonly filled: number }) =>
     say(c.UnusedColumn.make({ label: column.label, count: column.filled }))
-  const modeled = useAtomValue(modelBackedOf(view.id)) || !view.legacyReview
   const [local, setLocal] = useAtom(reviewLocalOf(view.id))
   const happened = useAtomSet(draftEventsOf(view.id))
   const saveHeld = useAtomSet(saveReviewCsv, { mode: "promise" })
-  const epoch = useAtomValue(regionEpochOf(view.id))
-  const worked = useAtomValue(modeled ? currentLiveReviewOf(view.id) : currentReviewOf(view.id))
+  const worked = useAtomValue(currentLiveReviewOf(view.id))
   const recheckRead = useAtomValue(recheckOf(view.id))
-  const given = regionGivenOf(view.id)(epoch)
 
-  // Follows the import's draft while this screen is open (`followDraftOf`): where it starts, and a newer draft.
-  useAtomMount(modeled ? followModelDraftOf(view.id) : followDraftOf(view.id))
-  useAtomMount(modeled ? followLiveReviewOf(view.id) : noLiveReview)
-  useAtomMount(modeled ? followMatchReviewOf(view.id) : noLiveReview)
-  const modelWaiting = useAtomValue(modeled ? liveReviewWaitingOf(view.id) : noWaiting)
+  // Follows the import's draft while this screen is open, for the confirm: where it starts, and a newer draft.
+  useAtomMount(followModelDraftOf(view.id))
+  useAtomMount(followLiveReviewOf(view.id))
+  useAtomMount(followMatchReviewOf(view.id))
+  const modelWaiting = useAtomValue(liveReviewWaitingOf(view.id))
   const modelReady = useAtomValue(liveReviewReadyOf(view.id))
   const retryModel = useAtomSet(retryLiveReviewOf(view.id))
   const settleModel = useAtomSet(settleLiveReviewOf(view.id))
@@ -206,7 +190,6 @@ export function ReviewBody(props: ReviewBodyProps) {
   )
   const canMatch =
     props.canImport &&
-    modeled &&
     modelReady &&
     !matching &&
     modelWaiting === 0 &&
@@ -236,40 +219,25 @@ export function ReviewBody(props: ReviewBodyProps) {
   // written; the screen then takes the newer picture and says so above the review, until the person confirms again.
   const committing = useAtomValue(confirmingImportOf(view.id))
   const heldBack = useAtomValue(confirmHeldBackOf(view.id))
-  const notSaved = useAtomValue(modeled ? liveReviewNotSavedOf(view.id) : rowsNotSavedOf(view.id))
-  const takenBack = useAtomValue(takeBackLinesOf(view.id))
-  const dismiss = useAtomSet(dismissTakeBackOf(view.id))
+  const notSaved = useAtomValue(liveReviewNotSavedOf(view.id))
   const notices = useAtomValue(modelMatchNoticesOf(view.id))
   const dismissNotice = useAtomSet(dismissModelMatchNoticeOf(view.id))
-  const matchNotices = modeled
-    ? A.map(notices, ({ key, text }) => ({ key, text, dismiss: () => dismissNotice(key) }))
-    : A.map(takenBack, ({ taken, text }) => ({
-        key: `${taken.revision}:${taken.field}:${taken.kind}`,
-        text,
-        dismiss: () => dismiss(taken)
-      }))
+  const matchNotices = A.map(notices, ({ key, text }) => ({ key, text, dismiss: () => dismissNotice(key) }))
   const waitingAlert = React.useRef<HTMLDivElement>(null)
   const importBlocked = () => {
-    if (modeled) {
-      if (registry.get(liveReviewWaitingOf(view.id)) === 0) return false
-      goThere(O.fromNullOr(waitingAlert.current))
-      return true
-    }
-    if (R.isEmptyReadonlyRecord(registry.get(reviewLinesOf(view.id)))) return false
-    happened(DraftState.Message.cases.ConfirmPressed.make({}))
+    if (registry.get(liveReviewWaitingOf(view.id)) === 0) return false
+    goThere(O.fromNullOr(waitingAlert.current))
     return true
   }
   const commit = () => {
-    if (modeled) {
-      if (!registry.get(liveReviewReadyOf(view.id)) || registry.get(liveReviewWaitingOf(view.id)) > 0) return
-      const aligned = O.all({
-        read: importReviewOf(view.id).peek(registry),
-        press: O.flatMap(importViewOf(view.id).peek(registry), (view) => view.press)
-      })
-      if (!O.exists(aligned, ({ read, press }) => read.place.change === press.seen)) {
-        importViewOf(view.id).askAgain(registry, O.none())
-        return
-      }
+    if (!registry.get(liveReviewReadyOf(view.id)) || registry.get(liveReviewWaitingOf(view.id)) > 0) return
+    const aligned = O.all({
+      read: importReviewOf(view.id).peek(registry),
+      press: O.flatMap(importViewOf(view.id).peek(registry), (view) => view.press)
+    })
+    if (!O.exists(aligned, ({ read, press }) => read.place.change === press.seen)) {
+      importViewOf(view.id).askAgain(registry, O.none())
+      return
     }
     happened(DraftState.Message.cases.ConfirmPressed.make({}))
   }
@@ -387,17 +355,12 @@ export function ReviewBody(props: ReviewBodyProps) {
             onGoToLine={goToLine}
             id={view.id}
             canDecide={props.canImport}
-            modeled={modeled}
-            onSettle={(picks) =>
-              modeled ? settleModel(picks) : happened(DraftState.Message.cases.Settled.make({ picks }))
-            }
+            modeled
+            onSettle={(picks) => settleModel(picks)}
           />
-          {modeled ? <ReviewRefusals id={view.id} /> : null}
+          <ReviewRefusals id={view.id} />
           <NotImportedYet why={heldBack} replacing={replacing} />
-          <NotSavedYet
-            rows={notSaved}
-            onSaveAgain={() => (modeled ? retryModel() : happened(DraftState.Message.cases.SaveAgain.make({})))}
-          />
+          <NotSavedYet rows={notSaved} onSaveAgain={() => retryModel()} />
           <MatchTakeBacks taken={matchNotices} />
           <ReaderWarnings table={table} />
         </>
@@ -418,18 +381,19 @@ export function ReviewBody(props: ReviewBodyProps) {
           reader.say(ReviewNotice.cases.ReviewDownloadRow.make({}), reviewNotices),
           reader.say(ReviewNotice.cases.ReviewDownloadReason.make({}), reviewNotices)
         ]}
-        // A live review updates its rows in place. Only the legacy draft replaces the region at a new epoch.
-        key={modeled ? view.id : `${view.id}:${epoch}`}
+        // A live review updates its rows in place.
+        key={view.id}
         title={say(c.Title.make({ fileName: view.fileName }))}
         noun={[say(c.Item.make({})), say(c.Items.make({}))]}
-        columns={modeled ? liveColumnsOf(view.id) : given.columns}
-        rows={modeled ? liveRowsOf(view.id) : given.rows}
+        columns={liveColumnsOf(view.id)}
+        rows={liveRowsOf(view.id)}
         // The decisions with their undo are this import's own atom: the region hands it the state after every press,
         // and the write saves them.
-        decisions={modeled ? liveReviewStateOf(view.id) : given.decisions}
-        keepState={modeled ? liveReviewStateOf(view.id) : given.decisions}
-        {...(modeled ? { keepAct: liveReviewPressOf(view.id), history: liveReviewHistoryOf(view.id) } : {})}
-        unticked={modeled ? reviewUntickedOf(view.id)("live") : given.unticked}
+        decisions={liveReviewStateOf(view.id)}
+        keepState={liveReviewStateOf(view.id)}
+        keepAct={liveReviewPressOf(view.id)}
+        history={liveReviewHistoryOf(view.id)}
+        unticked={reviewUntickedOf(view.id)("live")}
         problemKinds={kinds}
         words={words}
         summary={summary}
@@ -450,11 +414,11 @@ export function ReviewBody(props: ReviewBodyProps) {
           importing: committing
         })}
         activity={activity}
-        recheck={modeled ? recheckOf(view.id) : given.recheck}
+        recheck={recheckOf(view.id)}
         cellEditor={cellEditor(reader)}
         explain={(flagged) => <WhyFlagged rows={flagged} current={current} />}
         ruleFixes={ruleFixesShown}
-        readOnly={modeled ? modelLookingOnlyOf(view.id) : lookingOnly}
+        readOnly={modelLookingOnlyOf(view.id)}
         readOnlyNote={say(c.ViewOnly.make({}))}
         {...(canMatch
           ? {
