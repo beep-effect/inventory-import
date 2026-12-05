@@ -146,6 +146,7 @@ layer(services)("beep, the root command", (it) => {
       | FileSystem.FileSystem
       | GitHub
       | HostBudget
+      | LeftoverHost
       | ProcessMeter
       | ProcessTable
       | MergeCheck
@@ -180,6 +181,7 @@ layer(services)("beep, the root command", (it) => {
       | FileSystem.FileSystem
       | GitHub
       | HostBudget
+      | LeftoverHost
       | ProcessMeter
       | ProcessTable
       | MergeCheck
