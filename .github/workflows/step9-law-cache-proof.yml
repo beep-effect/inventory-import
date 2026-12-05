@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 742e49eccf931d6bf948d2632752836004735ce0
+          ref: 3f0195bb0960f22499b969b5867489a7f514b8b7
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -37,7 +37,9 @@ jobs:
           measure() {
             local label="$1"
             shift
-            bunx --no-install turbo run "$@" --summarize --concurrency=1 | tee "$proof/$label.log"
+            local result=0
+            bunx --no-install turbo run "$@" --continue --summarize --concurrency=1 | tee "$proof/$label.log" || result=$?
+            echo "$result" > "$proof/$label.exit"
             local summary
             summary=$(ls -t .turbo/runs/*.json | head -1)
             cp "$summary" "$proof/$label.json"
@@ -83,6 +85,7 @@ jobs:
           promises = [result(label, "promises:check") for label in ("cold", "warm", "changed")]
           ledger = [result(label, "ledger-laws:check") for label in ("cold", "warm")]
           print({"promises": promises, "ledger": ledger}, flush=True)
+          assert all((folder / (label + ".exit")).read_text().strip() == "0" for label in ("cold", "warm", "changed"))
           assert [status for _, status in promises] == ["MISS", "HIT", "MISS"]
           assert promises[0][0] == promises[1][0] != promises[2][0]
           assert ledger[0][0] == ledger[1][0]
