@@ -50,17 +50,29 @@ Stayed in the experiment, for step 3:
   `DataTable.test`, `Definition.test` and `Edit.definition.test` read the package's fixture by a relative path
   until they move.
 
-Laws the package still fails, each for a reason the move could not settle alone:
+Brought to the laws in step 1, as
+[decision](../../explorations/data-table/decisions/2026-12-05-the-schemas-package-lands-with-every-law-at-zero.md)
+asks:
 
-- `schema-messages` (48) and `defaults` (26): a message annotation wants a catalogue that words each issue, and a
-  fallback wants its schema to settle absence. Both change what a person reads, so they wait for step 3's screens.
-- `tags` (13): the tests' wire inputs and expected encodings spell `_tag` as the wire does.
-- `schema-types` (4): `ObjectFilter`, `PropertyType`, `ValueTypeFieldType` and `ValueTypeConstraint` are
-  recursive, and `typeof X.Type` would be circular.
-- `dual` (5): `Page`'s generic builder, `bounded` and its `build.between`, and the two constraints' static
-  `between`.
-- `identity` (3): `Page` names the schema its caller gives, and a check is built from another check's annotations.
-- `locale-format` (4): the port's formatter calls `Intl` with the reader's locale, which is the formatter's job.
+- `schema-messages`: each filter states what it expects (`expected:`), so `@beep/locale`'s issue words say it.
+- `defaults`: each Option is matched where it is read, never given a fallback.
+- `tags`: test inputs are built with the cases' constructors and encoded; the wire tests read keys and decode back.
+- `dual` and `identity`: `Page` takes only its item schema and its caller names it; `bounded` is dual over a stated
+  range; the constraints' `between` takes one range record.
+- `schema-types`: each recursive union writes its members in its `suspend`, so its type is `typeof X.Type`.
+- `locale-format`: an instant's parts in a zone are read with `DateTime`, not `Intl`.
+
+The label rule ([decision](../../explorations/data-table/decisions/2026-12-05-a-columns-label-is-its-fields-title-and-spanish-comes-from-a-catalogue.md)):
+`propertyLabel` gives a `PropertyLabel`, `Titled` with the field's title as written or `Named` with the property's
+name, tested in `test/PropertyLabel.test.ts`. The screen writes a name in sentence case (the experiment's
+`defaultLabel`). The Spanish words catalogue in `@beep/locale` is wired in step 3, with the screens.
+
+Left for Benjamin before the pull request:
+
+- `locale-format` (3): the port's number, date and relative-time printing calls `Intl` with the rule's own options,
+  which `@beep/locale`'s `Formatters` does not offer.
+- `block-files` (23): a library's file is named for its module with no ending, and the port's files end `.model`,
+  `.behavior`, `.policy` and `.values`.
 
 ## Step 7's list
 
