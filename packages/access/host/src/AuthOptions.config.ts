@@ -507,6 +507,8 @@ export const authRules = (input: AuthRulesInput) => {
       // Paths are relative to basePath: "/sign-in/email", not "/api/auth/sign-in/email".
       customRules: {
         "/sign-in/email": { window, max: 10 },
+        "/sign-in/username": { window, max: 10 },
+        "/username/claim": { window, max: 10 },
         "/sign-up/email": { window, max: 5 }
       }
     },

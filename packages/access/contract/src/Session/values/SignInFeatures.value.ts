@@ -62,6 +62,14 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
+    passkey: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The site's configured HTTPS origin accepts passkeys." })
+    ),
+    authenticator: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "This site supports authenticator enrollment and verification." })
+    ),
     emailCode: S.OptionFromOptionalKey(S.Boolean).pipe(
       S.withConstructorDefault(Effect.succeedNone),
       S.annotateKey({ description: "The site offers sign-in by email code." })
@@ -93,6 +101,8 @@ export declare namespace SignInFeatures {
   export interface Encoded {
     readonly testAccounts: TestAccountsOffer.Encoded | null
     readonly widgetSiteKey?: string
+    readonly passkey?: boolean
+    readonly authenticator?: boolean
     readonly emailCode?: boolean
     readonly pwnedPasswordCheck: boolean
     readonly signUp?: SignUpOffer.Encoded

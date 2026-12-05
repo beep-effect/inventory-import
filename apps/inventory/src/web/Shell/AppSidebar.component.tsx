@@ -16,12 +16,18 @@ import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide
 import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 
 import { roleWords } from "@inventory/access-web/Access.data"
+import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
+import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
 import { browserAccountsOpen } from "@inventory/access-web/Session/BrowserAccounts.atoms"
 import { BrowserAccountsDialog } from "@inventory/access-web/Session/BrowserAccounts.component"
 import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
+import { passkeysOpen } from "@inventory/access-web/Session/Passkey.atoms"
+import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component"
 import { readerLanguage, sessionView, signedInAsked, switching } from "@inventory/access-web/Session/Session.atoms"
+import { usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
+import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import { theme as themeChoice } from "@inventory/ui/Theme.atoms"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
@@ -126,72 +132,65 @@ function OrganizationPicker() {
   )
 }
 
-function ThemeChoices() {
-  const theme = useAtomValue(themeChoice)
-  const setTheme = useAtomSet(themeChoice)
-  return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Theme</DropdownMenuLabel>
-      <DropdownMenuRadioGroup
-        value={theme}
-        onValueChange={(next) => {
-          const chosen = A.findFirst(themes, (entry) => entry.value === next)
-          if (O.isSome(chosen)) setTheme(chosen.value.value)
-        }}
-      >
-        {A.map(themes, (entry) => (
-          // Choosing a theme keeps the menu open, so the person sees the change and can pick again.
-          <DropdownMenuRadioItem key={entry.value} value={entry.value} onSelect={(event) => event.preventDefault()}>
-            <entry.icon />
-            {entry.label}
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
-  )
-}
-
-function LanguageChoices() {
+/** Preferences applied from the open account menu. */
+function AccountPreferences() {
   const language = useAtomValue(readerLanguage)
   const choose = useAtomSet(chooseLanguage)
   const savingLanguage = useAtomValue(chooseLanguage).waiting
   const sessionPending = useAtomValue(signedInAsked)
+  const theme = useAtomValue(themeChoice)
+  const setTheme = useAtomSet(themeChoice)
   return (
-    <DropdownMenuGroup>
-      <DropdownMenuLabel>Language</DropdownMenuLabel>
-      <DropdownMenuRadioGroup
-        value={language}
-        onValueChange={(value) => {
-          const choice = S.decodeUnknownOption(LocaleTag)(value)
-          if (O.isSome(choice)) choose(choice.value)
-        }}
-      >
-        {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
-          <DropdownMenuRadioItem
-            key={tag}
-            value={tag}
-            lang={tag}
-            disabled={savingLanguage || sessionPending}
-            onSelect={(event) => event.preventDefault()}
-          >
-            {languageNames[tag]}
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-    </DropdownMenuGroup>
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(next) => {
+            const chosen = A.findFirst(themes, (entry) => entry.value === next)
+            if (O.isSome(chosen)) setTheme(chosen.value.value)
+          }}
+        >
+          {A.map(themes, (entry) => (
+            // Choosing a theme keeps the menu open, so the person sees the change and can pick again.
+            <DropdownMenuRadioItem key={entry.value} value={entry.value} onSelect={(event) => event.preventDefault()}>
+              <entry.icon />
+              {entry.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Language</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={language}
+          onValueChange={(value) => {
+            const choice = S.decodeUnknownOption(LocaleTag)(value)
+            if (O.isSome(choice)) choose(choice.value)
+          }}
+        >
+          {A.map(import.meta.env.DEV ? LocaleTag.literals : Shipped.literals, (tag) => (
+            <DropdownMenuRadioItem
+              key={tag}
+              value={tag}
+              lang={tag}
+              disabled={savingLanguage || sessionPending}
+              onSelect={(event) => event.preventDefault()}
+            >
+              {languageNames[tag]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+    </>
   )
 }
 
-/** The signed-in person, their language and theme, and the accounts this build offers. */
-function UserMenu() {
-  const { actor: member, email, features } = useAtomValue(sessionView)
+/** Additional accounts offered only by a development site. */
+function TestAccountChoices({ from }: { readonly from: string }) {
+  const { email, features } = useAtomValue(sessionView)
   const signInTo = useAtomSet(signInSaid)
-  const openAccounts = useAtomSet(browserAccountsOpen)
-  const openHandoff = useAtomSet(handoffOpen)
-  const leave = useAtomSet(signOutSaid)
-  const { isMobile } = useSidebar()
-  if (O.isNone(member)) return null
-  const actor = member.value
   // The test accounts other than the signed-in one, with the password they share: only while the server offers them.
   const offered = O.flatMap(features, (known) =>
     O.flatMap(known.testAccounts, (accounts) => {
@@ -199,6 +198,60 @@ function UserMenu() {
       return A.isReadonlyArrayEmpty(others) ? O.none() : O.some({ password: accounts.password, others })
     })
   )
+  return O.match(offered, {
+    onNone: () => null,
+    onSome: ({ password, others }) => (
+      <>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Sign in as a test account</DropdownMenuLabel>
+          {A.map(others, (account) => (
+            <DropdownMenuItem
+              key={Redacted.value(account.email)}
+              onSelect={() => {
+                signInTo({
+                  email: account.email,
+                  password,
+                  name: account.name,
+                  from
+                })
+              }}
+            >
+              <UserRoundIcon />
+              <span className="grid min-w-0 flex-1 leading-tight">
+                <span className="truncate">{account.name}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {A.join(
+                    A.map(
+                      account.memberships,
+                      (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`
+                    ),
+                    "; "
+                  )}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </>
+    )
+  })
+}
+
+/** The signed-in person, their language and theme, and the accounts this build offers. */
+function UserMenu() {
+  const { actor: member, email, features } = useAtomValue(sessionView)
+  const leave = useAtomSet(signOutSaid)
+  const openAuthenticator = useAtomSet(authenticatorOpen)
+  const offersAuthenticator = O.exists(features, (site) => O.contains(site.authenticator, true))
+  const openPasskeys = useAtomSet(passkeysOpen)
+  const offersPasskeys = O.exists(features, (site) => O.contains(site.passkey, true))
+  const openAccounts = useAtomSet(browserAccountsOpen)
+  const openHandoff = useAtomSet(handoffOpen)
+  const openUsername = useAtomSet(usernameSettingsOpen)
+  const { isMobile } = useSidebar()
+  if (O.isNone(member)) return null
+  const actor = member.value
   const who = (
     <>
       <Avatar>
@@ -239,51 +292,16 @@ function UserMenu() {
               <span className="flex items-center gap-2 font-normal">{who}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <ThemeChoices />
+            <AccountPreferences />
+            <TestAccountChoices from={actor.name} />
             <DropdownMenuSeparator />
-            <LanguageChoices />
-            <DropdownMenuSeparator />
-            {O.match(offered, {
-              onNone: () => null,
-              onSome: ({ password, others }) => (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>Sign in as a test account</DropdownMenuLabel>
-                    {A.map(others, (account) => (
-                      <DropdownMenuItem
-                        key={Redacted.value(account.email)}
-                        onSelect={() => {
-                          signInTo({
-                            email: account.email,
-                            password,
-                            name: account.name,
-                            from: actor.name
-                          })
-                        }}
-                      >
-                        <UserRoundIcon />
-                        <span className="grid min-w-0 flex-1 leading-tight">
-                          <span className="truncate">{account.name}</span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {A.join(
-                              A.map(
-                                account.memberships,
-                                (membership) => `${roleWords[membership.role]}, ${membership.organizationName}`
-                              ),
-                              "; "
-                            )}
-                          </span>
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuGroup>
-                </>
-              )
-            })}
-            <DropdownMenuSeparator />
+            {offersAuthenticator ? (
+              <DropdownMenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</DropdownMenuItem>
+            ) : null}
+            {offersPasskeys ? <DropdownMenuItem onSelect={() => openPasskeys(true)}>Passkeys</DropdownMenuItem> : null}
             <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
               Sign out of all accounts on this browser
@@ -292,6 +310,9 @@ function UserMenu() {
         </DropdownMenu>
         <BrowserAccountsDialog />
         <BrowserHandoffDialog />
+        <UsernameDialog />
+        {offersPasskeys ? <PasskeySettings key={actor.id} member={actor.id} /> : null}
+        {offersAuthenticator ? <AuthenticatorDialog key={actor.id} features={features} /> : null}
       </SidebarMenuItem>
     </SidebarMenu>
   )
