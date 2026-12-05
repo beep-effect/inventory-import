@@ -1,5 +1,0 @@
-{
-  "packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.schema.ts": 4,
-  "packages/tooling/tool/cli/src/commands/Laws/DeprecatedApis.check.ts": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts": 1
-}

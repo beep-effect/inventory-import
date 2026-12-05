@@ -119,6 +119,11 @@ export declare namespace ProjectContext {
   }
 }
 
+/**
+ * Vocabulary and prefix for a projection
+ *
+ * @category models
+ */
 export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: unique symbol }>()(
   S.Struct({
     vocabulary: Vocabulary.annotateKey({ description: "The vocabulary whose terms are projected or lifted" }).pipe(

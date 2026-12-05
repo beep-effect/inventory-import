@@ -1,6 +1,4 @@
 {
   "packages/foundation/modeling/csv/src/CsvOptions.schema.ts": 2,
-  "packages/foundation/modeling/csv/src/CsvRead.schema.ts": 12,
-  "packages/foundation/modeling/csv/src/internal/machine.ts": 2,
-  "packages/foundation/modeling/csv/src/internal/read.ts": 3
+  "packages/foundation/modeling/csv/src/internal/machine.ts": 1
 }

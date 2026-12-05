@@ -1166,6 +1166,11 @@ const AtBase = S.TaggedUnion({
   })
 )
 type AtBase = typeof AtBase.Type
+/**
+ * The result of looking up a ledger and rename information at the comparison base
+ *
+ * @category models
+ */
 export type { AtBase }
 
 /** Identifies each comparison outcome. */

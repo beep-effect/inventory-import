@@ -20,8 +20,33 @@ import { SyncFinding } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 
-/** The families and layers a workspace's `beep` block names, which the command offers and refuses by. */
-export { ContextLayer, Family, FamilyName, UiSystemLayer }
+/**
+ * A layer of a context: contract, domain, host or web
+ *
+ * @category models
+ */
+export { ContextLayer }
+
+/**
+ * A family the command makes packages of: a context's layer, a driver, a foundation library, a tool
+ *
+ * @category models
+ */
+export { Family }
+
+/**
+ * A family the repository knows, offered or refused
+ *
+ * @category models
+ */
+export { FamilyName }
+
+/**
+ * A layer of a ui-system package: review or library
+ *
+ * @category models
+ */
+export { UiSystemLayer }
 
 /**
  * A layer of a context or of a ui-system package

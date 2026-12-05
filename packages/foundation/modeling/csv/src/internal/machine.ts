@@ -64,7 +64,15 @@ export declare namespace FieldStart {
     readonly mode: "FieldStart"
   }
 }
-/** Inside a field that did not start with a quote. */
+/**
+ * Inside an unquoted field
+ *
+ * **Details**
+ *
+ * Inside a field that did not start with a quote.
+ *
+ * @category models
+ */
 export class Unquoted extends S.Opaque<Unquoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("Unquoted") }).pipe($I.annotate("Unquoted", { description: "Inside an unquoted field" }))
 ) {}
@@ -79,7 +87,11 @@ export declare namespace Unquoted {
     readonly mode: "Unquoted"
   }
 }
-/** Inside a quoted field. */
+/**
+ * Inside a quoted field
+ *
+ * @category models
+ */
 export class Quoted extends S.Opaque<Quoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("Quoted") }).pipe($I.annotate("Quoted", { description: "Inside a quoted field" }))
 ) {}
@@ -94,7 +106,15 @@ export declare namespace Quoted {
     readonly mode: "Quoted"
   }
 }
-/** Just after a quote inside a quoted field: it closes the field or starts a doubled quote. */
+/**
+ * Just after a quote inside a quoted field
+ *
+ * **Details**
+ *
+ * Just after a quote inside a quoted field: it closes the field or starts a doubled quote.
+ *
+ * @category models
+ */
 export class QuoteInQuoted extends S.Opaque<QuoteInQuoted, { readonly brand: unique symbol }>()(
   S.Struct({ mode: S.tag("QuoteInQuoted") }).pipe(
     $I.annotate("QuoteInQuoted", { description: "Just after a quote inside a quoted field" })
@@ -111,7 +131,15 @@ export declare namespace QuoteInQuoted {
     readonly mode: "QuoteInQuoted"
   }
 }
-/** Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule). */
+/**
+ * Spaces after a closing quote
+ *
+ * **Details**
+ *
+ * Spaces after a closing quote; a delimiter or line break next drops them (papaparse's rule).
+ *
+ * @category models
+ */
 export class AfterQuoteSpaces extends S.Opaque<AfterQuoteSpaces, { readonly brand: unique symbol }>()(
   S.Struct({
     mode: S.tag("AfterQuoteSpaces"),
@@ -133,6 +161,11 @@ export declare namespace AfterQuoteSpaces {
 
 /** Where the machine is inside a record. */
 const Mode = LiteralKit(["FieldStart", "Unquoted", "Quoted", "QuoteInQuoted", "AfterQuoteSpaces"])
+/**
+ * Where the machine is in a record
+ *
+ * @category models
+ */
 export const MachineMode = Mode.mapMembers(() =>
   Tuple.make(FieldStart, Unquoted, Quoted, QuoteInQuoted, AfterQuoteSpaces)
 ).pipe(S.toTaggedUnion("mode"), $I.annotate("MachineMode", { description: "Where the machine is in a record" }))
@@ -156,7 +189,11 @@ class FinishedCell extends S.Opaque<FinishedCell, { readonly brand: unique symbo
 ) {}
 
 const point = CsvIndex
-/** The machine's state between chunks. */
+/**
+ * The parser's state between chunks
+ *
+ * @category models
+ */
 export class MachineState extends S.Opaque<MachineState, { readonly brand: unique symbol }>()(
   S.Struct({
     mode: MachineMode.pipe(
@@ -276,7 +313,15 @@ export declare namespace MachineState {
   }
 }
 
-/** A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow. */
+/**
+ * A record as the machine emits it
+ *
+ * **Details**
+ *
+ * A record as the machine emits it: cells, per-cell quoting and how it ended, so a lossless document can follow.
+ *
+ * @category models
+ */
 export class RawRecord extends S.Opaque<RawRecord, { readonly brand: unique symbol }>()(
   S.Struct({
     cells: S.NonEmptyArray(FinishedCell)
@@ -308,7 +353,11 @@ export declare namespace RawRecord {
   }
 }
 
-/** The rules the machine reads by. */
+/**
+ * The parser rules with the chosen delimiter
+ *
+ * @category models
+ */
 export class MachineConfig extends S.Opaque<
   MachineConfig,
   {

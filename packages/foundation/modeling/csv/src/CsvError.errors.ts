@@ -11,6 +11,10 @@ import { CsvFatal, describeFinding } from "./CsvDiagnostic.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Why a CSV could not be read
+ *
+ * **Details**
+ *
  * Why a CSV could not be read: the findings that stopped it (today the first one).
  *
  * **Example** (Read the message)

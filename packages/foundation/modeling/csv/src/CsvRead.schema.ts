@@ -22,7 +22,11 @@ import { $I } from "./internal/identity.ts"
 
 const delimiter = CsvDelimiter.pipe(S.annotateKey({ description: "The delimiter the records were split by" }))
 
-/** @category models */
+/**
+ * The delimiter was fixed by the options
+ *
+ * @category models
+ */
 export class CsvDelimiterGiven extends S.Opaque<CsvDelimiterGiven, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("Given"), delimiter }).pipe(
     $I.annotate("CsvDelimiterGiven", { description: "The delimiter was fixed by the options" })
@@ -41,7 +45,11 @@ export declare namespace CsvDelimiterGiven {
   }
 }
 
-/** @category models */
+/**
+ * The delimiter was detected from the first records
+ *
+ * @category models
+ */
 export class CsvDelimiterDetected extends S.Opaque<CsvDelimiterDetected, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("Detected"), delimiter }).pipe(
     $I.annotate("CsvDelimiterDetected", { description: "The delimiter was detected from the first records" })
@@ -60,7 +68,11 @@ export declare namespace CsvDelimiterDetected {
   }
 }
 
-/** @category models */
+/**
+ * The delimiter came from a first line such as sep=;
+ *
+ * @category models
+ */
 export class CsvDelimiterFromSepLine extends S.Opaque<CsvDelimiterFromSepLine, { readonly brand: unique symbol }>()(
   S.Struct({ how: S.tag("SepLine"), delimiter }).pipe(
     $I.annotate("CsvDelimiterFromSepLine", { description: "The delimiter came from a first line such as sep=;" })
@@ -79,7 +91,11 @@ export declare namespace CsvDelimiterFromSepLine {
   }
 }
 
-/** @category models */
+/**
+ * No candidate split the first records consistently, so a comma was used
+ *
+ * @category models
+ */
 export class CsvDelimiterFallback extends S.Opaque<CsvDelimiterFallback, { readonly brand: unique symbol }>()(
   // literal-case: the delimiter character itself (CsvDelimiter)
   S.Struct({ how: S.tag("Fallback"), delimiter: S.tag(",") }).pipe(
@@ -135,7 +151,11 @@ export declare namespace CsvDelimiterFound {
     | CsvDelimiterFallback.Encoded
 }
 
-/** @category models */
+/**
+ * A byte-order mark named the encoding
+ *
+ * @category models
+ */
 export class CsvEncodingFromBom extends S.Opaque<CsvEncodingFromBom, { readonly brand: unique symbol }>()(
   S.Struct({
     how: S.tag("Bom"),
@@ -159,7 +179,11 @@ export declare namespace CsvEncodingFromBom {
   }
 }
 
-/** @category models */
+/**
+ * The bytes were valid UTF-8
+ *
+ * @category models
+ */
 export class CsvEncodingValidUtf8 extends S.Opaque<CsvEncodingValidUtf8, { readonly brand: unique symbol }>()(
   // literal-case: WHATWG Encoding labels (CsvEncodingName), passed as written to TextDecoder
   S.Struct({ how: S.tag("Valid"), encoding: S.tag("utf-8") }).pipe(
@@ -180,7 +204,11 @@ export declare namespace CsvEncodingValidUtf8 {
   }
 }
 
-/** @category models */
+/**
+ * The bytes were not UTF-8, so they were read as Windows-1252, the encoding Excel writes
+ *
+ * @category models
+ */
 export class CsvEncodingFallback extends S.Opaque<CsvEncodingFallback, { readonly brand: unique symbol }>()(
   S.Struct({
     how: S.tag("Fallback"),
@@ -208,7 +236,11 @@ export declare namespace CsvEncodingFallback {
   }
 }
 
-/** @category models */
+/**
+ * The options fixed the encoding
+ *
+ * @category models
+ */
 export class CsvEncodingGiven extends S.Opaque<CsvEncodingGiven, { readonly brand: unique symbol }>()(
   S.Struct({
     how: S.tag("Given"),
@@ -263,7 +295,11 @@ export declare namespace CsvEncodingFound {
     | CsvEncodingGiven.Encoded
 }
 
-/** @category models */
+/**
+ * The input was text
+ *
+ * @category models
+ */
 export class CsvFromText extends S.Opaque<CsvFromText, { readonly brand: unique symbol }>()(
   S.Struct({
     input: S.tag("Text"),
@@ -283,7 +319,11 @@ export declare namespace CsvFromText {
   }
 }
 
-/** @category models */
+/**
+ * The input was bytes
+ *
+ * @category models
+ */
 export class CsvFromBytes extends S.Opaque<CsvFromBytes, { readonly brand: unique symbol }>()(
   S.Struct({
     input: S.tag("Bytes"),
@@ -334,7 +374,11 @@ export declare namespace CsvSource {
   export type Encoded = CsvFromText.Encoded | CsvFromBytes.Encoded
 }
 
-/** @category models */
+/**
+ * Nothing odd was found
+ *
+ * @category models
+ */
 export class CsvClean extends S.Opaque<CsvClean, { readonly brand: unique symbol }>()(
   S.Struct({ outcome: S.tag("Clean") }).pipe($I.annotate("CsvClean", { description: "Nothing odd was found" }))
 ) {}
@@ -350,7 +394,11 @@ export declare namespace CsvClean {
   }
 }
 
-/** @category models */
+/**
+ * Read, with oddities to show the person
+ *
+ * @category models
+ */
 export class CsvNoted extends S.Opaque<CsvNoted, { readonly brand: unique symbol }>()(
   S.Struct({
     outcome: S.tag("Noted"),

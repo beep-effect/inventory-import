@@ -92,7 +92,11 @@ const xmlSafe = S.makeFilter(isXmlSafe, {
   expected: "text without control characters or lone surrogates"
 })
 
-/** A format whose number is shown by Excel's default rule. */
+/**
+ * The default format: as many digits as fit
+ *
+ * @category models
+ */
 export class XlsxGeneralFormat extends S.Opaque<XlsxGeneralFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("General") }).pipe(
     $I.annotate("XlsxGeneralFormat", { description: "The default format: as many digits as fit" })
@@ -110,7 +114,11 @@ export declare namespace XlsxGeneralFormat {
   }
 }
 
-/** A format that shows its number as a date or a time. */
+/**
+ * A format that shows a date or a time
+ *
+ * @category models
+ */
 export class XlsxDateFormat extends S.Opaque<XlsxDateFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Date") }).pipe(
     $I.annotate("XlsxDateFormat", { description: "A format that shows a date or a time" })
@@ -128,7 +136,15 @@ export declare namespace XlsxDateFormat {
   }
 }
 
-/** A format of zeros only: the number padded to that many digits, as a code such as 00123 is kept. */
+/**
+ * A format of zeros: the number padded with zeros
+ *
+ * **Details**
+ *
+ * A format of zeros only: the number padded to that many digits, as a code such as 00123 is kept.
+ *
+ * @category models
+ */
 export class XlsxZeroPaddedFormat extends S.Opaque<XlsxZeroPaddedFormat, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("ZeroPadded"),
@@ -150,7 +166,15 @@ export declare namespace XlsxZeroPaddedFormat {
   }
 }
 
-/** A plain number pattern: fixed decimals, optional thousands separators and percent sign, literal text around. */
+/**
+ * A plain number pattern with fixed decimals
+ *
+ * **Details**
+ *
+ * A plain number pattern: fixed decimals, optional thousands separators and percent sign, literal text around.
+ *
+ * @category models
+ */
 export class XlsxFixedFormat extends S.Opaque<XlsxFixedFormat, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Fixed"),
@@ -180,7 +204,15 @@ export declare namespace XlsxFixedFormat {
   }
 }
 
-/** A format this package does not render: fractions, exponents, sections, colours, conditions. */
+/**
+ * A format whose displayed text is not worked out
+ *
+ * **Details**
+ *
+ * A format this package does not render: fractions, exponents, sections, colours, conditions.
+ *
+ * @category models
+ */
 export class XlsxOtherFormat extends S.Opaque<XlsxOtherFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Other") }).pipe(
     $I.annotate("XlsxOtherFormat", { description: "A format whose displayed text is not worked out" })
@@ -311,7 +343,15 @@ export declare namespace XlsxNumberFormat {
 
 const cellText = S.String.check(S.isMaxLength(MAX_CELL_CHARS))
 
-/** A cell that holds nothing: only a formula with no saved result has one. */
+/**
+ * No value
+ *
+ * **Details**
+ *
+ * A cell that holds nothing: only a formula with no saved result has one.
+ *
+ * @category models
+ */
 export class XlsxBlank extends S.Opaque<XlsxBlank, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Blank") }).pipe($I.annotate("XlsxBlank", { description: "No value" }))
 ) {}
@@ -327,7 +367,15 @@ export declare namespace XlsxBlank {
   }
 }
 
-/** Text, as written. */
+/**
+ * Text
+ *
+ * **Details**
+ *
+ * Text, as written.
+ *
+ * @category models
+ */
 export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Text"),
@@ -347,7 +395,15 @@ export declare namespace XlsxText {
   }
 }
 
-/** A number that is not shown as a date. */
+/**
+ * A number
+ *
+ * **Details**
+ *
+ * A number that is not shown as a date.
+ *
+ * @category models
+ */
 export class XlsxNumber extends S.Opaque<XlsxNumber, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Number"),
@@ -367,7 +423,11 @@ export declare namespace XlsxNumber {
   }
 }
 
-/** TRUE or FALSE. */
+/**
+ * TRUE or FALSE
+ *
+ * @category models
+ */
 export class XlsxBoolean extends S.Opaque<XlsxBoolean, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Boolean"),
@@ -387,7 +447,11 @@ export declare namespace XlsxBoolean {
   }
 }
 
-/** An error in place of a value. */
+/**
+ * A spreadsheet error such as #N/A
+ *
+ * @category models
+ */
 export class XlsxError extends S.Opaque<XlsxError, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Error"),
@@ -407,7 +471,15 @@ export declare namespace XlsxError {
   }
 }
 
-/** A number whose format shows a date or a time. */
+/**
+ * A date or a time, as its serial
+ *
+ * **Details**
+ *
+ * A number whose format shows a date or a time.
+ *
+ * @category models
+ */
 export class XlsxDate extends S.Opaque<XlsxDate, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Date"),
@@ -427,7 +499,15 @@ export declare namespace XlsxDate {
   }
 }
 
-/** What a file wrote where no value can be read: a text index that points nowhere, text where a number belongs. */
+/**
+ * A cell the file itself got wrong
+ *
+ * **Details**
+ *
+ * What a file wrote where no value can be read: a text index that points nowhere, text where a number belongs.
+ *
+ * @category models
+ */
 export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Unreadable"),

@@ -1,6 +1,0 @@
-{
-  "packages/foundation/modeling/csv/src/CsvError.errors.ts": 1,
-  "packages/foundation/modeling/csv/src/CsvRead.schema.ts": 12,
-  "packages/foundation/modeling/csv/src/internal/machine.ts": 8,
-  "packages/foundation/modeling/csv/src/internal/read.ts": 3
-}
