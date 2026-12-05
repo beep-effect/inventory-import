@@ -11,6 +11,7 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as N from "effect/Number"
@@ -37,12 +38,17 @@ import {
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
 
-import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
+import { HarnessRole, harnessRole, itemsMeddle, sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
 import * as Cell from "./primitives/Cell.component.tsx"
+import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
+import { EditableCell, EditLineBar } from "./primitives/CellEditor.component.tsx"
+import { theirValue } from "./primitives/CellEditor.rules.ts"
+import type { EditAccess } from "./primitives/EditKeys.ts"
+import { harnessWords } from "./primitives/EditWords.data.ts"
 import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
 import {
   DataTable,
@@ -93,6 +99,7 @@ import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
 import type { GroupPath } from "./table/Group.ts"
 import { groups, pathOf } from "./table/Group.rules.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
+import { ColumnAccess } from "./table/Edit.ts"
 import { Drawn } from "./table/Kit.ts"
 import {
   chooseOrder,
@@ -429,6 +436,8 @@ const DerivedTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
   readonly rows: ReadonlyArray<Row>
   readonly held: number
+  /** Editing in the cells, and who may: none draws every cell as it reads. */
+  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
 }) => {
   const binding = props.binding
   const query = useAtomValue(binding.query)
@@ -700,6 +709,8 @@ const DerivedTable = <Row,>(props: {
         </React.Suspense>
       </DataTableToolbar>
     )
+  // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
+  const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
   const empty =
     props.held === 0 ? (
       binding.words.none
@@ -927,7 +938,16 @@ const DerivedTable = <Row,>(props: {
               Drawn.$is("Refused")(slot.column.draw(row)))
           return (
             <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
-              {drawn(slot, row)}
+              {slot.kind === "Property" && ColumnAccess.is.Edits(slot.column.access)
+                ? O.match(props.edit, {
+                    onNone: () => drawn(slot, row),
+                    onSome: ({ kit }) => (
+                      <EditableCell kit={kit} column={slot.column} row={binding.rowKey(row)}>
+                        {drawn(slot, row)}
+                      </EditableCell>
+                    )
+                  })
+                : drawn(slot, row)}
             </DataTableCell>
           )
         })}
@@ -957,7 +977,12 @@ const DerivedTable = <Row,>(props: {
     return (
       // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
       <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
-        {toolbar === null ? null : <div className="px-3 pb-2">{toolbar}</div>}
+        {toolbar === null ? null : (
+          <div className="px-3 pb-2">
+            {toolbar}
+            {lineBar}
+          </div>
+        )}
         <DataTableCards
           label={binding.label}
           empty={empty}
@@ -977,7 +1002,18 @@ const DerivedTable = <Row,>(props: {
   return (
     <DataTable
       label={binding.label}
-      toolbar={toolbar}
+      toolbar={
+        toolbar === null ? null : (
+          <>
+            {toolbar}
+            {lineBar}
+          </>
+        )
+      }
+      {...O.match(props.edit, {
+        onNone: () => ({}),
+        onSome: ({ kit, access }) => ({ edit: { access, act: kit.act } })
+      })}
       columns={A.map(slots, place)}
       head={head}
       foot={foot}
@@ -1023,6 +1059,35 @@ const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
 }
 
 // A derived table with its rows: the skeleton while they load, a refused query's note over every row, then the table.
+// The derived table with its editing, where its binding offers it: who may edit read once for the whole table.
+const EditingTable = <Row,>(props: {
+  readonly binding: TableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly held: number
+  readonly kit: Atom.Atom<CellEditKit<Row>>
+}) => {
+  const kit = useAtomValue(props.kit)
+  const access = useAtomValue(kit.access)
+  return <DerivedTable binding={props.binding} rows={props.rows} held={props.held} edit={O.some({ kit, access })} />
+}
+
+const EditedTable = <Row,>(props: {
+  readonly binding: TableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly held: number
+}) =>
+  O.match(props.binding.edit, {
+    onNone: () => (
+      <DerivedTable
+        binding={props.binding}
+        rows={props.rows}
+        held={props.held}
+        edit={O.none<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>()}
+      />
+    ),
+    onSome: (kit) => <EditingTable binding={props.binding} rows={props.rows} held={props.held} kit={kit} />
+  })
+
 const BoundTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
   readonly failed: React.ReactNode
@@ -1046,7 +1111,7 @@ const BoundTable = <Row,>(props: {
               {AsyncResult.match(all, {
                 onInitial: () => <BoundSkeleton binding={binding} />,
                 onFailure: () => props.failed,
-                onSuccess: ({ value }) => <DerivedTable binding={binding} rows={value} held={value.length} />
+                onSuccess: ({ value }) => <EditedTable binding={binding} rows={value} held={value.length} />
               })}
             </>
           ) : (
@@ -1055,12 +1120,76 @@ const BoundTable = <Row,>(props: {
         onDefect: () => props.failed,
         onSuccess: ({ value }) => (
           <>
-            <DerivedTable binding={binding} rows={value.rows} held={value.held} />
+            <EditedTable binding={binding} rows={value.rows} held={value.held} />
             {props.after}
           </>
         )
       })}
     </div>
+  )
+}
+
+// The harness's hands on editing: who it plays, and a save or a removal by someone else on the cell the last editor
+// opened on, to reach a conflict, a refused undo and a gone item. Pressing one keeps focus where it is, so an editor
+// left open stays open.
+const HarnessEditing = <Row,>(props: { readonly kit: Atom.Atom<CellEditKit<Row>> }) => {
+  const role = useAtomValue(harnessRole)
+  const setRole = useAtomSet(harnessRole)
+  const kit = useAtomValue(props.kit)
+  const lastCell = useAtomValue(kit.lastCell)
+  const meddle = AsyncResult.value(useAtomValue(itemsMeddle))
+  const theirs = O.flatMap(lastCell, (cell) =>
+    O.flatMap(
+      O.all({ stored: kit.storedOf(cell), column: kit.columnOf(cell.property) }),
+      ({ stored, column }) => O.map(theirValue(stored, column.property.definition.options), (after) => ({ cell, after }))
+    )
+  )
+  const keepFocus = (event: React.MouseEvent) => event.preventDefault()
+  return (
+    <>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={harnessWords.role}>
+        {A.map(HarnessRole.literals, (option) => (
+          <Button
+            key={option}
+            aria-pressed={role === option}
+            variant="ghost"
+            size="sm"
+            onMouseDown={keepFocus}
+            onClick={() => setRole(option)}
+          >
+            {HarnessRole.match(option, { Editor: () => harnessWords.editor, Viewer: () => harnessWords.viewer })}
+          </Button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={harnessWords.meddle}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={O.isNone(theirs) || O.isNone(meddle)}
+          onMouseDown={keepFocus}
+          onClick={() =>
+            O.map(O.all({ theirs, meddle }), ({ theirs: { cell, after }, meddle: hands }) =>
+              Effect.runFork(hands.saveAsSomeoneElse(cell, after).pipe(Effect.ignore))
+            )
+          }
+        >
+          {harnessWords.saveAsSomeoneElse}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={O.isNone(lastCell) || O.isNone(meddle)}
+          onMouseDown={keepFocus}
+          onClick={() =>
+            O.map(O.all({ cell: lastCell, meddle }), ({ cell, meddle: hands }) =>
+              Effect.runFork(hands.remove(cell.row).pipe(Effect.ignore))
+            )
+          }
+        >
+          {harnessWords.remove}
+        </Button>
+      </div>
+    </>
   )
 }
 
@@ -1149,6 +1278,13 @@ export const DataTableScreen = () => {
               </Button>
             ))}
           </div>
+          {TableTab.is.Derived(tab)
+            ? Result.match(itemsBinding, {
+                onFailure: () => null,
+                onSuccess: (binding) =>
+                  O.match(binding.edit, { onNone: () => null, onSome: (kit) => <HarnessEditing kit={kit} /> })
+              })
+            : null}
         </div>
         {TableTab.match(tab, {
           // As the Items page: its skeleton while the rows load and the failure said, never an empty table for either.

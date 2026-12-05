@@ -22,7 +22,7 @@ import { cannotHoldWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { heldRepresentation } from "../table/Classify.rules.ts"
 import type { CellAt, RecordKey, Revision } from "../table/Edit.ts"
 import { CellEdit, ColumnAccess, EditProblem, EditValue } from "../table/Edit.ts"
-import { editValueOf, floorReading, heldOf } from "../table/EditReading.rules.ts"
+import { floorReading, heldOf, rowValueOf } from "../table/EditReading.rules.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import type { DefinedTable } from "../table/Table.ts"
 import type { TableWrite } from "../table/TableWrite.ts"
@@ -78,18 +78,7 @@ export const heldItemsWrite = Effect.fnUntraced(function* (table: DefinedTable<I
 
   const columnOf = (property: string) => A.findFirst(table.columns, (column) => column.property.name === property)
 
-  // The value the row shows in the column, as an edit's value: blank when absent, the words its cell said when it is
-  // not of the column's type.
-  const storedValue = (column: ResolvedColumn<ItemRow>, row: ItemRow): EditValue => {
-    const reader = A.findFirst(metadata.ordered, (property) => property.name === column.property.name)
-    return O.match(O.flatMap(reader, (property) => property.value(row)), {
-      onNone: () => EditValue.cases.Blank.make({}),
-      onSome: (value) =>
-        O.getOrElse(editValueOf(column.property.definition.dataType.type, value), () =>
-          EditValue.cases.NotOwn.make({ shown: String(value) })
-        )
-    })
-  }
+  const storedValue = (column: ResolvedColumn<ItemRow>, row: ItemRow): EditValue => rowValueOf(metadata, column, row)
 
   // The edit's value written back as the item holds it: through the value type's write where the column's value type
   // reads what it holds, then absent as the field holds absence. None for a value it cannot write.

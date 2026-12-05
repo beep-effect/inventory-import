@@ -20,7 +20,11 @@ import { visitOf, whole } from "./EditLog.fixture.ts"
 import {
   afterSent,
   cannotUndoSentence,
+  conflictSentence,
   earlierDroppedSentence,
+  refusedSentence,
+  savedSentence,
+  undoneSentence,
   sending,
   undoOf,
   undoRefusedSentence
@@ -155,6 +159,23 @@ describe("the log's rules", () => {
     ])
     expect(earlierDroppedSentence("Brass Pallet Wrap")).toBe(
       "Your earlier edits to Brass Pallet Wrap can no longer be undone: someone changed it since."
+    )
+  })
+})
+
+describe("the line's sentences after a save", () => {
+  it("names the record, the column and the values, in the decided words", () => {
+    const edit = { title: "Brass Pallet Wrap", label: "Qty on hand", old: "8", now: "12" }
+    expect(savedSentence(edit)).toBe("Brass Pallet Wrap · Qty on hand: 8 to 12")
+    expect(undoneSentence({ ...edit, old: "12", now: "8" })).toBe("Brass Pallet Wrap · Qty on hand: 12 back to 8")
+    expect(refusedSentence({ title: "Brass Pallet Wrap", words: "Qty on hand cannot hold -5." })).toBe(
+      "Brass Pallet Wrap · Qty on hand cannot hold -5."
+    )
+    expect(conflictSentence({ label: "Qty on hand", stored: "10", unchanged: false })).toBe(
+      "Someone saved this item meanwhile: Qty on hand is now 10."
+    )
+    expect(conflictSentence({ label: "Qty on hand", stored: "8", unchanged: true })).toBe(
+      "Someone saved this item meanwhile; Qty on hand is still 8."
     )
   })
 })

@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { EditorKind } from "../table/Edit.policy.ts"
+import { Leave } from "./CellEdit.state.ts"
 import { EditAccess, EditIntent, EditKey, EditorKey } from "./EditKeys.ts"
 import type { GridAt, GridOutline } from "./GridMove.ts"
 import { GridIntent, GridLine } from "./GridMove.ts"
@@ -115,3 +116,45 @@ export const editorKeyOf: {
   if (event.key === "Escape") return O.some(EditorKey.cases.Abandon.make({}))
   return O.none()
 })
+
+/**
+ * What a double-click does on a cell, for `access`: what F2 does there. An editor's opens the cell's editor where its
+ * column edits and says why where it does not; on a heading, the totals, a group's row, a control or a resize handle,
+ * and for a viewer, it does nothing new (`Pass`).
+ *
+ * Decision editing-a-cell-starts-with-enter-f2-or-a-double-click.
+ *
+ * @category rules
+ */
+export const doubleClickIntent: {
+  (at: GridAt, access: EditAccess): (outline: GridOutline) => EditIntent
+  (outline: GridOutline, at: GridAt, access: EditAccess): EditIntent
+} = dual(
+  3,
+  (outline: GridOutline, at: GridAt, access: EditAccess): EditIntent =>
+    editIntent(outline, at, EditKey.cases.F2.make({}), access)
+)
+
+/**
+ * Where Tab or Shift+Tab takes focus after an editor saves: the nearest column of `columns` (the row's columns in their
+ * drawn order) after or before `column` that edits; none at a row's last (or first) column that edits, where focus stays
+ * on the cell, so a second Tab leaves the grid. Any other way of leaving moves nothing.
+ *
+ * Decision tab-at-a-rows-last-cell-stays-then-leaves-the-grid.
+ *
+ * @category rules
+ */
+export const tabTarget: {
+  (column: string, leave: Leave, edits: ReadonlyArray<string>): (columns: ReadonlyArray<string>) => O.Option<string>
+  (columns: ReadonlyArray<string>, column: string, leave: Leave, edits: ReadonlyArray<string>): O.Option<string>
+} = dual(
+  4,
+  (columns: ReadonlyArray<string>, column: string, leave: Leave, edits: ReadonlyArray<string>): O.Option<string> =>
+    O.flatMap(A.findFirstIndex(columns, (id) => id === column), (index) =>
+      Leave.is.Next(leave)
+        ? A.findFirst(A.drop(columns, index + 1), (id) => A.contains(edits, id))
+        : Leave.is.Previous(leave)
+          ? A.findLast(A.take(columns, index), (id) => A.contains(edits, id))
+          : O.none()
+    )
+)

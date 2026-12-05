@@ -25,7 +25,7 @@ import { emptyWords, unreadWords } from "../primitives/EditWords.data.ts"
 import { EditValue } from "./Edit.ts"
 import { editorOf } from "./Edit.policy.ts"
 import type { Kit } from "./Kit.ts"
-import type { PropertyDescription } from "./Metadata.ts"
+import type { Metadata, PropertyDescription } from "./Metadata.ts"
 import { operandOf } from "./QueryEdit.rules.ts"
 import type { ValueReading, ValueType } from "./ValueType.ts"
 
@@ -99,6 +99,26 @@ export const editValueOf: {
     Struct: () => O.none()
   })
 )
+
+/**
+ * The value a row shows in a column, as an edit's value: blank when absent, and the words its cell says (`NotOwn`) when
+ * it is not of the column's data type. What an editor opens on and what a conflict says is stored.
+ *
+ * @category converting
+ */
+export const rowValueOf: {
+  <Row>(column: ReadColumn, row: Row): (metadata: Metadata<Row>) => EditValue
+  <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue
+} = dual(3, <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue => {
+  const reader = A.findFirst(metadata.ordered, (property) => property.name === column.property.name)
+  return O.match(O.flatMap(reader, (property) => property.value(row)), {
+    onNone: () => EditValue.cases.Blank.make({}),
+    onSome: (value) =>
+      O.getOrElse(editValueOf(column.property.definition.dataType.type, value), () =>
+        EditValue.cases.NotOwn.make({ shown: String(value) })
+      )
+  })
+})
 
 /**
  * The value an edit holds, as the table holds it: none for a blank, and for a value not of the column's own.

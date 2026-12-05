@@ -18,6 +18,7 @@ import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { GridAt, GridBox, GridKey, GridLine, GridOutline } from "./GridMove.ts"
 import { GridFocus, GridIntent, GridLine as Line } from "./GridMove.ts"
@@ -42,6 +43,16 @@ export const totalsLine = "totals"
  * @category rules
  */
 export const itemLine = (rowKey: string): string => `item:${rowKey}`
+
+const itemPrefix = "item:"
+
+/**
+ * The row's key of an item's line key; none for any other line.
+ *
+ * @category rules
+ */
+export const rowKeyOfLine = (line: string): O.Option<string> =>
+  Str.startsWith(line, itemPrefix) && line.length > itemPrefix.length ? O.some(Str.slice(itemPrefix.length)(line)) : O.none()
 
 /**
  * A group's line key, from its path (each level's key, outermost first).

@@ -59,5 +59,56 @@ export const logWords = {
   cannotUndo: "so this cannot be undone.",
   nothing: "Nothing to undo.",
   stillSaving: { before: "Wait:", after: "is still saving." },
-  changedSince: { before: "Not undone: someone changed", after: "since." }
+  changedSince: { before: "Not undone: someone changed", after: "since." },
+  to: "to",
+  backTo: "back to",
+  undo: "Undo",
+  saving: "Saving"
+} as const
+
+/**
+ * What a save to a record that is not there any more says, in its own words (decision
+ * a-save-to-a-record-that-is-gone-says-so).
+ *
+ * @category data
+ */
+export const goneWords = "This item is not there any more: it may have been taken back with its import."
+
+/**
+ * What a cell says when someone saved its record after its editor opened, and the words of the person's two choices,
+ * each put before a value: take the stored one, or save their own.
+ *
+ * @category data
+ */
+export const conflictWords = {
+  meanwhile: "Someone saved this item meanwhile",
+  isNow: "is now",
+  isStill: "is still",
+  take: "Take",
+  save: "Save"
+} as const
+
+/**
+ * What the harness's controls are called: the role the table is given, and the two ways to change a stored record as
+ * someone else would.
+ *
+ * @category data
+ */
+export const harnessWords = {
+  role: "Role",
+  editor: "Editor",
+  viewer: "Viewer",
+  meddle: "Someone else",
+  saveAsSomeoneElse: "Save as someone else",
+  remove: "Remove",
+  theirs: "(theirs)"
+} as const
+
+/**
+ * The words of the editors' own controls.
+ *
+ * @category data
+ */
+export const editorWords = {
+  pickDay: "Pick a day"
 } as const

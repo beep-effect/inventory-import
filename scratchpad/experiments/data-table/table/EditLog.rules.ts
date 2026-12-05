@@ -22,7 +22,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
-import { cannotHoldWords, logWords } from "../primitives/EditWords.data.ts"
+import { cannotHoldWords, conflictWords, logWords } from "../primitives/EditWords.data.ts"
 import type { RecordKey, Revision } from "./Edit.ts"
 import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "./Edit.ts"
 
@@ -225,3 +225,52 @@ export const undoRefusedSentence: {
     ChangedSince: ({ row }) => `${logWords.changedSince.before} ${titleOf(row)} ${logWords.changedSince.after}`
   })
 )
+
+/**
+ * The line after a save: the record, the column, and the value before and after ("Brass Pallet Wrap · Qty on hand: 8
+ * to 12"); the line's Undo follows it (decision the-line-after-a-save-sits-under-the-toolbar-and-names-the-record).
+ *
+ * @category formatting
+ */
+export const savedSentence = (input: {
+  readonly title: string
+  readonly label: string
+  readonly old: string
+  readonly now: string
+}): string => `${input.title} · ${input.label}: ${input.old} ${logWords.to} ${input.now}`
+
+/**
+ * The line after an undo: the record, the column, and the value put back ("Brass Pallet Wrap · Qty on hand: 12 back to
+ * 8").
+ *
+ * @category formatting
+ */
+export const undoneSentence = (input: {
+  readonly title: string
+  readonly label: string
+  readonly old: string
+  readonly now: string
+}): string => `${input.title} · ${input.label}: ${input.old} ${logWords.backTo} ${input.now}`
+
+/**
+ * The line after a save the source refused: the record, then the source's words.
+ *
+ * @category formatting
+ */
+export const refusedSentence = (input: { readonly title: string; readonly words: string }): string =>
+  `${input.title} · ${input.words}`
+
+/**
+ * What a cell says when someone saved its record after its editor opened: the value stored now, or that it is still
+ * the value the editor opened on.
+ *
+ * @category formatting
+ */
+export const conflictSentence = (input: {
+  readonly label: string
+  readonly stored: string
+  readonly unchanged: boolean
+}): string =>
+  input.unchanged
+    ? `${conflictWords.meanwhile}; ${input.label} ${conflictWords.isStill} ${input.stored}.`
+    : `${conflictWords.meanwhile}: ${input.label} ${conflictWords.isNow} ${input.stored}.`

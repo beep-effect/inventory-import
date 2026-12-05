@@ -1,0 +1,44 @@
+/**
+ * The line under a table's toolbar that says what this visit's last save, undo or explanation did: a sentence naming
+ * the record, the line's Undo where the newest saved edit may be undone, and what else the answer meant (earlier edits
+ * that can no longer be undone).
+ *
+ * Decision the-line-after-a-save-sits-under-the-toolbar-and-names-the-record.
+ *
+ * @packageDocumentation
+ */
+import * as S from "effect/Schema"
+
+import { $I } from "../internal/identity.ts"
+
+/**
+ * What the line under the toolbar says: its sentence, whether Undo follows it, and the notes after.
+ *
+ * @category models
+ */
+export class EditLine extends S.Class<EditLine, { readonly brand: unique symbol }>($I.id("EditLine"))(
+  {
+    lead: S.NonEmptyString.pipe(S.annotateKey({ description: "The sentence, naming the record." })),
+    undo: S.Boolean.pipe(S.annotateKey({ description: "Whether the line offers Undo after its sentence." })),
+    after: S.Array(S.String).pipe(S.annotateKey({ description: "What else the answer meant, each a sentence." }))
+  },
+  { description: "What the line under a table's toolbar says of the last save or undo." }
+) {}
+
+/**
+ * Companion namespace for {@link EditLine}.
+ *
+ * @category type-level
+ */
+export declare namespace EditLine {
+  /**
+   * Encoded form of {@link EditLine}.
+   *
+   * @category type-level
+   */
+  export interface Encoded {
+    readonly lead: string
+    readonly undo: boolean
+    readonly after: ReadonlyArray<string>
+  }
+}

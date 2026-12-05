@@ -20,10 +20,10 @@ import { DraftReading, initial, Intent, Message, update } from "./CellEdit.state
 import type { EditorKind } from "../table/Edit.policy.ts"
 import { EditAccess, EditIntent, EditKey, EditorKey } from "./EditKeys.ts"
 import type { KeyPress } from "./EditKeys.rules.ts"
-import { editIntent, editKeyOf, editorKeyOf } from "./EditKeys.rules.ts"
+import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "./EditKeys.rules.ts"
 import type { GridOutline } from "./GridMove.ts"
 import { GridAt, GridFocus, GridIntent, GridKey, GridLine } from "./GridMove.ts"
-import { gridIntent, headingLine, itemLine, settle, totalsLine } from "./GridMove.rules.ts"
+import { gridIntent, headingLine, itemLine, rowKeyOfLine, settle, totalsLine } from "./GridMove.rules.ts"
 import { isEditableElement } from "./MenuKeys.rules.ts"
 
 const press = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}): KeyPress => ({
@@ -315,5 +315,38 @@ describe("each kind of editor saves with keys alone", () => {
     A.forEach(["Choice", "Whole", "Exact", "Text", "Day"] as const, (kind) =>
       expect(editorKeyOf(kind, press("Escape"))).toEqual(O.some(EditorKey.cases.Abandon.make({})))
     )
+  })
+})
+
+describe("a double-click, and where Tab goes", () => {
+  it("an editor's double-click opens a cell whose column edits and says why on one that does not; a viewer's does nothing", () => {
+    const edited = at(itemLine("a"), "quantityOnHand")
+    const read = at(itemLine("b"), "sku")
+    expect(doubleClickIntent(outline, edited, editor)).toEqual(
+      EditIntent.cases.Edit.make({ cell: { line: itemLine("a"), column: "quantityOnHand" } })
+    )
+    expect(doubleClickIntent(outline, read, editor)).toEqual(EditIntent.cases.Explain.make({ column: "sku" }))
+    expect([doubleClickIntent(outline, edited, viewer), doubleClickIntent(outline, read, viewer)]).toEqual([pass, pass])
+  })
+
+  it("a double-click on a heading, the totals or a control does nothing new", () => {
+    A.forEach([at(headingLine, "name"), at(totalsLine, "unitCost"), at(itemLine("a"), "name", { control: true })], (from) =>
+      expect(doubleClickIntent(outline, from, editor)).toEqual(pass)
+    )
+  })
+
+  it("Tab goes to the next column that edits, Shift+Tab to the one before; at the last, or first, focus stays", () => {
+    const drawn = ["name", "sku", "category", "uom", "unitCost", "quantityOnHand", "active", "vendors"]
+    const editing = ["name", "category", "uom", "unitCost", "quantityOnHand"]
+    expect(tabTarget(drawn, "name", "Next", editing)).toEqual(O.some("category"))
+    expect(tabTarget(drawn, "category", "Previous", editing)).toEqual(O.some("name"))
+    expect(tabTarget(drawn, "quantityOnHand", "Next", editing)).toEqual(O.none())
+    expect(tabTarget(drawn, "name", "Previous", editing)).toEqual(O.none())
+    expect([tabTarget(drawn, "uom", "Stay", editing), tabTarget(drawn, "uom", "Away", editing)]).toEqual([O.none(), O.none()])
+  })
+
+  it("an item's line gives back its row's key, and no other line does", () => {
+    expect(rowKeyOfLine(itemLine("a-1"))).toEqual(O.some("a-1"))
+    expect([rowKeyOfLine(headingLine), rowKeyOfLine(totalsLine), rowKeyOfLine("item:")]).toEqual([O.none(), O.none(), O.none()])
   })
 })

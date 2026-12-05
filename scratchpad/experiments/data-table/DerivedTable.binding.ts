@@ -19,6 +19,7 @@ import type * as React from "react"
 import type { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import type { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { $I } from "./internal/identity.ts"
+import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import type { Facet } from "./table/Facet.ts"
@@ -125,6 +126,8 @@ export interface TableBinding<Row> extends MenuBinding {
   /** The row's title, whole, for the title cell's hover when it is cut short. */
   readonly titleOf: (row: Row) => string
   readonly display: ReadonlyArray<DisplayColumn<Row>>
+  /** Editing in the cells, for a table that offers it: none draws every cell as it reads. */
+  readonly edit: O.Option<Atom.Atom<CellEditKit<Row>>>
   readonly words: {
     /** What one row and several rows are called in the count ("item", "items"). */
     readonly noun: CountNoun
