@@ -44,10 +44,11 @@ export interface CaptureRefusals {
      * **Example** (Counting a refusal by its reason first)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
-     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
+     * import { captureRefusals } from "./CaptureRefusals.task.ts"
      *
-     * declare const refusals: CaptureRefusals
+     * const refusals = Effect.runSync(captureRefusals())
      * pipe("HTTP", refusals.onRefusal("Denied path"))
      * ```
      */
@@ -58,9 +59,10 @@ export interface CaptureRefusals {
      * **Example** (Counting one refused request)
      *
      * ```ts
-     * import type { CaptureRefusals } from "./CaptureRefusals.task.ts"
+     * import * as Effect from "effect/Effect"
+     * import { captureRefusals } from "./CaptureRefusals.task.ts"
      *
-     * declare const refusals: CaptureRefusals
+     * const refusals = Effect.runSync(captureRefusals())
      * refusals.onRefusal("HTTP", "Denied path")
      * ```
      */

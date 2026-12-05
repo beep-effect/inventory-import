@@ -33,11 +33,14 @@ export interface SessionPace {
      * **Example** (Releasing a request in a pipe)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
      * import { pass } from "./Guard.rules.ts"
-     * import type { SessionPace } from "./SessionPace.task.ts"
+     * import { makeSessionPace } from "./SessionPace.task.ts"
      *
-     * declare const pace: SessionPace
+     * const pace = Effect.runSync(
+     *   makeSessionPace({ apiHost: "app.test", pace: { requestsPerMinute: 30, actionIntervalMs: 1000 } })
+     * )
      * pipe("https://app.test/api/items", pace.request(() => pass))
      * ```
      */
@@ -48,10 +51,13 @@ export interface SessionPace {
      * **Example** (Releasing one request)
      *
      * ```ts
+     * import * as Effect from "effect/Effect"
      * import { pass } from "./Guard.rules.ts"
-     * import type { SessionPace } from "./SessionPace.task.ts"
+     * import { makeSessionPace } from "./SessionPace.task.ts"
      *
-     * declare const pace: SessionPace
+     * const pace = Effect.runSync(
+     *   makeSessionPace({ apiHost: "app.test", pace: { requestsPerMinute: 30, actionIntervalMs: 1000 } })
+     * )
      * pace.request("https://app.test/api/items", () => pass)
      * ```
      */
