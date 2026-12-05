@@ -13,6 +13,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -131,7 +132,13 @@ export const request: {
         })
       ),
       Effect.flatMap((native) => {
-        const sent = HttpClient.execute(HttpClientRequest.fromWeb(native)).pipe(
+        const web = HttpClientRequest.fromWeb(native)
+        // fromWeb represents a Request body as a stream. Preserve a caller's text body so Chromium can
+        // post JSON and form data to a same-origin HTTP/1.1 site without requiring a streaming upload.
+        const outgoing = P.isString(init?.body)
+          ? HttpClientRequest.setBody(web, HttpBody.raw(init.body)).pipe(HttpClientRequest.setHeaders(native.headers))
+          : web
+        const sent = HttpClient.execute(outgoing).pipe(
           Effect.tap((response) => Effect.sync(() => serverAnswered(response.status))),
           Effect.flatMap((response) =>
             O.match(HttpClientResponse.toWeb(response), {
