@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9e8896cb90d695f9eb41690611d880636d536f1d
+          ref: e517e38342530e768135071e0892ee8d3bfcff5e
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -31,9 +31,6 @@ jobs:
       - working-directory: packages/foundation/modeling/csv
         run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.ts' --coverage.reportsDirectory="$RUNNER_TEMP/csv"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/csv" --format json --quiet > "$RUNNER_TEMP/csv-health.json" || test "$?" -eq 1
-      - working-directory: packages/review
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Draft/Standing.rules.ts --coverage.reportsDirectory="$RUNNER_TEMP/review"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/review" --format json --quiet > "$RUNNER_TEMP/review-health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -44,6 +41,4 @@ jobs:
             ${{ runner.temp }}/dupes.json
             ${{ runner.temp }}/health.json
             ${{ runner.temp }}/csv-health.json
-            ${{ runner.temp }}/review-health.json
             ${{ runner.temp }}/csv/coverage-final.json
-            ${{ runner.temp }}/review/coverage-final.json
