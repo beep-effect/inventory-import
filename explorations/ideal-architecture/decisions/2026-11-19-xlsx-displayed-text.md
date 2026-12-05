@@ -3,6 +3,14 @@ type: Decision
 title: "Which Excel number formats have displayed text"
 date: 2026-11-19
 state: answered
+chose: benjamin
+asked: dialog
+options:
+  - "Dates and times, zero-padding and one plain number pattern"
+  - "Dates and zero-padding only"
+  - "Every format Excel has"
+recommended: "Dates and times, zero-padding and one plain number pattern"
+answer: "Dates and times, zero-padding and one plain number pattern"
 governs:
   - packages/foundation/modeling/xlsx/src/internal/numberFormat.ts
 ---
