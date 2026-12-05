@@ -77,7 +77,7 @@ const GrantClaims = S.Struct({
 
 const RpcCall = S.Struct({
   jsonrpc: S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
-  id: S.Union([S.String, S.Number, S.Null]).pipe(S.annotateKey({ description: "The caller's request id" })),
+  id: S.Union([S.String, S.Finite, S.Null]).pipe(S.annotateKey({ description: "The caller's request id" })),
   method: S.String.pipe(S.annotateKey({ description: "The MCP method" })),
   params: S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The tool name" }), S.optionalKey)
@@ -96,10 +96,14 @@ const sentence: Record<McpRefused["reason"], string> = {
   UnreadableGrant: "This token does not name an organization."
 }
 
+const jsonText = (body: unknown): string =>
+  O.match(S.encodeOption(S.fromJsonString(S.Unknown))(body), {
+    onNone: () => "{}",
+    onSome: (text) => text
+  })
+
 const json = (status: number, body: unknown): HttpServerResponse.HttpServerResponse =>
-  HttpServerResponse.fromWeb(
-    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
-  )
+  HttpServerResponse.fromWeb(new Response(jsonText(body), { status, headers: { "content-type": "application/json" } }))
 
 const refusalReason = (error: unknown): McpRefused["reason"] =>
   S.is(McpRefused)(error) ? error.reason : "UnreadableGrant"
@@ -150,7 +154,7 @@ const listedAnswer = Effect.fn("mcp.listed")(function* (input: {
   return json(200, {
     jsonrpc: "2.0",
     id: input.id,
-    result: { content: [{ type: "text", text: JSON.stringify(listed.success) }] }
+    result: { content: [{ type: "text", text: jsonText(listed.success) }] }
   })
 })
 
@@ -165,7 +169,7 @@ export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (gra
   readonly email: string
   readonly organizationId: string
 }): Effect.fn.Return<ReadonlyArray<S.Json>, McpRefused | StorageUnavailable, MemberDirectory | McpItemSource> {
-  if (!grant.consent) return yield* Effect.fail(McpRefused.make({ reason: "ConsentRevoked" }))
+  if (!grant.consent) return yield* McpRefused.make({ reason: "ConsentRevoked" })
   const userId = yield* S.decodeEffect(UserId)(grant.userId).pipe(
     Effect.mapError(() => McpRefused.make({ reason: "UnreadableGrant" }))
   )
@@ -177,7 +181,7 @@ export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (gra
   )
   const directory = yield* MemberDirectory
   const member = yield* directory.actorFor(SignedInUser.make({ userId, email, active: O.some(organizationId) }))
-  if (O.isNone(member)) return yield* Effect.fail(McpRefused.make({ reason: "MemberRemoved" }))
+  if (O.isNone(member)) return yield* McpRefused.make({ reason: "MemberRemoved" })
   const source = yield* McpItemSource
   return yield* source.list(member.value.organizationId)
 })
@@ -248,11 +252,7 @@ const answerMcp = (auth: BetterAuthShape) =>
  * @category layers
  */
 export const McpRoute = HttpRouter.use(
-  Effect.fn("Mcp.mount")(function* (router): Effect.fn.Return<
-    void,
-    never,
-    BetterAuth | MemberDirectory | McpItemSource
-  > {
+  Effect.fn("Mcp.mount")(function* (router) {
     const auth = yield* BetterAuth
     yield* router.add("POST", "/mcp", answerMcp(auth))
   })

@@ -142,10 +142,12 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
         A.findFirst(rows, (row) => row.id === id && row.organizationId === organization)
 
       const currentMember = (organization: OrganizationId, member: MemberId) =>
-        Effect.map(Ref.get(memberships), (state) =>
-          A.findFirst(
-            state.memberships,
-            (row) => row.member.id === member && MemoryMembership.isCurrentIn(row, organization)
+        Ref.get(memberships).pipe(
+          Effect.map((state) =>
+            A.findFirst(
+              state.memberships,
+              (row) => row.member.id === member && MemoryMembership.isCurrentIn(row, organization)
+            )
           )
         )
 
@@ -166,7 +168,7 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
         Ref.update(memberships, (state) => AccessMemoryState.make({ ...state, lines: A.append(state.lines, line) }))
 
       const listTeams: GroupStoreShape["listTeams"] = (organization) =>
-        Effect.map(Ref.get(teams), (rows) => A.map(A.filter(rows, inOrganization(organization)), teamOf))
+        Ref.get(teams).pipe(Effect.map((rows) => A.map(A.filter(rows, inOrganization(organization)), teamOf)))
 
       const createTeam: GroupStoreShape["createTeam"] = Effect.fnUntraced(function* (input) {
         const team = yield* Ref.modify(teams, (rows) => {
@@ -229,7 +231,9 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
       })
 
       const listRoles: GroupStoreShape["listRoles"] = (organization) =>
-        Effect.map(Ref.get(roles), (rows) => A.map(A.filter(rows, inOrganization(organization)), (row) => row.role))
+        Ref.get(roles).pipe(
+          Effect.map((rows) => A.map(A.filter(rows, inOrganization(organization)), (row) => row.role))
+        )
 
       const defineRole: GroupStoreShape["defineRole"] = Effect.fnUntraced(function* (input) {
         if (!permissionsFitBase({ base: input.role.base, permissions: input.role.permissions })) {
@@ -250,9 +254,11 @@ export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($
       })
 
       const listGrants: GroupStoreShape["listGrants"] = (organization) =>
-        Effect.map(Ref.get(grants), (rows) =>
-          A.map(A.filter(rows, inOrganization(organization)), (row) =>
-            DefinedRoleGrantSchema.make({ memberId: row.memberId, name: row.name })
+        Ref.get(grants).pipe(
+          Effect.map((rows) =>
+            A.map(A.filter(rows, inOrganization(organization)), (row) =>
+              DefinedRoleGrantSchema.make({ memberId: row.memberId, name: row.name })
+            )
           )
         )
 
