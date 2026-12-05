@@ -67,7 +67,11 @@ export declare namespace Harness {
   export type Encoded = Harness
 }
 
-/** The names printed in notices and used in their storage keys. */
+/**
+ * The names printed in notices and used in their storage keys.
+ *
+ * @category constants
+ */
 export const harnessNames = {
   ClaudeCode: "claude-code",
   Codex: "codex",

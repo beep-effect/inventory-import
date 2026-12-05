@@ -77,5 +77,9 @@ export type { Ran }
  */
 export type { Decoded }
 
-/** Schemas for the reader's stages and separator hint. */
+/**
+ * Schemas for the reader's stages and separator hint.
+ *
+ * @category constants
+ */
 export const readSchemas = { Prepared, Ran, Decoded, SepLineMatch }

@@ -1,6 +1,0 @@
-{
-  "packages/foundation/modeling/agent-record-model/src/Common.schema.ts": 1,
-  "packages/foundation/modeling/agent-record-model/src/EraseApi.ts": 1,
-  "packages/foundation/modeling/agent-record-model/src/IngestApi.ts": 1,
-  "packages/foundation/modeling/agent-record-model/src/RebuildApi.ts": 1
-}

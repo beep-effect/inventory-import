@@ -35,10 +35,18 @@ class CsvWrittenCell extends S.Opaque<CsvWrittenCell, { readonly brand: unique s
   }).pipe($I.annotate("CsvWrittenCell", { description: "A cell in a potentially sparse CSV header row" }))
 ) {}
 
-/** Schemas for heading validation and sparse written cells. */
+/**
+ * Schemas for heading validation and sparse written cells.
+ *
+ * @category constants
+ */
 export const headerSchemas = { Heading, CsvWrittenCell }
 
-/** The schema's text for an omitted cell in either header projection. */
+/**
+ * The schema's text for an omitted cell in either header projection.
+ *
+ * @category constants
+ */
 export const emptyHeaderCell = CsvWrittenCell.make({}).text
 
 /** The table as objects keyed by its first record, or the fatal findings about the header.

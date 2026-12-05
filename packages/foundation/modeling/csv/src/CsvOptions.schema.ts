@@ -39,6 +39,11 @@ export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
 export type CsvDelimiter = typeof CsvDelimiter.Type
 
 export declare namespace CsvDelimiter {
+  /**
+   * The character that separates fields in the encoded file.
+   *
+   * @category models
+   */
   // literal-case: the delimiter characters themselves, written into and read from the file
   export type Encoded = "," | ";" | "\t" | "|"
 }
@@ -158,6 +163,11 @@ export const CsvEncodingName = LiteralKit(["utf-8", "utf-16le", "utf-16be", "win
 export type CsvEncodingName = typeof CsvEncodingName.Type
 
 export declare namespace CsvEncodingName {
+  /**
+   * The encoding label passed to TextDecoder when reading CSV bytes.
+   *
+   * @category models
+   */
   // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
   export type Encoded = "utf-8" | "utf-16le" | "utf-16be" | "windows-1252"
 }

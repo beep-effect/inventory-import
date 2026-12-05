@@ -1,8 +1,0 @@
-{
-  "packages/foundation/modeling/csv/src/CsvOptions.schema.ts": 2,
-  "packages/foundation/modeling/csv/src/internal/cellText.ts": 1,
-  "packages/foundation/modeling/csv/src/internal/formula.ts": 1,
-  "packages/foundation/modeling/csv/src/internal/header.ts": 2,
-  "packages/foundation/modeling/csv/src/internal/read.ts": 1,
-  "packages/foundation/modeling/csv/src/internal/sniff.ts": 1
-}

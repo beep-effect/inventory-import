@@ -112,7 +112,11 @@ export declare namespace EraseStatus {
 }
 
 const errors = [HttpApiError.Unauthorized, HttpApiError.Conflict, HttpApiError.InternalServerError] as const
-/** Every erase endpoint requires the dedicated erase credential. */
+/**
+ * Every erase endpoint requires the dedicated erase credential.
+ *
+ * @category constants
+ */
 export const eraseGroup = HttpApiGroup.make("erase").add(
   HttpApiEndpoint.get("status", "/erase", { success: EraseStatus, error: errors }),
   HttpApiEndpoint.post("start", "/erase", { payload: EraseBatch, error: errors }),

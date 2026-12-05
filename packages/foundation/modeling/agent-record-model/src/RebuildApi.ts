@@ -98,7 +98,11 @@ export declare namespace WitnessGeneration {
   }
 }
 
-/** Only these operations accept the independent rebuild credential. */
+/**
+ * Only these operations accept the independent rebuild credential.
+ *
+ * @category constants
+ */
 export const rebuildGroup = HttpApiGroup.make("rebuild").add(
   HttpApiEndpoint.get("checkpoint", "/outcomes/checkpoint", {
     query: { repository: RepositoryName },
