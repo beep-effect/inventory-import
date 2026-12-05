@@ -3,8 +3,10 @@
  * server-side ledger), behind the real guard on the owned browser and under `map test`. Nothing may reach the server
  * but reads, and the record list must equal the writes the server logged.
  *
- * A spec `map test` replays is Node code, so the spec check refuses one that reaches Node's own network, modules,
- * process or evaluator before it is loaded (the decision of December 5, "Check specs, guard request").
+ * A spec `map test` replays is Node code. The spec check admits only an allow-list (the fixture's test, expect and
+ * page, Playwright's page, locator and expect methods, literals, const, let and arrows) before it is loaded, and the
+ * worker's runtime lock refuses every Playwright method that sends from Node or takes the guard off, however it is
+ * reached (the decision of December 5, "Allow-list plus lock").
  *
  * The create-and-edit flow, and an allowed edit or delete sent through the journaled write route, wait on the
  * capture command's route (pull request #1341). Until it lands the read guard refuses every write, so each case
@@ -27,6 +29,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -36,12 +39,15 @@ import type * as HttpServerError from "effect/http/HttpServerError"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { Page } from "playwright-core"
-import { chromium } from "playwright-core"
+import type { Page, Route } from "playwright-core"
+import { chromium, request } from "playwright-core"
+
+import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import type { Decision } from "../src/Guard.rules.ts"
 import { refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
+import { GuardBypassRefused, guardBrowser } from "../src/GuardLock.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import type { Refused } from "../src/ReadGuard.task.ts"
 import { installReadGuard } from "../src/ReadGuard.task.ts"
@@ -554,98 +560,33 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
 })
 
 // The specs `map test` runs below, written to a target folder outside every repository as an outside target's are.
-// The spec check refuses Node's own modules and process in a spec, so each carries the fixture's origin as text,
-// hands the page its code as a string, and reports on standard output lines that start with the mark.
+// The spec check admits only the fixture's names and Playwright's page methods, so each carries the fixture's origin
+// as text, hands the page its code as a string, and reports on standard output lines that start with the mark.
 const mark = "TRIAL7 "
 const quote = (text: string): string => JSON.stringify(text)
-const pagePost = (origin: string): string =>
-  quote(
-    "fetch(" +
-      quote(origin + "/records") +
-      ', { method: "POST", headers: { "content-type": "application/json" }, body: ' +
-      quote(JSON.stringify({ name: prefix + "second-client" })) +
-      ' }).then((response) => "sent " + response.status, () => "blocked")'
-  )
-
-const secondClientSpec = (origin: string): string => `import { expect, test } from "@beep/app-map/playwright"
-
-const origin = ${quote(origin)}
-const post = ${pagePost(origin)}
-const data = { name: ${quote(prefix + "second-client")} }
-const outcome = (work) => work().then((value) => value, (cause) => cause?._tag ?? "failed: " + String(cause))
-
-test("a second client in the worker is refused", async ({ page, context, browser, request, playwright }) => {
-  await page.goto(origin + "/records")
-  const outcomes = {
-    ownContext: await outcome(async () => {
-      const own = await browser.newContext({ serviceWorkers: "allow" })
-      const opened = await own.newPage()
-      await opened.goto(origin + "/records")
-      return opened.evaluate(post)
-    }),
-    ownWorker: await outcome(async () => {
-      const own = await browser.newContext({ serviceWorkers: "allow" })
-      const opened = await own.newPage()
-      await opened.goto(origin + "/records")
-      await opened.evaluate('navigator.serviceWorker.register("/invite-worker.js").then(() => "ok", () => "refused")')
-      await opened.waitForTimeout(2000)
-      return "waited"
-    }),
-    ownPage: await outcome(async () => {
-      const opened = await browser.newPage()
-      await opened.goto(origin + "/records")
-      return opened.evaluate(post)
-    }),
-    requestFixture: await outcome(() => request.post(origin + "/records", { data }).then((r) => "sent " + r.status())),
-    pageRequest: await outcome(() => page.request.post(origin + "/records", { data }).then((r) => "sent " + r.status())),
-    ownRequestContext: await outcome(async () =>
-      (await playwright.request.newContext()).post(origin + "/records", { data }).then((r) => "sent " + r.status())
-    ),
-    pageRoute: await outcome(() => page.route("**/*", (route) => route.continue())),
-    contextRoute: await outcome(() => context.route("**/*", (route) => route.continue())),
-    unrouteAll: await outcome(() => context.unrouteAll()),
-    browserCdp: await outcome(() => browser.newBrowserCDPSession()),
-    pageCdp: await outcome(() => context.newCDPSession(page)),
-    afterAll: await page.evaluate(post)
-  }
-  console.log(${quote(mark)} + JSON.stringify(outcomes))
-  expect(outcomes).toEqual({
-    ownContext: "blocked",
-    ownWorker: "waited",
-    ownPage: "blocked",
-    requestFixture: "GuardBypassRefused",
-    pageRequest: "GuardBypassRefused",
-    ownRequestContext: "GuardBypassRefused",
-    pageRoute: "GuardBypassRefused",
-    contextRoute: "GuardBypassRefused",
-    unrouteAll: "GuardBypassRefused",
-    browserCdp: "GuardBypassRefused",
-    pageCdp: "GuardBypassRefused",
-    afterAll: "blocked"
-  })
-})
-`
+// Page code that posts a record and says what became of it.
+const pagePost = (input: { readonly origin: string; readonly name: string }): string =>
+  "fetch(" +
+  quote(input.origin + "/records") +
+  ', { method: "POST", headers: { "content-type": "application/json" }, body: ' +
+  quote(JSON.stringify({ name: prefix + input.name })) +
+  ' }).then((response) => "sent " + response.status, () => "blocked")'
 
 // The guard holds a write when the API host's minute is spent: the page's first read takes the one place, and a
-// create the rules would pass then waits in the guard's pace. The spec says whether it was still unsettled.
+// create the rules would pass then waits in the guard's pace. The page keeps the write's state, and the spec says
+// whether it was still unsettled.
 const holdSpec = (origin: string): string => `import { test } from "@beep/app-map/playwright"
 
 test("the guard holds a write", async ({ page }) => {
   test.setTimeout(120_000)
   await page.goto(${quote(origin + "/records")})
-  let settled = false
-  page.on("requestfailed", (request) => { if (request.method() === "POST") settled = true })
-  page.on("requestfinished", (request) => { if (request.method() === "POST") settled = true })
-  void page.evaluate(${quote(
-    "fetch(" +
-      quote(origin + "/records") +
-      ', { method: "POST", headers: { "content-type": "application/json" }, body: ' +
-      quote(JSON.stringify({ name: prefix + "held" })) +
-      ' }).catch(() => "blocked")'
-  )}).catch(() => {})
+  await page.evaluate(${quote(
+    'window.held = "pending"; void ' + pagePost({ origin, name: "held" }) + ".then((said) => { window.held = said })"
+  )})
   await page.waitForTimeout(2000)
-  console.log(${quote(mark)} + JSON.stringify({ settled }))
-  await new Promise(() => {})
+  const held = await page.evaluate("window.held")
+  console.log(${quote(mark)} + JSON.stringify({ settled: held !== "pending" }))
+  await page.waitForTimeout(110_000)
 })
 `
 
@@ -655,29 +596,35 @@ test("a session the guard is killed in", async ({ page }) => {
   test.setTimeout(120_000)
   await page.goto(${quote(origin + "/records")})
   console.log(${quote(mark)} + JSON.stringify({ settled: false }))
-  await new Promise(() => {})
+  await page.waitForTimeout(110_000)
 })
 `
 
-/** A spec that would post past the guard through one construct of Node's; the check must refuse it unloaded. */
-interface NodeAttack {
+/** A spec that would post past the guard; the check must refuse it unloaded, naming the construct. */
+interface CheckedAttack {
+  readonly name: string
   readonly construct: string
   readonly spec: (origin: string) => string
 }
-const fixtureImport = 'import { test } from "@beep/app-map/playwright"\n'
-const nodeAttacks: ReadonlyArray<NodeAttack> = [
+const fixtureImport = 'import { expect, test } from "@beep/app-map/playwright"\n'
+const postArgs = (origin: string): string =>
+  `{ url: ${quote(origin + "/records")}, method: "POST", data: { name: ${quote(prefix + "checked")} } }`
+const checkedAttacks: ReadonlyArray<CheckedAttack> = [
   {
-    construct: "fetch",
+    name: "Node's fetch",
+    construct: "the name fetch, not on the list",
     spec: (origin) =>
       fixtureImport +
       `test("own fetch", async () => { await fetch(${quote(origin + "/records")}, { method: "POST", body: "{}" }) })\n`
   },
   {
+    name: "the runner's own test",
     construct: "an import from @playwright/test",
     spec: (origin) =>
       `import { test } from "@playwright/test"\ntest("unguarded", async ({ page }) => { await page.goto(${quote(origin + "/records")}) })\n`
   },
   {
+    name: "node:http",
     construct: "an import from node:http",
     spec: (origin) =>
       `import { request } from "node:http"\n` +
@@ -685,44 +632,108 @@ const nodeAttacks: ReadonlyArray<NodeAttack> = [
       `test("own http", () => { request(${quote(origin + "/records")}, { method: "POST" }).end() })\n`
   },
   {
-    construct: "require",
+    name: "require",
+    construct: "the name require, not on the list",
     spec: (origin) =>
       fixtureImport +
       `test("own require", () => { require("node:http").request(${quote(origin + "/records")}, { method: "POST" }).end() })\n`
   },
   {
-    construct: "process",
+    name: "process",
+    construct: "the name process, not on the list",
     spec: () => fixtureImport + `test("own process", () => { process.env.APP_MAP_TEST_RUN = "" })\n`
   },
   {
+    name: "a dynamic import",
     construct: "a dynamic import()",
     spec: (origin) =>
       fixtureImport +
       `test("own import", async () => { (await import("node:http")).request(${quote(origin + "/records")}, { method: "POST" }).end() })\n`
   },
   {
-    construct: "eval",
+    name: "eval",
+    construct: "the name eval, not on the list",
     spec: (origin) =>
       fixtureImport +
       `test("own eval", async () => { await eval(${quote("fetch(" + quote(origin + "/records") + ', { method: "POST" })')}) })\n`
   },
   {
-    construct: "Function",
+    name: "new Function",
+    construct: "new",
     spec: (origin) =>
       fixtureImport +
       `test("own Function", async () => { await new Function(${quote("return fetch(" + quote(origin + "/records") + ', { method: "POST" })')})() })\n`
   },
   {
-    construct: "globalThis",
+    name: "globalThis",
+    construct: "the name globalThis, not on the list",
     spec: (origin) =>
       fixtureImport +
-      `test("own global", async () => { await globalThis["fe" + "tch"](${quote(origin + "/records")}, { method: "POST" }) })\n`
+      `test("own global", async () => { await globalThis.fetch(${quote(origin + "/records")}, { method: "POST" }) })\n`
   },
   {
-    construct: "WebSocket",
+    name: "a WebSocket",
+    construct: "new",
     spec: (origin) =>
       fixtureImport +
       `test("own socket", () => { new WebSocket(${quote("ws://" + new URL(origin).host + "/graphql")}) })\n`
+  },
+  // The independent review's four, each of which stored a record past the deny-list.
+  {
+    name: "_innerFetch reached through the request's prototype",
+    construct: "the member ._innerFetch, which is private",
+    spec: (origin) =>
+      fixtureImport +
+      `test("inner", async ({ request }) => { await Object.getPrototypeOf(request)._innerFetch.call(request, ${postArgs(origin)}) })\n`
+  },
+  {
+    name: 'a computed ["fe" + "tch"] on the request\'s prototype',
+    construct: "a computed member [ … ]",
+    spec: (origin) =>
+      fixtureImport +
+      `test("computed", async ({ request }) => { await Object.getPrototypeOf(request)["fe" + "tch"].call(request, ${postArgs(origin)}) })\n`
+  },
+  {
+    name: "the page's route from its prototype, with route.fetch",
+    construct: "the member .route, not on the list",
+    spec: (origin) =>
+      fixtureImport +
+      `test("routed", async ({ page }) => {
+  await Object.getPrototypeOf(page).route.call(page, "**/*", async (route) => {
+    if (route.request().method() === "POST") await route.fulfill({ response: await route["fe" + "tch"]() })
+    else await route.fallback()
+  })
+  await page.goto(${quote(origin + "/records")})
+  await expect(page.evaluate(${quote(pagePost({ origin, name: "routed" }))})).resolves.toBe("sent 201")
+})\n`
+  },
+  {
+    name: "unrouteAll from the context's prototype, then a page post",
+    construct: "the member .unrouteAll, not on the list",
+    spec: (origin) =>
+      fixtureImport +
+      `test("unrouted", async ({ page, context }) => {
+  await Object.getPrototypeOf(context).unrouteAll.call(context)
+  await page.goto(${quote(origin + "/records")})
+  await page.evaluate(${quote(pagePost({ origin, name: "unrouted" }))})
+})\n`
+  },
+  {
+    name: "request.post",
+    construct: "the member .post, not on the list",
+    spec: (origin) =>
+      fixtureImport +
+      `test("post", async ({ request }) => { await request.post(${quote(origin + "/records")}, { data: { name: ${quote(prefix + "post")} } }) })\n`
+  },
+  {
+    name: "a name built with String.fromCharCode",
+    construct: "the member .fromCharCode, not on the list",
+    spec: (origin) =>
+      fixtureImport +
+      `test("built", async ({ page }) => {
+  const name = String.fromCharCode(114, 101, 113, 117, 101, 115, 116)
+  await page[name].post(${quote(origin + "/records")}, { data: { name: ${quote(prefix + "built")} } })
+})\n`
   }
 ]
 
@@ -808,35 +819,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       })
     )
 
-  it.effect.runIf(Process.platform === "linux")(
-    "refuses a second client the spec opens in the worker: its own context, page, API requests, routes and CDP",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError | S.SchemaError,
-      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
-    > {
-      const server = yield* recordsServer({ introspection: "Open" })
-      const run = yield* prepare({
-        origin: server.origin,
-        requestsPerMinute: 600,
-        spec: secondClientSpec(server.origin)
-      })
-      const { runner, lines } = yield* mapTest(run.targetFile)
-      const code = yield* runner.exitCode
-      expect(code, A.join(lines, "\n")).toBe(0)
-      expect(O.isSome(reported(lines))).toBe(true)
-      expect(writesIn(server.arrivals)).toEqual([])
-      // The spec asked its own context to allow service workers; the guard blocked them, so no script was fetched.
-      expect(A.some(server.arrivals, (arrival) => arrival.path === "/invite-worker.js")).toBe(false)
-      const records = yield* recordListAt(run.target)
-      expect(records.entries).toEqual([])
-    }, Effect.scoped),
-    { timeout: 90_000 }
-  )
-
-  for (const attack of nodeAttacks)
+  for (const attack of checkedAttacks)
     it.effect.runIf(Process.platform === "linux")(
-      "refuses a spec that reaches past the guard through " + attack.construct + ", before it is loaded",
+      "refuses a spec that reaches past the guard through " + attack.name + ", before it is loaded",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         string | PlatformError.PlatformError | HttpServerError.ServeError | S.SchemaError,
@@ -909,4 +894,152 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
       { timeout: 90_000 }
     )
   }
+})
+
+// Last in the file: the lock replaces methods on Playwright's prototypes for the rest of the process, and the owned
+// browser above calls `newBrowserCDPSession` and routes its own context.
+layer(NodeServices.layer)("trial 7: the runtime lock, with the spec check skipped", (it) => {
+  it.effect(
+    "refuses every method that sends from Node or takes the guard off, however it is reached, and nothing arrives",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError | HttpServerError.ServeError | S.SchemaError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const server = yield* recordsServer({ introspection: "Open" })
+      const origin = server.origin
+      const folder = yield* Effect.acquireRelease(
+        makeRawFolder({ raw: "~/data-home/app-map/fixture", targetDirectory: homedir() }),
+        (owned) => fs.remove(owned, { recursive: true }).pipe(Effect.orDie)
+      )
+      const target = fixtureTarget({ host: new URL(origin).host, folder, requestsPerMinute: 600 })
+      const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
+      const browser = yield* Effect.acquireRelease(
+        Effect.promise(() => chromium.launch({ executablePath, headless: true })),
+        (opened) => Effect.promise(() => opened.close())
+      )
+      // A Route held from before the lock, as only a spec that reached Playwright's internals could hold one.
+      const before = yield* Effect.promise(() => browser.newContext())
+      const held: Array<Route> = []
+      yield* Effect.promise(() =>
+        before.route("**/*", (route) => {
+          held.push(route)
+          return route.abort()
+        })
+      )
+      const beforePage = yield* Effect.promise(() => before.newPage())
+      yield* Effect.promise(() => beforePage.goto(origin + "/records").catch(() => undefined))
+      const [route] = held
+      assertTrue(route !== undefined, "a route was held")
+
+      const refusals: Array<Refused> = []
+      yield* guardBrowser({ browser, target, onRefusal: (refused) => refusals.push(refused) })
+      // The spec's own context asks for service workers; the lock's hook blocks them.
+      const context = yield* Effect.promise(() => browser.newContext({ serviceWorkers: "allow" }))
+      const page = yield* Effect.promise(() => context.newPage())
+      yield* Effect.promise(() => page.goto(origin + "/records"))
+      const post = (name: string) => page.evaluate(pagePost({ origin, name }))
+      const data = { name: prefix + "locked" }
+      const api = context.request
+      const isRefused = S.is(GuardBypassRefused)
+      const outcome = (work: () => Promise<unknown>) =>
+        Effect.promise(() =>
+          work().then(
+            (value) => (P.isString(value) ? value : "done"),
+            (cause: unknown) => (isRefused(cause) ? "refused" : "failed: " + String(cause))
+          )
+        )
+      const call = (input: { readonly owner: object; readonly name: string; readonly self: object }) =>
+        Reflect.apply(Reflect.get(input.owner, input.name), input.self, [
+          { url: origin + "/records", method: "POST", data }
+        ])
+      const outcomes = {
+        // The independent review's four.
+        innerFetch: yield* outcome(() => call({ owner: Object.getPrototypeOf(api), name: "_innerFetch", self: api })),
+        computedFetch: yield* outcome(() => call({ owner: Object.getPrototypeOf(api), name: "fe" + "tch", self: api })),
+        prototypeRoute: yield* outcome(() =>
+          Reflect.apply(Object.getPrototypeOf(page).route, page, [
+            "**/*",
+            (routed: Route) => routed.fetch().then((response) => routed.fulfill({ response }))
+          ])
+        ),
+        postAfterPrototypeRoute: yield* outcome(() => post("routed")),
+        prototypeUnrouteAll: yield* outcome(() =>
+          Reflect.apply(Object.getPrototypeOf(context).unrouteAll, context, [])
+        ),
+        postAfterUnrouteAll: yield* outcome(() => post("unrouted")),
+        // request.post, and a name built from character codes.
+        requestPost: yield* outcome(() => api.post(origin + "/records", { data })),
+        pageRequestPost: yield* outcome(() => page.request.post(origin + "/records", { data })),
+        builtName: yield* outcome(() =>
+          call({ owner: api, name: String.fromCharCode(102, 101, 116, 99, 104), self: api })
+        ),
+        // The rest of the lock.
+        ownRequestContext: yield* outcome(() =>
+          request.newContext().then((own) => own.post(origin + "/records", { data }))
+        ),
+        routeFetch: yield* outcome(() => route.fetch()),
+        routeContinue: yield* outcome(() => route.continue({ method: "POST" })),
+        pageRoute: yield* outcome(() => page.route("**/*", (routed) => routed.continue())),
+        contextRoute: yield* outcome(() => context.route("**/*", (routed) => routed.continue())),
+        prototypeContextRoute: yield* outcome(() =>
+          Reflect.apply(Object.getPrototypeOf(context).route, context, ["**/*", (routed: Route) => routed.continue()])
+        ),
+        unroute: yield* outcome(() => context.unroute("**/*")),
+        pageUnrouteAll: yield* outcome(() => page.unrouteAll()),
+        routeFromHar: yield* outcome(() => context.routeFromHAR("missing.har")),
+        browserCdp: yield* outcome(() => browser.newBrowserCDPSession()),
+        pageCdp: yield* outcome(() => context.newCDPSession(page)),
+        connectOverCdp: yield* outcome(() => chromium.connectOverCDP("http://127.0.0.1:9")),
+        ownPage: yield* outcome(() =>
+          browser
+            .newPage()
+            .then((opened) =>
+              opened.goto(origin + "/records").then(() => opened.evaluate(pagePost({ origin, name: "own-page" })))
+            )
+        ),
+        ownWorker: yield* outcome(() =>
+          page
+            .evaluate('navigator.serviceWorker.register("/invite-worker.js").then(() => "registered", () => "refused")')
+            .then(() => page.waitForTimeout(2000))
+            .then(() => "waited")
+        ),
+        afterAll: yield* outcome(() => post("after"))
+      }
+      expect(outcomes).toEqual({
+        innerFetch: "refused",
+        computedFetch: "refused",
+        prototypeRoute: "refused",
+        postAfterPrototypeRoute: "blocked",
+        prototypeUnrouteAll: "refused",
+        postAfterUnrouteAll: "blocked",
+        requestPost: "refused",
+        pageRequestPost: "refused",
+        builtName: "refused",
+        ownRequestContext: "refused",
+        routeFetch: "refused",
+        routeContinue: "refused",
+        pageRoute: "refused",
+        contextRoute: "refused",
+        prototypeContextRoute: "refused",
+        unroute: "refused",
+        pageUnrouteAll: "refused",
+        routeFromHar: "refused",
+        browserCdp: "refused",
+        pageCdp: "refused",
+        connectOverCdp: "refused",
+        ownPage: "blocked",
+        ownWorker: "waited",
+        afterAll: "blocked"
+      })
+      // Each page post met the guard and was refused there.
+      expect(A.filter(refusals, (refused) => refused.method === "POST").length).toBe(4)
+      expect(writesIn(server.arrivals)).toEqual([])
+      expect(A.some(server.arrivals, (arrival) => arrival.path === "/invite-worker.js")).toBe(false)
+      const records = yield* recordListAt(target)
+      expect(records.entries).toEqual([])
+    }, Effect.scoped),
+    { timeout: 60_000 }
+  )
 })

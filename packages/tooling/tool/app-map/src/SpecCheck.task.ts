@@ -43,7 +43,7 @@ export const checkSpecFolder = Effect.fn("Map.checkSpecFolder")(function* (
     return yield* Effect.fail(
       A.join(
         [
-          "A spec may import only @beep/app-map/playwright and may not reach Node's network, modules, process or evaluator: they pass the guard. Refused:",
+          "A spec may use only the fixture's test, expect and page, Playwright's page, locator and expect methods, literals, const and let, and arrow functions: anything else could pass the guard. Refused:",
           ...A.map(refused, say)
         ],
         "\n"

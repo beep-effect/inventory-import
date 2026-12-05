@@ -1,10 +1,12 @@
 /**
- * What the spec check reports: one construct of a spec that could reach a server without the browser's guard.
+ * What a spec `map test` replays may use, and what the spec check reports: one construct outside that list.
  *
  * @packageDocumentation
  */
 
 import * as S from "effect/Schema"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "./internal/identity.ts"
 
@@ -47,4 +49,263 @@ export declare namespace SpecFinding {
     readonly line: number
     readonly construct: string
   }
+}
+
+const kit = <const L extends ReadonlyArray<string>>(input: {
+  readonly name: string
+  readonly literals: L
+  readonly description: string
+}) => LiteralKit(input.literals).pipe($I.annotate(input.name, { description: input.description }))
+
+/**
+ * The names a spec may import from the fixture, `@beep/app-map/playwright`: its test and its assertions
+ *
+ * @category models
+ */
+export const SpecImport = kit({
+  name: "SpecImport",
+  literals: ["test", "expect"],
+  description: "The names a spec may import from the fixture, @beep/app-map/playwright: its test and its assertions"
+})
+export type SpecImport = typeof SpecImport.Type
+export declare namespace SpecImport {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = SpecImport
+}
+
+/**
+ * The fixtures a test may take: the guarded page alone. `context`, `request`, `browser` and `playwright` reach
+ * routes, API requests and new browsers, which the guard does not see through a page
+ *
+ * @category models
+ */
+export const SpecFixture = kit({
+  name: "SpecFixture",
+  literals: ["page"],
+  description:
+    "The fixtures a test may take: the guarded page alone. context, request, browser and playwright reach routes, API requests and new browsers"
+})
+export type SpecFixture = typeof SpecFixture.Type
+export declare namespace SpecFixture {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = SpecFixture
+}
+
+/**
+ * The global names a spec may use: printing a line and reading or writing JSON send nothing
+ *
+ * @category models
+ */
+export const SpecGlobal = kit({
+  name: "SpecGlobal",
+  literals: ["console", "JSON", "undefined"],
+  description: "The global names a spec may use: printing a line and reading or writing JSON send nothing"
+})
+export type SpecGlobal = typeof SpecGlobal.Type
+export declare namespace SpecGlobal {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = SpecGlobal
+}
+
+/**
+ * The member names a spec may read or call
+ *
+ * **Details**
+ *
+ * Playwright's test and expect, the page's navigation and its locators, the locator's actions and readings, the
+ * expect matchers, and a few methods of strings, arrays, the console and JSON. None of them sends a request from Node
+ * or removes a route: what a spec makes the page do, the page's route judges. `evaluate` is on the list because the
+ * code it runs is the page's, and every request the page sends passes the context's route, which no spec can remove
+ * (`lockedMethods`). Not on the list, whatever object they are read from: `request`, `context`, `route`, `unroute`,
+ * `unrouteAll`, `evaluateHandle`, `exposeFunction`, `exposeBinding`, `addInitScript`, `routeFromHAR`,
+ * `routeWebSocket`, `browser`, `newContext`, `newPage`, `waitForEvent`, `on`, `setInputFiles` and every
+ * `_`-prefixed name.
+ *
+ * @category models
+ */
+export const SpecMember = kit({
+  name: "SpecMember",
+  literals: [
+    // test
+    "describe",
+    "step",
+    "beforeEach",
+    "afterEach",
+    "skip",
+    "fixme",
+    "slow",
+    "only",
+    "setTimeout",
+    // the page
+    "goto",
+    "reload",
+    "goBack",
+    "goForward",
+    "waitForURL",
+    "waitForLoadState",
+    "waitForTimeout",
+    "url",
+    "title",
+    "content",
+    "evaluate",
+    "keyboard",
+    "mouse",
+    "setViewportSize",
+    "bringToFront",
+    // finding an element, on the page or a locator
+    "getByRole",
+    "getByText",
+    "getByLabel",
+    "getByPlaceholder",
+    "getByTestId",
+    "getByAltText",
+    "getByTitle",
+    "locator",
+    "first",
+    "last",
+    "nth",
+    "filter",
+    "and",
+    "or",
+    "all",
+    // acting on an element, the keyboard or the mouse
+    "click",
+    "dblclick",
+    "tap",
+    "fill",
+    "clear",
+    "press",
+    "pressSequentially",
+    "type",
+    "insertText",
+    "down",
+    "up",
+    "move",
+    "wheel",
+    "check",
+    "uncheck",
+    "setChecked",
+    "selectOption",
+    "selectText",
+    "hover",
+    "focus",
+    "blur",
+    "scrollIntoViewIfNeeded",
+    "waitFor",
+    // reading an element
+    "textContent",
+    "innerText",
+    "innerHTML",
+    "inputValue",
+    "getAttribute",
+    "isVisible",
+    "isHidden",
+    "isEnabled",
+    "isDisabled",
+    "isChecked",
+    "isEditable",
+    "count",
+    "allTextContents",
+    "allInnerTexts",
+    "ariaSnapshot",
+    // expect
+    "not",
+    "soft",
+    "toBeVisible",
+    "toBeHidden",
+    "toBeAttached",
+    "toBeEnabled",
+    "toBeDisabled",
+    "toBeEditable",
+    "toBeChecked",
+    "toBeFocused",
+    "toBeEmpty",
+    "toBeInViewport",
+    "toHaveText",
+    "toContainText",
+    "toHaveValue",
+    "toHaveValues",
+    "toHaveAttribute",
+    "toHaveClass",
+    "toHaveCount",
+    "toHaveURL",
+    "toHaveTitle",
+    "toHaveAccessibleName",
+    "toHaveAccessibleDescription",
+    "toHaveRole",
+    "toMatchAriaSnapshot",
+    "toBe",
+    "toEqual",
+    "toStrictEqual",
+    "toContain",
+    "toMatch",
+    "toHaveLength",
+    "toBeTruthy",
+    "toBeFalsy",
+    "toBeNull",
+    "toBeDefined",
+    "toBeUndefined",
+    "toBeGreaterThan",
+    "toBeGreaterThanOrEqual",
+    "toBeLessThan",
+    "toBeLessThanOrEqual",
+    // strings, arrays, the console and JSON
+    "length",
+    "includes",
+    "startsWith",
+    "endsWith",
+    "trim",
+    "split",
+    "join",
+    "map",
+    "some",
+    "every",
+    "find",
+    "log",
+    "stringify",
+    "parse"
+  ],
+  description:
+    "The member names a spec may read or call: Playwright's test, page, locator and expect methods that send nothing from Node and remove no route"
+})
+export type SpecMember = typeof SpecMember.Type
+export declare namespace SpecMember {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = SpecMember
+}
+
+/**
+ * The declarations a spec may bind a name with: `var` is hoisted out of its block, and the check keeps one scope a block
+ *
+ * @category models
+ */
+export const SpecBinding = kit({
+  name: "SpecBinding",
+  literals: ["const", "let"],
+  description: "The declarations a spec may bind a name with: var is hoisted out of its block"
+})
+export type SpecBinding = typeof SpecBinding.Type
+export declare namespace SpecBinding {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = SpecBinding
 }
