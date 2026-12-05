@@ -2,6 +2,8 @@
  * The id of one item of a file, and what a save and a confirm send: the decisions made since the last save, the
  * revision of the draft they were made on, and for a save that waited what it may be written over.
  *
+ * decision: 2026-11-20-hold-a-waiting-row-decided-elsewhere
+ *
  * @packageDocumentation
  */
 
@@ -70,8 +72,7 @@ const madeOn = S.Record(RowKey, Revision)
  * the decisions this tab knows the server may hold of it: what the server held when the person began deciding the
  * row, and each decision this tab sent whose fate it does not know; null for no decision, the same as a decision that
  * says nothing. Such a row is written only while what is stored is one of them, or one of them with the parts a match
- * took back since removed, so a decision made elsewhere since is never overwritten unasked (Benjamin, 2026-11-20: "Hold
- * it, show both, ask"). A row not named here is a live press: the last one stands. A key naming no row of `set` or
+ * took back since removed, so a decision made elsewhere since is never overwritten unasked. A row not named here is a live press: the last one stands. A key naming no row of `set` or
  * `clear` is not read.
  */
 const over = S.Record(RowKey, RowDecision.pipe(S.OptionFromNullOr, S.Array, S.check(S.isMaxLength(50))))

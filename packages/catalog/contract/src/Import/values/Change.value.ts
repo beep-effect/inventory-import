@@ -275,7 +275,9 @@ export type StoredChange = {
 
 /**
  * What a proposal stored by an older build, with no basis, reads as: no basis. Its confidence stays absent: a
- * proposal that recorded none claims none (Benjamin, 2026-11-26).
+ * proposal that recorded none claims none.
+ *
+ * decision: 2026-11-26-missing-proposal-confidence
  */
 const unrecordedBasis = ""
 

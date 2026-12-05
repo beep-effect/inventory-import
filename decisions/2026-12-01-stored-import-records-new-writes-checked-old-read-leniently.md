@@ -4,6 +4,8 @@ title: "Stored import records: new writes are checked, stored ones read lenientl
 date: 2026-12-01
 state: answered
 governs:
+  - packages/catalog/contract/src/Import/values/MatchTakeBack.value.ts
+  - packages/catalog/contract/src/Import/values/ColumnMove.value.ts
   - packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts#suggestionFromStored
   - packages/catalog/contract/test/StoredRecordsRead.test.ts
 ---
