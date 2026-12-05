@@ -250,7 +250,10 @@ copied tests included, with no override.
   - A hazard in a function's body is a line `// hazard: <what can go wrong>`, in that spelling; on a declaration it is
     the **Gotchas** section of its doc block (`hazards:check`, `bun run beep laws hazards`). The mark in a doc block,
     in a block comment, outside a body, or spelt `Hazard:`, `Warning:`, `Gotcha:`, `Caution:`, `Danger:`, `Beware:`
-    or `Careful:` is refused.
+    or `Careful:` is refused. Its safe fix (in `safeFixSpecs`) writes a line comment in a body whose mark is the word
+    `hazard`, in any case and with any separator or spacing, as `// hazard: ` and every word after the mark
+    (`hazardRewrites`); another word, a block or doc block, a mark outside a body and a mark with nothing after it stay
+    refused, for a person to word.
 
   Provenance and paths each keep a ledger (`ledgers/<law>.json`, in each package), compared with main's as the bans'
   ledgers are, which only falls; a ledger worked down to nothing keeps its root part, `{}`, so main holds it at

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import { hazardsSpec } from "../Laws/Comments.check.ts"
 import { optionIdentitySpec, testBodiesSpec } from "../Laws/LoopLaws.check.ts"
 import type { ListedSpec } from "../Laws/internal/listed.ts"
 
@@ -14,7 +15,7 @@ import type { ListedSpec } from "../Laws/internal/listed.ts"
  *
  * @category constants
  */
-export const safeFixSpecs: ReadonlyArray<ListedSpec> = [optionIdentitySpec, testBodiesSpec]
+export const safeFixSpecs: ReadonlyArray<ListedSpec> = [optionIdentitySpec, testBodiesSpec, hazardsSpec]
 
 /**
  * The most passes one file is given. A fix exposed by another lands in the next pass, so a few are enough; a fix that
