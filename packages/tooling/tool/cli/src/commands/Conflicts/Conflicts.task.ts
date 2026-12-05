@@ -94,7 +94,7 @@ const replayed = Effect.fn("Conflicts.replayed")(function* (input: {
  * The census of every merge reachable from `at`; with `after`, the goal's count instead: the first `limit` merges
  * after that commit and reachable from `at`, oldest first, and each that conflicted in bookkeeping only.
  *
- * @category tasks
+ * @category programs
  */
 export const census = Effect.fn("Conflicts.census")(function* (input: {
   readonly at: string

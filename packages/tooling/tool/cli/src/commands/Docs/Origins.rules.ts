@@ -8,10 +8,24 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+/**
+ * The history entry recording how the origin command was introduced.
+ *
+ * @category constants
+ */
 export const commandHistory = "goals/documents-graph/history/2026-12-03-step-6-origin-command.md"
+/**
+ * The history entry recording the migration of goal origins.
+ *
+ * @category constants
+ */
 export const sweepHistory = "goals/documents-graph/history/2026-12-03-step-6-origin-sweep.md"
 
-/** The only frozen file whose origin migration was ruled. */
+/**
+ * The only frozen file whose origin migration was ruled.
+ *
+ * @category getters
+ */
 export const verdictsOrigin = {
   path: "goals/defaults-at-boundaries/VERDICTS.md",
   before: "1fd163f79a7f6c9f72bc6abd083f0736af87b4727f04bb5225b1495b5da1d133",
@@ -25,10 +39,18 @@ const carriedGoals: Readonly<Record<string, string>> = {
   "goals/quality-shortlist-build/SPEC.md": "goals/package-quality-loop"
 }
 
-/** The exploration named in the rulings for these predecessor links. */
+/**
+ * The exploration named in the rulings for these predecessor links.
+ *
+ * @category constants
+ */
 export const carriedExploration = "explorations/ideal-architecture"
 
-/** What to do with this type's old origin. */
+/**
+ * What to do with this type's old origin.
+ *
+ * @category getters
+ */
 export const originAction = ({
   type,
   value
@@ -42,6 +64,10 @@ export const originAction = ({
   return undefined
 }
 
-/** The original value of a ruled carried goal. */
+/**
+ * The original value of a ruled carried goal.
+ *
+ * @category predicates
+ */
 export const ruledCarry = ({ path, from }: { readonly path: string; readonly from: string }): boolean =>
   O.contains(R.get(carriedGoals, path), from)

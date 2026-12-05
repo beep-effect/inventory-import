@@ -9,6 +9,8 @@
  * A write whose outcome only the server knows (lines it checks one by one, a take-back, a model's answer) is not
  * written here: it shows its progress instead.
  *
+ * **Details**
+ *
  * Not `Atom.optimistic`: measured with two writes in flight (goals/atoms/PLAN.md), it keeps a refused change on screen
  * until the last write has answered, and Benjamin chose "Take it back at once" (explorations/ideal-architecture/
  * DECISIONS.md, "atoms, a refused edit beside another in flight"). Here the screen shows the read's own value with each
@@ -41,7 +43,11 @@ import type { OptimisticChange, Pending, Pressed, Shown } from "./Optimistic.rul
 import { SavedPress } from "./SavedPress.schema.ts"
 import { toastCause } from "./Toast.browser.ts"
 
-/** Wraps a read so optimistic writes can show their changes on it. */
+/**
+ * Wraps a read so optimistic writes can show their changes on it.
+ *
+ * @category constructors
+ */
 export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Shown<S, E> => {
   const pending = Atom.make<ReadonlyArray<Pending<S>>>([]).pipe(Atom.keepAlive)
   const atom = Atom.readable(
@@ -71,6 +77,8 @@ export const shown = <S, E>(read: Atom.Atom<AsyncResult.AsyncResult<S, E>>): Sho
  * write of this kind has answered; `onRefused` handles a refusal the screen says in its own place (it returns true,
  * and no toast is shown). `onAnswer`, `onRefused` and `retry` are given the registry, so what they change on screen
  * (an editor opened again, the values someone else saved) is an atom too.
+ *
+ * @category models
  */
 export interface OptimisticWrite<Input, A, E, R> {
   readonly send: (input: Input) => Effect.Effect<A, E, R>
@@ -150,6 +158,8 @@ const readAgain: {
 /**
  * One optimistic write as an atom: set it to the input. Its value is the latest press's result; each press belongs to the
  * registry so it can finish and reconcile after its row leaves. Closing the registry interrupts those presses.
+ *
+ * @category constructors
  */
 export const optimisticWrite = <Input, A, E, R>(
   spec: OptimisticWrite<Input, A, E, R>

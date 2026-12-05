@@ -2,6 +2,8 @@
  * The pure part of `scripts rewrite`: a text's mentions of removed root scripts, each made the line that runs its
  * command, and the sentences said.
  *
+ * **Details**
+ *
  * A mention is `bun run <name>` with nothing of a name after it (`bun run docs:check`, not `bun run docs:checked`).
  * A `--` that handed the script's own command its words goes (`bun run alchemy:repin -- main` is
  * `bun run beep vendor alchemy repin main`); one that the command hands on stays (`passesDashes`). Where a text named
@@ -52,12 +54,26 @@ const byItsName = (script: RemovedScript): readonly [string, RemovedScript] => [
 /**
  * A text with each mention of a removed root script made the line that runs its command.
  *
- * @param options.text - The text.
- * @param options.removed - The scripts that go.
- * @returns The text and how many mentions it had.
- * @category rules
- * @example
- *   rewriteMentions({ text: "Run `bun run docs:check`.", removed }).text // "Run `bun run beep docs check`."
+ * **Details**
+ *
+ * `options.text` — The text.
+ *
+ * `options.removed` — The scripts that go.
+ *
+ * Returns the text and how many mentions it had.
+ *
+ * **Example** (Rewriting a removed command without matching longer names)
+ *
+ * ```ts
+ * import { RemovedScript } from "./RootScripts.schema.ts"
+ * import { rewriteMentions } from "./RootScripts.rules.ts"
+ *
+ * const removed = [RemovedScript.make({ name: "docs:check", command: "bun run beep docs check", passesDashes: false })]
+ * rewriteMentions({ text: "bun run docs:check and bun run docs:checked", removed }).text
+ * // => "bun run beep docs check and bun run docs:checked"
+ * ```
+ *
+ * @category getters
  */
 export const rewriteMentions = (options: {
   readonly text: string
@@ -99,13 +115,34 @@ const oneCutDecision =
  * now, or none. A name the `package.json` the command runs from still holds (`here`) is that package's own script,
  * so it passes.
  *
- * @param options.command - The command Claude Code is about to run.
- * @param options.removed - The scripts that went.
- * @param options.here - The names of the scripts of the `package.json` the command runs from.
- * @returns The refusal, with the command to run instead, or none.
- * @category rules
- * @example
- *   redirectOf({ command: "bun run docs:check", removed, here: ["beep"] }) // O.some("… bun run beep docs check")
+ * **Details**
+ *
+ * `options.command` — The command Claude Code is about to run.
+ *
+ * `options.removed` — The scripts that went.
+ *
+ * `options.here` — The names of the scripts of the `package.json` the command runs from.
+ *
+ * Returns the refusal, with the command to run instead, or none.
+ *
+ * **Example** (Letting a workspace keep a command it still defines)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import * as O from "effect/Option"
+ * import { RemovedScript } from "./RootScripts.schema.ts"
+ * import { redirectOf } from "./RootScripts.rules.ts"
+ *
+ * const removed = [RemovedScript.make({ name: "docs:check", command: "bun run beep docs check", passesDashes: false })]
+ * const command = "bun run docs:check"
+ * const redirect = O.getOrThrow(redirectOf({ command, removed, here: ["beep"] }))
+ * Str.endsWith("  bun run beep docs check")(redirect)
+ * // => true
+ * O.isNone(redirectOf({ command, removed, here: ["docs:check"] }))
+ * // => true
+ * ```
+ *
+ * @category getters
  */
 export const redirectOf = (options: {
   readonly command: string
@@ -131,7 +168,7 @@ export const redirectOf = (options: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const rewriteSentence: (finding: RewriteFinding) => Line = RewriteFinding.match({
   Wrote: ({ file, mentions }) => out(`scripts rewrite: ${file}: ${mentions} rewritten`),

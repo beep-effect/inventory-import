@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -18,24 +20,28 @@ import { SavedDecisions } from "./SavedDecisions.value.ts"
 /**
  * A row is either decided again or taken back in one change, never both: the screens make a change from one record
  * of rows, so a row that is in both names two things at once.
+ *
+ * @category predicates
  */
 export const clearsNoRowItSets = S.makeFilter(
   (delta: { readonly set: SavedDecisions; readonly clear: ReadonlyArray<string> }, _ast, options) => {
-    const conflicts: Array<S.FilterIssue> = []
     // One beyond the wire limit lets the response say there are more conflicts without building them all.
     const limit = options.errors === "all" ? maxRequestIssues + 1 : 1
-    for (const row of delta.clear) {
-      if (!R.has(delta.set, row)) continue
-      conflicts.push({
-        path: ["clear", row],
-        issue: new SchemaIssue.InvalidValue({
-          expected: "no row both in `set` and in `clear`",
-          requestIssue: Issue.cases.Check.make({ id: "inventory/import/setAndClear", payload: { row } })
+    return A.fromIterable(
+      Iterable.map(
+        Iterable.take(
+          Iterable.filter(delta.clear, (row) => R.has(delta.set, row)),
+          limit
+        ),
+        (row): S.FilterIssue => ({
+          path: ["clear", row],
+          issue: new SchemaIssue.InvalidValue({
+            expected: "no row both in `set` and in `clear`",
+            requestIssue: Issue.cases.Check.make({ id: "inventory/import/setAndClear", payload: { row } })
+          })
         })
-      })
-      if (conflicts.length === limit) break
-    }
-    return conflicts
+      )
+    )
   },
   {
     title: "Disjoint set and clear rows",
@@ -53,8 +59,14 @@ const NewSavedDecisions = SavedDecisions.pipe(
 )
 
 /**
+ * What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose decision was taken back
+ *
+ * **Details**
+ *
  * What changed in the draft since the last save: the rows whose decision is new or different, and the rows whose
  * decision was taken back. Only the difference travels, so two screens deciding different rows do not collide.
+ *
+ * @category models
  */
 export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -81,8 +93,12 @@ export class DecisionDelta extends S.Opaque<DecisionDelta, { readonly brand: uni
       })
     )
 ) {}
-/** `DecisionDelta` on the wire. */
 export declare namespace DecisionDelta {
+  /**
+   * `DecisionDelta` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly set: SavedDecisions.Encoded
     readonly clear: ReadonlyArray<string>

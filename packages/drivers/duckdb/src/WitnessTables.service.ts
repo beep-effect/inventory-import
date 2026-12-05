@@ -39,7 +39,11 @@ const unreadable = (table: WitnessTable) => (error: unknown) => TableUnreadable.
 
 const decode = S.decodeUnknownEffect(S.fromJsonString(WitnessRow))
 
-/** Read closed UTC day intervals using the Hive partition in the Parquet glob. */
+/**
+ * Read closed UTC day intervals using the Hive partition in the Parquet glob.
+ *
+ * @category constructors
+ */
 export const tableReaderLayer = (tables: string) => {
   const rows: TableReaderShape["rows"] = Effect.fn("TableReader.rows")((request) => {
     const directory = pipe(tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))

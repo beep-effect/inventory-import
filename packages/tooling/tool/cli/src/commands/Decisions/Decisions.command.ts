@@ -21,7 +21,11 @@ import { PacketFolder } from "./Decisions.schema.ts"
 import { listAgainst, listDecisions, listUnconfirmed, moveDecisions, moveSentence } from "./Decisions.task.ts"
 import { supersedeDecisions, supersedeSentence } from "./Supersede.task.ts"
 
-/** `decisions list`. */
+/**
+ * `decisions list`.
+ *
+ * @category programs
+ */
 export const decisionsListCommand = Command.make(
   "list",
   {
@@ -81,7 +85,11 @@ export const decisionsListCommand = Command.make(
   ])
 )
 
-/** `decisions move`. */
+/**
+ * `decisions move`.
+ *
+ * @category programs
+ */
 export const decisionsMoveCommand = Command.make(
   "move",
   {
@@ -98,7 +106,11 @@ export const decisionsMoveCommand = Command.make(
   example({ does: "Moves the entries this branch added to a frozen log into decision files, and puts the log back" })
 )
 
-/** `decisions supersede`. */
+/**
+ * `decisions supersede`.
+ *
+ * @category programs
+ */
 export const decisionsSupersedeCommand = Command.make(
   "supersede",
   {
@@ -126,7 +138,11 @@ export const decisionsSupersedeCommand = Command.make(
   ])
 )
 
-/** The `decisions` group. */
+/**
+ * The `decisions` group.
+ *
+ * @category programs
+ */
 export const decisionsCommand = Command.make("decisions").pipe(
   Command.withDescription("Decisions as one file each, and the logs frozen before them"),
   example({ words: "--help", does: "Lists the decisions commands" }),

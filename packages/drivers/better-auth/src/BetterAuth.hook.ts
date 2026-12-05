@@ -3,6 +3,8 @@
  * an Effect leaves as a Promise: one of the Promise law's entry points, and the only one for hooks. A host's options
  * write no Promise.
  *
+ * **Details**
+ *
  * The one thing not to break: a refusal must reject with Better Auth's own `APIError`, or Better Auth answers 500 where
  * the person should read why (a closed sign-up reads "FORBIDDEN" with its sentence).
  *
@@ -18,6 +20,10 @@ import { APIError } from "better-auth/api"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A hook refused what Better Auth was about to do
+ *
+ * **Details**
+ *
  * A hook refused what Better Auth was about to do (make an account for an email nobody invited). `message` is what
  * the person reads; Better Auth answers 403 with it.
  *
@@ -31,12 +37,12 @@ export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: un
   { description: "A hook refused what Better Auth was about to do" }
 ) {}
 
-/**
- * `HookRefused` on the wire.
- *
- * @category errors
- */
 export declare namespace HookRefused {
+  /**
+   * The refusal's tag and message.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HookRefused"
     readonly message: string
@@ -55,10 +61,18 @@ export type AuthBackgroundTasks = NonNullable<NonNullable<BetterAuthOptions["adv
  * Runs a hook for Better Auth: its value is what the hook answers, and a `HookRefused` rejects as Better Auth's
  * `APIError("FORBIDDEN")` with the same sentence. A plugin may also supply its own protocol error, such as a conflict during a directory update.
  *
- * @example
- * before: (user) => hook(mayCreate(user.email) ? Effect.void : Effect.fail(HookRefused.make({ message: closed })))
+ * **Example** (Passing an approved value through to Better Auth)
  *
- * @category runners
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { hook } from "@beep/better-auth/Hooks"
+ *
+ * const approved = Effect.succeed({ emailVerified: true })
+ * const user = await hook(approved)
+ * user.emailVerified // => true
+ * ```
+ *
+ * @category converting
  */
 export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError>) =>
   Effect.runPromise(

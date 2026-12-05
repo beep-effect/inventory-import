@@ -4,6 +4,8 @@
  * the audit trail, the imports and their decisions point at it. `UNIQUE (organizationId, id)` is what a tenant table's
  * foreign key to a member points at, so SQL itself refuses a row naming another organization's member.
  *
+ * **Details**
+ *
  * The check on `role` is stored unnamed; it is declared here under the name a check takes, and the database is not
  * renamed until the checks ship.
  *
@@ -21,7 +23,7 @@ import { authChecks } from "./internal/authChecks.ts"
 /**
  * `member`: one person in one organization.
  *
- * @category tables
+ * @category models
  */
 export const member = sqliteTable(
   "member",

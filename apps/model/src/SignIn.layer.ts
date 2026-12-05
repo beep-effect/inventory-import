@@ -1,15 +1,10 @@
 /**
- * Better Auth on the model's Worker, built on Alchemy's package (`@alchemy.run/better-auth`), for one thing only: to
- * read whose session a forwarded call carries (host-03; Benjamin, 2026-11-26, "Model's Worker only"). It is a second
- * construction from the site's one options module (`@inventory/access-host/AuthOptions`, `authRules`), so it reads the
- * same tables and the same cookie, and it signs with the site's secret, which the stack hands this Worker
- * (`packages/infra/src/Inventory.stack.ts`). The package's own migration is off: the ordered `migrations/` folder of
- * the site makes the tables. Sign-in, sign-out and every `/api/auth/*` request stay on the site's Worker (decision
- * 31), so this one answers none of them. What it gives is the repository's own driver service, `@beep/better-auth`'s
- * `BetterAuth`, so the one session lookup (`SessionLookupLive`) runs here unchanged.
+ * Builds Better Auth for session reads on the model Worker. The site handles sign-in, sign-out and migrations.
+ * Both Workers must agree on the secret, cookie settings and database tables for a site-issued session to work.
  *
- * The one thing not to break: a session read here is the session the site signed. A secret, a cookie name or a table
- * that differs from the site's reads nobody, and every call would be refused "Sign in to continue.".
+ * **Details**
+ *
+ * decision: 2026-11-26-model-worker-sign-in-adapter
  *
  * @packageDocumentation
  */
@@ -49,6 +44,8 @@ import { secretBinding, secureCookiesBinding } from "./Bindings.rules.ts"
  * The site's rule makes it Secure exactly when its address is `https:`, which every deployed stage's is, and not under
  * `alchemy dev`, where the site answers on `http://localhost:1337`. Unset reads Secure. Read when the Worker starts,
  * since Better Auth names its cookie once.
+ *
+ * @category constants
  */
 export const secureCookiesSetting = Config.Boolean(secureCookiesBinding).pipe(Config.withDefault(true))
 
@@ -84,10 +81,17 @@ const siteSecret = Effect.gen(function* () {
  * `handle` answers every request 404, since sign-in is the site's. Nobody can make an account or sign in with a
  * password through this construction, whatever reaches it.
  *
- * **Example** (On the Worker, over its D1 binding)
+ * **Example** (Defaulting to secure cookies for the sign-in layer)
  *
- * ```ts broken
- * const auth = ModelSignIn({ secureCookies: true }).pipe(Layer.provide(authDatabaseOver(database)))
+ * ```ts
+ * import * as ConfigProvider from "effect/ConfigProvider"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import { ModelSignIn, secureCookiesSetting } from "./SignIn.layer.ts"
+ *
+ * const secure = Effect.runSync(secureCookiesSetting.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))))
+ * secure // => true
+ * Layer.isLayer(ModelSignIn({ secureCookies: secure })) // => true
  * ```
  *
  * @category layers

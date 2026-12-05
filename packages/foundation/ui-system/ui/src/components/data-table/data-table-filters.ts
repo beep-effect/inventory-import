@@ -1,6 +1,5 @@
 /**
- * Local change: its native Map and Set moved to Effect's collections (collections:check, 2026-11-29); no longer as its
- * registry has it.
+ * Evaluates column filters against row values and builds filtered and faceted row models for the table.
  *
  * @packageDocumentation
  */
@@ -27,7 +26,6 @@ import type {
 } from "@tanstack/react-table"
 import { constructFilterFn, constructRow, makeObjectMap, tableMemo } from "@tanstack/react-table"
 
-// Local change: the kit's Json is a rules file and is read by its kind (goals/ui-grammar, step 8).
 import { stringify } from "@inventory/ui/Json.rules"
 import type {
   ColumnFilterItem,
@@ -53,8 +51,38 @@ const GLOBAL_FILTER_ID = "__global__"
 
 const filterResultsByRow = new WeakMap<object, Record<string, boolean>>()
 
+/**
+ * Test whether a value satisfies a table filter.
+ *
+ * @category predicates
+ */
 export const matchesFilter: {
+  /**
+   * Data-last. Reusing a case-insensitive filter across rows.
+   *
+   * **Example** (Reusing a case-insensitive filter across rows)
+   *
+   * ```ts
+   * import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
+   *
+   * import * as A from "effect/Array"
+   *
+   * const matches = matchesFilter({ operator: "iLike", variant: "text", value: "box" })
+   * A.filter(["Blue BOX", "crate"], matches) // => ["Blue BOX"]
+   * ```
+   */
   (filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): (cellValue: unknown) => boolean
+  /**
+   * Data-first. Finding a substring in a cell.
+   *
+   * **Example** (Finding a substring in a cell)
+   *
+   * ```ts
+   * import { matchesFilter } from "@inventory/ui/components/data-table/data-table-filters"
+   *
+   * matchesFilter("Cardboard box", { operator: "iLike", variant: "text", value: "board" }) // => true
+   * ```
+   */
   (cellValue: unknown, filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): boolean
 } = dual(2, (cellValue: unknown, filter: Pick<ColumnFilterItem, "operator" | "variant" | "value">): boolean => {
   const { operator, variant, value } = filter
@@ -127,11 +155,21 @@ type DataTableFilterFnDual = {
 
 // Local change: the table calls it row first; a call that starts with the column id (a string, never a row) returns
 // the test for a row. Its `filter` and `autoRemove` stay on it, as `constructFilterFn` left them.
+/**
+ * Test a row against the filter for the specified table column.
+ *
+ * @category predicates
+ */
 export const dataTableFilterFn: typeof dataTableFilterDef & DataTableFilterFnDual = Object.assign(
   dual<DataTableFilterFnDual, typeof dataTableFilterDef>((args) => !P.isString(args[0]), dataTableFilterDef),
   dataTableFilterDef
 )
 
+/**
+ * Build the row model that applies the table’s active filter conditions.
+ *
+ * @category constructors
+ */
 export function createDataTableFilteredRowModel<TFeatures extends TableFeatures, TData extends RowData>() {
   return (table: Table<TFeatures, TData>) => {
     const instance = asFilteringTable(table)
@@ -174,6 +212,11 @@ export function createDataTableFilteredRowModel<TFeatures extends TableFeatures,
   }
 }
 
+/**
+ * Build a column’s faceted row model for calculating available choices.
+ *
+ * @category constructors
+ */
 export function createDataTableFacetedRowModel<TFeatures extends TableFeatures, TData extends RowData>() {
   return (table: Table<TFeatures, TData>, columnId: string) => {
     const instance = asFilteringTable(table)

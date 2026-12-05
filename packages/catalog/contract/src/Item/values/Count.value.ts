@@ -8,16 +8,27 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The most a stock number may be, so it stays an exact integer in JavaScript and SQLite. */
+/**
+ * The most a stock number may be, so it stays an exact integer in JavaScript and SQLite.
+ *
+ * @category constants
+ */
 export const maxCount = 999_999_999_999
 
-/** A stock number, or a count of days: a whole number from 0 to `maxCount`. */
+/**
+ * A stock number, or a count of days: a whole number from 0 to `maxCount`.
+ *
+ * @category models
+ */
 export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(maxCount)).pipe(
   $I.annotate("Count", { description: "A stock number, or a count of days: a whole number from 0 to `maxCount`." })
 )
-/** The decoded value of `Count`. */
 export type Count = typeof Count.Type
-/** The encoded value of `Count`, written out. */
 export declare namespace Count {
+  /**
+   * The encoded value of `Count`, written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }

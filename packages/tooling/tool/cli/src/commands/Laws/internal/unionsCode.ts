@@ -2,6 +2,8 @@
  * What the law for unions (`Unions.check.ts`) reads in one file, from its syntax tree (SF-6; goals/schema-and-unions,
  * step 3). Two forms, each a place at its line:
  *
+ * **Details**
+ *
  * - `Compare`: a discriminator compared by hand with a word: `x.kind === "a"` or `!==` (`==` and `!=` too, and `x?.kind`),
  *   for a property named `kind`, `type`, `status`, `state`, `mode`, `variant`, `step` or `outcome`, against a string
  *   or a template with no `${}`, on either side. The file hands back each with its word, and the words its own schemas
@@ -48,9 +50,13 @@ import type { Node } from "./tryCode.ts"
 import { isNode, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * A discriminator compared by hand or an S.Union of structs with no toTaggedUnion
+ *
+ * **Details**
+ *
  * Which form a place has: a discriminator compared by hand or a union of structs left open.
  *
- * @category schemas
+ * @category models
  */
 export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
   $I.annotate("UnionsForm", {
@@ -58,23 +64,22 @@ export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
   })
 )
 
-/**
- * The decoded value of `UnionsForm`.
- *
- * @category models
- */
 export type UnionsForm = typeof UnionsForm.Type
 
-/**
- * The encoded value of `UnionsForm`, written out.
- *
- * @category models
- */
 export declare namespace UnionsForm {
+  /**
+   * `UnionsForm` encodes as `"Compare"` or `"Union"`.
+   *
+   * @category models
+   */
   export type Encoded = "Compare" | "Union"
 }
 
-/** One place: its line, from 1, and its form. */
+/**
+ * One place: its line, from 1, and its form.
+ *
+ * @category models
+ */
 export interface UnionsPlace {
   readonly line: number
   readonly form: UnionsForm
@@ -84,7 +89,11 @@ export interface UnionsPlace {
   readonly words: ReadonlyArray<string>
 }
 
-/** What reading one file gives: its places, or where and why the law stopped. */
+/**
+ * What reading one file gives: its places, or where and why the law stopped.
+ *
+ * @category models
+ */
 export interface UnionsRead {
   /** Each place, in order of line; none when the law stopped. */
   readonly found: ReadonlyArray<UnionsPlace>
@@ -94,7 +103,11 @@ export interface UnionsRead {
   readonly unread: O.Option<{ readonly line: number; readonly unread: Unread }>
 }
 
-/** The property names a discriminator goes by (SF-6). */
+/**
+ * The property names a discriminator goes by (SF-6).
+ *
+ * @category constants
+ */
 export const discriminators: ReadonlyArray<string> = [
   "kind",
   "type",
@@ -204,7 +217,15 @@ const byLine: Order.Order<UnionsPlace> = Order.mapInput(Order.Number, (place: Un
  * Every place in `source` that tells a union's cases by hand or leaves a union of structs open, or where and why it was
  * not read.
  *
- * @example readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // [{ line: 1, form: "Compare" }]
+ * **Example** (Finding a manual comparison of a union tag)
+ *
+ * ```ts
+ * import { readUnions } from "./unionsCode.ts"
+ *
+ * readUnions({ file: "src/a.ts", source: "if (x.kind === \"a\") {}" }).found // => [{ line: 1, form: "Compare", words: ["a"] }]
+ * ```
+ *
+ * @category converting
  */
 export const readUnions = (input: { readonly file: string; readonly source: string }): UnionsRead => {
   const { file, source } = input

@@ -5,11 +5,15 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -37,28 +41,30 @@ const windowAt = Effect.fn("rework.window")(function* ({
   history
 }: EnrolledHistory): Effect.fn.Return<Window, RepoError> {
   const log = yield* git("log", "--first-parent", "--format=%H %cI", main)
-  const dates: Record<string, DateTime.Utc> = {}
-  for (const line of Str.split(Str.trim(log), "\n")) {
-    const [sha, iso] = Str.split(line, " ")
-    const at = S.decodeUnknownOption(S.DateTimeUtcFromString)(iso)
-    if (O.isSome(at)) dates[sha] = at.value
-  }
+  const dates = R.fromEntries(
+    A.filterMap(
+      Str.split(Str.trim(log), "\n"),
+      Filter.fromPredicateOption((line) => {
+        const [sha, iso] = Str.split(line, " ")
+        return O.map(S.decodeUnknownOption(S.DateTimeUtcFromString)(iso), (at) => [sha, at] as const)
+      })
+    )
+  )
   const start = dates[merge]
   if (start === undefined) return yield* RepoError.make({ path: "rework", message: "Missing commit time." })
   const end = DateTime.addDuration(start, observationWindow)
   const later = A.reverse(A.take(history, offset))
-  const successors: Record<string, string> = {}
-  let tip: string = merge
-  let previous: string = merge
-  for (const sha of later) {
+  const links = A.filterMap(later, (sha, index) => {
     const when = dates[sha]
-    if (when !== undefined && DateTime.between(when, { minimum: start, maximum: end })) {
-      successors[previous] = sha
-      tip = sha
-    }
-    previous = sha
+    return when !== undefined && DateTime.between(when, { minimum: start, maximum: end })
+      ? Result.succeed([later[index - 1] ?? merge, sha] as const)
+      : Result.failVoid
+  })
+  return {
+    tip: O.match(A.last(links), { onNone: () => merge, onSome: ([, sha]) => sha }),
+    successors: R.fromEntries(links),
+    complete: DateTime.isGreaterThanOrEqualTo(dates[main] ?? start, end)
   }
-  return { tip, successors, complete: DateTime.isGreaterThanOrEqualTo(dates[main] ?? start, end) }
 })
 
 const blamePath = Effect.fn("rework.blamePath")(function* (input: {
@@ -88,7 +94,6 @@ const rewrites = Effect.fn("rework.rewrites")(function* (input: {
   readonly window: Window
 }): Effect.fn.Return<{ readonly counts: Readonly<Record<string, number>>; readonly binary: boolean }, RepoError> {
   const { git, merge, offset, history } = input.selected
-  const counts: Record<string, number> = {}
   const parent = history[offset + 1]
   const changes = yield* git(
     "diff-tree",
@@ -101,15 +106,28 @@ const rewrites = Effect.fn("rework.rewrites")(function* (input: {
   )
   const entries = Str.split(changes, "\0")
   const binary = A.some(entries, (entry) => Str.startsWith("-\t-\t")(entry))
-  if (input.window.tip !== merge) {
-    for (const entry of entries) {
-      const match = /^([1-9]\d*)\t\d+\t([\s\S]+)$/.exec(entry)
-      const path = match?.[2]
-      if (path === undefined) continue
-      const commits = yield* blamePath({ ...input, path })
-      for (const by of commits) counts[by] = (counts[by] ?? 0) + 1
+  const counted = yield* Effect.reduce(
+    input.window.tip === merge ? [] : entries,
+    () => ({ counts: HashMap.empty<string, number>(), order: Chunk.empty<string>() }),
+    (acc, entry) => {
+      const path = /^([1-9]\d*)\t\d+\t([\s\S]+)$/.exec(entry)?.[2]
+      if (path === undefined) return Effect.succeed(acc)
+      return blamePath({ ...input, path }).pipe(
+        Effect.map(
+          A.reduce(acc, (state, sha) => {
+            const count = HashMap.get(state.counts, sha)
+            return {
+              counts: HashMap.set(state.counts, sha, O.getOrElse(count, () => 0) + 1),
+              order: O.isNone(count) ? Chunk.prepend(state.order, sha) : state.order
+            }
+          })
+        )
+      )
     }
-  }
+  )
+  const counts = R.fromEntries(
+    Chunk.map(Chunk.reverse(counted.order), (sha) => [sha, HashMap.getUnsafe(counted.counts, sha)] as const)
+  )
   return { counts, binary }
 })
 
@@ -128,18 +146,26 @@ export const docsRework = Effect.fn("docs.rework")(function* (input: {
   const window = yield* windowAt(selected)
   const { counts, binary } = yield* rewrites({ selected, window })
   const original = yield* unitsAt(selected)
-  const rows: Array<Rework> = []
-  for (const [sha, lines] of R.toEntries(counts)) {
-    const by = yield* S.decodeEffect(CommitId)(sha)
-    const position = A.findFirstIndex(history, (sha) => sha === by)
-    if (O.isNone(position))
-      return yield* RepoError.make({ path: "rework", message: "Rewrite is outside pinned first-parent history." })
-    const rewrite = yield* unitsAt({ ...selected, merge: by, offset: position.value })
-    if (laterGoalStep({ original: original.touched, rewrite: rewrite.touched })) continue
-    const at = yield* git("show", "-s", "--format=%cI", by).pipe(Effect.map(Str.trim))
-    const row = yield* S.decodeEffect(Rework)({ kind: "Rework", repository, merge, by, at, lines })
-    rows.push(row)
-  }
+  const rows = yield* Effect.filterMapEffect(
+    R.toEntries(counts),
+    Filter.makeEffect(
+      Effect.fnUntraced(function* ([sha, lines]): Effect.fn.Return<
+        Result.Result<Rework, void>,
+        RepoError | S.SchemaError
+      > {
+        const by = yield* S.decodeEffect(CommitId)(sha)
+        const position = A.findFirstIndex(history, (sha) => sha === by)
+        if (O.isNone(position))
+          return yield* RepoError.make({ path: "rework", message: "Rewrite is outside pinned first-parent history." })
+        const rewrite = yield* unitsAt({ ...selected, merge: by, offset: position.value })
+        if (laterGoalStep({ original: original.touched, rewrite: rewrite.touched })) return Result.failVoid
+        const at = yield* git("show", "-s", "--format=%cI", by).pipe(Effect.map(Str.trim))
+        const row = yield* S.decodeEffect(Rework)({ kind: "Rework", repository, merge, by, at, lines })
+        return Result.succeed(row)
+      })
+    ),
+    { concurrency: 1 }
+  )
   const encoded = yield* S.encodeEffect(S.Array(Rework))(rows)
   return yield* S.encodeUnknownEffect(S.fromJsonString(S.Unknown))({
     repository,

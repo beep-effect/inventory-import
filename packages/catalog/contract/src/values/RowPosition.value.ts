@@ -15,17 +15,28 @@ import * as Tuple from "effect/Tuple"
 import { $I } from "../internal/identity.ts"
 import { RowNumber } from "./RowNumber.value.ts"
 
-/** The part of a row that holds several items: from 1, and no higher than a row id can carry. */
+/**
+ * Which item of a row that holds several: from 1
+ *
+ * **Details**
+ *
+ * The part of a row that holds several items: from 1, and no higher than a row id can carry.
+ *
+ * @category models
+ */
 export const RowPart = S.Int.check(S.isBetween({ minimum: 1, maximum: 9999 })).pipe(
   $I.annotate("RowPart", {
     description: "Which item of a row that holds several: from 1",
     examples: [2]
   })
 )
-/** The decoded value of `RowPart`. */
 export type RowPart = typeof RowPart.Type
-/** The encoded value of `RowPart`, written out. */
 export declare namespace RowPart {
+  /**
+   * The encoded value of `RowPart`, written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -40,8 +51,14 @@ const partText = S.String.check(S.isPattern(/^[1-9][0-9]{0,3}$/)).pipe(
 )
 
 /**
+ * A row id read into its row's number and, for one item of several, its part
+ *
+ * **Details**
+ *
  * A row id read into its parts: `row-` and the row's number ("row-56"), then `.` and the part when the row holds
  * several items ("row-8.2"). It reads exactly the texts `rowIdPattern` passes.
+ *
+ * @category models
  */
 export const RowIdParts = S.Union([
   S.TemplateLiteralParser(["row-", rowNumberText]),
@@ -51,14 +68,25 @@ export const RowIdParts = S.Union([
     description: "A row id read into its row's number and, for one item of several, its part"
   })
 )
-/** The decoded value of `RowIdParts`. */
 export type RowIdParts = typeof RowIdParts.Type
-/** `RowIdParts` on the wire: the row id's text. */
 export declare namespace RowIdParts {
+  /**
+   * `RowIdParts` on the wire: the row id's text.
+   *
+   * @category models
+   */
   export type Encoded = `row-${string}` | `row-${string}.${string}`
 }
 
-/** Where an item is in the file: its row's number, and its part when the row holds several items. */
+/**
+ * Where an item is in the file: its row's number, and its part when the row holds several
+ *
+ * **Details**
+ *
+ * Where an item is in the file: its row's number, and its part when the row holds several items.
+ *
+ * @category models
+ */
 export class RowPosition extends S.Opaque<RowPosition, { readonly brand: unique symbol }>()(
   S.Struct({
     rowNumber: RowNumber,
@@ -69,8 +97,12 @@ export class RowPosition extends S.Opaque<RowPosition, { readonly brand: unique 
     })
   )
 ) {}
-/** `RowPosition` in memory: the same fields. */
 export declare namespace RowPosition {
+  /**
+   * `RowPosition` in memory: the same fields.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowNumber: number
     readonly part: O.Option<number>
@@ -78,8 +110,14 @@ export declare namespace RowPosition {
 }
 
 /**
+ * A row id's text read as where its item is in the file
+ *
+ * **Details**
+ *
  * A row id's text read as the place of its item in the file, and written back as the same text: "row-56" is row 56
  * with no part, "row-8.2" is the second item of row 8.
+ *
+ * @category models
  */
 export const RowPositionFromRowId = RowIdParts.pipe(
   S.decodeTo(RowPosition, {
@@ -98,9 +136,12 @@ export const RowPositionFromRowId = RowIdParts.pipe(
     description: "A row id's text read as where its item is in the file"
   })
 )
-/** The decoded value of `RowPositionFromRowId`. */
 export type RowPositionFromRowId = typeof RowPositionFromRowId.Type
-/** `RowPositionFromRowId` on the wire: the row id's text. */
 export declare namespace RowPositionFromRowId {
+  /**
+   * `RowPositionFromRowId` on the wire: the row id's text.
+   *
+   * @category models
+   */
   export type Encoded = RowIdParts.Encoded
 }

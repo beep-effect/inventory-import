@@ -21,7 +21,11 @@ import { openWorkbookOf } from "../Import/ImportView.atoms.ts"
 import { SheetChooser } from "./SheetChooser.component.tsx"
 import { startUpload } from "./Upload.atoms.ts"
 
-/** The import whose workbook is open. */
+/**
+ * The import whose workbook is open.
+ *
+ * @category models
+ */
 export type SheetButtonProps = { readonly importId: ImportId }
 
 /**
@@ -29,6 +33,8 @@ export type SheetButtonProps = { readonly importId: ImportId }
  * this tab is still in memory and has more than one sheet with data: after a reload the browser no longer has the
  * file, and the sheet's name is in the review's activity instead. Another sheet is a new upload, so the person goes
  * to the upload screen and watches it there.
+ *
+ * @category constructors
  */
 export function SheetButton({ importId }: SheetButtonProps) {
   const start = useAtomSet(startUpload)

@@ -13,8 +13,14 @@ import { $I } from "../../internal/identity.ts"
 import { Problem } from "./Problem.value.ts"
 
 /**
+ * A row as the caller hands it in: nothing wrong, a problem, left out by its rule, or already stored
+ *
+ * **Details**
+ *
  * What the caller says of a row before the person decides anything: nothing is wrong, it has a problem, the caller's
  * rule left it out, or its record is already stored.
+ *
+ * @category models
  */
 export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored"]).pipe(
   $I.annotate("RowStandingKind", {
@@ -22,17 +28,26 @@ export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored
   })
 )
 
-/** The decoded value of `RowStandingKind`. */
 export type RowStandingKind = typeof RowStandingKind.Type
-/** The encoded value of `RowStandingKind`, written out. */
 export declare namespace RowStandingKind {
+  /**
+   * The encoded value of `RowStandingKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Problem" | "LeftOut" | "Stored"
 }
 
 /**
+ * What the caller says of a row before the person decides
+ *
+ * **Details**
+ *
  * What the caller says of a row before the person decides anything. `Open`: nothing is wrong, the row is ready.
  * `Problem`: why it needs the person, and where it is counted. `LeftOut`: the caller's own rule leaves it out, with
  * the sentence that says why. `Stored`: its record is already in the system. Branch with `RowStanding.match`.
+ *
+ * @category models
  */
 export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
   Open: {},
@@ -67,39 +82,98 @@ export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
   Stored: {}
 }).pipe($I.annotate("RowStanding", { description: "What the caller says of a row before the person decides" }))
 
-/** The decoded value of `RowStanding`. */
 export type RowStanding = typeof RowStanding.Type
-/** Each case of `RowStanding`, and `RowStanding` as it is encoded. */
 export declare namespace RowStanding {
-  /** Nothing is wrong. */
+  /**
+   * Nothing is wrong.
+   *
+   * @category models
+   */
   export type Open = Extract<RowStanding, { readonly kind: "Open" }>
-  /** Why the row needs the person. */
+  /**
+   * Why the row needs the person.
+   *
+   * @category models
+   */
   export type Problem = Extract<RowStanding, { readonly kind: "Problem" }>
-  /** Left out by the caller's rule. */
+  /**
+   * Left out by the caller's rule.
+   *
+   * @category models
+   */
   export type LeftOut = Extract<RowStanding, { readonly kind: "LeftOut" }>
-  /** Already stored. */
+  /**
+   * Already stored.
+   *
+   * @category models
+   */
   export type Stored = Extract<RowStanding, { readonly kind: "Stored" }>
+  /**
+   * The encoded form accepted by the `RowStanding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Open.Encoded | Problem.Encoded | LeftOut.Encoded | Stored.Encoded
+  /**
+   * The serialized Open case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Open {
+    /**
+     * The `Open` case of `RowStanding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Open"
     }
   }
+  /**
+   * The serialized Problem case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Problem {
+    /**
+     * The `Problem` case of `RowStanding` in its serialized form, with `problem`, `blocked`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Problem"
       readonly problem: ProblemEncoded
       readonly blocked: O.Option<boolean>
     }
   }
+  /**
+   * The serialized LeftOut case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace LeftOut {
+    /**
+     * The `LeftOut` case of `RowStanding` in its serialized form, with `reason`, `problem`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "LeftOut"
       readonly reason: string
       readonly problem: O.Option<ProblemEncoded>
     }
   }
+  /**
+   * The serialized Stored case of RowStanding, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stored {
+    /**
+     * The `Stored` case of `RowStanding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Stored"
     }

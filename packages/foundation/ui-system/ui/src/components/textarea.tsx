@@ -13,4 +13,11 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   )
 }
 
-export { Textarea }
+export {
+  /**
+   * Enter and edit text across multiple lines.
+   *
+   * @category constructors
+   */
+  Textarea
+}

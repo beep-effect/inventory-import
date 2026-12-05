@@ -23,5 +23,9 @@ const SidebarPreference = S.String.pipe(
 ).annotate({ description: "The sidebar starts open unless the cookie text contains an exact closed preference." })
 const readSidebarPreference = S.decodeResult(SidebarPreference)
 
-/** Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled. */
+/**
+ * Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled.
+ *
+ * @category predicates
+ */
 export const sidebarWasOpen = (): boolean => Result.getOrThrowWith(readSidebarPreference(document.cookie), identity)

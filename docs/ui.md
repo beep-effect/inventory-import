@@ -16,6 +16,8 @@ only where it means something.
 - Components are in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) (shadcn, all installed). Compose them. Do not add another UI library.
   `bun run check` holds this: a raw `button`, `input`, `select`, `textarea`, `label` or table outside `ui/` fails, and so
   does a colour, size or restyle that does not come from the theme (`docs/kit.md`, "The two design lints").
+- The [API reference](../goals/doc-site/SPEC.md) uses `effect/ui` in `apps/docs`. Its pages are prerendered, and
+  CSS follows the reader's system theme. The React-specific component and atom rules apply to the inventory app.
 - Colour comes from tokens in `packages/foundation/ui-system/ui/src/theme.css` (`bg-background`, `text-muted-foreground`, `bg-success
   text-success-foreground`, and so on). No hex values, no Tailwind palette colours like `text-red-500`. Both themes
   must work. Colour carries meaning only: status, errors, negatives. The filled button, the mark and the focus ring

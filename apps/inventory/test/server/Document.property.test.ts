@@ -118,6 +118,18 @@ const written = (drawn: Drawn): O.Option<string> =>
   })
 
 describe("the document's components", () => {
+  it("keeps reserved component names as own keys and retains the first schema on an alias collision", () => {
+    const first = { type: "string" }
+    const components = {
+      schemas: { __proto__Encoded: first, ["__proto__"]: { type: "string" }, constructor: { type: "number" } }
+    }
+    const document = describeDocument({ components, paths: {}, $ref: "#/components/schemas/__proto__Encoded" })
+    expect(R.keys(components.schemas)).toEqual(["__proto__", "constructor"])
+    expect(Object.getPrototypeOf(components.schemas)).toBe(Object.prototype)
+    expect(components.schemas["__proto__"]).toBe(first)
+    expect(document["$ref"]).toBe("#/components/schemas/__proto__")
+  })
+
   it.each([
     ["_inventory_kernel_ForbiddenEncoded", "Forbidden"],
     ["_inventory_kernel_NotSignedInEncoded", "NotSignedIn"],

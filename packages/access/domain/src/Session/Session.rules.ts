@@ -7,14 +7,18 @@
 import { AccessReason, sayAccessReason } from "@inventory/kernel/AccessError"
 import type { Sentence } from "@inventory/kernel/Text"
 
-/** The sentence for a request with no session. */
+/**
+ * The sentence for a request with no session.
+ *
+ * @category constants
+ */
 export const signInSentence: Sentence = sayAccessReason(AccessReason.cases.SignIn.make({}))
 
 /**
  * Why a signed-in person acts as nobody: they chose no organization yet, or they were removed from the one they
  * chose. It never repeats a value the request sent.
  *
- * @category sentences
+ * @category formatting
  */
 export const noActorSentence = (choseAnOrganization: boolean): Sentence =>
   sayAccessReason(

@@ -147,16 +147,76 @@ function AlertDialogCancel({
 }
 
 export {
+  /**
+   * Review the consequences of an action before choosing whether to proceed.
+   *
+   * @category constructors
+   */
   AlertDialog,
+  /**
+   * Confirm the requested action and close the prompt.
+   *
+   * @category constructors
+   */
   AlertDialogAction,
+  /**
+   * Dismiss the confirmation prompt without accepting the action.
+   *
+   * @category constructors
+   */
   AlertDialogCancel,
+  /**
+   * Place the information and controls for the task inside the confirmation dialog.
+   *
+   * @category constructors
+   */
   AlertDialogContent,
+  /**
+   * Read the additional instructions announced with the confirmation dialog title.
+   *
+   * @category constructors
+   */
   AlertDialogDescription,
+  /**
+   * Find the actions for finishing or dismissing the confirmation dialog beneath its content.
+   *
+   * @category constructors
+   */
   AlertDialogFooter,
+  /**
+   * Read the confirmation dialog heading and introductory text together.
+   *
+   * @category constructors
+   */
   AlertDialogHeader,
+  /**
+   * Place an icon or illustration alongside the confirmation heading.
+   *
+   * @category constructors
+   */
   AlertDialogMedia,
+  /**
+   * Visually separate the open confirmation dialog from the underlying page.
+   *
+   * @category constructors
+   */
   AlertDialogOverlay,
+  /**
+   * Mount the confirmation dialog outside the layout container of its trigger.
+   *
+   * @category constructors
+   */
   AlertDialogPortal,
+  /**
+   * Identify the purpose of the confirmation dialog from its accessible title.
+   *
+   * @category constructors
+   */
   AlertDialogTitle,
+  /**
+   * Open the confirmation dialog using its associated control.
+   *
+   * @category constructors
+   */
   AlertDialogTrigger
 }

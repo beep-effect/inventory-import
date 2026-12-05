@@ -5,6 +5,8 @@
  * 38 of 96 traces in Tempo were such orphans. With DevTools on in development the page keeps its spans from the
  * start, so DevTools sees every request; those first requests' Worker spans can then name a parent that is not sent.
  *
+ * **Details**
+ *
  * It is read from the runtime by every client the page runs there, the API client's own included, so no client needs
  * to be built differently. A model's client is the exception: its protocol (Effect RPC) puts the caller's span in
  * every call it sends and in a live read's address, past the HTTP client's switch, so its protocol is given the same
@@ -26,7 +28,11 @@ import { BrowserSettings, publicSettings } from "@/Runtime/Settings.config"
 
 let sending = false
 
-/** From now on the page's requests get spans and send their trace context. Called when exporters are plugged in. */
+/**
+ * From now on the page's requests get spans and send their trace context. Called when exporters are plugged in.
+ *
+ * @category programs
+ */
 export const sendTraceContext = () => {
   sending = true
 }
@@ -35,7 +41,11 @@ export const sendTraceContext = () => {
 const heldBack = (settings: BrowserSettings["Service"]) => (): boolean =>
   !sending && !(import.meta.env.DEV && settings.effectDevTools)
 
-/** Until `sendTraceContext`, the page's requests make no span and send no trace context (unless DevTools is on). */
+/**
+ * Until `sendTraceContext`, the page's requests make no span and send no trace context (unless DevTools is on).
+ *
+ * @category layers
+ */
 export const traceContextGate = Layer.effect(HttpClient.TracerDisabledWhen, Effect.map(BrowserSettings, heldBack)).pipe(
   Layer.provide(publicSettings)
 )
@@ -54,6 +64,8 @@ const withoutTrace = Match.type<RpcMessage.FromClientEncoded>().pipe(
  * from then on each carries the page's span, and the Worker's spans continue the page's trace. The span the page makes
  * for a call before then is the switching tracer's (./Telemetry.layer.ts), which sends nothing until exporters are plugged
  * in. With DevTools on in development the trace context is sent from the start, as the HTTP client's is.
+ *
+ * @category combinators
  */
 export const traceContextHeld = <E, R>(
   protocol: Layer.Layer<RpcClient.Protocol, E, R>

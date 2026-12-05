@@ -46,4 +46,29 @@ function AccordionContent({ className, children, ...props }: React.ComponentProp
   )
 }
 
-export { Accordion, AccordionItem, AccordionTrigger, AccordionContent }
+export {
+  /**
+   * Open or collapse sections of related content using their headings.
+   *
+   * @category constructors
+   */
+  Accordion,
+  /**
+   * Group one expandable heading with its content and give the section a distinct value.
+   *
+   * @category constructors
+   */
+  AccordionItem,
+  /**
+   * Toggle a section from its heading and see its chevron turn when the section opens.
+   *
+   * @category constructors
+   */
+  AccordionTrigger,
+  /**
+   * Read the body of an open section as it expands below the heading.
+   *
+   * @category constructors
+   */
+  AccordionContent
+}

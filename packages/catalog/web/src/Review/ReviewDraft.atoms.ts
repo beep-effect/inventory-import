@@ -39,6 +39,11 @@ import { ReviewLocal } from "./values/ReviewLocal.value.ts"
  */
 export const reviewReader = Atom.make((get) => ({ words: get(readerWording), formatters: get(readerFormatters) }))
 
+/**
+ * Holds the undo history and latest suggestions for one import. Each import starts with both empty.
+ *
+ * @category constructors
+ */
 export const reviewLocalOf = perKey((_id: ImportId) => Atom.make(ReviewLocal.make({})))
 
 /** The view's answer, once there is one. */
@@ -58,6 +63,8 @@ const sameValues: {
  * hold the same values, so a new revision of the import does not work out 50,000 rows again. The parts are compared by
  * value, not by object: an import read again comes back decoded anew, every part a new object. The staged rows never
  * change and are compared as the object they are.
+ *
+ * @category constructors
  */
 export const reviewInputOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<ReviewInput> => {
@@ -90,6 +97,11 @@ export const reviewInputOf = perKey((id: ImportId) =>
     return same ? held : O.some(next)
   })
 )
+/**
+ * The inputs used to rebuild a review before applying its decisions.
+ *
+ * @category models
+ */
 export type ReviewInput = Omit<Parameters<typeof review>[0], "decisions">
 
 /** The scope this browser keeps one import's review under, for the person signed in; none while nobody is. */
@@ -118,7 +130,11 @@ export const forgetReview = (input: { readonly registry: AtomRegistry.AtomRegist
   )
 }
 
-/** The fix groups the person unticked on one import's review, kept with the rest of its saved progress. */
+/**
+ * The fix groups the person unticked on one import's review, kept with the rest of its saved progress.
+ *
+ * @category constructors
+ */
 export const reviewUntickedOf = perKey((id: ImportId) =>
   progressUnticked(
     Atom.map(member, (signedIn) => scopeFor(signedIn, id)),

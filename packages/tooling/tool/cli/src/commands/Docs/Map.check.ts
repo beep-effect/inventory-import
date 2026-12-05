@@ -4,6 +4,8 @@
  * frontmatter and numbered rules; each guide's file to copy must be there
  * and of its kind, each of its laws a command of `bun run beep laws`, and each law and standard must name its reach.
  *
+ * **Details**
+ *
  * decision: the-map-is-a-generated-docs-map-md
  * decision: each-law-and-standard-names-its-reach-on-itself
  * decision: the-map-names-no-goal-or-exploration-and-links-their-indexes
@@ -37,7 +39,7 @@ import { KindRow, MapFinding } from "./Map.schema.ts"
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const mapSentence: (finding: MapFinding) => Line = MapFinding.match({
   CopyMissing: ({ kind, file }) =>
@@ -140,10 +142,14 @@ const kindRows: ReadonlyArray<KindRow> = A.map(R.toEntries(kinds), ([ending, kin
  * laws and the files there are, and each law and standard against its reach; with `write`, the page is written when
  * it differs.
  *
- * @param input - The laws of `bun run beep laws`, each with its reach, and whether to write the page.
- * @returns The findings: each wrong guide, each law and standard with no reach, then the page stale, written or
- *   current.
- * @category rules
+ * **Details**
+ *
+ * `input` — The laws of `bun run beep laws`, each with its reach, and whether to write the page.
+ *
+ * Returns the findings: each wrong guide, each law and standard with no reach, then the page stale, written or   current.
+ *
+ *
+ * @category programs
  */
 export const docsMap = Effect.fn("Map.check")(function* (input: {
   readonly laws: ReadonlyArray<LawRow>

@@ -10,6 +10,11 @@ import * as R from "effect/Record"
 
 // Pixels, in the order the columns stand. The last number is the column's place in the queue to step aside when the
 // page is short of room (lowest first); a column without one always shows.
+/**
+ * Initial widths for the columns in the item inventory.
+ *
+ * @category constants
+ */
 export const widths = {
   name: [200, O.none()],
   sku: [104, O.none()],
@@ -27,15 +32,44 @@ export const widths = {
   vendors: [232, O.some(9)],
   createdAt: [180, O.some(1)]
 } as const satisfies Record<string, readonly [number, O.Option<number>]>
+/**
+ * A column with a configured width in the item inventory.
+ *
+ * @category models
+ */
 export type ColumnId = keyof typeof widths
+/**
+ * The inventory columns in their configured order.
+ *
+ * @category constants
+ */
 export const columnIds = R.keys(widths)
+/**
+ * Width reserved for opening an item’s editor from its row.
+ *
+ * @category constants
+ */
 export const editWidth = 48
-/** The page's two gutters and the table's frame, beside the columns. */
+/**
+ * The page's two gutters and the table's frame, beside the columns.
+ *
+ * @category constants
+ */
 export const aroundTable = 74
 // The list filters used all day sit in the toolbar, after the search box (`ItemsTableQuickFilters`). Every column that can be
 // filtered, with every comparison and "all of" or "any of", is in the Filter menu beside it: a search in one column
 // (only the name, only the SKU) is a text filter there.
+/**
+ * The item fields available as quick filters above the table.
+ *
+ * @category constants
+ */
 export const quickFilters = ["category", "uom"] as const
+/**
+ * The inventory column names shown in table controls.
+ *
+ * @category constants
+ */
 export const labels: Record<ColumnId, string> = {
   name: "Name",
   sku: "SKU",
@@ -54,6 +88,11 @@ export const labels: Record<ColumnId, string> = {
   createdAt: "Added"
 }
 
+/**
+ * Columns used to keep the loading placeholder aligned with the inventory table.
+ *
+ * @category constants
+ */
 export const skeletonColumns = A.map(
   A.filter(
     columnIds,

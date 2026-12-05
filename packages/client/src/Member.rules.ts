@@ -13,19 +13,29 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { MemberKey } from "@inventory/kernel/Member"
 import { Member, sameMemberKey } from "@inventory/kernel/Member"
 
-/** One member as their key (`Member.key`), none for nobody: what a read and a page are kept under. */
+/**
+ * One member as their key (`Member.key`), none for nobody: what a read and a page are kept under.
+ *
+ * @category getters
+ */
 export const keyOfMember = (who: O.Option<Member>): O.Option<MemberKey> => O.map(who, Member.key)
 
 /**
  * The member a page has by its session's answers: the last one's, also while the session is asked again and when it
  * could not be read. None before the first answer, and where the answer is no member.
+ *
+ * @category getters
  */
 export const memberOfAnswer = <Answer, Failed>(input: {
   readonly session: AsyncResult.AsyncResult<Answer, Failed>
   readonly memberOf: (answer: Answer) => O.Option<Member>
 }): O.Option<Member> => O.flatMap(AsyncResult.value(input.session), input.memberOf)
 
-/** True while a session has no answer that stands: being asked (again), or asked and not read. */
+/**
+ * True while a session has no answer that stands: being asked (again), or asked and not read.
+ *
+ * @category predicates
+ */
 export const askedOfAnswer = (session: AsyncResult.AsyncResult<unknown, unknown>): boolean =>
   session.waiting || AsyncResult.isFailure(session)
 
@@ -34,6 +44,8 @@ export const askedOfAnswer = (session: AsyncResult.AsyncResult<unknown, unknown>
  * had nobody yet, or the person chose the organization it names (`chosen`): the answer, and the page goes on. Anybody
  * else, another organization or nobody: `leave` is called (the page says so, and is left with a full page load on a
  * press), and it never hears the answer. Until it has gone it keeps asking, so it shows nothing as, and writes nothing as, whoever is signed in now.
+ *
+ * @category programs
  */
 export const answeredFor = <Answer>(input: {
   readonly answer: Answer

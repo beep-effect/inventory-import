@@ -6,9 +6,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type * as Prove from "@alchemy.run/domain/Prove"
@@ -18,14 +20,21 @@ import type * as Prove from "@alchemy.run/domain/Prove"
  * the lines under it, which hold the state, the command and the events the solver found. A proved rule's lines are
  * left out, so a failure reads as what broke and not as ninety rules that did not.
  */
-export const whatBroke = (rendered: string): string =>
-  A.join(
-    A.reduce(Str.split("\n")(rendered), { kept: A.empty<string>(), under: false }, (read, line, index) => {
-      const under = Str.startsWith("✗")(line) || (read.under && Str.startsWith(" ")(line))
-      return { kept: index === 0 || under ? A.append(read.kept, line) : read.kept, under }
-    }).kept,
+export const whatBroke = (rendered: string): string => {
+  const lines = Str.split("\n")(rendered)
+  const read = Iterable.scan(lines, { under: false, line: "" }, (previous, line) => ({
+    line,
+    under: Str.startsWith("✗")(line) || (previous.under && Str.startsWith(" ")(line))
+  }))
+  return A.join(
+    A.fromIterable(
+      Iterable.filterMap(Iterable.drop(read, 1), ({ line, under }, index) =>
+        index === 0 || under ? Result.succeed(line) : Result.failVoid
+      )
+    ),
     "\n"
   )
+}
 
 /** The lines of a report that do not say "proved": empty when every rule is. */
 export const notProved = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>

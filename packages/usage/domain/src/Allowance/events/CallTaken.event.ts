@@ -39,14 +39,15 @@ const recordedPurpose = S.Union([ModelCallPurpose, PriorPurpose]).pipe(
 )
 
 /**
- * One call counted, against the day it counts for: a later day's first call names its own day.
+ * One model call was taken from an organization's allowance for the day
  *
  * **Details**
  *
- * It keeps the organization, the day, who asked and for what (Benjamin, 2026-11-26: "Org, day, who, purpose").
+ * One call counted, against the day it counts for: a later day's first call names its own day.
  *
- * @category events
- * @since 0.0.0
+ * The event retains the organization, UTC day, member and call purpose.
+ *
+ * @category models
  */
 export class Event extends Domain.Event(
   "CallTaken",
@@ -71,11 +72,62 @@ export class Event extends Domain.Event(
  * A new day keeps the organization it holds: the key is the organization, and trial 9's prover found a command for
  * another organization changing it from a state no real run reaches when the event's was taken.
  *
- * @category behavior
- * @since 0.0.0
+ * @category combinators
  */
 export const evolve: {
+  /**
+   * Data-last. Capture an event before folding it into state.
+   *
+   * **Example** (Apply the first call to a fresh allowance)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   *
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { Event, evolve } from "@inventory/usage-domain/Allowance/events/CallTaken.event"
+   *
+   * import { Fresh, State } from "../Allowance.state.ts"
+   *
+   * const organizationId = OrganizationId.make("org_prairie")
+   * const by = MemberId.make("mem_ana")
+   * const day = DateTime.makeUnsafe("2026-12-01T00:00:00Z")
+   * const event = Event.make({ organizationId, day, by, purpose: "View" })
+   *
+   *
+   * const applyEvent = evolve(event)
+   * const current = applyEvent(Fresh.make({}))
+   *
+   * State.match(current, { Fresh: () => 0, Counting: (counting) => counting.taken })
+   * // => 1
+   * ```
+   */
   (e: Event): (s: AllowanceState.State) => AllowanceState.State
+  /**
+   * Data-first. Fold the recorded event into the saved state immediately.
+   *
+   * **Example** (Increment the count on an already counted day)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   *
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   * import { Event, evolve } from "@inventory/usage-domain/Allowance/events/CallTaken.event"
+   *
+   * import { Counting, State } from "../Allowance.state.ts"
+   *
+   * const organizationId = OrganizationId.make("org_prairie")
+   * const by = MemberId.make("mem_ana")
+   * const day = DateTime.makeUnsafe("2026-12-01T00:00:00Z")
+   * const event = Event.make({ organizationId, day, by, purpose: "View" })
+   *
+   *
+   * const current = Counting.make({ organizationId, day, taken: 3 })
+   * const next = evolve(current, event)
+   *
+   * State.match(next, { Fresh: () => 0, Counting: (counting) => counting.taken })
+   * // => 4
+   * ```
+   */
   (s: AllowanceState.State, e: Event): AllowanceState.State
 } = dual(2, (s: AllowanceState.State, e: Event): AllowanceState.State =>
   AllowanceState.State.match(s, {

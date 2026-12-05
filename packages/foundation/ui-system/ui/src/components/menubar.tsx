@@ -215,20 +215,100 @@ function MenubarSubContent({ className, ...props }: React.ComponentProps<typeof 
 }
 
 export {
+  /**
+   * Move between top-level menus using the keyboard and open their commands.
+   *
+   * @category constructors
+   */
   Menubar,
+  /**
+   * Mount the floating menu bar outside its trigger’s layout container.
+   *
+   * @category constructors
+   */
   MenubarPortal,
+  /**
+   * Associate one top-level menu with its trigger and command list.
+   *
+   * @category constructors
+   */
   MenubarMenu,
+  /**
+   * Open the menu bar from its trigger.
+   *
+   * @category constructors
+   */
   MenubarTrigger,
+  /**
+   * Choose among the commands displayed in the open menu bar.
+   *
+   * @category constructors
+   */
   MenubarContent,
+  /**
+   * Organize related commands into a group within the menu bar.
+   *
+   * @category constructors
+   */
   MenubarGroup,
+  /**
+   * Distinguish adjacent sets of commands in the menu bar.
+   *
+   * @category constructors
+   */
   MenubarSeparator,
+  /**
+   * Read the heading for a group of commands in the menu bar.
+   *
+   * @category constructors
+   */
   MenubarLabel,
+  /**
+   * Invoke a command from the menu bar.
+   *
+   * @category constructors
+   */
   MenubarItem,
+  /**
+   * Read the keyboard shortcut displayed beside a menu bar command.
+   *
+   * @category constructors
+   */
   MenubarShortcut,
+  /**
+   * Turn an option on or off in the menu bar and see its check mark.
+   *
+   * @category constructors
+   */
   MenubarCheckboxItem,
+  /**
+   * Keep related choices in the menu bar under a single selected value.
+   *
+   * @category constructors
+   */
   MenubarRadioGroup,
+  /**
+   * Choose one of the mutually exclusive options in a menu bar group.
+   *
+   * @category constructors
+   */
   MenubarRadioItem,
+  /**
+   * Group the trigger and nested list for a submenu of the menu bar.
+   *
+   * @category constructors
+   */
   MenubarSub,
+  /**
+   * Open a nested list of commands from within the menu bar.
+   *
+   * @category constructors
+   */
   MenubarSubTrigger,
+  /**
+   * Choose among the commands in an open submenu of the menu bar.
+   *
+   * @category constructors
+   */
   MenubarSubContent
 }

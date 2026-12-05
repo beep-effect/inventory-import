@@ -267,7 +267,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           ),
           ceilings: oneWorker,
           draftable: true
-        }
+        },
+        { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
       ]
     ],
     [

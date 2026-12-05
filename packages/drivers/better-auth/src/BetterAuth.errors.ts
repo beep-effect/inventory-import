@@ -12,9 +12,13 @@ import { $I } from "./internal/identity.ts"
 import { minimumSecretLength } from "./internal/signingSecret.ts"
 
 /**
+ * Starting Better Auth (its database adapter and plugins), answering an /api/auth request, or looking a session up
+ *
+ * **Details**
+ *
  * Which call into Better Auth failed: starting it, answering an /api/auth request, or looking a session up.
  *
- * @category schemas
+ * @category models
  */
 export const BetterAuthOperation = LiteralKit(["Start", "Handle", "Session"]).pipe(
   $I.annotate("BetterAuthOperation", {
@@ -23,26 +27,25 @@ export const BetterAuthOperation = LiteralKit(["Start", "Handle", "Session"]).pi
   })
 )
 
-/**
- * The decoded value of `BetterAuthOperation`.
- *
- * @category models
- */
 export type BetterAuthOperation = typeof BetterAuthOperation.Type
 
-/**
- * `BetterAuthOperation` on the wire.
- *
- * @category models
- */
 export declare namespace BetterAuthOperation {
+  /**
+   * The driver operation as `Start`, `Handle` or `Session`.
+   *
+   * @category models
+   */
   export type Encoded = "Start" | "Handle" | "Session"
 }
 
 /**
+ * The signing secret is missing or shorter than the required minimum length
+ *
+ * **Details**
+ *
  * What is wrong with the sign-in secret in production: not set, or shorter than the signing minimum.
  *
- * @category schemas
+ * @category models
  */
 export const BetterAuthConfigProblem = LiteralKit(["MissingSecret", "ShortSecret"]).pipe(
   $I.annotate("BetterAuthConfigProblem", {
@@ -50,23 +53,22 @@ export const BetterAuthConfigProblem = LiteralKit(["MissingSecret", "ShortSecret
   })
 )
 
-/**
- * The decoded value of `BetterAuthConfigProblem`.
- *
- * @category models
- */
 export type BetterAuthConfigProblem = typeof BetterAuthConfigProblem.Type
 
-/**
- * `BetterAuthConfigProblem` on the wire.
- *
- * @category models
- */
 export declare namespace BetterAuthConfigProblem {
+  /**
+   * The configuration failure as `MissingSecret` or `ShortSecret`.
+   *
+   * @category models
+   */
   export type Encoded = "MissingSecret" | "ShortSecret"
 }
 
 /**
+ * A call into Better Auth failed
+ *
+ * **Details**
+ *
  * A call into Better Auth threw or rejected. `operation` names which; `cause` keeps what it threw, for the log. A host
  * ends it as a server error: nothing a person sent can cause it.
  *
@@ -90,12 +92,12 @@ export class BetterAuthError extends S.TaggedError<BetterAuthError, { readonly b
   { description: "A call into Better Auth failed" }
 ) {}
 
-/**
- * The encoded `BetterAuthError` for diagnostics.
- *
- * @category errors
- */
 export declare namespace BetterAuthError {
+  /**
+   * The failed driver operation and its serialized cause.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BetterAuthError"
     readonly operation: BetterAuthOperation.Encoded
@@ -104,6 +106,10 @@ export declare namespace BetterAuthError {
 }
 
 /**
+ * The sign-in secret is missing or too short in production
+ *
+ * **Details**
+ *
  * The settings cannot sign sessions safely: in production the secret is missing or shorter than the signing minimum.
  * Sessions signed with a guessable key could be forged, so the service does not start.
  *
@@ -133,12 +139,12 @@ export class BetterAuthConfigError extends S.TaggedError<BetterAuthConfigError, 
   }
 }
 
-/**
- * `BetterAuthConfigError` on the wire.
- *
- * @category errors
- */
 export declare namespace BetterAuthConfigError {
+  /**
+   * The reason the production signing configuration was refused.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BetterAuthConfigError"
     readonly problem: BetterAuthConfigProblem.Encoded
@@ -146,10 +152,13 @@ export declare namespace BetterAuthConfigError {
 }
 
 /**
+ * Something the Better Auth driver relies on did not hold: a defect
+ *
+ * **Details**
+ *
  * Something the driver relies on did not hold: the options it gave Better Auth did not read back, or a Worker's request
- * was not a web request. A broken invariant, so a defect, never a refusal a person reads (`docs/standards/errors.md`,
- * "A failure is a defect only where right code or a good deploy rules it out"). Where the kernel's `Invariant` is out
- * of reach, the driver names the defect with its own tag. `message` says what broke, never a value.
+ * was not a web request. These are defects because correct code and deployment rule them out. The driver uses its
+ * own defect tag without depending on the kernel. The message names the broken invariant without including values.
  *
  * @category errors
  */
@@ -163,12 +172,12 @@ export class BetterAuthInvariant extends S.TaggedError<BetterAuthInvariant, { re
   }
 ) {}
 
-/**
- * `BetterAuthInvariant` on the wire.
- *
- * @category errors
- */
 export declare namespace BetterAuthInvariant {
+  /**
+   * The message identifying the driver's broken invariant.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BetterAuthInvariant"
     readonly message: string

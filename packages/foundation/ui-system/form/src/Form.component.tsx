@@ -1,11 +1,13 @@
 /**
  * The design system's fields bound to TanStack's form: a box of text, a longer box, a choice, a switch, what is wrong
- * with the whole form, and its one filled button. `FormApp.hook.ts` hands them to TanStack under its own keys
+ * with the whole form, and its one filled button. The form hook registers them with TanStack under its own keys
  * (`field.TextField`, `form.SubmitButton`). TanStack owns the form's state; each box reads its field from TanStack's
  * context.
  *
- * This is the one module that reads TanStack's store through its hook. The package's `.oxlintrc.json` makes the
- * exception for this file alone, and `docs/standards/forms.md` describes how the bridge works.
+ * **Details**
+ *
+ * This is the one module that reads TanStack's store through its hook. The package’s lint configuration permits
+ * this here so that the other fields can use the same binding.
  *
  * @packageDocumentation
  */
@@ -44,7 +46,11 @@ const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-inva
 const Said = (props: { readonly problem: O.Option<string> }) =>
   O.match(props.problem, { onNone: () => null, onSome: (said) => <FieldError>{said}</FieldError> })
 
-/** What a box of text is drawn with: see `FormTextField`. */
+/**
+ * What a box of text is drawn with: see `FormTextField`.
+ *
+ * @category models
+ */
 export type FormTextFieldProps = {
   readonly label: string
   readonly hint?: string
@@ -66,8 +72,10 @@ export type FormTextFieldProps = {
  * box for somebody else's email is not filled with the person's own (`autoComplete="off"` keeps the browser's
  * suggestions away from a box they do not fit). `placeholder` is what an empty box shows ("Not set"). `autoFocus`
  * puts the caret in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened
- * from a row needs (docs/standards/phone.md).
+ * from a row needs.
  * `maxLength` is the input's own too: nothing longer can be typed in, as a server's bound asks (a password of 128).
+ *
+ * @category constructors
  */
 export const FormTextField = (props: FormTextFieldProps) => {
   const field = useFieldContext<string>()
@@ -100,10 +108,17 @@ export const FormTextField = (props: FormTextFieldProps) => {
   )
 }
 
-/** What a box of longer text is drawn with: its label, and how many lines high it is. */
+/**
+ * What a box of longer text is drawn with: its label, and how many lines high it is.
+ *
+ * @category models
+ */
 export type FormLongTextFieldProps = { readonly label: string; readonly rows?: number }
 
-/** A box of longer text, `rows` lines high. */
+/** A box of longer text, `rows` lines high.
+ *
+ * @category constructors
+ */
 export const FormLongTextField = (props: FormLongTextFieldProps) => {
   const field = useFieldContext<string>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
@@ -127,7 +142,11 @@ export const FormLongTextField = (props: FormLongTextFieldProps) => {
   )
 }
 
-/** What a choice is drawn with: see `FormChoiceField`. */
+/**
+ * What a choice is drawn with: see `FormChoiceField`.
+ *
+ * @category models
+ */
 export type FormChoiceFieldProps<Choice extends string> = {
   readonly label: string
   readonly choices: ReadonlyArray<Choice>
@@ -139,6 +158,8 @@ export type FormChoiceFieldProps<Choice extends string> = {
  * One of a listed set. The list is the schema's literals, so a choice outside it cannot be made; `labelOf` words each
  * choice for the person ("Editor: can import"), and a choice is shown as itself without it. A problem a refusal put on
  * the box is said under it, as a text box's is. `touch`, as on `FormTextField`.
+ *
+ * @category constructors
  */
 export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldProps<Choice>) => {
   const field = useFieldContext<Choice>()
@@ -174,10 +195,17 @@ export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldPro
   )
 }
 
-/** What a switch is drawn with: its label. */
+/**
+ * What a switch is drawn with: its label.
+ *
+ * @category models
+ */
 export type FormSwitchFieldProps = { readonly label: string }
 
-/** A yes or a no. */
+/** A yes or a no.
+ *
+ * @category constructors
+ */
 export const FormSwitchField = (props: FormSwitchFieldProps) => {
   const field = useFieldContext<boolean>()
   const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
@@ -200,7 +228,11 @@ export const FormSwitchField = (props: FormSwitchFieldProps) => {
   )
 }
 
-/** What the form's own problem is drawn with: an alert's title, or none for the sentence alone. */
+/**
+ * What the form's own problem is drawn with: an alert's title, or none for the sentence alone.
+ *
+ * @category models
+ */
 export type FormProblemProps = { readonly title?: string }
 
 /**
@@ -208,6 +240,8 @@ export type FormProblemProps = { readonly title?: string }
  * of one on our side on a line of its own under the sentence, as every alert of the app shows it. Given no `title`,
  * it is the sentence alone, a line under the boxes as a box's own problem is drawn (the sign-in page's, which has
  * said a refusal so since before its form moved here).
+ *
+ * @category constructors
  */
 export const FormProblem = (props: FormProblemProps) => {
   const form = useFormContext()
@@ -235,7 +269,11 @@ export const FormProblem = (props: FormProblemProps) => {
   })
 }
 
-/** What the form's button is drawn with: its words, and whether it waits or draws a spinner. */
+/**
+ * What the form's button is drawn with: its words, and whether it waits or draws a spinner.
+ *
+ * @category models
+ */
 export type FormSubmitButtonProps = {
   readonly children: string
   readonly waiting?: boolean
@@ -247,6 +285,8 @@ export type FormSubmitButtonProps = {
  * `waiting` (the form's own submit atom's, `useAtomValue(definition.submitOf(form)).waiting`), while the submit
  * runs. Given `spinner`, it draws the kit's spinner before its words: for a button whose wait is the person's own
  * press, where another press on the screen (a test account's one-click sign-in) can also make it wait.
+ *
+ * @category constructors
  */
 export const FormSubmitButton = ({ children, waiting = false, spinner = false }: FormSubmitButtonProps) => {
   const form = useFormContext()
