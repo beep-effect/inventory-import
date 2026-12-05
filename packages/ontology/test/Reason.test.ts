@@ -428,12 +428,12 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     "JavaNotPinned round-trips a positive major and rejects zero and negative majors",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, JavaNotPinned> {
       const diagnostic = JavaNotPinned.make({ major: 17, found: ["java: 27.0.1"] })
-      const encoded = Struct.assign(diagnostic, {})
+      const encoded: typeof JavaNotPinned.Encoded = Struct.assign(diagnostic, {})
       const asserts = new TestSchema.Asserts(JavaNotPinned)
       yield* asserts.decoding().succeedEffect(encoded, diagnostic)
       yield* asserts.encoding().succeedEffect(diagnostic, encoded)
       for (const major of [0, -1]) {
-        const failure = yield* S.decodeEffect(JavaNotPinned)(encoded.pipe(Struct.assign({ major }))).pipe(Effect.flip)
+        const failure = yield* S.decodeEffect(JavaNotPinned)(Struct.assign(encoded, { major })).pipe(Effect.flip)
         expect(failure).toBeInstanceOf(S.SchemaError)
       }
     })
