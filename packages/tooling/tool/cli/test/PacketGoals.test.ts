@@ -134,3 +134,75 @@ describe("exploration goal lists", () => {
     )
   )
 })
+
+const architecture = "explorations/ideal-architecture"
+const opening = { packet: architecture, slug: "focus-and-friction", fact: "his request of 2026-11-26", source: true }
+
+const openingFixture = (entry: typeof opening) => {
+  const specPath = `goals/${entry.slug}/SPEC.md`
+  const readmePath = `${entry.packet}/README.md`
+  const originalSpec = Str.replace("from: explorations/e", `from: ${entry.packet}`)(goal)
+  const readme = A.join(
+    [
+      "---",
+      "type: Exploration",
+      "---",
+      "",
+      "# Packet",
+      "",
+      "## Goals",
+      "",
+      header,
+      `| [${entry.slug}](../../${specPath}) | ${entry.fact} | active |`,
+      ""
+    ],
+    "\n"
+  )
+  const documents = {
+    [specPath]: originalSpec,
+    [readmePath]: readme,
+    ...(entry.source ? { [architecture + "/DECISIONS.md"]: "---\ntype: Decisions\n---\n\n# Decisions\n" } : {})
+  }
+  return { specPath, readmePath, originalSpec, readme, documents }
+}
+
+describe("a goal whose table records its opening without a link", () => {
+  it.effect("moves the recorded fact and links the existing decision from the goal specification", () => {
+    const fixture = openingFixture(opening)
+    return inTree(
+      fixture.documents,
+      Effect.gen(function* () {
+        yield* onMain()
+        const repo = yield* Repo
+        const corpus = yield* Layer.build(CorpusLive)
+        yield* docsMigratePacketGoals(true).pipe(Effect.provideContext(corpus))
+        const written = yield* repo.text(repo.join(repo.root, fixture.specPath))
+        expect(written).toBe(
+          fixture.originalSpec +
+            "\nOpened from his request of 2026-11-26. [Opening record](../../explorations/ideal-architecture/DECISIONS.md).\n"
+        )
+      })
+    )
+  })
+
+  it.effect.each([
+    { reason: "another packet", entry: { ...opening, packet: "explorations/other" } },
+    { reason: "an unknown goal", entry: { ...opening, slug: "other-goal" } },
+    { reason: "a changed fact", entry: { ...opening, fact: "a different request" } },
+    { reason: "a missing decision", entry: { ...opening, source: false } }
+  ])("refuses $reason and preserves the table and specification", ({ entry }) => {
+    const fixture = openingFixture(entry)
+    return inTree(
+      fixture.documents,
+      Effect.gen(function* () {
+        yield* onMain()
+        const repo = yield* Repo
+        const corpus = yield* Layer.build(CorpusLive)
+        const failure = yield* docsMigratePacketGoals(true).pipe(Effect.provideContext(corpus), Effect.flip)
+        expect(failure.message).toBe(fixture.readmePath + ": cannot place opening source for " + entry.slug)
+        expect(yield* repo.text(repo.join(repo.root, fixture.readmePath))).toBe(fixture.readme)
+        expect(yield* repo.text(repo.join(repo.root, fixture.specPath))).toBe(fixture.originalSpec)
+      })
+    )
+  })
+})
