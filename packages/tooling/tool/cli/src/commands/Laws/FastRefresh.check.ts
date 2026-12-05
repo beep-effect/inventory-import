@@ -1,6 +1,6 @@
 /**
- * Runs the fast-refresh lint rule on owned screen code. Exporting a helper, constant or atom alongside a
- * component can cause Vite to reload the page and discard the state someone was editing.
+ * Runs the fast-refresh lint rule on owned screen code and scratchpad experiment source. Exporting a helper,
+ * constant or atom alongside a component can cause Vite to reload the page and discard the state someone was editing.
  *
  * **Details**
  *
@@ -28,7 +28,7 @@ import { $I } from "../../internal/identity.ts"
 import { silencings } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
-import { fastRefreshLeftOut, screenFolders } from "./internal/uiPackages.ts"
+import { fastRefreshLeftOut, isScratchSource, screenFolders } from "./internal/uiPackages.ts"
 
 /**
  * The profile, from the root.
@@ -45,9 +45,10 @@ export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
 export const fastRefreshLedger = ledgerShard("fast-refresh")
 
 const isRead = (file: string): boolean =>
-  CodeFile.is(file) &&
-  A.some(screenFolders, (folder) => Str.startsWith(folder)(file)) &&
-  !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file))
+  isScratchSource(file) ||
+  (CodeFile.is(file) &&
+    A.some(screenFolders, (folder) => Str.startsWith(folder)(file)) &&
+    !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file)))
 
 /** The profile as it must be: the one rule, an error, every category of other rules off, no exception. */
 // literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
@@ -318,7 +319,7 @@ export declare namespace FastRefreshFinding {
     | Silenced.Encoded
 }
 
-const read = `${A.join(screenFolders, ", ")} are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
+const read = `${A.join(screenFolders, ", ")} and scratchpad experiment source are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
 
 /** Where oxlint finds the rule broken in `files`, or why its report could not be read. */
 const placesIn = Effect.fn("FastRefresh.placesIn")(function* (

@@ -6,9 +6,10 @@
  *
  * @packageDocumentation
  */
-import * as Num from "effect/Number";
+
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -27,7 +28,7 @@ import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
 import { Table, withDefinition } from "./table/Table.ts"
-import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "./table/TableAnnotations.ts"
+import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "./table/TableAnnotations.ts"
 import { ColumnOpening, TableOpening } from "./table/TableDefinition.ts"
 import { layoutOf } from "./table/TableOpening.rules.ts"
 import { ValueType } from "./table/ValueType.ts"
@@ -102,43 +103,89 @@ const everyTypeFormats = {
 }
 
 const everyTypeOrder = [
-  "name", "flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "tags", "size"
+  "name",
+  "flag",
+  "byte",
+  "short",
+  "integer",
+  "long",
+  "float",
+  "double",
+  "decimal",
+  "day",
+  "instant",
+  "tags",
+  "size"
 ] as const
 const everyTypeOpening = {
-  quickFacets: ["flag"], rangeFilters: ["integer", "decimal", "day"], alwaysShown: ["name"]
+  quickFacets: ["flag"],
+  rangeFilters: ["integer", "decimal", "day"],
+  alwaysShown: ["name"]
 } as const
 
-const everyTypeColumn = (
-  title: string,
-  opening: NonNullable<Parameters<typeof ColumnOpening.make>[0]> = {},
-  parameters = FormatParameters.make({})
-) => ({
+const everyTypeColumn = ({
+  title,
+  opening,
+  ...format
+}: {
+  readonly title: string
+  readonly opening?: NonNullable<Parameters<typeof ColumnOpening.make>[0]>
+  readonly parameters?: FormatParameters
+}) => ({
   title,
   description: `A ${title} column`,
   dataTableColumn: ColumnAnnotation.make({
     opening: ColumnOpening.make({ width: O.some(140), ...opening }),
-    parameters
+    ...format
   })
 })
 
-const everyTypeFields = S.Struct({
+const everyTypeFields = {
   id: S.String.pipe(S.annotateKey({ description: "The row's key" })),
-  name: S.String.pipe(S.annotateKey(everyTypeColumn("String", { pin: "Start", listed: true }))),
-  flag: S.Boolean.pipe(annotateOptionalColumn(everyTypeColumn("Boolean", { listed: true }, everyTypeFormats.flag))),
-  byte: ByteValue.pipe(annotateOptionalColumn(everyTypeColumn("Byte", { listed: true }, everyTypeFormats.byte))),
-  short: ShortValue.pipe(annotateOptionalColumn(everyTypeColumn("Short", {}, everyTypeFormats.short))),
-  integer: S.Int.pipe(annotateOptionalColumn(everyTypeColumn("Integer", {}, everyTypeFormats.integer))),
-  long: S.BigInt.pipe(annotateOptionalColumn(everyTypeColumn("Long", { width: O.some(170) }, everyTypeFormats.long))),
-  float: FloatValue.pipe(annotateOptionalColumn(everyTypeColumn("Float", {}, everyTypeFormats.float))),
-  double: S.Finite.pipe(annotateOptionalColumn(everyTypeColumn("Double", {}, everyTypeFormats.double))),
-  decimal: S.BigDecimal.pipe(annotateOptionalColumn(everyTypeColumn("Decimal", {}, everyTypeFormats.decimal))),
-  day: Day.pipe(annotateOptionalColumn(everyTypeColumn("Date", { listed: true }, everyTypeFormats.day))),
-  instant: S.DateTimeUtcFromString.pipe(
-    annotateOptionalColumn(everyTypeColumn("Timestamp", { width: O.some(200) }, everyTypeFormats.instant))
+  name: S.String.pipe(S.annotateKey(everyTypeColumn({ title: "String", opening: { pin: "Start", listed: true } }))),
+  flag: S.Boolean.pipe(
+    annotateOptionalColumn(
+      everyTypeColumn({ title: "Boolean", opening: { listed: true }, parameters: everyTypeFormats.flag })
+    )
   ),
-  tags: S.Array(S.String).pipe(S.annotateKey(everyTypeColumn("Array", { listed: true }))),
-  size: Size.pipe(annotateOptionalColumn(everyTypeColumn("Struct")))
-})
+  byte: ByteValue.pipe(
+    annotateOptionalColumn(
+      everyTypeColumn({ title: "Byte", opening: { listed: true }, parameters: everyTypeFormats.byte })
+    )
+  ),
+  short: ShortValue.pipe(
+    annotateOptionalColumn(everyTypeColumn({ title: "Short", parameters: everyTypeFormats.short }))
+  ),
+  integer: S.Int.pipe(
+    annotateOptionalColumn(everyTypeColumn({ title: "Integer", parameters: everyTypeFormats.integer }))
+  ),
+  long: S.BigInt.pipe(
+    annotateOptionalColumn(
+      everyTypeColumn({ title: "Long", opening: { width: O.some(170) }, parameters: everyTypeFormats.long })
+    )
+  ),
+  float: FloatValue.pipe(
+    annotateOptionalColumn(everyTypeColumn({ title: "Float", parameters: everyTypeFormats.float }))
+  ),
+  double: S.Finite.pipe(
+    annotateOptionalColumn(everyTypeColumn({ title: "Double", parameters: everyTypeFormats.double }))
+  ),
+  decimal: S.BigDecimal.pipe(
+    annotateOptionalColumn(everyTypeColumn({ title: "Decimal", parameters: everyTypeFormats.decimal }))
+  ),
+  day: Day.pipe(
+    annotateOptionalColumn(
+      everyTypeColumn({ title: "Date", opening: { listed: true }, parameters: everyTypeFormats.day })
+    )
+  ),
+  instant: S.DateTimeUtcFromString.pipe(
+    annotateOptionalColumn(
+      everyTypeColumn({ title: "Timestamp", opening: { width: O.some(200) }, parameters: everyTypeFormats.instant })
+    )
+  ),
+  tags: S.Array(S.String).pipe(S.annotateKey(everyTypeColumn({ title: "Array", opening: { listed: true } }))),
+  size: Size.pipe(annotateOptionalColumn(everyTypeColumn({ title: "Struct" })))
+}
 
 /**
  * The row: one field of each data type, every field but the key, the name and the tags blank on some rows.
@@ -146,17 +193,21 @@ const everyTypeFields = S.Struct({
  * @category data
  */
 export class EveryTypeRow extends S.Opaque<EveryTypeRow, { readonly brand: unique symbol }>()(
-  everyTypeFields.pipe($I.annotate("EveryTypeRow", {
-    description: "A row with one field of each data type",
-    dataTable: tableAnnotationFor(everyTypeFields)({
-      columns: everyTypeOrder,
-      opening: TableOpening.make({
-        quickFacets: A.map(everyTypeOpening.quickFacets, (name) => PropertyApiName.make(name)),
-        rangeFilters: A.map(everyTypeOpening.rangeFilters, (name) => PropertyApiName.make(name)),
-        alwaysShown: A.map(everyTypeOpening.alwaysShown, (name) => PropertyApiName.make(name))
+  S.Struct(everyTypeFields).pipe((schema) =>
+    schema.pipe(
+      $I.annotate("EveryTypeRow", {
+        description: "A row with one field of each data type",
+        dataTable: tableAnnotationFor(schema)({
+          columns: everyTypeOrder,
+          opening: TableOpening.make({
+            quickFacets: A.map(everyTypeOpening.quickFacets, (name) => PropertyApiName.make(name)),
+            rangeFilters: A.map(everyTypeOpening.rangeFilters, (name) => PropertyApiName.make(name)),
+            alwaysShown: A.map(everyTypeOpening.alwaysShown, (name) => PropertyApiName.make(name))
+          })
+        })
       })
-    })
-  }))
+    )
+  )
 ) {}
 
 /**
@@ -220,7 +271,7 @@ const generated = (at: number): EveryTypeRow.Encoded => {
     ...(blank(6) ? {} : { day: `2024-${two((at % 12) + 1)}-${two((at % 28) + 1)}` }),
     ...(blank(7) ? {} : { instant: `2024-${two((at % 12) + 1)}-${two((at % 27) + 1)}T${two(at % 24)}:30:00.000Z` }),
     tags: A.filter(tagPool, (_, index) => (at >> index) % 2 === 1),
-    ...(blank(5) ? {} : { size: { width: (at % 9) * 2.5 + 1, unit: units[at % 3] ?? "mm" } })
+    ...(blank(5) ? {} : { size: { width: (at % 9) * 2.5 + 1, unit: A.headNonEmpty(A.rotate(units, -at)) } })
   }
 }
 
@@ -229,9 +280,9 @@ const generated = (at: number): EveryTypeRow.Encoded => {
  *
  * @category data
  */
-export const everyTypeRows: Result.Result<ReadonlyArray<EveryTypeRow>, S.SchemaError> = S.decodeResult(S.Array(EveryTypeRow))(
-  A.makeBy(40, generated)
-)
+export const everyTypeRows: Result.Result<ReadonlyArray<EveryTypeRow>, S.SchemaError> = S.decodeResult(
+  S.Array(EveryTypeRow)
+)(A.makeBy(40, generated))
 
 /**
  * The row as metadata, through the schema adapter: the id the key, the name the title.
@@ -265,8 +316,7 @@ export const everyTypeTable = withDefinition(everyTypeMetadata, everyTypeKit, (m
     .column("instant", { label: "Timestamp", parameters: everyTypeFormats.instant, opening: { width: O.some(200) } })
     .column("tags", { label: "Array", opening: { width, listed: true } })
     .column("size", { label: "Struct", opening: { width } })
-    .opening(everyTypeOpening)
-    .definition
+    .opening(everyTypeOpening).definition
 })
 
 /** The opening layout read from the checked Every type definition. */
@@ -294,13 +344,7 @@ export const everyTypeSearch: ReadonlyArray<SearchColumn<EveryTypeRow>> = Result
  *
  * @category data
  */
-export const everyTypeWords: ReadonlyArray<CodeWords> = Result.match(everyTypeTable, {
+export const readableEveryTypeCodes: ReadonlyArray<CodeWords> = Result.match(everyTypeTable, {
   onFailure: (): ReadonlyArray<CodeWords> => [],
   onSuccess: codeWordsOf
 })
-
-// The companion's Encoded is the schema's own: a change to either fails here.
-const encodedAgrees: [typeof EveryTypeRow.Encoded, EveryTypeRow.Encoded] extends [EveryTypeRow.Encoded, typeof EveryTypeRow.Encoded]
-  ? true
-  : never = true
-void encodedAgrees

@@ -46,7 +46,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 `
 
 const notRead =
-  "apps/ and packages/ are read, tests included, but the vendored ui components and hooks, the packages with a vendor.json and the kit's hashed files"
+  "apps/ and packages/ and scratchpad/ are read, tests included, but the vendored ui components and hooks, the packages with a vendor.json and the kit's hashed files"
 
 const clean = `out: literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`
 

@@ -13,7 +13,6 @@ import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
@@ -21,7 +20,7 @@ import { isLeftOutBy, notReadOf, statementFindings, statementLawOf } from "./int
 import type { StatementsRead } from "./internal/tryCode.ts"
 import { nodesIn, readStatements, wordsOf } from "./internal/tryCode.ts"
 
-const leftOut = [".agents/", `${scratchpadFolder}/`]
+const leftOut = [".agents/"]
 const notRead = notReadOf(leftOut)
 
 /**

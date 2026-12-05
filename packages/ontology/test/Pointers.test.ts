@@ -78,7 +78,7 @@ const roleGrant = aboutPath([
 /** The person's name, reached through the membership's person (report 18 section 7). */
 const personName = aboutPath([{ property: "inv:membershipOf", node: "inv:Person" }, { property: "inv:name" }])
 
-/** Report 14 sections 3.3, 3.5 and 3.6, with report 18 section 7: record, field, mark, and `Activity.reference` (decision "failed-confirm-in-activity"). Twenty-three rows. */
+/** Report 14 sections 3.3, 3.5 and 3.6, with report 18 section 7: record, field, mark, and `Activity.reference` (decision "failed-confirm-in-activity"), and `Activity.operator`, a screen field. Twenty-six rows. */
 const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]> = [
   [member, "id", aboutClass("inv:Member")],
   [member, "name", personName],
@@ -101,6 +101,7 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
     "agent",
     aboutPath([{ property: "inv:recordedAgentRun", node: "inv:AgentRun" }, { property: "inv:agentName" }])
   ],
+  [activity, "operator", noTerm("Screen")],
   [activity, "reference", noTerm("Error")],
   [activity, "createdAt", aboutProperty("inv:recordedAt")],
   [person, "memberId", aboutClass("inv:Member")],
@@ -231,9 +232,9 @@ describe("gate 5, record pointers", () => {
     })
   )
 
-  it("states twenty-five placements, every field of the five records once", () => {
-    expect(placements).toHaveLength(25)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(25)
+  it("states twenty-six placements, every field of the five records once", () => {
+    expect(placements).toHaveLength(26)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(26)
   })
 })
 

@@ -74,7 +74,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
+  ".tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
 
 const standard = "see docs/standards/building-screens.md"
 
@@ -188,11 +188,14 @@ export function Screen() { return <><MatchStep /><Cell at={1} /><PhoneDrawer /><
       ])
     })
 
-    it("reads only a UI package's .tsx source: no test, no vendored folder, no .ts", () => {
+    it("reads .tsx in UI package and experiment source and skips tests and vendored files", () => {
       const read = isPropsTypesFile(["packages/stock/web/src/", "apps/shop/src/web/"])
       expect(read("packages/stock/web/src/Panel.component.tsx")).toBe(true)
       expect(read("packages/stock/web/src/internal/parts.tsx")).toBe(true)
       expect(read("apps/shop/src/web/pages/Items.screen.tsx")).toBe(true)
+      expect(read("scratchpad/experiments/probe/Probe.tsx")).toBe(true)
+      expect(read("scratchpad/experiments/probe/Probe.ts")).toBe(false)
+      expect(read("scratchpad/experiments/probe/test/Probe.tsx")).toBe(false)
       expect(read("packages/stock/web/src/Panel.rules.ts")).toBe(false)
       expect(read("packages/stock/web/src/Panel.test.tsx")).toBe(false)
       expect(read("packages/stock/web/test/Panel.test.tsx")).toBe(false)

@@ -20,7 +20,7 @@ const inRepository = Effect.gen(function* () {
 })
 
 const notRead =
-  ".agents/, scratchpad/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/utils/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
+  ".agents/, packages/foundation/ui-system/ui/src/components/, packages/foundation/ui-system/ui/src/hooks/, packages/foundation/modeling/utils/src/Defect.ts and packages/foundation/testing/test-throw/src/throwInTest.ts are not read"
 const clean = `out: throw:check OK  no throw statement is written (${notRead})`
 const refused = `err: throw:check FAIL  a throw statement is written. Write what each line says instead (${notRead}):`
 const instead =
@@ -245,7 +245,6 @@ describe("laws throw", () => {
       const report = yield* inTree(
         {
           ".agents/skills/probe/scripts/probe.mjs": script,
-          "scratchpad/src/idea.ts": script,
           "packages/foundation/ui-system/ui/src/components/tour.tsx": script,
           "packages/foundation/ui-system/ui/src/hooks/use-store.ts": script,
           "packages/foundation/modeling/utils/src/Defect.ts": script,
@@ -261,6 +260,7 @@ describe("laws throw", () => {
           "packages/foundation/primitive/types/src/TString.types.ts": script,
           "packages/foundation/ui-system/ui/src/Theme.ts": script,
           "packages/foundation/testing/test-throw/src/other.ts": script,
+          "scratchpad/src/idea.ts": script,
           "packages/notes/scratchpad/Idea.ts": script
         },
         inRepository
@@ -271,7 +271,8 @@ describe("laws throw", () => {
         `err: packages/foundation/primitive/types/src/TString.types.ts:2  ${thrown}`,
         `err: packages/foundation/testing/test-throw/src/other.ts:2  ${thrown}`,
         `err: packages/foundation/ui-system/ui/src/Theme.ts:2  ${thrown}`,
-        `err: packages/notes/scratchpad/Idea.ts:2  ${thrown}`
+        `err: packages/notes/scratchpad/Idea.ts:2  ${thrown}`,
+        `err: scratchpad/src/idea.ts:2  ${thrown}`
       ])
     })
   )

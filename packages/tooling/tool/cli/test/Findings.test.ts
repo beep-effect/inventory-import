@@ -89,7 +89,7 @@ const members: {
 
 /** The atom-builds law's words: where an atom may be built, where Atom.family may be called, and what it cannot see. */
 const atomBuildsRead =
-  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ledgers/atom-builds.json are listed"
+  "UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ledgers/atom-builds.json are listed"
 
 members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, AtomBuildsFinding.atomBuildsSentence, {
   Clean: [
@@ -156,7 +156,7 @@ describe("laws atom-builds, each fault in words", () => {
 
 /** The atom-names law's words: every name of a misnamed export, the name to write, and what the law does not read. */
 const atomNamesRead =
-  "the exported names of every .atoms.ts file of the UI packages are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ledgers/atom-names.json are listed"
+  "the exported names of .atoms.ts files in UI packages and scratchpad experiment source are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ledgers/atom-names.json are listed"
 
 members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, AtomNamesFinding.atomNamesSentence, {
   Clean: [
@@ -300,7 +300,7 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, BlockFilesFind
 })
 
 const componentNamesRead =
-  "every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/component-names.json are listed"
+  ".screen.tsx and .component.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/component-names.json are listed"
 
 members<ComponentNamesFinding>(
   "laws component-names",
@@ -378,7 +378,7 @@ members<DeprecatedApisFinding>(
   {
     Clean: [
       DeprecatedApisFinding.cases.Clean.make({}),
-      "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
+      "out: deprecated:check OK  no deprecated API is used (.agents/ is not read)"
     ],
     Refused: [
       DeprecatedApisFinding.cases.Refused.make({}),
@@ -468,7 +468,7 @@ members<StrictFinding>("quality strict", StrictFinding, StrictFinding.strictSent
 
 /** The event-props law's words: what it reads, and what each refused prop is. */
 const eventPropsRead =
-  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
+  "UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
 
 members<EventPropsFinding>("laws event-props", EventPropsFinding, EventPropsFinding.eventPropsSentence, {
   Clean: [
@@ -888,7 +888,7 @@ members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, PatternKeys
 })
 
 const propsTypesRead =
-  "every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
+  ".tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
 
 members<PropsTypesFinding>("laws props-types", PropsTypesFinding, PropsTypesFinding.propsTypesSentence, {
   Clean: [
@@ -1292,7 +1292,7 @@ members<EffectImportsFinding>("laws imports", EffectImportsFinding, EffectImport
 })
 
 const wordsRead =
-  "the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ledgers/words.json are listed"
+  "UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/words.json are listed"
 
 members<WordsFinding>("laws words", WordsFinding, WordsFinding.wordsSentence, {
   Clean: [

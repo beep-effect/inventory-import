@@ -61,7 +61,7 @@ import { Role } from "@inventory/kernel/Role"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
-import { definedRoleLimits } from "./DefinedRole.plugin.ts"
+import { definedRoleLimits } from "./DefinedRole.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 

@@ -31,7 +31,7 @@ import { itemsReadScope, mcpIssuer, mcpResourceOf } from "./McpIssuer.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Why an MCP call that presented a token is still refused.
+ * An MCP call was refused after the token was read
  *
  * @category errors
  */
@@ -168,7 +168,7 @@ const listedAnswer = Effect.fn("mcp.listed")(function* (input: {
 /**
  * The items of the organization the grant names, after the consent row and the current membership are both still there.
  *
- * @category effects
+ * @category programs
  */
 export const listGrantedItems = Effect.fn("mcp.listGrantedItems")(function* (grant: {
   readonly consent: boolean
@@ -269,5 +269,9 @@ export const McpRoute = HttpRouter.use(
   })
 )
 
-/** The tool's name, for the tests that call it. */
+/**
+ * The tool's name, for the tests that call it.
+ *
+ * @category constants
+ */
 export const listItemsTool = tool.name

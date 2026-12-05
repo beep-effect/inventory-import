@@ -7,9 +7,11 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { CalendarIcon, XCircle } from "lucide-react"
 import type * as React from "react"
@@ -67,24 +69,26 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
   // Worked out in each draw from the filter's value; nothing here is held between draws.
   const from = O.flatMap(value, (days) => dateOfDay(days.from))
   const to = O.flatMap(value, (days) => O.flatMap(days.to, dateOfDay))
-  const selectedRange: DateRange = { from: O.getOrUndefined(from), to: O.getOrUndefined(to) }
+  const selectedStart = O.isSome(from) ? from.value : undefined
+  const selectedEnd = O.isSome(to) ? to.value : undefined
+  const selectedRange: DateRange = { from: selectedStart, to: selectedEnd }
 
   function onSelect(date: Date | DateRange | undefined) {
-    if (date === undefined) {
+    if (P.isUndefined(date)) {
       onChange(O.none())
       return
     }
 
     if (multiple && !("getTime" in date)) {
-      const first = date.from ?? date.to
-      const last = date.to ?? date.from
-      if (first === undefined || last === undefined) {
-        onChange(O.none())
-      } else if (first.toDateString() === last.toDateString()) {
-        onChange(O.some({ from: dayOfDate(first), to: O.none() }))
-      } else {
-        onChange(O.some({ from: dayOfDate(first), to: O.some(dayOfDate(last)) }))
-      }
+      const start = O.fromUndefinedOr(date.from)
+      const end = O.fromUndefinedOr(date.to)
+      const range = O.all([O.orElse(start, () => end), O.orElse(end, () => start)])
+      onChange(
+        O.map(range, ([first, last]) => ({
+          from: dayOfDate(first),
+          to: first.toDateString() === last.toDateString() ? O.none() : O.some(dayOfDate(last))
+        }))
+      )
     } else if (!multiple && "getTime" in date) {
       onChange(O.some({ from: dayOfDate(date), to: O.none() }))
     }
@@ -105,9 +109,7 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
     )
   )
   const hasValue = O.isSome(value) || O.isSome(quickText)
-  const dateText = O.getOrElse(quickText, () =>
-    O.match(value, { onNone: () => "", onSome: (days) => daysLabel(days.from, days.to, locale) })
-  )
+  const dateText = O.orElse(quickText, () => O.map(value, (days) => daysLabel(days.from, days.to, locale)))
 
   const label = (
     <span className="flex min-w-0 items-center gap-2">
@@ -115,7 +117,7 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
       {hasValue && (
         <>
           <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-          <bdi className="truncate">{dateText}</bdi>
+          <bdi className="truncate">{O.toArray(dateText)}</bdi>
         </>
       )}
     </span>
@@ -170,7 +172,7 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
             onSelect={onSelect}
           />
         ) : (
-          <Calendar captionLayout="dropdown" mode="single" selected={O.getOrUndefined(from)} onSelect={onSelect} />
+          <Calendar captionLayout="dropdown" mode="single" selected={selectedStart} onSelect={onSelect} />
         )}
         {hasValue && (
           <div className="border-t p-3">

@@ -12,12 +12,25 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { cn } from "cn"
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, ListTree, Pin, PinOff, Type } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  ChevronsUpDown,
+  EyeOff,
+  ListTree,
+  Pin,
+  PinOff,
+  Type
+} from "lucide-react"
 import type * as React from "react"
 
 import {
@@ -36,7 +49,7 @@ import { columnWords } from "./ColumnWords.data.ts"
 import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
-import { HeadingFacts, headingEntries } from "./HeadingMenu.rules.ts"
+import { hasFormats, headingEntries, headingFactsOf } from "./HeadingMenu.rules.ts"
 
 /**
  * One choice of the Format submenu: its id, its words, and the column's first value drawn in it (none when that value
@@ -168,28 +181,6 @@ const ActionItem = (props: {
     )
   })
 
-const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingFormats =>
-  formats !== undefined && A.isReadonlyArrayNonEmpty(formats.options)
-
-/**
- * What a heading offers, read from what it is given: the one place a heading's facts are made, for its menu
- * (`headingEntries`) and for whether it is sized (`resizable`).
- *
- * @category constructors
- */
-export const headingFactsOf = (props: DataTableColumnHeaderProps): HeadingFacts =>
-  HeadingFacts.make({
-    plain: props.plain === true,
-    sortable: props.canSort,
-    hideable: props.canHide,
-    formats: hasFormats(props.formats),
-    groups: props.grouping !== undefined,
-    moveLeft: O.isSome(props.moves?.left ?? O.none()),
-    moveRight: O.isSome(props.moves?.right ?? O.none()),
-    pinnable: O.isSome(props.moves?.pin ?? O.none()),
-    unpinnable: O.isSome(props.moves?.unpin ?? O.none())
-  })
-
 /**
  * A column's heading: its label alone when its menu would hold nothing (`headingEntries`), else today's menu with the
  * entries the rule lists.
@@ -205,8 +196,10 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   // The type icon says what the label names; the label is still the heading's name, so the icon is hidden from a
   // screen reader.
   const Icon = props.typeIcon
+  const labelWords = O.fromUndefinedOr(props.labels)
+  const labels = O.isSome(labelWords) ? labelWords.value : english
   return !A.isReadonlyArrayNonEmpty(entries) ? (
-    Icon === undefined ? (
+    P.isUndefined(Icon) ? (
       <div className={cn("truncate", props.className)}>{props.label}</div>
     ) : (
       <div className={cn("flex min-w-0 items-center gap-1.5", props.className)}>
@@ -225,7 +218,7 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
           props.className
         )}
       >
-        {Icon === undefined ? (
+        {P.isUndefined(Icon) ? (
           <bdi className="truncate">{props.label}</bdi>
         ) : (
           <span className="flex min-w-0 items-center gap-1.5">
@@ -250,7 +243,7 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
               onClick={() => props.onSort("Asc")}
             >
               <ChevronUp />
-              {(props.labels ?? english).ascending}
+              {labels.ascending}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               className={menuItem}
@@ -258,18 +251,18 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
               onClick={() => props.onSort("Desc")}
             >
               <ChevronDown />
-              {(props.labels ?? english).descending}
+              {labels.descending}
             </DropdownMenuCheckboxItem>
           </>
         )}
         {A.contains(entries, "Hide") && (
           <DropdownMenuCheckboxItem className={menuItem} checked={false} onClick={props.onHide}>
             <EyeOff />
-            {(props.labels ?? english).hide}
+            {labels.hide}
           </DropdownMenuCheckboxItem>
         )}
         {A.contains(entries, "Format") && hasFormats(props.formats) && <FormatMenu formats={props.formats} />}
-        {A.contains(entries, "GroupBy") && props.grouping !== undefined && (
+        {A.contains(entries, "GroupBy") && P.isNotUndefined(props.grouping) && (
           <DropdownMenuCheckboxItem
             className={menuItem}
             checked={props.grouping.grouped}
@@ -280,16 +273,32 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
           </DropdownMenuCheckboxItem>
         )}
         {A.contains(entries, "MoveLeft") && (
-          <ActionItem action={props.moves?.left ?? O.none()} icon={<ArrowLeft />} words={columnWords.moveLeft} />
+          <ActionItem
+            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.left)}
+            icon={<ArrowLeft />}
+            words={columnWords.moveLeft}
+          />
         )}
         {A.contains(entries, "MoveRight") && (
-          <ActionItem action={props.moves?.right ?? O.none()} icon={<ArrowRight />} words={columnWords.moveRight} />
+          <ActionItem
+            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.right)}
+            icon={<ArrowRight />}
+            words={columnWords.moveRight}
+          />
         )}
         {A.contains(entries, "Pin") && (
-          <ActionItem action={props.moves?.pin ?? O.none()} icon={<Pin />} words={columnWords.pin} />
+          <ActionItem
+            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.pin)}
+            icon={<Pin />}
+            words={columnWords.pin}
+          />
         )}
         {A.contains(entries, "Unpin") && (
-          <ActionItem action={props.moves?.unpin ?? O.none()} icon={<PinOff />} words={columnWords.unpin} />
+          <ActionItem
+            action={O.flatMap(O.fromUndefinedOr(props.moves), (moves) => moves.unpin)}
+            icon={<PinOff />}
+            words={columnWords.unpin}
+          />
         )}
       </DropdownMenuContent>
     </DropdownMenu>

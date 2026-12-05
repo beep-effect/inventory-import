@@ -398,7 +398,7 @@ export declare namespace RateLimitRow {
 }
 
 /**
- * One team row as D1 stores it.
+ * One team row as D1 stores it
  *
  * @category models
  */
@@ -432,7 +432,7 @@ export declare namespace TeamRow {
 }
 
 /**
- * One team member row as D1 stores it.
+ * One team member row as D1 stores it
  *
  * @category models
  */
@@ -462,7 +462,7 @@ export declare namespace TeamMemberRow {
 }
 
 /**
- * One defined role row as D1 stores it.
+ * One defined role row as D1 stores it
  *
  * @category models
  */

@@ -367,7 +367,7 @@ const inRepository = Effect.fn("inRepository")(function* (
   return printed(render(AtomBuildsFinding.atomBuildsSentence)(found))
 })
 
-const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
+const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
 
 const clean = `out: atom-builds:check OK  every atom is built in a .atoms.ts or a .runtime.ts, and Atom.family is called only in packages/client/, which declares perKey (${notRead})`
 
@@ -381,13 +381,16 @@ const outsideWords = (at: string) =>
 
 describe("laws atom-builds, over a repository", () => {
   it.effect(
-    "refuses a new build in a UI package's source, and reads no other file",
+    "refuses a new build in UI package and experiment source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const said = yield* inTree(workspaces, inRepository({ [file]: building(1) }))
       expect(said).toEqual([refused, outsideWords(`${file}:2`)])
       const app = "apps/shop/src/web/Shop.screen.tsx"
       const fromApp = yield* inTree(workspaces, inRepository({ [app]: building(1) }))
       expect(fromApp).toEqual([refused, outsideWords(`${app}:2`)])
+      const scratch = "scratchpad/experiments/probe/Rows.component.tsx"
+      const fromScratch = yield* inTree(workspaces, inRepository({ [scratch]: building(1) }))
+      expect(fromScratch).toEqual([refused, outsideWords(`${scratch}:2`)])
       const notReadHere = yield* inTree(
         workspaces,
         inRepository({
@@ -399,7 +402,11 @@ describe("laws atom-builds, over a repository", () => {
           "packages/foundation/ui-system/ui/src/hooks/use-rows.ts": building(1),
           "packages/catalog/web/src/Rows.d.ts": building(1),
           "packages/catalog/domain/src/Rows.ts": building(1),
-          "apps/shop/src/server/Rows.ts": building(1)
+          "apps/shop/src/server/Rows.ts": building(1),
+          "scratchpad/experiments/probe/test/Rows.component.tsx": building(1),
+          "scratchpad/experiments/probe/Rows.d.mts": building(1),
+          "scratchpad/experiments/probe/.state/Rows.component.tsx": building(1),
+          "scratchpad/Root.ts": building(1)
         })
       )
       expect(notReadHere).toEqual([clean])

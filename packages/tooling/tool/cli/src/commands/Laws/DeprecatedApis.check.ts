@@ -16,9 +16,7 @@
  * - asks `tsgolint` (the linter `tsrs-lint` is a port of, and the one that says it) which project each file has, and
  *   fails on a file that has none, JavaScript included.
  *
- * Two folders are left out, each by name and each a named exception (`leftOut`): `.agents/`, the agent skills,
- * vendored as they were published, most from other people and some from beep-effect; and `scratchpad/`,
- * where an idea is tried under the type-checker only and this law applies when its code graduates into a package.
+ * The agent skills are vendored as published and excluded.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -36,7 +34,6 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -56,11 +53,10 @@ const profile = ".oxlintrc.deprecated-apis.jsonc"
  * as they were published and never run by the app or its checks: 16 of its 18 code files are other people's, and two
  * (the ontology auditor's script and its test) are from Benjamin's own beep-effect. One of the others reads deprecated
  * CSS properties on purpose, to report a page that uses them. Leaving the folder out is his decision
- * (explorations/ideal-architecture/DECISIONS.md, 2026-11-22). The scratchpad is left out by the decision of the same
- * day that made it: the laws on how code is written apply to an experiment when it graduates into a package.
+ * (explorations/ideal-architecture/DECISIONS.md, 2026-11-22).
  * Anything else git would commit is read, a new folder included.
  */
-const leftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`]
+const leftOut: ReadonlyArray<string> = [".agents/"]
 
 /** The profile as it must be: the one rule, an error, and nothing that turns it off or leaves a file out. */
 // literal-case: oxlint's own configuration words (rule levels, options, plugins, globs), as its profile holds them
@@ -178,7 +174,7 @@ export const DeprecatedApisFinding = S.TaggedUnion({
      * @category rendering
      */
     deprecatedApisSentence: schema.match({
-      Clean: () => out("deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"),
+      Clean: () => out("deprecated:check OK  no deprecated API is used (.agents/ is not read)"),
       Refused: () => fail("a deprecated API is used. Move to what its note names:"),
       At: ({ note, place }) => err(`${place}  ${note}`),
       Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),

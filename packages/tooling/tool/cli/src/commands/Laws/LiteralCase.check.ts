@@ -52,7 +52,7 @@ const standard = "docs/standards/schema-first.md"
  *
  * @category predicates
  */
-export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * Every literal member and tag is PascalCase or marked with why, or a refusal and each place

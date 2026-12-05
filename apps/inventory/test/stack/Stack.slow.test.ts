@@ -345,7 +345,13 @@ const sessionsOverSite = (url: string) => {
         )
         MutableHashMap.set(seen, ready.actor.id, ready.actor)
         const at = yield* DateTime.now
-        return SessionVerdict.judged({ member: ready.actor, at, sessionEnds: O.none() })
+        return SessionVerdict.judged({
+          member: ready.actor,
+          at,
+          sessionEnds: O.none(),
+          operator: false,
+          impersonator: O.none()
+        })
       })
       const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
         function* (asked): Effect.fn.Return<O.Option<Member>, never> {

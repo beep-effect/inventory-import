@@ -118,7 +118,7 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
       const member = yield* memberForHeader({ directory, header: headers[actingAsHeader] })
       const at = yield* DateTime.now
-      return SessionVerdict.judged({ member, at, sessionEnds: O.none() })
+      return SessionVerdict.judged({ member, at, sessionEnds: O.none(), operator: false, impersonator: O.none() })
     })
     const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(function* (
       member: Pick<Member, "id" | "organizationId">

@@ -34,7 +34,7 @@ import {
   standingFindingFields,
   unreadFindingCase
 } from "./internal/listed.ts"
-import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -136,7 +136,7 @@ const insteadOf = (at: { readonly name: string; readonly fault: AtomNameFault; r
   })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
-const notRead = `the exported names of every .atoms.ts file of the UI packages are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`
+const notRead = `the exported names of .atoms.ts files in UI packages and scratchpad experiment source are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
@@ -191,7 +191,9 @@ export const atomNames = Effect.fn("AtomNames.atomNames")(function* (): Effect.f
     return A.make(AtomNamesFinding.cases.Unheld.make({}), AtomNamesFinding.cases.Ledger.make({ said: ledger.failure }))
   }
   const packages = yield* uiPackages()
-  const listed = yield* codeFiles((file) => isAtomsFile(file) && !isTest(file) && isUiFile(file, packages))
+  const listed = yield* codeFiles(
+    (file) => isAtomsFile(file) && !isTest(file) && (isScratchSource(file) || isUiFile(file, packages))
+  )
   if (Result.isFailure(listed)) {
     return A.make(AtomNamesFinding.cases.Unheld.make({}), AtomNamesFinding.cases.Unlisted.make({ why: listed.failure }))
   }

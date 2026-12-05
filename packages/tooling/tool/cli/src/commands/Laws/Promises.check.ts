@@ -64,7 +64,6 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -78,12 +77,12 @@ import { checkedPromises } from "./internal/promiseTypes.ts"
 
 /**
  * What is not read, each from the root, a folder with its closing slash: the agent skills, copied as published and run
- * by nothing; the scratchpad, where this law applies when an experiment graduates into a package; and the Alchemy
+ * by nothing; and the Alchemy
  * packages kept as files, held byte for byte to their source by `bun run beep vendor alchemy check` (`vendor/`).
  *
  * @category constants
  */
-export const promisesLeftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`, "vendor/"]
+export const promisesLeftOut: ReadonlyArray<string> = [".agents/", "vendor/"]
 
 /**
  * Where a platform calls in and takes a Promise, with what calls it: the only files that may run an Effect as a

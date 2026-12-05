@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -14,9 +15,17 @@ import * as Atom from "effect/reactivity/Atom"
 import { location } from "@inventory/ui/Route.atoms"
 import { addressNow, navigate } from "@inventory/ui/Route.browser"
 
-import type { AddressEntry } from "./TableAddress.ts"
 import type { AddressRead, ColumnCalculations, ColumnFormats, QueryAddressOptions } from "./TableAddress.rules.ts"
-import { ownsQueryKey, ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView } from "./TableAddress.rules.ts"
+import {
+  ownsQueryKey,
+  ownsViewKey,
+  readQuery,
+  readView,
+  replaceOwned,
+  writeQuery,
+  writeView
+} from "./TableAddress.rules.ts"
+import type { AddressEntry } from "./TableAddress.ts"
 import { TableKeep } from "./TableAddress.ts"
 import { TableQuery } from "./TableQuery.ts"
 import type { TableView } from "./TableView.ts"
@@ -44,14 +53,21 @@ export interface KeptView {
 const entriesOf = (params: URLSearchParams): ReadonlyArray<AddressEntry> => A.fromIterable(params.entries())
 
 // The address with the table's own keys replaced, kept in history's place (a filter is no step back).
-const writeOwned = (owns: (key: string) => boolean, written: ReadonlyArray<AddressEntry>): void => {
+const writeOwned: {
+  (written: ReadonlyArray<AddressEntry>): (owns: (key: string) => boolean) => void
+  (owns: (key: string) => boolean, written: ReadonlyArray<AddressEntry>): void
+} = dual(2, (owns: (key: string) => boolean, written: ReadonlyArray<AddressEntry>): void => {
   const now = addressNow()
   const mark = Str.indexOf("?")(now)
   const path = O.match(mark, { onNone: () => now, onSome: (at) => Str.slice(0, at)(now) })
-  const current = entriesOf(new URLSearchParams(O.match(mark, { onNone: () => "", onSome: (at) => Str.slice(at + 1)(now) })))
-  const text = new URLSearchParams(A.map(replaceOwned(current, owns, written), ([key, value]) => [key, value])).toString()
-  navigate(text === "" ? path : `${path}?${text}`, { replace: true })
-}
+  const current = entriesOf(
+    new URLSearchParams(O.match(mark, { onNone: () => "", onSome: (at) => Str.slice(at + 1)(now) }))
+  )
+  const text = new URLSearchParams(
+    A.map(replaceOwned(current, owns, written), ([key, value]) => [key, value])
+  ).toString()
+  navigate(Str.isEmpty(text) ? path : `${path}?${text}`, { replace: true })
+})
 
 /**
  * The atoms of one table's query: `query`, kept where `keep` says, and `refused`, what the address held that could
@@ -65,12 +81,11 @@ export const keptQuery: {
 } = dual(2, (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery => {
   // Kept while nothing reads it: a table drawn again (its tab shown again) finds what was set on it.
   const local = Atom.keepAlive(Atom.make(TableQuery.empty))
-  const read = Atom.make(
-    (get): AddressRead<TableQuery> =>
-      TableKeep.match(get(keep), {
-        Address: ({ prefix }) => readQuery(entriesOf(get(location).params), { prefix, columns: options.columns }),
-        Local: () => ({ value: get(local), refused: [] })
-      })
+  const read = Atom.make((get): AddressRead<TableQuery> =>
+    TableKeep.match(get(keep), {
+      Address: ({ prefix }) => readQuery(entriesOf(get(location).params), { prefix, columns: options.columns }),
+      Local: () => ({ value: get(local), refused: [] })
+    })
   )
   const query = Atom.writable(
     (get): TableQuery => get(read).value,
@@ -108,30 +123,35 @@ export interface ViewChoices {
 export const keptView: {
   (base: Atom.Atom<TableView>, choices: ViewChoices): (keep: Atom.Atom<TableKeep>) => KeptView
   (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, choices: ViewChoices): KeptView
-} = dual(3, (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, { formats, totals, groupable }: ViewChoices): KeptView => {
-  // Kept while nothing reads it, as the query's own atom is.
-  const local = Atom.keepAlive(
-    Atom.writable(
-      (get): TableView => get.once(base),
-      (ctx, next: TableView) => ctx.setSelf(next)
+} = dual(
+  3,
+  (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, { formats, totals, groupable }: ViewChoices): KeptView => {
+    // Kept while nothing reads it, as the query's own atom is.
+    const local = Atom.keepAlive(
+      Atom.writable(
+        (get): TableView => get.once(base),
+        (ctx, next: TableView) => ctx.setSelf(next)
+      )
     )
-  )
-  const read = Atom.make(
-    (get): AddressRead<TableView> =>
+    const read = Atom.make((get): AddressRead<TableView> =>
       TableKeep.match(get(keep), {
         Address: ({ prefix }) =>
           readView(entriesOf(get(location).params), { prefix, base: get.once(base), formats, totals, groupable }),
         Local: () => ({ value: get(local), refused: [] })
       })
-  )
-  const view = Atom.writable(
-    (get): TableView => get(read).value,
-    (ctx, next: TableView) =>
-      TableKeep.match(ctx.get(keep), {
-        Address: ({ prefix }) =>
-          writeOwned(ownsViewKey(prefix), writeView(next, { prefix, base: ctx.get(base), formats, totals, groupable })),
-        Local: () => ctx.set(local, next)
-      })
-  )
-  return { view, refused: Atom.map(read, (found) => found.refused) }
-})
+    )
+    const view = Atom.writable(
+      (get): TableView => get(read).value,
+      (ctx, next: TableView) =>
+        TableKeep.match(ctx.get(keep), {
+          Address: ({ prefix }) =>
+            writeOwned(
+              ownsViewKey(prefix),
+              writeView(next, { prefix, base: ctx.get(base), formats, totals, groupable })
+            ),
+          Local: () => ctx.set(local, next)
+        })
+    )
+    return { view, refused: Atom.map(read, (found) => found.refused) }
+  }
+)

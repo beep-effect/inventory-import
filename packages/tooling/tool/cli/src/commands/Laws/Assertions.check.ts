@@ -62,7 +62,6 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { jsoncOf, readEntries, readLine } from "../../Text.schema.ts"
@@ -473,7 +472,7 @@ const reachesCastThrough: {
 })
 
 const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
-const ownFiles = PathFilter.select(["**", "!.agents/**", "!.codex/**", `!${scratchpadFolder}/**`, "!vendor/**"], {
+const ownFiles = PathFilter.select(["**", "!.agents/**", "!.codex/**", "!vendor/**"], {
   dot: true
 })
 
@@ -549,8 +548,6 @@ const Profile = jsoncOf(
       S.Literal(".agents/**"),
       // literal-case: file glob in the oxlint configuration
       S.Literal(".codex/**"),
-      // literal-case: file glob in the oxlint configuration
-      S.Literal("scratchpad/**"),
       // literal-case: file glob in the oxlint configuration
       S.Literal("vendor/**"),
       // literal-case: file glob in the oxlint configuration

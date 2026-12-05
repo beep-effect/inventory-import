@@ -1,6 +1,6 @@
 /**
- * Every template runs as written: `scratch new` makes an experiment from each, and then the real test runner and
- * the real type-checker, with the Effect diagnostics, pass over all of them. Slow, because it starts both.
+ * Every template runs as written. `scratch new` makes each experiment before its tests, formatter, linter, compiler,
+ * and Effect diagnostics run.
  *
  * The experiments are made in a temporary repository, not in this one's scratchpad: its scratchpad is built from the
  * configuration the CLI keeps (ScratchFiles.data.ts), so nothing of this repository's scratchpad is read, and its
@@ -66,7 +66,13 @@ const templates = proverInstalled
   ? (["probe", "service", "screen", "verify", "served"] as const)
   : (["probe", "service", "screen"] as const)
 
-const copied = ["tsconfig.base.json"]
+const copied = [
+  ".oxfmtrc.json",
+  ".oxlintrc.atoms.jsonc",
+  ".oxlintrc.web.jsonc",
+  "tsconfig.base.json",
+  "packages/foundation/ui-system/ui/src/theme.css"
+]
 
 /**
  * The scratchpad of the temporary repository, as the CLI keeps it: the root's compiler profile, its package.json and
@@ -236,14 +242,34 @@ describe("the scratchpad's templates", () => {
           const scratch = yield* aScratchpad()
           yield* Effect.forEach(
             templates,
-            (template) => scratchNew({ name: `try-${template}`, template, question: "" }),
+            (template) =>
+              scratchNew({
+                name:
+                  template === "probe"
+                    ? "z"
+                    : template === "service"
+                      ? "formatter-at-maximum-experiment-length12"
+                      : `try-${template}`,
+                template,
+                question: ""
+              }),
             { concurrency: 1, discard: true }
           )
           const tests = yield* testsIn(scratch)
           const types = yield* repo.run(repo.join(here, "node_modules/.bin/tsrs"), ["-p", "tsconfig.json"], {
             cwd: scratch
           })
-          return { tests, types }
+          const format = yield* repo.run(repo.join(here, "node_modules/.bin/oxfmt"), [
+            "--check",
+            "scratchpad/experiments"
+          ])
+          const lint = yield* repo.run(repo.join(here, "node_modules/.bin/oxlint"), [
+            "--quiet",
+            "-c",
+            "scratchpad/.oxlintrc.json",
+            "scratchpad/experiments"
+          ])
+          return { tests, types, format, lint }
         })
       )
       const { code, report } = result.tests
@@ -263,6 +289,8 @@ describe("the scratchpad's templates", () => {
         tests: proverInstalled ? "10 of 10" : "4 of 4",
         failed: []
       })
+      expect(result.format.code, `${result.format.stdout}${result.format.stderr}`).toBe(0)
+      expect(result.lint.code, `${result.lint.stdout}${result.lint.stderr}`).toBe(0)
       expect({ code: result.types.code, said: `${result.types.stdout}${result.types.stderr}` }).toEqual({
         code: 0,
         said: ""

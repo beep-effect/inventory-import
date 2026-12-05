@@ -5,9 +5,9 @@
  *
  * **Details**
  *
- * The law excludes agent configuration, vendored files and documentation. Scratchpad code has its own
- * directive check. For the remaining files, the ledger records the exact count per file and permits only
- * decreases against main. Remove the entry when a file’s last suppression is gone.
+ * The law excludes agent configuration, vendored files and documentation; scratchpad code is read like any other.
+ * For the remaining files, the ledger records the exact count per file and permits only
+ * decreases against main. Remove the entry when a file 19s last suppression is gone.
  *
  * @packageDocumentation
  */
@@ -22,7 +22,6 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -36,7 +35,7 @@ import { readLedgerScope } from "./internal/listed.ts"
  *
  * @category constants
  */
-export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/", `${scratchpadFolder}/`]
+export const diagnosticsLeftOut: ReadonlyArray<string> = [".agents/", "vendor/", "docs/"]
 
 const isLeftOut = (file: string): boolean => A.some(diagnosticsLeftOut, (path) => Str.startsWith(path)(file))
 

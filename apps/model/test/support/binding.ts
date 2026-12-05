@@ -93,7 +93,13 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
       Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     )
     const at = yield* DateTime.now
-    return SessionVerdict.judged({ member: memberOf(named), at, sessionEnds: O.none() })
+    return SessionVerdict.judged({
+      member: memberOf(named),
+      at,
+      sessionEnds: O.none(),
+      operator: false,
+      impersonator: O.none()
+    })
   })
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (asked): Effect.fn.Return<O.Option<Member>> {

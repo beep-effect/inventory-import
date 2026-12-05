@@ -14,24 +14,33 @@ import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../../internal/identity.ts"
 
+// literal-case: Better Auth's organization plugin stores these action names in lowercase
 const OrganizationAction = LiteralKit(["update", "delete"]).pipe(
   $I.annotate("OrganizationAction", { description: "An organization action the plugin can allow" })
 )
+// literal-case: Better Auth's organization plugin stores these action names in lowercase
 const MemberAction = LiteralKit(["create", "update", "delete"]).pipe(
   $I.annotate("MemberAction", { description: "A member action the plugin can allow" })
 )
+// literal-case: Better Auth's organization plugin stores these action names in lowercase
 const InvitationAction = LiteralKit(["create", "cancel"]).pipe(
   $I.annotate("InvitationAction", { description: "An invitation action the plugin can allow" })
 )
+// literal-case: Better Auth's organization plugin stores these action names in lowercase
 const TeamAction = LiteralKit(["create", "update", "delete"]).pipe(
   $I.annotate("TeamAction", { description: "A team action the plugin can allow" })
 )
+// literal-case: Better Auth's organization plugin stores these action names in lowercase
 const AccessAction = LiteralKit(["create", "read", "update", "delete"]).pipe(
   $I.annotate("AccessAction", { description: "A defined-role action the plugin can allow" })
 )
 
 /**
- * The plugin permissions a role keeps, one list for each resource.
+ * The organization plugin's permissions a role keeps. A defined role can only take actions away.
+ *
+ * **Details**
+ *
+ * One list for each resource.
  *
  * @category models
  */
@@ -81,7 +90,11 @@ export declare namespace PluginPermissions {
   }
 }
 
-/** Plugin permissions held by an admin, the plugin's owner. */
+/**
+ * Plugin permissions held by an admin, the plugin's owner.
+ *
+ * @category constructors
+ */
 export const adminPluginPermissions = PluginPermissions.make({
   organization: ["update", "delete"],
   member: ["create", "update", "delete"],
@@ -90,7 +103,11 @@ export const adminPluginPermissions = PluginPermissions.make({
   ac: ["create", "read", "update", "delete"]
 })
 
-/** Plugin permissions held by an editor or a viewer: they may read defined roles and change nothing else here. */
+/**
+ * Plugin permissions held by an editor or a viewer: they may read defined roles and change nothing else here.
+ *
+ * @category constructors
+ */
 export const memberPluginPermissions = PluginPermissions.make({
   organization: [],
   member: [],
@@ -108,7 +125,11 @@ export const pluginPermissionsOf = (role: Role): PluginPermissions =>
   role === "admin" ? adminPluginPermissions : memberPluginPermissions
 
 /**
- * A name an admin gives a role, other than the three stored roles and the plugin's own owner and member names.
+ * The name an admin gives a role. It is not admin, editor or viewer.
+ *
+ * **Details**
+ *
+ * The name is other than the three stored roles and the plugin's own owner and member names.
  *
  * @category models
  */
@@ -141,4 +162,9 @@ export declare namespace DefinedRoleName {
   export type Encoded = string
 }
 
+/**
+ * A team action the plugin can allow.
+ *
+ * @category models
+ */
 export type TeamActionName = "create" | "update" | "delete"

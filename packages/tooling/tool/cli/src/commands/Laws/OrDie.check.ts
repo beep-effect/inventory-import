@@ -65,7 +65,7 @@ const standard = "docs/standards/errors.md"
  *
  * @category constants
  */
-export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const orDieRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * No failure is made a defect without naming it (Effect.orDie), or a refusal and each place

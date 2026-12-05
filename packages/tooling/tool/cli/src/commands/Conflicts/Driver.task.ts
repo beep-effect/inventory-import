@@ -226,11 +226,11 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
   const [clause, troubles] = yield* setKeepalive()
   const said = (head: string): string => O.match(clause, { onNone: () => head, onSome: (words) => `${head}; ${words}` })
   if (yield* repo.exists(repo.join(repo.root, "lefthook.yml"))) {
-    const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", "pre-push"])
+    const hook = yield* repo.run("bun", ["run", "--silent", "lefthook", "install", "pre-push", "pre-commit"])
     if (hook.code !== 0)
       return yield* RepoError.make({
         path: "lefthook",
-        message: `Could not install the publication hook: ${hook.stderr || hook.stdout}`
+        message: `Could not install the publication and lint:fix hooks: ${hook.stderr || hook.stdout}`
       })
   }
   const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])

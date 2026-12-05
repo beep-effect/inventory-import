@@ -1,5 +1,11 @@
-// The page's start. Served by `bun run beep scratch serve` at /experiments/data-table/; the app never loads it.
+/**
+ * Mounts the data table in the experiment's page.
+ *
+ * @packageDocumentation
+ */
+
 import { RegistryProvider } from "@effect/atom-react"
+import * as O from "effect/Option"
 
 import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"
@@ -11,9 +17,9 @@ import { DataTableScreen } from "./DataTable.screen.tsx"
 
 import "./screen.css"
 
-const root = document.getElementById("root")
-if (root !== null) {
-  ReactDOMClient.createRoot(root).render(
+const root = O.fromNullishOr(document.getElementById("root"))
+if (O.isSome(root)) {
+  ReactDOMClient.createRoot(root.value).render(
     <React.StrictMode>
       <RegistryProvider>
         <ThemeProvider>

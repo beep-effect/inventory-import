@@ -46,7 +46,7 @@ const places = (report: Report) =>
   A.map(printed(report), (line) => O.getOrElse(A.head(Str.split("  ")(line)), () => line))
 
 const notRead =
-  "apps/ and packages/ are read but tests and the kit's hashed files; the files in ledgers/unchecked.json are listed"
+  "apps/ and packages/ and scratchpad/ are read but tests and the kit's hashed files; the files in ledgers/unchecked.json are listed"
 
 const clean = `out: unchecked:check OK  no constructor's checks are turned off outside a schema's decode (${notRead})`
 

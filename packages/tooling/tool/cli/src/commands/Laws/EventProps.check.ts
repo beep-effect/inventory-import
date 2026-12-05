@@ -35,7 +35,7 @@ import {
   unreadFindingCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -48,7 +48,7 @@ export const eventPropsLedger = ledgerShard("event-props")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Selects owned UI source files while excluding tests.
+ * Selects owned UI source files and scratchpad experiment source while excluding tests.
  *
  * **Example** (Checking the event props of a review component)
  *
@@ -65,10 +65,11 @@ const standard = "docs/standards/building-screens.md"
 export const eventPropsRead =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
-    isUiFile(file, packages) &&
-    !isTest(file) &&
-    !Str.endsWith(".d.ts")(file) &&
-    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
+    isScratchSource(file) ||
+    (isUiFile(file, packages) &&
+      !isTest(file) &&
+      !Str.endsWith(".d.ts")(file) &&
+      A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file)))
 
 /**
  * Every prop named on<X> is a function, or a refusal and each one that is not
@@ -156,7 +157,7 @@ const insteadOf = (at: { readonly prop: string; readonly kind: EventPropKind; re
   })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
-const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ${eventPropsLedger} are listed`
+const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; the files in ${eventPropsLedger} are listed`
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {

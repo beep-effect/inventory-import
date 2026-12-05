@@ -68,6 +68,7 @@ export declare namespace StoredActivity {
     readonly organizationId: string
     readonly actorId: string
     readonly actorName: string
+    readonly operator: string | null
     readonly action: string
     readonly detail: string
     readonly agent: string | null
