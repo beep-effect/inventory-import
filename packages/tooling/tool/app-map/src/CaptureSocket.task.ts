@@ -112,9 +112,14 @@ const forwardedControl = ({
   (keepAlive({ type: frame.type, modern }) ||
     (!modern && frame.type === "connection_error" && Phase.is.WaitingForAck(phase)))
 
-const terminalReply = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
-  (frame.type === "complete" && frame.payload === undefined) ||
-  (frame.type === "error" && (modern ? A.isArray(frame.payload) : isObject(frame.payload)))
+const terminalReply = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) => {
+  // The protocol's own words, a plain string field rather than a union of this repository's.
+  const { type, payload } = frame
+  return (
+    (type === "complete" && payload === undefined) ||
+    (type === "error" && (modern ? A.isArray(payload) : isObject(payload)))
+  )
+}
 
 const dataReply = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
   frame.type === (modern ? "next" : "data") && isObject(frame.payload)
