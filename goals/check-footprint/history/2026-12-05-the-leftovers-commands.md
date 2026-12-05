@@ -81,4 +81,4 @@ niced, as listings; nothing was removed:
 - A branch merged by squash leaves a HEAD that is no ancestor of `origin/main`, so its worktree is not listed.
 - A stack's memory is its processes' resident memory; their swap is not read.
 
-The two-hour quiet window for worktrees is [a delegated decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-merged-worktrees-quiet-for-two-hours.md), waiting for Benjamin to confirm it.
+The two-hour quiet window for worktrees is [Benjamin's decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-merged-worktrees-quiet-for-two-hours.md).
