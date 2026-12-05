@@ -159,8 +159,7 @@ const isTracerLogger = (value: unknown): boolean => {
 
 const containsTracer = (list: unknown): boolean => {
   const listed = bare(list)
-  return
-  isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
+  return isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
 }
 
 /** True for an options object that says `mergeWithExisting: true`, so the loggers already there are kept. */
