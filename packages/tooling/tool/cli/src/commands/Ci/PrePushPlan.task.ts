@@ -418,7 +418,9 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
     command: "bun",
     args: step.args,
     env: prePushStepEnv({ step, home, tmp, push, recordedBy }),
-    live: !capture
+    live: !capture,
+    // A step's work outlives a person's patience: a guard ends it if the push is killed outright.
+    guarded: true
   })
   if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)
   if (capture && Str.isNonEmpty(answer.stderr)) yield* Console.error(answer.stderr)
