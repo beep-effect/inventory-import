@@ -21,6 +21,8 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -459,30 +461,32 @@ const sameMark = S.toEquivalence(MarkReading)
  * (decision 12), and theirs in turn. A cycle stops at the class seen twice.
  */
 const lineage: {
-  (key: string, seen: ReadonlyArray<string>): (vocabulary: Vocabulary) => ReadonlyArray<string>
-  (vocabulary: Vocabulary, key: string, seen: ReadonlyArray<string>): ReadonlyArray<string>
-} = dual(3, (vocabulary: Vocabulary, key: string, seen: ReadonlyArray<string>): ReadonlyArray<string> => {
-  if (A.contains(seen, key)) {
-    return seen
-  }
-  const next: ReadonlyArray<string> = [...seen, key]
-  return O.match(R.get(vocabulary.classes, key), {
-    onNone: () => next,
-    onSome: (term) =>
-      A.reduce(
-        [...(ParentLink.guards.Local(term.parent) ? [term.parent.key] : []), ...term.categoryParents],
-        next,
-        (walked, above) => lineage(vocabulary, above, walked)
-      )
-  })
-})
+  (key: string): (vocabulary: Vocabulary) => Iterable<string>
+  (vocabulary: Vocabulary, key: string): Iterable<string>
+} = dual(2, (vocabulary: Vocabulary, key: string): Iterable<string> =>
+  (function* (): Generator<string> {
+    const pending = [key]
+    const seen = MutableHashSet.empty<string>()
+    while (A.isArrayNonEmpty(pending)) {
+      const next = A.lastNonEmpty(pending)
+      pending.pop()
+      if (MutableHashSet.has(seen, next)) continue
+      MutableHashSet.add(seen, next)
+      yield next
+      const term = R.get(vocabulary.classes, next)
+      if (O.isNone(term)) continue
+      for (const parent of A.reverse(term.value.categoryParents)) pending.push(parent)
+      if (ParentLink.guards.Local(term.value.parent)) pending.push(term.value.parent.key)
+    }
+  })()
+)
 
 /** Whether `domain` is absent or names `key` or one of its ancestors. */
 const domainFits: {
   (domain: O.Option<string>, key: string): (vocabulary: Vocabulary) => boolean
   (vocabulary: Vocabulary, domain: O.Option<string>, key: string): boolean
 } = dual(3, (vocabulary: Vocabulary, domain: O.Option<string>, key: string): boolean =>
-  O.match(domain, { onNone: () => true, onSome: (named) => A.contains(lineage(vocabulary, key, []), named) })
+  O.match(domain, { onNone: () => true, onSome: (named) => Iterable.contains(lineage(vocabulary, key), named) })
 )
 
 /**
@@ -749,7 +753,7 @@ const pathFindings: {
         const nodeFindings = O.contains(nodeSide, node.value)
           ? []
           : [bad(`${step.property}'s ${nodeSideName} is not ${node.value}, the class of the node it makes`)]
-        const parentFindings = O.exists(parentSide, (side) => A.contains(lineage(vocabulary, parent, []), side))
+        const parentFindings = O.exists(parentSide, (side) => Iterable.contains(lineage(vocabulary, parent), side))
           ? []
           : [bad(`${step.property}'s ${parentSideName} is neither ${parent} nor an ancestor of it`)]
         const fixedFindings = A.flatMap(step.fixed, (fix) => {
@@ -924,7 +928,6 @@ const recordFindings: {
     })
     return { ...marked, findings: [...notation, ...marked.findings] }
   })
-  const found = [...retired, ...A.flatMap(fields, (field) => field.findings)]
   const subjects = A.filterMap(
     fields,
     Filter.fromPredicateOption((field) => field.subject)
@@ -935,24 +938,25 @@ const recordFindings: {
   )
   // Decision 135: a class that stores no id is named by the record's own annotations alone, and by no field.
   const unkeyed = storesNoId(vocabulary, record)
-  if (subjects.length !== (unkeyed ? 0 : 1)) {
-    found.push(
-      finding(
-        entry,
-        "P4",
-        none,
-        unkeyed
-          ? `${record} stores no id, so no field may name it: ${A.join(subjects, ", ")}`
-          : `${subjects.length} fields name the record's class; exactly one must: ${A.join(subjects, ", ")}`
-      )
-    )
-  }
-  if (tenants.length > 1) {
-    found.push(
-      finding(entry, "P6", none, `fields ${A.join(tenants, ", ")} each name a property ranging over the tenant`)
-    )
-  }
-  return found
+  return [
+    ...retired,
+    ...A.flatMap(fields, (field) => field.findings),
+    ...(subjects.length === (unkeyed ? 0 : 1)
+      ? []
+      : [
+          finding(
+            entry,
+            "P4",
+            none,
+            unkeyed
+              ? `${record} stores no id, so no field may name it: ${A.join(subjects, ", ")}`
+              : `${subjects.length} fields name the record's class; exactly one must: ${A.join(subjects, ", ")}`
+          )
+        ]),
+    ...(tenants.length > 1
+      ? [finding(entry, "P6", none, `fields ${A.join(tenants, ", ")} each name a property ranging over the tenant`)]
+      : [])
+  ]
 })
 
 /**

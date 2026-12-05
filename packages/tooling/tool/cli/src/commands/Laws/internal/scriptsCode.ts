@@ -27,6 +27,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -461,18 +462,16 @@ const placesOfKey = (
  */
 export const workflowPlaces = (text: string): ReadonlyArray<WorkflowPlace> => {
   const lines = Str.split("\n")(text)
-  const places: Array<WorkflowPlace> = []
-  let at = 0
-  while (at < lines.length) {
+  const groups = Iterable.unfold(0, (at): O.Option<readonly [ReadonlyArray<WorkflowPlace>, number]> => {
+    if (at >= lines.length) return O.none()
     const key = keyAt(lines, at)
-    if (O.isNone(key)) {
-      at += 1
-      continue
-    }
+    if (O.isNone(key)) return O.some([[], at + 1])
     const end = endOfKey(lines, { at, indent: key.value.indent })
-    places.push(...placesOfKey({ ...key.value, line: at + 1, body: bodyOf(lines, { at, end }) }))
     // A block scalar's lines are its text, never keys; a mapping's lines below are read as keys in their turn.
-    at = key.value.block ? end : at + 1
-  }
-  return places
+    return O.some([
+      placesOfKey({ ...key.value, line: at + 1, body: bodyOf(lines, { at, end }) }),
+      key.value.block ? end : at + 1
+    ])
+  })
+  return A.fromIterable(Iterable.flatten(groups))
 }

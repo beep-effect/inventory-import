@@ -243,29 +243,22 @@ const isStringLiteralType = (node: Node): boolean =>
  *
  * @category getters
  */
-export const literalUnionAliases = (program: Node): ReadonlyArray<number> => {
-  const found: Array<number> = []
-  const left: Array<Node> = [program]
-  for (let node = left.pop(); node !== undefined; node = left.pop()) {
-    if (node.type === "TSModuleDeclaration" && node["declare"] === true) continue
-    if (
-      node.type === "TSTypeAliasDeclaration" &&
-      O.match(child(node, "typeAnnotation"), {
-        onNone: () => false,
-        onSome: (type) =>
-          type.type === "TSUnionType" &&
-          A.match(nodes(type["types"]), {
-            onEmpty: () => false,
-            onNonEmpty: (members) => A.length(members) > 1 && A.every(members, isStringLiteralType)
-          })
-      })
-    ) {
-      found.push(node.start)
+export const literalUnionAliases = (program: Node): ReadonlyArray<number> =>
+  A.unfold(A.make(program), (left) => {
+    for (let node = left.pop(); node !== undefined; node = left.pop()) {
+      if (node.type === "TSModuleDeclaration" && node["declare"] === true) continue
+      const matches =
+        node.type === "TSTypeAliasDeclaration" &&
+        O.exists(child(node, "typeAnnotation"), (type) => {
+          if (type.type !== "TSUnionType") return false
+          const members = nodes(type["types"])
+          return A.length(members) > 1 && A.every(members, isStringLiteralType)
+        })
+      for (const next of A.reverse(children(node))) left.push(next)
+      if (matches) return O.some([node.start, left])
     }
-    for (const next of A.reverse(children(node))) left.push(next)
-  }
-  return found
-}
+    return O.none()
+  })
 
 /** The name a call's callee starts from: `it` for `it.effect.each(…)`, through members and calls. */
 const calleeRoot = (node: Node): string => {

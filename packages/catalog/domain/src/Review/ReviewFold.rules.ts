@@ -12,11 +12,13 @@
 
 import * as A from "effect/Array"
 import { dual, identity } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -357,23 +359,38 @@ export const coveredIn: {
 } = dual(2, (instances: Instances, row: string): boolean => A.isReadonlyArrayNonEmpty(patchesOver(instances, row)))
 
 /**
- * Every row's decision, read through its groups: what `foldRow` gives each row an instance names, with the groups
- * walked once, so a file's 50,000 rows are not each asked of every group.
+ * Every row's decision, read through its groups: what `foldRow` gives each row an instance names, by visiting only the
+ * rows the groups name. A file's 50,000 rows are not each asked of every group.
  *
  * @category getters
  */
 export const fold = (instances: Instances): SavedDecisions => {
-  const decisions = MutableHashMap.fromIterable(
-    A.map(R.toEntries(instances.own), ([row, own]) => [row, own.decision] as const)
+  const own = A.map(R.toEntries(instances.own), ([row, own]) => [row, own.decision] as const)
+  const patches = Iterable.flatMap(A.sort(instances.groups, byChange), (group) =>
+    group.undoneAt === 0
+      ? Iterable.flatMap(group.parts, ({ rows, patch }) =>
+          Iterable.map(
+            Iterable.filter(HashSet.fromIterable(rows), (row) => !decidedSince(instances, row, group)),
+            (row) => [row, patch] as const
+          )
+        )
+      : []
   )
-  for (const group of A.sort(instances.groups, byChange)) {
-    if (group.undoneAt !== 0) continue
-    for (const part of group.parts) {
-      for (const row of HashSet.fromIterable(part.rows)) {
-        if (decidedSince(instances, row, group)) continue
-        MutableHashMap.set(decisions, row, applyPatch(MutableHashMap.get(decisions, row), part.patch))
-      }
-    }
-  }
-  return R.fromEntries(decisions)
+  const decisions = Iterable.reduce(patches, HashMap.fromIterable(own), (held, [row, patch]) =>
+    HashMap.set(held, row, applyPatch(HashMap.get(held, row), patch))
+  )
+  // Visit keys in write order so the record keeps the first position of each row.
+  return R.fromEntries(
+    Iterable.filterMap(
+      Iterable.appendAll(
+        Iterable.map(own, ([row]) => row),
+        Iterable.map(patches, ([row]) => row)
+      ),
+      (row) =>
+        Result.fromOption(
+          O.map(HashMap.get(decisions, row), (decision) => [row, decision] as const),
+          () => row
+        )
+    )
+  )
 }

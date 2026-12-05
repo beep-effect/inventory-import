@@ -216,13 +216,12 @@ export function* planTables({ text, first }: { readonly text: string; readonly f
     const heading = cellsOf(line)
     if (O.isNone(heading)) continue
     const start = i + first
-    const rows: Array<{ readonly line: number; readonly cells: ReadonlyArray<string> }> = []
-    i++
-    while (i + 1 < lines.length) {
-      const cells = cellsOf(lines[i + 1] ?? "")
-      if (O.isNone(cells)) break
-      rows.push({ line: ++i + first, cells: cells.value })
-    }
+    const rows = A.unfold(i + 2, (index) =>
+      index < lines.length
+        ? O.map(cellsOf(lines[index] ?? ""), (cells) => [{ line: index + first, cells }, index + 1])
+        : O.none()
+    )
+    i += 1 + rows.length
     yield { line: start, heading: heading.value, status: A.findFirstIndex(heading.value, isStatusHeading), rows }
   }
 }

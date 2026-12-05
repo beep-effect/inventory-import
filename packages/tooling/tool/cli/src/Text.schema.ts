@@ -744,8 +744,9 @@ const fieldsOf = (text: string): Readonly<Record<string, string>> => {
       O.match({ onNone: () => Result.failVoid, onSome: Result.succeed })
     )
   )
-  return A.reduce(pairs, R.empty<string, string>(), (fields, [name, value]) =>
-    R.has(fields, name) ? fields : R.set(fields, name, value)
+  return R.map(
+    A.groupBy(pairs, ([name]) => name),
+    (group) => A.headNonEmpty(group)[1]
   )
 }
 

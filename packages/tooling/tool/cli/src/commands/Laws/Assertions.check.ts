@@ -45,7 +45,9 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
 import * as P from "effect/Predicate"
@@ -227,21 +229,25 @@ const UnsafeModuleSpecifier = S.String.check(
 
 const isUnsafeModule = S.is(UnsafeModuleSpecifier)
 
-/** Every node under `root`, depth first, with the parent of each. */
-const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
-  const nodes: Array<Node> = []
-  const parents = new WeakMap<Node, Node>()
-  const left: Array<Node> = [root]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    nodes.push(node)
-    for (const next of children(node)) {
-      parents.set(next, node)
-      left.push(next)
-    }
+/** The root and its descendants, in depth-first order with the last child visited first. */
+function* walk(root: Node): Generator<readonly [node: Node, parent: Node | undefined]> {
+  const pending: Array<readonly [Node, Node | undefined]> = [[root, undefined]]
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const [node] = next
+    yield next
+    for (const child of children(node)) pending.push([child, node])
   }
-  return { nodes, parents }
+}
+
+/** Every node under `root` and its parent by object identity. */
+const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
+  const entries = A.fromIterable(walk(root))
+  return {
+    nodes: A.map(entries, ([node]) => node),
+    parents: new WeakMap(
+      A.flatMap(entries, ([node, parent]) => (parent === undefined ? [] : [[node, parent] as const]))
+    )
+  }
 }
 
 export type UnsafeCall = Data.TaggedEnum<{
@@ -271,24 +277,26 @@ export const unsafeCalls = (input: { readonly file: string; readonly source: str
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
   const { nodes, parents } = walked(read.program.value)
-  const names: Array<string> = ["unsafeAssert"]
-  const namespaces: Array<string> = []
-  for (const node of nodes) {
-    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || !isUnsafeModule(node["source"]["value"]))
-      continue
-    for (const specifier of children(node)) {
-      if (!isNode(specifier["local"])) continue
-      const name = specifier["local"]["name"]
-      if (!P.isString(name)) continue
-      if (specifier.type === "ImportNamespaceSpecifier") namespaces.push(name)
-      if (
-        specifier.type === "ImportSpecifier" &&
-        isNode(specifier["imported"]) &&
-        specifier["imported"]["name"] === "unsafeAssert"
-      )
-        names.push(name)
-    }
-  }
+  const specifiers = A.flatMap(nodes, (node) =>
+    node.type === "ImportDeclaration" && isNode(node["source"]) && isUnsafeModule(node["source"]["value"])
+      ? children(node)
+      : []
+  )
+  const localName = (specifier: Node): ReadonlyArray<string> =>
+    isNode(specifier["local"]) && P.isString(specifier["local"]["name"]) ? [specifier["local"]["name"]] : []
+  const namespaces = A.flatMap(specifiers, (specifier) =>
+    specifier.type === "ImportNamespaceSpecifier" ? localName(specifier) : []
+  )
+  const names = A.prepend(
+    A.flatMap(specifiers, (specifier) =>
+      specifier.type === "ImportSpecifier" &&
+      isNode(specifier["imported"]) &&
+      specifier["imported"]["name"] === "unsafeAssert"
+        ? localName(specifier)
+        : []
+    ),
+    "unsafeAssert"
+  )
   // A helper value may not escape into a wrapper, assignment or re-export, where its calls could evade accounting.
   // Type references describe the function rather than invoking it and are outside this value-use restriction.
   const indirect = A.filter(nodes, (node) => {
@@ -611,15 +619,9 @@ export const countAssertions = (input: { readonly file: string; readonly source:
       type["typeName"]["name"] === "const"
     )
   }
-  let count = 0
-  const left: Array<Node> = [read.program.value]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (node.type === "TSTypeAssertion" || (node.type === "TSAsExpression" && !asConst(node))) count += 1
-    for (const next of children(node)) left.push(next)
-  }
-  return count
+  return Iterable.reduce(walk(read.program.value), 0, (count, [node]) =>
+    node.type === "TSTypeAssertion" || (node.type === "TSAsExpression" && !asConst(node)) ? count + 1 : count
+  )
 }
 
 /**
@@ -1243,25 +1245,32 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
   readonly base: AtBase
   readonly ledger: UnsafeApprovals
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const problems: Array<string> = []
   if (atBaseIs.Refused(base)) return [base.problem]
-  if (atBaseIs.NoBase(base)) return problems
+  if (atBaseIs.NoBase(base)) return []
   const joined = yield* joinedAt(decodeUnsafe)({ commit: base.commit, shard: unsafeAssertionsLedger })
-  if (Result.isFailure(joined)) return A.append(problems, joined.failure)
+  if (Result.isFailure(joined)) return [joined.failure]
   // A base with no part anywhere holds no approval, so each entry is new there and needs its decision.
   const before = O.getOrElse(joined.success, (): UnsafeApprovals => ({}))
-  for (const [file, reasons] of R.toEntries(ledger)) {
-    const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
-    for (const [reason, approval] of R.toEntries(reasons)) {
-      const wasCount = O.getOrElse(R.get(held, reason), () => 0)
-      if (approval.count <= wasCount) continue
-      const standing = yield* decisionStandingOf({ approval, file, reason })
-      const refusal = approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
-      if (O.isSome(refusal)) problems.push(refusal.value)
-    }
-  }
-  return problems
+  const byFile = yield* Effect.forEach(
+    R.toEntries(ledger),
+    ([file, reasons]) => {
+      const was = O.getOrElse(R.get(base.renamed, file), () => file)
+      const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
+      return Effect.forEach(
+        R.toEntries(reasons),
+        ([reason, approval]) => {
+          const wasCount = O.getOrElse(R.get(held, reason), () => 0)
+          if (approval.count <= wasCount) return Effect.succeed(O.none<string>())
+          return Effect.map(decisionStandingOf({ approval, file, reason }), (standing) =>
+            approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
+          )
+        },
+        { concurrency: 1 }
+      )
+    },
+    { concurrency: 1 }
+  )
+  return A.getSomes(A.flatten(byFile))
 })
 
 const unsafeCallCounts = ({
@@ -1271,20 +1280,27 @@ const unsafeCallCounts = ({
   readonly file: string
   readonly calls: ReadonlyArray<UnsafeCall>
 }): { readonly counts: Record<string, number>; readonly invalid: ReadonlyArray<string> } => {
-  const invalid: Array<string> = []
-  let counts: Record<string, number> = {}
-  for (const call of calls)
-    UnsafeCall.$match(call, {
-      Indirect: () => {
-        invalid.push(
+  const reasons = A.filterMap(
+    calls,
+    Filter.fromPredicateOption((call) =>
+      UnsafeCall.$match(call, { Indirect: () => O.none<string>(), Literal: ({ reason }) => O.some(reason) })
+    )
+  )
+  return {
+    counts: R.map(
+      A.groupBy(reasons, (reason) => reason),
+      (group) => group.length
+    ),
+    invalid: A.flatMap(
+      calls,
+      UnsafeCall.$match({
+        Indirect: () => [
           `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
-        )
-      },
-      Literal: ({ reason }) => {
-        counts = { ...counts, [reason]: O.getOrElse(R.get(counts, reason), () => 0) + 1 }
-      }
-    })
-  return { counts, invalid }
+        ],
+        Literal: () => []
+      })
+    )
+  }
 }
 
 /**
@@ -1304,31 +1320,43 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   )
   if (Result.isFailure(decoded)) return [decoded.failure]
   const ledger = decoded.success
-  const actual: Record<string, Record<string, number>> = {}
-  let problems: Array<string> = []
-  let total = 0
-  for (const file of files) {
-    const calls = unsafeCalls({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-    if (A.isReadonlyArrayEmpty(calls)) continue
-    const { counts, invalid } = unsafeCallCounts({ file, calls })
-    total += calls.length
-    problems = A.appendAll(problems, invalid)
-    actual[file] = counts
-  }
-  if (total >= 15) problems.push(`unsafeAssert has ${total} calls: fewer than 15 are allowed`)
-  for (const file of A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger)))) {
+  const examined = yield* Effect.forEach(
+    files,
+    (file) =>
+      repo.text(repo.join(repo.root, file)).pipe(
+        Effect.map((source) => {
+          const calls = unsafeCalls({ file, source })
+          return O.liftPredicate(calls, A.isReadonlyArrayNonEmpty).pipe(
+            O.map((calls) => ({ file, total: calls.length, ...unsafeCallCounts({ file, calls }) }))
+          )
+        })
+      ),
+    { concurrency: 1 }
+  )
+  const called = A.getSomes(examined)
+  const actual = R.fromEntries(A.map(called, ({ file, counts }) => [file, counts] as const))
+  const total = A.reduce(called, 0, (sum, file) => sum + file.total)
+  const mismatches = A.flatMap(A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger))), (file) => {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
     const approved = countsOf(O.getOrElse(R.get(ledger, file), () => ({})))
-    if (R.size(approved) === 0 && R.has(ledger, file)) problems.push(`${file} has an empty unsafe approval: remove it`)
-    for (const reason of A.dedupe(A.appendAll(R.keys(now), R.keys(approved)))) {
-      const count = O.getOrElse(R.get(now, reason), () => 0)
-      const held = O.getOrElse(R.get(approved, reason), () => 0)
-      if (count !== held)
-        problems.push(
-          `${file} unsafeAssert reason ${reason}: source has ${count}, ledger has ${held}; unlisted and stale approvals are refused`
-        )
-    }
-  }
+    return [
+      ...(R.size(approved) === 0 && R.has(ledger, file) ? [`${file} has an empty unsafe approval: remove it`] : []),
+      ...A.flatMap(A.dedupe(A.appendAll(R.keys(now), R.keys(approved))), (reason) => {
+        const count = O.getOrElse(R.get(now, reason), () => 0)
+        const held = O.getOrElse(R.get(approved, reason), () => 0)
+        return count === held
+          ? []
+          : [
+              `${file} unsafeAssert reason ${reason}: source has ${count}, ledger has ${held}; unlisted and stale approvals are refused`
+            ]
+      })
+    ]
+  })
+  const problems = [
+    ...A.flatMap(called, ({ invalid }) => invalid),
+    ...(total >= 15 ? [`unsafeAssert has ${total} calls: fewer than 15 are allowed`] : []),
+    ...mismatches
+  ]
   const base = yield* atBase(unsafeAssertionsLedger, files)
   const sinceBase = yield* unsafeBaseProblems({ base, ledger })
   return A.appendAll(problems, sinceBase)

@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
@@ -13,6 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Hex from "effect/encoding/Hex"
 import * as HttpApiError from "effect/http-api/HttpApiError"
@@ -49,10 +51,27 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
   const received = yield* pipe(input.supplied, Redacted.value, hash)
   const a = new Uint8Array(expected)
   const b = new DataView(received)
-  let difference = 0
-  for (const [index, byte] of a.entries()) difference |= byte ^ b.getUint8(index)
+  const difference = a.reduce((difference, byte, index) => difference | (byte ^ b.getUint8(index)), 0)
   if (difference !== 0 || pipe(input.expected, Redacted.value, Str.isEmpty)) return yield* refused()
 })
+
+/**
+ * List keys in bucket order, following the continuation cursor even after an empty page.
+ *
+ * @category programs
+ */
+export const listKeys = ({ bucket, prefix }: { readonly bucket: R2Bucket; readonly prefix: string }) =>
+  Stream.paginate(O.none<string>(), (cursor) =>
+    Effect.tryPromise({
+      try: () => bucket.list({ prefix, ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
+      catch: failed
+    }).pipe(
+      Effect.map((page) => [
+        A.map(page.objects, (object) => object.key),
+        page.truncated ? O.some(O.some(page.cursor)) : O.none()
+      ])
+    )
+  ).pipe(Stream.runCollect)
 
 /**
  * Bindings passed to the fetch entry point.
