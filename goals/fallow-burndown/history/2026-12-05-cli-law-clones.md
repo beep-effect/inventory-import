@@ -40,5 +40,9 @@ holds produces none, a rise puts the standing before the individual findings, an
 the standing alone. The comparison preserves input file order with up to sixteen concurrent reads. The waits law
 still puts stale exceptions before ledger problems and file findings.
 
-The paired hosted measurement uses the same nine CLI law suites and the repository's Fallow duplicate scan on
-`742e49ecc` and `fbea27a94`. The before and after counts remain pending.
+All 144 tests across the nine CLI law suites passed on both revisions. Fallow scanned 2,019 files each time.
+The two traced fingerprints disappeared, including all three instances of `dup:aeddcbab` and all seven of
+`dup:9145d95c`. Across the workspace, groups fell from 213 to 209, instances from 479 to 464 and duplicated
+lines from 6,030 to 5,951.
+[Base report](https://github.com/beep-effect/inventory-import/actions/runs/47525942707/artifacts/15935759848)
+and [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47525942707/artifacts/15935988837).
