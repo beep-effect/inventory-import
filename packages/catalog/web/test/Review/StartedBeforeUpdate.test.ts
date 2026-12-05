@@ -33,7 +33,7 @@ it.effect(
   "an import started before an update says to load the file again, and an editor is offered Remove",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
     const view = viewAt({ revision: 1, legacyReview: true })
-    const registry = yield* registryOnTestClock(registryStart)
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
     const page = (canImport: boolean) =>
       rendered(
         React.createElement(
