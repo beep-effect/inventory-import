@@ -679,7 +679,8 @@ export const sayCause: {
    * import { StorageUnavailable } from "@inventory/kernel/Storage"
    *
    * const cause = Cause.fail(StorageUnavailable.make({ during: "Write" }))
-   * O.getOrThrow(sayCause(cause, { fields: {} })).sentence
+   * const said = sayCause(cause, { fields: {} })
+   * O.getOrThrow(said).sentence
    * // => "Nothing was saved. Try again in a moment."
    * ```
    */

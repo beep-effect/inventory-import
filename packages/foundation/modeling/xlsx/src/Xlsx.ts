@@ -1063,7 +1063,8 @@ export const sheetFromBytes: {
    *
    * const input = { sheet: "Stock", header: "First" } as const
    * const row = S.Struct({ Quantity: S.toType(XlsxNumber) })
-   * const codec = Xlsx.bind(Xlsx.sheetFromBytes(row, input, XlsxCodecOptions.default))
+   * const sheet = Xlsx.sheetFromBytes(row, input, XlsxCodecOptions.default)
+   * const codec = Xlsx.bind(sheet)
    * const records = [{ Quantity: XlsxNumber.make({ value: 7 }) }]
    * const bytes = await Effect.runPromise(codec.encode(records))
    * const decoded = await Effect.runPromise(codec.decode(bytes))

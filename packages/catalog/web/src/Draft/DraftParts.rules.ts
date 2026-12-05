@@ -61,7 +61,8 @@ export const withParts: {
    *
    * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
    *
-   * partsOf(withParts(decision, (part) => part === "accept:uom")) // => ["accept:uom"]
+   * const kept = withParts(decision, (part) => part === "accept:uom")
+   * partsOf(kept) // => ["accept:uom"]
    * ```
    */
   (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision>

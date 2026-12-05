@@ -201,7 +201,8 @@ export const toStored: {
    * import * as O from "effect/Option"
    *
    * const waits = Waiting.make({ rows: {}, lines: {}, confirms: O.some(3), leftOver: O.none() })
-   * O.flatMap(toStored(O.some(waits), O.some("rows.csv")), (entry) => entry.fileName) // => O.some("rows.csv")
+   * const stored = toStored(O.some(waits), O.some("rows.csv"))
+   * O.flatMap(stored, (entry) => entry.fileName) // => O.some("rows.csv")
    * ```
    */
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting
