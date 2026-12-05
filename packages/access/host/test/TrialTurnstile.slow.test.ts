@@ -44,7 +44,12 @@ it.effect(
   "requires a challenge on password, signup and email code requests while leaving the session readable",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const challenge = Result.getOrThrow(trialTurnstile(binding))
-    const rules = authOptions({ ...choices, database: memoryAdapter({}), secret, baseURL: O.some(baseURL) })
+    const rules = authOptions({
+      ...choices,
+      database: memoryAdapter({ rateLimit: [], session: [], user: [], account: [], verification: [] }),
+      secret,
+      baseURL: O.some(baseURL)
+    })
     const auth = betterAuth(
       composeAuth({
         rules,

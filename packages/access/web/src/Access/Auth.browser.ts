@@ -16,6 +16,8 @@ import type { BetterAuthClientNotLoaded, BetterAuthRefused } from "@beep/better-
 
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 
+import { takeChallenge } from "../SignIn/Turnstile.browser.ts"
+
 /** A step of the driver's client, failing with `ChunkNotLoaded` where its client could not be fetched. */
 const asChunk = <A>(
   step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>
@@ -25,10 +27,10 @@ const asChunk = <A>(
 /** The page's Better Auth client, for the access screens. */
 export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
-  signIn: flow(betterAuthClient.signIn, asChunk),
-  requestCode: flow(betterAuthClient.requestCode, asChunk),
-  redeemCode: flow(betterAuthClient.redeemCode, asChunk),
-  signUp: flow(betterAuthClient.signUp, asChunk),
+  signIn: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.signIn(input, token))),
+  requestCode: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.requestCode(input, token))),
+  redeemCode: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.redeemCode(input, token))),
+  signUp: (input) => Effect.flatMap(takeChallenge, (token) => asChunk(betterAuthClient.signUp(input, token))),
   signOut: asChunk(betterAuthClient.signOut),
   createOrganization: flow(betterAuthClient.createOrganization, asChunk),
   setActiveOrganization: flow(betterAuthClient.setActiveOrganization, asChunk)

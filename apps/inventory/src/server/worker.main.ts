@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 
 import { unanswered } from "./ApiResponse.rules.ts"
 import type { Served } from "./App.layer.ts"
+import { turnstileFrame } from "./TurnstileFrame.rules.ts"
 
 /**
  * Starts one build for all waiting requests and keeps its handler for this isolate.
@@ -54,9 +55,16 @@ const build = Effect.fnUntraced(function* (): Effect.fn.Return<Served["serve"], 
   return app.serve
 })
 
+const serve = makeFetch(build())
+
 /**
  * Handles the API requests Cloudflare sends to the Website Worker.
  *
  * @category constants
  */
-export default { fetch: makeFetch(build()) } satisfies ExportedHandler<Env>
+export default {
+  fetch: (request, bindings) =>
+    new URL(request.url).pathname === "/api/sign-in-challenge"
+      ? turnstileFrame(request, bindings.AUTH_TURNSTILE_SITE_KEY)
+      : serve(request)
+} satisfies ExportedHandler<Env>

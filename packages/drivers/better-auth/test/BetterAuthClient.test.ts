@@ -72,6 +72,7 @@ describe("Better Auth's browser client requests", () => {
       const call = A.head(requestFetch.mock.calls)
       assertTrue(O.isSome(call), "The SDK should send the credentials through fetch")
       const request = new Request(...call.value)
+      expect(request.headers.has("x-captcha-response")).toBe(false)
       expect(request.method).toBe("POST")
       expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
       const body = yield* Effect.tryPromise({
@@ -82,6 +83,37 @@ describe("Better Auth's browser client requests", () => {
       expect(Redacted.value(sent.password)).toBe("  a-long-password  ")
       expect(Formatter.format(sent)).toContain("<redacted>")
       expect(Formatter.format(sent)).not.toContain("a-long-password")
+    })
+  )
+  const token = Redacted.make("fixture-challenge-response")
+  it.effect.each([
+    { path: "/sign-in/email", send: (client: BetterAuthClient<never>) => client.signIn(credentials, token) },
+    { path: "/sign-up/email", send: (client: BetterAuthClient<never>) => client.signUp(account, token) },
+    {
+      path: "/email-otp/send-verification-otp",
+      send: (client: BetterAuthClient<never>) => client.requestCode(credentials.email, token)
+    },
+    {
+      path: "/sign-in/email-otp",
+      send: (client: BetterAuthClient<never>) =>
+        client.redeemCode({ email: credentials.email, code: Redacted.make("123456") }, token)
+    }
+  ])(
+    "sends the challenge in the header of $path",
+    Effect.fnUntraced(function* ({ path, send }): Effect.fn.Return<void, BetterAuthRefused | BetterAuthError> {
+      const requestFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
+      yield* send(clientWithFetch(requestFetch))
+      expect(requestFetch).toHaveBeenCalledTimes(1)
+      const call = A.head(requestFetch.mock.calls)
+      assertTrue(O.isSome(call), "The SDK should send the protected request")
+      const request = new Request(...call.value)
+      expect(new URL(request.url).pathname).toBe(`/api/auth${path}`)
+      expect(request.headers.get("x-captcha-response")).toBe(Redacted.value(token))
+      const body = yield* Effect.tryPromise({
+        try: () => request.text(),
+        catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
+      })
+      expect(body).not.toContain(Redacted.value(token))
     })
   )
 })

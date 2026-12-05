@@ -1,0 +1,32 @@
+/**
+ * Serve the trial's managed Turnstile widget in a document with its own script and frame policy.
+ *
+ * @packageDocumentation
+ */
+
+import { secure } from "./ApiResponse.rules.ts"
+
+/**
+ * Serve a same-origin frame with the public key bound to the website. The parent reads Turnstile's response field
+ * when submitting an authentication request. No response or credential goes in the frame URL.
+ *
+ * @category constructors
+ */
+export const turnstileFrame = (request: Request, sitekey: string | undefined): Response => {
+  if (!sitekey || !/^[A-Za-z0-9_-]+$/.test(sitekey)) return secure(new Response(null, { status: 404 }))
+  if (request.method !== "GET") return secure(new Response(null, { status: 405, headers: { allow: "GET" } }))
+  const page = secure(
+    new Response(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign-in verification</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" crossorigin="anonymous" async defer></script>
+</head><body><div class="cf-turnstile" data-sitekey="${sitekey}" data-action="inventory_auth" data-size="flexible"></div></body></html>`,
+      { headers: { "content-type": "text/html; charset=utf-8" } }
+    )
+  )
+  page.headers.set("X-Frame-Options", "SAMEORIGIN")
+  page.headers.set(
+    "Content-Security-Policy",
+    "default-src 'none'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+  )
+  return page
+}
