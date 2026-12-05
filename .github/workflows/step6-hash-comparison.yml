@@ -1,0 +1,47 @@
+name: Check-footprint complete push hash comparison
+on:
+  push:
+    branches: [check-footprint/proof-push-hashes]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: before
+            revision: a5d62123b0901251608d43e085b33f5c2e3eb378
+          - label: landed
+            revision: 742e49eccf931d6bf948d2632752836004735ce0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Separate the probe from the measured tree
+        run: |
+          cp -r .github/check-footprint-probe "$RUNNER_TEMP/probe"
+          git checkout --detach "${{ matrix.revision }}"
+          git config user.name 'Hosted cache measurement'
+          git config user.email ci@localhost
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: python3 "$RUNNER_TEMP/probe/compare.py" "${{ matrix.label }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: whole-push-hashes-${{ matrix.label }}
+          path: |
+            ${{ runner.temp }}/hash-receipts/*.json
+            ${{ runner.temp }}/hash-receipts/*.txt
+            ${{ runner.temp }}/hash-receipts/A/
+            ${{ runner.temp }}/hash-receipts/B/
+          if-no-files-found: error
