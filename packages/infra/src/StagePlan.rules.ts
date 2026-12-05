@@ -697,9 +697,12 @@ export const modelCollectorFor = <Secret>(
   O.map(sendsTo, ({ collector, authorization }) => ({ url: collector, authorization }))
 
 /**
- * The variable of the Cloudflare token every preview's and staging's deploy job takes: the owner's own account-owned
- * token for the previews' account (Benjamin, 2026-11-22: "Use my own token"), which the repository's stack writes to
- * GitHub and never mints.
+ * Names the account-owned credential used for preview and staging deploys. The repository stack reads it from
+ * 1Password and publishes it as an environment secret.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-22-preview-and-staging-use-the-account-owned-token
  *
  * @category constants
  */
