@@ -4,6 +4,8 @@
  * runs it, through its own command, and prints what it prints alone; its verdict follows under its task's name, and
  * the run fails when any law failed. Nothing here is cached: main is no file turbo can hash.
  *
+ * **Details**
+ *
  * One after another, not side by side: a law reads and walks the tree on the one thread a process has, so running two
  * at once would only hold both laws' syntax trees in memory together. What they share is the reading
  * (`ReadOnce.service.ts`): git's list of the files, each file's text, and the start of the CLI, once instead of 46
@@ -20,13 +22,18 @@ import * as Exit from "effect/Exit"
 import * as Command from "effect/cli/Command"
 
 import { sayEnding } from "../../Ending.rules.ts"
+import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
 import { lawsCommand } from "../Laws/Laws.command.ts"
 import { LawOutcome, LawVerdict, LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 import { readOnce } from "./ReadOnce.service.ts"
 
-/** The task this command is in the tooling package's `turbo.json`. */
+/**
+ * The task this command is in the tooling package's `turbo.json`.
+ *
+ * @category constants
+ */
 export const ledgerLawsTask = "ledger-laws:check"
 
 /** The tree a law is run through: `laws <name>`, as the entry runs it. A law is never asked its version. */
@@ -38,7 +45,7 @@ const seconds = (took: Duration.Duration): string => `${Duration.toSeconds(took)
 /**
  * The line a law's verdict prints, under its task's name.
  *
- * @category rendering
+ * @category formatting
  */
 export const verdictLine = (verdict: LawVerdict): Line =>
   LawOutcome.is.Passed(verdict.outcome)
@@ -48,7 +55,7 @@ export const verdictLine = (verdict: LawVerdict): Line =>
 /**
  * The line the run ends with: every law passed, or which failed.
  *
- * @category rendering
+ * @category formatting
  */
 export const runLine = (verdicts: ReadonlyArray<LawVerdict>): Line => {
   const failed = A.filter(verdicts, (verdict) => LawOutcome.is.Failed(verdict.outcome))
@@ -81,11 +88,10 @@ const lawVerdict = ({ law }: { readonly law: LedgerLaw }) =>
  * Runs every law that compares its ledger with main, one after another over one reading of the tree, and fails with
  * `CheckFailed` when any of them failed.
  *
- * @category commands
+ * @category programs
  */
-export const ledgerLaws = () =>
-  Effect.forEach(LedgerLaw.literals, (law) => lawVerdict({ law }), { concurrency: 1 }).pipe(
-    Effect.flatMap((verdicts) => emit(runLine)(A.of(verdicts))),
-    Effect.asVoid,
-    Effect.provide(readOnce)
-  )
+export const ledgerLaws = Effect.forEach(LedgerLaw.literals, (law) => lawVerdict({ law }), { concurrency: 1 }).pipe(
+  Effect.flatMap((verdicts) => emit(runLine)(A.of(verdicts))),
+  Effect.asVoid,
+  Effect.provideServiceEffect(Repo, readOnce)
+)

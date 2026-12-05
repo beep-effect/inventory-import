@@ -14,7 +14,6 @@ import * as A from "effect/Array"
 import * as Cache from "effect/Cache"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -29,75 +28,36 @@ const isListing = (call: { readonly command: string; readonly args: ReadonlyArra
   call.command === "git" && A.contains(A.take(call.args, 1), "ls-files")
 
 /**
- * `Repo` read once: provided over the repository it reads, for one run of the ledger laws.
+ * `Repo` read once, made over the repository it reads, for one run of the ledger laws: given in its place with
+ * `Effect.provideServiceEffect(Repo, readOnce)`. Every member but the reads it shares is the repository's own.
  *
- * @category layers
+ * @category services
  */
-export const readOnce: Layer.Layer<Repo, never, Repo> = Layer.effect(
-  Repo,
-  Effect.gen(function* () {
-    const repo = yield* Repo
-    const everything = Number.POSITIVE_INFINITY
-    const texts = yield* Cache.make({ lookup: (path: string) => repo.text(path), capacity: everything })
-    const present = yield* Cache.make({ lookup: (path: string) => repo.exists(path), capacity: everything })
-    const folders = yield* Cache.make({ lookup: (dir: string) => repo.files(dir), capacity: everything })
-    const trees = yield* Cache.make({ lookup: (dir: string) => repo.tree(dir), capacity: everything })
-    const listings = yield* Cache.make({
-      lookup: (key: string) => repo.run("git", Str.split(wordBreak)(key)),
-      capacity: everything
-    })
-    const workspaces = yield* Effect.cached(repo.workspaces)
-    // A call with options (a folder, standard input, variables) is never a plain listing: it goes to git as it was.
-    const run: RepoShape["run"] = dual(
-      (args) => P.isString(args[0]),
-      (self: string, args: ReadonlyArray<string>, ...options: ReadonlyArray<RunOptions>) =>
-        A.match(options, {
-          onEmpty: () =>
-            isListing({ command: self, args }) ? Cache.get(listings, A.join(args, wordBreak)) : repo.run(self, args),
-          onNonEmpty: ([given]) => repo.run(self, args, given)
-        })
-    )
-    const text: RepoShape["text"] = (path) => Cache.get(texts, path)
-    const exists: RepoShape["exists"] = (path) => Cache.get(present, path)
-    const files: RepoShape["files"] = (dir) => Cache.get(folders, dir)
-    const tree: RepoShape["tree"] = (dir) => Cache.get(trees, dir)
-    const {
-      root,
-      cwd,
-      join,
-      relative,
-      dirname,
-      resolve,
-      bytes,
-      write,
-      writeBytes,
-      remove,
-      normalize,
-      json,
-      entries,
-      sha256
-    } = repo
-    return Repo.of({
-      root,
-      cwd,
-      join,
-      relative,
-      dirname,
-      resolve,
-      exists,
-      text,
-      bytes,
-      write,
-      writeBytes,
-      remove,
-      normalize,
-      json,
-      entries,
-      tree,
-      files,
-      workspaces,
-      sha256,
-      run
-    })
+export const readOnce = Effect.gen(function* () {
+  const repo = yield* Repo
+  const everything = Number.POSITIVE_INFINITY
+  const texts = yield* Cache.make({ lookup: (path: string) => repo.text(path), capacity: everything })
+  const present = yield* Cache.make({ lookup: (path: string) => repo.exists(path), capacity: everything })
+  const folders = yield* Cache.make({ lookup: (dir: string) => repo.files(dir), capacity: everything })
+  const trees = yield* Cache.make({ lookup: (dir: string) => repo.tree(dir), capacity: everything })
+  const listings = yield* Cache.make({
+    lookup: (key: string) => repo.run("git", Str.split(wordBreak)(key)),
+    capacity: everything
   })
-)
+  const workspaces = yield* Effect.cached(repo.workspaces)
+  // A call with options (a folder, standard input, variables) is never a plain listing: it goes to git as it was.
+  const run: RepoShape["run"] = dual(
+    (args) => P.isString(args[0]),
+    (self: string, args: ReadonlyArray<string>, ...options: ReadonlyArray<RunOptions>) =>
+      A.match(options, {
+        onEmpty: () =>
+          isListing({ command: self, args }) ? Cache.get(listings, A.join(args, wordBreak)) : repo.run(self, args),
+        onNonEmpty: ([given]) => repo.run(self, args, given)
+      })
+  )
+  const text: RepoShape["text"] = (path) => Cache.get(texts, path)
+  const exists: RepoShape["exists"] = (path) => Cache.get(present, path)
+  const files: RepoShape["files"] = (dir) => Cache.get(folders, dir)
+  const tree: RepoShape["tree"] = (dir) => Cache.get(trees, dir)
+  return { ...repo, text, exists, files, tree, workspaces, run }
+})

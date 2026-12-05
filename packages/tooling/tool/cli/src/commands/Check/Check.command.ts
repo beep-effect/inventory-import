@@ -183,11 +183,13 @@ export const checkLawsCommand = Command.make(
 /**
  * Runs the laws that compare their ledger with main, one after another in this one process over one reading of the
  * tree, each printing under its own name (goals/check-footprint, step 9).
+ *
+ * @category programs
  */
 export const checkLedgerLawsCommand = Command.make("ledger-laws", {}, () =>
   Effect.flatMap(
     Effect.promise(() => import("./CheckLedgerLaws.task.ts")),
-    ({ ledgerLaws }) => ledgerLaws()
+    ({ ledgerLaws }) => ledgerLaws
   )
 ).pipe(
   Command.withShortDescription(

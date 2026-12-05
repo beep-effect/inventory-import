@@ -166,7 +166,7 @@ export declare namespace LawOutcome {
  * What one law of the run answered, under its own name: whether it passed and how long it took. What it found is
  * what it printed, as it prints alone; the verdict is the line said after it.
  *
- * @category schemas
+ * @category models
  */
 export class LawVerdict extends S.Class<LawVerdict, { readonly brand: unique symbol }>($I.id("LawVerdict"))(
   {
@@ -191,10 +191,9 @@ export declare namespace LawVerdict {
 }
 
 /**
- * The task a ledger law is in the tooling package's `turbo.json` and `package.json`.
+ * The task a ledger law is in the tooling package's `turbo.json` and `package.json`: its name with `:check` after
+ * it, so `dual` is `dual:check`.
  *
- * @example ledgerLawTask("dual") // "dual:check"
- *
- * @category rules
+ * @category converting
  */
 export const ledgerLawTask = (law: LedgerLaw): string => `${law}:check`

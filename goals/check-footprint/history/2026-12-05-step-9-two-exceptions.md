@@ -45,13 +45,15 @@ Built in the order the standards give:
 
 - **Schema**, `LedgerLaws.schema.ts`: `LedgerLaw`, the 46 laws by their command's name, and `LawVerdict`, one law's
   outcome (`Passed` or `Failed`) and how long it took.
-- **Service**, `ReadOnce.service.ts`: a layer of the same `Repo` contract over the repository, in which a file's
+- **Service**, `ReadOnce.service.ts`: the same `Repo` contract made over the repository and given in its place
+  with `Effect.provideServiceEffect` (a layer there was refused by the Effect diagnostics, which keep `Effect.provide`
+  of a layer to entry points), in which a file's
   text, whether a path exists, a folder's files and tree, the workspaces and git's listing of the files (`git
   ls-files` with no options) are each read once, behind `effect/Cache`, which also makes two laws asking at once wait
   for one read. Everything else (a ledger read from main, a write, any other tool) goes to the repository as before.
 - **Command**, `bun run beep check ledger-laws` (`CheckLedgerLaws.task.ts`), the task `ledger-laws:check` of the
   tooling package, `cache: false`. It runs each law through its own command (`laws <name>`, as the entry runs it), one
-  after another, under that layer. Each prints what it prints alone, then `<law>:check passed in 3.1 s` or `<law>:check
+  after another, over that repository. Each prints what it prints alone, then `<law>:check passed in 3.1 s` or `<law>:check
   FAILED in 3.1 s`; a law that could not do its work is said as the entry says it. The run ends with one line naming
   every law that failed and exits 1 when any did.
 
