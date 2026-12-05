@@ -28,18 +28,10 @@ import { $I } from "../../internal/identity.ts"
 import { AtomBuildFault, readAtomBuilds, sourceDeclaresPerKey } from "./internal/atomBuildsCode.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   listedPlaces,
@@ -204,22 +196,6 @@ const answered = (input: {
       )
     : A.of(AtomBuildsFinding.cases.Clean.make({ listed: input.listed, home: input.home }))
 
-/** What one file's builds say against the ledger: its builds when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<AtomBuildsFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, atomBuildsLedger), {
-          onNone: () => A.empty<AtomBuildsFinding>(),
-          // A file that gained a build shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = AtomBuildsFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<AtomBuildsFinding>(said)
-          }
-        })
-    })
-
 /** The builds of one file that break the rule, each as a finding at its line, or why it was not read. */
 const buildsIn = Effect.fn("AtomBuilds.buildsIn")(function* (input: {
   readonly file: string
@@ -328,16 +304,14 @@ export const atomBuilds = Effect.fn("AtomBuilds.atomBuilds")(function* (): Effec
     )
   }
   const files = listed.success
-  const found = yield* Effect.forEach(
+  const held = yield* heldFindings({
     files,
-    (file) => Effect.map(buildsIn({ file, home: home.success }), (builds) => ({ file, found: builds })),
-    { concurrency: 16 }
-  )
-  // A file the law could not read says only that: its builds are unknown, so it is never held to the ledger, where it
-  // would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: builds }) =>
-    A.some(builds, AtomBuildsFinding.guards.Unread) ? builds : againstLedger(ledger.success)({ file, found: builds })
-  )
+    ledger: ledger.success,
+    path: atomBuildsLedger,
+    read: (file) => buildsIn({ file, home: home.success }),
+    isUnread: AtomBuildsFinding.guards.Unread,
+    report: (at) => AtomBuildsFinding.cases.Standing.make(at)
+  })
   const against = yield* ledgerAgainst({ path: atomBuildsLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(

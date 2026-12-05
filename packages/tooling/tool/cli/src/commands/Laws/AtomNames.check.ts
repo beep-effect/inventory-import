@@ -13,7 +13,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -25,18 +24,10 @@ import { $I } from "../../internal/identity.ts"
 import { AtomNameFault, isAtomsFile, readAtomNames } from "./internal/atomNamesCode.ts"
 import { LawRead, unreadSentence } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
   codeFiles,
+  heldFindings,
   ledgerFindingLines,
   ledgerLawCases,
   standingFindingFields,
@@ -164,22 +155,6 @@ const answered = (input: {
       )
     : A.of(AtomNamesFinding.cases.Clean.make({ listed: input.listed }))
 
-/** What one file's names say against the ledger: its names when it is not listed, else how its number moved. */
-const againstLedger =
-  (ledger: Ledger) => (at: { readonly file: string; readonly found: ReadonlyArray<AtomNamesFinding> }) =>
-    O.match(standingOf(ledger, { file: at.file, now: A.length(at.found) }), {
-      onNone: () => at.found,
-      onSome: (standing) =>
-        O.match(standingWords(standing, atomNamesLedger), {
-          onNone: () => A.empty<AtomNamesFinding>(),
-          // A file that gained a name shows them all, so the new one is found among them.
-          onSome: (words) => {
-            const said = AtomNamesFinding.cases.Standing.make({ file: at.file, words, standing })
-            return Standing.guards.Grew(standing) ? A.prepend(at.found, said) : A.of<AtomNamesFinding>(said)
-          }
-        })
-    })
-
 /** The misnamed exports of one file, each as a finding at its line, or why it was not read. */
 const namesIn = Effect.fn("AtomNames.namesIn")(function* (
   file: string
@@ -219,14 +194,14 @@ export const atomNames = Effect.fn("AtomNames.atomNames")(function* (): Effect.f
     return A.make(AtomNamesFinding.cases.Unheld.make({}), AtomNamesFinding.cases.Unlisted.make({ why: listed.failure }))
   }
   const files = listed.success
-  const found = yield* Effect.forEach(files, (file) => Effect.map(namesIn(file), (names) => ({ file, found: names })), {
-    concurrency: 16
+  const held = yield* heldFindings({
+    files,
+    ledger: ledger.success,
+    path: atomNamesLedger,
+    read: namesIn,
+    isUnread: AtomNamesFinding.guards.Unread,
+    report: (at) => AtomNamesFinding.cases.Standing.make(at)
   })
-  // A file the law could not read says only that, as `Waits.check.ts` does: its names are unknown, so it is never held
-  // to the ledger, where it would read as clean and be told to take its line off, which the ledger cannot give back.
-  const held = A.flatMap(found, ({ file, found: names }) =>
-    A.some(names, AtomNamesFinding.guards.Unread) ? names : againstLedger(ledger.success)({ file, found: names })
-  )
   const against = yield* ledgerAgainst({ path: atomNamesLedger, now: ledger.success, files })
   return answered({
     problems: A.appendAll(
