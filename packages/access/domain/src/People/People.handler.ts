@@ -47,6 +47,13 @@ const refuseOperator = Effect.fn("People.operator")(function* (): Effect.fn.Retu
 })
 
 /** The audit line of something `actor` did to their organization's people, stamped now. */
+// A write refused for leaving the organization with no admin, named for the person and the organization.
+const leavesNoAdmin = (input: { readonly person: string; readonly organization: string }) =>
+  Effect.fail(LastAdmin.make({ reason: lastAdminSentence(input) }))
+
+// A write refused for a person no longer in the organization.
+const missingPerson = () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
+
 const auditLine: {
   (said: Said): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
   (actor: Member, said: Said): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
@@ -166,11 +173,8 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   const write = yield* store.setRole(SetRoleWrite.make({ member: change.member, role: to, lines }))
   return yield* RoleWrite.match(write, {
     Changed: ({ person }): Effect.Effect<Person, PersonNotFound | LastAdmin> => Effect.succeed(person),
-    LastAdmin: () =>
-      Effect.fail(
-        LastAdmin.make({ reason: lastAdminSentence({ person: before.name, organization: actor.organizationName }) })
-      ),
-    Missing: () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
+    LastAdmin: () => leavesNoAdmin({ person: before.name, organization: actor.organizationName }),
+    Missing: missingPerson
   })
 })
 
@@ -198,10 +202,7 @@ export const removePerson = Effect.fnUntraced(function* (
   const write = yield* store.remove(RemovePersonWrite.make({ member, audit }))
   return yield* RemoveWrite.match(write, {
     Removed: (): Effect.Effect<void, PersonNotFound | LastAdmin> => Effect.void,
-    LastAdmin: () =>
-      Effect.fail(
-        LastAdmin.make({ reason: lastAdminSentence({ person: before.name, organization: actor.organizationName }) })
-      ),
-    Missing: () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
+    LastAdmin: () => leavesNoAdmin({ person: before.name, organization: actor.organizationName }),
+    Missing: missingPerson
   })
 })
