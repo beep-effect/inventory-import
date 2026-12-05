@@ -1,0 +1,638 @@
+/**
+ * The pre-push hook's leases, as schemas: who owns a lease and how its name spells that owner, what the clean-up finds
+ * (leases, names that are no lease, and the hook's old unmarked folders and refs), and the pure rules that say which
+ * of them may be removed.
+ *
+ * **Details**
+ *
+ * The one thing not to break: nothing is removed unless these rules prove it may be. A name that does not decode as a
+ * lease is never a lease; an owner is gone only when another boot, a missing pid or another start time proves it; an
+ * old folder goes only when it proves it is this repository's hook's, no process works inside it, and it has not
+ * changed for two hours.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import * as SchemaIssue from "effect/SchemaIssue"
+import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { $I } from "../../internal/identity.ts"
+import type { ProcStat } from "../Check/ProcessTable.schema.ts"
+import { BootTag } from "../Check/ProcessTable.schema.ts"
+
+/** A count of zero or more. */
+const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
+
+/** A count of at least one: a pid, a namespace's inode. */
+const Count1 = S.Int.check(S.isGreaterThanOrEqualTo(1))
+
+/** A base-36 word that tells two leases of one process apart. */
+const Nonce = S.String.check(S.isPattern(/^[0-9a-z]{1,8}$/))
+
+/**
+ * The hook run that owns a lease: its boot, PID namespace, pid, start time and a nonce.
+ *
+ * **Details**
+ *
+ * Together they prove the owner: the process with this pid, in this PID namespace, on this boot, that started at this
+ * clock tick. A later process that reuses the pid started at another tick, and a new boot draws another tag.
+ *
+ * @category models
+ */
+export class PrePushLease extends S.Opaque<PrePushLease, { readonly brand: unique symbol }>()(
+  S.Struct({
+    boot: BootTag.pipe(S.annotateKey({ description: "The boot the owner ran in" })),
+    namespace: Count1.pipe(
+      S.annotateKey({ description: "The owner's PID namespace: the inode /proc/<pid>/ns/pid names" })
+    ),
+    pid: Count1.pipe(S.annotateKey({ description: "The owner's pid" })),
+    startTicks: Count0.pipe(
+      S.annotateKey({ description: "When the owner started, in clock ticks after boot (field 22 of its stat)" })
+    ),
+    nonce: Nonce.pipe(S.annotateKey({ description: "Tells two leases of one owner apart" }))
+  }).pipe(
+    $I.annotate("PrePushLease", {
+      description: "The hook run that owns a lease: its boot, PID namespace, pid, start time and a nonce."
+    })
+  )
+) {}
+
+export declare namespace PrePushLease {
+  /**
+   * `PrePushLease` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly boot: string
+    readonly namespace: number
+    readonly pid: number
+    readonly startTicks: number
+    readonly nonce: string
+  }
+}
+
+/** `<boot>-<namespace>-<pid>-<startTicks>-<nonce>`, every number without a leading zero. */
+const leaseNamePattern = /^([0-9a-f]{8})-([1-9][0-9]*)-([1-9][0-9]*)-(0|[1-9][0-9]*)-([0-9a-z]{1,8})$/
+
+/**
+ * A lease written as a folder's or a ref's last name: `<boot>-<namespace>-<pid>-<startTicks>-<nonce>`.
+ *
+ * @category converting
+ */
+export const leaseNameOf = (lease: PrePushLease.Encoded): string =>
+  `${lease.boot}-${lease.namespace}-${lease.pid}-${lease.startTicks}-${lease.nonce}`
+
+/**
+ * A lease written as a folder's or a ref's last name.
+ *
+ * **Details**
+ *
+ * `<boot>-<namespace>-<pid>-<startTicks>-<nonce>`. Anything else (the old `beep-base-3F6hYV`, a `nolease-` folder made
+ * where `/proc` could not be read, a name with upper-case hex or a leading zero) is refused, so the clean-up never
+ * takes it for a lease.
+ *
+ * @category models
+ */
+export const PrePushLeaseName = S.String.pipe(
+  S.decodeTo(PrePushLease, {
+    decode: SchemaGetter.transformEffect((name: string) =>
+      Effect.mapError(
+        Effect.fromOption(
+          O.flatMap(Str.match(leaseNamePattern)(name), (found) =>
+            O.all({
+              boot: A.get(found, 1),
+              namespace: O.map(A.get(found, 2), Number),
+              pid: O.map(A.get(found, 3), Number),
+              startTicks: O.map(A.get(found, 4), Number),
+              nonce: A.get(found, 5)
+            })
+          )
+        ),
+        () => new SchemaIssue.InvalidValue({ message: "no lease name" }, O.some(name))
+      )
+    ),
+    encode: SchemaGetter.transform(leaseNameOf)
+  }),
+  $I.annotate("PrePushLeaseName", { description: "A lease written as a folder's or a ref's last name." })
+)
+
+export type PrePushLeaseName = typeof PrePushLeaseName.Type
+
+export declare namespace PrePushLeaseName {
+  /**
+   * `PrePushLeaseName` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * Whether a lease's owner still runs: Live, Dead (proved gone), or Unknown (not proved either way, so kept).
+ *
+ * @category models
+ */
+export const LeaseState = LiteralKit(["Live", "Dead", "Unknown"]).pipe(
+  $I.annotate("LeaseState", {
+    description:
+      "Whether a lease's owner still runs: Live, Dead (proved gone), or Unknown (not proved either way, so kept)."
+  })
+)
+
+export type LeaseState = typeof LeaseState.Type
+
+export declare namespace LeaseState {
+  /**
+   * `LeaseState` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Live" | "Dead" | "Unknown"
+}
+
+/**
+ * What is known of a lease's owner, and the sentence that says how it is known.
+ *
+ * @category models
+ */
+export class LeaseVerdict extends S.Opaque<LeaseVerdict, { readonly brand: unique symbol }>()(
+  S.Struct({
+    state: LeaseState.pipe(S.annotateKey({ description: "Whether the owner still runs" })),
+    reason: S.String.pipe(S.annotateKey({ description: "How that is known, as a sentence" }))
+  }).pipe(
+    $I.annotate("LeaseVerdict", {
+      description: "What is known of a lease's owner, and the sentence that says how it is known."
+    })
+  )
+) {}
+
+export declare namespace LeaseVerdict {
+  /**
+   * `LeaseVerdict` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly state: LeaseState.Encoded
+    readonly reason: string
+  }
+}
+
+/**
+ * Whether a lease's owner still runs, from what this process can see.
+ *
+ * **Details**
+ *
+ * `here` is this process's boot and PID namespace, none where `/proc` cannot be read. `owner` is the stat of the
+ * lease's pid now, none when it could not be read, and `gone` is true only when `/proc` was listed and holds no
+ * folder for that pid. Dead needs a proof: another boot, no process with the pid, or a process with the pid that
+ * started at another tick. An owner in another PID namespace, or a pid that could not be read, is Unknown.
+ *
+ * @category getters
+ */
+export const leaseVerdictOf = (input: {
+  readonly lease: PrePushLease
+  readonly here: O.Option<{ readonly boot: BootTag; readonly namespace: number }>
+  readonly owner: O.Option<ProcStat>
+  readonly gone: boolean
+}): LeaseVerdict => {
+  const { lease } = input
+  if (O.isNone(input.here))
+    return LeaseVerdict.make({
+      state: "Unknown",
+      reason: "/proc cannot be read here, so no owner can be proved gone"
+    })
+  if (input.here.value.namespace !== lease.namespace)
+    return LeaseVerdict.make({
+      state: "Unknown",
+      reason: `its owner ran in another PID namespace (${lease.namespace}), whose processes this one cannot see`
+    })
+  if (input.here.value.boot !== lease.boot)
+    return LeaseVerdict.make({ state: "Dead", reason: `its owner ran in another boot (${lease.boot})` })
+  return O.match(input.owner, {
+    onNone: () =>
+      input.gone
+        ? LeaseVerdict.make({ state: "Dead", reason: `no process ${lease.pid} is running` })
+        : LeaseVerdict.make({ state: "Unknown", reason: `process ${lease.pid} could not be read` }),
+    onSome: (stat) =>
+      stat.startTicks === lease.startTicks
+        ? LeaseVerdict.make({ state: "Live", reason: `process ${lease.pid} is running` })
+        : LeaseVerdict.make({
+            state: "Dead",
+            reason: `pid ${lease.pid} is now another process, started at tick ${stat.startTicks}, not ${lease.startTicks}`
+          })
+  })
+}
+
+/**
+ * A lease found in the lease folder or the ref store, with what is known of its owner.
+ *
+ * @category models
+ */
+export class LeaseLeftover extends S.Opaque<LeaseLeftover, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The lease's name, as its folder and ref end" })),
+    lease: PrePushLease.pipe(S.annotateKey({ description: "The owner the name decodes to" })),
+    verdict: LeaseVerdict.pipe(S.annotateKey({ description: "Whether the owner still runs, and how that is known" })),
+    folder: S.Option(S.String).pipe(S.annotateKey({ description: "Its folder, when there is one" })),
+    ref: S.Option(S.String).pipe(S.annotateKey({ description: "Its ref, when there is one" }))
+  }).pipe(
+    $I.annotate("LeaseLeftover", {
+      description: "A lease found in the lease folder or the ref store, with what is known of its owner."
+    })
+  )
+) {}
+
+export declare namespace LeaseLeftover {
+  /**
+   * `LeaseLeftover` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly lease: PrePushLease.Encoded
+    readonly verdict: LeaseVerdict.Encoded
+    readonly folder: O.Option<string>
+    readonly ref: O.Option<string>
+  }
+}
+
+/**
+ * Something in the lease folder or under refs/beep/pre-push/ that is no lease, listed and never removed.
+ *
+ * @category models
+ */
+export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
+  S.Struct({
+    place: S.String.pipe(S.annotateKey({ description: "The path or the ref" })),
+    reason: S.String.pipe(S.annotateKey({ description: "Why it is not taken for a lease, as a sentence" }))
+  }).pipe(
+    $I.annotate("Stray", {
+      description:
+        "Something in the lease folder or under refs/beep/pre-push/ that is no lease, listed and never removed."
+    })
+  )
+) {}
+
+export declare namespace Stray {
+  /**
+   * `Stray` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly place: string
+    readonly reason: string
+  }
+}
+
+/**
+ * Which folder of the hook before leases: a checkout (beep-pre-push-*), a base (beep-base-*) or a baseline (beep-baseline-*).
+ *
+ * @category models
+ */
+export const LegacyKind = LiteralKit(["Clone", "Base", "Baseline"]).pipe(
+  $I.annotate("LegacyKind", {
+    description:
+      "Which folder of the hook before leases: a checkout (beep-pre-push-*), a base (beep-base-*) or a baseline (beep-baseline-*)."
+  })
+)
+
+export type LegacyKind = typeof LegacyKind.Type
+
+export declare namespace LegacyKind {
+  /**
+   * `LegacyKind` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Clone" | "Base" | "Baseline"
+}
+
+/**
+ * The kind of an old hook folder by its name, none for a name the hook before leases never made.
+ *
+ * @category getters
+ */
+export const legacyKindOf = (name: string): O.Option<LegacyKind> =>
+  /^beep-pre-push-[A-Za-z0-9]+$/.test(name)
+    ? O.some("Clone")
+    : /^beep-base-[A-Za-z0-9]+$/.test(name)
+      ? O.some("Base")
+      : /^beep-baseline-[A-Za-z0-9]+$/.test(name)
+        ? O.some("Baseline")
+        : O.none()
+
+/**
+ * A folder the hook left before leases, in a temporary folder, with what proves whose it is.
+ *
+ * @category models
+ */
+export class LegacyFolder extends S.Opaque<LegacyFolder, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: LegacyKind.pipe(S.annotateKey({ description: "Which of the hook's folders it is" })),
+    folder: S.String.pipe(S.annotateKey({ description: "The folder" })),
+    modified: S.Option(S.DateTimeUtc).pipe(
+      S.annotateKey({ description: "The last change seen in it; none when it could not be read" })
+    ),
+    kib: S.Option(Count0).pipe(S.annotateKey({ description: "Its size on disk in KiB, when it was measured" })),
+    ours: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "Whether it proves it is this repository's hook's: a clone's alternates name this repository's objects, a base has its ref here"
+      })
+    ),
+    inUse: S.Boolean.pipe(S.annotateKey({ description: "Whether a process's working folder is inside it" }))
+  }).pipe(
+    $I.annotate("LegacyFolder", {
+      description: "A folder the hook left before leases, in a temporary folder, with what proves whose it is."
+    })
+  )
+) {}
+
+export declare namespace LegacyFolder {
+  /**
+   * `LegacyFolder` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly kind: LegacyKind.Encoded
+    readonly folder: string
+    readonly modified: O.Option<DateTime.Utc>
+    readonly kib: O.Option<number>
+    readonly ours: boolean
+    readonly inUse: boolean
+  }
+}
+
+/**
+ * A refs/beep/pre-push/beep-base-* ref the hook left before leases, with its base folder when one is found.
+ *
+ * @category models
+ */
+export class LegacyRef extends S.Opaque<LegacyRef, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ref: S.String.pipe(S.annotateKey({ description: "The ref" })),
+    folder: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its base folder in a scanned temporary folder, when one is there" })
+    ),
+    modified: S.Option(S.DateTimeUtc).pipe(
+      S.annotateKey({
+        description: "When it was written: its loose file's time, else the packed-refs file's; none when unread"
+      })
+    )
+  }).pipe(
+    $I.annotate("LegacyRef", {
+      description:
+        "A refs/beep/pre-push/beep-base-* ref the hook left before leases, with its base folder when one is found."
+    })
+  )
+) {}
+
+export declare namespace LegacyRef {
+  /**
+   * `LegacyRef` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly ref: string
+    readonly folder: O.Option<string>
+    readonly modified: O.Option<DateTime.Utc>
+  }
+}
+
+/**
+ * Everything the hook left: its leases, what is no lease, its old folders and refs, and the hooks running now.
+ *
+ * @category models
+ */
+export class Leftovers extends S.Opaque<Leftovers, { readonly brand: unique symbol }>()(
+  S.Struct({
+    blind: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Why no owner can be proved gone on this host; none where /proc is read" })
+    ),
+    leases: S.Array(LeaseLeftover).pipe(S.annotateKey({ description: "The leases, live and dead" })),
+    strays: S.Array(Stray).pipe(S.annotateKey({ description: "What is no lease, never removed" })),
+    legacy: S.Array(LegacyFolder).pipe(S.annotateKey({ description: "The hook's folders from before leases" })),
+    legacyRefs: S.Array(LegacyRef).pipe(S.annotateKey({ description: "The hook's base refs from before leases" })),
+    hooks: S.Array(Count1).pipe(
+      S.annotateKey({ description: "The pids of other pre-push hooks running now that hold no live lease" })
+    )
+  }).pipe(
+    $I.annotate("Leftovers", {
+      description:
+        "Everything the hook left: its leases, what is no lease, its old folders and refs, and the hooks running now."
+    })
+  )
+) {}
+
+export declare namespace Leftovers {
+  /**
+   * `Leftovers` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly blind: O.Option<string>
+    readonly leases: ReadonlyArray<LeaseLeftover.Encoded>
+    readonly strays: ReadonlyArray<Stray.Encoded>
+    readonly legacy: ReadonlyArray<LegacyFolder.Encoded>
+    readonly legacyRefs: ReadonlyArray<LegacyRef.Encoded>
+    readonly hooks: ReadonlyArray<number>
+  }
+}
+
+/**
+ * What a clean-up removed: leases, folders and refs, and one sentence for each thing it kept.
+ *
+ * @category models
+ */
+export class SweepReport extends S.Opaque<SweepReport, { readonly brand: unique symbol }>()(
+  S.Struct({
+    leftovers: Count0.pipe(S.annotateKey({ description: "The leftovers removed, each whole or in part" })),
+    folders: Count0.pipe(S.annotateKey({ description: "The folders removed" })),
+    refs: Count0.pipe(S.annotateKey({ description: "The refs deleted" })),
+    kept: S.Array(S.String).pipe(
+      S.annotateKey({ description: "One sentence for each thing kept: not proved removable, or not removed" })
+    )
+  }).pipe(
+    $I.annotate("SweepReport", {
+      description: "What a clean-up removed: leases, folders and refs, and one sentence for each thing it kept."
+    })
+  )
+) {}
+
+export declare namespace SweepReport {
+  /**
+   * `SweepReport` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly leftovers: number
+    readonly folders: number
+    readonly refs: number
+    readonly kept: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The folder a repository's leases live in, on disk, and the type of the file system it is on.
+ *
+ * @category models
+ */
+export class LeaseHome extends S.Opaque<LeaseHome, { readonly brand: unique symbol }>()(
+  S.Struct({
+    folder: S.String.pipe(S.annotateKey({ description: "<cache>/beep/pre-push/<repository key>, its links resolved" })),
+    fileSystem: S.Option(S.String).pipe(
+      S.annotateKey({ description: "The file system's type; none where the mount table cannot be read" })
+    )
+  }).pipe(
+    $I.annotate("LeaseHome", {
+      description: "The folder a repository's leases live in, on disk, and the type of the file system it is on."
+    })
+  )
+) {}
+
+export declare namespace LeaseHome {
+  /**
+   * `LeaseHome` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly folder: string
+    readonly fileSystem: O.Option<string>
+  }
+}
+
+/**
+ * The lease one run of the hook holds: its folder of checkouts, baseline and TMPDIR, and its base ref.
+ *
+ * @category models
+ */
+export class HeldLease extends S.Opaque<HeldLease, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "The lease's name; a nolease- name where /proc is not read" })),
+    folder: S.String.pipe(S.annotateKey({ description: "<home>/<name>, holding the run's checkouts" })),
+    ref: S.String.pipe(S.annotateKey({ description: "refs/beep/pre-push/<name>, pinning the fetched main" })),
+    tmp: S.String.pipe(S.annotateKey({ description: "<folder>/tmp, the TMPDIR of the run's steps" })),
+    baseline: S.String.pipe(S.annotateKey({ description: "<folder>/baseline, the untouched main of a draft push" })),
+    fileSystem: S.Option(S.String).pipe(S.annotateKey({ description: "The file system's type, when it was read" }))
+  }).pipe(
+    $I.annotate("HeldLease", {
+      description:
+        "The lease one run of the hook holds: its folder of checkouts, baseline and TMPDIR, and its base ref."
+    })
+  )
+) {}
+
+export declare namespace HeldLease {
+  /**
+   * `HeldLease` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly folder: string
+    readonly ref: string
+    readonly tmp: string
+    readonly baseline: string
+    readonly fileSystem: O.Option<string>
+  }
+}
+
+/**
+ * Where a pushed head is checked out inside a held lease: `<folder>/checkout-<first twelve digits of the head>`.
+ *
+ * @category getters
+ */
+export const checkoutOf = (input: { readonly lease: HeldLease; readonly head: string }): string =>
+  `${input.lease.folder}/checkout-${Str.slice(0, 12)(input.head)}`
+
+/** How long an old folder or ref must have been left alone before `ci leftovers --remove` takes it. */
+const legacyIdle = Duration.hours(2)
+
+/** Why something last changed at `modified` is kept at `now`; none once it has been left alone two hours. */
+const tooRecent = (input: { readonly modified: O.Option<DateTime.Utc>; readonly now: DateTime.Utc }) =>
+  O.match(input.modified, {
+    onNone: () => O.some("its last change could not be read"),
+    onSome: (at) => {
+      const idle = DateTime.distance(at, input.now)
+      return Duration.isLessThan(idle, legacyIdle)
+        ? O.some(`it changed ${Math.max(0, Math.floor(Duration.toMinutes(idle)))} min ago, under two hours`)
+        : O.none()
+    }
+  })
+
+/**
+ * Why an old hook folder is kept, none when `ci leftovers --remove` may remove it.
+ *
+ * **Details**
+ *
+ * It may only when it proves it is this repository's hook's, no process works inside it, and it has not changed for
+ * two hours. A base folder is empty all its hook's life, so it is also kept while another pre-push hook runs (`hooks`).
+ *
+ * @category getters
+ */
+export const legacyKeptFor = (input: {
+  readonly entry: LegacyFolder
+  readonly now: DateTime.Utc
+  readonly hooks: ReadonlyArray<number>
+}): O.Option<string> => {
+  const { entry } = input
+  if (!entry.ours) return O.some("it does not prove it is this repository's hook's")
+  if (entry.inUse) return O.some("a process works inside it")
+  if (LegacyKind.is.Base(entry.kind) && A.isReadonlyArrayNonEmpty(input.hooks))
+    return O.some(`a pre-push hook is running (pid ${A.join(A.map(input.hooks, String), ", ")})`)
+  return tooRecent({ modified: entry.modified, now: input.now })
+}
+
+/**
+ * Why an old base ref is kept, none when `ci leftovers --remove` may delete it: while another pre-push hook runs,
+ * while its base folder is kept, or until it has been left alone two hours.
+ *
+ * @category getters
+ */
+export const legacyRefKeptFor = (input: {
+  readonly ref: LegacyRef
+  readonly now: DateTime.Utc
+  readonly hooks: ReadonlyArray<number>
+  readonly folderKept: boolean
+}): O.Option<string> => {
+  if (A.isReadonlyArrayNonEmpty(input.hooks))
+    return O.some(`a pre-push hook is running (pid ${A.join(A.map(input.hooks, String), ", ")})`)
+  if (input.folderKept) return O.some("its base folder is kept")
+  return tooRecent({ modified: input.ref.modified, now: input.now })
+}
+
+/**
+ * Whether a command line (`/proc/<pid>/cmdline`, its arguments ended by NUL) is a pre-push hook's: the hook Lefthook
+ * starts (`…/pre-push/publication`) or `ci pre-push` and `ci preflight` of this CLI.
+ *
+ * @category predicates
+ */
+export const isPushHook = (cmdline: string): boolean => {
+  const words = A.filter(Str.split("\u0000")(cmdline), Str.isNonEmpty)
+  return (
+    A.some(words, Str.endsWith("pre-push/publication")) ||
+    O.exists(
+      A.findFirstIndex(words, (word) => word === "ci"),
+      (at) => O.exists(A.get(words, at + 1), (next) => next === "pre-push" || next === "preflight")
+    )
+  )
+}

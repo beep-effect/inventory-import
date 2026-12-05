@@ -1,8 +1,9 @@
 /**
  * The kernel's words about processes and the host, read from `/proc` text by pure functions: one process's stat line
- * and memory, the host's memory, swap, load and pressure, a process's descendants by parent, and the name a program
- * goes by in a record. Every memory number here is KiB and every time a clock tick, as the kernel writes them; bytes
- * and durations are made where a record is written.
+ * and memory, the host's memory, swap, load and pressure, a process's descendants by parent, the name a program goes
+ * by in a record, the boot and the PID namespace a process runs in, and the file system a folder is on. Every memory
+ * number here is KiB and every time a clock tick, as the kernel writes them; bytes and durations are made where a
+ * record is written.
  *
  * **Details**
  *
@@ -12,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -278,6 +280,144 @@ export const treeOf = (input: {
   }
   return tree
 }
+
+/**
+ * The boot a process ran in: the first eight hex digits of /proc/sys/kernel/random/boot_id.
+ *
+ * **Details**
+ *
+ * A new boot draws a new `boot_id`, so a process stamped with another boot's tag has ended, whatever its pid says now.
+ *
+ * @category models
+ */
+export const BootTag = S.String.check(S.isPattern(/^[0-9a-f]{8}$/)).pipe(
+  $I.annotate("BootTag", {
+    description: "The boot a process ran in: the first eight hex digits of /proc/sys/kernel/random/boot_id."
+  })
+)
+
+export type BootTag = typeof BootTag.Type
+
+export declare namespace BootTag {
+  /**
+   * `BootTag` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * The boot's tag from the text of `/proc/sys/kernel/random/boot_id`, or none for text that is not one.
+ *
+ * @category converting
+ */
+export const bootTagOf = (text: string): O.Option<BootTag> => S.decodeOption(BootTag)(Str.slice(0, 8)(Str.trim(text)))
+
+/**
+ * The PID namespace a link of `/proc/<pid>/ns/pid` names (`pid:[4026531836]`), or none for a link that is not one. Two
+ * processes see the same pids only inside one namespace.
+ *
+ * @category converting
+ */
+export const pidNamespaceOf = (link: string): O.Option<number> =>
+  O.flatMap(
+    O.flatMap(Str.match(/^pid:\[([0-9]+)\]$/)(Str.trim(link)), (found) => A.get(found, 1)),
+    (digits) => O.filter(decimal(digits), (inode) => inode >= 1)
+  )
+
+/**
+ * A mounted file system: where it is mounted and its type
+ *
+ * **Details**
+ *
+ * One line of `/proc/self/mountinfo`: its mount point (field 5, its octal escapes read) and the type after the `-`.
+ *
+ * @category models
+ */
+export class MountEntry extends S.Opaque<MountEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    mountPoint: S.String.pipe(
+      S.annotateKey({ description: "Where it is mounted, its octal escapes such as \\040 read" })
+    ),
+    fileSystem: S.String.pipe(S.annotateKey({ description: "The file system's type, such as btrfs, ext4 or tmpfs" }))
+  }).pipe($I.annotate("MountEntry", { description: "A mounted file system: where it is mounted and its type" }))
+) {}
+
+export declare namespace MountEntry {
+  /**
+   * `MountEntry` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly mountPoint: string
+    readonly fileSystem: string
+  }
+}
+
+/** A mount point as the kernel writes it, its octal escapes (`\040` for a space) read back into characters. */
+const unescaped = (text: string): string =>
+  A.join(
+    A.map(Str.split(/(\\[0-7]{3})/)(text), (piece) =>
+      /^\\[0-7]{3}$/.test(piece) ? String.fromCharCode(Number.parseInt(Str.slice(1)(piece), 8)) : piece
+    ),
+    ""
+  )
+
+/** One line of `/proc/self/mountinfo`, or none for a line that is not one. */
+const mountOf = (line: string): O.Option<MountEntry> =>
+  O.gen(function* () {
+    const fields = A.filter(Str.split(" ")(line), Str.isNonEmpty)
+    const mountPoint = yield* A.get(fields, 4)
+    // The optional fields end at a lone "-"; the file system's type follows it.
+    const dash = yield* A.findFirstIndex(fields, (field) => field === "-")
+    const fileSystem = yield* A.get(fields, dash + 1)
+    return yield* S.decodeOption(MountEntry)({ mountPoint: unescaped(mountPoint), fileSystem })
+  })
+
+/**
+ * The mounted file systems from the text of `/proc/self/mountinfo`, a line that is no mount left out.
+ *
+ * @category converting
+ */
+export const mountsOf = (text: string): ReadonlyArray<MountEntry> =>
+  A.filterMap(A.filter(Str.split("\n")(text), Str.isNonEmpty), Filter.fromPredicateOption(mountOf))
+
+/**
+ * The type of the file system that holds `path`: that of the longest mount point that is `path` or a folder above it,
+ * matched on whole folder names, so `/homey` is not under `/home`. None when no mount holds it. `path` is absolute
+ * with its links resolved.
+ *
+ * @category getters
+ */
+export const fileSystemAt = (input: {
+  readonly mounts: ReadonlyArray<MountEntry>
+  readonly path: string
+}): O.Option<string> => {
+  const holds = (mountPoint: string) =>
+    mountPoint === "/" ||
+    input.path === mountPoint ||
+    Str.startsWith(Str.endsWith("/")(mountPoint) ? mountPoint : `${mountPoint}/`)(input.path)
+  // A later line mounted on the same point hides the earlier, so of two equally long the last wins.
+  return A.reduce(input.mounts, O.none<MountEntry>(), (best, mount) =>
+    holds(mount.mountPoint) &&
+    O.match(best, { onNone: () => true, onSome: (held) => mount.mountPoint.length >= held.mountPoint.length })
+      ? O.some(mount)
+      : best
+  ).pipe(O.map((mount) => mount.fileSystem))
+}
+
+/** The file system types whose pages are memory: a checkout there is held in RAM or swap. */
+const memoryFileSystems: ReadonlyArray<string> = ["tmpfs", "ramfs"]
+
+/**
+ * Whether a file system of this type holds its files in memory (`tmpfs`, `ramfs`), so a checkout there fills RAM and
+ * swap.
+ *
+ * @category predicates
+ */
+export const isMemoryFileSystem = (fileSystem: string): boolean => A.contains(memoryFileSystems, fileSystem)
 
 /** The programs that run a script named by their first argument, whose name alone says nothing. */
 const runners = ["bun", "node"]

@@ -1,7 +1,7 @@
 /**
- * The one reader of `/proc` for processes: every process's stat, one process's stat, memory and command line, the
- * host's memory and load, and this process's own stat. What the text means is `ProcessTable.schema.ts`'s; this only
- * reads it.
+ * The one reader of `/proc` for processes: every process's stat, one process's stat, memory, command line and
+ * working folder, whether a pid is gone, the host's memory and load, this process's own stat, boot and PID namespace,
+ * and the mount table. What the text means is `ProcessTable.schema.ts`'s; this only reads it.
  *
  * **Details**
  *
@@ -24,7 +24,18 @@ import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
-import { HostSample, ProcMemory, ProcStat, hostSampleOf, procMemoryOf, procStatOf } from "./ProcessTable.schema.ts"
+import type { BootTag, MountEntry } from "./ProcessTable.schema.ts"
+import {
+  HostSample,
+  ProcMemory,
+  ProcStat,
+  bootTagOf,
+  hostSampleOf,
+  mountsOf,
+  pidNamespaceOf,
+  procMemoryOf,
+  procStatOf
+} from "./ProcessTable.schema.ts"
 
 /**
  * /proc could not be read for what was asked
@@ -74,6 +85,19 @@ export interface ProcessTableShape {
   readonly host: Effect.Effect<O.Option<HostSample>>
   /** This process's own stat: its CPU, and its children's once reaped. */
   readonly self: Effect.Effect<ProcStat, ProcUnreadable>
+  /** The boot this process runs in; none where `/proc/sys/kernel/random/boot_id` cannot be read. */
+  readonly boot: Effect.Effect<O.Option<BootTag>>
+  /** The PID namespace this process runs in, from `/proc/self/ns/pid`; none where it cannot be read. */
+  readonly pidNamespace: Effect.Effect<O.Option<number>>
+  /**
+   * Whether `/proc` proves the process gone: it was listed and holds no folder for the pid. False whenever it cannot
+   * be listed, so an unreadable table never proves a process gone.
+   */
+  readonly gone: (pid: number) => Effect.Effect<boolean>
+  /** A process's working folder, the link `/proc/<pid>/cwd`; none when it is gone or not this user's to read. */
+  readonly workingFolder: (pid: number) => Effect.Effect<O.Option<string>>
+  /** The mounted file systems, from `/proc/self/mountinfo`; none where it cannot be read. */
+  readonly mounts: Effect.Effect<O.Option<ReadonlyArray<MountEntry>>>
 }
 
 /** A whole number of at least one, as a folder of `/proc` is named for a process. */
@@ -131,7 +155,24 @@ const tableAt = Effect.fnUntraced(function* (input: {
     })
   )
 
-  return { stats, stat, memory, commandLine, host, self }
+  const boot: ProcessTableShape["boot"] = Effect.map(read("sys", "kernel", "random", "boot_id"), O.flatMap(bootTagOf))
+
+  const pidNamespace: ProcessTableShape["pidNamespace"] = fs
+    .readLink(path.join(procRoot, "self", "ns", "pid"))
+    .pipe(Effect.option, Effect.map(O.flatMap(pidNamespaceOf)))
+
+  const gone: ProcessTableShape["gone"] = (pid) =>
+    fs.readDirectory(procRoot).pipe(
+      Effect.map((names) => !A.contains(names, `${pid}`)),
+      Effect.orElseSucceed(() => false)
+    )
+
+  const workingFolder: ProcessTableShape["workingFolder"] = (pid) =>
+    Effect.option(fs.readLink(path.join(procRoot, `${pid}`, "cwd")))
+
+  const mounts: ProcessTableShape["mounts"] = Effect.map(read("self", "mountinfo"), O.map(mountsOf))
+
+  return { stats, stat, memory, commandLine, host, self, boot, pidNamespace, gone, workingFolder, mounts }
 })
 
 /**

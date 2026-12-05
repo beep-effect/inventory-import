@@ -179,5 +179,19 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     })
     const host: ProcessTableShape["host"] = Effect.succeedNone
     const self: ProcessTableShape["self"] = Effect.succeed(own)
-    return ProcessTable.of({ stats, stat, memory, commandLine, host, self })
+    // Nothing of the host is read: no boot, no namespace, no mounts, and no pid ever proved gone.
+    const boot: ProcessTableShape["boot"] = Effect.succeedNone
+    const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
+    const gone: ProcessTableShape["gone"] = Effect.fn("ProcessTable.gone")(function* (
+      _pid: number
+    ): Effect.fn.Return<boolean> {
+      return yield* Effect.succeed(false)
+    })
+    const workingFolder: ProcessTableShape["workingFolder"] = Effect.fn("ProcessTable.workingFolder")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<string>> {
+      return yield* Effect.succeedNone
+    })
+    const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
+    return ProcessTable.of({ stats, stat, memory, commandLine, host, self, boot, pidNamespace, gone, workingFolder, mounts })
   })
