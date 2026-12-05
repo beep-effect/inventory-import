@@ -51,7 +51,11 @@ branch). Step 2 stays at doing: its kill test is a measurement on the host, and 
   changed in the last two hours, since a running check writes deep inside a clone without moving its top folders'
   times. That is as
   [the decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hooks-old-unmarked-leftovers.md)
-  says. Nothing old is removed while any other pre-push hook runs: an old base folder stays empty all its hook's
+  says. A process whose open paths refuse to be read is passed over, as
+  [a later decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-leftovers-pass-over-what-refuses-while-no-hook-runs.md)
+  says: the first run in `main` kept everything because process 1 and 76 of the user's own non-dumpable processes
+  (the `op` shim, `ssh-agent`, `gpg-agent`, the session's `systemd`, MCP servers) refused. Nothing old is removed
+  while any other pre-push hook runs: an old base folder stays empty all its hook's
   life, and an old checkout is idle while its draft's baseline runs. `pr ready` counts as a hook, since it runs the
   same checks. Nothing is removed at all where the processes cannot be read, or from inside a PID namespace of its
   own (a container or a sandbox, whose `/proc` lists only its own processes), since none is then proved out of use. A checkout is this repository's only when its own
