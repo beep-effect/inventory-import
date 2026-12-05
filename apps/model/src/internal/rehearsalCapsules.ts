@@ -124,7 +124,43 @@ const orderedParts: {
  * @category programs
  */
 export const readCapsule: {
+  /**
+   * Data-last: the digest first, then the transfer buffer to read it from.
+   *
+   * **Example** (Reading one receipt from a buffer given later)
+   *
+   * ```ts
+   * import type { D1Database } from "@cloudflare/workers-types"
+   *
+   * import { readCapsule } from "./rehearsalCapsules.ts"
+   *
+   * const readReceipt = readCapsule("a".repeat(64))
+   * const fromBuffer = (db: D1Database) => readReceipt(db)
+   * typeof fromBuffer
+   * // => "function"
+   * ```
+   */
   (digest: string): (db: D1Database) => Effect.Effect<string, RehearsalCapsuleRefused>
+  /**
+   * Data-first: the transfer buffer and the digest of its receipt.
+   *
+   * **Example** (Reading back what was just stored)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { D1Database } from "@cloudflare/workers-types"
+   *
+   * import { readCapsule, storeCapsule } from "./rehearsalCapsules.ts"
+   *
+   * const transfer = Effect.fn("transfer")(function* (db: D1Database) {
+   *   const receipt = yield* storeCapsule(db, "sealed-envelope")
+   *   return yield* readCapsule(db, receipt.capsuleSha256)
+   * })
+   * typeof transfer
+   * // => "function"
+   * ```
+   */
   (db: D1Database, digest: string): Effect.Effect<string, RehearsalCapsuleRefused>
 } = dual(
   2,
@@ -150,11 +186,47 @@ export const readCapsule: {
  * @category programs
  */
 export const storeCapsule: {
+  /**
+   * Data-last: the envelope first, then the transfer buffer that holds it.
+   *
+   * **Example** (Storing one envelope in a buffer given later)
+   *
+   * ```ts
+   * import type { D1Database } from "@cloudflare/workers-types"
+   *
+   * import { storeCapsule } from "./rehearsalCapsules.ts"
+   *
+   * const storeEnvelope = storeCapsule("sealed-envelope")
+   * const intoBuffer = (db: D1Database) => storeEnvelope(db)
+   * typeof intoBuffer
+   * // => "function"
+   * ```
+   */
   (
     envelope: string
   ): (
     db: D1Database
   ) => Effect.Effect<{ readonly capsuleSha256: string; readonly parts: number }, RehearsalCapsuleRefused>
+  /**
+   * Data-first: the transfer buffer and the envelope to store in it.
+   *
+   * **Example** (Counting the parts of a stored envelope)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { D1Database } from "@cloudflare/workers-types"
+   *
+   * import { storeCapsule } from "./rehearsalCapsules.ts"
+   *
+   * const partsOf = Effect.fn("partsOf")(function* (db: D1Database) {
+   *   const receipt = yield* storeCapsule(db, "sealed-envelope")
+   *   return receipt.parts
+   * })
+   * typeof partsOf
+   * // => "function"
+   * ```
+   */
   (
     db: D1Database,
     envelope: string

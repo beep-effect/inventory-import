@@ -118,7 +118,12 @@ const sameColumns = S.toEquivalence(Columns)
 const sameTableNames = S.toEquivalence(S.Array(S.String))
 
 /**
- * A coherent, bounded snapshot of one source object's storage.
+ * The coherent storage of one source object.
+ *
+ * **Details**
+ *
+ * A bounded snapshot of the object's KV entries, its approved SQL catalog and its tables' rows. Its encoded side is
+ * what the transport seals.
  *
  * @category models
  */
@@ -141,11 +146,6 @@ export class RehearsalStorageSnapshot extends S.Opaque<RehearsalStorageSnapshot,
   }).pipe($I.annotate("RehearsalStorageSnapshot", { description: "The coherent storage of one source object." }))
 ) {}
 
-/**
- * The encoded side of a storage snapshot.
- *
- * @category models
- */
 export declare namespace RehearsalStorageSnapshot {
   /**
    * A storage snapshot as the transport encodes it.
@@ -214,6 +214,9 @@ const bounded = () => {
 
 type Cell = typeof Cell.Type
 type Content = Pick<RehearsalStorageSnapshot, "kv" | "schema" | "tables">
+// A snapshot's entries as its fields type them: what a decoded snapshot holds, and what a capture's entries satisfy.
+type CatalogEntry = Content["schema"][number]
+type TableContent = Content["tables"][number]
 // One object type, not a union of two, so a Durable Object RPC stub keeps one result type for it.
 type RestoreReceipt = {
   readonly disposition: "already-restored" | "restored"
@@ -230,17 +233,20 @@ const rowidNames: ReadonlyArray<readonly [string, RegExp]> = [
   ["oid", /^oid$/i]
 ]
 const rowidAlias = (columns: ReadonlyArray<string>): string =>
-  O.getOrThrowWith(
-    O.map(
-      A.findFirst(rowidNames, ([, pattern]) => A.every(columns, (column) => !pattern.test(column))),
-      ([alias]) => alias
-    ),
-    () => RehearsalStorageRefused.make({ message: "The table shadows all SQLite rowid aliases." })
+  A.findFirst(rowidNames, ([, pattern]) => A.every(columns, (column) => !pattern.test(column))).pipe(
+    O.map(([alias]) => alias),
+    O.getOrThrowWith(() => RehearsalStorageRefused.make({ message: "The table shadows all SQLite rowid aliases." }))
   )
 
-const validateSchema = (schema: ReadonlyArray<SqlObject>) => {
+const validateSchema = (schema: ReadonlyArray<CatalogEntry>) => {
   if (schema.length > maxSchemaEntries) refused("Object has too many SQL catalog entries.")
   if (!A.every(schema, (entry) => isSqlObject(entry))) refused("The object contains unsupported SQL schema.")
+}
+
+// Cloudflare reserves `_cf_` and the local runtime keeps its own `__miniflare_` tables: neither is user storage.
+const isRuntimeReserved = (table: string): boolean => {
+  const lower = Str.toLowerCase(table)
+  return Str.startsWith(lower, "_cf_") || Str.startsWith(lower, "__miniflare_")
 }
 
 // The platform's own tables (KV and the alarm's metadata) are not user storage and are never copied.
@@ -260,6 +266,7 @@ const schemaFrom = (sql: SqlStorage): ReadonlyArray<SqlObject> => {
     maxSchemaEntries + 1
   )
   for (const entry of entries) {
+    if (isRuntimeReserved(entry.table)) continue
     if (!isSqlObject(entry)) refused("The object contains unsupported SQL schema.")
     schema.push(entry)
   }
@@ -356,8 +363,8 @@ const kvFrom: {
   return kv
 })
 
-const isTable = (entry: SqlObject): boolean => Kind.is.table(entry.type)
-const isIndex = (entry: SqlObject): boolean => Kind.is.index(entry.type)
+const isTable = (entry: CatalogEntry): boolean => Kind.is.table(entry.type)
+const isIndex = (entry: CatalogEntry): boolean => Kind.is.index(entry.type)
 
 const contents = (storage: ContentStorage): Content => {
   const spend = bounded()
@@ -461,9 +468,9 @@ const cellExpression: Record<Cell[0], string> = {
 }
 
 const insertRows: {
-  (table: SqlTable): (sql: SqlStorage) => void
-  (sql: SqlStorage, table: SqlTable): void
-} = dual(2, (sql: SqlStorage, { name, columns, rows }: SqlTable): void => {
+  (table: TableContent): (sql: SqlStorage) => void
+  (sql: SqlStorage, table: TableContent): void
+} = dual(2, (sql: SqlStorage, { name, columns, rows }: TableContent): void => {
   if (!sameColumns(columns, columnsFrom(sql, name))) refused("Approved DDL produced different columns.")
   const targets = A.join(A.map([rowidAlias(columns), ...columns], quote), ", ")
   for (const { rowid, cells } of rows) {
@@ -495,7 +502,43 @@ const applyContent: {
  * @category programs
  */
 export const restore: {
+  /**
+   * Data-last: the snapshot and its approved catalog digest first, then the storage to restore into.
+   *
+   * **Example** (Restoring one snapshot into a target given later)
+   *
+   * ```ts
+   * import type { DurableObjectStorage } from "@cloudflare/workers-types"
+   *
+   * import { restore } from "./rehearsalStorage.ts"
+   *
+   * const restoreSnapshot = restore({ kv: [], schema: [], tables: [] }, "a".repeat(64))
+   * const intoTarget = (storage: DurableObjectStorage) => restoreSnapshot(storage)
+   * typeof intoTarget
+   * // => "function"
+   * ```
+   */
   (snapshot: unknown, approvedSchemaSha256: string): (storage: DurableObjectStorage) => Effect.Effect<RestoreReceipt>
+  /**
+   * Data-first: the storage, the snapshot and its approved catalog digest.
+   *
+   * **Example** (Reading what a restore did)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { DurableObjectStorage } from "@cloudflare/workers-types"
+   *
+   * import { restore } from "./rehearsalStorage.ts"
+   *
+   * const restoreEmpty = Effect.fn("restoreEmpty")(function* (storage: DurableObjectStorage) {
+   *   const receipt = yield* restore(storage, { kv: [], schema: [], tables: [] }, "a".repeat(64))
+   *   return receipt.disposition
+   * })
+   * typeof restoreEmpty
+   * // => "function"
+   * ```
+   */
   (storage: DurableObjectStorage, snapshot: unknown, approvedSchemaSha256: string): Effect.Effect<RestoreReceipt>
 } = dual(
   3,

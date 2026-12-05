@@ -22,6 +22,10 @@ import { $I } from "./identity.ts"
 /**
  * A native model namespace supported by the restore rehearsal.
  *
+ * **Details**
+ *
+ * Its encoded side is the same word.
+ *
  * @category models
  */
 export const RehearsalModel = S.Literals(["Catalog", "Usage"]).pipe(
@@ -35,11 +39,6 @@ export const RehearsalModel = S.Literals(["Catalog", "Usage"]).pipe(
  */
 export type RehearsalModel = typeof RehearsalModel.Type
 
-/**
- * The encoded side of a rehearsal model namespace.
- *
- * @category models
- */
 export declare namespace RehearsalModel {
   /**
    * The model namespace as it is sent: the same word.
@@ -273,9 +272,78 @@ const authorizationMessage: {
  */
 export const signRehearsalRequest: {
   (
+    /**
+     * Data-last: the scope and the authorization first, then the run that signs.
+     *
+     * **Example** (Signing a capture permit with a run given later)
+     *
+     * ```ts
+     * import * as DateTime from "effect/DateTime"
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+     * import { signRehearsalRequest } from "./rehearsalEnvelope.ts"
+     *
+     * const now = DateTime.nowUnsafe()
+     * const run: RehearsalRun = {
+     *   runId: "example-run",
+     *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+     *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+     *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+     * }
+     * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+     * const capture: RehearsalAuthorization = {
+     *   operation: "capture",
+     *   binding: {
+     *     accountId: "11111111111111111111111111111111",
+     *     workerName: "example-source-worker",
+     *     objectId: "2222222222222222222222222222222222222222222222222222222222222222"
+     *   }
+     * }
+     * const signFor = signRehearsalRequest(scope, capture)
+     * const signing = signFor(run)
+     * const token = await Effect.runPromise(signing)
+     * token.length
+     * // => 43
+     * ```
+     */
     scope: RehearsalScope,
     authorization: RehearsalAuthorization
   ): (run: RehearsalAuthorizationRun) => Effect.Effect<string, RehearsalEnvelopeRefused>
+  /**
+   * Data-first: the run, the scope and the authorization.
+   *
+   * **Example** (Signing a capture permit)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { signRehearsalRequest } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const capture: RehearsalAuthorization = {
+   *   operation: "capture",
+   *   binding: {
+   *     accountId: "11111111111111111111111111111111",
+   *     workerName: "example-source-worker",
+   *     objectId: "2222222222222222222222222222222222222222222222222222222222222222"
+   *   }
+   * }
+   * const signing = signRehearsalRequest(run, scope, capture)
+   * const token = await Effect.runPromise(signing)
+   * token.length
+   * // => 43
+   * ```
+   */
   (
     run: RehearsalAuthorizationRun,
     scope: RehearsalScope,
@@ -300,11 +368,86 @@ export const signRehearsalRequest: {
  * @category predicates
  */
 export const verifyRehearsalRequest: {
+  /**
+   * Data-last: the scope, the authorization and the token first, then the run that checks.
+   *
+   * **Example** (Accepting a permit the run signed)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   * import * as Exit from "effect/Exit"
+   *
+   * import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { signRehearsalRequest, verifyRehearsalRequest } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const capture: RehearsalAuthorization = {
+   *   operation: "capture",
+   *   binding: {
+   *     accountId: "11111111111111111111111111111111",
+   *     workerName: "example-source-worker",
+   *     objectId: "2222222222222222222222222222222222222222222222222222222222222222"
+   *   }
+   * }
+   * const signing = signRehearsalRequest(run, scope, capture)
+   * const token = await Effect.runPromise(signing)
+   * const verifyFor = verifyRehearsalRequest(scope, capture, token)
+   * const verifying = verifyFor(run)
+   * const checking = Effect.exit(verifying)
+   * const verdict = await Effect.runPromise(checking)
+   * Exit.isSuccess(verdict)
+   * // => true
+   * ```
+   */
   (
     scope: RehearsalScope,
     authorization: RehearsalAuthorization,
     token: string
   ): (run: RehearsalAuthorizationRun) => Effect.Effect<void, RehearsalEnvelopeRefused>
+  /**
+   * Data-first: the run, the scope, the authorization and the token.
+   *
+   * **Example** (Refusing a token the run did not sign)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   * import * as Exit from "effect/Exit"
+   *
+   * import type { RehearsalAuthorization, RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { verifyRehearsalRequest } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const capture: RehearsalAuthorization = {
+   *   operation: "capture",
+   *   binding: {
+   *     accountId: "11111111111111111111111111111111",
+   *     workerName: "example-source-worker",
+   *     objectId: "2222222222222222222222222222222222222222222222222222222222222222"
+   *   }
+   * }
+   * const verifying = verifyRehearsalRequest(run, scope, capture, "A".repeat(43))
+   * const checking = Effect.exit(verifying)
+   * const verdict = await Effect.runPromise(checking)
+   * Exit.isFailure(verdict)
+   * // => true
+   * ```
+   */
   (
     run: RehearsalAuthorizationRun,
     scope: RehearsalScope,
@@ -556,7 +699,62 @@ export const encodeRehearsalSnapshot = (snapshot: unknown): Result.Result<string
  * @category converting
  */
 export const sealRehearsalSnapshot: {
+  /**
+   * Data-last: the scope and the snapshot first, then the run that seals.
+   *
+   * **Example** (Sealing a snapshot with a run given later)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { sealRehearsalSnapshot } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const sealFor = sealRehearsalSnapshot(scope, { kv: [["greeting", "hello"]] })
+   * const sealing = sealFor(run)
+   * const envelope = await Effect.runPromise(sealing)
+   * envelope.includes("hello")
+   * // => false
+   * ```
+   */
   (scope: RehearsalScope, snapshot: unknown): (run: RehearsalRun) => Effect.Effect<string, RehearsalEnvelopeRefused>
+  /**
+   * Data-first: the run, the scope and the snapshot.
+   *
+   * **Example** (Sealing a snapshot and opening it again)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { openRehearsalSnapshot, sealRehearsalSnapshot } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const sealing = sealRehearsalSnapshot(run, scope, { kv: [["greeting", "hello"]] })
+   * const envelope = await Effect.runPromise(sealing)
+   * const opening = openRehearsalSnapshot(run, scope, envelope)
+   * const reopened = await Effect.runPromise(opening)
+   * JSON.stringify(reopened)
+   * // => '{"kv":[["greeting","hello"]]}'
+   * ```
+   */
   (run: RehearsalRun, scope: RehearsalScope, snapshot: unknown): Effect.Effect<string, RehearsalEnvelopeRefused>
 } = dual(
   3,
@@ -598,7 +796,67 @@ const decodeSnapshot = (plaintext: ArrayBuffer): Result.Result<unknown, Rehearsa
  * @category converting
  */
 export const openRehearsalSnapshot: {
+  /**
+   * Data-last: the scope and the envelope first, then the run that opens.
+   *
+   * **Example** (Opening an envelope with a run given later)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   *
+   * import type { RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { openRehearsalSnapshot, sealRehearsalSnapshot } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const sealing = sealRehearsalSnapshot(run, scope, { rows: [1, 2, 3] })
+   * const envelope = await Effect.runPromise(sealing)
+   * const openFor = openRehearsalSnapshot(scope, envelope)
+   * const opening = openFor(run)
+   * const reopened = await Effect.runPromise(opening)
+   * JSON.stringify(reopened)
+   * // => '{"rows":[1,2,3]}'
+   * ```
+   */
   (scope: RehearsalScope, envelope: string): (run: RehearsalRun) => Effect.Effect<unknown, RehearsalEnvelopeRefused>
+  /**
+   * Data-first: the run, the scope and the envelope.
+   *
+   * **Example** (Refusing an envelope sealed for another object)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as Effect from "effect/Effect"
+   * import * as Exit from "effect/Exit"
+   *
+   * import type { RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
+   * import { openRehearsalSnapshot, sealRehearsalSnapshot } from "./rehearsalEnvelope.ts"
+   *
+   * const now = DateTime.nowUnsafe()
+   * const run: RehearsalRun = {
+   *   runId: "example-run",
+   *   expiresAt: DateTime.toEpochMillis(now) + 60_000,
+   *   secret: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+   *   authorizationSecret: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+   * }
+   * const scope: RehearsalScope = { runId: "example-run", model: "Catalog", logicalName: "example-object" }
+   * const sealing = sealRehearsalSnapshot(run, scope, { rows: [1, 2, 3] })
+   * const envelope = await Effect.runPromise(sealing)
+   * const otherScope: RehearsalScope = { ...scope, logicalName: "another-object" }
+   * const opening = openRehearsalSnapshot(run, otherScope, envelope)
+   * const checking = Effect.exit(opening)
+   * const verdict = await Effect.runPromise(checking)
+   * Exit.isFailure(verdict)
+   * // => true
+   * ```
+   */
   (run: RehearsalRun, scope: RehearsalScope, envelope: string): Effect.Effect<unknown, RehearsalEnvelopeRefused>
 } = dual(
   3,

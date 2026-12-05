@@ -90,7 +90,7 @@ export declare namespace RecordJournalError {
   /**
    * Fields carried by the encoded representation.
    *
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "RecordJournalError"
@@ -277,18 +277,18 @@ interface JournalSave {
 }
 
 const persist: {
-  (input: JournalSave): (disk: JournalDisk) => Effect.Effect<void, RecordJournalError | PlatformError.PlatformError>
-  (disk: JournalDisk, input: JournalSave): Effect.Effect<void, RecordJournalError | PlatformError.PlatformError>
+  (save: JournalSave): (disk: JournalDisk) => Effect.Effect<void, RecordJournalError | PlatformError.PlatformError>
+  (disk: JournalDisk, save: JournalSave): Effect.Effect<void, RecordJournalError | PlatformError.PlatformError>
 } = dual(
   2,
   Effect.fn("RecordJournal.persist")(function* (
     { fs, paths }: JournalDisk,
-    input: JournalSave
+    save: JournalSave
   ): Effect.fn.Return<void, RecordJournalError | PlatformError.PlatformError, Scope.Scope> {
-    const contents = yield* S.encodeEffect(journalJson)(input.records).pipe(
+    const contents = yield* S.encodeEffect(journalJson)(save.records).pipe(
       Effect.mapError(() => failure("Could not encode the record journal"))
     )
-    const dir = paths.dirname(input.path)
+    const dir = paths.dirname(save.path)
     const staging = yield* fs.makeTempDirectoryScoped({ directory: dir, prefix: ".records-" })
     const temp = paths.join(staging, "journal")
     yield* Effect.scoped(
@@ -298,7 +298,7 @@ const persist: {
         yield* file.sync
       })
     )
-    yield* fs.rename(temp, input.path)
+    yield* fs.rename(temp, save.path)
     const directory = yield* fs.open(dir, { flag: "r" })
     yield* directory.sync
   }, Effect.scoped)

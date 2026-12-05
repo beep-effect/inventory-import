@@ -31,7 +31,7 @@ import { $I } from "./internal/identity.ts"
 
 const item = S.NonEmptyString
 /**
- * What one cleanup removed, retained and left pending.
+ * What one cleanup removed, retained and left pending
  *
  * **Details**
  *
@@ -71,7 +71,7 @@ export declare namespace CleanupReport {
 }
 
 /**
- * A cleanup request for one exact policy.
+ * A cleanup request for one exact policy
  *
  * **Details**
  *
@@ -97,7 +97,7 @@ export declare namespace CleanupRequest {
 }
 
 /**
- * The owner's answer to one cleanup request.
+ * The owner's answer to one cleanup request
  *
  * **Details**
  *

@@ -24,8 +24,66 @@ const isFinal = (decision: Decision): boolean =>
  * @category models
  */
 export interface SessionPace {
+  /**
+   * Judge one request against the API host's rolling minute, waiting while the budget is full.
+   *
+   * **Details**
+   *
+   * The judge is given how many API requests were let through in the last minute. A request to another host is
+   * judged at once with a count of nought. A refusal or an unknown persisted query is returned at once, never held
+   * for the budget; only a pass takes a place in it.
+   */
   readonly request: {
+    /**
+     * Data-last: the judge first, then the URL it judges.
+     *
+     * **Example** (Judging every URL with the same judge)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { pass } from "./Guard.rules.ts"
+     * import type { SessionPace } from "./SessionPace.task.ts"
+     * import { makeSessionPace } from "./SessionPace.task.ts"
+     *
+     * const program = Effect.gen(function* () {
+     *   const pace: SessionPace = yield* makeSessionPace({
+     *     apiHost: "api.test",
+     *     pace: { requestsPerMinute: 2, actionIntervalMs: 3000 }
+     *   })
+     *   const judge = pace.request(() => pass)
+     *   return yield* judge("https://api.test/records")
+     * })
+     * const decision = Effect.runSync(program)
+     * decision._tag
+     * // => "Pass"
+     * ```
+     */
     (decide: (apiRequestsLastMinute: number) => Decision): (url: string) => Effect.Effect<Decision>
+    /**
+     * Data-first: the URL and its judge.
+     *
+     * **Example** (Passing a request to another host at once)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { pass } from "./Guard.rules.ts"
+     * import type { SessionPace } from "./SessionPace.task.ts"
+     * import { makeSessionPace } from "./SessionPace.task.ts"
+     *
+     * const program = Effect.gen(function* () {
+     *   const pace: SessionPace = yield* makeSessionPace({
+     *     apiHost: "api.test",
+     *     pace: { requestsPerMinute: 2, actionIntervalMs: 3000 }
+     *   })
+     *   return yield* pace.request("https://static.test/image.png", () => pass)
+     * })
+     * const decision = Effect.runSync(program)
+     * decision._tag
+     * // => "Pass"
+     * ```
+     */
     (url: string, decide: (apiRequestsLastMinute: number) => Decision): Effect.Effect<Decision>
   }
   readonly action: <A, E, R>(perform: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
