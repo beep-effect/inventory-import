@@ -5,25 +5,14 @@
  * @packageDocumentation
  */
 
-import { useAtomMount, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
+import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import {
-  CheckIcon,
-  CircleHelpIcon,
-  Columns3Icon,
-  HistoryIcon,
-  Redo2Icon,
-  Rows2Icon,
-  Rows3Icon,
-  SearchIcon,
-  Undo2Icon
-} from "lucide-react"
+import { CheckIcon, CircleHelpIcon, HistoryIcon, Redo2Icon, SearchIcon, Undo2Icon } from "lucide-react"
 import * as React from "react"
 
 import { byId } from "@beep/browser/Dom"
@@ -31,15 +20,6 @@ import { platform } from "@beep/browser/Window"
 
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
-import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
-import { DataTableViewOptions } from "@inventory/ui/components/data-table/data-table-view-options"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from "@inventory/ui/components/dropdown-menu"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
 import { Skeleton } from "@inventory/ui/components/skeleton"
@@ -55,14 +35,11 @@ import { notImported } from "../Draft/values/Counts.value.ts"
 import type { HistoryBinding } from "../Draft/values/ReviewHistory.value.ts"
 import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
 import type { RowView } from "../Draft/values/RowView.value.ts"
-import { density as keptDensity } from "../Grid/Density.atoms.ts"
 import { GridScope } from "../Grid/ReviewGrid.atoms.ts"
 import { ReviewGrid } from "../Grid/ReviewGrid.component.tsx"
-import { Density } from "../Grid/values/Density.value.ts"
 import { ReviewQueue } from "../Queue/ReviewQueue.component.tsx"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
 import { ActivityPanel } from "./ActivityPanel.component.tsx"
-import { facetColumn } from "./FacetColumn.rules.ts"
 import type { DeliverHeldCsv } from "./HeldDownload.browser.ts"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
@@ -86,11 +63,11 @@ import {
 import type { CellEditor, RowAction } from "./ReviewRegion.rules.ts"
 import { LoadState, RegionMode } from "./ReviewRegion.rules.ts"
 import type { Region } from "./ReviewRegion.runtime.ts"
+import { ReviewColumnOptions, ReviewDensityMenu, ReviewFacetFilters } from "./ReviewTableOptions.component.tsx"
 import { ReviewToolbar } from "./ReviewToolbar.component.tsx"
 import { ToolButton } from "./ToolButton.component.tsx"
 import { WorkList } from "./WorkList.component.tsx"
 import type { Activity } from "./values/Activity.value.ts"
-import { ColumnMatch } from "./values/ColumnMatch.value.ts"
 import { FilterId } from "./values/FilterId.value.ts"
 import type { ImportResult } from "./values/ImportResult.value.ts"
 import { Layout } from "./values/Layout.value.ts"
@@ -101,8 +78,6 @@ import type { ReviewRow } from "./values/ReviewRow.value.ts"
 import type { ReviewWords } from "./values/ReviewWords.value.ts"
 import type { RuleFixMode } from "./values/RuleFixMode.value.ts"
 
-// Each union's own guard, made once: these run for every row and every cell.
-const isColumnMatchUnmatched = ColumnMatch.guards.Unmatched
 const isPrimaryDone = Primary.$is("Done")
 
 /** The keys for undo and redo as the person's keyboard says them: Command on a Mac, Ctrl elsewhere. */
@@ -375,9 +350,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const setSearch = (next: string) => change(() => ({ search: next }))
   const setSplit = (update: (before: HashSet.HashSet<string>) => HashSet.HashSet<string>) =>
     change((before) => ({ split: update(before.split) }))
-  const setFacetPicked = (
-    update: (before: Atom.Type<Region["ui"]>["facetPicked"]) => Atom.Type<Region["ui"]>["facetPicked"]
-  ) => change((before) => ({ facetPicked: update(before.facetPicked) }))
 
   const problemKinds = useAtomValue(region.input.problemKinds)
   const rows = useAtomValue(region.input.rows)
@@ -391,7 +363,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const work = useAtomValue(region.work)
   const activeKind = useAtomValue(region.activeKind)
   const ordered = useAtomValue(regionTable.ordered)
-  const facets = useAtomValue(region.facets)
   const leadInView = useAtomValue(grid.leadInView)
   const listMode = useAtomValue(region.listMode)
   // On the other tabs Import waits too while a decision is open: filled there, it invited skipping every row
@@ -400,8 +371,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     ? FilterId.is.Needs(filter) && counts.needs > 0
     : !readOnly && (FilterId.is.Needs(filter) ? leadInView : counts.needs > 0)
   // Compact (36 px rows) or comfortable (44 px), remembered in this browser: a preference, not progress.
-  const density = useAtomValue(keptDensity)
-  const chooseDensity = useAtomSet(keptDensity)
   const main = primary({
     reader: reader.words,
     columns,
@@ -535,110 +504,8 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     <ReviewFilterTabs filter={filter} counts={counts} words={words} narrow={narrow} chooseFilter={chooseFilter} />
   )
 
-  // Which columns show: the data table's own column toggle, on the review's one table instance. Which file column
-  // fed each field is the Match step's to say: the button beside it goes there, amber while a field has no column.
-  const unmatched = A.filter(columns, (column) => O.exists(column.match, isColumnMatchUnmatched)).length
-  const matchButton =
-    props.onShowMatching === undefined ? null : (
-      <ToolButton
-        label={unmatched > 0 ? say(c.MatchCount.make({ count: unmatched })) : say(c.Matched.make({}))}
-        tip={unmatched > 0 ? say(c.MatchHint.make({ count: unmatched })) : say(c.MatchedHint.make({}))}
-        variant={unmatched > 0 ? "attention" : "ghost"}
-        narrow={narrow}
-        onClick={props.onShowMatching}
-      >
-        <Columns3Icon aria-hidden />
-      </ToolButton>
-    )
   const columnsMenu = (
-    <>
-      {narrow ? null : (
-        <DataTableViewOptions
-          table={table}
-          align="end"
-          labels={{
-            view: say(c.View.make({})),
-            trigger: say(c.ViewColumns.make({})),
-            dialog: say(c.Columns.make({})),
-            search: say(c.SearchColumns.make({})),
-            empty: say(c.NoColumns.make({}))
-          }}
-        />
-      )}
-      {matchButton}
-    </>
-  )
-
-  // The data table's own filter control, one per facet, with the review's filter state behind it: the component
-  // reads and sets a column's filter value, so it is handed those two over `facetPicked`. The rows are filtered by the
-  // region's own atom (`shown`), not by the table.
-  const filterMenu = A.isReadonlyArrayEmpty(facets) ? null : (
-    <>
-      {A.map(facets, (facet) =>
-        O.match(O.fromUndefinedOr(table.getColumn(facet.column.id)), {
-          onNone: () => null,
-          onSome: (column) => (
-            <DataTableFacetedFilter
-              key={facet.column.id}
-              column={facetColumn({
-                table,
-                column,
-                picked: facet.picked,
-                pick: (next: unknown) =>
-                  setFacetPicked((before) => ({
-                    ...before,
-                    [facet.column.id]: A.isArray(next) ? A.filter(next, P.isString) : []
-                  }))
-              })}
-              title={facet.column.label}
-              labels={{
-                dialog: say(c.FacetFilter.make({ field: facet.column.label })),
-                empty: say(c.NoFilterResults.make({})),
-                clear: say(c.ClearFilters.make({})),
-                selected: (count) => say(c.FacetSelected.make({ count })),
-                count: reader.formatters.count
-              }}
-              options={A.map(facet.options, (option) => ({
-                label: option.label,
-                value: option.key,
-                count: option.n
-              }))}
-              multiple
-            />
-          )
-        })
-      )}
-    </>
-  )
-
-  const densityMenu = (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={say(density === "Compact" ? c.HeightCompact.make({}) : c.HeightComfortable.make({}))}
-            >
-              {density === "Compact" ? <Rows3Icon aria-hidden /> : <Rows2Icon aria-hidden />}
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{say(c.Height.make({}))}</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={density}
-          onValueChange={(next) => {
-            if (S.is(Density)(next)) chooseDensity(next)
-          }}
-        >
-          <DropdownMenuRadioItem value="Compact">{say(c.Compact.make({}))}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="Comfortable">{say(c.Comfortable.make({}))}</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ReviewColumnOptions table={table} columns={columns} onShowMatching={props.onShowMatching} narrow={narrow} />
   )
 
   // The rows that will not be imported, as a file with a reason on each line: written out when the person asks for
@@ -931,10 +798,10 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 tableOptions={
                   <>
                     {columnsMenu}
-                    {filterMenu}
+                    <ReviewFacetFilters region={region} table={table} />
                   </>
                 }
-                density={densityMenu}
+                density={<ReviewDensityMenu />}
                 download={download}
                 panels={
                   <>

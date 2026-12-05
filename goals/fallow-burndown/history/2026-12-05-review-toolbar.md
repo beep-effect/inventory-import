@@ -19,3 +19,12 @@ The subsequent change groups the row filters and their empty-view actions. Deskt
 On `8bbd86a76` all 355 review package tests passed. `RegionBody` measured 78 cyclomatic and 137 cognitive with 99.1% measured coverage and a CRAP score of 78.0. The six functions for the toolbar, filters and empty views all met both complexity limits and each measured 100% coverage. Rendering the public region during loading and failure accounted for the coverage improvement. [Changed source report and Istanbul map](https://github.com/beep-effect/inventory-import/actions/runs/47508549767/artifacts/15928315388).
 
 The next revision moves import actions, held-row download, footer totals and confirmation into review components. The person still sees counts from the current review, and the page still owns the import callback, dialog state and focus return. Additional cases cover a write in progress, an empty finished review, the download in progress, optional totals and the read-only note.
+
+At `a31b96a35`, all 361 review tests passed. Extracting the import controls brought `RegionBody` to 55 cyclomatic
+and 99 cognitive, with 99.0% measured coverage and a CRAP score of 55. Every function in the import controls file
+met both complexity limits. The standalone confirmation summary had no measured coverage in this suite.
+[Fallow report and Istanbul map](https://github.com/beep-effect/inventory-import/actions/runs/47509934405/artifacts/15928932058)
+
+The next change moves column visibility, file matching, facet filters and row density into their own controls.
+The new public-region rendering case exercises the matching button with an unmatched file column, with and
+without the caller's matching action.
