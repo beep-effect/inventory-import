@@ -1136,6 +1136,7 @@ export const defaults: {
    * **Example** (Refusing to rewrite a workspace baseline from one file)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Effect from "effect/Effect"
    * import { defaults } from "./Defaults.check.ts"
    * import { inGitTree } from "../../../test/support/tree.ts"
@@ -1143,7 +1144,7 @@ export const defaults: {
    * const file = "packages/items/src/value.ts"
    * const run = defaults({ write: true, exempt: [] })([file])
    * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
-   * findings.map((finding) => finding._tag) // => ["NoWrite"]
+   * A.map(findings, (finding) => finding._tag) // => ["NoWrite"]
    * ```
    */
   (options: {
@@ -1156,6 +1157,7 @@ export const defaults: {
    * **Example** (Counting a clean file in the requested scope)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import * as Effect from "effect/Effect"
    * import { defaults } from "./Defaults.check.ts"
    * import { inGitTree } from "../../../test/support/tree.ts"
@@ -1163,7 +1165,7 @@ export const defaults: {
    * const file = "packages/items/src/value.ts"
    * const run = defaults([file], { write: false, exempt: [] })
    * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
-   * const files = findings.flatMap((finding) => finding._tag === "Clean" ? [finding.files] : [])
+   * const files = A.flatMap(findings, (finding) => finding._tag === "Clean" ? [finding.files] : [])
    * files // => [1]
    * ```
    */
