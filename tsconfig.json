@@ -50,6 +50,25 @@
     { "path": "./packages/tooling/tool/app-map/tsconfig.test.json" },
     { "path": "./packages/tooling/tool/doc-model/tsconfig.test.json" },
     { "path": "./apps/docs/tsconfig.test.json" },
-    { "path": "./packages/foundation/primitive/system-chrome/tsconfig.test.json" }
+    { "path": "./packages/foundation/primitive/system-chrome/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/semver/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/github-commands/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/github-references/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/jsonc/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/jsonl/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/toml/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/yaml/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/glob/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/spdx/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/text/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/package-json/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/managed-section/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/markdown/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/npm-spec/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/tsconfig/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/lockfiles/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/sbom/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/rdf/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/github-reporting/tsconfig.test.json" }
   ]
 }

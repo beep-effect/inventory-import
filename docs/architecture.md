@@ -434,7 +434,12 @@ packages/patches/        @inventory/patches: the repository's patches to its dep
                         dropping one, read docs/patches.md. Nothing imports it.
 packages/foundation/     Product-neutral packages: this repository's own @beep/csv and @beep/xlsx (modeling/), which read
                         and write a CSV and an Excel workbook as Effect Schema codecs, and beep-effect's kit, vendored:
-                        @beep/types (primitive/), @beep/schema and @beep/utils (modeling/). Also this repository's own
+                        @beep/types (primitive/), @beep/schema and @beep/utils (modeling/). Ported from beep-effect as
+                        this repository's own (modeling/), with no caller yet: @beep/semver, @beep/npm-spec,
+                        @beep/lockfiles, @beep/sbom, @beep/yaml, @beep/toml, @beep/jsonc, @beep/jsonl, @beep/tsconfig,
+                        @beep/glob, @beep/rdf, @beep/github-commands, @beep/github-references and
+                        @beep/github-reporting, and the files they reach of @beep/spdx, @beep/text, @beep/package-json,
+                        @beep/managed-section and @beep/markdown. Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. And
                         @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers

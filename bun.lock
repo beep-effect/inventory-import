@@ -601,11 +601,180 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/github-commands": {
+      "name": "@beep/github-commands",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/github-references": {
+      "name": "@beep/github-references",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/github-reporting": {
+      "name": "@beep/github-reporting",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/glob": {
+      "name": "@beep/glob",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/identity": {
       "name": "@beep/identity",
       "version": "0.0.0",
       "dependencies": {
         "@beep/unsafe-assert": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/jsonc": {
+      "name": "@beep/jsonc",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/jsonl": {
+      "name": "@beep/jsonl",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/lockfiles": {
+      "name": "@beep/lockfiles",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/managed-section": {
+      "name": "@beep/managed-section",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/markdown": {
+      "name": "@beep/markdown",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/npm-spec": {
+      "name": "@beep/npm-spec",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/package-json": {
+      "name": "@beep/package-json",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/rdf": {
+      "name": "@beep/rdf",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/sbom": {
+      "name": "@beep/sbom",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -624,6 +793,71 @@
       },
       "devDependencies": {
         "@beep/test-throw": "workspace:*",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/semver": {
+      "name": "@beep/semver",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/spdx": {
+      "name": "@beep/spdx",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/text": {
+      "name": "@beep/text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/toml": {
+      "name": "@beep/toml",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/tsconfig": {
+      "name": "@beep/tsconfig",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -674,6 +908,19 @@
         "@types/node": "catalog:",
         "vitest": "catalog:",
         "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+      },
+    },
+    "packages/foundation/modeling/yaml": {
+      "name": "@beep/yaml",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
       },
     },
     "packages/foundation/primitive/cli-help": {
@@ -1284,25 +1531,61 @@
 
     "@beep/duckdb": ["@beep/duckdb@workspace:packages/drivers/duckdb"],
 
+    "@beep/github-commands": ["@beep/github-commands@workspace:packages/foundation/modeling/github-commands"],
+
+    "@beep/github-references": ["@beep/github-references@workspace:packages/foundation/modeling/github-references"],
+
+    "@beep/github-reporting": ["@beep/github-reporting@workspace:packages/foundation/modeling/github-reporting"],
+
+    "@beep/glob": ["@beep/glob@workspace:packages/foundation/modeling/glob"],
+
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
 
     "@beep/infra": ["@beep/infra@workspace:packages/infra"],
 
+    "@beep/jsonc": ["@beep/jsonc@workspace:packages/foundation/modeling/jsonc"],
+
+    "@beep/jsonl": ["@beep/jsonl@workspace:packages/foundation/modeling/jsonl"],
+
     "@beep/locale": ["@beep/locale@workspace:packages/foundation/primitive/locale"],
+
+    "@beep/lockfiles": ["@beep/lockfiles@workspace:packages/foundation/modeling/lockfiles"],
+
+    "@beep/managed-section": ["@beep/managed-section@workspace:packages/foundation/modeling/managed-section"],
+
+    "@beep/markdown": ["@beep/markdown@workspace:packages/foundation/modeling/markdown"],
+
+    "@beep/npm-spec": ["@beep/npm-spec@workspace:packages/foundation/modeling/npm-spec"],
 
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
     "@beep/openrouter": ["@beep/openrouter@workspace:packages/drivers/openrouter"],
 
+    "@beep/package-json": ["@beep/package-json@workspace:packages/foundation/modeling/package-json"],
+
+    "@beep/rdf": ["@beep/rdf@workspace:packages/foundation/modeling/rdf"],
+
     "@beep/redaction": ["@beep/redaction@workspace:packages/foundation/primitive/redaction"],
 
     "@beep/repo-cli": ["@beep/repo-cli@workspace:packages/tooling/tool/cli"],
 
+    "@beep/sbom": ["@beep/sbom@workspace:packages/foundation/modeling/sbom"],
+
     "@beep/schema": ["@beep/schema@workspace:packages/foundation/modeling/schema"],
+
+    "@beep/semver": ["@beep/semver@workspace:packages/foundation/modeling/semver"],
+
+    "@beep/spdx": ["@beep/spdx@workspace:packages/foundation/modeling/spdx"],
 
     "@beep/system-chrome": ["@beep/system-chrome@workspace:packages/foundation/primitive/system-chrome"],
 
     "@beep/test-throw": ["@beep/test-throw@workspace:packages/foundation/testing/test-throw"],
+
+    "@beep/text": ["@beep/text@workspace:packages/foundation/modeling/text"],
+
+    "@beep/toml": ["@beep/toml@workspace:packages/foundation/modeling/toml"],
+
+    "@beep/tsconfig": ["@beep/tsconfig@workspace:packages/foundation/modeling/tsconfig"],
 
     "@beep/types": ["@beep/types@workspace:packages/foundation/primitive/types"],
 
@@ -1313,6 +1596,8 @@
     "@beep/vocabulary": ["@beep/vocabulary@workspace:packages/foundation/modeling/vocabulary"],
 
     "@beep/xlsx": ["@beep/xlsx@workspace:packages/foundation/modeling/xlsx"],
+
+    "@beep/yaml": ["@beep/yaml@workspace:packages/foundation/modeling/yaml"],
 
     "@better-auth/core": ["@better-auth/core@1.7.29", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "zod": "^4.5.4" }, "peerDependencies": { "@better-auth/utils": "^0.4.2 || ^0.5.0", "@better-fetch/fetch": "1.3.3", "@opentelemetry/api": "^1.9.0", "better-call": "~1.4.5", "jose": "^6.1.0", "kysely": "^0.28.5 || ^0.29.0", "nanostores": "^1.0.1" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-zLDC4nUtBz7t3uPM+TG6OukkALYQYi+IxWjBNX59ynSiyHomXLj0q2dDe6k61y3mFzhSAdDYhjZ/0D0W/LGcyw=="],
 

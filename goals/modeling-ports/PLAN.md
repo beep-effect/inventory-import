@@ -17,7 +17,7 @@ commits. Upstream is beep-effect at `aeeca4c8146`.
 | 1 | The packet: SPEC, PLAN and the four decisions; its pull request merged | doing |
 | 2 | Census: every source and test file of the nineteen with its ported path and role suffix, the kit modules to vendor, the test-helper rewrites, as `history/<date>-census.md` | done |
 | 3 | The kit: the new `@beep/schema`, `@beep/utils` and `@beep/types` entries in `VendorSubset.data.ts`, `bun run beep vendor sync` with identity patches, `vendor check` green | done |
-| 4 | The shells: `bun run beep create-package <name> --family foundation --kind modeling` for the nineteen | todo |
+| 4 | The shells: `bun run beep create-package <name> --family foundation --kind modeling` for the nineteen | done |
 | 5 | Leaves: semver, github-commands, github-references, jsonc, jsonl, toml, yaml, glob, with their tests | todo |
 | 6 | The reached files of spdx, text, package-json, managed-section and markdown, with their tests | todo |
 | 7 | Dependents: npm-spec, tsconfig, lockfiles, sbom, rdf (with its own IRI and registry modules), github-reporting, with their tests | todo |
