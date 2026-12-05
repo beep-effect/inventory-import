@@ -6,6 +6,8 @@
 
 import * as O from "effect/Option"
 
+import { Separator } from "@inventory/ui/components/separator"
+
 import { BrowserHandoffSignIn } from "../Session/BrowserHandoff.component.tsx"
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
@@ -21,6 +23,7 @@ export function OtherSignInMethods({ features }: SignInProps) {
   return (
     <>
       <PasskeySignIn features={features} />
+      <Separator className="my-4" />
       <BrowserHandoffSignIn />
       {emailCode ? <EmailCodeSignIn /> : null}
     </>
