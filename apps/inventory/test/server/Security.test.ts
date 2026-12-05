@@ -387,7 +387,7 @@ layer(App)("the API over HTTP", (it) => {
       // A schema description, a field description and a key description each reach the document.
       expect(document.text).toContain("An item as stored for one organization")
       expect(document.text).toContain("Data rows the pieces will carry in all")
-      expect(document.text).toContain("The file column's position, from 0, that fills the field; null for none")
+      expect(document.text).toContain("The file column's position, from 0; null for none, on purpose")
       expect(document.text).toContain("True when trying again may work: a busy or down provider, or a bad answer")
       // The session cookie is the one scheme, required wherever a 401 can come back, and the session answer is open.
       const spec = yield* S.decodeUnknownEffect(OpenApiDocument)(document.json)

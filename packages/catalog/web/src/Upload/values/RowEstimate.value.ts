@@ -10,7 +10,6 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { ReaderProgress } from "../../Reading/values/ReaderProgress.value.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -122,7 +121,8 @@ export declare namespace RowEstimate {
 }
 
 /**
- * The estimate a reader's progress says. The reader reports null on the wire while the total is unknown; receipt decodes it to an Option before this fold.
+ * The estimate a reader's progress says: no total is Unknown, an exact one is Counted, any other is About. The
+ * reader reports null on the wire while the total is unknown; `ReaderProgress` decodes it to an Option for this fold.
  *
  * **Example** (Recognizing an estimated total)
  *
@@ -137,7 +137,7 @@ export declare namespace RowEstimate {
  *
  * @category getters
  */
-export const rowsOf = (progress: Pick<ReaderProgress, "rowsAbout" | "exact">): RowEstimate =>
+export const rowsOf = (progress: { readonly rowsAbout: O.Option<number>; readonly exact: boolean }): RowEstimate =>
   O.match(progress.rowsAbout, {
     onNone: () => RowEstimate.cases.Unknown.make({}),
     onSome: (n) => (progress.exact ? RowEstimate.cases.Counted.make({ n }) : RowEstimate.cases.About.make({ n }))

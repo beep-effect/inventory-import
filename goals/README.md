@@ -42,17 +42,44 @@ git history is the archive.
 
 ## Running a goal with `/goal`
 
-A goal run with Claude Code's `/goal` ends its condition with a hand-off clause:
+A goal packet is done when all of its success criteria are met and its pull requests are all merged into `main`.
+One command says so, from what `origin/main` and GitHub hold, never from a branch:
 
 ```text
-/goal follow the instructions in goals/<slug>/, or stop when the only work left is a step the plan names as Benjamin's
+bun run beep goals done <slug>
 ```
 
-The `/goal` judge checks the condition at the end of every turn and cannot tell on its own that a step is Benjamin's
-(a deploy, a secret, a repository setting, a product decision). Without the clause it keeps blocking the turn until
-Claude Code's cap of nine ends it ("A hook blocked the turn from ending 9 consecutive times"). The `ci-speed` run did
-this on step 9 while it waited on the cache variable and the GitHub stack's deploy. So a plan names every step that is
-Benjamin's as his, and when only those are left the agent says which step, what it unblocks, and stops.
+It prints `goals/<slug>: complete` when the SPEC's `status` is `done`, every Acceptance box is checked, every step of
+the plan is `done` or `dropped` and no pull request of the goal is open. Otherwise it lists what is left, ends with
+`goals/<slug>: not complete` and fails. A pull request is the goal's when its branch starts with `<slug>/` or
+`goals/<slug>`, or its title or body names `goals/<slug>`: name the goal in every pull request of a goal
+([decision](../explorations/ideal-architecture/decisions/2026-12-04-a-goal-run-is-complete-only-when-a-command-says-so.md)).
+
+A goal is launched with a condition that names that line:
+
+```text
+/goal follow the instructions in goals/<slug>/ until `bun run beep goals done <slug>` has printed "goals/<slug>: complete" in this conversation. A pull request that is open, a check that is running and a step that waits on Benjamin are not complete.
+```
+
+Claude Code's `/goal` judge reads the conversation at the end of every turn and nothing else, so the condition gives
+it one line to look for. Codex marks a goal complete by its own call to its goal tool: it makes that call only after
+the command printed the line. No agent says a goal is complete, in its harness or in its words, before then. What a
+run does on the way:
+
+- **It merges the goal's pull requests when they are green.** The launch is Benjamin's ask for those merges, through
+  `bun run beep pr merge <n> --wait --head <sha>` and no other way. The standing rules govern deploys, secret operations
+  and steps the plan names as Benjamin's
+  ([decision](../explorations/ideal-architecture/decisions/2026-12-04-launching-a-goal-authorizes-its-merges.md)).
+- **It waits inside the turn.** A turn that ends is read as finished. Run the merge gate with `--wait` in the
+  background and wait on it; do not end the turn to wait for a check, a review or a merge.
+- **It asks and holds the turn at a step that is Benjamin's** (a product or architecture decision, a production release or
+  data export, or a hard stop in [How we work](../CLAUDE.md#how-we-work)). A plan names every such step as his. The run asks with the harness's ask tool, names the step and what
+  it unblocks, and carries on when he answers; the goal stays active and the thread reads as waiting on him. The
+  condition once ended "or stop when the only work left is a step the plan names as Benjamin's": that clause marked
+  goals complete with work left and is gone
+  ([decision](../explorations/ideal-architecture/decisions/2026-12-04-a-goal-run-asks-and-holds-at-a-step-that-is-mine.md)).
+- **It closes the goal in a pull request of its own**: the SPEC's `status: done`, the Acceptance boxes checked and
+  the plan's closing note. The command says complete once that one is merged too.
 
 `bun run beep docs check` holds every file here to Open Knowledge Format 0.3 with the repository's own check: frontmatter
 that is a YAML mapping and names its `type`, links that lead somewhere, and an `index.md` or `log.md` held to the

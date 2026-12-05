@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-0346630.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3860
 Why: Verify runs each sequence its search found as a `Story`, and a `Story` starts its clock at a time of its own
   (2026-01-01 at this pin). The search gives the commands of a short sequence one time, the solver's first (the

@@ -4,7 +4,7 @@ title: Data table
 description: A data table derived from the model, to replace the one in the UI package; how a table's columns, cell values, faceted filters, sorting, aggregation and grouping are matched from @alchemy.run/domain blocks through a port of OSDK's core, and which React primitives draw them.
 status: active
 stage: shape
-next: the build is held while compute is constrained (Benjamin, 2026-12-04) and resumes on his word, in this order: the handling slice (moving, pinning and resizing a column are built and unverified; keyboard movement and long lists are not started), the three answers not yet built (type icons from View, the Yes group first, a picked day in words on its filter), the definition as a schema (report 10), editing in a cell (report 11); then the brief is revised and put to Benjamin again before a goal is seeded.
+next: the build is held while compute is constrained (Benjamin, 2026-12-04) and resumes on his word, in this order, the handling slice (moving, pinning and resizing a column are built and unverified; keyboard movement and long lists are not started), the three answers not yet built (type icons from View, the Yes group first, a picked day in words on its filter), the definition as a schema (report 10), editing in a cell (report 11); then the brief is revised and put to Benjamin again before a goal is seeded.
 ---
 
 # Data table

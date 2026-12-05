@@ -55,7 +55,7 @@ const treeGroups = (terms: ReadonlyArray<Term>): ReadonlyArray<Group> => {
       classes,
       (candidate) =>
         !A.contains(visited, candidate.id) &&
-        A.some(candidate.relations, ({ kind, target }) => RelationKind.is.Parent(kind) && target === parent.id)
+        A.some(Term.outgoing(candidate), ({ kind, target }) => RelationKind.is.Parent(kind) && target === parent.id)
     )
     return { term: parent, children: A.map(children, (child) => childrenOf({ parent: child, ancestry: visited })) }
   }
@@ -63,7 +63,7 @@ const treeGroups = (terms: ReadonlyArray<Term>): ReadonlyArray<Group> => {
     classes,
     (term) =>
       !A.some(
-        term.relations,
+        Term.outgoing(term),
         ({ kind, target }) => RelationKind.is.Parent(kind) && A.some(classes, ({ id }) => target === id)
       )
   )
@@ -88,7 +88,7 @@ const treeGroups = (terms: ReadonlyArray<Term>): ReadonlyArray<Group> => {
         term: scheme,
         children: A.map(
           A.filter(concepts, (term) =>
-            A.some(term.relations, ({ kind, target }) => RelationKind.is.InScheme(kind) && target === scheme.id)
+            A.some(Term.outgoing(term), ({ kind, target }) => RelationKind.is.InScheme(kind) && target === scheme.id)
           ),
           (term) => ({ term, children: [] })
         )
