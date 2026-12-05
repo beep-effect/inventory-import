@@ -100,7 +100,7 @@ export const onceEnded: {
    * import { onceEnded } from "@inventory/client/Api.rules"
    *
    * const seen: Array<boolean> = []
-   * await Effect.runPromise(onceEnded(Effect.fail("offline"), (exit) => { seen.push(Exit.isFailure(exit)) }))
+   * await Effect.fail("offline").pipe(onceEnded(exit => { seen.push(Exit.isFailure(exit)); }), Effect.runPromise)
    * seen
    * // => [true]
    * ```

@@ -1199,7 +1199,7 @@ const classConstructorKey = "~constructor"
  * import * as S from "effect/Schema"
  *
  * const book = S.Struct({ id: S.Int, title: S.String })
- * A.map(O.getOrThrow(fieldsOf(book.ast)), (field) => field.name)
+ * fieldsOf(book.ast).pipe(O.getOrThrow, A.map(field => field.name))
  * // => ["id", "title"]
  * ```
  *
@@ -1236,7 +1236,7 @@ export const fieldsOf = (ast: SchemaAST.AST): O.Option<ReadonlyArray<SchemaAST.P
  * const { mark, fields } = readMarks(book.ast)
  * mark.kind === "Term" && mark.term
  * // => "lib:Book"
- * A.map(O.getOrThrow(fields), ({ mark }) => mark.kind === "Term" && mark.term)
+ * fields.pipe(O.getOrThrow, A.map(({ mark }) => mark.kind === "Term" && mark.term))
  * // => ["lib:title"]
  * ```
  *

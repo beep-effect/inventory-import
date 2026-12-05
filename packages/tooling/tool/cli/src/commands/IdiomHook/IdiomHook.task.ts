@@ -433,7 +433,7 @@ export const idiomHookMain: {
    *   return yield* fixture.output
    * })
    * const isolated = Effect.gen(function* () {
-   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   const services = yield* HookIO.layer.pipe(Layer.merge(Digest.layerWebCrypto), Layer.build)
    *   return yield* Effect.provideContext(run, services)
    * })
    * const printed = await Effect.runPromise(inTree({}, isolated))
@@ -471,7 +471,7 @@ export const idiomHookMain: {
    *   return yield* fixture.output
    * })
    * const isolated = Effect.gen(function* () {
-   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   const services = yield* HookIO.layer.pipe(Layer.merge(Digest.layerWebCrypto), Layer.build)
    *   return yield* Effect.provideContext(run, services)
    * })
    * const printed = await Effect.runPromise(inTree({ "Wire.ts": text }, isolated))

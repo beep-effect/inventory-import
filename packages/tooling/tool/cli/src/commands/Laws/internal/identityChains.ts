@@ -495,7 +495,8 @@ export const composerVerb: {
    * ```ts
    * import { composerVerb } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -522,7 +523,8 @@ export const composerVerb: {
    * ```ts
    * import { composerVerb } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -566,7 +568,8 @@ export const namedApplication: {
    * ```ts
    * import { namedApplication } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -593,7 +596,8 @@ export const namedApplication: {
    * ```ts
    * import { namedApplication } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -651,7 +655,8 @@ export const slotOf: {
    * ```ts
    * import { slotOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -678,7 +683,8 @@ export const slotOf: {
    * ```ts
    * import { slotOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -817,7 +823,8 @@ export const chainOf: {
    * ```ts
    * import { chainOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -844,7 +851,8 @@ export const chainOf: {
    * ```ts
    * import { chainOf } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -948,7 +956,8 @@ export const isSchemaValue: {
    * ```ts
    * import { isSchemaValue } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"
@@ -975,7 +984,8 @@ export const isSchemaValue: {
    * ```ts
    * import { isSchemaValue } from "./identityChains.ts"
    * import { parseFile } from "./effectImportsCode.ts"
-   * import { list, field } from "./identitySyntax.ts"
+   * import { list } from "./identitySyntax.ts"
+   * import { child as field } from "./tryCode.ts"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
    * import type { Context } from "./identityChains.ts"

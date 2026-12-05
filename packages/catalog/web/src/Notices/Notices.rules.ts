@@ -186,7 +186,7 @@ export const withNotice: {
    *
    * const first = Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at: DateTime.makeUnsafe(0) })
    *
-   * listOf(withNotice(O.none(), first)).length // => 1
+   * O.none().pipe(withNotice(first), listOf).length // => 1
    * ```
    */
   (stored: NoticesKept, notice: Notice): NoticesKept

@@ -161,7 +161,7 @@ export const standardRow = (input: { readonly file: string; readonly text: strin
  * import { lawsCommand } from "../Laws/Laws.command.ts"
  * import { lawRows } from "./Map.rules.ts"
  *
- * A.some(lawRows(lawsCommand), (law) => law.name === "block-files") // => true
+ * lawsCommand.pipe(lawRows, A.some(law => law.name === "block-files")) // => true
  * ```
  *
  * @category converting

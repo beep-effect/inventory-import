@@ -270,7 +270,7 @@ export const emptyWhenLeftOut: {
    * import * as A from "effect/Array"
    * import * as S from "effect/Schema"
    * const Flags = S.Struct({
-   *   accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty })
+   *   accepted: S.String.pipe(S.Array, emptyWhenLeftOut({ empty: [], isEmpty: A.isReadonlyArrayEmpty }))
    * })
    * const decoded = await Effect.runPromise(S.decodeEffect(Flags)({}))
    * decoded.accepted // => []

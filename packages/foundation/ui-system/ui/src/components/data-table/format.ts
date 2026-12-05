@@ -34,7 +34,7 @@ export const formatDate: {
    * import * as DateTime from "effect/DateTime"
    * import { formatDate } from "@inventory/ui/components/data-table/format"
    *
-   * formatDate(DateTime.toDateUtc(DateTime.makeUnsafe("2024-05-12T00:00:00Z")), { timeZone: "UTC" }) // => "May 12, 2024"
+   * DateTime.makeUnsafe("2024-05-12T00:00:00Z").pipe(DateTime.toDateUtc, formatDate({ timeZone: "UTC" })) // => "May 12, 2024"
    * ```
    */
   (date: Date | undefined, opts: Intl.DateTimeFormatOptions): string
