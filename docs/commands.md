@@ -140,6 +140,9 @@ ledger rises once for a new rule").
 | `schema-messages:check` | Schema annotations describe values and a catalog words their issues |
 | `schema-types:check` | Every exported schema exports its types under its own name, and no code writes typeof X.Type |
 | `scopes:check` | No scope opened by hand without the guard that closes it on every exit |
+| `scratch-lint:check` | Lint the scratchpad with the repository's browser and atom rules |
+| `scratch-tests:check` | Run every experiment's tests, or one experiment's only |
+| `scratch:check` | No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them |
 | `screens:check` | Every package with screens is in both lists the stylesheet is built from |
 | `scripts:check` | Every runnable thing is a command on a CLI's bin.main.ts: no script file, interpreter line in a package.json or inline script in a workflow, and the root package.json keeps only the names of its closed list, each other command reached as `bun run beep <group> <command>` (`docs/standards/commands-only.md`) |
 | `service-shape:check` | Every service's shape is a named XShape interface and its layers name each member |
@@ -557,9 +560,10 @@ The scratchpad: experiments tried against the repository's packages, apart from 
 | `bun run beep scratch check` | No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them |
 | `bun run beep scratch drop` | End an experiment that is not pursued: delete its folder and log what it taught |
 | `bun run beep scratch graduate` | End an experiment whose code moved into a package: delete its folder and log it |
+| `bun run beep scratch lint` | Lint the scratchpad with the repository's browser and atom rules |
 | `bun run beep scratch list` | The open experiments with their age and size, and the log of the ended ones |
-| `bun run beep scratch new` | Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments' tests, or one experiment's folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad's own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check` and CI type-check scratchpad TypeScript with the shared Effect profile (`docs/scratchpad.md`) |
-| `bun run beep scratch serve` | Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page; the scratchpad is no workspace and no check reads it |
+| `bun run beep scratch new` | Start an experiment in its own folder of the scratchpad, `scratchpad/experiments/<name>`, from a template whose test already passes. `bun run beep scratch test [name]` runs the experiments' tests, or one experiment's folder only (Vitest, Node); `bun run beep scratch check` holds the scratchpad's own rules (no install inside an experiment, a note for each) and runs the type-checker with the Effect diagnostics; `bun run beep scratch list` shows what is open with its age; `bun run beep scratch serve experiments/<name>` serves a screen on the first free port from 5273; `bun run beep scratch graduate <name> --to <path> --learned "<line>"` or `bun run beep scratch drop <name> --learned "<line>"` ends one. `bun run check` and CI apply the repository formatter, the shared Effect diagnostics and the source laws to experiments (`docs/scratchpad.md`) |
+| `bun run beep scratch serve` | Serve the scratchpad's pages with its own Vite server (scratchpad/vite.config.ts), for an experiment with a page |
 | `bun run beep scratch test` | Run every experiment's tests, or one experiment's only |
 
 ### `bun run beep secrets`

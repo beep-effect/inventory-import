@@ -4,10 +4,12 @@
  *
  * @packageDocumentation
  */
+
 import { X } from "lucide-react"
 import type * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
+
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 
 /**

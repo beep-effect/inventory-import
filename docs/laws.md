@@ -366,7 +366,7 @@ copied tests included, with no override.
   a `catch` that returns a typed error. The global `Error` is refused in an Effect's failure channel and in a `catch`
   callback (`globalErrorInEffectFailure`, `globalErrorInEffectCatch`); the type-check reads no `throw` in plain code,
   so `throw:check` refuses every `throw` statement ([no throw statement](standards/no-throw.md)). No Promise is
-  written (`promises:check`). The law reads every code file git would commit outside `.agents/`, the scratchpad
+  written (`promises:check`). The law reads every code file git would commit outside `.agents/`
   and `vendor/` by name, with oxlint's typed rules, and with TypeScript's checker. The checker refuses a Promise
   expression that no slot's own type asks for. Only the files `promiseEntryPoints` names may run an Effect as a Promise
   and name its type. These include the Worker's and the browser's roots, Better Auth's hooks and Web Locks in

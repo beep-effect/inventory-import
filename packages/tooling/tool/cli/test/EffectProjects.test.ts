@@ -148,20 +148,34 @@ describe("Effect project coverage", () => {
     }).pipe(inRepository)
   )
 
-  it.effect.each([
-    { directory: "scratchpad/experiments", directive: `${diagnosticDirective} missedPipeableOpportunity:off` },
-    { directory: ".agents/skills/new-skill", directive: noCheck }
-  ])("refuses source-level suppression in $directory", ({ directory, directive }) =>
+  it.effect("leaves a directive in an experiment to the diagnostics ledger, as it leaves a package's", () =>
     fixture({
       test: Effect.gen(function* () {
         const repo = yield* Repo
-        const path = `${directory}/redacted.ts`
-        yield* repo.write(repo.join(repo.root, path), `// ${directive}\n${dataFirst}`)
-        const rejected = yield* Effect.flip(checkEffectProjects())
-        expect(rejected.path).toBe(path)
-        expect(rejected.message).toContain("Remove the directive suppressing Effect diagnostics")
+        const path = "scratchpad/experiments/redacted.ts"
+        yield* repo.write(
+          repo.join(repo.root, path),
+          `// ${diagnosticDirective} missedPipeableOpportunity:off\n${dataFirst}`
+        )
+        const checked = yield* Effect.result(checkEffectProjects())
+        expect(checked).toStrictEqual(Result.succeed(undefined))
       }).pipe(Effect.orDie)
     }).pipe(inRepository)
+  )
+
+  it.effect.each([{ directory: ".agents/skills/new-skill", directive: noCheck }])(
+    "refuses source-level suppression in $directory",
+    ({ directory, directive }) =>
+      fixture({
+        test: Effect.gen(function* () {
+          const repo = yield* Repo
+          const path = `${directory}/redacted.ts`
+          yield* repo.write(repo.join(repo.root, path), `// ${directive}\n${dataFirst}`)
+          const rejected = yield* Effect.flip(checkEffectProjects())
+          expect(rejected.path).toBe(path)
+          expect(rejected.message).toContain("Remove the directive suppressing Effect diagnostics")
+        }).pipe(Effect.orDie)
+      }).pipe(inRepository)
   )
 
   it.effect.each([
