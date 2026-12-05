@@ -732,6 +732,7 @@ Guard application mapping requests and scrub captures
 | `bun run beep map introspect` | Send at most one GraphQL introspection request to the target, keep its dated answer or refusal in the raw folder, and refuse every later run. |
 | `bun run beep map operations` | Read a saved capture and bundles, group GraphQL operations by root fields and document hash, type them against the kept schema, and list rejected operations and unused root fields. Sends no request. |
 | `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
+| `bun run beep map stack` | Name a target app's stack from a saved capture and bundles, each finding with its evidence. Sends no request to the target: the only requests are the pinned rules, fetched once into the cache, and one DNS query per apex host. |
 
 ### `bun run beep map capture`
 
