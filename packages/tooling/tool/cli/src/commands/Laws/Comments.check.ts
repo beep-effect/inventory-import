@@ -1,7 +1,6 @@
 /**
  * The four laws on comments, each over every code file git would commit but what the shapes laws leave out and the
- * kit's hashed files, tests included (`ListedSpec`). `provenance:check` and `comment-paths:check` keep a ledger of
- * today's places that only falls; `decision-pointers:check` and `hazards:check` have none, so any place fails them:
+ * kit's hashed files, tests included (`ListedSpec`). None of the four keeps a ledger, so any place fails them:
  *
  * **Details**
  *

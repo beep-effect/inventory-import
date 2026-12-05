@@ -5,7 +5,7 @@
  * sibling's entry the empty shell does not have is named with its reason, and so is one only the shell has; nothing
  * else may differ. Sources are not compared: a sibling's code is its own, and what its modules hold changes as its
  * screens are built. So the first module's data file a web or review shell writes (`<Module>.data.ts` in the module's
- * folder) is held here by no sibling: the create-package test holds that it is written, and the
+ * folder) is held here by no sibling: the test of `create-package` holds that it is written, and the
  * slow test that a made package passes the laws, `module-folders` and `block-files` among them.
  *
  * @packageDocumentation

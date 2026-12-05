@@ -1,6 +1,6 @@
 /**
- * The two tools of the sweep of the shape rules, over the dual law and the five shape-rules
- * laws: `laws places <path>` names every place under a path that breaks one, listed files included, which the laws
+ * The two tools of the sweep of the shape rules, over the dual law and the five laws of
+ * shape: `laws places <path>` names every place under a path that breaks one, listed files included, which the laws
  * themselves do not (a listed file passes at its number); and `laws lower` lowers each ledger to what the tree holds,
  * never raising one, and names a file whose number rose, which the law refuses. A third, `laws shapes <file…>`, answers
  * an edit at once (`beep hook shapes`): a file that now holds more places than its ledger is named.
