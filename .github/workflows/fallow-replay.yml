@@ -1,4 +1,4 @@
-name: Compare packet migration coverage with the published search dependency
+name: Attribute remaining workspace complexity to individual decisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -9,15 +9,11 @@ env:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        source: [742e49eccf931d6bf948d2632752836004735ce0, e84bdd27b1da498083c0f35322dc90866cec1fdc, 95f7757ac1e75698918e94c96935dfda9ba23c91]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: e6b44f08a100e8f09bdcf052056f68c78b634c8c
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -25,20 +21,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
-      - name: Install ripgrep for the published search test
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ripgrep
-          rg --pcre2-version
       - run: bun install --frozen-lockfile
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - name: Test packet migration and collect its coverage
-        working-directory: packages/tooling/tool/cli
-        run: bun run test test/PacketGoals.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Docs/PacketGoals.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - run: bunx fallow --version
+      - name: Collect the decision points behind every over-limit function
+        run: bunx fallow health --complexity --complexity-breakdown --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Verify RegionBody has a breakdown at the measured score
+        run: jq -e '[.findings[] | select(.path == "packages/review/src/Region/ReviewRegion.component.tsx" and .name == "RegionBody" and .cognitive == 27 and (.contributions | length) > 0)] | length == 1' "$RUNNER_TEMP/health.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: opening-records-${{ matrix.source }}
-          path: |
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/coverage/coverage-final.json
+          name: workspace-complexity-contributions
+          path: ${{ runner.temp }}/health.json
