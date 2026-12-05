@@ -37,7 +37,7 @@ import type { State } from "alchemy/State"
 
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
-import { inventory } from "@beep/infra/Inventory"
+import { GivenLocalSettings, inventory } from "@beep/infra/Inventory"
 import {
   MissingModelKey,
   MissingPreviewAccess,
@@ -526,6 +526,69 @@ for (const { name, env, variable } of [
 
 const sharedPassword = "synthetic-shared-password"
 const inventoryForStage = inventory.pipe(InfraStage.provided, refusalsAsConfig)
+const localInventory = inventory.pipe(Effect.provideServiceEffect(InfraStage, InfraStage.personal), refusalsAsConfig)
+
+layer(
+  Layer.merge(
+    declarationLayer({ stage: "dev_ada", env: {} }),
+    Layer.succeed(Alchemy.AlchemyContext, { dev: true, dotAlchemy: ".alchemy", adopt: false })
+  )
+)("local inventory telemetry", (it) => {
+  it.effect(
+    "binds the configured local collector and secret headers to both Workers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack | State
+    > {
+      const endpoint = "http://localhost:4318/otlp"
+      const headers = "authorization=Bearer%20synthetic,x-tenant=local"
+      const result = yield* localInventory.pipe(
+        Effect.provideService(GivenLocalSettings, {
+          OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make(endpoint),
+          OTEL_EXPORTER_OTLP_HEADERS: Redacted.make(headers)
+        })
+      )
+      const stack = yield* Alchemy.Stack
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      const modelEndpoint = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_ENDPOINT)
+      const modelHeaders = yield* readSecret(model.Props.env.OTEL_EXPORTER_OTLP_HEADERS)
+      expect(modelEndpoint).toBe(endpoint)
+      expect(modelHeaders).toBe(headers)
+      expect(model.Props.env.OTEL_SERVICE_NAME).toBe("inventory-model")
+      const site = websiteEnv(stack)
+      const siteEndpoint = yield* readSecret(site.OTEL_EXPORTER_OTLP_ENDPOINT)
+      const siteHeaders = yield* readSecret(site.OTEL_EXPORTER_OTLP_HEADERS)
+      expect(siteEndpoint).toBe(endpoint)
+      expect(siteHeaders).toBe(headers)
+      expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
+      expect(result.telemetry).toBe(
+        "the site and model Workers send traces, logs and metrics to the configured collector"
+      )
+    })
+  )
+
+  it.effect(
+    "leaves local export off when only headers are given",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack
+    > {
+      const result = yield* localInventory.pipe(
+        Effect.provideService(GivenLocalSettings, {
+          OTEL_EXPORTER_OTLP_HEADERS: Redacted.make("authorization=Bearer%20synthetic")
+        })
+      )
+      const stack = yield* Alchemy.Stack
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      expect(A.filter(R.keys(model.Props.env), Str.startsWith("OTEL_"))).toEqual([])
+      expect(result.telemetry).toBe("local export is off")
+    })
+  )
+})
 
 layer(
   declarationLayer({
@@ -971,16 +1034,24 @@ layer(
   )
 
   it.effect(
-    "declares no destination and hands the Worker no collector",
+    "ignores local collector settings, declares no destination and hands the Workers no collector",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
       Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
     > {
-      const result = yield* inventoryForStage
+      const result = yield* inventoryForStage.pipe(
+        Effect.provideService(GivenLocalSettings, {
+          OTEL_EXPORTER_OTLP_ENDPOINT: Redacted.make("http://localhost:4318"),
+          OTEL_EXPORTER_OTLP_HEADERS: Redacted.make("authorization=Bearer%20synthetic")
+        })
+      )
       const stack = yield* Alchemy.Stack
       expect(A.filter(R.keys(stack.resources), Str.startsWith("Telemetry"))).toEqual([])
       expect(A.filter(R.keys(websiteEnv(stack)), Str.startsWith("OTEL_"))).toEqual([])
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      expect(A.filter(R.keys(model.Props.env), Str.startsWith("OTEL_"))).toEqual([])
       const website = resourceProps(stack, "Website")
       expect(website).toMatchObject({ observability: { enabled: true, redactQueryString: true } })
       expect(website).not.toHaveProperty("observability.traces")

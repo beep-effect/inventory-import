@@ -9,6 +9,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -16,8 +17,11 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+import * as Toml from "effect/encoding/Toml"
 
 import type { ActionLike } from "alchemy/Action"
 import { formatPlanLines } from "alchemy/Cli/LoggingCli"
@@ -31,6 +35,7 @@ import { ts } from "ts-morph"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { JsoncText } from "../src/Text.schema.ts"
 import {
   PlanFinding,
   databaseResource,
@@ -84,6 +89,94 @@ const suppliesCollector = (source: string): boolean => {
 }
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
+
+const grafanaArgs = [
+  "run",
+  "--rm",
+  "-i",
+  "--entrypoint",
+  "/app/mcp-grafana",
+  "--network=container:inventory-telemetry",
+  "-e",
+  "GRAFANA_URL=http://127.0.0.1:3000",
+  "grafana/mcp-grafana:2.5.0",
+  "--transport",
+  "stdio",
+  "--disable-write",
+  "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
+] as const
+
+const readField =
+  (key: string) =>
+  (value: unknown): O.Option<unknown> =>
+    P.hasProperty(value, key) ? O.some(value[key]) : O.none()
+
+const matchesArgs =
+  (expected: ReadonlyArray<string>) =>
+  (actual: unknown): boolean =>
+    A.isArray(actual) && actual.length === expected.length && A.every(actual, (arg, index) => arg === expected[index])
+
+const matchesStdio = (entry: unknown): boolean =>
+  P.hasProperty(entry, "command") &&
+  P.hasProperty(entry, "args") &&
+  R.size(entry) === 2 &&
+  entry.command === "docker" &&
+  matchesArgs(grafanaArgs)(entry.args)
+
+const matchesOpenCode = (entry: unknown): boolean =>
+  P.hasProperty(entry, "command") &&
+  P.hasProperty(entry, "type") &&
+  R.size(entry) === 2 &&
+  entry.type === "local" &&
+  matchesArgs(["docker", ...grafanaArgs])(entry.command)
+
+layer(here)("project Grafana registrations", (it) => {
+  it.effect(
+    "use the same pinned read-only Docker launch and contain no credential settings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const readJson = S.decodeOption(S.fromJsonString(S.Unknown))
+      yield* Effect.forEach(
+        [".mcp.json", ".cursor/mcp.json", ".junie/mcp/mcp.json", ".agents/mcp_config.json", ".gemini/settings.json"],
+        (file) =>
+          repo.text(repo.join(repo.root, file)).pipe(
+            Effect.map((text) => {
+              const matches = readJson(text).pipe(
+                O.flatMap(readField("mcpServers")),
+                O.flatMap(readField("grafana")),
+                O.exists(matchesStdio)
+              )
+              assertTrue(matches, file)
+            })
+          ),
+        { concurrency: 1, discard: true }
+      )
+      yield* Effect.forEach(
+        [".codex/config.toml", ".grok/config.toml"],
+        (file) =>
+          repo.text(repo.join(repo.root, file)).pipe(
+            Effect.map((text) => {
+              const matches = Result.getSuccess(Toml.parse(text)).pipe(
+                O.flatMap(readField("mcp_servers")),
+                O.flatMap(readField("grafana")),
+                O.exists(matchesStdio)
+              )
+              assertTrue(matches, file)
+            })
+          ),
+        { concurrency: 1, discard: true }
+      )
+      const text = yield* repo.text(repo.join(repo.root, "opencode.jsonc"))
+      const matches = S.decodeOption(JsoncText)(text).pipe(
+        O.flatMap(readField("mcp")),
+        O.flatMap(readField("servers")),
+        O.flatMap(readField("grafana")),
+        O.exists(matchesOpenCode)
+      )
+      assertTrue(matches, "opencode.jsonc")
+    })
+  )
+})
 
 const printed = (...lines: ReadonlyArray<string>) =>
   A.join(

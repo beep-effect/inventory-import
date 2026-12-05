@@ -199,6 +199,7 @@ type TopologyFixture = {
   readonly uploadTag: string
   readonly uploadVersion: string | undefined
   readonly lookedUpVersionId: string | undefined
+  readonly versionReply: (fixture: TopologyFixture) => Response
   readonly receiptExports: unknown
   readonly versionBindings: ReadonlyArray<unknown>
 }
@@ -287,6 +288,11 @@ const ownedTopology = {
   uploadTag: workerId,
   uploadVersion: undefined,
   lookedUpVersionId: syntheticVersionId,
+  versionReply: ({ lookedUpVersionId, versionBindings }) =>
+    success({
+      id: lookedUpVersionId,
+      resources: { bindings: versionBindings }
+    }),
   receiptExports: undefined,
   versionBindings: [ownedSettings]
 } satisfies TopologyFixture
@@ -421,15 +427,22 @@ const pairedTopology = {
   registry: repeatedRead([sqliteNamespace, secondNamespace])
 } satisfies TopologyFixture
 
+const postUploadWarning = "The guarded Worker upload succeeded"
 const postUploadRefusal =
-  "The guarded Worker upload succeeded, but Cloudflare did not confirm the same Worker and Durable Object namespaces afterward."
+  postUploadWarning + ", but Cloudflare did not confirm the same Worker and Durable Object namespaces afterward."
+
+const postUploadUnverifiedNamespaces = postUploadWarning + ". " + unverifiedNamespaces
+const postUploadIdentityUnavailable =
+  postUploadWarning + ". The stored physical identity could not be verified in the selected account."
+const postUploadIdentityChanged = postUploadWarning + ". The retained resource's physical identity has changed."
+const rawVersionFailure = "synthetic provider detail " + syntheticVersionId
 
 const refusedAcknowledgments = [
   {
     ...aliasedTopology,
     description: "refuses an alias lost after PUT",
     settings: afterUploadRead({ before: [ownedSettings, aliasSettings], after: [ownedSettings] }),
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   },
   {
     ...pairedTopology,
@@ -441,7 +454,7 @@ const refusedAcknowledgments = [
         { ...ownedSettings, name: secondBinding.name }
       ]
     }),
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   },
   {
     ...aliasedTopology,
@@ -450,20 +463,20 @@ const refusedAcknowledgments = [
       before: [ownedSettings, aliasSettings],
       after: [{ ...ownedSettings, namespace_id: replacementNamespaceId }, aliasSettings]
     }),
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   },
   {
     ...ownedTopology,
     description: "refuses a changed owned backend after PUT",
     registry: afterUploadRead({ before: [sqliteNamespace], after: [kvNamespace] }),
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   },
   {
     ...ownedTopology,
     description: "refuses an extra namespace appearing after PUT",
     settings: afterUploadRead({ before: [ownedSettings], after: [ownedSettings, secondSettings] }),
     registry: afterUploadRead({ before: [sqliteNamespace], after: [sqliteNamespace, secondNamespace] }),
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   },
   {
     ...externalTopology,
@@ -472,13 +485,13 @@ const refusedAcknowledgments = [
       before: [ownedSettings, foreignSettings],
       after: [ownedSettings, { ...foreignSettings, environment: "changed" }]
     }),
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   },
   {
     ...ownedTopology,
     description: "refuses a different Worker ID in the account listing after PUT",
     workerTag: afterUploadRead({ before: workerId, after: replacementWorkerId }),
-    refusal: postUploadRefusal
+    refusal: postUploadIdentityChanged
   },
   {
     ...ownedTopology,
@@ -491,7 +504,7 @@ const refusedAcknowledgments = [
     description: "refuses an alias missing from the uploaded immutable version even when live settings match",
     uploadVersion: syntheticVersionId,
     versionBindings: [ownedSettings],
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   },
   {
     ...ownedTopology,
@@ -504,20 +517,36 @@ const refusedAcknowledgments = [
     description: "refuses a missing identity in the immutable version response",
     uploadVersion: syntheticVersionId,
     lookedUpVersionId: undefined,
-    refusal: postUploadRefusal
+    refusal: postUploadIdentityUnavailable
   },
   {
     ...ownedTopology,
     description: "refuses a malformed identity in the immutable version response",
     uploadVersion: syntheticVersionId,
     lookedUpVersionId: "malformed-version",
-    refusal: postUploadRefusal
+    refusal: postUploadIdentityUnavailable
   },
   {
     ...ownedTopology,
     description: "refuses a different UUID in the immutable version response",
     uploadVersion: syntheticVersionId,
     lookedUpVersionId: "7abc00de-0000-0000-0000-0000fa000002",
+    refusal: postUploadIdentityChanged
+  },
+  {
+    ...ownedTopology,
+    description: "redacts a raw provider error while looking up the uploaded immutable version",
+    uploadVersion: syntheticVersionId,
+    versionReply: () =>
+      Response.json(
+        {
+          success: false,
+          result: null,
+          errors: [{ code: 99999, message: rawVersionFailure }],
+          messages: []
+        },
+        { status: 400 }
+      ),
     refusal: postUploadRefusal
   },
   {
@@ -530,7 +559,7 @@ const refusedAcknowledgments = [
     ...aliasedTopology,
     description: "refuses alias loss during post-upload reconciliation",
     settings: { ...aliasedTopology.settings, terminal: [ownedSettings] },
-    refusal: postUploadRefusal
+    refusal: postUploadUnverifiedNamespaces
   }
 ] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
 
@@ -569,11 +598,7 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
           deployment_id: fixture.uploadVersion,
           exports: fixture.receiptExports
         }),
-      [topologyVersionRead]: () =>
-        success({
-          id: fixture.lookedUpVersionId,
-          resources: { bindings: fixture.versionBindings }
-        }),
+      [topologyVersionRead]: () => fixture.versionReply(fixture),
       [`GET ${scriptPath}/${workerName}/subdomain`]: () => success({ enabled: false, previews_enabled: false }),
       [topologyDeployments]: () => success({ deployments: [] })
     }

@@ -13,6 +13,7 @@
     "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet test",
     "mutants": "beep-cli mutants patches",
+    "patches:installed": "beep-cli patches installed",
     "test": "vitest run"
   },
   "dependencies": {

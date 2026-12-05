@@ -151,3 +151,15 @@ Two independent reviewers covered all ten roles on `107946943`. All 432 reposito
 The full two-reviewer Chromium journey passed on the baseline `b64186b05` and the isolated Round 8 snapshot, using separate frozen dependencies and fresh local Workerd runtimes. Both reviewers saw 156 Ready after reloading, the confirmed sample showed 155 items, and Chromium reported no problems. Two earlier runs timed out waiting for the import row count in the shared checkout. Their cause was not established.
 
 All 50 focused provider tests passed. The compact-ID regression failed on an isolated copy of the previous commit. The patch workspace passed 116 tests with one existing skip. All 15 patch omission proofs passed, and the retry mutation still detected an extra upload. The cumulative Fallow review reported zero introduced or worsened findings.
+
+## Round 10
+
+Three reviewers covered all ten roles on `e80489db1`. Both changed and full checks passed all 432 tasks. The panel confirmed the immutable version UUID and member-route documentation fixes. One error-reporting improvement remained. After a successful upload, the verifier discarded bounded diagnoses for an unavailable or changed immutable identity and an observed change in retained storage. The repair preserves the successful-write warning and reports a safe reason when known. Provider error payloads may contain identifiers and require a generic diagnostic.
+
+During publication preparation, the upstream observability audit landed on `main` at `ae686d464`. The integration retains its bounded HTTP methods and route names, OTLP self-suppression, cumulative metrics and hosted collector behavior, alongside this audit's redacted model URL and isolated staging settings. The merged routing and telemetry suites passed 59 tests, the infrastructure declarations passed 42, and the deployment-plan suite passed 16.
+
+On the integrated tree, Chromium also completed the two-reviewer journey with 156 Ready for both reviewers, 155 confirmed sample items and no browser problems. The shared observability suite passed 30 tests and the model session, Worker and logging suites passed 31.
+
+The shared Alchemy patch set retains the upstream metrics patch first and numbers the two security patches in their application order. All 51 focused Cloudflare provider tests passed on the frozen install, including the bounded diagnostics, generic fallback for raw errors and one PUT per refusal.
+
+The integrated Fallow rules also flagged five functions in the audit changes. The D1 verifier now separates quote consumption and statement completion from chunk traversal. Plan inspection separates renderer-summary validation from row decoding and protected-resource classification. The infrastructure setup checks preserve their diagnostics and order. The export suite passed 42 tests, the plan suite passed 16, and the infrastructure setup and workflow suites passed 98. The cumulative Fallow audit then passed with zero introduced or worsened findings.

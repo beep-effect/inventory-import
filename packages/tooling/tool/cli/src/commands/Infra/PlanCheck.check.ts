@@ -279,6 +279,20 @@ const matchesSummaryCounts = ({
   )
 }
 
+const matchesSummary = ({
+  summary,
+  rows,
+  counts
+}: {
+  readonly summary: string | undefined
+  readonly rows: ReadonlyArray<StrictRow>
+  readonly counts: R.ReadonlyRecord<string, number>
+}): boolean => {
+  if (summary === "Plan: no resources") return A.isReadonlyArrayEmpty(rows)
+  if (summary === "Plan: no changes" && A.isReadonlyArrayEmpty(rows)) return false
+  return matchesSummaryCounts({ rows, counts })
+}
+
 const strictRows = (lines: ReadonlyArray<string>) => {
   const messages = A.map(lines, bareLine)
   const summaryAt = A.findFirstIndex(messages, Str.startsWith("Plan:"))
@@ -290,11 +304,7 @@ const strictRows = (lines: ReadonlyArray<string>) => {
   const parsed = parseStrictBody(body)
   if (Result.isFailure(parsed)) return Result.fail(parsed.failure)
   const rows = parsed.success
-  if (
-    (summary === "Plan: no resources" && A.isReadonlyArrayNonEmpty(rows)) ||
-    (summary === "Plan: no changes" && A.isReadonlyArrayEmpty(rows)) ||
-    !matchesSummaryCounts({ rows, counts: counts.value })
-  ) {
+  if (!matchesSummary({ summary, rows, counts: counts.value })) {
     return Result.fail(unreadable("plan rows disagree with the summary"))
   }
 
@@ -308,35 +318,27 @@ const strictRows = (lines: ReadonlyArray<string>) => {
   )
 }
 
-/**
- * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
- * it changes something and names no resource is not one this can judge.
- *
- * @example
- * planFinding("[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace")
- * // LosesDatabase { action: "replace" }
- * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
- * // LosesModels { action: "delete" }
- *
- * @category rules
- */
-export const planFinding = (printed: string): PlanFinding => inspectPlan({ printed, requireExistingData: false })
-
-const inspectPlan = (input: { readonly printed: string; readonly requireExistingData: boolean }): PlanFinding => {
+const planResources = (input: { readonly printed: string; readonly requireExistingData: boolean }) => {
   const lines = Str.split("\n")(Str.replace(colourCodes, "")(input.printed))
   const summary = A.findFirst(lines, Str.includes("Plan: "))
   if (O.isNone(summary)) {
-    return PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' })
+    return Result.fail(unreadable('no line says "Plan:"'))
   }
   const parsed = input.requireExistingData
     ? strictRows(lines)
     : Result.succeed(A.filterMap(lines, Filter.fromPredicateOption(named)))
+  const empty = Str.includes("Plan: no resources")(summary.value)
+  return Result.flatMap(parsed, (resources) =>
+    A.isReadonlyArrayEmpty(resources) && !empty
+      ? Result.fail(unreadable("the plan names no resource"))
+      : Result.succeed(resources)
+  )
+}
+
+const inspectPlan = (input: { readonly printed: string; readonly requireExistingData: boolean }): PlanFinding => {
+  const parsed = planResources(input)
   if (Result.isFailure(parsed)) return parsed.failure
   const resources = parsed.success
-  const empty = Str.includes("Plan: no resources")(summary.value)
-  if (A.isReadonlyArrayEmpty(resources) && !empty) {
-    return PlanFinding.cases.Unreadable.make({ why: "the plan names no resource" })
-  }
   if (input.requireExistingData) {
     for (const name of [databaseResource, modelWorkerResource]) {
       if (!A.some(resources, (one) => one.resource === name)) {
@@ -362,6 +364,20 @@ const inspectPlan = (input: { readonly printed: string; readonly requireExisting
     })
   )
 }
+
+/**
+ * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
+ * it changes something and names no resource is not one this can judge.
+ *
+ * @example
+ * planFinding("[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace")
+ * // LosesDatabase { action: "replace" }
+ * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
+ * // LosesModels { action: "delete" }
+ *
+ * @category rules
+ */
+export const planFinding = (printed: string): PlanFinding => inspectPlan({ printed, requireExistingData: false })
 
 /**
  * What each finding prints.

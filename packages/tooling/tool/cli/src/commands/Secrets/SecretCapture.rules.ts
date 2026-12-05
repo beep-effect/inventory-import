@@ -1,5 +1,5 @@
 /**
- * The safe failure messages and metadata for the mint command.
+ * The safe failure messages and receipt metadata for secret capture.
  *
  * @packageDocumentation
  */
@@ -28,20 +28,20 @@ export const secretFailure =
     )
 
 /**
- * Identifies a GitHub installation token by its public marker and fingerprint.
+ * Identifies a stored secret by its reference, length, four-character prefix and fingerprint.
  *
  * @category constructors
  */
 export const receiptOf =
   (reference: string) =>
-  (token: Redacted.Redacted<string>): Effect.Effect<SecretReceipt, never, Digest.Digest> => {
-    const value = Redacted.value(token)
+  (secret: Redacted.Redacted<string>): Effect.Effect<SecretReceipt, never, Digest.Digest> => {
+    const value = Redacted.value(secret)
     return Digest.Digest.use((digest) => digest.digestHex(Digest.sha256, new TextEncoder().encode(value))).pipe(
       Effect.map((hash) =>
         SecretReceipt.make({
           reference,
           length: Str.length(value),
-          prefix: "ghs_",
+          prefix: Str.takeLeft(4)(value),
           hash: Str.takeLeft(8)(hash)
         })
       )

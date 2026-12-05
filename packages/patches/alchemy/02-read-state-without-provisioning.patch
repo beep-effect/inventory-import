@@ -4,7 +4,7 @@ Upstream: not yet reported
 Why: A state inspection outside CI may initialize, converge or upgrade the configured state store.
  CI disables saved-profile authentication, which the export needs on a workstation.
 Remove-when: The pinned state read can select a saved profile and refuses to initialize, converge or upgrade its store.
-Test: test/alchemy/01-read-state-without-provisioning/ReadStateWithoutProvisioning.test.ts
+Test: test/alchemy/02-read-state-without-provisioning/ReadStateWithoutProvisioning.test.ts
 
 diff --git a/lib/Cli/commands/state.js b/lib/Cli/commands/state.js
 --- a/lib/Cli/commands/state.js

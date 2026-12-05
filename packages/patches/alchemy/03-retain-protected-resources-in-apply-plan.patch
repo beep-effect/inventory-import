@@ -6,7 +6,7 @@ Why: A separate inspection can approve a different plan, and a retained plan row
  is applied. Carry the verified identities through apply so providers can protect them from peer updates.
 Remove-when: The pinned CLI verifies the applied plan and physical identities for guarded noop and update
  nodes, preserves non-sensitive refusal reasons, and passes verified identities to every lifecycle operation.
-Test: test/alchemy/02-retain-protected-resources-in-apply-plan/RetainProtectedResources.test.ts
+Test: test/alchemy/03-retain-protected-resources-in-apply-plan/RetainProtectedResources.test.ts
 
 diff --git a/lib/Apply.js b/lib/Apply.js
 index 1c7b7ed..7c48e06 100644

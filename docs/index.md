@@ -38,6 +38,7 @@ Paths here that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` ar
 * [Publishing and diagnosing CI](publication.md) - The local checks on a proposed merge, their receipts, and the draft exception.
 * [Releasing and deploying](releasing.md) - How changes reach staging after cutover and how an approved release branch and tag reach production.
 * [Looking at a deployed stage](operations.md) - How to select the Cloudflare account, inspect a stage, check a deploy plan and export a database.
+* [Diagnose an import in local Grafana](observability-queries.md) - Trace a Confirm or refusal, read the matching logs, and reconcile row counts and request latency.
 * [Trying an idea in the scratchpad](scratchpad.md) - How to try an idea against the repository's own packages without touching them: one folder for each experiment, from a template whose test already runs, apart from the check, the build and a deploy, and ended by graduating its code into a package or dropping it.
 
 # Evidence written while building

@@ -9,6 +9,9 @@ services:
   lgtm:
     image: grafana/otel-lgtm:0.41.0
     container_name: inventory-telemetry
+    volumes:
+      - ./grafana-dashboard-provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/inventory.yaml:ro
+      - ./inventory-observability.json:/otel-lgtm/inventory-observability.json:ro
     environment:
       # Set to true to see each component's own output in `docker logs inventory-telemetry`.
       ENABLE_LOGS_ALL: ${TELEMETRY_STACK_LOGS:-false}

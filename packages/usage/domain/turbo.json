@@ -16,7 +16,7 @@
     // the root: an edit to a rule (`.rules.ts`) or a test that is not a proof does not run it again.
     "prove": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit"
       ],
@@ -57,7 +57,7 @@
       // never replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK"],
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit"
       ],
@@ -96,7 +96,7 @@
     // source; the kernel's and the contract's bring what they are built on.
     "mutants:sample": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit",
         "@beep/repo-cli#transit"
@@ -131,7 +131,7 @@
     },
     "mutants": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/usage-contract#transit",
         "@beep/repo-cli#transit"

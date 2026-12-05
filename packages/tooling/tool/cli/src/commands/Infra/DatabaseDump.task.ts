@@ -261,12 +261,25 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
   let outerOpening = -1
   let hasText = false
 
-  const scan = ({ character, position }: { readonly character: string; readonly position: number }): boolean => {
+  const scanQuote = (character: string): boolean => {
     if (Str.isNonEmpty(quote)) {
       if (character === quote) quote = ""
       return true
     }
-    if (character === "'" || character === '"') quote = character
+    if (character !== "'" && character !== '"') return false
+    quote = character
+    return true
+  }
+
+  const scan = ({
+    character,
+    position
+  }: {
+    readonly character: string | undefined
+    readonly position: number
+  }): boolean => {
+    if (character === undefined) return false
+    if (scanQuote(character)) return true
     if (character === "(") {
       if (depth === 0) outerOpening = position
       depth++
@@ -305,20 +318,22 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
     collected += Str.length(tail)
   }
 
+  const closeStatement = (lastPart: string): boolean => {
+    if (depth !== 0 || !countStatement(A.join([...parts, lastPart], ""))) return false
+    parts = []
+    collected = 0
+    outerOpening = -1
+    return true
+  }
+
   const feed = (chunk: string): boolean => {
     if (Str.isNonEmpty(chunk)) hasText = true
     let start = 0
     for (let at = 0; at < chunk.length; at++) {
       const character = chunk[at]
-      if (character === undefined || !scan({ character, position: collected + at - start })) return false
+      if (!scan({ character, position: collected + at - start })) return false
       if (character !== ";" || Str.isNonEmpty(quote)) continue
-      if (depth !== 0) return false
-
-      const statement = A.join([...parts, Str.slice(start, at + 1)(chunk)], "")
-      if (!countStatement(statement)) return false
-      parts = []
-      collected = 0
-      outerOpening = -1
+      if (!closeStatement(Str.slice(start, at + 1)(chunk))) return false
       start = at + 1
     }
     keepTail(Str.slice(start)(chunk))

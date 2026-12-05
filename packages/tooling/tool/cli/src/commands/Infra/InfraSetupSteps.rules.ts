@@ -305,6 +305,52 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
 const validPreviewPair = (pair: readonly [TakenLine, TakenLine]): boolean =>
   A.every(pair, TakenLine.guards.Missing) || A.every(pair, TakenLine.guards.Reference)
 
+/** Dedicated credential references belong in the ignored file. */
+const misplacedCredentialsStop = (credentials: ReadonlyArray<readonly [string, TakenLine]>): O.Option<string> => {
+  const misplaced = A.filterMap(credentials, ([name, given]) =>
+    !TakenLine.guards.Missing(given) && given.file === opEnvFile ? Result.succeed(name) : Result.failVoid
+  )
+  if (!A.isReadonlyArrayNonEmpty(misplaced)) return O.none()
+
+  const one = misplaced.length === 1
+  return O.some(
+    `${opEnvFile} names ${A.join(misplaced, " and ")}, and the repository's stack would take ${one ? "it" : "them"} from there. Your own credential references go in ${localEnvFile} (git ignores it): move ${one ? "that line" : "those lines"} there, then run this again. Nothing was started.`
+  )
+}
+
+/** Without 1Password references a rerun could close production sign-up or leave previews open. */
+const missingListsStop = ({
+  access,
+  signUp,
+  sizes
+}: {
+  readonly access: TakenLine
+  readonly signUp: TakenLine
+  readonly sizes: ReadonlyArray<SetupSize>
+}): O.Option<string> => {
+  const staging = has(sizes, "staging")
+  const lists = A.filter(
+    [
+      [previewAccessName, access, staging, "the emails that may open a preview"],
+      [signUpName, signUp, staging || has(sizes, "production"), "production's sign-up list (emails, or closed)"]
+    ] as const,
+    ([, line, needed]) => needed && !TakenLine.guards.Reference(line)
+  )
+  if (!A.isReadonlyArrayNonEmpty(lists)) return O.none()
+
+  const lines = A.join(
+    A.map(lists, ([name]) => `${name}="op://<vault>/<item>/<field>"`),
+    " and "
+  )
+  const what = A.join(
+    A.map(lists, ([name, , , said]) => `${name}, ${said}`),
+    "; "
+  )
+  return O.some(
+    `The stacks ask 1Password for ${what}, on one line separated by commas. Use the PATH op shim and pass the value on stdin to create ${lists.length === 1 ? "a 1Password item for it" : "a 1Password item for each list"}. If the write fails, run op-doctor and address the failing line. Write ${lines} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
+  )
+}
+
 /**
  * The stop a run makes before step 1 on what op.env and op.env.local hold, if it makes one: a line of op.env that is
  * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
@@ -332,31 +378,26 @@ export const filesStop = (input: {
       `${opEnvFile} is tracked by git and holds only comments and lines NAME=op://vault/item/field. Line ${A.join(A.map(stray, String), ", ")} is neither. If a value was typed there, take it out (and change it wherever it came from if the file was ever committed), then run this again. Nothing was started; no line was printed.`
     )
   }
-  // His token's references are his own: the commands that use them read op.env.local alone, and op.env is public.
-  const stagingCredentials = has(input.sizes, "staging")
+  const staging = has(input.sizes, "staging")
+  const stagingCredentials = staging
     ? ([
         [stagingTokenName, input.stagingToken],
         [stagingAccountIdName, input.stagingAccountId],
         [stagingPasswordName, input.stagingPassword]
       ] as const)
     : []
-  const misplaced = A.filterMap(
-    [[previewTokenName, token], [previewAccountIdName, accountId], ...stagingCredentials] as const,
-    ([name, given]) =>
-      !TakenLine.guards.Missing(given) && given.file === opEnvFile ? Result.succeed(name) : Result.failVoid
-  )
-  if (A.isReadonlyArrayNonEmpty(misplaced)) {
-    const one = misplaced.length === 1
-    return O.some(
-      `${opEnvFile} names ${A.join(misplaced, " and ")}, and the repository's stack would take ${one ? "it" : "them"} from there. Your own credential references go in ${localEnvFile} (git ignores it): move ${one ? "that line" : "those lines"} there, then run this again. Nothing was started.`
-    )
-  }
+  const misplaced = misplacedCredentialsStop([
+    [previewTokenName, token],
+    [previewAccountIdName, accountId],
+    ...stagingCredentials
+  ])
+  if (O.isSome(misplaced)) return misplaced
   if (!validPreviewPair([token, accountId])) {
     return O.some(
       `${localEnvFile} must name both ${previewTokenName} and ${previewAccountIdName} as op:// references (a name with a space in quotes), or neither; the last line of each name is the one taken. Nothing was started; no line was printed.`
     )
   }
-  if (!input.previewByToken && has(input.sizes, "staging")) {
+  if (staging && !input.previewByToken) {
     return O.some(
       `The repository's stack gives previews your own token for the previews' account, and makes none there. Write ${previewTokenName}="op://<vault>/<item>/<field>" and ${previewAccountIdName}="op://<vault>/<item>/<field>" into ${localEnvFile} (git ignores it), then run this again. Nothing was started.`
     )
@@ -368,35 +409,7 @@ export const filesStop = (input: {
       `The repository's stack needs separate staging credentials. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
     )
   }
-  // The two lists of emails are 1Password items the stacks ask for themselves (Benjamin, 2026-11-26): the repository's
-  // stack writes both to GitHub, production's own reads its sign-up list. Without a reference a run stops here, never
-  // with a default, so a run again cannot close production or leave the previews open.
-  const lists = A.filter(
-    [
-      [previewAccessName, input.access, has(input.sizes, "staging"), "the emails that may open a preview"],
-      [
-        signUpName,
-        input.signUp,
-        has(input.sizes, "staging") || has(input.sizes, "production"),
-        "production's sign-up list (emails, or closed)"
-      ]
-    ] as const,
-    ([, line, needed]) => needed && !TakenLine.guards.Reference(line)
-  )
-  if (A.isReadonlyArrayNonEmpty(lists)) {
-    const lines = A.join(
-      A.map(lists, ([name]) => `${name}="op://<vault>/<item>/<field>"`),
-      " and "
-    )
-    const what = A.join(
-      A.map(lists, ([name, , , said]) => `${name}, ${said}`),
-      "; "
-    )
-    return O.some(
-      `The stacks ask 1Password for ${what}, on one line separated by commas. Use the PATH op shim and pass the value on stdin to create ${lists.length === 1 ? "a 1Password item for it" : "a 1Password item for each list"}. If the write fails, run op-doctor and address the failing line. Write ${lines} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
-    )
-  }
-  return O.none()
+  return missingListsStop(input)
 }
 
 /** What `--dry-run` prints: every step in order, and that nothing was started. */
