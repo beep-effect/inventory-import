@@ -19,6 +19,8 @@ import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import type { ListedSpec } from "../Laws/internal/listed.ts"
+import { scopedToUi } from "../Laws/internal/listed.ts"
+import { sourceRootOf, uiPackages } from "../Laws/internal/uiPackages.ts"
 import type { FixOutcome } from "./Fix.schema.ts"
 import { FixSubject } from "./Fix.schema.ts"
 import { safeFixSpecs } from "./SafeFixes.data.ts"
@@ -45,24 +47,32 @@ export interface SafeFixesShape {
 const kitOf = (specs: ReadonlyArray<ListedSpec>): Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =>
   A.some(specs, (spec) => spec.leavesHashedKit) ? hashedKitFiles() : Effect.succeed(A.empty<string>())
 
+/** The source roots of the UI packages, read only when the UI packages decide the files of a law of `specs`. */
+const uiSourcesOf = (specs: ReadonlyArray<ListedSpec>): Effect.Effect<ReadonlyArray<string>, RepoError, Repo> =>
+  A.some(specs, (spec) => spec.readsUi !== undefined)
+    ? uiPackages().pipe(Effect.map(A.map(sourceRootOf)))
+    : Effect.succeed(A.empty<string>())
+
 /** Whether a path taken from the repository's root climbs out of it. */
 const outsideRoot = (fromRoot: string): boolean => fromRoot === ".." || Str.startsWith("../")(fromRoot)
 
 /**
- * The members of `SafeFixes` over `specs`: the files of the kit held by their hashes read once, when a law leaves the
- * kit out, and every file inside the repository fixed to its fixed point.
+ * The members of `SafeFixes` over `specs`: the files of the kit held by their hashes and the UI packages' source roots
+ * read once, each when a law asks for it, and every file inside the repository fixed to its fixed point.
  */
 const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
   specs: ReadonlyArray<ListedSpec>
 ): Effect.fn.Return<SafeFixesShape, RepoError, Repo> {
   const repo = yield* Repo
   const hashedKit = yield* kitOf(specs)
+  const sources = yield* uiSourcesOf(specs)
+  const scoped = A.map(specs, scopedToUi(sources))
   const fixFile: SafeFixesShape["fixFile"] = (input) =>
     Effect.sync(() => {
       const file = repo.relative(repo.resolve(repo.cwd, input.file), repo.root)
       return outsideRoot(file)
         ? leftAsIs(input.source)
-        : fixedPoint(FixSubject.make({ file, source: input.source, hashedKit }), specs)
+        : fixedPoint(FixSubject.make({ file, source: input.source, hashedKit }), scoped)
     })
   return { fixFile }
 })

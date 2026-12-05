@@ -748,7 +748,12 @@ ledger part, so a base from before the marker is still a base.
   (its second type argument), a value the file draws as JSX, which has no props, and a default export with no name,
   which is asked for one when it takes props. A component with no parameter, one the file does not export and a
   re-export pass. Its ledgers (`ledgers/props-types.json` in each UI package) list each file's number of such
-  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`.
+  components, which only falls. Its tests are `packages/tooling/tool/cli/test/PropsTypes.test.ts`. Its safe fix
+  (`propsTypesRewrites`, listed in `safeFixSpecs` and given the same files) declares `type <Component>Props = …` of a
+  type written in place (an inline type, a type written out, a type of another name) above the component and its doc
+  block, unexported, and writes that name where the type was; an imported `<Component>Props`, a default export with no
+  name, a component with a type parameter or overloads, a name the file already carries anywhere, and a place where a
+  comment or a tool's directive would part from its line stay refused, for a person to write.
 
 - **`laws schema-messages`** (`schema-messages:check`, [reader locale](standards/locale.md)) finds a `message` in annotation or filter options
   on Effect Schema and project identity receivers, including local option literals and spreads. Put the wording in

@@ -89,6 +89,11 @@ export interface ListedSpec {
   readonly leavesHashedKit: boolean
   /** A narrower source scope, such as the UI packages discovered from their manifests. */
   readonly readsFile?: (file: string) => boolean
+  /**
+   * The narrower scope of a law whose files the UI packages decide, given their source roots (`uiPackages`): whoever
+   * runs its fix reads the roots once and takes this in place of `readsFile` (`scopedToUi`).
+   */
+  readonly readsUi?: (sources: ReadonlyArray<string>) => (file: string) => boolean
   /** The offsets in a file's tree that break the rule, given the file's path, text and comments beside it. */
   readonly offsets: {
     /**
@@ -558,6 +563,44 @@ export const readsFileOf: {
     !A.some(spec.leftOut, (path) => Str.startsWith(path)(at.file)) &&
     !(spec.leavesHashedKit && A.contains(at.hashedKit, at.file)) &&
     narrowedTo(spec)(at.file)
+)
+
+/**
+ * A law with its scope narrowed to the UI packages whose source roots are `sources`, when the UI packages decide its
+ * files: its `readsUi` given the roots, in place of `readsFile`. Any other law is given back as it is.
+ *
+ * @category combinators
+ */
+export const scopedToUi: {
+  /**
+   * Data-last. Reading a component file of a UI package.
+   *
+   * **Example** (Reading a component file of a UI package)
+   *
+   * ```ts
+   * import { propsTypesSpec } from "../PropsTypes.check.ts"
+   * import { readsFileOf, scopedToUi } from "./listed.ts"
+   *
+   * const file = "packages/review/src/Region/Panel.component.tsx"
+   * readsFileOf(scopedToUi(["packages/review/src/"])(propsTypesSpec), { file, hashedKit: [] }) // => true
+   * ```
+   */
+  (sources: ReadonlyArray<string>): (spec: ListedSpec) => ListedSpec
+  /**
+   * Data-first. Giving back a law the UI packages do not scope.
+   *
+   * **Example** (Giving back a law the UI packages do not scope)
+   *
+   * ```ts
+   * import { emptyChecksSpec } from "../IdiomRules.check.ts"
+   * import { scopedToUi } from "./listed.ts"
+   *
+   * scopedToUi(emptyChecksSpec, ["packages/review/src/"]) === emptyChecksSpec // => true
+   * ```
+   */
+  (spec: ListedSpec, sources: ReadonlyArray<string>): ListedSpec
+} = dual(2, (spec: ListedSpec, sources: ReadonlyArray<string>): ListedSpec =>
+  spec.readsUi === undefined ? spec : { ...spec, readsFile: spec.readsUi(sources) }
 )
 
 /**
