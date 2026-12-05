@@ -178,7 +178,33 @@ interface HeldMismatch {
  * @category getters
  */
 export const heldMismatch: {
+  /**
+   * Data-last: the field found, the data type and the path first, for comparing it with the field expected.
+   *
+   * **Example** (A plain value fits a field that may be null)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { heldMismatch } from "@inventory/data-table/Classify.rules"
+   *
+   * heldMismatch("Plain", StringType.make({}), ["name"])("Nullable") // => O.none()
+   * ```
+   */
   (actual: HeldField, type: PropertyType, path: ReadonlyArray<string>): (expected: HeldField) => O.Option<HeldMismatch>
+  /**
+   * Data-first: the field expected, the field found, the data type and the path.
+   *
+   * **Example** (A plain value does not fit an Option)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { heldMismatch } from "@inventory/data-table/Classify.rules"
+   *
+   * O.map(heldMismatch("Option", "Plain", StringType.make({}), ["name"]), (found) => found.actualHeld) // => O.some("Plain")
+   * ```
+   */
   (expected: HeldField, actual: HeldField, type: PropertyType, path: ReadonlyArray<string>): O.Option<HeldMismatch>
 } = dual(
   4,
@@ -361,7 +387,40 @@ const agree: {
  * @category getters
  */
 export const classify: {
+  /**
+   * Data-last: the value types and the path first, for a pipe from the field's schema.
+   *
+   * **Example** (An integer schema is a whole number)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { classify } from "@inventory/data-table/Classify.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * pipe(S.Int.ast, classify(ValueTypes.empty, ["quantity"]), Result.getSuccess, O.map((found) => found.dataType.type)) // => O.some("Integer")
+   * ```
+   */
   (valueTypes: ValueTypes, path: ReadonlyArray<string>): (ast: SchemaAST.AST) => Classify
+  /**
+   * Data-first: the field's schema, the value types and the path.
+   *
+   * **Example** (A string schema is a text)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { classify } from "@inventory/data-table/Classify.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const classified = classify(S.String.ast, ValueTypes.empty, ["name"])
+   * pipe(classified, Result.getSuccess, O.map((found) => found.dataType.type)) // => O.some("String")
+   * ```
+   */
   (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify
 } = dual(3, (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyArray<string>): Classify => {
   const decoded = SchemaAST.toType(ast)
@@ -422,7 +481,35 @@ const structField: {
  * @category getters
  */
 export const symbolKey: {
+  /**
+   * Data-last: the path first, for refusing each symbol key.
+   *
+   * **Example** (The refusal says why)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { symbolKey } from "@inventory/data-table/Classify.rules"
+   *
+   * pipe(Symbol("secret"), symbolKey([]), Result.getFailure, O.map((fields) => fields[0].reason._tag)) // => O.some("SymbolKey")
+   * ```
+   */
   (path: ReadonlyArray<string>): (key: symbol) => Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
+  /**
+   * Data-first: the symbol and the path.
+   *
+   * **Example** (The refusal's path ends in the symbol)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { symbolKey } from "@inventory/data-table/Classify.rules"
+   *
+   * pipe(symbolKey(Symbol("hidden"), ["row"]), Result.getFailure, O.map((fields) => fields[0].path)) // => O.some(["row", "Symbol(hidden)"])
+   * ```
+   */
   (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
 } = dual(2, (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> =>
   refused(
@@ -440,7 +527,46 @@ type ClassifiedFields = Result.Result<ReadonlyArray<StructFieldType>, A.NonEmpty
  * @category getters
  */
 export const classifyStructFields: {
+  /**
+   * Data-last: the value types and the path first, for a pipe from the struct's node.
+   *
+   * **Example** (Every field of a plain struct is classified)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { classifyStructFields } from "@inventory/data-table/Classify.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, quantity: S.Int })
+   * pipe(Item.ast, classifyStructFields(ValueTypes.empty, []), Result.isSuccess) // => true
+   * ```
+   */
   (valueTypes: ValueTypes, path: ReadonlyArray<string>): (node: SchemaAST.Objects) => ClassifiedFields
+  /**
+   * Data-first: the struct's node, the value types and the path.
+   *
+   * **Example** (Each field keeps its data type, in order)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { classifyStructFields } from "@inventory/data-table/Classify.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, quantity: S.Int })
+   * const fields = classifyStructFields(Item.ast, ValueTypes.empty, [])
+   * pipe(
+   *   fields,
+   *   Result.getSuccess,
+   *   O.map((found) => A.join(A.map(found, (field) => field.dataType.type), ", "))
+   * ) // => O.some("String, Integer")
+   * ```
+   */
   (node: SchemaAST.Objects, valueTypes: ValueTypes, path: ReadonlyArray<string>): ClassifiedFields
 } = dual(3, (node: SchemaAST.Objects, valueTypes: ValueTypes, path: ReadonlyArray<string>): ClassifiedFields => {
   if (A.isReadonlyArrayNonEmpty(node.indexSignatures)) {

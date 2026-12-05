@@ -261,10 +261,44 @@ const flagChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> 
  * @category getters
  */
 export const formatChoicesFor: {
+  /**
+   * Data-last: the parameters and the other properties first, for a pipe from the property.
+   *
+   * **Example** (A whole number offers the plain number first)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { FormatParameters } from "@beep/table-schema/FormatChoice"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { formatChoicesFor } from "@inventory/data-table/FormatChoice.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const choices = pipe(quantity, formatChoicesFor(FormatParameters.make({}), {}))
+   * O.map(A.head(choices), (choice) => choice.id) // => O.some("Number.Standard")
+   * ```
+   */
   (
     parameters: FormatParameters,
     properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
   ): (property: PropertyDescription) => ReadonlyArray<FormatChoice>
+  /**
+   * Data-first: the property, the parameters and the other properties.
+   *
+   * **Example** (A text has no format to choose)
+   *
+   * ```ts
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { FormatParameters } from "@beep/table-schema/FormatChoice"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { formatChoicesFor } from "@inventory/data-table/FormatChoice.rules"
+   *
+   * const name = { name: "name", definition: PropertyDefinition.make({ dataType: StringType.make({}) }) }
+   * formatChoicesFor(name, FormatParameters.make({}), {}).length // => 0
+   * ```
+   */
   (
     property: PropertyDescription,
     parameters: FormatParameters,
@@ -430,7 +464,63 @@ const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<s
  * @category combinators
  */
 export const withFormat: {
+  /**
+   * Data-last: the chosen id first, for a pipe from the column.
+   *
+   * **Example** (An id the column does not offer draws it as it opened)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { withFormat } from "@inventory/data-table/FormatChoice.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * pipe(column, withFormat(O.some(FormatChoiceId.make("Number.Standard")))) === column // => true
+   * ```
+   */
   (id: O.Option<FormatChoiceId>): <Row>(column: ResolvedColumn<Row>) => ResolvedColumn<Row>
+  /**
+   * Data-first: the column and the chosen id.
+   *
+   * **Example** (A column with no choice is kept)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { withFormat } from "@inventory/data-table/FormatChoice.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * withFormat(column, O.none()) === column // => true
+   * ```
+   */
   <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row>
 } = dual(2, <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row> =>
   id.pipe(
@@ -464,7 +554,68 @@ export const withFormat: {
  * @category combinators
  */
 export const withFormats: {
+  /**
+   * Data-last: the view first, for a pipe from the columns.
+   *
+   * **Example** (Every column is kept, in its order)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { withFormats } from "@inventory/data-table/FormatChoice.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * const view = TableView.make({ columns: [ColumnView.make({ property: PropertyApiName.make("quantity") })] })
+   * pipe([column], withFormats(view)).length // => 1
+   * ```
+   */
   (view: TableView): <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>) => ReadonlyArray<ResolvedColumn<Row>>
+  /**
+   * Data-first: the columns and the view.
+   *
+   * **Example** (A column the view chose no format for is drawn as it opened)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { withFormats } from "@inventory/data-table/FormatChoice.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * const view = TableView.make({ columns: [ColumnView.make({ property: PropertyApiName.make("quantity") })] })
+   * withFormats([column], view)[0] === column // => true
+   * ```
+   */
   <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>>
 } = dual(2, <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>> =>
   A.map(columns, (column) =>

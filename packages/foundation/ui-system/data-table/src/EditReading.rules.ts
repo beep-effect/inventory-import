@@ -145,7 +145,48 @@ export const editValueOf: {
  * @category converting
  */
 export const rowValueOf: {
+  /**
+   * Data-last: the column and the row first, for a pipe from the metadata.
+   *
+   * **Example** (The value the table holds)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { heldOf, rowValueOf } from "@inventory/data-table/EditReading.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * Result.map(metadata, (found) =>
+   *   heldOf(pipe(found, rowValueOf({ property: found.properties.name, label: "Name" }, { sku: "A-1", name: "Bolt" })))
+   * ) // => Result.succeed(O.some("Bolt"))
+   * ```
+   */
   <Row>(column: ReadColumn, row: Row): (metadata: Metadata<Row>) => EditValue
+  /**
+   * Data-first: the metadata, the column and the row.
+   *
+   * **Example** (A text the editor opens on)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { rowValueOf } from "@inventory/data-table/EditReading.rules"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * Result.map(metadata, (found) =>
+   *   rowValueOf(found, { property: found.properties.name, label: "Name" }, { sku: "A-1", name: "Bolt" })
+   * ) // => Result.succeed(EditValue.cases.String.make({ value: "Bolt" }))
+   * ```
+   */
   <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue
 } = dual(3, <Row>(metadata: Metadata<Row>, column: ReadColumn, row: Row): EditValue => {
   const reader = A.findFirst(metadata.ordered, (property) => property.name === column.property.name)
@@ -283,7 +324,52 @@ export const floorReading = (column: ReadColumn): ColumnReading => {
  * @category constructors
  */
 export const valueTypeReading: {
+  /**
+   * Data-last: the owner's reading first, for a pipe from the column.
+   *
+   * **Example** (A blank is written as an empty box)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Str from "effect/String"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { valueTypeReading } from "@inventory/data-table/EditReading.rules"
+   *
+   * const column = { property: { name: "sku", definition: PropertyDefinition.make({ dataType: StringType.make({}) }) }, label: "Sku" }
+   * const codes = {
+   *   read: (text: string) => O.some(Str.toUpperCase(text)),
+   *   show: (value: unknown) => String(value),
+   *   unread: (label: string) => `${label} is not a code`
+   * }
+   * valueTypeReading(codes)(column).show(EditValue.cases.Blank.make({})) // => ""
+   * ```
+   */
   (reading: ValueReading<unknown>): (column: ReadColumn) => ColumnReading
+  /**
+   * Data-first: the column and the owner's reading.
+   *
+   * **Example** (The owner's reader reads what is typed)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as Str from "effect/String"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { valueTypeReading } from "@inventory/data-table/EditReading.rules"
+   *
+   * const column = { property: { name: "sku", definition: PropertyDefinition.make({ dataType: StringType.make({}) }) }, label: "Sku" }
+   * const codes = {
+   *   read: (text: string) => O.some(Str.toUpperCase(text)),
+   *   show: (value: unknown) => String(value),
+   *   unread: (label: string) => `${label} is not a code`
+   * }
+   * valueTypeReading(column, codes).read("abc") // => Result.succeed(EditValue.cases.String.make({ value: "ABC" }))
+   * ```
+   */
   (column: ReadColumn, reading: ValueReading<unknown>): ColumnReading
 } = dual(2, (column: ReadColumn, reading: ValueReading<unknown>): ColumnReading => {
   const kind = column.property.definition.dataType.type
@@ -316,7 +402,47 @@ const kitReading: {
  * @category constructors
  */
 export const readingOf: {
+  /**
+   * Data-last: the column and its own reading first, for a pipe from the kit.
+   *
+   * **Example** (A required box left empty is refused)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { readingOf } from "@inventory/data-table/EditReading.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const reading = pipe(floorKit, readingOf({ property: quantity, label: "Quantity" }, O.none()))
+   * Result.isFailure(S.decodeResult(reading)("")) // => true
+   * ```
+   */
   (column: ReadColumn, own: O.Option<ColumnReading>): (kit: Kit) => EditReading
+  /**
+   * Data-first: the kit, the column and its own reading.
+   *
+   * **Example** (The floor reads a whole number)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { readingOf } from "@inventory/data-table/EditReading.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const reading = readingOf(floorKit, { property: quantity, label: "Quantity" }, O.none())
+   * S.decodeResult(reading)("12") // => Result.succeed(EditValue.cases.Integer.make({ value: 12 }))
+   * ```
+   */
   (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading
 } = dual(3, (kit: Kit, column: ReadColumn, own: O.Option<ColumnReading>): EditReading => {
   const codecOf = (reading: ColumnReading): EditReading =>
@@ -335,7 +461,45 @@ export const readingOf: {
  * @category getters
  */
 export const boxTextOf: {
+  /**
+   * Data-last: the value first, for writing it through each reading.
+   *
+   * **Example** (A blank is an empty box)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { boxTextOf, readingOf } from "@inventory/data-table/EditReading.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { BoxText } from "@inventory/data-table/values/BoxText.value"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const reading = readingOf(floorKit, { property: quantity, label: "Quantity" }, O.none())
+   * boxTextOf(EditValue.cases.Blank.make({}))(reading) // => BoxText.cases.Written.make({ text: "" })
+   * ```
+   */
   (value: EditValue): (reading: EditReading) => BoxText
+  /**
+   * Data-first: the reading and the value.
+   *
+   * **Example** (Write a whole number in its box)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { EditValue } from "@beep/table-schema/Edit"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { boxTextOf, readingOf } from "@inventory/data-table/EditReading.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { BoxText } from "@inventory/data-table/values/BoxText.value"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const reading = readingOf(floorKit, { property: quantity, label: "Quantity" }, O.none())
+   * boxTextOf(reading, EditValue.cases.Integer.make({ value: 12 })) // => BoxText.cases.Written.make({ text: "12" })
+   * ```
+   */
   (reading: EditReading, value: EditValue): BoxText
 } = dual(2, (reading: EditReading, value: EditValue): BoxText =>
   Result.match(S.encodeResult(reading)(value), {

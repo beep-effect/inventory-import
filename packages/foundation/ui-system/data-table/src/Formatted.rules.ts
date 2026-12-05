@@ -181,7 +181,36 @@ export interface TypedValue {
  * @category formatting
  */
 export const printFormatted: {
+  /**
+   * Data-last: the rule and the context first, for printing each value.
+   *
+   * **Example** (A value not of the column's type is not printed)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+   * import { printFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
+   *
+   * const printed = printFormatted(asANumber, rowContext({}, readerSettings()))({ tag: "Integer", value: "Bolt" })
+   * pipe(printed, Result.getFailure, O.map((refusal) => refusal.reason)) // => O.some("NotItsValue")
+   * ```
+   */
   (rule: ValueFormat, context: FormatContext): (cell: TypedValue) => Result.Result<string, FormatRefused>
+  /**
+   * Data-first: the value, the rule and the context.
+   *
+   * **Example** (Print a whole number with its separators)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+   * import { printFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
+   *
+   * printFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings())) // => Result.succeed("1,234")
+   * ```
+   */
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused>
 } = dual(3, (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused> =>
   O.match(formatInputOf(cell.tag, cell.value), {
@@ -197,7 +226,31 @@ export const printFormatted: {
  * @category formatting
  */
 export const drawFormatted: {
+  /**
+   * Data-last: the rule and the context first, for drawing each value.
+   *
+   * **Example** (A yes or no under a number's rule is refused)
+   *
+   * ```ts
+   * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+   * import { drawFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
+   *
+   * drawFormatted(asANumber, rowContext({}, readerSettings()))({ tag: "Boolean", value: true })._tag // => "Refused"
+   * ```
+   */
   (rule: ValueFormat, context: FormatContext): (cell: TypedValue) => Drawn
+  /**
+   * Data-first: the value, the rule and the context.
+   *
+   * **Example** (Draw a whole number through a rule)
+   *
+   * ```ts
+   * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+   * import { drawFormatted, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
+   *
+   * drawFormatted({ tag: "Integer", value: 1234 }, asANumber, rowContext({}, readerSettings()))._tag // => "Shown"
+   * ```
+   */
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn
 } = dual(3, (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn =>
   Result.match(printFormatted(cell, rule, context), {
@@ -241,7 +294,43 @@ const widened: {
  * @category formatting
  */
 export const everyDigit: {
+  /**
+   * Data-last: the value first, for a pipe from the rule.
+   *
+   * **Example** (A rule that sets its own decimals is kept)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import { pipe } from "effect/Function"
+   * import { FormatInput } from "@beep/table-schema/ValueFormatBehavior"
+   * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+   * import { everyDigit } from "@inventory/data-table/Formatted.rules"
+   *
+   * const total = FormatInput.cases.Number.make({ value: BigDecimal.fromStringUnsafe("20580.0011") })
+   * pipe(asANumber, everyDigit(total)) // => asANumber
+   * ```
+   */
   (value: FormatInput): (rule: ValueFormat) => ValueFormat
+  /**
+   * Data-first: the rule and the value.
+   *
+   * **Example** (A sum keeps the decimals it holds)
+   *
+   * ```ts
+   * import * as BigDecimal from "effect/BigDecimal"
+   * import * as Result from "effect/Result"
+   * import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat"
+   * import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
+   * import { everyDigit, readerSettings, rowContext } from "@inventory/data-table/Formatted.rules"
+   *
+   * const total = FormatInput.cases.Number.make({ value: BigDecimal.fromStringUnsafe("20580.0011") })
+   * const plain = ValueFormat.cases.Number.make({
+   *   format: NumberFormat.cases.Standard.make({ baseFormatOptions: NumberFormatOptions.make({}) })
+   * })
+   * const rule = everyDigit(plain, total)
+   * formatValue(total, rule, rowContext({}, readerSettings())) // => Result.succeed("20,580.0011")
+   * ```
+   */
   (rule: ValueFormat, value: FormatInput): ValueFormat
 } = dual(2, (rule: ValueFormat, value: FormatInput): ValueFormat => {
   if (!ValueFormat.guards.Number(rule)) return rule
@@ -295,7 +384,33 @@ export const everyDigit: {
  * @category formatting
  */
 export const drawTotalFormatted: {
+  /**
+   * Data-last: the rule and the unit first, for drawing each total.
+   *
+   * **Example** (A list has no total to print)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+   * import { drawTotalFormatted } from "@inventory/data-table/Formatted.rules"
+   *
+   * drawTotalFormatted(asANumber, O.none())({ tag: "Array", value: [] })._tag // => "Refused"
+   * ```
+   */
   (rule: ValueFormat, unit: O.Option<string>): (cell: TypedValue) => Drawn
+  /**
+   * Data-first: the total, the rule and the unit.
+   *
+   * **Example** (Draw a sum through a number's rule)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+   * import { drawTotalFormatted } from "@inventory/data-table/Formatted.rules"
+   *
+   * drawTotalFormatted({ tag: "Integer", value: 1234 }, asANumber, O.none())._tag // => "Shown"
+   * ```
+   */
   (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>): Drawn
 } = dual(3, (cell: TypedValue, rule: ValueFormat, unit: O.Option<string>): Drawn =>
   O.match(formatInputOf(cell.tag, cell.value), {
