@@ -148,6 +148,26 @@ interface ListProps {
     ])
   })
 
+  it("gives atoms precedence in compound types and distinguishes a callable union from a callable intersection", () => {
+    const source = `import * as Atom from "effect/reactivity/Atom"
+type Callback = () => void
+type ItemProps = {
+  onUnion: Callback | string
+  onIntersection: Callback & { readonly label: string }
+  onOptional: Callback | null | undefined
+  onEmpty: null | undefined
+  onAtomUnion: string | Atom.Writable<number>
+  onAtomIntersection: Callback & Atom.Writable<number>
+}
+`
+    expect(at(source)).toEqual([
+      "4 onUnion NotFunction",
+      "7 onEmpty NotFunction",
+      "8 onAtomUnion Atom",
+      "9 onAtomIntersection Atom"
+    ])
+  })
+
   it("refuses every other type that is not a function", () => {
     const source = `type ItemProps = {
   onA: boolean
