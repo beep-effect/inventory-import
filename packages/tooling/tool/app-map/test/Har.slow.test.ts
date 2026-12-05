@@ -40,14 +40,14 @@ const har = S.fromJsonString(
 const step =
   (name: string) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | string, R> =>
-    effect.pipe(
+    Effect.logInfo("PROBE step start " + name).pipe(
+      Effect.andThen(effect),
+      Effect.onExit((exit) => Effect.logInfo("PROBE step end " + name + " " + exit._tag)),
       Effect.timeoutOrElse({ duration: "20 seconds", orElse: () => Effect.fail("Har fixture step hung: " + name) })
     )
 
 layer(NodeServices.layer)("post-sign-in recording", (it) => {
-  // Skipped: on the hosted runner this test hangs past its own step timeouts until the hook times out, so it never
-  // fails with a step name. It comes back when that hang is found and fixed.
-  it.effect.skip(
+  it.effect(
     "keeps the ordinary read and excludes each side of the sign-in exchange",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

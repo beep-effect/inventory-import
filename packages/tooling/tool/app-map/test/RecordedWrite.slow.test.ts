@@ -57,9 +57,7 @@ const createBody = S.fromJsonString(S.Struct({ name: S.String }))
 const recordJson = S.fromJsonString(RecordList)
 
 layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
-  // Skipped: on the hosted runner this test hangs after the create and times out while the HAR is finished. It comes
-  // back when that hang is found and fixed.
-  it.effect.skip(
+  it.effect(
     "records the transmitted create and its reply exactly once",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -140,7 +138,12 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
               })
             })
             const send = Effect.acquireUseRelease(
-              Effect.promise(() => route.fetch({ postData: body, timeout: 5000, maxRedirects: 0, maxRetries: 0 })),
+              Effect.logInfo("PROBE route.fetch").pipe(
+                Effect.andThen(
+                  Effect.promise(() => route.fetch({ postData: body, timeout: 5000, maxRedirects: 0, maxRetries: 0 }))
+                ),
+                Effect.tap((response) => Effect.logInfo("PROBE fetched " + response.status()))
+              ),
               Effect.fnUntraced(function* (
                 response: APIResponse
               ): Effect.fn.Return<
@@ -151,11 +154,16 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
                 responseBody = yield* Effect.promise(() => response.text())
                 return [yield* S.decodeEffect(receipt)(responseBody)]
               }),
-              (response) => Effect.promise(() => response.dispose())
+              (response) =>
+                Effect.logInfo("PROBE dispose").pipe(
+                  Effect.andThen(Effect.promise(() => response.dispose())),
+                  Effect.tap(() => Effect.logInfo("PROBE disposed"))
+                )
             )
             return { decision, send }
           }
         })
+        yield* Effect.logInfo("PROBE fulfil " + responseBody)
         yield* Effect.promise(() => route.fulfill({ status: 201, contentType: "application/json", body: responseBody }))
       })
       const routeWrite = (route: Route): Effect.Effect<void> => {
@@ -167,19 +175,24 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       }
       yield* Effect.promise(() => context.route("**/*", (route) => Effect.runPromiseWith(runtime)(routeWrite(route))))
       const page = yield* Effect.promise(() => context.newPage())
+      yield* Effect.logInfo("PROBE record")
       const manifest = yield* recordNetwork({
         context,
         target,
         targetDirectory: homedir(),
         during: Effect.fnUntraced(function* (attach): Effect.fn.Return<void, string> {
           yield* attach(page)
+          yield* Effect.logInfo("PROBE goto")
           yield* Effect.promise(() => page.goto(app))
+          yield* Effect.logInfo("PROBE click")
           yield* Effect.promise(() => page.getByRole("button", { name: "Create" }).click())
+          yield* Effect.logInfo("PROBE wait text")
           yield* Effect.promise(() =>
             page.getByText('201 {"id":"item-1","version":"1"}', { exact: true }).waitFor({ timeout: 8000 })
           )
         })
       })
+      yield* Effect.logInfo("PROBE recorded")
       expect(ledger).toHaveLength(1)
       const [accepted] = ledger
       assertTrue(accepted !== undefined)
