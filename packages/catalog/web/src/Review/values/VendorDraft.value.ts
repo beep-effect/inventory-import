@@ -41,7 +41,10 @@ export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique 
       description: "A vendor recovered into its complete form, even when its file cell was cut short"
     })
   )
-) {}
+) {
+  /** A new vendor's opening form. */
+  static readonly empty = this.make({})
+}
 export declare namespace VendorDraft {
   /**
    * The encoded form accepted by the `VendorDraft` schema.
@@ -58,8 +61,8 @@ export declare namespace VendorDraft {
 }
 
 /**
- * An empty vendor draft for adding a supplier to the cell.
+ * The vendor draft before a name has been entered.
  *
  * @category constructors
  */
-export const emptyVendor = VendorDraft.make({})
+export const emptyVendor = VendorDraft.empty

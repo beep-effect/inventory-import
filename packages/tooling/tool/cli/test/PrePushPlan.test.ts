@@ -38,16 +38,16 @@ import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
-import { tierTasks } from "../src/commands/Check/CheckTier.schema.ts"
+import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
 import {
   Ceilings,
   HostBudgetFile,
   HostReadings,
   HostRun,
   PushHost,
+  Width,
   ceilingsEnv,
-  runWidths,
-  widthText
+  runWidths
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
@@ -118,7 +118,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...args]
   const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
   const slowOptions = [...packageOptions, "--", "--no-cache"]
-  const remaining = A.filter(tierTasks("loop"), (task) =>
+  const remaining = A.filter(CheckTier.tierTasks("loop"), (task) =>
     task === "prove" ? false : documents || !A.contains(["check", "lint", "test"], task)
   )
   return [
@@ -941,7 +941,7 @@ describe("the push's widths on this host's budget", () => {
       run: HostRun.make({ runs, file: O.none() }),
       lanes: step.name === "CI root laws" ? 2 : 1
     })
-    return `${widthText(widths.turbo)}x${widthText(widths.vitest)}`
+    return `${Width.widthText(widths.turbo)}x${Width.widthText(widths.vitest)}`
   }
 
   it.effect(

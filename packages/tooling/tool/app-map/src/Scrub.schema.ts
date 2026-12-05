@@ -7,6 +7,8 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as CliError from "effect/cli/CliError"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -89,7 +91,21 @@ export class CaptureInput extends S.Opaque<CaptureInput, { readonly brand: uniqu
       S.annotateKey({ description: "Secret inventory supplied by the session owner" })
     )
   }).pipe($I.annotate("CaptureInput", { description: "HAR entries, stream texts and session-held secret values" }))
-) {}
+) {
+  static readonly HarFromJson = S.fromJsonString(CaptureInput.fields.har).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+
+  static readonly SecretInventoryFromJson = S.fromJsonString(S.Struct({ secrets: CaptureInput.fields.secrets })).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+
+  static readonly FromJson = S.fromJsonString(CaptureInput).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /**
  * A session value survived scrubbing
@@ -118,6 +134,10 @@ export class ScrubHit extends S.TaggedError<ScrubHit, { readonly brand: unique s
   override get [CliError.userMessage](): string {
     return this.message
   }
+
+  static readonly decodeEffect = S.decodeEffect(ScrubHit)
+  static readonly encodeEffect = S.encodeEffect(ScrubHit)
+  static readonly is = S.is(ScrubHit)
 }
 
 export declare namespace CaptureInput {

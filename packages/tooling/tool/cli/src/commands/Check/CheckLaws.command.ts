@@ -22,7 +22,7 @@ import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
-import { tierTasks } from "./CheckTier.schema.ts"
+import { CheckTier as CheckTierSchema } from "./CheckTier.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
@@ -138,5 +138,5 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
-  yield* checkRun(["turbo", "run", ...tierTasks(input.tier), ...laws, ...input.args])
+  yield* checkRun(["turbo", "run", ...CheckTierSchema.tierTasks(input.tier), ...laws, ...input.args])
 })

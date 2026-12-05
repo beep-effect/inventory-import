@@ -22,7 +22,6 @@ import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
@@ -57,7 +56,7 @@ const beep = Command.runWith(root, { version: "0.0.0" })
 
 /** A forwarded CLI's help, whole, as its `help-tree` prints it: one root, described, with an example. */
 const forwardedHelp = (name: string) =>
-  S.encodeEffect(S.fromJsonString(HelpTree))(
+  HelpTree.FromJson.encodeEffect(
     helpTreeOf({
       root: Command.make(name).pipe(
         Command.withDescription(`The ${name} CLI`),

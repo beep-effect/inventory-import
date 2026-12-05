@@ -19,13 +19,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { collapsedLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
@@ -98,7 +99,31 @@ export const PropsTypesFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("PropsTypesFinding", {
     description: "Every exported component takes <Component>Props declared in its file, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    propsTypesSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `props-types:check OK  every exported component takes <Component>Props, declared in its file (${notRead})`
+            : `props-types:check OK  no new exported component takes props of another type: ${propsTypesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${notRead}):`
+        ),
+      Unheld: () => err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: (at) => err(`${at.place}  ${insteadOf(at)}`),
+      ...ledgerFindingLines
+    })
+  }))
 )
 
 export type PropsTypesFinding = typeof PropsTypesFinding.Type
@@ -170,29 +195,6 @@ const insteadOf = ({
 
 const notRead = `.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${propsTypesLedger} are listed`
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const propsTypesSentence: (finding: PropsTypesFinding) => Line = PropsTypesFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `props-types:check OK  every exported component takes <Component>Props, declared in its file (${notRead})`
-        : `props-types:check OK  no new exported component takes props of another type: ${propsTypesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `props-types:check FAIL  an exported component takes props that are not <Component>Props declared in its file. Write what each line says (${notRead}):`
-    ),
-  Unheld: () => err(`props-types:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: (at) => err(`${at.place}  ${insteadOf(at)}`),
-  ...ledgerFindingLines
-})
-
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
   readonly problems: ReadonlyArray<PropsTypesFinding>
@@ -226,7 +228,7 @@ const placesIn = Effect.fn("PropsTypes.placesIn")(function* (
       ),
     Stopped: ({ line, unread }) =>
       A.of<PropsTypesFinding>(
-        PropsTypesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+        PropsTypesFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 })

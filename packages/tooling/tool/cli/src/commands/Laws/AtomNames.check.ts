@@ -16,13 +16,14 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { AtomNameFault, isAtomsFile, readAtomNames } from "./internal/atomNamesCode.ts"
-import { LawRead, unreadSentence } from "./internal/budget.ts"
+import { LawRead, Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { Standing, ledgerAgainst, ledgerFiles, ledgerShard, readLedger } from "./internal/ledger.ts"
 import {
@@ -73,7 +74,29 @@ export const AtomNamesFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("AtomNamesFinding", {
     description: "Every exported name of an atoms file is named for what it is, or a refusal and each one that is not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    atomNamesSentence: schema.match({
+      // While the ledger lists a file, its names are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `atom-names:check OK  every exported name of an atoms file is named for what it is (${notRead})`
+            : `atom-names:check OK  no new misnamed export in an atoms file: ${atomNamesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(`atom-names:check FAIL  an atoms file exports a misnamed atom. Name each as its line says (${notRead}):`),
+      Unheld: () => err(`atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ place, ...at }) => err(`${place}  ${insteadOf(at)}`),
+      ...ledgerFindingLines
+    })
+  }))
 )
 
 export type AtomNamesFinding = typeof AtomNamesFinding.Type
@@ -115,27 +138,6 @@ const insteadOf = (at: { readonly name: string; readonly fault: AtomNameFault; r
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `the exported names of .atoms.ts files in UI packages and scratchpad experiment source are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ${atomNamesLedger} are listed`
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const atomNamesSentence: (finding: AtomNamesFinding) => Line = AtomNamesFinding.match({
-  // While the ledger lists a file, its names are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `atom-names:check OK  every exported name of an atoms file is named for what it is (${notRead})`
-        : `atom-names:check OK  no new misnamed export in an atoms file: ${atomNamesLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(`atom-names:check FAIL  an atoms file exports a misnamed atom. Name each as its line says (${notRead}):`),
-  Unheld: () => err(`atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, ...at }) => err(`${place}  ${insteadOf(at)}`),
-  ...ledgerFindingLines
-})
-
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
 const answered = (input: {
   readonly problems: ReadonlyArray<AtomNamesFinding>
@@ -168,7 +170,7 @@ const namesIn = Effect.fn("AtomNames.namesIn")(function* (
       ),
     Stopped: ({ line, unread }) =>
       A.of<AtomNamesFinding>(
-        AtomNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: unreadSentence(unread) })
+        AtomNamesFinding.cases.Unread.make({ place: `${file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 })

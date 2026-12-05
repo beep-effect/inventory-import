@@ -4,13 +4,7 @@ import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import {
-  LawsPageFinding,
-  lawsPageOrder,
-  lawsPageSentence,
-  listsOf,
-  outOfOrder
-} from "../src/commands/Docs/LawsPage.check.ts"
+import { LawsPageFinding, lawsPageOrder, listsOf, outOfOrder } from "../src/commands/Docs/LawsPage.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const page = (items: ReadonlyArray<string>) =>
@@ -43,7 +37,7 @@ describe("docs check, docs/laws.md in name order", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const refused = yield* inTree(
         { "docs/laws.md": page(["- **Numbers**: a.", "- **Effect 4 only**: b."]) },
-        Effect.map(lawsPageOrder(), render(lawsPageSentence))
+        Effect.map(lawsPageOrder(), render(LawsPageFinding.lawsPageSentence))
       )
       expect(refused.failed).toBe(true)
       expect(printed(refused)[0]).toContain(
@@ -51,7 +45,7 @@ describe("docs check, docs/laws.md in name order", () => {
       )
       const held = yield* inTree(
         { "docs/laws.md": page(["- **Effect 4 only**: b.", "- **Numbers**: a."]) },
-        Effect.map(lawsPageOrder(), render(lawsPageSentence))
+        Effect.map(lawsPageOrder(), render(LawsPageFinding.lawsPageSentence))
       )
       expect(printed(held)).toEqual([
         "out: docs:check OK  the 3 items of docs/laws.md's 2 lists are each in the order of their names"

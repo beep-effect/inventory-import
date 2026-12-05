@@ -17,6 +17,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { JsonValue } from "@beep/schema/Wire"
+
 import { $I } from "./identity.ts"
 
 /**
@@ -29,7 +32,8 @@ import { $I } from "./identity.ts"
  * @category models
  */
 export const RehearsalModel = S.Literals(["Catalog", "Usage"]).pipe(
-  $I.annotate("RehearsalModel", { description: "A native model namespace supported by the restore rehearsal." })
+  $I.annotate("RehearsalModel", { description: "A native model namespace supported by the restore rehearsal." }),
+  withStatics((schema) => ({ is: S.is(schema) }))
 )
 
 /**
@@ -99,10 +103,6 @@ type RunWindow = Omit<RehearsalAuthorizationRun, "authorizationSecret">
 
 const utf8 = new TextEncoder()
 const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false })
-const snapshotJson = S.fromJsonString(S.Json)
-const encodeJson = S.encodeResult(snapshotJson)
-const decodeJson = S.decodeResult(snapshotJson)
-const isModel = S.is(RehearsalModel)
 const isRunId = S.is(S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)))
 const isAccountId = S.is(S.String.check(S.isPattern(/^[a-f0-9]{32}$/)))
 const isWorkerName = S.is(S.String.check(S.isPattern(/^[a-z0-9][a-z0-9_-]{0,127}$/)))
@@ -133,7 +133,7 @@ const unsupported = () =>
   RehearsalEnvelopeRefused.make({ message: "The rehearsal snapshot contains a value the transport cannot preserve." })
 
 const validLogicalScope = (scope: RehearsalScope): boolean =>
-  isModel(scope.model) &&
+  RehearsalModel.is(scope.model) &&
   P.isString(scope.logicalName) &&
   Str.isNonEmpty(scope.logicalName) &&
   scope.logicalName.length <= 2048
@@ -206,7 +206,7 @@ const scopeFields: {
 )
 
 const jsonBytes = (value: S.Json): Effect.Effect<Uint8Array<ArrayBuffer>, RehearsalEnvelopeRefused> =>
-  encodeJson(value).pipe(
+  JsonValue.FromJson.encodeResult(value).pipe(
     Result.mapError(refuse),
     Effect.fromResult,
     Effect.map((json) => Uint8Array.from(utf8.encode(json)))
@@ -690,7 +690,7 @@ const decodeValue: {
  */
 export const encodeRehearsalSnapshot = (snapshot: unknown): Result.Result<string, RehearsalEnvelopeRefused> =>
   encodeValue(snapshot, new WeakSet(), 0).pipe(
-    Result.flatMap((value) => Result.mapError(encodeJson(value), unsupported)),
+    Result.flatMap((value) => Result.mapError(JsonValue.FromJson.encodeResult(value), unsupported)),
     Result.flatMap((json) =>
       utf8.encode(json).byteLength <= rehearsalSnapshotByteLimit ? Result.succeed(json) : Result.fail(unsupported())
     )
@@ -789,7 +789,7 @@ const decodeEnvelope = (envelope: string): Result.Result<Uint8Array<ArrayBuffer>
 }
 
 const decodeSnapshot = (plaintext: ArrayBuffer): Result.Result<unknown, RehearsalEnvelopeRefused> =>
-  decodeJson(text.decode(plaintext)).pipe(
+  JsonValue.FromJson.decodeResult(text.decode(plaintext)).pipe(
     Result.mapError(unsupported),
     Result.flatMap((parsed) => decodeValue(parsed, 0))
   )

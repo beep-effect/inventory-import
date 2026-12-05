@@ -23,7 +23,7 @@ import { localFolderOf } from "../Cache/CacheEnrollment.schema.ts"
 import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
 import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
-import { tierTasks } from "../Check/CheckTier.schema.ts"
+import { CheckTier } from "../Check/CheckTier.schema.ts"
 import { Ceilings, PushHost, ceilingsEnv, ceilingsWords, hostRunEnv } from "../Check/HostBudget.schema.ts"
 import { HostBudget } from "../Check/HostBudget.service.ts"
 import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
@@ -32,14 +32,6 @@ import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 import { plannedWorkflows } from "./PrePushWorkflows.data.ts"
 import { WorkflowDrift } from "./PrePushWorkflows.schema.ts"
-
-/** The sentence the hook prints for one drift, naming the file and, for a changed one, the fingerprint to write. */
-const driftSentence: (drift: WorkflowDrift) => string = WorkflowDrift.match({
-  Changed: ({ file, actual }) =>
-    `Review ${file} against the publication plan and update its fingerprint to ${actual} in PrePushWorkflows.data.ts before pushing.`,
-  Unplanned: ({ file }) => `Review new workflow ${file} in the publication plan and add its fingerprint.`,
-  Missing: ({ file }) => `Take ${file} out of PrePushWorkflows.data.ts: the folder does not hold it.`
-})
 
 /**
  * Refuses to claim CI coverage until the current workflows have been reviewed alongside the local plan. It reads the
@@ -53,7 +45,7 @@ export const verifyPrePushWorkflows = Effect.fn("PrePush.verifyWorkflows")(funct
   const dir = `${cwd}/.github/workflows`
   const drifts = yield* workflowDrift({ folder: dir, planned: plannedWorkflows })
   if (A.isReadonlyArrayNonEmpty(drifts))
-    return yield* RepoError.make({ path: dir, message: A.join(A.map(drifts, driftSentence), " ") })
+    return yield* RepoError.make({ path: dir, message: A.join(A.map(drifts, WorkflowDrift.driftSentence), " ") })
 })
 
 const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...args]
@@ -277,7 +269,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     },
     { concurrency: 1 }
   )
-  const remaining = A.filter(tierTasks("loop"), (task) => {
+  const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
     if (task === "prove") return !selected.prove.run
     return selected.rest.documents || !A.contains(["check", "lint", "test"], task)
   })

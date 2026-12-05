@@ -170,8 +170,8 @@ const scratchArtifacts: ReadonlyArray<string> = [".state", "node_modules", "dist
 export const isScratchSource = (file: string): boolean =>
   Str.startsWith(scratchExperiments)(file) &&
   /^[^/]+\/.+/.test(Str.slice(scratchExperiments.length)(file)) &&
-  S.is(CodeFile)(file) &&
-  !S.is(TestFile)(file) &&
+  CodeFile.is(file) &&
+  !TestFile.is(file) &&
   !/\.d\.[cm]?ts$/.test(file) &&
   !A.some(Str.split(file, "/"), (part) => A.contains(scratchArtifacts, part))
 
@@ -264,7 +264,7 @@ export const uiPackageOf = (workspace: {
   readonly family: O.Option<string>
   readonly layer: O.Option<string>
 }): O.Option<UiPackage> =>
-  O.flatMap(S.decodeOption(FolderPath)(workspace.dir), (dir) =>
+  O.flatMap(FolderPath.decodeOption(workspace.dir), (dir) =>
     O.flatMap(layerOf(workspace), (layer) =>
       layer === "app"
         ? O.some(UiPackage.make({ dir, layer, folder: `${dir}${appWeb}` }))

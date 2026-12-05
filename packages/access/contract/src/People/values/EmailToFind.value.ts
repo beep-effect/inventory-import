@@ -7,6 +7,8 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { AccountEmail } from "../../values/AccountEmail.value.ts"
 
@@ -36,7 +38,12 @@ export const EmailToFind = S.Trim.pipe(
     description:
       "The email the person signed up with, whatever its case. Spaces around it are dropped; what is left is 1 to 254 characters"
   }),
-  S.annotateEncoded({ description: emailDescription, examples: ["elena@sample-supply.test"] })
+  S.annotateEncoded({ description: emailDescription, examples: ["elena@sample-supply.test"] }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeResult: S.decodeResult(schema)
+  }))
 )
 
 export type EmailToFind = typeof EmailToFind.Type

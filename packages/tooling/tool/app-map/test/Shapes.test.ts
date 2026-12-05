@@ -32,6 +32,9 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { JsonValue } from "@beep/schema/Wire"
+
 import { printEffectSchema } from "../src/EffectSchema.rules.ts"
 import { ShapeInference } from "../src/ShapeInference.service.ts"
 import type { PrintedModule, ShapeInferenceFailed, ShapeRefused, ShapesReport } from "../src/Shapes.schema.ts"
@@ -41,8 +44,12 @@ import { Target } from "../src/Target.schema.ts"
 
 const fixtures = `${import.meta.dirname}/fixtures/shapes`
 const isObject: (node: unknown) => node is S.JsonObject = S.is(S.JsonObject)
-const harJson = S.fromJsonString(S.Struct({ log: S.Struct({ entries: S.Array(HarExchange) }) }))
-const documentJson = S.fromJsonString(S.JsonObject)
+const harJson = S.fromJsonString(S.Struct({ log: S.Struct({ entries: S.Array(HarExchange) }) })).pipe(
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
+const documentJson = S.fromJsonString(S.JsonObject).pipe(
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
 
 // The printed declarations evaluated in order, with S as effect/Schema, as a decoder of JSON text.
 const decoderOf =
@@ -188,7 +195,7 @@ layer(Layer.merge(NodeServices.layer, ShapeInference.layer))("map shapes on the 
     const paths = yield* Path.Path
     const folder = yield* fs.makeTempDirectoryScoped()
     const own = yield* fs.readFileString(paths.join(import.meta.dirname, "..", "targets", "inventory.json"))
-    const decoded = yield* S.decodeEffect(S.fromJsonString(Target))(own)
+    const decoded = yield* Target.FromJson.decodeEffect(own)
     const target = Target.make({
       ...decoded,
       folders: { raw: paths.join(folder, "raw"), lock: paths.join(folder, "lock"), map: paths.join(folder, "map") }
@@ -216,11 +223,11 @@ layer(Layer.merge(NodeServices.layer, ShapeInference.layer))("map shapes on the 
         "POST /api/v1/people Response",
         "PUT /api/v1/identity/language Request"
       ])
-      const har = yield* S.decodeEffect(harJson)(capture)
+      const har = yield* harJson.decodeEffect(capture)
       let decodedBodies = 0
       for (const shape of report.shapes) {
         const schemaText = yield* fs.readFileString(shape.jsonSchema)
-        const jsonSchema = yield* S.decodeEffect(S.fromJsonString(S.Json))(schemaText)
+        const jsonSchema = yield* Effect.fromResult(JsonValue.FromJson.decodeResult(schemaText))
         const written = yield* fs.readFileString(shape.effectSchema)
         // The module on disk is the printer's output for the JSON Schema beside it.
         const printed = yield* printEffectSchema({
@@ -265,8 +272,8 @@ layer(Layer.merge(NodeServices.layer, ShapeInference.layer))("map shapes on the 
       assertSome(report.openApi, openApiFile)
       const inferredText = yield* fs.readFileString(openApiFile)
       const appText = yield* fs.readFileString(paths.join(fixtures, "own-api.openapi.json"))
-      const inferred = yield* S.decodeEffect(documentJson)(inferredText)
-      const app = yield* S.decodeEffect(documentJson)(appText)
+      const inferred = yield* documentJson.decodeEffect(inferredText)
+      const app = yield* documentJson.decodeEffect(appText)
       expect(A.sort(R.keys<string, S.Json>(objectOr(own(inferred)("paths"))), Order.String)).toEqual([
         "/api/v1/identity/language",
         "/api/v1/identity/me",

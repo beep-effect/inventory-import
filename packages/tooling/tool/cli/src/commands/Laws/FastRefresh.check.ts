@@ -18,9 +18,10 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile, readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -43,11 +44,9 @@ export const fastRefreshProfile = ".oxlintrc.fast-refresh.jsonc"
  */
 export const fastRefreshLedger = ledgerShard("fast-refresh")
 
-const isCode = S.is(CodeFile)
-
 const isRead = (file: string): boolean =>
   isScratchSource(file) ||
-  (isCode(file) &&
+  (CodeFile.is(file) &&
     A.some(screenFolders, (folder) => Str.startsWith(folder)(file)) &&
     !A.some(fastRefreshLeftOut, (folder) => Str.startsWith(folder)(file)))
 
@@ -67,6 +66,10 @@ const Profile = S.fromJsonString(
       S.annotateKey({ description: "The one rule, an error" })
     )
   }).pipe($I.annotate("FastRefreshProfile", { description: "The fast-refresh ban's profile, as it must be" }))
+).pipe(
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /** Whether a directive turns the rule off: it names it, under either plugin's spelling, or names none. */
@@ -114,7 +117,32 @@ export const FastRefreshFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("FastRefreshFinding", {
     description: "Every file of screens exports components only, or a refusal and each place one does not"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    fastRefreshSentence: schema.match({
+      Clean: () => out(`fast-refresh:check OK  every file of screens exports components only (${read})`),
+      Refused: ({ broken }) =>
+        broken
+          ? err(
+              `fast-refresh:check FAIL  a file of screens exports more than components. Write what each line says (${read}):`
+            )
+          : err(`fast-refresh:check FAIL  its ledger, or what it reads, does not hold (${read}):`),
+      Unreadable: ({ why }) => err(`  ${why}`),
+      At: ({ place }) =>
+        err(
+          `${place}  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
+        ),
+      Standing: ({ file, words }) => err(`${file}  ${words}`),
+      Ledger: ({ said }) => err(said),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns only-export-components off (${directive}): no comment does. Remove it`)
+    })
+  }))
 )
 
 export type FastRefreshFinding = typeof FastRefreshFinding.Type
@@ -293,30 +321,6 @@ export declare namespace FastRefreshFinding {
 
 const read = `${A.join(screenFolders, ", ")} and scratchpad experiment source are read but ${A.join(fastRefreshLeftOut, " and ")}; the files in ${fastRefreshLedger} are listed`
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const fastRefreshSentence: (finding: FastRefreshFinding) => Line = FastRefreshFinding.match({
-  Clean: () => out(`fast-refresh:check OK  every file of screens exports components only (${read})`),
-  Refused: ({ broken }) =>
-    broken
-      ? err(
-          `fast-refresh:check FAIL  a file of screens exports more than components. Write what each line says (${read}):`
-        )
-      : err(`fast-refresh:check FAIL  its ledger, or what it reads, does not hold (${read}):`),
-  Unreadable: ({ why }) => err(`  ${why}`),
-  At: ({ place }) =>
-    err(
-      `${place}  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
-    ),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns only-export-components off (${directive}): no comment does. Remove it`)
-})
-
 /** Where oxlint finds the rule broken in `files`, or why its report could not be read. */
 const placesIn = Effect.fn("FastRefresh.placesIn")(function* (
   files: ReadonlyArray<string>
@@ -379,7 +383,7 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
       })
     )
   const written = yield* repo.text(repo.join(repo.root, fastRefreshProfile))
-  if (O.isNone(S.decodeOption(Profile, { onExcessProperty: "error" })(written))) {
+  if (O.isNone(Profile.decodeOption(written, { onExcessProperty: "error" }))) {
     return refused([
       FastRefreshFinding.cases.Unreadable.make({
         why: `${fastRefreshProfile} is not the profile this law holds: the one rule, an error, every other category off`

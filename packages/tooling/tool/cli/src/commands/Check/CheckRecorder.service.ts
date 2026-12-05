@@ -221,7 +221,7 @@ const outcomeOf = <A, E>(exit: Exit.Exit<A, E>): RunOutcome =>
         Cause.findErrorOption,
         O.match({
           onSome: (error) =>
-            S.is(CheckRunFailed)(error)
+            CheckRunFailed.is(error)
               ? RunOutcome.cases.Failed.make({ code: error.code })
               : RunOutcome.cases.Stopped.make({ message: causeText(cause) }),
           onNone: () =>
@@ -274,7 +274,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     readonly folder: string
     readonly line: CheckRecordLine
   }): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError> {
-    const text = yield* S.encodeEffect(CheckRecordText)(line.line)
+    const text = yield* CheckRecordText.encodeEffect(line.line)
     yield* fs.makeDirectory(line.folder, { recursive: true })
     yield* fs.writeFileString(path.join(line.folder, fileName), `${text}\n`, { flag: "a" })
   })
@@ -306,7 +306,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     const random = yield* Random.nextIntBetween(0, 2_147_483_647)
     const id = RecordId.make(`${DateTime.toEpochMillis(now).toString(36)}-${random.toString(36)}`)
     const own = yield* Effect.option(table.self)
-    const label = O.flatMap(env.label, (text) => S.decodeOption(RunLabel)(text))
+    const label = O.flatMap(env.label, (text) => RunLabel.decodeOption(text))
     if (O.isSome(env.label) && O.isNone(label))
       yield* Console.error(
         `${labelVariable}=${env.label.value} is not a label (lower-case letters, digits and dashes, at most 64), so the run is recorded without one.`
@@ -426,7 +426,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       A.flatMap(texts, (text) => Str.split("\n")(text)),
       (line) => Str.isNonEmpty(Str.trim(line))
     )
-    const decoded = A.map(written, (line) => S.decodeOption(CheckRecordText)(line))
+    const decoded = A.map(written, (line) => CheckRecordText.decodeOption(line))
     return { lines: A.getSomes(decoded), unread: A.filter(decoded, O.isNone).length, file, archives: archives.length }
   })
 

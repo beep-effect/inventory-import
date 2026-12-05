@@ -129,7 +129,7 @@ export declare namespace PatternReading {
 }
 
 /** The kind a key of the form `./*.<kind>` names; none for any other form. */
-const kindOfKey = (key: string): O.Option<string> => S.decodeOption(KindKey)(key)
+const kindOfKey = (key: string): O.Option<string> => KindKey.decodeOption(key)
 
 /**
  * What a pattern key of a package of layer `layer` is to the registry: `Opened` only when the key is `./*.<kind>`,

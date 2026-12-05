@@ -18,6 +18,8 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import type { Entry } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -34,8 +36,9 @@ import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { HostReadings, HostRun } from "./HostBudget.schema.ts"
 import {
   MemoryAtStart,
+  MemoryFloor,
+  Width,
   ciMemoryWaitLimit,
-  floorGibOf,
   memoryFloorOf,
   memoryPollEvery,
   memoryShort,
@@ -45,7 +48,6 @@ import {
   turboWidthArgs,
   uncountedRun,
   vitestWidthEnv,
-  widthText,
   widthsSentence
 } from "./HostBudget.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
@@ -59,7 +61,16 @@ const LogChoice = S.TaggedUnion({
   Owned: { path: S.String.pipe(S.annotateKey({ description: "This run's own log, removed after" })) },
   Given: { path: S.String.pipe(S.annotateKey({ description: "The log --log-file names" })) },
   Latest: { fallback: S.String.pipe(S.annotateKey({ description: "The log read when turbo kept none" })) }
-})
+}).pipe(
+  withStatics((schema) => ({
+    /** The log's path as the arguments name it, or this run's own. */
+    pathOf: schema.match({
+      Owned: ({ path }) => path,
+      Given: ({ path }) => path,
+      Latest: ({ fallback }) => fallback
+    })
+  }))
+)
 type LogChoice = typeof LogChoice.Type
 
 /** The runner's own words: those before turbo's `--`, after which every word is a task's. */
@@ -87,13 +98,6 @@ const logChoiceOf = (input: { readonly args: ReadonlyArray<string>; readonly own
     onSome: (path) => LogChoice.cases.Given.make({ path })
   })
 }
-
-/** The log's path as the arguments name it, or this run's own. */
-const pathOf: (choice: LogChoice) => string = LogChoice.match({
-  Owned: ({ path }) => path,
-  Given: ({ path }) => path,
-  Latest: ({ fallback }) => fallback
-})
 
 /**
  * Of the records that appeared during a run, the one whose command names every task the run asked for (the words
@@ -277,7 +281,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
   const own = (yield* Random.nextIntBetween(0, 2_147_483_647)).toString(36)
   const choice = logChoiceOf({ args, own: `.turbo/check-output.${own}.json` })
   const ownsLog = LogChoice.guards.Owned(choice)
-  const structuredPath = pathOf(choice)
+  const structuredPath = LogChoice.pathOf(choice)
   // The records before the run, to know which one is this run's. Without them the check still runs and keeps its exit
   // code: only the attribution of a record, and so its diagnostics, is given up.
   const before = yield* checkRuns().pipe(
@@ -296,7 +300,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
     yield* Console.log(cacheLine({ plan: cache.value.plan, home: cache.value.inputs.environment.home }))
   const threads =
     O.isSome(host) && O.isSome(widths) && (!host.value.ci || host.value.pushStep)
-      ? yield* compilerThreadEnv(widthText(widths.value.vitest))
+      ? yield* compilerThreadEnv(Width.widthText(widths.value.vitest))
       : {}
   const child = ChildProcess.make(
     command.value,
@@ -390,7 +394,7 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
         runs: O.map(host, () => run.runs),
         counts,
         waited: O.map(host, () => gate.waited),
-        floorGib: O.flatMap(gate.start, (start) => floorGibOf(start.floor))
+        floorGib: O.flatMap(gate.start, (start) => MemoryFloor.floorGibOf(start.floor))
       })
     )
   }

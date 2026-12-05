@@ -170,7 +170,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         if (O.isNone(where)) return O.none()
         const text = yield* Effect.option(fs.readFileString(where.value))
         if (O.isNone(text)) return O.none()
-        const file = S.decodeOption(S.fromJsonString(HostBudgetFile))(text.value)
+        const file = HostBudgetFile.FromJson.decodeOption(text.value)
         if (O.isNone(file))
           yield* Console.error(`${where.value} is not a fleet-host-budget/v1 budget, so it is passed over.`)
         return file
@@ -266,7 +266,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           onSome: (file) => {
             const folder = path.dirname(file)
             const name = path.basename(file)
-            return path.basename(folder) === runsFolderName && S.is(RunFileName)(name)
+            return path.basename(folder) === runsFolderName && RunFileName.is(name)
               ? Effect.succeedSome({ folder, name })
               : Console.error(
                   `${hostVariables.run}=${file} is not a run file in a ${runsFolderName} folder, so it is passed over.`

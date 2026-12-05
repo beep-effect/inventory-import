@@ -16,7 +16,7 @@ import * as Result from "effect/Result"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { intlLocaleOf } from "./LocaleTag.schema.ts"
+import { LocaleTag } from "./LocaleTag.schema.ts"
 import type { Reader } from "./Reader.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -362,7 +362,7 @@ const isDecimalText = (text: string): text is Intl.StringNumericLiteral => /^-?\
  * @category constructors
  */
 export const make = (reader: Reader): Formatters => {
-  const locale = intlLocaleOf(reader.tag)
+  const locale = LocaleTag.intlLocale(reader.tag)
   const timeZone = reader.zone.id
   const counts = new Intl.NumberFormat(locale, {
     maximumFractionDigits: mostFractionDigits,

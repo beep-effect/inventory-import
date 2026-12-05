@@ -26,16 +26,18 @@ import { RehearsalModel, signRehearsalRequest } from "./rehearsalEnvelope.ts"
 const logicalName = S.NonEmptyString.check(S.makeFilter((value) => new TextEncoder().encode(value).length <= 1024))
 const digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
 const common = { runId: S.NonEmptyString, model: RehearsalModel }
-const isCapture = S.is(
+class Capture extends S.Opaque<Capture, { readonly brand: unique symbol }>()(
   S.Struct({
     ...common,
     logicalName,
     // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
     operation: S.Literal("capture"),
     sourceObjectId: digest
-  })
-)
-const isRestore = S.is(
+  }).pipe($I.annotate("Capture", { description: "A request to capture one inventoried object" }))
+) {
+  static readonly is = S.is(this)
+}
+class Restore extends S.Opaque<Restore, { readonly brand: unique symbol }>()(
   S.Struct({
     ...common,
     logicalName,
@@ -43,16 +45,20 @@ const isRestore = S.is(
     operation: S.Literal("restore"),
     schemaSha256: digest,
     capsuleSha256: digest
-  })
-)
-const isIdentify = S.is(
+  }).pipe($I.annotate("Restore", { description: "A request to restore one authenticated capsule" }))
+) {
+  static readonly is = S.is(this)
+}
+class Identify extends S.Opaque<Identify, { readonly brand: unique symbol }>()(
   S.Struct({
     ...common,
     // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
     operation: S.Literal("identify"),
     names: S.Array(logicalName).check(S.isMinLength(1), S.isMaxLength(128))
-  })
-)
+  }).pipe($I.annotate("Identify", { description: "A request to identify inventoried objects by name" }))
+) {
+  static readonly is = S.is(this)
+}
 
 interface SnapshotObject {
   captureRehearsal(request: {
@@ -164,11 +170,11 @@ export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, u
     const request = event.payload
     return Effect.runPromise(
       Effect.gen(function* () {
-        if (isIdentify(request) && (yield* activeRun(env, "source", request.runId))) {
+        if (Identify.is(request) && (yield* activeRun(env, "source", request.runId))) {
           const namespace = env[request.model]
           return { ids: A.map(request.names, (name) => namespace.idFromName(name).toString()) }
         }
-        if (!isCapture(request) || !(yield* activeRun(env, "source", request.runId))) {
+        if (!Capture.is(request) || !(yield* activeRun(env, "source", request.runId))) {
           return yield* refused("Source operation requires a valid inventory request for the active run.")
         }
         const target = address(env, request)
@@ -210,7 +216,7 @@ export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings
     const request = event.payload
     return Effect.runPromise(
       Effect.gen(function* () {
-        if (!isRestore(request) || !(yield* activeRun(env, "destination", request.runId))) {
+        if (!Restore.is(request) || !(yield* activeRun(env, "destination", request.runId))) {
           return yield* refused("Restore requires a valid isolated operation for the active run.")
         }
         const target = address(env, request)

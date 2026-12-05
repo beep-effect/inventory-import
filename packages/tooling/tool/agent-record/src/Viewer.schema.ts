@@ -51,7 +51,9 @@ export class ViewerSpan extends S.Opaque<ViewerSpan, { readonly brand: unique sy
     startTimeUnixNano: unixNanosForDisplay.pipe(S.annotateKey({ description: "The recorded timestamp" })),
     attributes: S.Array(Attribute).pipe(S.annotateKey({ description: "The displayed attributes" }))
   }).pipe($I.annotate("ViewerSpan", { description: "A span as the local viewer reads it" }))
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(ViewerSpan)
+}
 
 export declare namespace ViewerSpan {
   /**

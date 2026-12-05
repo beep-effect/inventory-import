@@ -13,7 +13,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
@@ -83,7 +82,7 @@ export const statusOf = Effect.fn("test.statusOf")(function* (input: {
     atLeast: []
   }).pipe(
     Effect.map(O.fromNullOr),
-    Effect.catchIf(S.is(ImportNotFound), () => Effect.succeedNone),
+    Effect.catchIf(ImportNotFound.is, () => Effect.succeedNone),
     Effect.orDie
   )
 }, Effect.scoped)
