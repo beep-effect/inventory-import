@@ -26,7 +26,11 @@ The table records which integration pull requests changed source in each package
 | --- | --- |
 | [#1087](https://github.com/beep-effect/inventory-import/pull/1087) | `@beep/agent-record`, `@beep/agent-record-ingest`, `@beep/agent-record-model`, `@beep/better-auth`, `@beep/browser`, `@beep/cli-help`, `@beep/csv`, `@beep/d1`, `@beep/doc-model`, `@beep/duckdb`, `@beep/infra`, `@beep/locale`, `@beep/observability`, `@beep/openrouter`, `@beep/schema`, `@beep/test-throw`, `@beep/unsafe-assert`, `@beep/utils`, `@beep/vocabulary`, `@beep/xlsx`, `@inventory/access-contract`, `@inventory/access-domain`, `@inventory/access-host`, `@inventory/access-web`, `@inventory/catalog-contract`, `@inventory/docs`, `@inventory/form`, `@inventory/kernel`, `@inventory/model-app`, `@inventory/taxonomy`, `@inventory/usage-contract`, `@inventory/usage-domain` |
 | [#1087](https://github.com/beep-effect/inventory-import/pull/1087), [#1297](https://github.com/beep-effect/inventory-import/pull/1297) | `@beep/repo-cli`, `@inventory/app`, `@inventory/catalog-host`, `@inventory/catalog-web`, `@inventory/client`, `@inventory/ontology`, `@inventory/review` |
-| Separate receipt to verify | `@beep/app-map`, `@beep/identity`, `@beep/redaction`, `@beep/system-chrome`, `@beep/types`, `@inventory/agent-briefings-host` |
+| [#958](https://github.com/beep-effect/inventory-import/pull/958), [#1018](https://github.com/beep-effect/inventory-import/pull/1018) | `@beep/identity`: at zero when the laws landed, and its last source change passed them |
+| [#1033](https://github.com/beep-effect/inventory-import/pull/1033), [#1058](https://github.com/beep-effect/inventory-import/pull/1058) | `@inventory/agent-briefings-host`: written to the standard when it was added |
+| [#1216](https://github.com/beep-effect/inventory-import/pull/1216) | `@beep/app-map`, `@beep/redaction`: written to the standard when they were added |
+| [#1287](https://github.com/beep-effect/inventory-import/pull/1287) | `@beep/system-chrome`: written to the standard when it was added |
+| None: vendored | `@beep/types`: copied from beep-effect and checked by `bun run beep vendor check`, which the goal's non-goals leave out |
 | [#1016](https://github.com/beep-effect/inventory-import/pull/1016), [#1087](https://github.com/beep-effect/inventory-import/pull/1087) | `@inventory/catalog-domain` |
 | [#1087](https://github.com/beep-effect/inventory-import/pull/1087), [#1167](https://github.com/beep-effect/inventory-import/pull/1167) | `@inventory/ui` |
 
