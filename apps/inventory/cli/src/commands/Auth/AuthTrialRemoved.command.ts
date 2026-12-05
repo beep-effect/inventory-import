@@ -22,10 +22,10 @@ import { CredentialsFromEnv as neonCredentials } from "@distilled.cloud/neon/Cre
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import {
+  RemovalRecord,
   confirmTrialRemoval,
   hasDeletedProject,
   matchesRemovalRecord,
-  RemovalRecord,
   trialRun
 } from "./TrialRemoval.task.ts"
 
