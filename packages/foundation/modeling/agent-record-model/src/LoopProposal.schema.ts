@@ -8,7 +8,7 @@
  */
 
 import * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -62,6 +62,18 @@ export declare namespace Measure {
 export const measureWords = Measure.match({
   ReworkRate: () => "the thirty-day rework rate",
   RedMainRate: () => "the red-main rate"
+})
+
+/**
+ * The change kind, in the words the pull request body uses.
+ *
+ * @category getters
+ */
+export const changeWords = ChangeKind.match({
+  Skill: () => "skill",
+  Rule: () => "rule",
+  Hook: () => "hook",
+  Doc: () => "doc"
 })
 
 /**
@@ -170,7 +182,7 @@ export const loopBody = (proposal: LoopProposal): string =>
     [
       `Opened by the agent loop (label \`${loopLabel}\`).`,
       "",
-      `Changes one ${Str.toLowerCase(proposal.kind)}: \`${proposal.path}\`.`,
+      `Changes one ${changeWords(proposal.kind)}: \`${proposal.path}\`.`,
       "",
       `Pattern: ${proposal.pattern}`,
       "",
@@ -194,7 +206,10 @@ const quoteMinLength = 12
  *
  * @category predicates
  */
-export const quotesSession = (body: string, transcripts: ReadonlyArray<string>): boolean =>
+export const quotesSession: {
+  (transcripts: ReadonlyArray<string>): (body: string) => boolean
+  (body: string, transcripts: ReadonlyArray<string>): boolean
+} = dual(2, (body: string, transcripts: ReadonlyArray<string>): boolean =>
   A.some(transcripts, (transcript) =>
     pipe(
       Str.split(/[\s"{}[\],:]+/)(transcript),
@@ -202,6 +217,7 @@ export const quotesSession = (body: string, transcripts: ReadonlyArray<string>):
       A.some((piece) => Str.includes(piece)(body))
     )
   )
+)
 
 /**
  * Why a run opens no pull request because enough of the loop's are already open, or none when it may open one.
@@ -210,7 +226,5 @@ export const quotesSession = (body: string, transcripts: ReadonlyArray<string>):
  */
 export const openRefusal = (open: number): O.Option<string> =>
   open >= loopOpenLimit
-    ? O.some(
-        `${open} of the loop's pull requests ${open === 1 ? "is" : "are"} open and ${loopOpenLimit} may be, so this run opens none.`
-      )
+    ? O.some(`Loop pull requests open: ${open}, allowed: ${loopOpenLimit}. This run opens none.`)
     : O.none()

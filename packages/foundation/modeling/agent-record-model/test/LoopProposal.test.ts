@@ -11,13 +11,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import {
-  LoopProposal,
-  loopBody,
-  loopLabel,
-  openRefusal,
-  quotesSession
-} from "@beep/agent-record-model/LoopProposal"
+import { LoopProposal, loopBody, loopLabel, openRefusal, quotesSession } from "@beep/agent-record-model/LoopProposal"
 
 const marker = "PLANTED-MARKER-7f3a"
 const transcript = `{"role":"assistant","text":"I will now ${marker} the build"}`
@@ -66,6 +60,6 @@ describe("LoopProposal", () => {
 
   it("opens none while one of the loop's pull requests is open, and says so", () => {
     expect(openRefusal(0)).toEqual(O.none())
-    expect(O.getOrElse(openRefusal(1), () => "")).toContain("opens none")
+    expect(openRefusal(1)).toEqual(O.some("Loop pull requests open: 1, allowed: 1. This run opens none."))
   })
 })
