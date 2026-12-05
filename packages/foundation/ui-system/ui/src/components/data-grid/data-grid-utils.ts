@@ -167,7 +167,7 @@ export const saidInstead: {
    *
    * const refusal = GridActionFailed.make({ cause: new Error("Clipboard unavailable") })
    * const result = saidInstead("Paste could not finish")(refusal)
-   * Effect.runSync(Effect.flip(result)) // => "Paste could not finish"
+   * result.pipe(Effect.flip, Effect.runSync) // => "Paste could not finish"
    * ```
    */
   (sentence: string): (failed: GridActionFailed) => Effect.Effect<never, string>
@@ -183,7 +183,7 @@ export const saidInstead: {
    *
    * const refusal = GridActionFailed.make({ cause: new Error("Write rejected") })
    * const result = saidInstead(refusal, "Save the row again")
-   * Effect.runSync(Effect.flip(result)) // => "Save the row again"
+   * result.pipe(Effect.flip, Effect.runSync) // => "Save the row again"
    * ```
    */
   (failed: GridActionFailed, sentence: string): Effect.Effect<never, string>
@@ -1853,6 +1853,7 @@ export const createFileObjectUrl: {
    * **Example** (Reading a selected file through its object URL)
    *
    * ```ts
+   * import { resolveObjectURL } from "node:buffer"
    * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
    * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
    * import { makeTable } from "../../../test/support/Table.twin.ts"
@@ -1862,8 +1863,8 @@ export const createFileObjectUrl: {
    * const file = new File(["SKU"], "columns.csv")
    * const url = createFileObjectUrl(file)(table)
    * onTestFinished(() => URL.revokeObjectURL(url))
-   * const response = await fetch(url)
-   * await response.text() // => "SKU"
+   * const blob = resolveObjectURL(url)
+   * await blob?.text() // => "SKU"
    * ```
    */
   (file: File): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => string
@@ -1913,6 +1914,7 @@ export const revokeFileObjectUrls: {
    * **Example** (Keeping the object URL still referenced by a row)
    *
    * ```ts
+   * import { resolveObjectURL } from "node:buffer"
    * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
    * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
    * import { makeTable } from "../../../test/support/Table.twin.ts"
@@ -1924,8 +1926,8 @@ export const revokeFileObjectUrls: {
    * const url = createFileObjectUrl(table, file)
    * onTestFinished(() => URL.revokeObjectURL(url))
    * revokeFileObjectUrls({ data: [{ attachments: [{ url }] }] })(table)
-   * const response = await fetch(url)
-   * await response.text() // => "SKU"
+   * const blob = resolveObjectURL(url)
+   * await blob?.text() // => "SKU"
    * ```
    */
   (options: RevokeFileObjectUrlsOptions): <TData extends RowData>(table: Table<DataGridFeatures, TData>) => void
@@ -1935,20 +1937,19 @@ export const revokeFileObjectUrls: {
    * **Example** (Releasing an object URL after the row is gone)
    *
    * ```ts
+   * import { resolveObjectURL } from "node:buffer"
    * import { revokeFileObjectUrls } from "@inventory/ui/components/data-grid/data-grid-utils"
    * import { dataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
    * import { makeTable } from "../../../test/support/Table.twin.ts"
    * import { createFileObjectUrl } from "@inventory/ui/components/data-grid/data-grid-utils"
    * import { onTestFinished } from "vitest"
-   * import * as Effect from "effect/Effect"
    *
    * const table = makeTable({ features: dataGridFeatures, data: [], columns: [] })
    * const file = new File(["SKU"], "columns.csv")
    * const url = createFileObjectUrl(table, file)
    * onTestFinished(() => URL.revokeObjectURL(url))
    * revokeFileObjectUrls(table, {})
-   * const available = Effect.tryPromise(() => fetch(url)).pipe(Effect.isSuccess)
-   * await Effect.runPromise(available) // => false
+   * resolveObjectURL(url) === undefined // => true
    * ```
    */
   <TData extends RowData>(table: Table<DataGridFeatures, TData>, options: RevokeFileObjectUrlsOptions): void
