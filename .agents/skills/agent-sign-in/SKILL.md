@@ -20,7 +20,8 @@ env HOME="$agent_chrome_root" XDG_CONFIG_HOME="$agent_chrome_root/config" \
   XDG_CACHE_HOME="$agent_chrome_root/cache" XDG_DATA_HOME="$agent_chrome_root/data" \
   XDG_STATE_HOME="$agent_chrome_root/state" google-chrome-stable --ozone-platform=wayland \
   --user-data-dir="$agent_chrome_root/chrome" --profile-directory=Default \
-  --force-renderer-accessibility --no-first-run --no-default-browser-check --disable-sync about:blank
+  --force-renderer-accessibility --no-first-run --no-default-browser-check \
+  --disable-sync --disable-extensions about:blank
 ```
 
 In that window, `chrome://version` should report
@@ -28,6 +29,7 @@ In that window, `chrome://version` should report
 Use this same profile on later visits so that the providers can recognize the browser. Keep its session
 data in this directory. Use a browser control surface that can target this window and issue a paste on
 the local Plasma clipboard.
+The launch disables extensions for sign-in, including those Chrome provisions automatically on this workstation.
 
 ## Sign in or confirm access
 
