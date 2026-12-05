@@ -51,3 +51,11 @@ Alchemy input contract. The two new examples exercise an empty string and a nume
 The follow-up compares `1684ae64d` and `2b6986ab4` using the same ontology ordering fixture,
 four consumer suites, and Fallow's full duplicate scan. It collects Istanbul coverage at each
 revision so the change in the ontology traversal can also be measured.
+
+All 102 tests passed on both revisions. The workspace went from 211 to 209 clone groups, 474 to
+470 instances, and 6,008 to 5,975 duplicated lines. The `dup:aac520b0` fingerprint disappeared.
+The shared `stringField` measured 1 cyclomatic, 0 cognitive and 1.0 CRAP at 100% coverage.
+The ontology traversal `read` measured 13 cyclomatic, 24 cognitive and 13.0 CRAP before the change,
+and 3 cyclomatic, 3 cognitive and 3.0 CRAP afterward, at 100% coverage on both sides.
+[Base report](https://github.com/beep-effect/inventory-import/actions/runs/47527960948/artifacts/15936826553)
+and [changed report](https://github.com/beep-effect/inventory-import/actions/runs/47527960948/artifacts/15936209211).
