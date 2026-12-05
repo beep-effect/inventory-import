@@ -25,6 +25,7 @@ import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { classify, symbolKey } from "./Classify.rules.ts"
 import type { Derived as DerivedProperties } from "./Derived.ts"
 import { defaultLabel } from "./Label.rules.ts"
+import type { DerivedProperty } from "./TableDefinition.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
 import { ValueTypes } from "./ValueType.ts"
 
@@ -232,16 +233,20 @@ export class Metadata<Row> {
   readonly ordered: ReadonlyArray<PropertyReader<Row, unknown>>
   /** The value types the properties were matched against: their readings, kept for the properties added later. */
   readonly valueTypes: ValueTypes
+  /** The computations applied to the table's rows, in the order they were added. */
+  readonly derived: ReadonlyArray<DerivedProperty>
   private constructor(
     objectType: ObjectType,
     properties: { readonly [K in ColumnName<Row>]: Property<Row, K> },
     ordered: ReadonlyArray<PropertyReader<Row, unknown>>,
-    valueTypes: ValueTypes
+    valueTypes: ValueTypes,
+    derived: ReadonlyArray<DerivedProperty>
   ) {
     this.objectType = objectType
     this.properties = properties
     this.ordered = ordered
     this.valueTypes = valueTypes
+    this.derived = derived
   }
 
   /** Whether a value is a `Metadata` made here. */
@@ -254,7 +259,11 @@ export class Metadata<Row> {
    * `Type` is `Row`, and tests hold it (the names equal the schema's fields; every sample row is drawn). Each also
    * reads its value as the table does, through its value type's reading where it has one (`readingOf`).
    */
-  private static unsafeOf<Row>(objectType: ObjectType, valueTypes: ValueTypes): Metadata<Row> {
+  private static unsafeOf<Row>(
+    objectType: ObjectType,
+    valueTypes: ValueTypes,
+    derived: ReadonlyArray<DerivedProperty> = []
+  ): Metadata<Row> {
     const read = readingOf(valueTypes)
     const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
       const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
@@ -263,7 +272,7 @@ export class Metadata<Row> {
       return { name, definition, get, value: (row) => O.map(get(row), value), reads: O.isSome(reading) }
     })
     const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
-    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered, valueTypes)
+    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered, valueTypes, derived)
   }
 
   /**
@@ -361,7 +370,8 @@ export class Metadata<Row> {
     )
     return Metadata.unsafeOf<Row & RowOf<Properties>>(
       ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } }),
-      metadata.valueTypes
+      metadata.valueTypes,
+      A.appendAll(metadata.derived, derived.entries)
     )
   }
 
