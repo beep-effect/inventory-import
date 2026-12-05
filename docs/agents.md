@@ -49,6 +49,10 @@ one you can run yourself, to put open decisions to him as questions.
 | Adding or changing anything under `docs/`, `explorations/`, `goals/` or the root `decisions/` | `okf-open-knowledge-format` | Frontmatter with `type`, `title`, `description`; list a `docs/` file in its folder's `index.md`, then `bun run beep docs check`, which holds the files to OKF 0.3 by the repository's own check (the skill describes 0.2, and its `scripts/validate.sh` is not run). Links inside `docs/` are relative (`../kit.md`), never `/`-rooted |
 | Starting a new repository, or adding a starter module | `create-beep-app` | Benjamin's starter tool; `beep.json` records which modules this repository was made with |
 
+After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit` (`.claude/settings.json`): it formats
+the file with oxfmt, writes it once, and refuses with exit 2 what the defaults, shapes and idioms laws refuse in it
+([laws](laws.md)); read the file again before the next edit when it was formatted.
+
 ## Query local telemetry from an agent
 
 Start the local Grafana stack with `bun run beep app telemetry up`. Before the first session, run

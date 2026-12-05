@@ -527,14 +527,15 @@ export const fnReturnCommand = Command.make("fn-return", {}, () =>
 )
 
 /**
- * `laws format-hook`: Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit`. Reads the payload from
- * standard input and formats the file it names with its checkout's oxfmt (imports.md, IM-1); never refuses.
+ * `laws format-hook`: the formatter of Claude Code's `PostToolUse` hook on `Edit`, `Write` and `MultiEdit` before
+ * `hook edit` took its place. Reads the payload from standard input and formats the file it names with its checkout's
+ * oxfmt (imports.md, IM-1); never refuses. It stays for a checkout whose settings still call it.
  *
  * @category programs
  */
 export const formatHookCommand = Command.make("format-hook", {}, () => formatHookMain()).pipe(
   Command.withDescription(
-    "The edit hook after Edit, Write and MultiEdit: formats the file Claude Code's payload names with its checkout's oxfmt"
+    "Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws"
   ),
   example({
     words: "< payload.json",

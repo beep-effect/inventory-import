@@ -210,9 +210,12 @@ copied tests included, with no override.
   may hold what the baseline names for it and no more, a file it does not name holds none, and the numbers only fall
   (`bun run beep laws defaults --write` lowers them, never raises): over the whole tree the baseline is compared with
   main's, as the bans' ledgers are, so a count raised or a file added in the same commit is refused. In a Claude Code session the same law reads each
-  file as it is edited and names the new line and what to write (`bun run beep hook defaults`, called from `.claude/settings.json`). An old place in a file
+  file as it is edited and names the new line and what to write (`bun run beep hook edit`, called from `.claude/settings.json`
+  after every Edit, Write and MultiEdit: it formats the file once with its checkout's oxfmt, writes it once, then runs
+  the laws of `hook defaults`, `hook shapes` and `hook idioms` on the file as written and says what those three say,
+  in that order; the three stay as commands for a checkout that still calls them). An old place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
-  The dual and shape-rules laws are answered the same way (`bun run beep hook shapes`, `bun run beep laws shapes
+  The dual and shape-rules laws are answered the same way (`bun run beep hook edit`, through `hook shapes`; `bun run beep laws shapes
   <file…>`): a file edited past its exceptions (and, for the readonly law, its number in the ledger) is named with the
   law, its lines and what to write instead. The same hook runs `unions:check` on the file edited and names only a new
   break: a place in a file its ledger does not list, or a listed file past its number.
@@ -299,7 +302,7 @@ copied tests included, with no override.
   key: key by a primitive id, or mark the object with `Equal.byReferenceUnsafe`. The law has no ledger; its one named
   exception (`collectionsSpec` in `Laws/Collections.check.ts`) is Oxigraph's solutions, which the library returns as a
   native `Map`. Adding one is Benjamin's decision. In a Claude Code session it reads each file as it is edited
-  (`bun run beep hook idioms`).
+  (`bun run beep hook edit`, through `hook idioms`).
 - **Every command has its help** (Benjamin, 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md; `docs:check`):
   every command, flag and argument of the three CLIs (`bun run beep`, `bun run beep app`, `bun run beep ontology`) has
@@ -359,7 +362,8 @@ copied tests included, with no override.
   holds a `Scope.close` (`scopes:check`). None has a
   ledger, only `runs:check` has an exception (the reader worker, `packages/catalog/web/src/Reading/Reader.main.ts`,
   which has no page), and none but `die:check` reads a test. Given files (`bun run beep laws squash <file>…`),
-  each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook idioms`).
+  each reads only those, and in a Claude Code session each reads each file as it is edited (`bun run beep hook edit`,
+  through `hook idioms`).
 
 - **Failures stay typed**: errors a caller can act on are `Schema.TaggedError`s (no class extending `Error`); no
   `try/catch` in a generator, no `async` function, no `new Promise`; `Effect.try` and `Effect.tryPromise` always have
@@ -384,7 +388,7 @@ copied tests included, with no override.
   `empty-checks:check`'s two, each a `.length` on a value that is not a list, and `native-arrays:check`'s three, the
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
-  and what to write (`bun run beep hook idioms`, beside `hook defaults`).
+  and what to write (`bun run beep hook edit`, through `hook idioms`, beside `hook defaults`).
   The idioms edit hook also advises when code performs arithmetic or comparisons on projected epoch or duration values (ID-4 in [the idioms standard](standards/idioms.md)).
   These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a
@@ -406,7 +410,8 @@ copied tests included, with no override.
   kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
   beep-effect (`goals/package-quality-loop/beep-effect.md`).
 - **No switch statement** in JavaScript, TypeScript or JSDoc examples. `bun run beep laws switch` reports
-  the statement and the match APIs to use. `hook idioms` gives the same guidance as an advisory hint. See
+  the statement and the match APIs to use. `hook idioms`, and `hook edit` through it, gives the same guidance as an
+  advisory hint. See
   [No switch statement](standards/no-switch.md) for coverage and the matcher choices.
 - **Nothing that differs or throws on Workers**: no bare `fetch`, `JSON.parse`/`JSON.stringify`, `process.env`,
   `setTimeout`, and no Node built-in import. Use `Effect.tryPromise` at the edge of a Promise API.
