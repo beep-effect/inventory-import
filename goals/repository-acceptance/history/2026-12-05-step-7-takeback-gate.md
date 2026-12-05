@@ -85,6 +85,8 @@ This was seen in the same clone and browser on the local stack, not on staging.
 
 ## What is left for step 7
 
+Benjamin answered by dialog at about 22:05 UTC: “Wait for the move to finish”, the recommended option, against “One-off deploy of 56f6dd9ec now” and “Count the local run as evidence for now” ([decision](../decisions/2026-12-05-wait-for-the-staging-move.md)). Step 7 waits on the staging move.
+
 Once staging is active and serves a main commit containing `7c39c817e`, run the hosted journey in Acceptance
 (test). First take back import `73e71670…` from its Result and confirm the inventory is empty again. Then repeat the
 recorded journey with a fresh import and take-back, compare the final inventory with the baseline, and send the
