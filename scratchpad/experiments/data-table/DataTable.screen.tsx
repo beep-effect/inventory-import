@@ -66,6 +66,7 @@ import {
 import type { DataTableColumnHeaderProps, HeadingFormats } from "@inventory/data-table/DataTableColumnHeader.component"
 import { DataTableColumnHeader, headingFactsOf } from "@inventory/data-table/DataTableColumnHeader.component"
 import type { ColumnResize, DataTableLines } from "@inventory/data-table/DataTable.component"
+import { marksAnEdit } from "@inventory/data-table/Definition.rules"
 import type { DragStart } from "@inventory/data-table/ColumnResize.atoms"
 import { resizeDraft } from "@inventory/data-table/ColumnResize.atoms"
 import { resizable } from "@inventory/data-table/HeadingMenu.rules"
@@ -84,8 +85,8 @@ import { countSentence, itemsNoun } from "@inventory/data-table/QueryWords.rules
 import { columnWords } from "@inventory/data-table/ColumnWords.data"
 import { heldLetGoSentence } from "@inventory/data-table/ColumnWords.rules"
 import { RefusalNote } from "@inventory/data-table/RefusalNote.component"
-import { SearchScope } from "@inventory/data-table/Search.atoms"
-import { TableSearch } from "@inventory/data-table/TableSearch.component"
+import { searchTextOf } from "@inventory/data-table/DataTableSearch.atoms"
+import { DataTableSearch } from "@inventory/data-table/DataTableSearch.component"
 import { totalsWords } from "@inventory/data-table/TotalsWords.data"
 import { typeIcon } from "@inventory/data-table/TypeIcon.rules"
 import { LeftOutNote, UntypedNote } from "@inventory/data-table/UntypedNote.component"
@@ -116,6 +117,7 @@ import {
   withOrderShown
 } from "@inventory/data-table/QueryEdit.rules"
 import { QueryRefused } from "@beep/table-schema/QueryRefused"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
 import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 import {
   chooseFormat,
@@ -188,12 +190,11 @@ const wordsFor = <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): 
   column.pipe(O.flatMap(found => found.words), O.flatMap(say => say(value)), O.getOrElse(() => String(value)))
 
 // The search box, over the query's search.
-const BoundSearch = (props: { readonly placeholder: string }) => {
-  const searched = useAtomValue(SearchScope.use())
+const BoundSearch = (props: { readonly query: Atom.Writable<TableQuery>; readonly placeholder: string }) => {
   const narrow = useAtomValue(isNarrow)
   return (
-    <TableSearch
-      table={searched}
+    <DataTableSearch
+      text={searchTextOf(props.query)}
       placeholder={props.placeholder}
       working={false}
       maxLength={maxSearch}
@@ -603,9 +604,7 @@ const DerivedTable = <Row,>(props: {
     props.held === 0 ? null : (
       <DataTableToolbar
         search={
-          <SearchScope.Provider value={binding.query}>
-            <BoundSearch placeholder={binding.words.search} />
-          </SearchScope.Provider>
+          <BoundSearch query={binding.query} placeholder={binding.words.search} />
         }
         filtered={filtered}
         onReset={() => setQuery(clearAll(query))}
@@ -1056,6 +1055,7 @@ const DerivedTable = <Row,>(props: {
         )
       }
       {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
+      grid={marksAnEdit(binding.columns)}
       columns={A.map(slots, place)}
       head={head}
       foot={foot}

@@ -8,8 +8,8 @@
  * row: its button under the title column, indented a step a level, its subtotals under the other columns; a handle on a
  * heading's trailing edge that sizes its column, drawn only while hovered, focused or dragged; and the table is one tab
  * stop that the arrow keys move through, cell by cell, over the headings, the groups, the rows and the totals
- * (`GridMove.rules.ts`), each row and cell marked with its line and column for it. The table keeps its table semantics:
- * no grid role is added. A body of more than 500 lines draws only the lines near the view and the line the grid's
+ * (`GridMove.rules.ts`), each row and cell marked with its line and column for it. A table whose definition marks a
+ * column to edit is an ARIA grid (`role="grid"`); one whose columns all read keeps its table semantics. A body of more than 500 lines draws only the lines near the view and the line the grid's
  * focus is on, spacers holding the room of the rest (`RowWindow.rules.ts`), with the row count and each drawn row's
  * place said to a screen reader; a body of 500 or fewer is drawn whole, as before.
  *
@@ -94,6 +94,12 @@ export interface DataTableProps {
   readonly foot?: React.ReactNode
   /** What a table that edits does with Enter, F2, a double-click and Ctrl+Z; none for a table that reads. */
   readonly edit?: GridEdit
+  /**
+   * Whether the table's definition marks a column to edit (`marksAnEdit`): the table is then an ARIA grid, so a screen
+   * reader takes focus mode in it; else it stays a plain table, with its table commands and browse mode. The arrow keys
+   * move through it either way.
+   */
+  readonly grid?: boolean
   readonly className?: string
 }
 
@@ -230,11 +236,13 @@ export const DataTable = (props: DataTableProps) => {
       {props.toolbar}
       <GridScope.Provider>
         <GridRegion columns={props.columns} body={windowed} edit={O.fromNullishOr(props.edit)}>
-          {/* Decided (a plain table with arrow keys, not a grid): the table keeps its table semantics, no `role="grid"`,
-          with the arrow keys added on top as one tab stop; the cells are read-only, so a screen reader's table
-          commands and browse mode serve better than a grid's forced focus mode. */}
+          {/* Decided (the table is an ARIA grid only where a column edits): a table that reads keeps its table
+          semantics, its screen reader's table commands and browse mode, with the arrow keys added on top as one tab
+          stop; a table whose definition marks a column to edit is a grid, so typing into a cell meets no single-letter
+          shortcut of the reader. */}
           <Table
             className="table-fixed"
+            {...(props.grid === true ? { role: "grid" } : {})}
             aria-label={props.label}
             aria-rowcount={O.isSome(windowed) ? headRows + count + (props.foot === undefined ? 0 : 1) : undefined}
             style={{ minWidth: `${A.reduce(props.columns, 0, (sum, column) => Num.sum(sum, column.width))}px` }}

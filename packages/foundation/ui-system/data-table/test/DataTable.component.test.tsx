@@ -14,6 +14,7 @@ import {
   scrollPadding
 } from "@inventory/data-table/DataTable.component"
 import { DataTableColumnHeader } from "@inventory/data-table/DataTableColumnHeader.component"
+import { marksAnEdit } from "@inventory/data-table/Definition.rules"
 
 const header = (sorted: "Asc" | "Desc" | "None", canSort = true, canHide = true) =>
   ReactDOMServer.renderToStaticMarkup(
@@ -84,13 +85,49 @@ describe("today's frame, carried", () => {
     expect(html).toContain("[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-")
   })
 
-  it("marks each row with its line and each cell with its column, makes no cell a Tab stop of its own and adds no role", () => {
+  it("marks each row with its line and each cell with its column, makes no cell a Tab stop of its own and adds no role to a table that reads", () => {
     expect(html).toContain('data-grid-line="heading" data-grid-kind="Heading"')
     expect(html).toContain('data-grid-line="item:washer" data-grid-kind="Item"')
     expect(A.length(Str.split(html, 'data-grid-column="'))).toBe(5)
     // The grid's one stop is set by the region once the table is drawn; the markup holds none.
     expect(html).not.toContain('tabindex="0"')
     expect(html).not.toMatch(/role="(grid|row|gridcell|columnheader|rowheader)"/)
+  })
+
+  it("is a plain table when its definition marks no column to edit", () => {
+    expect(html).toMatch(/<table[^>]*aria-label="Items"/)
+    expect(html).not.toContain('role="grid"')
+  })
+
+  it("is an ARIA grid when its definition marks a column to edit, and keeps its arrow keys' marks", () => {
+    const grid = ReactDOMServer.renderToStaticMarkup(
+      <DataTable
+        label="Items"
+        toolbar={null}
+        columns={[nameColumn, skuColumn]}
+        head={
+          <DataTableHead column={nameColumn} sort={undefined}>
+            Name
+          </DataTableHead>
+        }
+        grid={marksAnEdit([{ access: "Reads" }, { access: "Edits" }])}
+      >
+        <DataTableRow line="item:washer">
+          <DataTableCell column={nameColumn} refused={false}>
+            Washer
+          </DataTableCell>
+        </DataTableRow>
+      </DataTable>
+    )
+    expect(grid).toMatch(/<table[^>]*role="grid"[^>]*aria-label="Items"/)
+    expect(grid).toContain('data-grid-line="item:washer" data-grid-kind="Item"')
+    expect(grid).toContain('data-grid-column="name"')
+  })
+
+  it("marks an edit only where a column of the definition edits", () => {
+    expect(marksAnEdit([{ access: "Reads" }, { access: "Reads" }])).toBe(false)
+    expect(marksAnEdit([])).toBe(false)
+    expect(marksAnEdit([{ access: "Reads" }, { access: "Edits" }])).toBe(true)
   })
 
   it("pads the scrolling region by the held columns' widths, so a cell scrolled into view is never under them", () => {

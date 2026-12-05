@@ -787,6 +787,7 @@
       "name": "@inventory/data-table",
       "version": "0.0.0",
       "dependencies": {
+        "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",

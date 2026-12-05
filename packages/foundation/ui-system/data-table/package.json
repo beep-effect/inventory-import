@@ -28,6 +28,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/browser": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
