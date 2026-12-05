@@ -329,7 +329,9 @@ the pin, at `28bdf6f7`. GitHub could not test the conflicting draft. The agent p
 and GitHub started [CI](https://github.com/beep-effect/inventory-import/actions/runs/47459843418). The first build
 shard reported a catalog-host type error, a stored-row schema validation failure and an aisle-label error-path
 mismatch. The documentation law named missing `@category` tags. The slow migration-command test reported that
-its database had no `item.aisleLabel` column. The separate
+its database had no `item.aisleLabel` column. The [root laws](https://github.com/beep-effect/inventory-import/actions/runs/47459843418/job/145482391631)
+flagged an empty-string fallback in `ItemColumns.rules.ts` and printed the new guidance to pass the `Option`
+through to the renderer. The first CI run ended red. The separate
 [Preview run](https://github.com/beep-effect/inventory-import/actions/runs/47459843427) reported a Worker startup
 CPU limit. The trial's final receipt and CI result are pending.
 
