@@ -45,6 +45,7 @@ import type { Translated } from "@beep/locale/LocaleTag"
 import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { authRefusalBook } from "@inventory/access-contract/Session/AuthRefusal.catalog"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
@@ -680,6 +681,10 @@ const verifiedAccount = ({
  * that refuses it, is logged naming neither the address nor the code. Better Auth keeps its answer the same as for any
  * address, so neither a refusal nor an unverified account says whether an account exists.
  */
+/** The kinds of code Better Auth's email OTP plugin makes, as it names them. */
+// literal-case: Better Auth's email OTP types, which it sends and reads as written
+const CodeKind = LiteralKit(["sign-in", "email-verification", "forget-password", "change-email"])
+
 const signInCodeSent = ({
   delivery,
   data,
@@ -689,7 +694,7 @@ const signInCodeSent = ({
   readonly data: { readonly email: string; readonly otp: string; readonly type: string }
   readonly accounts: O.Option<AccountLookup>
 }): Effect.Effect<void> =>
-  data.type !== "sign-in"
+  !CodeKind.is["sign-in"](data.type)
     ? Effect.void
     : O.match(accounts, {
         onNone: () => Effect.logWarning("A sign-in code was asked for outside a request; nothing was sent"),

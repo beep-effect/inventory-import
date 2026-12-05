@@ -176,9 +176,10 @@ export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, u
           return yield* refused("The source name must derive the inventoried physical object ID in this run.")
         }
         const capsules = env.REHEARSAL_CAPSULES
+        const services = yield* Effect.context<never>()
         return yield* Effect.promise(() =>
           step.do("Capture inventoried object", () =>
-            Effect.runPromise(
+            Effect.runPromiseWith(services)(
               Effect.gen(function* () {
                 const token = yield* signRehearsalRequest(target.run, target.scope, {
                   operation: "capture",
@@ -219,9 +220,10 @@ export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings
           return yield* refused("The schema digest needs independent approval.")
         }
         const capsules = env.REHEARSAL_CAPSULES
+        const services = yield* Effect.context<never>()
         return yield* Effect.promise(() =>
           step.do<RehearsalRestoreReceipt>("Restore and verify isolated object", () =>
-            Effect.runPromise(
+            Effect.runPromiseWith(services)(
               Effect.gen(function* () {
                 const envelope = yield* readCapsule(capsules, request.capsuleSha256)
                 const token = yield* signRehearsalRequest(target.run, target.scope, {

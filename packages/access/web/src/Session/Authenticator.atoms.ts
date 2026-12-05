@@ -149,7 +149,7 @@ export const reviewedRecoveryOf = perKey((target: UserId) => {
     reset: Atom.fn((confirmation: { readonly identityVerified: boolean; readonly factorId: string }, get) =>
       post({
         path: "account-recovery/reset",
-        fields: { target, operationId: get.get(operation), ...confirmation }
+        fields: { target, operationId: get(operation), ...confirmation }
       }).pipe(
         Effect.flatMap(S.decodeUnknownEffect(S.Struct({ status: S.Literal(true) }))),
         Effect.tap(() => Effect.sync(() => get.refresh(activity))),

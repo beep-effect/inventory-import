@@ -112,7 +112,6 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
       const services = yield* Layer.build(RecordJournal.layer(target))
       const journal = yield* RecordJournal.pipe(Effect.provideContext(services))
       const runtime = yield* Effect.context<never>()
-      const run = Effect.runPromiseWith(runtime)
       const create = Effect.fnUntraced(function* (
         route: Route
       ): Effect.fn.Return<void, RecordJournalError | string | S.SchemaError> {
@@ -157,15 +156,14 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
         })
         yield* Effect.promise(() => route.fulfill({ status: 201, contentType: "application/json", body: responseBody }))
       })
-      yield* Effect.promise(() =>
-        context.route("**/*", (route) => {
-          const req = route.request()
-          if (req.url() === app + "/" && req.method() === "GET") return route.continue()
-          if (req.url() === app + "/items" && req.method() === "POST" && req.postData() === '{"name":"draft"}')
-            return run(create(route)).catch(() => route.abort("failed"))
-          return route.abort("blockedbyclient")
-        })
-      )
+      const routeWrite = (route: Route): Effect.Effect<void> => {
+        const req = route.request()
+        if (req.url() === app + "/" && req.method() === "GET") return Effect.promise(() => route.continue())
+        if (req.url() === app + "/items" && req.method() === "POST" && req.postData() === '{"name":"draft"}')
+          return create(route).pipe(Effect.catchCause(() => Effect.promise(() => route.abort("failed"))))
+        return Effect.promise(() => route.abort("blockedbyclient"))
+      }
+      yield* Effect.promise(() => context.route("**/*", (route) => Effect.runPromiseWith(runtime)(routeWrite(route))))
       const page = yield* Effect.promise(() => context.newPage())
       const manifest = yield* recordNetwork({
         context,

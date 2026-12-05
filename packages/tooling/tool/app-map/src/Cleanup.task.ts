@@ -40,7 +40,7 @@ interface CleanupRecord<E, R> {
   readonly id: string
   readonly requestId: string
   readonly operation: string
-  readonly action: typeof Target.action.cases.Delete.Type
+  readonly action: Extract<Target["rules"][number]["action"], { readonly _tag: "Delete" }>
   readonly prepareRead: (input: JournaledRecord) => {
     readonly decision: Decision
     readonly read: Effect.Effect<unknown, E, R>

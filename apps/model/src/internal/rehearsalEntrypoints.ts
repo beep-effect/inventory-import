@@ -236,9 +236,10 @@ const restoreObject = Effect.fn("Rehearsal.restoreObject")(function* (input: {
     Effect.catchCause(() => refusal("Rehearsal restore refused"))
   )
   // The callback always settles normally: a rejection there would reset the object.
+  const services = yield* Effect.context<never>()
   const outcome = yield* Effect.promise(() =>
     ctx.blockConcurrencyWhile(() =>
-      Effect.runPromise(Effect.exit(restore(ctx.storage, snapshot, request.schemaSha256)))
+      Effect.runPromiseExitWith(services)(restore(ctx.storage, snapshot, request.schemaSha256))
     )
   )
   const receipt = yield* outcome.pipe(Effect.catchCause(() => refusal("Rehearsal restore failed")))

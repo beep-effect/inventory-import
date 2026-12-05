@@ -76,8 +76,9 @@ const openJournal = Effect.fnUntraced(function* (
 })
 
 // A write or lookup the guard refused carries the refusal it was given.
+const isRecordJournalError = S.is(RecordJournalError)
 const isRefused = (error: unknown): boolean =>
-  error instanceof RecordJournalError && error.decision !== undefined && Decision.guards.Refuse(error.decision)
+  isRecordJournalError(error) && error.decision !== undefined && Decision.guards.Refuse(error.decision)
 
 const create = <A, E, R>(input: {
   readonly target: Target
@@ -350,15 +351,15 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
         Pending.make({ requestId: "lost", operation: "Create item", name: beforeReopen.name })
       ])
       expect(beforeReopen.name).toMatch(/^Fixture1-[a-f0-9-]{36}$/)
-      const later = yield* Effect.flip(
-        reopenedJournal.write(
+      const later = yield* reopenedJournal
+        .write(
           create({
             target,
             requestId: "later",
             send: () => Effect.die(RecordJournalError.make({ message: "An unresolved write reached the transport" }))
           })
         )
-      )
+        .pipe(Effect.flip)
       assertTrue(isRefused(later))
       const reopened = yield* reopenedJournal.read
       expect(reopened).toEqual(beforeReopen.expected)
@@ -397,15 +398,15 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
               return { decision: pass, lookup: Effect.sync(() => response(name)) }
             }
           })
-        const blocked = yield* Effect.flip(
-          journal.reconcileCreate({
+        const blocked = yield* journal
+          .reconcileCreate({
             requestId: "lost",
             prepare: () => ({
               decision: refuse("Read withheld"),
               lookup: Effect.die(RecordJournalError.make({ message: "The withheld lookup ran" }))
             })
           })
-        )
+          .pipe(Effect.flip)
         assertTrue(isRefused(blocked))
         for (const lookup of [
           () => ({ exhaustive: true, matches: [] }),

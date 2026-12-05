@@ -17,11 +17,9 @@ const missingArtifact: {
   readonly catalog: NativeModelClass
   readonly usage: NativeModelClass
   readonly worker: unknown
-} = Result.getOrThrowWith(
-  Result.fail(
-    Invariant.make({ message: "The source rehearsal requires the reviewed native Worker artifact bundle alias." })
-  ),
-  (invariant) => invariant
+} = Invariant.make({ message: "The source rehearsal requires the reviewed native Worker artifact bundle alias." }).pipe(
+  Result.fail,
+  Result.getOrThrowWith((invariant) => invariant)
 )
 
 const { catalog, usage, worker } = missingArtifact

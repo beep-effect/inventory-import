@@ -92,7 +92,6 @@ layer(NodeServices.layer)("recording handoff", (it) => {
         let firstClosed = false
         const landingCounts: Array<number> = []
         const services = yield* Effect.context<never>()
-        const decideRoute = Effect.runPromiseWith(services)
         const outcomeResult = yield* Effect.result(
           withVerifiedSession({
             target,
@@ -109,12 +108,12 @@ layer(NodeServices.layer)("recording handoff", (it) => {
                     if (url.pathname === "/landing") landingCounts.push(count)
                     return pass
                   })
-                  return decideRoute(
+                  return Effect.runPromiseWith(services)(
                     decision.pipe(
                       Effect.flatMap((result) =>
-                        Effect.promise(() =>
-                          Decision.guards.Pass(result) ? route.continue() : route.abort("blockedbyclient")
-                        )
+                        Decision.guards.Pass(result)
+                          ? Effect.promise(() => route.continue())
+                          : Effect.promise(() => route.abort("blockedbyclient"))
                       )
                     )
                   )
@@ -187,7 +186,7 @@ layer(NodeServices.layer)("recording handoff", (it) => {
           expect(urls).not.toContain(origin + "/signin")
         } else {
           expect(phases).toEqual(["guard", "sign in", "guard", "check"])
-          const failure = yield* Effect.flip(Effect.fromResult(outcomeResult))
+          const failure = yield* outcomeResult.pipe(Effect.fromResult, Effect.flip)
           expect(failure).toContain("reopened browser is signed out")
           const entries = yield* fs.readDirectory(runFolder)
           expect(A.filter(entries, (name) => Str.startsWith(name, "run-"))).toEqual([])

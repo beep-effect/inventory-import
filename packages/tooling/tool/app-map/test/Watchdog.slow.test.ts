@@ -12,6 +12,7 @@ import { expect, layer } from "@effect/vitest"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -96,20 +97,15 @@ layer(NodeServices.layer, { excludeTestServices: true })("capture owner", (it) =
       const statPath = "/proc/" + receipt.browser.pid + "/stat"
       const command = yield* fs.readFileString("/proc/" + receipt.browser.pid + "/cmdline")
       expect(command).toContain(policy.folders.raw)
+      // A missing kernel record means the browser has exited.
       const alive = fs.readFileString(statPath).pipe(
-        Effect.asSome,
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-        Effect.flatMap(
-          O.match({
-            onNone: () => Effect.succeed(false),
-            onSome: (stat) => {
-              const close = Str.lastIndexOf(stat, ")")
-              if (O.isNone(close)) return Effect.fail("Malformed kernel process record")
-              const fields = Str.split(Str.slice(stat, close.value + 2), " ")
-              return Effect.succeed(fields[19] === receipt.browser.startTicks && fields[0] !== "Z" && fields[0] !== "X")
-            }
-          })
-        )
+        Effect.flatMap((stat): Effect.Effect<boolean, string> => {
+          const close = Str.lastIndexOf(stat, ")")
+          if (O.isNone(close)) return Effect.fail("Malformed kernel process record")
+          const fields = pipe(stat, Str.slice(close.value + 2), Str.split(" "))
+          return Effect.succeed(fields[19] === receipt.browser.startTicks && fields[0] !== "Z" && fields[0] !== "X")
+        }),
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
       )
       const before = yield* alive
       expect(before).toBe(true)

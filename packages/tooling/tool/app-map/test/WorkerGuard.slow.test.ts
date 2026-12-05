@@ -71,12 +71,15 @@ layer(NodeServices.layer)("unsupported worker capture", (it) => {
           secrets: [],
           folders: { raw: recording, lock: paths.join(raw, "lock"), map: paths.join(raw, "map") }
         })
+        const services = yield* Effect.context<never>()
         yield* Effect.promise(() =>
           context.route("**/*", (route) => {
             const req = route.request()
-            return req.method() === "GET" && new URL(req.url()).origin === app
-              ? route.continue()
-              : route.abort("blockedbyclient")
+            return Effect.runPromiseWith(services)(
+              req.method() === "GET" && new URL(req.url()).origin === app
+                ? Effect.promise(() => route.continue())
+                : Effect.promise(() => route.abort("blockedbyclient"))
+            )
           })
         )
         const page = yield* Effect.promise(() => context.newPage())

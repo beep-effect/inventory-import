@@ -48,8 +48,9 @@ class OriginalUsageDomain extends OriginalCatalogDomain {}
 
 /** An unrelated export on the original artifact. */
 export class OriginalMaintenance extends DurableObject {
-  namedFixture(): string {
-    return "original named export"
+  // A plain value would come back synchronously through the test runtime's proxy; a Promise keeps the call awaited.
+  namedFixture(): Promise<string> {
+    return Effect.runPromise(Effect.succeed("original named export"))
   }
 }
 
@@ -60,7 +61,8 @@ export { OriginalCatalogDomain as "Catalog.Domain", OriginalUsageDomain as "Usag
 
 /** The unchanged default entrypoint from the reviewed artifact. */
 export default class OriginalWorker extends WorkerEntrypoint {
-  defaultFixture(): string {
-    return "original default export"
+  // A plain value would come back synchronously through the test runtime's proxy; a Promise keeps the call awaited.
+  defaultFixture(): Promise<string> {
+    return Effect.runPromise(Effect.succeed("original default export"))
   }
 }

@@ -41,9 +41,10 @@ export const withWorkerGuard = Effect.fn("Map.withWorkerGuard")(function* <B, E,
     return yield* Effect.fail(unavailable)
   }
   // A failed browser command stops the observation with the same refusal.
-  const stopOnFailure = Effect.tapError((reason: string) => Effect.sync(() => stop(reason)))
   const session = yield* Effect.acquireRelease(
-    Effect.tryPromise({ try: () => browser.newBrowserCDPSession(), catch: () => unavailable }).pipe(stopOnFailure),
+    Effect.tryPromise({ try: () => browser.newBrowserCDPSession(), catch: () => unavailable }).pipe(
+      Effect.tapError((reason) => Effect.sync(() => stop(reason)))
+    ),
     (cdp) =>
       Effect.tryPromise({ try: () => cdp.detach(), catch: () => "Worker observer already closed." }).pipe(
         Effect.ignore({ log: "Debug", message: "The worker observer was already closed" })
@@ -66,14 +67,14 @@ export const withWorkerGuard = Effect.fn("Map.withWorkerGuard")(function* <B, E,
     const { targetInfos } = yield* Effect.tryPromise({
       try: () => session.send("Target.getTargets", { filter }, { timeout: 5000 }),
       catch: () => unavailable
-    }).pipe(stopOnFailure)
+    }).pipe(Effect.tapError((reason) => Effect.sync(() => stop(reason))))
     for (const targetInfo of targetInfos) found({ targetInfo })
     if (refuse !== undefined) return yield* Effect.fail(refuse)
   })
   yield* Effect.tryPromise({
     try: () => session.send("Target.setDiscoverTargets", { discover: true, filter }, { timeout: 5000 }),
     catch: () => unavailable
-  }).pipe(stopOnFailure)
+  }).pipe(Effect.tapError((reason) => Effect.sync(() => stop(reason))))
   yield* snapshot
   const observe: Observe = (during) =>
     during.pipe(

@@ -121,7 +121,6 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
         folders: { raw, lock: "unused", map: "unused" }
       })
       const services = yield* Effect.context<never>()
-      const run = Effect.runPromiseWith(services)
       const manifest = yield* recordNetwork({
         context,
         target,
@@ -134,7 +133,9 @@ layer(NodeServices.layer)("recorded stream evidence", (it) => {
             if (request.resourceType() === "eventsource") yield* attach(request.frame())
             yield* Effect.promise(() => route.continue())
           })
-          yield* Effect.promise(() => context.route("**/*", (route) => run(routeRead(route))))
+          yield* Effect.promise(() =>
+            context.route("**/*", (route) => Effect.runPromiseWith(services)(routeRead(route)))
+          )
           const page = yield* Effect.promise(() => context.newPage())
           yield* attach(page)
           yield* Effect.promise(() => page.goto(parent))

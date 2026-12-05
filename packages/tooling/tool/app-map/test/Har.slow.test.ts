@@ -93,12 +93,15 @@ layer(NodeServices.layer)("post-sign-in recording", (it) => {
         secrets: [],
         folders: { raw, lock: paths.join(raw, "lock"), map: paths.join(raw, "map") }
       })
+      const services = yield* Effect.context<never>()
       yield* step("route")(
         Effect.promise(() =>
           context.route("**/*", (route) =>
-            A.contains(target.hosts, new URL(route.request().url()).host)
-              ? route.continue()
-              : route.abort("blockedbyclient")
+            Effect.runPromiseWith(services)(
+              A.contains(target.hosts, new URL(route.request().url()).host)
+                ? Effect.promise(() => route.continue())
+                : Effect.promise(() => route.abort("blockedbyclient"))
+            )
           )
         )
       )
