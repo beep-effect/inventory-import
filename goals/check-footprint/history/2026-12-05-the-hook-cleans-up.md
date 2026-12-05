@@ -15,10 +15,12 @@ branch). Step 2 stays at doing: its kill test is a measurement on the host, and 
 
 - **A lease folder on disk.** `ci pre-push` and `ci preflight` work in `~/.cache/beep/pre-push/<repository>/<lease>/`
   (`$XDG_CACHE_HOME` replaces `~/.cache`; `<repository>` is the first 16 hex digits of the SHA-256 of
-  `/etc/machine-id` and the real path of the git common directory). It holds the clones (`checkout-<head12>`), a
-  draft's `baseline` and `tmp`, the `TMPDIR` of `bun install` and of every step. Its base ref is
-  `refs/beep/pre-push/<lease>`. The hook prints `LEASE <name> in <folder> (<file system>)`, and its TOOLS line names
-  the lease folder.
+  `/etc/machine-id` and the real path of the git common directory). It holds the clones (`checkout-<head12>`) and a
+  draft's `baseline`. Its base ref is `refs/beep/pre-push/<lease>`. The hook prints
+  `LEASE <name> in <folder> (<file system>)`, and its TOOLS line names the lease folder. As first built, its `tmp`
+  folder was also the `TMPDIR` of `bun install` and of every step; the host showed that path is too long ("What the
+  host showed"). Pull request 1149 merged with the install and the steps on the host's `TMPDIR`, and the mend below
+  gives them a short folder of the lease's own.
 - **The lease's name is its owner.** `<boot>-<pid namespace>-<pid>-<start ticks>-<nonce>`: the first eight hex digits
   of `/proc/sys/kernel/random/boot_id`, the inode of `/proc/self/ns/pid`, the pid, field 22 of its stat and one to seven
   base-36 random digits. A name that does not decode is never taken for a lease.
@@ -89,6 +91,12 @@ chose for every draft green on CI that night. The checks that stop early ran fro
 waited its turn in the merge queue, and the next section says what they showed; the step stays at `doing` until the
 rest have run and what they showed is mended.
 
+The full preflight then failed on the path of the lease's `tmp`, before the pull request had merged. Benjamin chose
+that that pull request keeps the host's `TMPDIR` for the install and the steps, so that no known break lands, and that
+the short folder of the hook's own comes after it as its own pull request
+([the decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-hooks-steps-keep-the-hosts-tmpdir-until-the-short-folder.md)).
+That change was read, not run: the changed `PrePushPlan.test.ts` runs in CI.
+
 ## What the host showed
 
 Run on 2026-12-05 from this branch merged with `main`, one at a time, under the pinned Node.
@@ -100,22 +108,57 @@ Run on 2026-12-05 from this branch merged with `main`, one at a time, under the 
 | SIGKILL after the `LEASE` line (kill test 1) | The listing showed the lease as DEAD, "no process … is running", with its folder (2.6 GiB) and its ref. The next preflight printed `CLEANED 1 leftovers of pushes whose process is gone: 1 folders, 1 refs`, and both were gone. |
 | SIGHUP while turbo ran (kill test 2) | Within 2 seconds none of the run's 11 processes was left, and the lease folder and ref were gone without a sweep. The run ended with status 130 and recorded itself as interrupted. |
 | SIGINT while turbo ran (kill test 3) | The same, within 2 seconds. |
+| `bun run beep ci preflight HEAD`, run to its end (kill test 6) | Stopped after 18 minutes 11 seconds at `CI slow tests (1/2)`. Every step before it passed: the root laws, the CLI and catalog packages, the other workspaces, catalog web. `ScimPostgres.slow.test.ts` starts a PostgreSQL that listens only on a socket in a folder it makes under `TMPDIR`; under the lease's `tmp` (102 characters here) that socket's path was about 138 bytes, past the 107 a Unix socket's path may have, and the test failed with "Unknown error: undefined". Under the host's own `TMPDIR` the same path was about 70. The browser journeys after that step did not run. |
 | SIGKILL while turbo ran | Not in the list below, and the one that showed something: 8 processes of the step that was running (its own group, turbo and turbo's tasks) went on after the owner was killed, for between 120 and 150 seconds, until the step's work ended. No later step started. The lease stayed for the next start's sweep. |
+| `nohup bun run beep ci preflight HEAD`, then SIGHUP (kill test 5) | It did not go on: the run ended cleanly with status 130, its lease removed. `bun run` clears an ignored SIGHUP before the CLI starts (the CLI's `SigIgn` has no bit for it), so the CLI takes the hangup as a request to stop. `nohup bun <file>` keeps the ignore. The sentence in `docs/publication.md` that said otherwise was mended with the guard. |
 
 So a killed hook leaves no folder and no ref past the next start, and a hook that is told to stop leaves no process.
 A hook killed outright leaves one step's processes running until that step ends, in a lease folder the next start may
-sweep from under them. That is the case the process mark and the reap by mark are for, and they are owed. (Answered
-by the guard below, with no mark.)
+sweep from under them. A guard beside each child, which ends it when its owner is gone, answers that with no process
+mark: "A run killed outright: the guard", below.
 
-Not run yet: a preflight to its PASS line with a browser journey under the lease's `tmp` (kill test 6), and the same
-under `nohup` (kill test 5). (Kill test 5 has since been shown false: see its note below.)
+Owed on the host: a preflight to its PASS line with a browser journey and the slow tests under the short `TMPDIR`
+of the mend below (kill test 6).
+
+## The mend: a short TMPDIR
+
+The full preflight showed the risk kill test 6 names, a step earlier than expected. The steps' `TMPDIR` now leaves
+the lease folder for a short folder of the lease's own, `<cache>/beep/t/<nonce>` (`<cache>` as for the lease home,
+`<nonce>` the one the lease's name ends with), a real folder and not a link, so a tool that resolves `TMPDIR` gets the
+short path too. The clones, the baseline and the base ref stay where they were; the `TOOLS` line names both folders.
+
+- **Made with the lease.** `open` makes `<cache>/beep/t`, then the nonce's folder not recursively, so a folder already
+  there fails the open with a sentence naming it and is never taken over. Failing, not drawing another nonce: the
+  nonce is drawn from 36^6 values, so a folder already there is almost never a chance clash and is worth a look, and
+  nothing of the run is made yet. It writes `.beep-lease` with the lease's name. The tmpfs and ramfs refusal is read
+  for this folder on its own, since a mount may lie between it and the lease home.
+- **Removed with the lease.** The release removes it after the lease folder and its ref, each failure said. The
+  sweep, for a lease it judged dead, removes `<cache>/beep/t/<that lease's decoded nonce>` only when `lstat` says it is
+  a folder, `<cache>/beep/t` is a folder itself and not a link, and its `.beep-lease` (a file of at most 64 bytes)
+  holds exactly that lease's name, with the same `removeFolder`; anything else is kept on a `KEPT` line. A live or
+  doubted lease keeps it.
+- **A TMPDIR with no lease** (a hook killed between the two removals, or between making the two) is listed by
+  `ci leftovers` as `TEMP` with its age, size and the lease its `.beep-lease` names. The sweep removes it only when that
+  file decodes as a lease name whose nonce is the folder's own name and `leaseVerdictOf` proves its owner gone, by a
+  path built from the decoded nonce. Because `<cache>/beep/t` is shared by every repository and by machines sharing a
+  home, that owner is judged as one with no folder in this machine's lease home: another boot is a doubt, not a death.
+  A folder with no readable `.beep-lease`, or one that names no lease of its own name, is listed and never removed;
+  a link there is a stray.
+- **The length, as a test.** `tmpRootOf` and `tmpFolderOf`, which `open` builds the folder with, and `fitsUnixSocket`
+  show that for a home of ordinary length the failing test's socket fits under the new folder and did not under the
+  lease's `tmp`.
+
+Nothing was run for the mend: no test, type check, law or hook, while the host measures. CI runs the new cases of
+`PrePushLeases.test.ts` first. Not checked: the full preflight to its PASS line under the new `TMPDIR`. The cases of
+a folder already there (a fixed seed draws the same nonce twice) and of a `TMPDIR` alone on a tmpfs have tests.
 
 ## The kill test, to run on the host
 
 1. `bun run beep ci preflight HEAD`; once its `LEASE` line is printed, `kill -9` its pid. `bun run beep ci leftovers`
    lists the lease as DEAD with its folder and ref. The next `bun run beep ci preflight HEAD` prints
-   `CLEANED 1 leftovers of pushes whose process is gone: 1 folders, 1 refs` and the lease is gone from
-   `~/.cache/beep/pre-push/<repository>/` and from `git for-each-ref refs/beep/pre-push/`.
+   `CLEANED 1 leftovers of pushes whose process is gone: 2 folders, 1 refs` (the lease folder and its
+   `~/.cache/beep/t/<nonce>`) and the lease is gone from `~/.cache/beep/pre-push/<repository>/`, from
+   `~/.cache/beep/t/` and from `git for-each-ref refs/beep/pre-push/`.
 2. Run preflight in a terminal and close the terminal (`kill -HUP` its pid) while turbo runs. Within 45 seconds no
    turbo or step of it is left (`ps -eo pid,pgid,args | grep turbo`), and the lease folder and ref are gone without a
    sweep.
@@ -126,10 +169,9 @@ under `nohup` (kill test 5). (Kill test 5 has since been shown false: see its no
    The host showed this does not hold: `bun run` clears the ignored `SIGHUP` before the CLI starts (the CLI's
    `SigIgn` has no bit for it), so the CLI takes the hangup as `SIGTERM` and ends cleanly with status 130. Step 5 of
    "The guard, to show on the host" below, with `setsid`, replaces this test.
-6. A preflight whose plan selects a browser journey passes with the lease's `tmp` as `TMPDIR`. That folder's path is
-   about 104 characters on this host, against 108 for a Unix socket's path, so a tool that binds a socket under
-   `TMPDIR` (Chromium's `SingletonSocket` among them) may fail there where it passed under a shorter one. If one
-   does, the lease's `tmp` moves to a short folder of its own before step 2 is done.
+6. A preflight whose plan selects a browser journey and the slow tests passes with `~/.cache/beep/t/<nonce>`, the
+   folder the `TOOLS` line names, as `TMPDIR`: a tool that binds a socket under `TMPDIR` (Chromium's
+   `SingletonSocket`, the slow tests' PostgreSQL) fits there. (Under the lease's `tmp` it did not: see the table.)
 
 ## A run killed outright: the guard
 

@@ -278,7 +278,8 @@ export declare namespace LeaseLeftover {
 }
 
 /**
- * Something in the lease folder or under refs/beep/pre-push/ that is no lease, listed and never removed.
+ * Something in the lease folder, under refs/beep/pre-push/ or in the steps' temporary folders that is no lease, listed
+ * and never removed.
  *
  * @category models
  */
@@ -289,7 +290,7 @@ export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
   }).pipe(
     $I.annotate("Stray", {
       description:
-        "Something in the lease folder or under refs/beep/pre-push/ that is no lease, listed and never removed."
+        "Something in the lease folder, under refs/beep/pre-push/ or in the steps' temporary folders that is no lease, listed and never removed."
     })
   )
 ) {}
@@ -424,7 +425,57 @@ export declare namespace LegacyRef {
 }
 
 /**
- * Everything the hook left: its leases, what is no lease, its old folders and refs, and the hooks running now.
+ * A steps' temporary folder that no lease found here holds, with the lease its `.beep-lease` names.
+ *
+ * **Details**
+ *
+ * `verdict` is there only when `.beep-lease` decodes as a lease name whose nonce is the folder's own name. It is judged
+ * as a lease with no folder in this machine's lease home, since `<cache>/beep/t` is shared by every repository and by
+ * every machine sharing the home: an owner of another boot is Unknown, never Dead.
+ *
+ * @category models
+ */
+export class TmpFolder extends S.Opaque<TmpFolder, { readonly brand: unique symbol }>()(
+  S.Struct({
+    folder: S.String.pipe(S.annotateKey({ description: "<cache>/beep/t/<name>" })),
+    lease: S.Option(S.String).pipe(
+      S.annotateKey({ description: "What its .beep-lease holds; none when there is no such file or it was not read" })
+    ),
+    verdict: S.Option(LeaseVerdict).pipe(
+      S.annotateKey({
+        description:
+          "Whether the owner of the lease it names still runs; none unless that name decodes as a lease whose nonce is the folder's name"
+      })
+    ),
+    modified: S.Option(S.DateTimeUtc).pipe(
+      S.annotateKey({ description: "The last change of the folder itself; none when it could not be read" })
+    ),
+    kib: S.Option(Count0).pipe(S.annotateKey({ description: "Its size on disk in KiB, when it was measured" }))
+  }).pipe(
+    $I.annotate("TmpFolder", {
+      description: "A steps' temporary folder that no lease found here holds, with the lease its `.beep-lease` names."
+    })
+  )
+) {}
+
+export declare namespace TmpFolder {
+  /**
+   * `TmpFolder` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly folder: string
+    readonly lease: O.Option<string>
+    readonly verdict: O.Option<LeaseVerdict.Encoded>
+    readonly modified: O.Option<DateTime.Utc>
+    readonly kib: O.Option<number>
+  }
+}
+
+/**
+ * Everything the hook left: its leases, what is no lease, its old folders and refs, its temporary folders with no
+ * lease, and the hooks running now.
  *
  * @category models
  */
@@ -440,13 +491,16 @@ export class Leftovers extends S.Opaque<Leftovers, { readonly brand: unique symb
     strays: S.Array(Stray).pipe(S.annotateKey({ description: "What is no lease, never removed" })),
     legacy: S.Array(LegacyFolder).pipe(S.annotateKey({ description: "The hook's folders from before leases" })),
     legacyRefs: S.Array(LegacyRef).pipe(S.annotateKey({ description: "The hook's base refs from before leases" })),
+    temporary: S.Array(TmpFolder).pipe(
+      S.annotateKey({ description: "The steps' temporary folders that no lease found here holds" })
+    ),
     hooks: S.Array(Count1).pipe(
       S.annotateKey({ description: "The pids of other pre-push hooks running now that hold no live lease" })
     )
   }).pipe(
     $I.annotate("Leftovers", {
       description:
-        "Everything the hook left: its leases, what is no lease, its old folders and refs, and the hooks running now."
+        "Everything the hook left: its leases, what is no lease, its old folders and refs, its temporary folders with no lease, and the hooks running now."
     })
   )
 ) {}
@@ -463,6 +517,7 @@ export declare namespace Leftovers {
     readonly strays: ReadonlyArray<Stray.Encoded>
     readonly legacy: ReadonlyArray<LegacyFolder.Encoded>
     readonly legacyRefs: ReadonlyArray<LegacyRef.Encoded>
+    readonly temporary: ReadonlyArray<TmpFolder.Encoded>
     readonly hooks: ReadonlyArray<number>
   }
 }
@@ -532,7 +587,12 @@ export declare namespace LeaseHome {
 }
 
 /**
- * The lease one run of the hook holds: its folder of checkouts, baseline and TMPDIR, and its base ref.
+ * The lease one run of the hook holds: its folder of checkouts and baseline, its base ref, and its steps' TMPDIR.
+ *
+ * **Details**
+ *
+ * The TMPDIR is a short folder of its own outside the lease folder, `<cache>/beep/t/<nonce>`, so that a socket a step
+ * binds under it fits a Unix socket's path (see `fitsUnixSocket`).
  *
  * @category models
  */
@@ -541,13 +601,18 @@ export class HeldLease extends S.Opaque<HeldLease, { readonly brand: unique symb
     name: S.String.pipe(S.annotateKey({ description: "The lease's name; a nolease- name where /proc is not read" })),
     folder: S.String.pipe(S.annotateKey({ description: "<home>/<name>, holding the run's checkouts" })),
     ref: S.String.pipe(S.annotateKey({ description: "refs/beep/pre-push/<name>, pinning the fetched main" })),
-    tmp: S.String.pipe(S.annotateKey({ description: "<folder>/tmp, the TMPDIR of the run's steps" })),
+    tmp: S.String.pipe(
+      S.annotateKey({
+        description:
+          "<cache>/beep/t/<nonce>, the TMPDIR of the run's steps: a short folder outside the lease folder, whose .beep-lease holds the lease's name"
+      })
+    ),
     baseline: S.String.pipe(S.annotateKey({ description: "<folder>/baseline, the untouched main of a draft push" })),
     fileSystem: S.Option(S.String).pipe(S.annotateKey({ description: "The file system's type, when it was read" }))
   }).pipe(
     $I.annotate("HeldLease", {
       description:
-        "The lease one run of the hook holds: its folder of checkouts, baseline and TMPDIR, and its base ref."
+        "The lease one run of the hook holds: its folder of checkouts and baseline, its base ref, and its steps' TMPDIR."
     })
   )
 ) {}
@@ -575,6 +640,37 @@ export declare namespace HeldLease {
  */
 export const checkoutOf = (input: { readonly lease: HeldLease; readonly head: string }): string =>
   `${input.lease.folder}/checkout-${Str.slice(0, 12)(input.head)}`
+
+/**
+ * The folder the steps' TMPDIRs are made in, `<cache>/beep/t`: beside the lease homes and shared by every repository.
+ *
+ * @category getters
+ */
+export const tmpRootOf = (cache: string): string => `${cache}/beep/t`
+
+/**
+ * A lease's TMPDIR: `<root>/<nonce>`, `root` being `tmpRootOf` the cache, a folder of its own outside the lease folder
+ * named by the lease's nonce of at most six base-36 digits.
+ *
+ * **Details**
+ *
+ * The lease folder's path is about a hundred characters, too long to hold a socket a step binds in a folder of its own
+ * under TMPDIR. This one is the cache's path and at most fourteen characters more.
+ *
+ * @category getters
+ */
+export const tmpFolderOf = (input: { readonly root: string; readonly nonce: string }): string =>
+  `${input.root}/${input.nonce}`
+
+/** The bytes of a Unix socket's path, its ending NUL included: `sun_path` holds 108. */
+const socketPathBytes = 108
+
+/**
+ * Whether a Unix socket can be bound at `socket`: its path and the NUL that ends it fit the 108 bytes of `sun_path`.
+ *
+ * @category predicates
+ */
+export const fitsUnixSocket = (socket: string): boolean => new TextEncoder().encode(socket).length < socketPathBytes
 
 /** How long an old folder or ref must have been left alone before `ci leftovers --remove` takes it. */
 const legacyIdle = Duration.hours(2)
@@ -707,8 +803,9 @@ const kindWord: (kind: LegacyKind) => string = LegacyKind.match({
  * **Details**
  *
  * LIVE, DEAD and DOUBT leases (a doubt is kept: its owner could not be proved gone), STRAY names that are no lease,
- * LEGACY folders and refs of the hook before leases with their size and age, the other hooks running, and why nothing
- * is swept on a host where `/proc` cannot be read.
+ * TEMP folders of the steps that no lease found here holds, with the lease their `.beep-lease` names, LEGACY folders
+ * and refs of the hook before leases with their size and age, the other hooks running, and why nothing is swept on a
+ * host where `/proc` cannot be read.
  *
  * @category formatting
  */
@@ -720,6 +817,18 @@ export const leftoverLines = (input: {
   const yesNo = (value: boolean) => (value ? "yes" : "no")
   const dead = A.filter(found.leases, (each) => LeaseState.is.Dead(each.verdict.state))
   const old = found.legacy.length + found.legacyRefs.length
+  const orphans = A.filter(found.temporary, (each) =>
+    O.exists(each.verdict, (verdict) => LeaseState.is.Dead(verdict.state))
+  )
+  const ownerOf = (each: TmpFolder) =>
+    O.match(each.lease, {
+      onNone: () => "no readable .beep-lease, left alone",
+      onSome: (name) =>
+        O.match(each.verdict, {
+          onNone: () => `its .beep-lease names ${name}, no lease of this folder's name, left alone`,
+          onSome: (verdict) => `${Str.trim(stateWord(verdict.state))} lease ${name}: ${verdict.reason}`
+        })
+    })
   return [
     ...O.match(found.blind, { onNone: () => [], onSome: (why) => [`BLIND  ${why}`] }),
     ...A.map(
@@ -728,6 +837,11 @@ export const leftoverLines = (input: {
         `${stateWord(each.verdict.state)}  lease ${each.name}  ${each.verdict.reason}  ${O.getOrElse(each.folder, () => "no folder")}  ${O.getOrElse(each.ref, () => "no ref")}`
     ),
     ...A.map(found.strays, (each) => `STRAY  ${each.place}  ${each.reason}, left alone`),
+    ...A.map(
+      found.temporary,
+      (each) =>
+        `TEMP   ${each.folder}  ${sizeText(each.kib)}  changed ${agoText({ at: each.modified, now })}  ${ownerOf(each)}`
+    ),
     ...A.map(
       found.legacy,
       (each) =>
@@ -741,7 +855,7 @@ export const leftoverLines = (input: {
     ...(A.isReadonlyArrayNonEmpty(found.hooks)
       ? [`HOOKS  other pre-push hooks are running: pid ${A.join(A.map(found.hooks, String), ", ")}`]
       : []),
-    `${dead.length} dead leases (removed by the next push's start, or now with --remove); ${old} leftovers of the hook before leases (--remove deletes those of this repository's hook that no process has open and that were not touched for two hours)`
+    `${dead.length} dead leases and ${orphans.length} temporary folders whose lease's owner is gone (removed by the next push's start, or now with --remove); ${old} leftovers of the hook before leases (--remove deletes those of this repository's hook that no process has open and that were not touched for two hours)`
   ]
 }
 

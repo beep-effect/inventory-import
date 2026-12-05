@@ -1,8 +1,9 @@
 /**
  * Checks the proposed GitHub merge of the pushed commit and a newly fetched main. A scratch clone shares Git
- * objects with the source but owns the index, configuration, dependencies, and cache used by the checks. Every clone,
- * the draft baseline and the steps' TMPDIR live in one lease folder on disk (`PrePushLeases.service.ts`), made before
- * anything else of the run and removed when it ends; each start first removes the leases whose process is gone.
+ * objects with the source but owns the index, configuration, dependencies, and cache used by the checks. Every clone
+ * and the draft baseline live in one lease folder on disk (`PrePushLeases.service.ts`), and the steps' TMPDIR in a
+ * short folder of the lease's own outside it, both made before anything else of the run and removed when it ends; each
+ * start first removes the leases whose process is gone.
  * @packageDocumentation
  */
 
@@ -239,7 +240,9 @@ const installCheckout = Effect.fn("PrePush.install")(function* ({
     return yield* RepoError.make({ path: ".tool-versions", message: "The prospective tree has no Node pin." })
   yield* checkTool({ cwd, command: "bun", expected: bun })
   yield* checkTool({ cwd, command: "node", expected: `v${Str.trim(Str.slice(5)(node.value))}` })
-  yield* Console.log(`TOOLS Bun ${bun}, ${node.value}; checkouts, cache and TMPDIR in the lease folder ${lease.folder}`)
+  yield* Console.log(
+    `TOOLS Bun ${bun}, ${node.value}; checkouts and cache in the lease folder ${lease.folder}, TMPDIR ${lease.tmp}`
+  )
   yield* mustPrePushProcess({
     cwd,
     command: "bun",

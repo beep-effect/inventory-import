@@ -379,8 +379,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
 })
 
 /**
- * Runs a selected check, its TMPDIR the lease's `tmp`. Capture mode retains the diagnostic for comparison on the draft
- * path.
+ * Runs a selected check, its TMPDIR the lease's short `tmp` folder. Capture mode retains the diagnostic for comparison
+ * on the draft path.
  *
  * @category programs
  */
