@@ -1,6 +1,6 @@
 ---
 type: Decision
-title: "A ruleset lets only the merge queue create gh-readonly-queue branches, before the cache-write environment admits them"
+title: "A ruleset lets only the merge queue create or push to gh-readonly-queue branches, before the cache-write environment admits them"
 date: 2026-12-05
 state: answered
 chose: benjamin
@@ -29,7 +29,7 @@ Benjamin chose "Ruleset, then policy"; the agent recommended the same (dialog, 2
 
 ## Options
 
-- **Ruleset, then policy.** First a ruleset that lets only the GitHub Merge Queue app create a branch under
+- **Ruleset, then policy.** First a ruleset that lets only the GitHub Merge Queue app create or push to a branch under
   `gh-readonly-queue/`, then the environment's branch policy. Two settings changed through the API and read back into
   the pull request, and both declared in the stack.
 - **Add the policy as is.** Anyone with write access could create such a branch and write to the shared cache; today
@@ -37,6 +37,10 @@ Benjamin chose "Ruleset, then policy"; the agent recommended the same (dialog, 2
 - **Hold step 2.** Nothing live changes, and main's push keeps forcing and writing.
 
 Recommended: the first.
+
+The rule covers a push to an existing queue branch as well as its creation: a commit pushed onto one could carry a
+workflow that runs with the write token, which is the route the choice closes (the agent's reading of the answer,
+when the lane building it asked on 2026-12-05).
 
 ## Reversing it
 
