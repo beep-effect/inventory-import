@@ -35,3 +35,12 @@ a committed rename, a reviewed rename and a merge that obtained its documentatio
 The walker resolves staged paths and traverses committed renames separately.
 [Base artifact](https://github.com/beep-effect/inventory-import/actions/runs/47524591662/artifacts/15935554780)
 and [revised artifact](https://github.com/beep-effect/inventory-import/actions/runs/47524591662/artifacts/15935609375).
+
+## The queue reader
+
+The queue reader measured 20 cyclomatic and 16 cognitive on `396673aae`, and its source is unchanged on
+`f2888a7f0`. It now opens the ledger, computes one row per export, refuses unknown acknowledgments and saves
+the next ledger text in separate steps. The reader measures 5 cyclomatic and 4 cognitive, and no step it calls
+exceeds 6 or 3. Seeding still requires a missing ledger and every other mode an existing one. A preview still
+reports the update without writing it. All 13 `DocStale.test.ts` tests passed. These are static scores from
+Fallow 3.53.0 run locally; the hosted CRAP comparison has not run.
