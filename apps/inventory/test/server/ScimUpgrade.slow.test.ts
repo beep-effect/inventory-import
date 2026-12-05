@@ -56,6 +56,7 @@ import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { authDatabaseOver } from "@inventory/model-app/SignIn"
 
+import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {
@@ -71,7 +72,6 @@ import { pressed } from "./support/press.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
 import { trialOptions, trialSite } from "./support/scim/options.ts"
-import { trialPostgres } from "./support/scim/postgres.ts"
 import { openReview } from "./support/scim/review.ts"
 import { upgradeTrialAccounts } from "./support/scim/upgrade.ts"
 
@@ -84,7 +84,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       D1Binding | FileSystem.FileSystem | Scope.Scope
     > {
       const source = yield* D1Binding
-      const pool = yield* trialPostgres
+      const pool = yield* temporaryPostgres
       const [empty, declared] = yield* Effect.all(
         [
           Effect.promise(() => generateDrizzleJson({})),

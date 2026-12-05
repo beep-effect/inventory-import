@@ -34,7 +34,7 @@ import { authSettings } from "./Auth.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
-import { applyDirectoryIntent } from "./DirectoryHandoff.adapter.ts"
+import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
@@ -93,12 +93,13 @@ export const trialSignIn = (input: {
             backgroundTasks: O.none(),
             logContext
           })
-          // Every declared plugin: the PostgreSQL construction runs them all, the browser and the directory alike.
-          // Each answers only its own routes, and `handle` passes a browser path or a directory path, never both.
           return composeAuth({
             rules,
             store: AuthStore.Enum.Postgres,
-            declared: authPlugins({ signInCodes: input.delivery, directory: O.some(input.credential) })
+            declared: authPlugins({
+              signInCodes: directory ? O.none() : input.delivery,
+              directory: directory ? O.some(directoryPlugins(input.credential)) : O.none()
+            })
           })
         })
       const authFor = (target: Parameters<typeof make>[0]) =>

@@ -6,8 +6,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import EmbeddedPostgres from "embedded-postgres"
 import { Pool } from "pg"
 
-/** A real PostgreSQL cluster listening only on a socket in this test's private temporary directory. */
-export const trialPostgres = Effect.gen(function* () {
+/** A real PostgreSQL cluster listening only on a socket in a private temporary directory for schema checks and integration tests. */
+export const temporaryPostgres = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-scim-" }).pipe(Effect.orDie)
   const password = SecureRandom.uuidV4Unsafe()

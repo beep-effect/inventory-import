@@ -28,11 +28,11 @@ import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import * as schema from "@inventory/access-host/TrialSchema"
 
+import { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { AddressLimit } from "../../src/server/AddressLimit.service.ts"
 import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import { ModelsInMemory, TestDatabase, noNetwork, settingsLayer, testOrigin, testSettings } from "./support/app.ts"
 import { trialOptions } from "./support/scim/options.ts"
-import { trialPostgres } from "./support/scim/postgres.ts"
 
 const coreUser = "urn:ietf:params:scim:schemas:core:2.0:User"
 const coreGroup = "urn:ietf:params:scim:schemas:core:2.0:Group"
@@ -43,7 +43,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
   it.effect(
     "provisions an organization-scoped directory through the site and rolls back a failed PostgreSQL commit",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, FileSystem.FileSystem | Scope.Scope> {
-      const pool = yield* trialPostgres
+      const pool = yield* temporaryPostgres
       const [empty, declared] = yield* Effect.all(
         [Effect.promise(() => generateDrizzleJson({})), Effect.promise(() => generateDrizzleJson(schema))],
         { concurrency: 2 }

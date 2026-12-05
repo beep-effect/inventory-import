@@ -17,7 +17,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The store a construction of Better Auth runs on: the site's D1, or the integration stage's PostgreSQL.
  *
- * @category schemas
+ * @category models
  */
 export const AuthStore = LiteralKit(["D1", "Postgres"]).pipe(
   $I.annotate("AuthStore", { description: "The store a construction of Better Auth runs on" })
@@ -39,7 +39,7 @@ export declare namespace AuthStore {
  * Where a plugin runs: on both stores (no tables, or tables both hold), or on PostgreSQL only (native transactions,
  * or tables only PostgreSQL holds).
  *
- * @category schemas
+ * @category models
  */
 export const PluginStores = LiteralKit(["Both", "Postgres"]).pipe(
   $I.annotate("PluginStores", { description: "The stores a Better Auth plugin runs on" })
@@ -78,7 +78,7 @@ export type AuthPluginDeclaration = {
  * Whether a construction on `store` runs a plugin declared for `stores`: PostgreSQL runs every plugin, D1 only those
  * declared for both.
  *
- * @category rules
+ * @category getters
  */
 export const runsOn = ({ store, stores }: { readonly store: AuthStore; readonly stores: PluginStores }): boolean =>
   AuthStore.match(store, { D1: () => PluginStores.is.Both(stores), Postgres: () => true })
@@ -86,7 +86,7 @@ export const runsOn = ({ store, stores }: { readonly store: AuthStore; readonly 
 /**
  * What the declarations need beyond the base rules, for the constructions that run on `store`.
  *
- * @category rules
+ * @category getters
  */
 export const declaredFor = ({
   store,

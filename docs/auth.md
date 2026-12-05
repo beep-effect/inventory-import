@@ -161,6 +161,8 @@ Better Auth's command line cannot reach D1, so its tables are migrations like an
    which is why `better-auth` is held and moved by hand (`bun run beep deps update` says how).
    `bun run beep app auth schema --check` says the same in a second, without D1.
 
+Run `bun run beep app auth schema --store postgres --check` for the integration store. It starts a temporary PostgreSQL cluster on a private socket, applies each checked-in migration, and compares Better Auth's plugin requirements with the resulting database and Drizzle declarations. A missing column or an outdated snapshot fails the check. The cluster closes when the command finishes.
+
 Better Auth's tables come first in `20261118191225_0001_init/migration.sql`, because `member.userId` references `user`.
 
 ## Test accounts and a deployed database

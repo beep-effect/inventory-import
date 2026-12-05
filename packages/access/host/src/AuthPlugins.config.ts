@@ -12,13 +12,11 @@
  */
 
 import * as O from "effect/Option"
-import type * as Redacted from "effect/Redacted"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
-import { directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 
 /**
  * Every plugin this app adds to the base rules, in order. A part that needs a runtime value (a delivery, a
@@ -29,9 +27,9 @@ import { directoryPlugins } from "./DirectoryHandoff.adapter.ts"
 export const authPlugins = (input: {
   /** Where sign-in codes go; none offers no sign-in by code. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
-  /** The directory's bearer token; none serves no directory. */
-  readonly directory: O.Option<Redacted.Redacted<string>>
+  /** The configured directory declaration for the directory adapter. */
+  readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
-  ...O.toArray(O.map(input.directory, directoryPlugins))
+  ...O.toArray(input.directory)
 ]
