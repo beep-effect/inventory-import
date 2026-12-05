@@ -51,6 +51,20 @@ export declare namespace HostedModel {
 }
 
 /**
+ * The model gateway's internal assertion of the member in a live read's address.
+ *
+ * @category constants
+ */
+export const addressedMemberHeader = "x-model-addressed-member"
+
+/**
+ * The query parameter containing the model transport's serialized live read.
+ *
+ * @category constants
+ */
+export const modelLiveReadParam = "read"
+
+/**
  * The member or server segment of a hosted model's address
  *
  * **Details**
@@ -79,7 +93,9 @@ export declare namespace ApiSegment {
 }
 
 /**
- * Builds the base path for a model’s member API. A live read appends the member ID as a path segment.
+ * The canonical member route on the model Worker, such as `/usage/member`. New clients send the addressed member
+ * in the public URL's `member` query parameter. The site also accepts the legacy member suffix and forwards the
+ * canonical route with the member assertion in an internal header. The model checks it against the live session.
  *
  * @category formatting
  */

@@ -347,8 +347,8 @@ What is deployed: the owner's setup before a first deploy, the guard on a plan, 
 | Command | What it does |
 | --- | --- |
 | `bun run beep infra setup` | Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`). |
-| `bun run beep infra plan-check` | Whether a printed plan keeps the database's rows: a plan that deletes or replaces the database, or that cannot be read, is refused |
-| `bun run beep infra export` | A dump of one stage's rows, on the owner's workstation, into `~/inventory-dumps`, readable by him alone, which he deletes when it has served: Benjamin's to run at his own terminal, never an agent's. Never run by CI; an agent may run it only with `--dry-run` (`docs/operations.md`, "A dump of a stage's database") |
+| `bun run beep infra plan-check` | Check that a printed plan keeps the database and model Worker. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy. |
+| `bun run beep infra export` | Dump one stage's rows into a private file under `~/inventory-dumps`. Staging uses the named staging account and token. Use `--legacy-staging` to read the old stage using the preview account and token. The staging export profile names its local state authentication cache. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files. |
 | `bun run beep infra dev` | The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
 
 ### `bun run beep laws`
@@ -481,7 +481,7 @@ Run a domain package's mutants, from its `mutants/mutants.json`, each one change
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep mutants patches` | Run the mutants of the patches that teach the prover something (`packages/patches`, `docs/patches.md`): each wrong reading in its `mutants.json`, run against its patch's test in a copy of the installed package; `--only <keys>`, `--list`. The package's `mutants` line runs it (`bun run --cwd packages/patches mutants`). Exit 1 when one is not held, 2 when an unchanged copy does not pass |
+| `bun run beep mutants patches` | Run each mutation registered in a dependency patch's `mutants.json` against that patch's tests in a copy of the installed package. Use `--list` to see the available keys or `--only <keys>` to select mutations. Exit 1 means a mutation passed the tests. Exit 2 means the unchanged copy failed. See `docs/patches.md`. |
 
 ### `bun run beep patches`
 

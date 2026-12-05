@@ -1,13 +1,10 @@
 /**
- * `mutants patches`: runs the mutants of a patch that teaches the prover something, each one wrong reading, against
- * the patch's test (`packages/patches`, docs/patches.md). It replaces the Python script the package ran before (goals/commands-only, step 7),
+ * `mutants patches`: runs each registered dependency patch mutation against the patch's test (`packages/patches`, docs/patches.md). It replaces the Python script the package ran before (goals/commands-only, step 7),
  * and says what it said, on standard output, with the same exit codes.
  *
  * **Details**
  *
- * A patch that adds a model of a library's function to the prover is right only if the model is the function. Its
- * test proves a small aggregate through it; a mutant is one text replaced in one file of the installed package, which
- * makes one model wrong. For each mutant the installed package is copied to
+ * Each mutation changes one part of a patched dependency's behavior. For each mutant the installed package is copied to
  * `packages/patches/.mutants/<key>/node_modules/<package>`, the change is made in the copy, the patch's test folder is
  * copied beside it, and vitest runs that copy with the package's own configuration. A mutant is **held** when a test
  * fails there, and **let through** when every test passes.

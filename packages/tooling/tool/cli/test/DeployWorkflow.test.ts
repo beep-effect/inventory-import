@@ -139,6 +139,14 @@ cat "$RUNNER_TEMP/plan.txt"
 exit "$said"
 `
 const planGuard = 'bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"'
+const requireStagingCutover = `if [ "$STAGING_DEPLOY_ENABLED" != true ]; then
+  echo "::error::Staging is disabled. Verify the isolated staging cutover before setting STAGING_DEPLOY_ENABLED=true in the staging environment."
+  exit 1
+fi
+`
+const stagingPlanGuard = `${planGuard} --require-existing-data`
+const deployStaging =
+  "bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker"
 
 // The shell guard, word for word as the file has it: a line added to it (a second command after its `esac`, say)
 // fails the step list below, whatever the script still exits with.
@@ -235,12 +243,15 @@ layer(here)("the deploy workflow", (it) => {
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
         staging: [
-          "secrets.CLOUDFLARE_API_TOKEN",
-          "secrets.PREVIEW_TEST_ACCOUNT_PASSWORD",
           "secrets.SIGN_UP",
+          "secrets.STAGING_CLOUDFLARE_API_TOKEN",
+          "secrets.STAGING_TEST_ACCOUNT_PASSWORD",
           "secrets.TELEMETRY_COLLECTOR_AUTHORIZATION",
-          "vars.CLOUDFLARE_ACCOUNT_ID",
           "vars.DOCS_PUBLIC_HOSTNAME",
+          "vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID",
+          "vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
+          "vars.STAGING_CLOUDFLARE_ACCOUNT_ID",
+          "vars.STAGING_DEPLOY_ENABLED",
           "vars.TELEMETRY_COLLECTOR_URL",
           "vars.TELEMETRY_TRACE_SAMPLING_RATE"
         ],
@@ -287,8 +298,9 @@ layer(here)("the deploy workflow", (it) => {
           install,
           maskEmails,
           "(Deploy unless a newer commit of main passed)",
+          "(Require staging cutover)",
           "(Show the plan)",
-          "(Stop a plan that loses the database)",
+          "(Require the existing database and model Worker)",
           "(Deploy staging)"
         ],
         "release-tag": ["(Fetch the tags as pushed)", install, "(Refuse a release that is not one)"],
@@ -325,7 +337,7 @@ layer(here)("the deploy workflow", (it) => {
       }).toEqual({
         preview: 'bunx alchemy deploy --stage "$STAGE" --yes',
         cleanup: 'bunx alchemy destroy --stage "$STAGE" --yes',
-        staging: "bunx alchemy deploy --stage staging --yes",
+        staging: deployStaging,
         fetch: "git fetch --force --tags origin",
         guard: 'bun run beep release verify-head "$BRANCH" "$CHECKED" --output "$GITHUB_OUTPUT"',
         production: "bunx alchemy deploy --stage prod --yes"
@@ -395,8 +407,9 @@ layer(here)("the deploy workflow", (it) => {
         `${install}: always`,
         `${maskEmails}: always`,
         "Deploy unless a newer commit of main passed: always",
+        "Require staging cutover: steps.head.outputs.deploy == 'true'",
         "Show the plan: steps.head.outputs.deploy == 'true'",
-        "Stop a plan that loses the database: steps.head.outputs.deploy == 'true'",
+        "Require the existing database and model Worker: steps.head.outputs.deploy == 'true'",
         "Deploy staging: steps.head.outputs.deploy == 'true'"
       ])
       expect(
@@ -536,9 +549,10 @@ layer(here)("the deploy workflow", (it) => {
             when: "always",
             told: { CHECKED: ciSha, GH_TOKEN: "${{ github.token }}" }
           }),
+          runs("Require staging cutover", requireStagingCutover, { when: onHead }),
           runs("Show the plan", showThePlan("staging"), { when: onHead }),
-          runs("Stop a plan that loses the database", planGuard, { when: onHead }),
-          runs("Deploy staging", "bunx alchemy deploy --stage staging --yes", { when: onHead })
+          runs("Require the existing database and model Worker", stagingPlanGuard, { when: onHead }),
+          runs("Deploy staging", deployStaging, { when: onHead })
         ],
         "release-tag": [
           checkout({ ref: "main", "fetch-depth": 0 }),
@@ -590,8 +604,12 @@ layer(here)("the deploy workflow", (it) => {
         preview: { ...account, ...password, PREVIEW_ACCESS: "${{ secrets.PREVIEW_ACCESS }}", ...stage },
         cleanup: { ...account, ...stage },
         staging: {
-          ...account,
-          ...password,
+          STAGING_CLOUDFLARE_API_TOKEN: "${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}",
+          STAGING_CLOUDFLARE_ACCOUNT_ID: "${{ vars.STAGING_CLOUDFLARE_ACCOUNT_ID }}",
+          STAGING_TEST_ACCOUNT_PASSWORD: "${{ secrets.STAGING_TEST_ACCOUNT_PASSWORD }}",
+          PREVIEW_CLOUDFLARE_ACCOUNT_ID: "${{ vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID }}",
+          PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "${{ vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}",
+          STAGING_DEPLOY_ENABLED: "${{ vars.STAGING_DEPLOY_ENABLED }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
           ...telemetry,
           DOCS_PUBLIC_HOSTNAME: "${{ vars.DOCS_PUBLIC_HOSTNAME }}"
@@ -728,7 +746,23 @@ const script: {
   })
 )
 
-layer(here)("the deploy workflow's shell guard and its plan step, run", (it) => {
+layer(here)("the deploy workflow's shell guards and plan step, run", (it) => {
+  it.effect(
+    "the staging cutover guard requires the explicit true value",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const guard = yield* script("staging", "Require staging cutover")
+      const repo = yield* Repo
+      const results = yield* Effect.forEach(
+        ["", "false", "TRUE", "true"] as const,
+        (value) => repo.run("bash", ["-e", "-c", guard], { env: { STAGING_DEPLOY_ENABLED: value } }),
+        { concurrency: 1 }
+      )
+      expect(A.map(results, (result) => result.code)).toEqual([1, 1, 1, 0])
+      const first = A.headNonEmpty(results)
+      expect(first.stdout).toContain("::error::Staging is disabled.")
+    })
+  )
+
   it.effect(
     "the plan step puts what the tool printed in the log and in the file the guard reads, and ends as the tool did",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {

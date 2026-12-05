@@ -40,7 +40,7 @@ import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { traceContextHeld } from "@/Telemetry/TraceContext.layer"
 
-import { modelRoutePrefix } from "../../api/Model.contract.ts"
+import { modelLiveMemberParam, modelRoutePrefix } from "../../api/Model.contract.ts"
 import { pageMemberNow, withReaderHeaders } from "./OfThisPage.rules.ts"
 
 /** A path under the forwarding route, as an address on the app's own origin (the library's socket needs one whole). */
@@ -114,14 +114,18 @@ const usageMemberPath = memberPathOf("usage")
  */
 export const UsageClientLive = usageAt(onOwnOrigin(usageMemberPath))
 
-/** A member's live reads: their own address, its last segment the member's id ("Member id in the socket's address"). */
+/** A live read carries the page's member in its address query. */
 const liveAddressOn =
   (path: string) =>
   (member: O.Option<Member>): string =>
     member.pipe(
       O.match({
         onNone: () => onOwnOrigin(path),
-        onSome: (one) => onOwnOrigin(`${path}/${one.id}`)
+        onSome: (one) => {
+          const address = new URL(onOwnOrigin(path))
+          address.searchParams.set(modelLiveMemberParam, one.id)
+          return address.href
+        }
       })
     )
 

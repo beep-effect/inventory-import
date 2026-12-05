@@ -13,3 +13,10 @@
  * @category constants
  */
 export const modelRoutePrefix = "/api/model"
+
+/**
+ * Query parameter carrying the member whose page opened a live read.
+ *
+ * @category constants
+ */
+export const modelLiveMemberParam = "member"

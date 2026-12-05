@@ -1,6 +1,6 @@
 /**
  * Resolves the actor for usage and catalog requests through the shared session lookup. The cookie identifies the
- * member. A mismatched page-member header refuses access. Commands and one-off reads check on every call. Live
+ * member. A mismatch with the page-member header or the addressed member of a live read refuses access. Commands and one-off reads check on every call. Live
  * reads recheck within a minute and expire when the session ends.
  *
  * **Gotchas**
@@ -13,6 +13,7 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -20,6 +21,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Headers from "effect/http/Headers"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -29,17 +31,51 @@ import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
 import { ActingAgent, actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { asSuggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 
+import type { HostedModel } from "./HostedModel.schema.ts"
+import { addressedMemberHeader, memberPathOf } from "./HostedModel.schema.ts"
+import { $I } from "./internal/identity.ts"
+
+const AddressedMember = Context.Reference<
+  O.Option<{ readonly id: string; readonly reportingRequest: HttpServerRequest.HttpServerRequest }>
+>($I.id("AddressedMember"), { defaultValue: O.none })
+
+/**
+ * Run a member API request with the model gateway's assertion from the WebSocket upgrade.
+ * Ordinary RPC calls can carry their own message headers, so those headers never supply this assertion.
+ *
+ * @category combinators
+ */
+export const serveMemberRequest = Effect.fnUntraced(function* <A, E, R>({
+  model,
+  fetch
+}: {
+  readonly model: HostedModel
+  readonly fetch: Effect.Effect<A, E, R>
+}): Effect.fn.Return<A, E, R | HttpServerRequest.HttpServerRequest> {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const address =
+    request.method === "GET" && O.exists(Headers.get(request.headers, "upgrade"), (value) => /^websocket$/i.test(value))
+      ? Headers.get(request.headers, addressedMemberHeader)
+      : O.none()
+  return yield* Effect.provideService(
+    fetch,
+    AddressedMember,
+    O.map(address, (id) => ({ id, reportingRequest: request.modify({ url: memberPathOf(model) }) }))
+  )
+})
+
 /**
  * The verdict on a call's headers, its end set as the call's expiry: a pushed read is closed at `until` and judged
- * again, so a session that ends, or a member removed from the organization, is noticed within a minute. A command and
- * a one-off read have no expiry, and setting it does nothing for them.
+ * again, so a session that ends, or a member removed from the organization, is noticed within a minute. The
+ * gateway's addressed member can only narrow the verdict, before a live read is authorized.
  *
  * @category programs
  */
@@ -48,9 +84,20 @@ export const verdictOn = Effect.fn("Usage.verdictOn")(function* (
 ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable, SessionLookup> {
   const sessions = yield* SessionLookup
   const verdict = yield* sessions.verdictOf(headers)
+  const addressed = yield* AddressedMember
+  if (O.isSome(addressed) && !O.contains(MemberId.makeOption(addressed.value.id), verdict.member.id)) {
+    const who = SessionVerdict.annotations(verdict)
+    yield* Span.note(who)
+    return yield* NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}), cause: "AnotherMember" }).pipe(
+      Effect.withErrorReporting({}),
+      Span.logAnnotations(who),
+      // This canonical URL is scoped to reporting the refusal. The transport keeps the original request.
+      Effect.provideService(HttpServerRequest.HttpServerRequest, addressed.value.reportingRequest)
+    )
+  }
   yield* Domain.setExpiry(verdict.until.pipe(DateTime.toEpochMillis))
   return verdict
-})
+}, Span.outcome())
 
 /**
  * `self` run as the member the session on `headers` acts as: the verdict, its end as the call's expiry, then the

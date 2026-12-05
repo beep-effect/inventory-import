@@ -13,17 +13,14 @@
  *
  * decision: 2026-11-26-repository-stack-writes-access-lists
  *
- * Staging shares the previews’ account and token. A branch with preview deployment access can therefore change
- * staging, including resources containing invited users’ accounts. The staging environment rule alone cannot
- * isolate those resources. The account owner controls the token’s permissions and rotates it in 1Password.
- *
- * decision: 2026-11-22-staging-shares-the-preview-account
+ * Staging uses a dedicated account, token and password. Deployment stays disabled until the owner verifies data continuity.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
@@ -48,6 +45,7 @@ import {
   previewPasswordVariable,
   previewTokenVariable,
   signUpVariable,
+  stagingPasswordVariable,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
 import {
@@ -60,7 +58,6 @@ import {
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
 import {
-  accountIdOf,
   exactTrueOf,
   exactTrueText,
   httpAddressOf,
@@ -68,6 +65,14 @@ import {
   refusalsAsConfig,
   secretOf
 } from "./internal/deployment.ts"
+import {
+  StagingIsolationRefused,
+  distinctAccounts,
+  productionAccountVariable,
+  stagingAccountVariable,
+  stagingToken,
+  stagingTokenVariable
+} from "./internal/staging.ts"
 
 /** Production's plan: the stage whose model key and sign-up list this stack writes. */
 const prod = ProductionPlan.make({})
@@ -82,8 +87,7 @@ const cloudflareTokenName = "CLOUDFLARE_API_TOKEN"
 const cloudflareAccountName = "CLOUDFLARE_ACCOUNT_ID"
 
 /**
- * The secrets this stack writes to GitHub, by variable: production's (its model key and sign-up list), the previews'
- * password, their token and account, and the emails that may open a preview.
+ * The 1Password settings read by this stack for GitHub's protected environments and the shared cache.
  */
 const repositorySecrets: ReadonlyArray<string> = [
   ...secretNamesOf(prod),
@@ -91,6 +95,9 @@ const repositorySecrets: ReadonlyArray<string> = [
   previewAccessVariable,
   previewTokenVariable,
   previewAccountVariable,
+  stagingPasswordVariable,
+  stagingTokenVariable,
+  stagingAccountVariable,
   cacheReadTokenVariable,
   cacheWriteTokenVariable
 ]
@@ -141,11 +148,15 @@ export const github = Effect.gen(function* () {
   // Asked for so that an unknown stage name stops this stack too; the repository has one set of settings.
   yield* InfraStage
 
-  const productionAccount = yield* accountIdOf("PRODUCTION_CLOUDFLARE_ACCOUNT_ID")
-  const previewAccount = yield* accountIdOf(previewAccountVariable)
-  // decision: 2026-11-22-preview-and-staging-use-the-account-owned-token
+  const { production: productionAccount, preview: previewAccount, staging: stagingAccount } = yield* distinctAccounts
   const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
   const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, Effect.fromResult)
+  const tokenForStaging = yield* stagingToken
+  if (Eq.equals(tokenForStaging, previewToken)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${stagingTokenVariable} to the isolated account's token and ${previewTokenVariable} to the preview account's token.`
+    })
+  }
   const approver = yield* loginOf("PRODUCTION_APPROVER")
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
@@ -165,6 +176,13 @@ export const github = Effect.gen(function* () {
   const previewPassword = yield* Effect.fromResult(
     givenTestPassword({ stage: anyPreviewStage, given: givenPreviewPassword })
   )
+  const givenStagingPassword = yield* secretOf(stagingPasswordVariable)
+  const stagingPassword = yield* Effect.fromResult(givenTestPassword({ stage: "staging", given: givenStagingPassword }))
+  if (Eq.equals(stagingPassword, previewPassword)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${stagingPasswordVariable} and ${previewPasswordVariable} to different passwords.`
+    })
+  }
   // Validate preview access before publishing the environment. A list that
   // is no list of emails stops this stack, on the owner's workstation, and not every preview after it.
   const givenAccess = yield* secretOf(previewAccessVariable)
@@ -182,8 +200,7 @@ export const github = Effect.gen(function* () {
     deploymentBranchPolicy: { customBranchPolicies: ["main"] }
   })
   const preview = yield* GitHub.Environment("Preview", { ...repository, name: "preview" })
-  // Main's head, deployed when its check passed. Only a run for main may use this environment; its token is the
-  // previews', though, so that rule does not keep a pull request's run from reaching staging (see the header).
+  // Only a run for main gets the credentials for the isolated staging account.
   const staging = yield* GitHub.Environment("Staging", {
     ...repository,
     name: "staging",
@@ -255,24 +272,35 @@ export const github = Effect.gen(function* () {
     value: previewAccount
   })
 
-  // Staging runs on the previews' account with the previews' token, and its test accounts take their password.
   yield* GitHub.Secret("StagingCloudflareToken", {
     ...repository,
     environment: staging,
-    name: cloudflareTokenName,
-    value: previewToken
+    name: stagingTokenVariable,
+    value: tokenForStaging
   })
   yield* GitHub.Secret("StagingTestAccountPassword", {
     ...repository,
     environment: staging,
-    name: previewPasswordVariable,
-    value: previewPassword
+    name: stagingPasswordVariable,
+    value: stagingPassword
   })
   yield* GitHub.Variable("StagingCloudflareAccount", {
     ...repository,
     environment: staging,
-    name: cloudflareAccountName,
+    name: stagingAccountVariable,
+    value: stagingAccount
+  })
+  yield* GitHub.Variable("StagingPreviewAccountBoundary", {
+    ...repository,
+    environment: staging,
+    name: previewAccountVariable,
     value: previewAccount
+  })
+  yield* GitHub.Variable("StagingProductionAccountBoundary", {
+    ...repository,
+    environment: staging,
+    name: productionAccountVariable,
+    value: productionAccount
   })
 
   // The shared build cache requires all three settings together. With none, the workflow finds no
