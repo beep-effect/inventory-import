@@ -216,6 +216,17 @@ const complete = Effect.fn("RecordJournal.complete")(function* (
  * @category services
  */
 export class RecordJournal extends Context.Service<RecordJournal, RecordJournalShape>()($I.id("RecordJournal")) {
+  /** Read one atomic snapshot of an existing journal without acquiring a session or creating a file. */
+  static readonly inspect = Effect.fn("RecordJournal.inspect")(function* (
+    target: Target
+  ): Effect.fn.Return<RecordList, RecordJournalError> {
+    if (target.folders.records === undefined) return yield* failure("No record journal is configured for this target")
+    const path = yield* journalPath(target.folders.records)
+    const records = yield* load({ path, target: target.id })
+    if (records === undefined) return yield* failure("The configured record journal does not exist")
+    return records
+  })
+
   /** Open the target's configured journal, creating it only when absent. */
   static readonly layer = (target: Target): Layer.Layer<RecordJournal, RecordJournalError> =>
     Layer.effect(

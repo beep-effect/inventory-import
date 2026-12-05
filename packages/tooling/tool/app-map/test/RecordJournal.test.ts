@@ -84,6 +84,18 @@ const create = <A, E, R>(input: {
 })
 
 describe("RecordJournal", () => {
+  it.effect("inspection of a missing journal leaves it absent", () =>
+    Effect.gen(function* () {
+      const target = yield* fixture
+      expect(yield* Effect.result(RecordJournal.inspect(target))).toMatchObject({
+        _tag: "Failure",
+        failure: { message: "The configured record journal does not exist" }
+      })
+      const files = yield* Effect.promise(() => Fs.readdir(target.folders.raw))
+      expect(files).toEqual([])
+    }).pipe(Effect.scoped)
+  )
+
   it.effect("persists the exact intent before sending and records a successful reply once", () =>
     Effect.gen(function* () {
       const target = yield* fixture
