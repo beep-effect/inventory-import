@@ -13,7 +13,11 @@ import { apiNow } from "@inventory/client/Api.runtime"
 import { whenShort } from "@inventory/ui/Dates.rules"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 
-/** What the detail cell takes: its row, one line of the audit trail. */
+/**
+ * What the detail cell takes: its row, one line of the audit trail.
+ *
+ * @category models
+ */
 export type AuditEventsTableDetailCellProps = AuditTrail[number]
 
 /**
@@ -38,7 +42,11 @@ function AuditEventsTableDate({ at }: AuditEventsTableDateProps) {
   return whenShort(at, apiNow(registry))
 }
 
-/** What the when cell takes: its row, one line of the audit trail. */
+/**
+ * What the when cell takes: its row, one line of the audit trail.
+ *
+ * @category models
+ */
 export type AuditEventsTableWhenCellProps = AuditTrail[number]
 
 /** When a line was written, in the same short form as the decisions' column, so the lists on the Activity page read alike.

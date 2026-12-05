@@ -26,8 +26,12 @@ export class PersonRow extends S.Opaque<PersonRow, { readonly brand: unique symb
   }).pipe($I.annotate("PersonRow", { description: "A person and whether their role is being saved." }))
 ) {}
 
-/** The encoded table row. */
 export declare namespace PersonRow {
+  /**
+   * The person shown in the table and whether their role change is being saved.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: Person.Encoded
     readonly saving: boolean

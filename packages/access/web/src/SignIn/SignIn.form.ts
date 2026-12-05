@@ -33,28 +33,54 @@ import { refreshSession } from "../Session/Session.atoms.ts"
 import { $I } from "../internal/identity.ts"
 import { organizationSlug } from "./OrganizationSlug.browser.ts"
 
-/** What the name box says when it is empty. */
+/**
+ * What the name box says when it is empty.
+ *
+ * @category constants
+ */
 export const nameMissing = "Give your name."
 
-/** What the email box says when it is empty. */
+/**
+ * What the email box says when it is empty.
+ *
+ * @category constants
+ */
 export const emailMissing = "Give your email."
 
 /**
  * What it says of an email the browser's own check did not take: the sentence the app says when a server refuses an
  * email, as Add person's box says it (Benjamin, 2026-11-29, "what a malformed email says in Add person").
+ *
+ * @category constants
  */
 export const emailRefused = sayRequestIssue(["email"], { fields: {} })
 
-/** What the password box says when it is empty. */
+/**
+ * What the password box says when it is empty.
+ *
+ * @category constants
+ */
 export const passwordMissing = "Give your password."
 
-/** The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before. */
+/**
+ * The fewest characters a new password may have: Better Auth's `minPasswordLength`, which the box said before.
+ *
+ * @category constants
+ */
 export const shortestPassword = 12
 
-/** What the new password box says of one shorter than that. */
+/**
+ * What the new password box says of one shorter than that.
+ *
+ * @category constants
+ */
 export const passwordShort = `Use at least ${shortestPassword} characters.`
 
-/** What the organization box says when it is empty. */
+/**
+ * What the organization box says when it is empty.
+ *
+ * @category constants
+ */
 export const organizationMissing = "Give the organization a name."
 
 /**
@@ -142,8 +168,12 @@ export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique sy
   }
 }
 
-/** What the sign-in form holds as typed. */
 export declare namespace SignInForm {
+  /**
+   * What the sign-in form holds as typed.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: string
     readonly password: string
@@ -173,8 +203,12 @@ export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique sy
   }
 }
 
-/** What the sign-up form holds as typed. */
 export declare namespace SignUpForm {
+  /**
+   * What the sign-up form holds as typed.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly email: string
@@ -201,8 +235,12 @@ export class SignInRefused extends S.TaggedError<SignInRefused, { readonly brand
   { description: "Better Auth refused a sign-in or a sign-up, in the person's sentence." }
 ) {}
 
-/** `SignInRefused` encoded. */
 export declare namespace SignInRefused {
+  /**
+   * The refusal tag and the reason shown on the sign-in form.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SignInRefused"
     readonly reason: string
@@ -240,8 +278,12 @@ export class SignUpFieldRefused extends S.TaggedError<SignUpFieldRefused, { read
   { description: "Better Auth refused a sign-up email or password." }
 ) {}
 
-/** The encoded refusal of a sign-up field. */
 export declare namespace SignUpFieldRefused {
+  /**
+   * The encoded refusal of a sign-up field.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SignUpFieldRefused"
     // literal-case: Better Auth field names.
@@ -279,11 +321,14 @@ export const RefusedBox = S.Literals([
     $I.annotate("RefusedBox", { description: "The Better Auth codes that refuse one sign-up box, read as that box." })
   )
 
-/** The sign-up box a refusal code names. */
 export type RefusedBox = typeof RefusedBox.Type
 
-/** The Better Auth codes that name a box. */
 export declare namespace RefusedBox {
+  /**
+   * The Better Auth codes that name a box.
+   *
+   * @category models
+   */
   // literal-case: Better Auth error codes.
   export type Encoded = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" | "USER_ALREADY_EXISTS" | "PASSWORD_COMPROMISED"
 }
@@ -366,7 +411,11 @@ export const makeSignInForms = (options: {
   }
 }
 
-/** The page's two forms, on the page's Better Auth client; a good sign-in or sign-up asks who is signed in again. */
+/**
+ * The page's two forms, on the page's Better Auth client; a good sign-in or sign-up asks who is signed in again.
+ *
+ * @category constants
+ */
 export const { signInForm, signUpForm } = makeSignInForms({ words: English.words, auth, signedIn: askWhoIsSignedIn() })
 
 /**

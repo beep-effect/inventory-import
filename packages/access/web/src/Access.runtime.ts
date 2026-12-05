@@ -27,7 +27,11 @@ type AnyEndpointError =
   | StorageUnavailable
   | HttpApiMiddleware.Error<HttpApiMiddleware.ProblemDetails | RequestValidation | SameOrigin>
 
-/** The typed client for the access context's three groups. */
+/**
+ * The typed client for the access context's three groups.
+ *
+ * @category models
+ */
 export type AccessApiClient = HttpApiClient.Client<
   typeof IdentityApi | typeof PeopleApi | typeof ActivityApi,
   AnyEndpointError
@@ -47,5 +51,9 @@ export interface AccessClientShape extends AccessApiClient {}
  */
 export class AccessClient extends Context.Service<AccessClient, AccessClientShape>()($I.id("AccessClient")) {}
 
-/** Reads, writes and the write retries against the access groups, as atoms on the app's one runtime. */
+/**
+ * Reads, writes and the write retries against the access groups, as atoms on the app's one runtime.
+ *
+ * @category constants
+ */
 export const accessApi = makeApiAtoms(AccessClient)

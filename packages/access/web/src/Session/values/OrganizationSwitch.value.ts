@@ -25,11 +25,14 @@ export const SwitchStep = LiteralKit(["Ending", "Asked", "Answered"]).pipe(
   $I.annotate("SwitchStep", { description: "Where a switch of organization is, from the press to the session" })
 )
 
-/** One step of a switch. */
 export type SwitchStep = typeof SwitchStep.Type
 
-/** `SwitchStep` as written. */
 export declare namespace SwitchStep {
+  /**
+   * The saved phase of a switch, from ending work in the old organization to receiving an answer.
+   *
+   * @category models
+   */
   export type Encoded = "Ending" | "Asked" | "Answered"
 }
 
@@ -52,8 +55,12 @@ export class OrganizationSwitch extends S.Opaque<OrganizationSwitch, { readonly 
   }).pipe($I.annotate("OrganizationSwitch", { description: "A switch of organization under way in this tab." }))
 ) {}
 
-/** `OrganizationSwitch` as written. */
 export declare namespace OrganizationSwitch {
+  /**
+   * The switch attempt, destination organization, and phase recorded for this tab.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly attempt: string
     readonly to: string

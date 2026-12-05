@@ -23,10 +23,13 @@ export const AuthStep = LiteralKit(["SignIn", "SignInAs", "SignUp", "SignOut", "
   $I.annotate("AuthStep", { description: "What was asked of Better Auth when it refused" })
 )
 
-/** One step asked of Better Auth. */
 export type AuthStep = typeof AuthStep.Type
 
-/** `AuthStep` as written. */
 export declare namespace AuthStep {
+  /**
+   * The action name used to choose a message when authentication fails.
+   *
+   * @category models
+   */
   export type Encoded = "SignIn" | "SignInAs" | "SignUp" | "SignOut" | "CreateOrganization" | "Switch"
 }

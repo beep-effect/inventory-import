@@ -43,6 +43,8 @@ export const drawnFormOf = perKey((formId: OpenedForm["formId"]) =>
 /**
  * Closing the dialog lets go of an add on its way, at once: the drawn form's own submit is reset, so its answer
  * neither toasts nor closes anything after the person closed it.
+ *
+ * @category programs
  */
 export const letGoOfAdd = Atom.fn((_: void, get) =>
   Effect.sync(() => {

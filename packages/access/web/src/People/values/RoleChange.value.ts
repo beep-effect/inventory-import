@@ -27,8 +27,12 @@ export class RoleChange extends S.Opaque<RoleChange, { readonly brand: unique sy
   }).pipe($I.annotate("RoleChange", { description: "The role chosen for one person." }))
 ) {}
 
-/** The encoded selection of a new role. */
 export declare namespace RoleChange {
+  /**
+   * The encoded selection of a new role.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly person: Person.Encoded
     readonly role: Role.Encoded

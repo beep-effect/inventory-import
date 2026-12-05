@@ -7,12 +7,18 @@
 
 import { sayRequestIssue } from "@inventory/client/SayError.rules"
 
-/** Said for a refusal of too many attempts, whatever was asked. */
+/**
+ * Said for a refusal of too many attempts, whatever was asked.
+ *
+ * @category constants
+ */
 export const tooManyAttempts = "Too many attempts. Wait a minute, then try again."
 
 /**
  * Said for a sign-up the server closed to the email given: the sentence the server's own hook gives
  * (`signUpClosedMessage` in the access domain), written here, since Better Auth sends it with no code.
+ *
+ * @category constants
  */
 export const signUpClosed =
   "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
@@ -20,6 +26,8 @@ export const signUpClosed =
 /**
  * Said for a test account the person's menu could not sign in as (Benjamin, 2026-12-03, "a refused sign in as has its
  * own sentence"): the person typed no email or password, so the sign-in page's "check both" would not fit.
+ *
+ * @category constants
  */
 export const signInAsRefused = "That account could not be signed in. Try again, or sign out and sign in with its email."
 
@@ -27,7 +35,11 @@ const alreadyAnAccount = "An account with this email already exists. Sign in ins
 const nameTaken = "An organization with this name already exists. Choose another name."
 const reloadToSee = "Reload to see the organizations you belong to."
 
-/** The codes of Better Auth's refusals the app has a sentence for, each with it. */
+/**
+ * The codes of Better Auth's refusals the app has a sentence for, each with it.
+ *
+ * @category constants
+ */
 export const byCode: Readonly<Record<string, string>> = {
   INVALID_EMAIL_OR_PASSWORD: "The email or password is wrong. Check both, then sign in again.",
   INVALID_EMAIL: sayRequestIssue(["email"], { fields: {} }),

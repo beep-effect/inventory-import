@@ -21,10 +21,13 @@ export const ShownForm = LiteralKit(["SignIn", "SignUp"]).pipe(
   $I.annotate("ShownForm", { description: "Which of the sign-in page's two forms is shown" })
 )
 
-/** One of the page's two forms. */
 export type ShownForm = typeof ShownForm.Type
 
-/** `ShownForm` as written. */
 export declare namespace ShownForm {
+  /**
+   * The form selection, either SignIn or SignUp.
+   *
+   * @category models
+   */
   export type Encoded = "SignIn" | "SignUp"
 }

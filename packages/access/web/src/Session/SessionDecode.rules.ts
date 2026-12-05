@@ -18,6 +18,11 @@ import { SessionState } from "@inventory/access-contract/Session/SessionState.re
  */
 const read = S.decodeEffect(S.fromJsonString(SessionState))
 
+/**
+ * Decode a JSON response into the signed-in or signed-out session state.
+ *
+ * @category converting
+ */
 export const decodeSession = Effect.fnUntraced(function* (
   input: string
 ): Effect.fn.Return<SessionState, S.SchemaError> {

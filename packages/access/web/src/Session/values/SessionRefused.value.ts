@@ -28,8 +28,12 @@ export class SessionRefused extends S.TaggedError<SessionRefused, { readonly bra
   }
 ) {}
 
-/** `SessionRefused` encoded. */
 export declare namespace SessionRefused {
+  /**
+   * The refusal tag and the reason shown when the session request fails.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SessionRefused"
     readonly reason: string

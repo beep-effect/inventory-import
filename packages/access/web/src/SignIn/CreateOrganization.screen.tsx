@@ -21,7 +21,11 @@ import { Spinner } from "@inventory/ui/components/spinner"
 import { createOrganization, organizationName } from "./SignIn.atoms.ts"
 import { refusalOf, reloadOffered } from "./SignIn.rules.ts"
 
-/** What the page takes: what to do once the organization is created, and how to sign out instead. */
+/**
+ * What the page takes: what to do once the organization is created, and how to sign out instead.
+ *
+ * @category models
+ */
 export type CreateOrganizationProps = { readonly onCreated: () => void; readonly onSignOut: () => void }
 
 /** Signed in, but in no organization yet (an account whose organization was not created): create one.

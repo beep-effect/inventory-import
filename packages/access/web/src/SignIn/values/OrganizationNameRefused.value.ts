@@ -26,8 +26,12 @@ export class OrganizationNameRefused extends S.TaggedError<OrganizationNameRefus
   { description: "The first organization's name was empty or spaces only." }
 ) {}
 
-/** `OrganizationNameRefused` encoded. */
 export declare namespace OrganizationNameRefused {
+  /**
+   * The refusal tag and the message shown beside the organization name.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "OrganizationNameRefused"
     readonly message: string

@@ -22,7 +22,11 @@ const asChunk = <A>(
 ): Effect.Effect<A, BetterAuthRefused | ChunkNotLoaded> =>
   Effect.catchTag(step, "BetterAuthClientNotLoaded", ({ cause }) => Effect.fail(ChunkNotLoaded.make({ cause })))
 
-/** The page's Better Auth client, for the access screens. */
+/**
+ * The page's Better Auth client, for the access screens.
+ *
+ * @category constants
+ */
 export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
   signIn: flow(betterAuthClient.signIn, asChunk),

@@ -35,16 +35,26 @@ import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { addOpen } from "./People.atoms.ts"
 
-/** What the email box says when it is empty: the contract's own sentence for an email left out of `AddPerson`. */
+/**
+ * What the email box says when it is empty: the contract's own sentence for an email left out of `AddPerson`.
+ *
+ * @category constants
+ */
 export const emailMissing = "Give the email the person signed up with."
 
 /**
  * What it says of an email the contract does not read as one: the sentence `sayError` says when the server refuses
  * the email of a request.
+ *
+ * @category constants
  */
 export const emailRefused = "Email was not accepted. Check it and try again."
 
-/** What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`. */
+/**
+ * What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`.
+ *
+ * @category constants
+ */
 export const roleRefused = "Choose a role: viewer, editor or admin."
 
 /**
@@ -91,11 +101,14 @@ export const AddPersonForm = AddPersonFields.pipe(
   $I.annotate("AddPersonForm", { description: "The Add person form, read into the AddPerson that is sent" })
 )
 
-/** The `AddPerson` the form sends. */
 export type AddPersonForm = typeof AddPersonForm.Type
 
-/** What the Add person form holds as typed: the email as typed, and the role chosen. */
 export declare namespace AddPersonForm {
+  /**
+   * What the Add person form holds as typed: the email as typed, and the role chosen.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: string
     readonly role: Role.Encoded
@@ -147,5 +160,9 @@ export const addPersonFormFor = (words: WordsShape) =>
     }
   })
 
-/** The English add-person form for callers without a reader. */
+/**
+ * The English add-person form for callers without a reader.
+ *
+ * @category constants
+ */
 export const addPersonForm = addPersonFormFor(English.words)

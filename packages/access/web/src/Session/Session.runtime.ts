@@ -91,14 +91,22 @@ export const configureSession = (options: SessionSetup): void => {
 export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>(
   $I.id("SessionUnreadable")
 )("SessionUnreadable", {}, { description: "The session answer could not be read." }) {}
-/** `SessionUnreadable` encoded. */
 export declare namespace SessionUnreadable {
+  /**
+   * The tag that identifies a response the session decoder could not read.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SessionUnreadable"
   }
 }
 
-/** Why the session is not known: the network, an answer that is not a session, or its decoder's code not loaded. */
+/**
+ * Why the session is not known: the network, an answer that is not a session, or its decoder's code not loaded.
+ *
+ * @category models
+ */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded
 
 /** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */

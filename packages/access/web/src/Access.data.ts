@@ -10,6 +10,8 @@ import type { Role } from "@inventory/kernel/Role"
 /**
  * The keys the access screens cache under. A change to who is in the organization makes `people` stale and writes an
  * audit line, so `activity` too.
+ *
+ * @category constants
  */
 export const accessKeys = {
   /** Who is signed in and as whom (`useSession`): fetched once per page load, dropped on sign-in or a switch. */
@@ -19,10 +21,18 @@ export const accessKeys = {
   people: ["people"]
 } as const
 
-/** The short label for each membership role, shared by People and the test account choices. */
+/**
+ * The short label for each membership role, shared by People and the test account choices.
+ *
+ * @category constants
+ */
 export const roleWords = { viewer: "Viewer", editor: "Editor", admin: "Admin" } as const satisfies Record<Role, string>
 
-/** What each role may do, as People's role boxes say it beside its label. */
+/**
+ * What each role may do, as People's role boxes say it beside its label.
+ *
+ * @category constants
+ */
 export const roleCapabilityWords = {
   viewer: "can look",
   editor: "can import",
