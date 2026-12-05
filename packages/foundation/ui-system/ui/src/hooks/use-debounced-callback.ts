@@ -99,7 +99,8 @@ export const useDebouncedCallback: {
    * press()
    * action = "clear"
    * press()
-   * await Effect.runPromise(Effect.sleep(Duration.millis(30)))
+   * const cancellationWindow = Effect.sleep("30 millis")
+   * await Effect.runPromise(cancellationWindow)
    * calls // => []
    * action = "steel"
    * press()
