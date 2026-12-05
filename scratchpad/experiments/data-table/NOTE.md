@@ -1096,6 +1096,89 @@ The tab keeps saying in its note above the table that it is a held list, not the
 - The View list's grips are buttons inside the popover, so Tab inside the open list now stops on them. The list's
   own items and their order are unchanged.
 
+## Build 3 step B, "Keyboard movement through cells"
+
+### What was built
+
+- The grid's moves are data and one pure rule. `primitives/GridMove.ts` holds a line (the headings, a group's row, an
+  item's row, the totals), a cell named by its line's key and its column's id, the cell holding the tab stop with the
+  places it had, the keys the grid reads and what a key does (`Focus`, `Open`, `Close`, `Stay`, `Pass`).
+  `primitives/GridMove.rules.ts` decides: `gridKeyOf` (which key presses are the grid's), `gridIntent` (where a key
+  goes), `settle` (which cell holds the stop when its own is no longer drawn), `pageLines` and `revealDelta` (how far
+  the region scrolls so a focused cell clears the held heading, columns and totals).
+- The table is one tab stop. Up and Down move a line over the heading, the groups' rows, the rows and the totals; Left
+  and Right a cell; Home and End to a row's ends; Ctrl+Home to the heading's first cell and Ctrl+End to the totals'
+  last; Page Up and Page Down by the lines a screen holds, never past the first or the last body line. Enter or Space
+  on a heading or a total opens its menu (the button's own press). A group's row is one stop: Left closes it, Right
+  opens it, Enter or Space toggles it, and it keeps the column it was entered from, so Down goes on in that column.
+  Every key the grid reads and that moves nothing is kept from the browser and the control: Down on the totals opens
+  no menu, an arrow at an edge scrolls nothing, Space on a cell does not page the region. Tab leaves the grid, and
+  Shift+Tab comes back to the cell left. `/`, Ctrl+Shift+S, Ctrl+Shift+F, F2, Backspace and Delete are not the grid's.
+- The frame marks each row with its line (`data-grid-line`, `data-grid-kind`, `data-grid-open`) and each cell with its
+  column (`data-grid-column`); a heading's and a total's menu button and a group's button are their cell's focus
+  target (`data-grid-target`). Every cell and button is drawn with `tabindex="-1"`; `primitives/GridRegion.runtime.ts`
+  reads the lines and columns from the drawn table, asks the rules, and gives the one stop `tabindex="0"`. The stop
+  lives in the frame's atom (`primitives/GridFocus.atoms.ts`, one per drawn frame, never in the address).
+- Focus followed: a click on a cell or a heading, and a menu giving focus back, make that cell the stop. Each draw that
+  adds or removes rows or cells settles the stop again: a hidden column hands it to the column now in its place, a
+  filtered or closed-away row to the row now at its place, the heading only when no row is left. When the focused
+  cell itself went (Hide from its own menu), focus goes to the settled cell.
+- A focused cell shows the theme's focus ring (`ring-ring`, inset), as the menu buttons already did; a group's button
+  keeps the button's own ring.
+- The resize handle's keys stay its own (`resizeKey`): the grid reads no F2, and on the handle it passes Left, Right,
+  Enter and Escape to it and keeps every other key from moving off it.
+- A heading's or a total's menu now gives focus back to its button without scrolling (`returnFocusInPlace`). Before,
+  Escape from a totals menu scrolled the rows by 666 px; seen at build A's last commit and gone after.
+- Tests: `primitives/GridMove.test.ts` (each case of the ruling), `primitives/GridMove.property.test.ts` (over any
+  outline of groups, rows and columns: a key lands on a cell that exists, the stop names one, Down then Up and Right
+  then Left come back, the page keys stay in the body, Ctrl+Home and Ctrl+End are fixed points, a cell scrolled into
+  view lies in the room that shows rows), and markup tests on the frame (lines and columns marked, no `tabindex="0"`
+  in the markup, no role added).
+- Not built: entering a cell that holds controls with Enter and leaving it with Escape. No body cell holds a control
+  today (the cells, Every type's Blanks included, draw text), so there is nothing to enter; a future link in a cell
+  would need it, and no test yet stops one from adding a Tab stop.
+
+### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/build3-B-*`)
+
+- Tab from View: focus on Name's heading, the only element of the table with `tabindex="0"`. Down: row 1's Name,
+  "Brass Washer M6". Right three times: UoM, "BX". Up: UoM's heading. Enter: its menu, Asc, Desc, Hide, Group by,
+  Move left, Move right, Pin to start. Escape: back on UoM's heading. Down: "BX" again.
+- From a heading, End: Vendors' heading (a plain label, the cell itself focused). Home: Name's heading. Ctrl+End:
+  "Calculation under Vendors", the region unscrolled; Down there: still on it, no menu. Enter: None, Count, Filled,
+  Distinct; Escape: back on it with the region still at the top.
+- From the totals, Up: the last row, scrolled so its foot sits on the totals (0 px between). Page Up: 17 rows up,
+  its top on the heading's foot (0 px). Page Down twelve times: the last row, and no further. Ctrl+Home, Down twice:
+  "Oak Sanding Disc", the region back at the top. Tab: out of the table. Shift+Tab: back on "Oak Sanding Disc". `/`:
+  the search box. Ctrl+Shift+S from a cell: the Sort menu opened. Space on a cell: nothing moved or scrolled.
+- Rows under the heading: focus on row 4, the region scrolled 400 px, Up: row 3 drawn with its top on the heading's
+  foot (the region at 74 px).
+- A click on Unit cost's heading (its menu opened), Escape, Right: Qty on hand's heading. Unit cost's own menu, Hide:
+  focus on Qty on hand's heading, which now stands in its place.
+- `?group=category`: from Unit cost's heading, Down: the "components · 29 items" button; Down: row 1's Unit cost,
+  "$26.99"; Up, Up: Unit cost's heading. On the group's button, Left: `aria-expanded` false; Left again: unchanged;
+  Right: true; Enter and Space each toggled it.
+- F2 on Unit cost's heading: "Resize Unit cost", "104 pixels"; Right twice: 120 px; Up: still on the handle; Escape:
+  Unit cost's heading.
+- Every column shown with Unit cost pinned to the start: from row 1's Unit cost, End: Added, the region scrolled
+  720 px; Left twelve times: SKU, scrolled to 200 px so SKU starts at the pinned column's edge; Left: Name, scrolled
+  to 0; Left: Unit cost, nothing scrolled. Every type: Tab, End, Down, Left, Ctrl+End, Up all moved as on Items,
+  Blanks (the display-only end column) included.
+- The focus ring on a row's UoM cell, light and dark: a green ring inside the cell; on a group's button, the button's
+  own soft ring (`build3-B-focus-cell-light.png`, `build3-B-focus-group-light.png`, `build3-B-focus-cell-dark.png`).
+- At rest, against the record taken before the step: the headings, set and drawn widths, the first row, the totals
+  row, every heading menu's entries, the totals menu, the View list, every column's widths with all shown and the
+  first three cards at 390x844 read the same. What differs: the cells' markup carries the new attributes, and the
+  table holds one Tab stop where it held 15.
+
+### Differences left, each explained
+
+- Tab into the table while the rows are scrolled scrolls them when the stop is a heading or a total: Chrome scrolls a
+  held row's button "into view" before any listener runs (900 px became 567). Today's frame did the same with its 15
+  stops; the arrow keys never do it (they focus without scrolling and scroll by `revealDelta`). Not fixed.
+- Ctrl+Home and Ctrl+End reach the held heading and totals without scrolling the rows, since both are always in view.
+- The rows are read from the drawn table. Build C draws only some rows of a long list, so its window has to tell the
+  rules about the lines it does not draw (Page Down, Ctrl+End).
+
 ## Still provisional
 
 Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04. No
@@ -1138,8 +1221,10 @@ decision settles what each assumes; each is one named place, so an answer is a s
   unpinned column fit the frame together; Pin to start is not offered past that, and a width is capped by it. A
   frame that narrows after pinning is not checked again. Handed up by build 3 step A.
 - The keyboard's step (`widthStep`, `table/TableView.rules.ts`): 8 px. Reaching the handle and resetting it
-  (`resizeKey`, `primitives/ColumnResize.rules.ts`): F2 from the heading's menu button, Enter or a double click
-  resets. Handed up by build 3 step A, to be read again with build B's keyboard grid.
+  (`resizeKey`, `primitives/ColumnResize.rules.ts`): F2 from the heading, Enter or a double click resets. Handed up
+  by build 3 step A; build B's grid keeps F2 for it (the grid reads no F2).
+- The table's semantics (the `Table` in `primitives/DataTable.component.tsx`): a plain table with the arrow keys
+  added as one tab stop, no `role="grid"`. Handed up by build 3 step B.
 - A card's heading (the card builder, `DataTable.screen.tsx`): the title column whatever was moved or pinned; the
   other lines follow the table's order. Handed up by build 3 step A.
 

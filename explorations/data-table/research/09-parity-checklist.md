@@ -241,6 +241,22 @@ each heading menu lists today's entries first. Seen at 1440x900 light and dark a
 | G5 | Cards | Same, plus | A card's lines follow the table's order; its heading stays the title column (PROVISIONAL, the card builder in `DataTable.screen.tsx`). Cards never move, pin or size. Seen at 390. |
 | G6 | The first drawn column | Changed | The group's button and the totals' row count stay in the first drawn column, as before; a moved or pinned narrow column there now holds them. At 122 px (Active moved first) the group's name is cut to nothing ("· 29 items"), and the count gives way to a calculation chosen under that column. Handed up, not changed. Seen. |
 
+## Rows build 3 step B adds
+
+Keyboard movement through the cells, built on `data-table/slice-5-handled` after step A. With nothing focused, the
+"Derived" tab reads as before: headings, set and drawn widths, the first row, the totals row, every heading menu, the
+totals menu, the View list, the widths with every column shown and the first three cards at 390 matched the record
+taken before the step. Seen at 1440x900 light and dark.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| K1 | The table's Tab stops (changes C11) | Changed | The table is one Tab stop where it held 15: Tab from View reaches Name's heading, Tab leaves the table, Shift+Tab comes back to the cell left. A click on a cell or a heading, or a menu giving focus back, makes that cell the stop. The table keeps its table semantics, no `role="grid"` (PROVISIONAL, the `Table` in `primitives/DataTable.component.tsx`). Seen. |
+| K2 | Arrows, Home, End and the page keys (C11) | Same, plus | Up and Down over the heading, the groups' rows, the rows and the totals; Left and Right along a line; Home and End to its ends; Ctrl+Home to Name's heading, Ctrl+End to the totals' last cell; Page Up and Page Down by the rows a screen holds (17 at 900 px), never past the first or the last body row. One pure rule, `gridIntent` (`primitives/GridMove.rules.ts`), held by `GridMove.test.ts` and `GridMove.property.test.ts`. Seen. |
+| K3 | A focused cell in view (C11) | Same, plus | A cell moved to is scrolled clear of the held heading, the totals and a pinned column (0 px between, seen at each), and nothing scrolls when it is already clear. The theme's focus ring (inset) shows the cell, in light and dark. Tab into the table while the rows are scrolled still scrolls them when the stop is a heading or a total, as today's frame does. Seen. |
+| K4 | Menus and groups by key (C11) | Same, plus | Enter or Space on a heading or a total opens its menu; Escape gives focus back to it without scrolling (before, Escape from a totals menu scrolled the rows 666 px). On a group's row Left closes it, Right opens it, Enter and Space toggle it, and Down goes on in the column it was entered from. Seen. |
+| K5 | The resize handle by key (changes G3) | Same, plus | F2 on a heading reaches its handle (the grid reads no F2); there Left and Right size, Enter resets, Escape returns, and the grid's other keys stay on it (PROVISIONAL `resizeKey`). Seen: 104 to 120 pixels, Up stayed, Escape back on the heading. |
+| K6 | A cell that holds controls (C11) | Missing | Enter to go into a cell's controls and Escape to leave them: no body cell holds a control yet (Every type's Blanks draws text), so nothing was built. |
+
 ## Rows slice 4 adds or changes
 
 Three more answers of 2026-12-04, built on `data-table/slice-4-headings-and-answers`. Read from the source and its
