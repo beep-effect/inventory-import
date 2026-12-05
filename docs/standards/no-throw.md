@@ -33,7 +33,10 @@ failure channel, and `globalErrorInEffectCatch` refuses it as what a `catch` cal
   before `configureCatalog` is a `ManagedRuntime` whose layer dies with `CatalogUnbound`, so a call rejects, a fork
   dies and a run ends in that defect (`packages/catalog/web/src/Catalog.runtime.ts`).
 - **In a build plugin**, the plugin API's own failure: Vite's and Rollup's `this.error(message)` in a hook.
-- **In a plain script**, the message on standard error and `process.exit(1)`.
+- **In a first-party executable**, return an expected failure to `runMain`. Its default teardown sets the status.
+  When the failure needs a specific status, carry it on the typed failure with `Runtime.errorExitCode`. A custom
+  teardown is appropriate when the status depends on the whole `Exit`.
+  [Exit-code decision](../../explorations/ideal-architecture/decisions/2026-12-05-process-exits-teardown.md).
 - **In a test**, the test runner's own: `assertTrue(S.is(X)(value), "…")` from `@effect/vitest/utils` narrows as the
   throw did, and `fail("…")` from there ends a test with words.
 - **A test double that must fail as the platform does** (a `localStorage` that refuses with a `SecurityError`, a
