@@ -17,11 +17,11 @@ import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
@@ -860,7 +860,10 @@ export const ItemStoreD1 = Layer.effect(
               eq(item.organizationId, r.org),
               eq(item.id, r.id),
               eq(item.revision, r.edit.revision),
-              or(...A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${item[column]} IS NOT ${value}`))
+              // Compare only supplied keys. A null clears the column. An omitted key keeps its value.
+              or(
+                ...A.map(Struct.keys(r.edit.columns), (column) => sql`${item[column]} IS NOT ${r.edit.columns[column]}`)
+              )
             )
           )
       )

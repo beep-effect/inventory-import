@@ -58,7 +58,10 @@ const roundTripWith = (project: (row: Record<string, unknown>) => unknown) =>
     yield* d1.run(insert(trip.row))
     const back = yield* Drizzle.query((db) => db.select().from(trip.table))
     const name = getTableConfig(trip.table).name
-    expect(back, name).toEqual([trip.row])
+    expect(
+      back,
+      `${name}: for an intended new column, add its key and expected stored value to catalogFixtures.${name} in packages/catalog/host/test/support/catalogTables.ts.`
+    ).toEqual([trip.row])
     const decode = S.decodeUnknownEffect(S.Array(trip.schema))
     const actual = yield* decode(A.map(back, project))
     const expected = yield* decode([project(trip.row)])
