@@ -45,3 +45,67 @@ The numbers below follow the acceptance list in [SPEC](../SPEC.md).
 | 13 | Boundary tests passed | The 42-test `Boundaries.test.ts` run covers the forbidden dependency in the non-host layers. |
 
 For the app slow checks I ran `bun run test:slow MigrationsRehoused ItemSearch AuthSchema QueryPlans MigrationCommands ItemChecks AuthChecks --maxWorkers 2` in `apps/inventory`. Seven files and 21 tests passed. The brief points to a fast MigrationCommands file. The two named refusal cases live in the slow suite on this commit. The app fast AuthSchema and Parity run passed nine tests across two files.
+
+## Historical migration on screen
+
+I checked out `1c6797e6b`, the parent of the re-housing commit `86bcd8e51`, in a nested review checkout and ran
+`bun run db:reset`. I opened its local Vite app, clicked **Use items_messy.csv**, opened Match, and returned to
+Review. Review read 200 rows and showed **Import 155, skip 45**. Confirm read **Import 155 items?**. I clicked
+**Import 155 items** and read **Imported 155**, **Not imported 45** and **Already there 0**. **View items** opened
+Items with **155 items**.
+
+I stopped Vite, switched that same checkout to `45fdc8db4`, installed its locked dependencies and ran
+`bun run db:migrate`. The command recorded 14 migration aliases and applied nine new migrations. The Vite
+predev rerun read `Local database: up to date.` The same database still showed **155 items** on Items and held 155
+rows in each of `item` and `itemRow` by a read-only SQLite count. Acceptance 2 is proved.
+
+## Sign-up and sign-in on screen
+
+I used the fresh Vite database created by the root dev pre-migration command and started the app's Vite target on
+port 5197 with the local invitation setting `SIGN_UP=step16-reader@example.test`. I signed out of the seeded
+account, clicked **Create an account**, and read **For an email that has been invited. You will be the admin of a
+new organization.** I typed **Step Sixteen**, **step16-reader@example.test**, a generated local test password,
+and **Step Sixteen Inventory** into the four fields. **Create account** opened the app with **Step Sixteen
+Inventory, Admin**. I clicked **Sign out** and read **Sign in**. I entered the same email and password and clicked
+**Sign in**. The organization menu again showed **Step Sixteen Inventory, Admin**. Acceptance 9 is proved.
+
+## Stores
+
+Acceptance 11's command wiring is proved. Acceptance 13's Studio observation is recorded below. The store
+requirement in acceptance 12 fails. The access and catalog adapters use Drizzle queries and the statement
+bridge. TB-18 lists the FTS table and triggers, but it has no entries for the hand-written SELECT statements
+embedded in the store builders. For example, compare **What stays hand-written SQL** with these sites:
+
+- [ItemStore](../../../packages/catalog/host/src/ItemStore.adapter.ts#L408) embeds `SELECT 1 FROM itemSearch …`
+  in a select expression.
+- [ImportBatchStore](../../../packages/catalog/host/src/ImportBatchStore.adapter.ts#L538) uses a hand-written
+  `(SELECT 1)` source in a write.
+- [importLists](../../../packages/catalog/host/src/internal/importLists.ts#L547) uses a hand-written
+  `(SELECT … AS actor)` source in a write.
+
+The reasons for several fragments are in [step 14's inventory](2026-12-04-step-14-catalog-stores.md#what-stays-raw-so-far).
+The acceptance line names TB-18 as the required location.
+
+## Root dev browser run
+
+The first root `bun run dev` started at `http://localhost:1337`. Chromium displayed **Could not open the app**.
+`GET /api/v1/identity/session` returned HTTP 500. The Worker logged `This promise was created by a request that
+has since ended, so it can never settle` with the `handle_cross_request_promise_resolution` flag. I restarted the
+same local stack after its optimizers had run. The second start loaded the seeded admin and the empty Upload page.
+
+On the retry I clicked **Use items_messy.csv**. The app opened Review automatically. I opened Match and read
+**items_messy.csv · 15 of 15 fields matched**. Review read **200 rows read**, **20 values fixed for you** and
+**Ready 155**. I clicked **Import 155, skip 45**, read **Import 155 items?**, and clicked **Import 155 items**.
+Result showed **Imported 155**, **Not imported 45**, and **Already there 0**. **View items** opened Items with
+**155 items**. After typing **Aluminum** in **Search items**, I read **12 of 155 items, best matches first**, with
+**Aluminum Coil**, SKU **CJH-7015**, in the table. Acceptance 8 is proved.
+
+`bun run beep app db violations --database <absolute SQLite path>` counted 444 rules and zero violations on the
+imported local Vite database. I ran the same command on the Alchemy dev database after its first import.
+
+In Studio I connected the browser to `127.0.0.1:4983` and opened **item**. Chromium's loopback permission
+blocked the first attempt, so I retried in a separate headless profile with `LocalNetworkAccessChecks` disabled
+for that process. After the import, **Refresh rows** showed **155** and the **Aluminum Washer M6** and
+**Aluminum Spring** rows. I made no edits in Studio. Acceptance 13's Studio observation is proved.
+
+Screenshots are in the review worktree's ignored `.scratch/shots/` directory.
