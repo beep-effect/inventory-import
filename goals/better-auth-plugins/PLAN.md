@@ -34,4 +34,4 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 
 ## Current blocker
 
-None for steps 2 and 3. Steps 8, 10, 12, 17, 18 and 19 each wait on the decision of Benjamin's named in their row. A step added: staging moves to PostgreSQL before step 20, as [he chose](../../explorations/better-auth/decisions/2026-12-05-postgresql-serves-integration-then-staging.md).
+None for steps 2 and 3. Steps 8, 10, 12, 17, 18 and 19 each wait on the decision of Benjamin's named in their row. Step 20 moves staging to PostgreSQL, as [he chose](../../explorations/better-auth/decisions/2026-12-05-postgresql-serves-integration-then-staging.md).
