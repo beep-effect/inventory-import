@@ -123,8 +123,11 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
         "Invitation.table.ts",
         "Member.table.ts",
         "Organization.table.ts",
+        "OrganizationRole.table.ts",
         "RateLimit.table.ts",
         "Session.table.ts",
+        "Team.table.ts",
+        "TeamMember.table.ts",
         "User.table.ts",
         "Verification.table.ts"
       ])

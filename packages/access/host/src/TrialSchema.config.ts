@@ -66,7 +66,8 @@ export const sessionColumns = () => ({
   userId: text("userId")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
-  activeOrganizationId: text("activeOrganizationId")
+  activeOrganizationId: text("activeOrganizationId"),
+  activeTeamId: text("activeTeamId")
 })
 
 /**
@@ -208,7 +209,8 @@ export const member = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").default("member").notNull(),
     createdAt: timestamp("createdAt").notNull(),
-    name: text("name")
+    name: text("name"),
+    definedRole: text("definedRole")
   },
   (table) => [index("member_organizationId_idx").on(table.organizationId), index("member_userId_idx").on(table.userId)]
 )
@@ -232,11 +234,77 @@ export const invitation = pgTable(
     createdAt: timestamp("createdAt").notNull(),
     inviterId: text("inviterId")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" })
+      .references(() => user.id, { onDelete: "cascade" }),
+    teamId: text("teamId")
   },
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email)
+  ]
+)
+
+/**
+ * A named group of one organization's members. It grants nothing on items or imports.
+ *
+ * @category constants
+ */
+export const team = pgTable(
+  "team",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    memberCount: integer("memberCount").notNull().default(0),
+    organizationId: text("organizationId")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt")
+  },
+  (table) => [index("team_organizationId_idx").on(table.organizationId)]
+)
+
+/**
+ * One sign-in account in one team.
+ *
+ * @category constants
+ */
+export const teamMember = pgTable(
+  "teamMember",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("teamId")
+      .notNull()
+      .references(() => team.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    membershipKey: text("membershipKey").unique(),
+    createdAt: timestamp("createdAt")
+  },
+  (table) => [index("teamMember_teamId_idx").on(table.teamId), index("teamMember_userId_idx").on(table.userId)]
+)
+
+/**
+ * An admin-defined role. `base` is admin, editor or viewer. `permission` is the plugin permissions it keeps.
+ *
+ * @category constants
+ */
+export const organizationRole = pgTable(
+  "organizationRole",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organizationId")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    permission: text("permission").notNull(),
+    base: text("base").notNull(),
+    createdAt: timestamp("createdAt").notNull().defaultNow(),
+    updatedAt: timestamp("updatedAt")
+  },
+  (table) => [
+    index("organizationRole_organizationId_idx").on(table.organizationId),
+    index("organizationRole_role_idx").on(table.role)
   ]
 )
 
@@ -466,6 +534,9 @@ export const authRelations = defineRelationsPart(
     organization,
     member,
     invitation,
+    team,
+    teamMember,
+    organizationRole,
     scimConnectionBinding,
     scimIdentityTombstone,
     scimSubject,
@@ -536,6 +607,36 @@ export const authRelations = defineRelationsPart(
       invitations: r.many.invitation({
         from: r.organization.id,
         to: r.invitation.organizationId
+      }),
+      teams: r.many.team({
+        from: r.organization.id,
+        to: r.team.organizationId
+      })
+    },
+    team: {
+      organization: r.one.organization({
+        from: r.team.organizationId,
+        to: r.organization.id
+      }),
+      teamMember: r.many.teamMember({
+        from: r.team.id,
+        to: r.teamMember.teamId
+      })
+    },
+    teamMember: {
+      team: r.one.team({
+        from: r.teamMember.teamId,
+        to: r.team.id
+      }),
+      user: r.one.user({
+        from: r.teamMember.userId,
+        to: r.user.id
+      })
+    },
+    organizationRole: {
+      organization: r.one.organization({
+        from: r.organizationRole.organizationId,
+        to: r.organization.id
       })
     },
     member: {

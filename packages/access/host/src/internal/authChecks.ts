@@ -19,9 +19,12 @@ import {
   AuthAccountRow,
   InvitationRow,
   MemberRow,
+  OrganizationRoleRow,
   OrganizationRow,
   RateLimitRow,
   SessionRow,
+  TeamMemberRow,
+  TeamRow,
   UserRow,
   VerificationRow
 } from "./authRows.ts"
@@ -31,6 +34,9 @@ const rows = {
   invitation: InvitationRow,
   member: MemberRow,
   organization: OrganizationRow,
+  organizationRole: OrganizationRoleRow,
+  team: TeamRow,
+  teamMember: TeamMemberRow,
   rateLimit: RateLimitRow,
   session: SessionRow,
   user: UserRow,

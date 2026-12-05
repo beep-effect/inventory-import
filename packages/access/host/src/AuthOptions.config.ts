@@ -6,7 +6,9 @@
  *
  * The one thing not to break: the organisation plugin shares the app's `organization` and `member` tables, and
  * its roles are exactly the app's three. `member.role` has a CHECK constraint, so a fourth role is refused by the
- * database before any handler sees it.
+ * database before any handler sees it. An admin-defined role is a separate row: it names one of the three as its
+ * base and can only take the plugin's permissions away from that base. `member.definedRole` points at it.
+ * `member.role` stays admin, editor or viewer, so the existing rules and audit lines keep reading those three.
  *
  * @packageDocumentation
  */
@@ -54,10 +56,11 @@ import { signUpClosedMessage } from "@inventory/access-domain/Session/SignUp.rul
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 import { SignUpEmail } from "@inventory/access-domain/Session/values/SignUpEmail.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import type { Role } from "@inventory/kernel/Role"
+import { Role } from "@inventory/kernel/Role"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
+import { definedRoleLimits } from "./DefinedRole.plugin.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -586,11 +589,12 @@ export const authRules = (input: AuthRulesInput) => {
         customPasswordCompromisedMessage: pwnedPasswordMessage
       }),
       organization({
-        // No `ac`: it is read only for dynamic (database-stored) roles, which this app does not use.
         roles: organizationRoles,
         creatorRole: "admin",
         allowUserToCreateOrganization: true,
         organizationLimit: 5,
+        teams: { enabled: true },
+        dynamicAccessControl: { enabled: true },
         schema: {
           organization: {
             additionalFields: {
@@ -602,12 +606,28 @@ export const authRules = (input: AuthRulesInput) => {
             }
           },
           // The app's `member.name` is NOT NULL; the hook below fills it. Reads prefer the user's current name.
-          member: { additionalFields: { name: { type: "string", required: false, input: false } } }
+          // `definedRole` names an organizationRole row. The stored role stays one of the three.
+          member: {
+            additionalFields: {
+              name: { type: "string", required: false, input: false },
+              definedRole: { type: "string", required: false, input: false }
+            }
+          },
+          organizationRole: {
+            additionalFields: {
+              base: {
+                type: "string",
+                required: true,
+                validator: { input: S.toStandardSchemaV1(Role) }
+              }
+            }
+          }
         },
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
         }
       }),
+      definedRoleLimits,
       // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
       // session, so a refused sign-in leaves it as it was. It takes the session cookie's path, SameSite and Secure, is
       // readable by the page and lasts 30 days. Nothing is stored in the database.
