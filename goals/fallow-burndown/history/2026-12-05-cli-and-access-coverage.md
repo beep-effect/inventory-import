@@ -65,3 +65,5 @@ The migration publishes the receipt after the document writes succeed.
 Two additional temporary-repository cases change a real document at those boundaries. One changes a later
 target during the first pass. The other changes the first target after the replacement is prepared.
 Both check the diagnostic, the competing writer's bytes, the untouched sibling and the absence of a receipt.
+
+The [XLSX writer coverage comparison](2026-12-05-xlsx-escaping.md) records the earlier change to worksheet escaping.
