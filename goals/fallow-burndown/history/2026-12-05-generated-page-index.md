@@ -18,3 +18,7 @@ page. They inspect the staged blobs and confirm that a failed write leaves the i
 
 The change gives index reads one shared error path and groups the two checks for unstaged input. The task
 still generates each page in order and stages the named paths after both writes succeed.
+
+The first hosted comparison exposed a fixture error in three assertions that read the working tree. The
+corrected test-only revision `2532f28ea` uses the repository service's text reader and checks the same strings.
+The staged-blob assertions still use Git directly.
