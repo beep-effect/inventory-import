@@ -24,6 +24,7 @@ import { browserHandoff } from "./BrowserHandoff.config.ts"
 import { loopbackIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
+import { organizationSso } from "./Sso.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
 
@@ -64,5 +65,6 @@ export const authPlugins = (input: {
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
   ...O.toArray(input.directory),
+  organizationSso,
   ...O.toArray(O.flatten(O.fromUndefinedOr(input.oneTap)))
 ]

@@ -63,6 +63,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores, withDeclared } from "./AuthComposition.config.ts"
 import { definedRoleLimits } from "./DefinedRole.plugin.ts"
 import { type SocialProviders, socialAuthOptions } from "./SocialSignIn.config.ts"
+import { ssoSession } from "./SsoSession.rules.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -336,6 +337,40 @@ export const refusalTranslations = {
   }
 } satisfies Record<Shipped, Record<string, string>>
 
+/**
+ * A password or provider session opens in the person's earliest organisation. An SSO callback does not use this: it
+ * names the provider's organization or it is refused.
+ */
+const earliestOrganizationSession = (
+  session: { readonly token: string; readonly userId: string },
+  context: GenericEndpointContext | null
+) =>
+  isHandoffSession(session.token)
+    ? Effect.undefined
+    : O.match(O.fromNullishOr(context), {
+        onNone: () => Effect.undefined,
+        onSome: ({ context: { adapter } }) =>
+          authCall({
+            call: "BetterAuth.earliestMembership",
+            run: () =>
+              adapter.findMany<unknown>({
+                model: "member",
+                where: [{ field: "userId", value: session.userId }],
+                sortBy: { field: "createdAt", direction: "asc" },
+                limit: 1
+              })
+          }).pipe(
+            Effect.flatMap(earliestOrganization),
+            Effect.flatMap(
+              O.match({
+                onNone: () => Effect.undefined,
+                onSome: (organizationId) =>
+                  Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
+              })
+            )
+          )
+      })
+
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)
 const sessionRenewalAge = Duration.days(1)
@@ -560,38 +595,18 @@ export const authRules = (input: AuthRulesInput) => {
       },
       session: {
         create: {
-          // A new session opens in the person's earliest organisation, so the app has a tenant from the first
-          // request. They switch with the plugin's `set-active`, which checks membership on the server.
+          // An SSO callback opens the provider's organization. Every other new session opens in the earliest
+          // organisation. They switch with the plugin's `set-active`, which checks membership on the server.
           before: (session, context) =>
             hook(
-              isHandoffSession(session.token)
-                ? Effect.undefined
-                : O.match(O.fromNullishOr(context), {
-                    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
-                    onNone: () => Effect.undefined,
-                    onSome: ({ context: { adapter } }) =>
-                      authCall({
-                        call: "BetterAuth.earliestMembership",
-                        run: () =>
-                          adapter.findMany<unknown>({
-                            model: "member",
-                            where: [{ field: "userId", value: session.userId }],
-                            sortBy: { field: "createdAt", direction: "asc" },
-                            limit: 1
-                          })
-                      }).pipe(
-                        Effect.flatMap(earliestOrganization),
-                        // Nobody's member yet, or their earliest membership did not decode: Better Auth wants undefined
-                        // back when there is nothing to change, and the session opens in no organization.
-                        Effect.flatMap(
-                          O.match({
-                            onNone: () => Effect.undefined,
-                            onSome: (organizationId) =>
-                              Effect.succeed({ data: { ...session, activeOrganizationId: organizationId } })
-                          })
-                        )
-                      )
+              ssoSession({ session, context }).pipe(
+                Effect.flatMap((opened) =>
+                  O.match(opened, {
+                    onNone: () => earliestOrganizationSession(session, context),
+                    onSome: Effect.succeed
                   })
+                )
+              )
             )
         }
       }

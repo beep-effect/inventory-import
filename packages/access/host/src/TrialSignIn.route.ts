@@ -174,7 +174,8 @@ export const trialSignIn = (input: {
       ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
         const path = new URL(request.url).pathname
         const directory = Str.startsWith("/api/auth/scim/v2/")(path)
-        if (!directory && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
+        const sso = path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
+        if (!directory && !sso && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
         const pool = yield* input.connection
         const auth = yield* authFor({ pool, directory })
         const response = yield* auth.handle(request)

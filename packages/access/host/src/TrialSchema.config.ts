@@ -195,6 +195,25 @@ export const verification = pgTable(
 )
 
 /**
+ * An organization's OIDC or SAML provider. Sign-in uses it only after `domainVerified` is set.
+ *
+ * @category constants
+ */
+export const ssoProvider = pgTable("ssoProvider", {
+  id: text("id").primaryKey(),
+  issuer: text("issuer").notNull(),
+  oidcConfig: text("oidcConfig"),
+  samlConfig: text("samlConfig"),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  providerId: text("providerId").notNull().unique(),
+  organizationId: text("organizationId"),
+  domain: text("domain").notNull(),
+  domainVerified: boolean("domainVerified")
+})
+
+/**
  * The organization model expected by the pinned auth adapter. The trial reads its product roster from D1.
  *
  * @category constants
