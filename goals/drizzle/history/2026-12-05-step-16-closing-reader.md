@@ -31,18 +31,21 @@ The numbers below follow the acceptance list in [SPEC](../SPEC.md).
 
 | # | Result | Evidence |
 | --- | --- | --- |
-| 2 | Slow test passed | `MigrationsRehoused.slow.test.ts` applied both historical flat ledgers with the installed Alchemy SQL migrator and checked the hashes and surviving fixture rows. See the browser run below for the real sample. |
+| 1 | Pins and standard verified | Both root catalog pins are exact `1.0.0-rc.6` and share a syncpack group. The config-sync check passed. I read the table standard, its index entry and the Drizzle skill. The repo MCP configuration has no Drizzle server. |
+| 2 | Proved | `MigrationsRehoused.slow.test.ts` applied both historical flat ledgers with the installed Alchemy SQL migrator and checked the hashes and surviving fixture rows. See the browser run below for the real sample. |
 | 3 | Proved | `bun run beep laws boundaries` passed across 43 workspaces. `Boundaries.test.ts` passed 42 tests including the cross-context refusal and layer restrictions. I counted 34 tracked `*.table.ts` files and read the single `sqliteTable` export and SQL name in each. |
 | 4 | Proved | `CatalogTables.slow.test.ts` compared the migrated table inventory, including the named `modelCall` exception, and the declared checks against what SQLite installed. The Catalog run (`bun run test CatalogTables TableRowParity` from its host) passed 34 tests across three files. |
 | 5 | Proved | `bun run db:make-migrations -- --check` printed `The declared tables match the snapshot and the migrated database.` The app check depends on `db:check` in `turbo.json`, and CI runs the package tier. |
 | 6 | Proved | Catalog's `TableRowParity.test.ts` passed in the Catalog run. Access's `AccessTables.slow.test.ts` passed in the 24-test Access slow run, including encoded row parity. |
 | 7 | Failed | The named-check law passed on the declarations. `MigrationCommands.slow.test.ts` passed both the missing-column-check and the misnamed-check refusals. I traced the derived checks through `encodedRules` in the three helpers. The auth and item property suites passed. I found no property test for `importBatch_takeBackId_together` or `activity_reference_trace`. The migrated-table tests compare the stored declarations, including the activity check name, without testing accepted and refused inputs against the corresponding schema invariant. The required count on an export from staging after the step 12 and 15 migrations is outstanding. |
-| 8 | Slow test passed | `MigrationCommands.slow.test.ts` refuses an added `PRAGMA foreign_keys = OFF`. `ItemSearch.slow.test.ts` passed against a fresh migration chain, checking all four triggers and search. See the browser run below. |
-| 9 | Automated checks passed | Both AuthSchema suites and `QueryPlans.slow.test.ts` passed. The model Worker's `SignInDrizzle.slow.test.ts` passed. Both Worker configurations use Drizzle and enable joins. `bun run --cwd apps/inventory build` passed. I searched the emitted site Worker JS and sourcemap source lists. Kysely appears in the minimal adapter's error and comment. No Kysely source module appears in the maps. See the browser run below. |
+| 8 | Proved | `MigrationCommands.slow.test.ts` refuses an added `PRAGMA foreign_keys = OFF`. `ItemSearch.slow.test.ts` passed against a fresh migration chain, checking all four triggers and search. See the browser run below. |
+| 9 | Proved | Both AuthSchema suites and `QueryPlans.slow.test.ts` passed. The model Worker's `SignInDrizzle.slow.test.ts` passed. Both Worker configurations use Drizzle and enable joins. `bun run --cwd apps/inventory build` passed. I searched the emitted site Worker JS and sourcemap source lists. Kysely appears in the minimal adapter's error and comment. No Kysely source module appears in the maps. See the browser run below. |
 | 10 | Proved | The D1 Drizzle slow run passed 26 tests across two files. `Drizzle.slow.test.ts` exercises commit and rollback of a mixed batch, and checks the named `D1CheckRefused` defect on both statement paths. The fast run passed 66 tests. |
-| 11 | Proved | I read both script maps and the entries in `docs/commands.md`. The root forwards migrate and make-migrations, and the app exposes both and Studio. |
-| 12 | See browser run | `bun run --cwd apps/inventory db:studio` opened the Alchemy development database at `http://127.0.0.1:4983`. |
-| 13 | Boundary tests passed | The 42-test `Boundaries.test.ts` run covers the forbidden dependency in the non-host layers. |
+| 11 | Failed | TB-18 omits hand-written SELECT statements used inside the stores. See the store review below. |
+| 12 | Proved | I read both script maps and the entries in `docs/commands.md`. The root forwards migrate and make-migrations, and the app exposes both and Studio. |
+| 13 | Proved on screen | `bun run --cwd apps/inventory db:studio` opened the Alchemy development database at `http://127.0.0.1:4983`. |
+| 14 | Proved | The 42-test `Boundaries.test.ts` run covers the forbidden dependency in the non-host layers. |
+| 15 | Failed | The first import and post-take-back import each wrote 155. A third upload showed 155 already there and no enabled Confirm action. Duplicate Result was not seen on screen. |
 
 For the app slow checks I ran `bun run test:slow MigrationsRehoused ItemSearch AuthSchema QueryPlans MigrationCommands ItemChecks AuthChecks --maxWorkers 2` in `apps/inventory`. Seven files and 21 tests passed. The brief points to a fast MigrationCommands file. The two named refusal cases live in the slow suite on this commit. The app fast AuthSchema and Parity run passed nine tests across two files.
 
@@ -71,8 +74,7 @@ Inventory, Admin**. I clicked **Sign out** and read **Sign in**. I entered the s
 
 ## Stores
 
-Acceptance 11's command wiring is proved. Acceptance 13's Studio observation is recorded below. The store
-requirement in acceptance 12 fails. The access and catalog adapters use Drizzle queries and the statement
+Acceptance 11 fails. The access and catalog adapters use Drizzle queries and the statement
 bridge. TB-18 lists the FTS table and triggers, but it has no entries for the hand-written SELECT statements
 embedded in the store builders. For example, compare **What stays hand-written SQL** with these sites:
 
@@ -101,7 +103,7 @@ Result showed **Imported 155**, **Not imported 45**, and **Already there 0**. **
 **Aluminum Coil**, SKU **CJH-7015**, in the table. Acceptance 8 is proved.
 
 `bun run beep app db violations --database <absolute SQLite path>` counted 444 rules and zero violations on the
-imported local Vite database. I ran the same command on the Alchemy dev database after its first import.
+imported local Vite database. The Alchemy dev database also returned 444 rules and zero violations after its first import.
 
 In Studio I connected the browser to `127.0.0.1:4983` and opened **item**. Chromium's loopback permission
 blocked the first attempt, so I retried in a separate headless profile with `LocalNetworkAccessChecks` disabled
@@ -109,3 +111,38 @@ for that process. After the import, **Refresh rows** showed **155** and the **Al
 **Aluminum Spring** rows. I made no edits in Studio. Acceptance 13's Studio observation is proved.
 
 Screenshots are in the review worktree's ignored `.scratch/shots/` directory.
+
+## Take-back and repeat import
+
+I reopened the first Result and clicked **Take back this import**. The dialog said it would remove the 155
+items created by the file. I clicked **Take back 155 items**. Result showed **removed 155 items** and **Taken
+back 155**. Items showed **0 items** and **No items yet. Import a file to create them.**
+
+I returned to Import and clicked **Use items_messy.csv** again. Review showed **Import 155, skip 45**. I clicked
+it and then **Import 155 items**. Result showed **Imported 155**, **Already there 0** and **Not imported 45**.
+
+I chose the same sample a third time. Review showed **Already there 155**, **Ready 0**, **Needs a decision 24**
+and **Cannot import 21**. The primary action was disabled and read **No items ready yet**. The Result tab was
+disabled. I opened **Already there 155** and then Items, which still showed **155 items**. The duplicate import
+Result specified in the brief was not seen on screen. The stored-row duplicate count was visible in Review.
+
+## Goal status on main
+
+I ran `bun run beep goals done drizzle` before the review PR was opened. It exited 1. The command reads
+`origin/main`, so the output refers to the checkboxes and plan state before this review.
+
+```text
+$ bun run packages/tooling/tool/cli/src/bin.main.ts -- goals done drizzle
+goals/drizzle/SPEC.md has the status active on main, not done
+goals/drizzle/SPEC.md:82 is an unchecked acceptance box: - [ ] `apps/inventory/migrations` holds one folder a migration. A slow test in the app applies the flat folder at
+goals/drizzle/SPEC.md:85 is an unchecked acceptance box: - [ ] `table` is a kind in the registry; every `*.table.ts` holds one table exported under its SQL name; a host
+goals/drizzle/SPEC.md:88 is an unchecked acceptance box: - [ ] Every ordinary stored table is declared. The undeclared usage table `modelCall` is accounted for pending its disposition.
+goals/drizzle/SPEC.md:91 is an unchecked acceptance box: - [ ] Every constrained column has a named check `<table>_<column>_<rule>` or a ledgered reason (the checks law,
+goals/drizzle/SPEC.md:95 is an unchecked acceptance box: - [ ] No migration contains `PRAGMA foreign_keys` (law), and after migrating a fresh database the three search
+goals/drizzle/SPEC.md:97 is an unchecked acceptance box: - [ ] Better Auth runs on `@better-auth/drizzle-adapter` on both Workers; Kysely is gone from the site Worker's
+goals/drizzle/SPEC.md:104 is an unchecked acceptance box: - [ ] Every store of `catalog-host` and `access-host` reads through Drizzle, and writes through Drizzle where
+goals/drizzle/SPEC.md:110 is an unchecked acceptance box: - [ ] The messy sample through Confirm on a fresh database stores 155 items, a take-back removes them, and a second
+goals/drizzle/PLAN.md:29 step 16 is todo, not done or dropped
+goals/drizzle: not complete
+error: script "beep" exited with code 1
+```
