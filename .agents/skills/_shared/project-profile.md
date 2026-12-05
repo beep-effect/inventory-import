@@ -158,6 +158,7 @@ everything no open decision blocks before asking.
 ## Commands
 
 The package manager is bun (`bun run <script>`, `bunx`). Tests are Vitest on Node (`bun run test`), never `bun test`.
-No agent reads or prints `.dev.vars`. Nothing is committed, pushed or deployed unless Benjamin asks in that message.
+No agent reads or prints `.dev.vars`. Follow `CLAUDE.md`, "How we work", for feature-branch pushes, gate merges and
+deployments outside production.
 An agent seat (a fresh, independent context) is launched as the session's routing rules allow; `CLAUDE.md`
 "Sub-agents" names no ontology seat.

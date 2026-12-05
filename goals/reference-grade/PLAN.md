@@ -30,6 +30,7 @@ own pull request.
 | 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is a later goal that command opens | Dependency risk | agent | done |
 | 13 | The walk, in the headless browser at the reference point, written down here | The person's experience | agent | doing [current reference walk](history/2026-12-03-walk-897273c24.md) |
 | 14 | Three trials inside and one outside, each by a fresh agent in a fresh clone, written down here as they went | Approachability | agent | todo |
+| 16 | Apply the [standing merge decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) throughout the plan, including step 3. | Trunk health | agent for gate merges, GitHub stack deploys and approved repository settings. Benjamin for rule changes and acceptance judgments | done |
 | 15 | The re-rating, by reviewers in sessions of their own; the closing note | all | reviewers, then agent | todo |
 
 Step 3 needs step 2's table, because a queue that waits for checks stalls every merge while a check fails by chance.

@@ -67,13 +67,13 @@ the command printed the line. No agent says a goal is complete, in its harness o
 run does on the way:
 
 - **It merges the goal's pull requests when they are green.** The launch is Benjamin's ask for those merges, through
-  `bun run beep pr merge <n> --wait --head <sha>` and no other way. It covers no deploy, no secret, no step the plan
-  names as his and no pull request that is not the goal's
+  `bun run beep pr merge <n> --wait --head <sha>` and no other way. The standing rules govern deploys, secret operations
+  and steps the plan names as Benjamin's
   ([decision](../explorations/ideal-architecture/decisions/2026-12-04-launching-a-goal-authorizes-its-merges.md)).
 - **It waits inside the turn.** A turn that ends is read as finished. Run the merge gate with `--wait` in the
   background and wait on it; do not end the turn to wait for a check, a review or a merge.
-- **It asks and holds the turn at a step that is Benjamin's** (a deploy, a secret, a repository setting, a product
-  decision). A plan names every such step as his. The run asks with the harness's ask tool, names the step and what
+- **It asks and holds the turn at a step that is Benjamin's** (a product or architecture decision, a production release or
+  data export, or a hard stop in [How we work](../CLAUDE.md#how-we-work)). A plan names every such step as his. The run asks with the harness's ask tool, names the step and what
   it unblocks, and carries on when he answers; the goal stays active and the thread reads as waiting on him. The
   condition once ended "or stop when the only work left is a step the plan names as Benjamin's": that clause marked
   goals complete with work left and is gone

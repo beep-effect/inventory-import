@@ -18,7 +18,7 @@ client script, a `.md` twin, an `llms.txt` per package under a root one, and a J
 
 ## Non-goals
 
-Search; versioned docs; an own code ontology or an ontology IRI on a page; `llms-full.txt`; a deploy by an agent.
+Search, versioned docs, a code ontology or ontology IRI on a page, and `llms-full.txt`.
 
 ## Constraints
 
@@ -35,7 +35,7 @@ Search; versioned docs; an own code ontology or an ontology IRI on a page; `llms
 - [ ] A test loads every page's JSON-LD as a graph and finds no blank node.
 - [ ] A module page was seen in the headless browser in light and dark and at 390 px wide, and with JavaScript off;
       the pull request says what was read.
-- [ ] The stack serves the site on a merge to `main`, once Benjamin asks for the deploy.
+- [ ] The stack serves the site in staging on a merge to `main`. Follow the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) for staging and keep production release approval.
 
 ## Decisions
 
