@@ -57,8 +57,11 @@ describe("a group's row, its button and its heading", () => {
       <table>
         <tbody>
           <DataTableGroupRow
+            line="group:packaging"
+            open
             columns={[nameColumn, costColumn]}
             depth={1}
+            titleAt={0}
             toggle={toggle(true)}
             cells={[null, "$205.67"]}
             end={[false, true]}
@@ -67,6 +70,9 @@ describe("a group's row, its button and its heading", () => {
       </table>
     )
     expect(html).toContain("padding-inline-start:1rem")
+    // One stop for the keys: the row names its line and whether it is open, and its button is what focus goes to.
+    expect(html).toContain('data-grid-line="group:packaging" data-grid-kind="Group" data-grid-open="true"')
+    expect(html).toContain('tabindex="-1" data-grid-target=""')
     expect(html).toContain("$205.67")
     expect(A.length(Str.split(html, "<td"))).toBe(3)
   })
@@ -76,8 +82,11 @@ describe("a group's row, its button and its heading", () => {
       <table>
         <tbody>
           <DataTableGroupRow
+            line="group:packaging"
+            open
             columns={[nameColumn, costColumn]}
             depth={0}
+            titleAt={0}
             toggle={toggle(true)}
             cells={["155 items", null]}
             end={[false, true]}
@@ -88,6 +97,31 @@ describe("a group's row, its button and its heading", () => {
     // The button may shrink (its value truncates); the subtotal may not.
     expect(html).not.toContain("inline-flex shrink-0")
     expect(html).toContain('<span class="shrink-0 tabular-nums">155 items</span>')
+  })
+
+  it("puts the button under the title column wherever it is drawn, the cells before it holding their subtotals", () => {
+    const activeColumn = { id: "isActive", width: 122, pin: "None", offset: 0 } as const
+    const html = ReactDOMServer.renderToStaticMarkup(
+      <table>
+        <tbody>
+          <DataTableGroupRow
+            line="group:packaging"
+            open
+            columns={[activeColumn, { ...nameColumn, pin: "None" }, costColumn]}
+            depth={0}
+            titleAt={1}
+            toggle={toggle(true)}
+            cells={[null, null, "$205.67"]}
+            end={[false, false, true]}
+          />
+        </tbody>
+      </table>
+    )
+    const cells = A.drop(Str.split(html, "<td"), 1)
+    expect(A.map(cells, Str.includes("aria-expanded"))).toEqual([false, true, false])
+    expect(cells[0]).toContain('data-grid-column="isActive"')
+    expect(cells[1]).toContain("Packaging")
+    expect(cells[2]).toContain("$205.67")
   })
 
   it("draws the value with no row, as the column's cell draws it", () => {

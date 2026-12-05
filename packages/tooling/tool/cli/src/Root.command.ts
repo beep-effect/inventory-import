@@ -40,6 +40,7 @@ import { releaseCommand } from "./commands/Release/Release.command.ts"
 import { scriptsCommand } from "./commands/RootScripts/RootScripts.command.ts"
 import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
 import { scratchCommand } from "./commands/Scratch/Scratch.command.ts"
+import { secretsCommand } from "./commands/Secrets/Secrets.command.ts"
 import { vendorCommand } from "./commands/Vendor/Vendor.command.ts"
 import { versionSyncCommand } from "./commands/VersionSync/VersionSync.command.ts"
 
@@ -87,6 +88,7 @@ export const rootCommand = Command.make("beep").pipe(
     schemaIdiomsCommand,
     effectIdiomsCommand,
     scratchCommand,
+    secretsCommand,
     scriptsCommand,
     vendorCommand,
     versionSyncCommand

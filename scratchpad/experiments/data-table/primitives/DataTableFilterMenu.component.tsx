@@ -60,6 +60,7 @@ import type { RowDraft } from "../table/FilterMenu.ts"
 import { draftOf, textsFor } from "../table/FilterMenu.rules.ts"
 import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
+import { readerLocale } from "./ReaderLocale.atoms.ts"
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 
 const FILTER_SHORTCUT_KEY = "f"
@@ -753,13 +754,14 @@ function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChan
 
 function DateFilterValue({ filterKey, draft, column, inputId, open, onOpenChange, onFilterUpdate }: FilterValueInputProps) {
   const dir = useDirection()
+  const locale = useAtomValue(readerLocale)
   const listboxId = `${inputId}-listbox`
   const label = column.label
   const startDay = O.filter(A.get(draft.texts, 0), Str.isNonEmpty)
   const endDay = O.filter(A.get(draft.texts, 1), Str.isNonEmpty)
   const startDate = O.getOrUndefined(O.flatMap(startDay, dateOfDay))
   const endDate = O.getOrUndefined(O.flatMap(endDay, dateOfDay))
-  const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none()))
+  const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale))
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>

@@ -50,6 +50,7 @@ import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
  * @packageDocumentation
  */
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
+import { secretCaptureLive } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 type PackageOptions = { readonly dependencies?: ReadonlyArray<string> }
@@ -241,6 +242,7 @@ const runRoot = Effect.gen(function* () {
     Deflate.layer,
     RefusingProxy.layer,
     ProcessSignals.layer,
+    secretCaptureLive,
     LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer))
   ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),

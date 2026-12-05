@@ -21,7 +21,7 @@ import { columnFormats } from "./FormatChoice.rules.ts"
 import { ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { groupableColumns } from "./Group.rules.ts"
-import { chooseTotal, groupRowsBy, hideColumn, initialView, switchCoverage, toggleGroup } from "./TableView.rules.ts"
+import { chooseTotal, groupByPin, groupRowsBy, hideColumn, initialView, switchCoverage, switchTypeIcons, toggleGroup } from "./TableView.rules.ts"
 import { calculationsOf } from "./TotalChoice.rules.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
@@ -345,7 +345,7 @@ describe("a table's view in the address", () => {
     Effect.fnUntraced(function* () {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
       const changes = Arbitrary.schema(
-        S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "End", "None", "Format0", "Format1", "Format5", "Default"])]).pipe(
+        S.Tuple([at, S.Literals(["Hidden", "Shown", "Start", "None", "Format0", "Format1", "Format5", "Default"])]).pipe(
           S.Array
         )
       )
@@ -365,7 +365,8 @@ describe("a table's view in the address", () => {
                 ColumnView.make({
                   ...now,
                   hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
-                  pin: change === "Start" || change === "End" || change === "None" ? change : now.pin,
+                  // A person pins to the start only; a link's pin to the end is refused (its own test).
+                  pin: change === "Start" || change === "None" ? change : now.pin,
                   format:
                     change === "Default"
                       ? O.none()
@@ -379,9 +380,10 @@ describe("a table's view in the address", () => {
       )
       const json = S.encodeResult(TableView.pipe(S.fromJsonString))
       const encode = (view: TableView) => json(view).pipe(Result.getSuccess, O.getOrUndefined)
-      // No held column writes no key, so it reads back as the opened view's held columns (`listKey`).
+      // No held column writes no key, so it reads back as the opened view's held columns (`listKey`); a view comes
+      // back grouped by where its columns are held, as it is drawn.
       const expected = (view: TableView) =>
-        TableView.make({
+        groupByPin(TableView.make({
           columns: A.map(view.columns, (column, index) =>
             ColumnView.make({
               ...column,
@@ -390,7 +392,7 @@ describe("a table's view in the address", () => {
                 : O.getOrElse(A.get(base.columns, index), () => column).pin
             })
           )
-        })
+        }))
       const result = yield* Arbitrary.checkEffect(views, (view) => {
         const back = readView(writeView(view, options), options)
         return A.isReadonlyArrayEmpty(back.refused) && encode(back.value) === encode(expected(view))
@@ -449,6 +451,14 @@ describe("the totals row's choices in the address", () => {
       'coverage: "yes"'
     ])
     expect(read.value).toEqual(chooseTotal(base, name("quantityOnHand"), O.some("Median")))
+  })
+
+  it("writes the type icons as on only while they are, reads them back, and refuses another value with a note", () => {
+    const iconed = switchTypeIcons(base)
+    expect([writeView(base, options), writeView(iconed, options)]).toEqual([[], [["icons", "on"]]])
+    expect(readView(writeView(iconed, options), options)).toEqual({ value: iconed, refused: [] })
+    const read = readView([["icons", "yes"], ["hide", "sku"]], options)
+    expect([read.refused, read.value.typeIcons, read.value.columns[1]?.hidden]).toEqual([['icons: "yes"'], false, true])
   })
 
   it("refuses a second calculation for a column, keeping the first, and a second format too", () => {

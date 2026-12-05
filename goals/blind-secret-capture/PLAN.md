@@ -11,11 +11,11 @@ Use one pull request per repository step and record it here. Where a row covers 
 repository's change in its own pull request in the stated order. For a home file that no repository owns, edit in
 place with a dated backup, except for the obsolete credential backup slated for deletion.
 
-This goal waits for Benjamin's word to start. [Start decision](../../explorations/agent-autonomy/decisions/2026-12-04-the-two-rewrites-start-at-once.md).
+Benjamin started this goal on 2026-12-04. [Start decision](../../explorations/agent-autonomy/decisions/2026-12-04-the-three-builds-start-now.md).
 
 | # | Repository or location | Step | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Inventory Import | Ship the first slice as a CLI command that mints from one provider, writes via stdin and reports the four receipt fields with canary tests. | Start word and write route | todo |
+| 1 | Inventory Import | Ship the first slice as a CLI command that mints from one provider, writes via stdin and reports the four receipt fields with canary tests. | write route | done [history](history/2026-12-04-step-1-mint-and-receipt.md) |
 | 2 | Inventory Import | Add 1Password-native generation and test the same receipt contract. | 1 | todo |
 | 3 | Inventory Import | Add authorized Chrome one-time display capture with blur first. Exercise synthetic values in the agent profile. | 1 and agent sign-in | todo |
 | 4 | Inventory Import | Add local QR seed decoding and the clipboard fallback with Klipper cleanup. Check planted data stays out of output. | 1 | todo |

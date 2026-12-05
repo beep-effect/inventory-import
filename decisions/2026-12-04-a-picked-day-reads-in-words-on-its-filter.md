@@ -12,6 +12,8 @@ options:
   - "In English words, exactly as today's"
 recommended: "In words, in the reader's language"
 answer: "In words, in the reader's language"
+superseded_by:
+  - "decisions/2026-12-04-a-picked-days-month-is-written-in-full#the example Jan 3, 2024 with a short month"
 ---
 
 # A picked day reads in words, in the reader's language, on its filter

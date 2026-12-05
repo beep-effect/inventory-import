@@ -13,6 +13,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -32,7 +33,7 @@ import * as TestClock from "effect/testing/TestClock"
 import * as English from "@beep/locale/English"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
@@ -62,8 +63,10 @@ import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
 import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { upload } from "./support/upload.ts"
 
 const acceptComma = { "row-55": decisionFromFlags({ accepted: ["unitCost"] }) }
@@ -91,28 +94,18 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      ImportStore | TestApiNeeds<"activity" | "imports" | "items">
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
-      const dana = as("mem_dana")
       const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
       const params = { id: staged.id }
       // Dana decides a row Marcus's screen has not shown: the draft moves on by one.
-      const theirs = yield* client.imports
-        .decide({
-          params,
-          payload: SaveRequest.make({
-            over: {},
-            madeOn: R.map(acceptComma, () => staged.revision),
-            set: acceptComma,
-            clear: []
-          })
-        })
-        .pipe(dana)
-      expect(theirs).toEqual({ revision: staged.revision + 1, changed: true, notApplied: [], decidedSince: [] })
+      const theirs = yield* savedBy({ who: Members.dana, id: staged.id, set: acceptComma, clear: [] })
+      expect(theirs).toBe(staged.revision + 1)
 
       // Marcus confirms the picture he has, with a decision of his own he had not sent yet.
       const refused = yield* Effect.flip(
@@ -129,11 +122,11 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           })
           .pipe(marcus)
       )
-      expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs.revision)
+      expect(S.is(DraftMoved)(refused) ? refused.revision : refused).toBe(theirs)
       // Nothing was written: no item, the import open where Dana left it, her decision there and his not.
       expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs.revision, ["row-55"]])
+      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", theirs, ["row-55"]])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(trail, (line) => line.action === "ImportedItems")).toEqual([])
 
@@ -179,7 +172,8 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | RequestRejected
       | InternalServerErrorProblem
       | CrossSiteRequest
-      | HttpClientError,
+      | HttpClientError
+      | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
       ImportStore | TestApiNeeds<"imports" | "items">
     > {
@@ -189,17 +183,12 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
       const before = (yield* client.items.list().pipe(marcus)).length
-      const moved = yield* client.imports
-        .decide({
-          params,
-          payload: SaveRequest.make({
-            over: {},
-            madeOn: { "row-2": staged.revision },
-            set: { "row-2": decisionFromFlags({ out: true }) },
-            clear: []
-          })
-        })
-        .pipe(marcus)
+      const moved = yield* savedBy({
+        who: Members.marcus,
+        id: staged.id,
+        set: { "row-2": decisionFromFlags({ out: true }) },
+        clear: []
+      })
       // The write a handler would send had it read the draft a moment before that save landed.
       const at = yield* DateTime.now
       const write = (expected: number) =>
@@ -225,19 +214,15 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           })
         })
       const stale = yield* store.commit(write(staged.revision))
-      expect(stale).toEqual({ kind: "Moved", revision: moved.revision })
+      expect(stale).toEqual({ kind: "Moved", revision: moved })
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", moved.revision, ["row-2"]])
+      expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", moved, ["row-2"]])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before)
       // On the revision the draft is at, the same write goes in, the unsent rows with it.
-      const written = yield* store.commit(write(moved.revision))
+      const written = yield* store.commit(write(moved))
       expect(written.kind).toBe("Confirmed")
       const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([after.status, after.revision, R.keys(after.decisions)]).toEqual([
-        "Imported",
-        moved.revision + 1,
-        ["row-3"]
-      ])
+      expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Imported", moved + 1, ["row-3"]])
     })
   )
 

@@ -1,9 +1,7 @@
 /**
- * What works on one import's draft through the registry: the member it belongs to, the person's waiting rows, kept
- * under the key of whoever decided them, taken up from a tab that is gone, and let go with their import. The atoms these
- * read and write include `draftOf` and `draftOwnerOf`.
- * A file of its own so that what removes an import can empty its draft and erase its kept rows without knowing how the
- * Review step runs it.
+ * What works through the registry on the rows this browser kept waiting for an import, under the key of whoever decided
+ * them, by a page from before the review was the catalog's model: counted before the page is left, and let go and
+ * named with their import. Nothing keeps rows anew.
  *
  * The one thing not to break: rows are kept, cleared and sent only under the member who decided them, whoever is signed
  * in when the server answers (a switch of organization, or someone else signing in on this page, can fall between the
@@ -17,9 +15,8 @@
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
-import { dual, pipe } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -45,15 +42,13 @@ import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgres
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import { call, catalogRuntime } from "../Catalog.runtime.ts"
-import { leaveRemoved, leaveTakenUp } from "../Notices/Notices.runtime.ts"
+import { leaveRemoved } from "../Notices/Notices.runtime.ts"
 import { dismissalsKey } from "./Dismissals.rules.ts"
-import { draftOf, draftOwnerOf, entriesToSend, keysRead, takeBackDismissalsOf, waitingAtOf } from "./Draft.atoms.ts"
+import { entriesToSend, takeBackDismissalsOf, waitingAtOf } from "./Draft.atoms.ts"
 import { claimKept } from "./Draft.data.ts"
-import { startAgain } from "./Draft.rules.ts"
 import { decisionsIn, eachOnce } from "./DraftNaming.rules.ts"
-import { waiting } from "./DraftSends.rules.ts"
 import { screenParts } from "./ReviewActStorage.rules.ts"
-import { fileNameOf, storedFromText, toStored, toWaiting } from "./StoredWaiting.rules.ts"
+import { fileNameOf, storedFromText, toWaiting } from "./StoredWaiting.rules.ts"
 import { MemberRef } from "./values/MemberRef.value.ts"
 import type { Named } from "./values/Named.value.ts"
 import type { StoredWaiting } from "./values/StoredWaiting.value.ts"
@@ -65,59 +60,6 @@ const sameMember = S.toEquivalence(MemberRef)
 interface DraftIn {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
-}
-
-/** True when the draft in memory belongs to another member than the one signed in now. */
-export const ownedByAnother = ({ id, registry }: DraftIn): boolean =>
-  O.exists(registry.get(draftOwnerOf(id)), (owner) =>
-    O.exists(registry.get(member), (actor) => !sameMember(owner, MemberRef.of(actor)))
-  )
-
-/** The member one import's draft belongs to now: none while it holds nothing of anyone's the server has not. */
-export const ownerOf = ({ id, registry }: DraftIn): O.Option<MemberRef> => registry.get(draftOwnerOf(id))
-
-/**
- * True while `owner` is the member signed in: only then are the rows that member decided sent or confirmed. Rows that
- * waited after a save refused for nobody signed in go only once that member is signed in again, never as whoever
- * signs in next (Benjamin, 2026-11-20, G3). Rows nobody was known to be signed in for when they were decided belong to
- * nobody, and are compared with nobody.
- */
-export const signedInAs = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly owner: O.Option<MemberRef>
-}): boolean =>
-  O.match(input.owner, {
-    onNone: () => true,
-    onSome: (owner) => O.exists(input.registry.get(member), (actor) => sameMember(owner, MemberRef.of(actor)))
-  })
-
-/** True when somebody other than `owner` is signed in now: said so, not as a sign-out. */
-export const anotherThan = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly owner: O.Option<MemberRef>
-}): boolean =>
-  O.exists(input.owner, (owner) =>
-    O.exists(input.registry.get(member), (actor) => !sameMember(owner, MemberRef.of(actor)))
-  )
-
-/**
- * The member signed in now acts on the draft (opens the step, decides a row, settles one, takes rows up, presses the
- * confirm): from here on its rows are theirs, kept under their key. With nobody signed in, it stays whose it was.
- */
-export const claimDraft = ({ id, registry }: DraftIn): void =>
-  void O.map(registry.get(member), (actor) => registry.set(draftOwnerOf(id), O.some(MemberRef.of(actor))))
-
-/**
- * Lets the draft in memory go because it belongs to another member than the one signed in now: its rows stay kept in
- * this browser under its owner's key, for that member's next visit, and nothing of it is written or sent here. The
- * entry is no longer the draft's: it is read again before it is written again.
- */
-export const letAnothersDraftGo = ({ id, registry }: DraftIn): void => {
-  O.map(O.all({ owner: registry.get(draftOwnerOf(id)), tab: registry.get(thisTab) }), ({ owner, tab }) =>
-    registry.update(keysRead, HashSet.remove(keyOf(owner, id, tab)))
-  )
-  registry.update(draftOf(id), startAgain)
-  registry.set(draftOwnerOf(id), O.none())
 }
 
 /** The scope one import's waiting rows are kept under for one member, in one organization: every tab's begins so. */
@@ -190,41 +132,6 @@ const takeEntry: {
   registry.set(waitingAtOf(key), O.none())
   take(text.pipe(O.flatten, storedFromText))
 })
-
-/**
- * The waiting rows the member's tabs that are gone (closed, crashed, discarded by the browser or not loaded yet) kept
- * for one import, taken up by this tab: each entry is claimed (`claiming`), then read, erased and handed over, and the
- * tab it was taken from is told when it loads again (`leaveTakenUp`). Without the browser's locks no tab can be told
- * gone, and only an older page's entry is taken up. Nothing is taken up before this tab's id is its own.
- */
-export const takeUpGoneTabs = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly id: ImportId
-  readonly take: (kept: Waiting) => void
-}): void => {
-  const { registry, id } = input
-  O.map(O.all({ actor: registry.get(member), tab: registry.get(thisTab) }), ({ actor, tab }) => {
-    const others = otherTabs(MemberRef.of(actor), id, tab)
-    if (!A.isReadonlyArrayNonEmpty(others)) return
-    takingGone(others, (entry) =>
-      takeEntry(registry, entry.key, (stored) =>
-        O.map(toWaiting(stored), (kept) => {
-          O.map(entry.tab, (from) =>
-            leaveTakenUp({
-              registry,
-              of: MemberRef.of(actor),
-              tab: from,
-              from: { id, fileName: fileNameOf(stored) },
-              rows: R.keys(decisionsIn(kept).rows),
-              named: O.isSome(kept.leftOver)
-            })
-          )
-          input.take(kept)
-        })
-      )
-    )
-  })
-}
 
 /** The entry's own claim, and where its tab is gone, `then` done under it and the claim kept `claimKept` longer. */
 const claimOne = Effect.fn("Draft.claimOne")(function* (input: {
@@ -305,92 +212,14 @@ const takingGone: {
 })
 
 /**
- * The waiting rows this browser kept for one import, for the person signed in now and this tab: what the step reads
- * when it opens, or when this tab's id becomes its own after the step opened. None while nobody is, or before this
- * tab's id is its own. Once read, the entry is the draft's to write.
- */
-export const keptWaiting = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly id: ImportId
-}): O.Option<Waiting> =>
-  pipe(
-    O.all({ actor: input.registry.get(member), tab: input.registry.get(thisTab) }),
-    O.flatMap(({ actor, tab }) => {
-      const key = keyOf(MemberRef.of(actor), input.id, tab)
-      input.registry.update(keysRead, HashSet.add(key))
-      return toWaiting(input.registry.get(waitingAtOf(key)))
-    })
-  )
-
-/**
- * The waiting rows this browser kept for one import under the member signed in now, by this tab, when that entry has
- * not been read into the draft this page holds: read now, so the draft takes them in before anything is written over
- * the entry. None when it was read already, holds nothing, or nobody is signed in, or before this tab's id is its own.
- */
-export const unreadKept = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly id: ImportId
-}): O.Option<Waiting> =>
-  pipe(
-    O.all({ actor: input.registry.get(member), tab: input.registry.get(thisTab) }),
-    O.filter(({ actor, tab }) => !HashSet.has(input.registry.get(keysRead), keyOf(MemberRef.of(actor), input.id, tab))),
-    O.flatMap(() => keptWaiting(input))
-  )
-
-/**
  * True for an entry with rows still to be sent. Rows on a line wait for the person, and rows left over are only to be
  * named: they are kept, and ask nothing before the page is left.
  */
 const sends = (waits: Waiting): boolean => !R.isEmptyReadonlyRecord(waits.rows)
 
-/**
- * Keeps what waits of one import's draft after an event, under the member the rows belong to (`claimDraft`): the
- * person signed in when the step opened or a row was decided, not whoever is signed in when the server answers.
- * Nothing waiting is no entry, and the import's draft then belongs to nobody until the next press.
- */
-export const keepWaiting = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly id: ImportId
-  readonly waits: O.Option<Waiting>
-  /** The name of the import's file, where this tab knows it: kept with the rows, for what names them later. */
-  readonly fileName: O.Option<string>
-}): void => {
-  const { registry, id } = input
-  const key = O.map(O.all({ owner: registry.get(draftOwnerOf(id)), tab: registry.get(thisTab) }), ({ owner, tab }) =>
-    keyOf(owner, id, tab)
-  )
-  // An entry not read into the draft yet is left as it is: the draft does not hold what it keeps.
-  const unread = O.exists(key, (kept) => !HashSet.has(registry.get(keysRead), kept))
-  const waits = O.exists(input.waits, sends)
-  if (!unread) {
-    O.map(key, (kept) => {
-      const now = registry.get(waitingAtOf(kept))
-      const stored = toStored(
-        input.waits,
-        O.orElse(input.fileName, () => fileNameOf(now))
-      )
-      if (!Eq.equals(now, stored)) registry.set(waitingAtOf(kept), stored)
-    })
-  }
-  if (O.isNone(input.waits)) registry.set(draftOwnerOf(id), O.none())
-  // Counted under the key they are kept under, and under the import's id alone while nobody, or no tab, is known.
-  registry.update(entriesToSend, (now) => {
-    const before = HashSet.remove(now, id)
-    const of = O.match(key, { onNone: () => id, onSome: (key) => key })
-    return waits ? HashSet.add(before, of) : unread ? before : HashSet.remove(before, of)
-  })
-}
-
-/** The members whose rows of one import this page may hold: the draft's, the person signed in now, and `also`. */
-const membersHere = ({
-  also,
-  id,
-  registry
-}: DraftIn & { readonly also: O.Option<MemberRef> }): ReadonlyArray<MemberRef> =>
-  A.dedupeWith(
-    A.getSomes([registry.get(draftOwnerOf(id)), O.map(registry.get(member), MemberRef.of), also]),
-    sameMember
-  )
+/** The members whose rows of one import this page may hold: the person signed in now, and `also`. */
+const membersHere = ({ also, registry }: DraftIn & { readonly also: O.Option<MemberRef> }): ReadonlyArray<MemberRef> =>
+  A.dedupeWith(A.getSomes([O.map(registry.get(member), MemberRef.of), also]), sameMember)
 
 /** Rows let go with their import: whose they were, and what was kept of them. */
 interface LetGo {
@@ -408,23 +237,14 @@ const lettingGo = (
   input: DraftIn & { readonly owners: ReadonlyArray<MemberRef>; readonly gone: (letGo: LetGo) => void }
 ): void => {
   const { gone, id, owners, registry } = input
-  const draft = registry.get(draftOf(id))
-  const of = registry.get(draftOwnerOf(id))
-  const isOwner = (owner: MemberRef): boolean => O.exists(of, (drafts) => sameMember(drafts, owner))
-  if (O.isNone(of) || A.some(owners, isOwner)) {
-    registry.update(draftOf(id), startAgain)
-    registry.set(draftOwnerOf(id), O.none())
-    registry.update(entriesToSend, HashSet.remove<string>(id))
-  }
+  registry.update(entriesToSend, HashSet.remove<string>(id))
   // What each of them dismissed of the take-backs a match made goes with the import.
   for (const owner of owners) registry.set(takeBackDismissalsOf(dismissalsKey({ actor: owner, id })), O.none())
   O.map(registry.get(thisTab), (tab) => {
     for (const owner of owners) {
       const own = registry.get(waitingAtOf(keyOf(owner, id, tab)))
       registry.update(entriesToSend, HashSet.remove(keyOf(owner, id, tab)))
-      // The draft in memory holds all its entry keeps, unless that was never read into it.
-      const inMemory = isOwner(owner) ? waiting(draft) : O.none<Waiting>()
-      const named = eachOnce(A.map(A.getSomes([inMemory, toWaiting(own)]), decisionsIn))
+      const named = eachOnce(A.map(A.getSomes([toWaiting(own)]), decisionsIn))
       gone({ owner, named, fileName: fileNameOf(own) })
       registry.set(waitingAtOf(keyOf(owner, id, tab)), O.none())
       takingGone(otherTabs(owner, id, tab), (entry) =>
@@ -470,7 +290,7 @@ const letRemovedGo = (
  */
 export const removedHere = (input: DraftIn & { readonly error: ImportNotFound }): boolean => {
   const { error, id, registry } = input
-  const of = O.orElse(ownerOf({ registry, id }), () => registry.get(member))
+  const of = registry.get(member)
   if (!O.exists(of, (one) => one.organizationId === error.organizationId)) return false
   letRemovedGo({ registry, id, organizationId: error.organizationId, also: O.none() })
   return true

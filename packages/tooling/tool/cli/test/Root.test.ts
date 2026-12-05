@@ -47,6 +47,8 @@ import type { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeGitHubLive } from "../src/commands/Pr/MergeGitHub.service.ts"
 import type { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { SessionSourcesLive } from "../src/commands/Pr/SessionSources.service.ts"
+import type { GitHubSecretProvider, SecretVault } from "../src/commands/Secrets/SecretCapture.service.ts"
+import { secretCaptureLive } from "../src/commands/Secrets/SecretCapture.service.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 
 /** What bin.main.ts runs every command with, on Node's services. */
@@ -62,6 +64,7 @@ const services = Layer.mergeAll(
   Deflate.layer,
   RefusingProxy.layer,
   HostBudget.layer,
+  secretCaptureLive,
   // The recorder that records nothing: a test writes no line to the host's records.
   CheckRecorder.layerNone,
   // The meter that measures nothing, and the real process table, which `check history` asks whether a run lives.
@@ -109,6 +112,7 @@ const mounted = [
   "schema-idioms",
   "scratch",
   "scripts",
+  "secrets",
   "vendor",
   "version-sync"
 ]
@@ -150,6 +154,8 @@ layer(services)("beep, the root command", (it) => {
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | GitHubSecretProvider
+      | SecretVault
       | HostBudget
       | LeftoverHost
       | ProcessMeter
@@ -186,6 +192,8 @@ layer(services)("beep, the root command", (it) => {
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
+      | GitHubSecretProvider
+      | SecretVault
       | HostBudget
       | LeftoverHost
       | ProcessMeter

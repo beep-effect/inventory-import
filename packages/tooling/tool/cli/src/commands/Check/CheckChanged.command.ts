@@ -18,7 +18,7 @@ import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
-import { rootLaws } from "./CheckLaws.command.ts"
+import { lawTasks } from "./CheckLaws.command.ts"
 import { installChanged } from "./CheckProfile.schema.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import type { CheckRunFailed } from "./CheckSummary.schema.ts"
@@ -56,7 +56,7 @@ export const checkChanged = Effect.fn("Check.changed")(function* (options: {
   )
   const changedFiles = yield* changedSince(base)
   const globalChange = installChanged(changedFiles)
-  const rootTasks = yield* rootLaws()
+  const rootTasks = yield* lawTasks()
   const workspaces = yield* workspacePackages()
   const packages = A.map(workspaces, (workspace) =>
     CheckPackage.make(Struct.pick(workspace, ["name", "scripts", "dependencies"]))

@@ -358,6 +358,27 @@ describe("check history's filter", () => {
     const since = HistoryFilter.make({ ...everything, since: O.some(at(15)) })
     expect(A.map(selectRuns(runsOf(pushLines), since), (run) => run.started.id)).toEqual(["check-1"])
   })
+
+  it("tells the root's test, lint and build apart, by what each ran and by the kind Root", () => {
+    const lines = A.flatMap(
+      [
+        { id: "test-1", minute: 0, run: "tests" as const },
+        { id: "lint-1", minute: 10, run: "lint" as const },
+        { id: "build-1", minute: 20, run: "build" as const }
+      ],
+      ({ id, minute, run }) => [
+        startedLine({ id, minute, subject: RunSubject.cases.Root.make({ run }) }),
+        endedLine({ id, minute: minute + 5 })
+      ]
+    )
+    const runs = runsOf([...lines, ...pushLines])
+    const root = selectRuns(runs, HistoryFilter.make({ ...everything, kind: O.some("Root") }))
+    expect(A.map(root, (run) => run.started.id)).toEqual(["build-1", "lint-1", "test-1"])
+    const table = historyTable({ runs: root, all: runs, now: at(60), zone: DateTime.zoneMakeOffset(0) })
+    expect(table[1]).toMatch(/^2026-12-05 02:20 +check build /)
+    expect(table[2]).toMatch(/^2026-12-05 02:10 +check lint /)
+    expect(table[3]).toMatch(/^2026-12-05 02:00 +check tests /)
+  })
 })
 
 describe("check history's summary", () => {
