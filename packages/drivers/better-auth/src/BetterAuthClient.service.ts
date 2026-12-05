@@ -79,7 +79,9 @@ export interface BrowserClient {
     readonly resetPassword: (
       body: { readonly email: string; readonly otp: string; readonly password: string } & WithChallenge
     ) => ClientReply
-    readonly requestEmailChange: (body: { readonly newEmail: string } & WithChallenge) => ClientReply
+    readonly requestEmailChange: (
+      body: { readonly newEmail: string; readonly otp: string } & WithChallenge
+    ) => ClientReply
     readonly changeEmail: (body: { readonly newEmail: string; readonly otp: string } & WithChallenge) => ClientReply
   }
   readonly signIn: {
@@ -160,8 +162,11 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
     readonly code: Redacted.Redacted<string>
     readonly password: Redacted.Redacted<string>
   }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
-  /** Asks for a code at the new address. The person is already signed in. */
-  readonly requestEmailChange: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Asks for a code at the new address after the current address's code matches. */
+  readonly requestEmailChange: (input: {
+    readonly email: Redacted.Redacted<string>
+    readonly code: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Changes the signed-in account's address when the code matches. */
   readonly changeEmail: (input: {
     readonly email: Redacted.Redacted<string>
@@ -316,13 +321,19 @@ export const makeBetterAuthClient = <NotLoaded>(
       })
     )
   }),
-  requestEmailChange: Effect.fn("BetterAuthClient.requestEmailChange")(function* (email): Effect.fn.Return<
-    void,
-    BetterAuthRefused | NotLoaded
-  > {
+  requestEmailChange: Effect.fn("BetterAuthClient.requestEmailChange")(function* ({
+    email,
+    code
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
     const options = yield* challengeOptions
-    return yield* asked(() => client.emailOtp.requestEmailChange({ newEmail: Redacted.value(email), ...options }))
+    return yield* asked(() =>
+      client.emailOtp.requestEmailChange({
+        newEmail: Redacted.value(email),
+        otp: Redacted.value(code),
+        ...options
+      })
+    )
   }),
   changeEmail: Effect.fn("BetterAuthClient.changeEmail")(function* ({
     email,

@@ -617,7 +617,7 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
         },
-        ...invitationSender(settings.outbound ?? O.none())
+        ...invitationSender(O.flatten(O.fromUndefinedOr(settings.outbound)))
       }),
       // The way a person last signed in, in a cookie the sign-in page reads: written only by a request that opened a
       // session, so a refused sign-in leaves it as it was. It takes the session cookie's path, SameSite and Secure, is
@@ -673,11 +673,11 @@ const verifiedAccount = ({
   )
 
 /**
- * Hands Better Auth's code to `delivery`, decoded into the `Redacted` message first. A sign-in code is sent only for
- * an account whose address is verified (decision "Verified accounts only"). A verification, reset or address-change
- * code is sent whenever the plugin asks: it already withholds a code for an unknown address, and for an address
- * another account already uses. Without a request to look a sign-in up in, nothing is sent. A message that does not
- * decode, or a provider that refuses it, is logged naming neither the address nor the code.
+ * Hands Better Auth's code to `delivery`, decoded into the `Redacted` message first. A sign-in code and a password-reset
+ * code are sent only for an account whose address is verified. A verification or address-change code is sent whenever
+ * the plugin asks: it already withholds a code for an unknown address, and for an address another account already
+ * uses. Without a request to look the account up in, nothing is sent. A message that does not decode, or a provider
+ * that refuses it, is logged naming neither the address nor the code.
  */
 /** The kinds of code Better Auth's email OTP plugin makes, as it names them. */
 // literal-case: Better Auth's email OTP types, which it sends and reads as written
@@ -743,26 +743,27 @@ const invitationSender = (outbound: O.Option<SignInCodeDeliveryShape>) =>
     })
   })
 
-const signInKindSent = ({
+const whenVerified = ({
   delivery,
   data,
-  accounts
+  accounts,
+  withheld
 }: {
   readonly delivery: SignInCodeDeliveryShape
   readonly data: { readonly email: string; readonly otp: string }
   readonly accounts: O.Option<AccountLookup>
+  readonly withheld: string
 }) =>
   O.match(accounts, {
-    onNone: () => Effect.logWarning("A sign-in code was asked for outside a request; nothing was sent"),
+    onNone: () => Effect.logWarning("A code was asked for outside a request; nothing was sent"),
     onSome: (lookup) =>
       verifiedAccount({ accounts: lookup, email: data.email }).pipe(
-        Effect.flatMap((verified) =>
-          verified
-            ? handedCode({ delivery, data })
-            : Effect.logInfo("A sign-in code was asked for an account whose address is not verified; nothing was sent")
-        )
+        Effect.flatMap((verified) => (verified ? handedCode({ delivery, data }) : Effect.logInfo(withheld)))
       )
   })
+
+const signInWithheld = "A sign-in code was asked for an account whose address is not verified; nothing was sent"
+const resetWithheld = "A reset code was asked for an account whose address is not verified; nothing was sent"
 
 const signInCodeSent = ({
   delivery,
@@ -773,12 +774,10 @@ const signInCodeSent = ({
   readonly data: { readonly email: string; readonly otp: string; readonly type: string }
   readonly accounts: O.Option<AccountLookup>
 }): Effect.Effect<void> => {
-  if (CodeKind.is["sign-in"](data.type)) return signInKindSent({ delivery, data, accounts })
-  if (
-    CodeKind.is["email-verification"](data.type) ||
-    CodeKind.is["forget-password"](data.type) ||
-    CodeKind.is["change-email"](data.type)
-  )
+  if (CodeKind.is["sign-in"](data.type)) return whenVerified({ delivery, data, accounts, withheld: signInWithheld })
+  if (CodeKind.is["forget-password"](data.type))
+    return whenVerified({ delivery, data, accounts, withheld: resetWithheld })
+  if (CodeKind.is["email-verification"](data.type) || CodeKind.is["change-email"](data.type))
     return handedCode({ delivery, data })
   return Effect.void
 }
@@ -798,9 +797,9 @@ declare namespace CodeSignInBody {
 }
 
 /**
- * Refuses a sign-in by code for an account whose address is not verified, with the answer an unknown address gets
- * (`INVALID_OTP`), before Better Auth would verify the code: a guessed code then never reaches Better Auth's own rule,
- * which would delete that account's password and end its sessions. A body without an address is left to the route.
+ * Refuses a sign-in or a password reset by code for an account whose address is not verified, with the answer an
+ * unknown address gets (`INVALID_OTP`), before Better Auth would verify the code. A guessed reset code then cannot
+ * replace the password or mark the address verified. A body without an address is left to the route.
  */
 const signInByCodeAllowed = ({
   body,
@@ -821,13 +820,17 @@ const signInByCodeAllowed = ({
       )
   })
 
-/** Better Auth's hook that holds sign-in by code to verified accounts (`signInByCodeAllowed`). */
+/** A sign-in or a password reset by code, the two routes held to a verified address. */
+const verifiedCodeRoute = (path: string | undefined) =>
+  path === "/sign-in/email-otp" || path === "/email-otp/reset-password"
+
+/** Better Auth's hook that holds sign-in and password reset by code to verified accounts (`signInByCodeAllowed`). */
 const verifiedAccountsOnly = {
   id: "sign-in-code-verified-accounts",
   hooks: {
     before: [
       {
-        matcher: (context: { readonly path?: string | undefined }) => context.path === "/sign-in/email-otp",
+        matcher: (context: { readonly path?: string | undefined }) => verifiedCodeRoute(context.path),
         handler: createAuthMiddleware((context) =>
           hook(signInByCodeAllowed({ body: context.body, accounts: context.context.internalAdapter }))
         )
@@ -841,8 +844,8 @@ type AuthRules = ReturnType<typeof authRules>
 
 /**
  * Email codes, delivered through `delivery`, as one declaration: the email-code plugin, the hook that holds sign-in
- * to verified accounts, and the two routes this app does not serve. Verifying an address, resetting a password and
- * changing an address are open. No tables of its own (codes are `verification` rows), so it runs on both stores.
+ * and password reset to verified accounts, and the two routes this app does not serve. Verifying an address, resetting
+ * a password and changing an address are open. No tables of its own (codes are `verification` rows), so it runs on both stores.
  *
  * @category constructors
  */
@@ -866,8 +869,7 @@ export const signInCodes = (delivery: SignInCodeDeliveryShape): AuthPluginDeclar
       disableSignUp: true,
       sendVerificationOnSignUp: false,
       overrideDefaultEmailVerification: true,
-      // The library default does not ask the current address to confirm. Whether it should is open.
-      changeEmail: { enabled: true }
+      changeEmail: { enabled: true, verifyCurrentEmail: true }
     }),
     verifiedAccountsOnly
   ],

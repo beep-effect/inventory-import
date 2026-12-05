@@ -65,6 +65,13 @@ export const emailCodeWords = {
   resetSubmit: "Set the new password",
   resetAgain: "Request another code",
   resetDone: "The password is updated. Sign in with it.",
+  changeIntro:
+    "A code goes to your current address, then a code to the new one. The address changes when the second code matches.",
+  changeCurrentSend: "Email a code to my current address",
+  changeCurrentStatus: "Check your current inbox for a six-digit code, then enter the new address.",
+  changeCurrentCode: "Code from the current address",
+  changeCurrentSubmit: "Email a code to the new address",
+  changeUnavailable: "Sign in again to change the email.",
   changeStatus: "If this address is free, check its inbox for a six-digit code.",
   changeEmail: "New email",
   changeCode: "Code for the new email",

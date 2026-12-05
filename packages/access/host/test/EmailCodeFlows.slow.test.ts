@@ -16,6 +16,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Base64Url from "effect/encoding/Base64Url"
 
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
@@ -144,10 +145,10 @@ const later: {
   )
 )
 
+const cookiePair = (line: string) => O.match(A.head(line.split(";")), { onNone: () => line, onSome: (pair) => pair })
+
 const sessionFrom = (cookies: ReadonlyArray<string>) =>
-  A.findFirst(cookies, (line) => line.includes("inventory.session_token=")).pipe(
-    O.map((line) => line.split(";")[0] ?? line)
-  )
+  A.findFirst(cookies, (line) => line.includes("inventory.session_token=")).pipe(O.map(cookiePair))
 
 const passwordOf = (store: Store) => {
   const accounts = store["account"]
@@ -199,6 +200,43 @@ const watchingBreach = <A, E, R>(effect: Effect.Effect<A, E, R>, hash: string) =
   )
 
 const fiveMinutes = Duration.sum(Duration.minutes(5), Duration.seconds(1))
+
+const plantCode = (store: Store, code: string) =>
+  Effect.tryPromise({
+    try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)),
+    catch: rejectedAuthCall
+  }).pipe(
+    Effect.map((digest) => {
+      const hashed = Base64Url.encode(new Uint8Array(digest))
+      const verification = store["verification"]
+      assertDefined(verification)
+      store["verification"] = A.map(verification, (row) => ({ ...row, value: `${hashed}:0` }))
+    })
+  )
+
+const changeSession = Effect.fnUntraced(function* (): Effect.fn.Return<
+  {
+    readonly store: Store
+    readonly call: ReturnType<typeof codeRoutes>
+    readonly cookie: string
+    readonly current: string
+  },
+  AuthCallFailed,
+  SignInCodeDelivery | SyntheticMailbox
+> {
+  const { store, call } = yield* synthetic
+  const signedIn = yield* call({
+    path: "/sign-in/email",
+    body: { email: approved.email, password: approved.password }
+  })
+  const cookie = yield* Effect.fromOption(sessionFrom(signedIn.cookies)).pipe(Effect.mapError(rejectedAuthCall))
+  yield* call({
+    path: "/email-otp/send-verification-otp",
+    body: { email: approved.email, type: "email-verification" }
+  })
+  const current = yield* newestCode
+  return { store, call, cookie, current }
+})
 
 layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", (it) => {
   it.effect(
@@ -335,15 +373,47 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
   )
 
   it.effect(
-    "refuses a wrong code for an address change and keeps the address",
+    "sends a verified account a reset code and an unverified account the same answer with no code",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
       const { store, call } = yield* synthetic
-      const signedIn = yield* call({
-        path: "/sign-in/email",
-        body: { email: approved.email, password: approved.password }
+      const before = passwordOf(store)
+      const verifiedAsk = yield* call({ path: "/email-otp/request-password-reset", body: { email: approved.email } })
+      const mailbox = yield* SyntheticMailbox
+      expect(yield* mailbox.received).toHaveLength(1)
+      markUnverified(store)
+      const unverifiedAsk = yield* call({ path: "/email-otp/request-password-reset", body: { email: approved.email } })
+      expect(unverifiedAsk.status).toBe(verifiedAsk.status)
+      expect(unverifiedAsk.body).toBe(verifiedAsk.body)
+      expect(yield* mailbox.received).toHaveLength(1)
+      expect(passwordOf(store)).toBe(before)
+      expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, emailVerified: false })])
+    })
+  )
+
+  it.effect(
+    "refuses a reset for an unverified account and keeps its password",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
+      const { store, call } = yield* synthetic
+      const before = passwordOf(store)
+      markUnverified(store)
+      yield* call({ path: "/email-otp/request-password-reset", body: { email: approved.email } })
+      yield* plantCode(store, "123456")
+      const refused = yield* call({
+        path: "/email-otp/reset-password",
+        body: { email: approved.email, otp: "123456", password: replacement }
       })
-      const cookie = yield* Effect.fromOption(sessionFrom(signedIn.cookies)).pipe(Effect.mapError(rejectedAuthCall))
-      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh }, cookie })
+      expect(refused.status).toBe(400)
+      expect(refused.body).toContain("INVALID_OTP")
+      expect(passwordOf(store)).toBe(before)
+      expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, emailVerified: false })])
+    })
+  )
+
+  it.effect(
+    "refuses a wrong code for an address change and keeps the address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
+      const { store, call, cookie, current } = yield* changeSession()
+      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh, otp: current }, cookie })
       const wrong = yield* call({ path: "/email-otp/change-email", body: { newEmail: fresh, otp: "000000" }, cookie })
       expect(wrong.status).toBe(400)
       expect(wrong.body).toContain("INVALID_OTP")
@@ -354,13 +424,8 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
   it.effect(
     "refuses an expired code for an address change",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
-      const { call } = yield* synthetic
-      const signedIn = yield* call({
-        path: "/sign-in/email",
-        body: { email: approved.email, password: approved.password }
-      })
-      const cookie = yield* Effect.fromOption(sessionFrom(signedIn.cookies)).pipe(Effect.mapError(rejectedAuthCall))
-      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh }, cookie })
+      const { call, cookie, current } = yield* changeSession()
+      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh, otp: current }, cookie })
       const code = yield* newestCode
       const expired = yield* later(
         call({ path: "/email-otp/change-email", body: { newEmail: fresh, otp: code }, cookie }),
@@ -372,15 +437,10 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
   )
 
   it.effect(
-    "changes an address once and refuses the code again",
+    "changes an address after the current address's code and the new address's code, then refuses the second code",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
-      const { store, call } = yield* synthetic
-      const signedIn = yield* call({
-        path: "/sign-in/email",
-        body: { email: approved.email, password: approved.password }
-      })
-      const cookie = yield* Effect.fromOption(sessionFrom(signedIn.cookies)).pipe(Effect.mapError(rejectedAuthCall))
-      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh }, cookie })
+      const { store, call, cookie, current } = yield* changeSession()
+      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh, otp: current }, cookie })
       const code = yield* newestCode
       const changed = yield* call({ path: "/email-otp/change-email", body: { newEmail: fresh, otp: code }, cookie })
       expect(changed.status).toBe(200)
@@ -392,15 +452,38 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
   )
 
   it.effect(
+    "refuses an address change that does not include the current address's code",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
+      const { store, call, cookie } = yield* changeSession()
+      const refused = yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh }, cookie })
+      expect(refused.status).toBe(400)
+      expect(refused.body).toContain("OTP is required to verify current email")
+      expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, email: approved.email })])
+    })
+  )
+
+  it.effect(
+    "refuses a wrong code from the current address and keeps the address",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
+      const { store, call, cookie } = yield* changeSession()
+      const refused = yield* call({
+        path: "/email-otp/request-email-change",
+        body: { newEmail: fresh, otp: "000000" },
+        cookie
+      })
+      expect(refused.status).toBe(400)
+      expect(refused.body).toContain("INVALID_OTP")
+      expect(store["user"]).toEqual([expect.objectContaining({ id: approved.id, email: approved.email })])
+      const mailbox = yield* SyntheticMailbox
+      expect(yield* mailbox.received).toHaveLength(1)
+    })
+  )
+
+  it.effect(
     "refuses an address change to an address another account already uses",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
-      const { store, call } = yield* synthetic
-      const signedIn = yield* call({
-        path: "/sign-in/email",
-        body: { email: approved.email, password: approved.password }
-      })
-      const cookie = yield* Effect.fromOption(sessionFrom(signedIn.cookies)).pipe(Effect.mapError(rejectedAuthCall))
-      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh }, cookie })
+      const { store, call, cookie, current } = yield* changeSession()
+      yield* call({ path: "/email-otp/request-email-change", body: { newEmail: fresh, otp: current }, cookie })
       const code = yield* newestCode
       claimAddress(store, fresh)
       const refused = yield* call({ path: "/email-otp/change-email", body: { newEmail: fresh, otp: code }, cookie })
