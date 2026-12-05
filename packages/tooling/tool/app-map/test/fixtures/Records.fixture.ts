@@ -295,7 +295,10 @@ const pathOf = (request: HttpServerRequest.HttpServerRequest) =>
 const isSocket = (request: HttpServerRequest.HttpServerRequest) =>
   pathOf(request) === "/graphql" &&
   request.method === "GET" &&
-  Str.toLowerCase(O.getOrElse(O.fromNullishOr(request.headers.upgrade), () => "")) === "websocket"
+  O.fromNullishOr(request.headers.upgrade).pipe(
+    O.getOrElse(() => ""),
+    Str.toLowerCase
+  ) === "websocket"
 
 /**
  * Serve the record store on an ephemeral loopback port for the life of the scope.

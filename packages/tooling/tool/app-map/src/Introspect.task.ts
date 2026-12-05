@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
@@ -115,7 +116,7 @@ const outcome = Effect.fn("Map.introspectionOutcome")(function* (input: {
   const { endpoint, status } = input
   const refused = (errors: ReadonlyArray<string>) =>
     IntrospectionRecord.cases.Refused.make({ endpoint, date, status, errors })
-  if (status < 200 || status > 299) return refused([])
+  if (!Num.between({ minimum: 200, maximum: 299 })(status)) return refused([])
   const decoded = yield* S.decodeEffect(answer)(input.text).pipe(Effect.option)
   if (O.isNone(decoded)) return refused(["The answer is not GraphQL JSON"])
   return Result.match(answeredSchema(decoded.value), {
@@ -166,7 +167,9 @@ export const introspect = Effect.fn("Map.introspect")(function* (input: {
   if (O.isSome(input.token) && !A.contains(input.target.secrets, input.token.value))
     return yield* failure("The token reference is not one of the target's secrets")
   const reader = yield* SecretReader
-  const token = yield* Effect.transposeOption(O.map(input.token, reader.read)).pipe(
+  const token = yield* input.token.pipe(
+    O.map(reader.read),
+    Effect.transposeOption,
     Effect.mapError((error) => failure(error.message))
   )
   const file = yield* recordFile(input)

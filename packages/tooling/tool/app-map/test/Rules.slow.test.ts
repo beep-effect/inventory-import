@@ -151,7 +151,7 @@ const guardedClient = Effect.fnUntraced(function* (origin: string): Effect.fn.Re
     readonly path: string
     readonly body: O.Option<S.Json>
   }): Effect.fn.Return<Sent, Failure> {
-    const text = yield* Effect.transposeOption(O.map(body, encode))
+    const text = yield* body.pipe(O.map(encode), Effect.transposeOption)
     const req = GuardRequest.make({
       url: origin + path,
       method,

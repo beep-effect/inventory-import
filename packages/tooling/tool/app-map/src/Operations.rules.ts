@@ -219,27 +219,36 @@ const judge = ({
 const nameOf = ({ query, given }: { readonly query: O.Option<string>; readonly given: O.Option<string> }) =>
   O.orElse(given, () =>
     O.flatMap(query, (source) =>
-      O.flatMap(Result.getSuccess(parse(source)), (doc) => {
-        const [single, ...rest] = operationsOf(doc)
-        return single === undefined || A.isReadonlyArrayNonEmpty(rest) ? O.none() : O.fromNullishOr(single.name?.value)
-      })
+      parse(source).pipe(
+        Result.getSuccess,
+        O.flatMap((doc) => {
+          const [single, ...rest] = operationsOf(doc)
+          return single === undefined || A.isReadonlyArrayNonEmpty(rest)
+            ? O.none()
+            : O.fromNullishOr(single.name?.value)
+        })
+      )
     )
   )
 
 const merge = ({ groups, next }: { readonly groups: HashMap.HashMap<string, Group>; readonly next: Group }) => {
   const key = next.hash + "#" + O.getOrElse(next.name, () => "")
-  return HashMap.set(
-    groups,
-    key,
-    O.match(HashMap.get(groups, key), {
-      onNone: () => next,
-      onSome: (known) => ({
-        ...known,
-        query: O.orElse(known.query, () => next.query),
-        sources: A.dedupe([...known.sources, ...next.sources]),
-        seen: known.seen + next.seen
-      })
-    })
+  return groups.pipe(
+    HashMap.set(
+      key,
+      groups.pipe(
+        HashMap.get(key),
+        O.match({
+          onNone: () => next,
+          onSome: (known) => ({
+            ...known,
+            query: O.orElse(known.query, () => next.query),
+            sources: A.dedupe([...known.sources, ...next.sources]),
+            seen: known.seen + next.seen
+          })
+        })
+      )
+    )
   )
 }
 
@@ -276,7 +285,10 @@ export const operationsReport = (input: {
   const captured = A.map(capturedEnvelopes({ target: input.target, har: input.har }), (envelope): Group => {
     const query = O.orElse(envelope.query, () => O.flatMap(envelope.hash, (hash) => HashMap.get(byDigest, hash)))
     const hash = O.getOrElse(
-      O.orElse(O.map(envelope.query, digest), () => envelope.hash),
+      envelope.query.pipe(
+        O.map(digest),
+        O.orElse(() => envelope.hash)
+      ),
       () => digest("")
     )
     return { hash, query, name: nameOf({ query, given: envelope.operationName }), sources: ["Capture"], seen: 1 }
