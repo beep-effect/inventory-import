@@ -453,6 +453,16 @@ describe("displayed text is what SheetJS displayed", () => {
     { arbitrary: { runs: 500 } }
   )
 
+  it.each([
+    ["*d0", false],
+    ["*d0s", true],
+    ["b3", false],
+    ["_m0", false],
+    ["\\h0", false]
+  ] as const)("classifies %s with the reader's fill, escape and calendar rules", (code, expected) => {
+    expect(XlsxNumberFormat.isDate({ code })).toBe(expected)
+  })
+
   it("and a format is a date format exactly when SheetJS said so", () => {
     const all = [
       ...codes,
@@ -475,7 +485,20 @@ describe("displayed text is what SheetJS displayed", () => {
       "_d0",
       "# ?/?",
       "e",
-      "b2yyyy"
+      "b2yyyy",
+      '0"yyyy"',
+      '"open date text',
+      '"month"dd',
+      "[Red][hh]",
+      "[hh",
+      "[mS]",
+      "0.00E-00",
+      "0.00e-00",
+      "General;0",
+      "GENeraL;yy",
+      "g",
+      "a/P",
+      "b1"
     ]
     for (const code of all) expect([code, XlsxNumberFormat.isDate({ code })]).toEqual([code, SSF.is_date(code)])
   })
