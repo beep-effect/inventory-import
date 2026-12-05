@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import type { CsvEncodingName } from "../CsvOptions.schema.ts"
@@ -69,7 +70,7 @@ const byteOrderMarks = [
 /** Which byte-order mark the bytes start with. */
 export const bomOf = (bytes: Uint8Array): O.Option<CsvEncodingFromBom["encoding"]> => {
   for (const [encoding, mark] of byteOrderMarks) {
-    if (mark.every((byte, index) => bytes[index] === byte)) return O.some(encoding)
+    if (A.every(mark, (byte, index) => bytes[index] === byte)) return O.some(encoding)
   }
   return O.none()
 }
