@@ -55,7 +55,7 @@ const createLookupReply = S.Struct({
 })
 
 /**
- * A journal operation could not be persisted, authorized or confirmed
+ * A journal operation could not be persisted, authorized or confirmed.
  *
  * @category errors
  */
