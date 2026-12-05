@@ -19,7 +19,8 @@ import { chromium } from "playwright-core"
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { externalDirectory } from "./RawFolder.task.ts"
-import { type SessionLease, sessionLock } from "./SessionLock.task.ts"
+import type { SessionLease } from "./SessionLock.task.ts"
+import { sessionLock } from "./SessionLock.task.ts"
 
 /** Register the browser identity before handing its context to the capture owner.
  * @category programs
