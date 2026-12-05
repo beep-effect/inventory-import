@@ -71,6 +71,20 @@ browser ── cookie inventory.session_token ──> Worker
   Lighthouse on a phone: mobile Performance 76 for a sign-in page drawn only after the answer, 97 drawn at once.
 - **`HeaderIdentity`** in `@inventory/access-host/AccessTest` (a header names the member) is for tests only. It is marked pure, the Worker never
   provides it, and `bun run build` fails if it appears in the Worker bundle (`build identity`, `apps/inventory/cli/src/commands/Build/Identity.command.ts`).
+- **Better Auth's Test Utils** (`withTestUtils` in `@inventory/access-host/AccessTest`) is for a test's own construction of Better
+  Auth only: `(await auth.$context).test` makes and saves users, organizations and members, and opens a session for a user with no
+  password (`getAuthHeaders`, `login`). `packages/access/host/test/AuthOptions.slow.test.ts` builds its user and session that way. It opens
+  a session for anyone, so `build identity` refuses a Worker bundle that carries it, by a string only the plugin's code holds
+  (`testUtilsMarker` in `apps/inventory/src/build/ProductionIdentity.rules.ts`).
+- **Better Auth's own API reference.** A development build adds Better Auth's `openAPI` plugin (`withAuthReference`,
+  `packages/access/host/src/AuthReference.config.ts`; `signIn`'s `apiReference`), so `/api/auth/open-api/generate-schema` serves
+  Better Auth's OpenAPI document, and the reference page at `/api/v1/docs` offers it as "Authentication" beside "Inventory API".
+  The two documents stay apart (both define a `Member` schema) and each keeps its own base, `/api/v1` and `/api/auth`. Better
+  Auth's own HTML page at `/api/auth/reference` stays closed (404): it would load Scalar from a CDN. The document names the
+  session cookie Better Auth really sets (`inventory.session_token`, `__Secure-` over https) as its one security scheme, in place
+  of the generator's `apiKeyCookie` and bearer schemes, which no installed plugin reads. A production build serves neither the
+  page nor the document: `/api/auth/open-api/generate-schema` answers 404 there, since publishing Better Auth's routes has not
+  been decided.
 
 ## Settings
 
