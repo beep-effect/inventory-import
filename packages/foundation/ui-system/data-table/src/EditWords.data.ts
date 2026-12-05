@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import type { EditorKind } from "./EditPolicy.rules.ts"
 
 /**

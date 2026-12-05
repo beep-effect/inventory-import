@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"

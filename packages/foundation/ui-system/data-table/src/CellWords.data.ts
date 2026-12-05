@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior"
 

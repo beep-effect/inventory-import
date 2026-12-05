@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"

@@ -2,6 +2,7 @@
  * Whatever the query's lines and wherever the held row was: the held row is drawn exactly once, at its place (or last,
  * when the lines are now fewer), and every other line is the query's, in its order.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

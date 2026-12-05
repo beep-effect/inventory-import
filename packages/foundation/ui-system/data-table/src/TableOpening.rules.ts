@@ -1,4 +1,9 @@
-/** The layout and facet requests read from a checked table's opening. */
+/**
+ * The layout and facet requests read from a checked table's opening.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 
 import { NumericKind } from "@beep/table-schema/DataTypeValues"

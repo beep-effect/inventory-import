@@ -7,12 +7,12 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
 
 import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
@@ -56,14 +56,18 @@ import {
   SortableOverlay
 } from "@inventory/ui/components/sortable"
 
+import {
+  filterMenuOpenOf,
+  filterMenuShortcutOf,
+  filterMenuTriggerOf,
+  filterRowListOf
+} from "./DataTableFilterMenu.atoms.ts"
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 import { draftOf, textsFor } from "./FilterMenu.rules.ts"
-import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
+import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
 import type { FilterMenuRow } from "./values/FilterMenu.value.ts"
 import type { RowDraft } from "./values/FilterMenu.value.ts"
-
-const FILTER_SHORTCUT_KEY = "f"
 
 // The pause after the last key before a typed value filters the rows, as today's table waits (`use-data-table.ts`).
 const TYPING_PAUSE_MS = 300
@@ -73,44 +77,6 @@ type FilterSelector = "field" | "operator" | "value"
 const isNoValue = S.is(NoValueOperator)
 const isSeveral = S.is(SeveralValueOperator)
 const isTwo = S.is(TwoValueOperator)
-
-/** Whether one filter menu on screen is open, made for each menu (its `useId`). */
-const menuOpen = Atom.family((_instance: string) => Atom.make(false))
-
-/** One filter menu's trigger button, set by the button's ref. */
-const menuTrigger = Atom.family((_instance: string) => Atom.make<HTMLButtonElement | null>(null))
-
-/**
- * Ctrl+Shift+F opens and closes one filter menu, from anywhere in its table (or the page, when its table is the
- * first): the listener is on the window while the menu is on screen, and goes with the atom. A disabled trigger takes
- * no shortcut, as today's `disabled` prop.
- */
-const menuShortcut = Atom.family((instance: string) =>
-  Atom.readable((get) => {
-    const registry = get.registry
-    function onKeyDown(event: KeyboardEvent) {
-      const trigger = registry.get(menuTrigger(instance))
-      if (trigger?.disabled === true) return
-      const open = registry.get(menuOpen(instance))
-      if (!open && !getIsTableShortcutTarget(trigger, event.target)) {
-        return
-      }
-      if (getIsEditableTarget(event.target)) return
-      if (Str.toLowerCase(event.key) !== FILTER_SHORTCUT_KEY || !(event.ctrlKey || event.metaKey) || !event.shiftKey) {
-        return
-      }
-
-      event.preventDefault()
-      registry.set(menuOpen(instance), !open)
-    }
-
-    window.addEventListener("keydown", onKeyDown)
-    get.addFinalizer(() => window.removeEventListener("keydown", onKeyDown))
-  })
-)
-
-/** Which of one filter row's lists is open, made for each row (its `useId`). */
-const activeSelectorOf = Atom.family((_instance: string) => Atom.make<FilterSelector | null>(null))
 
 /**
  * One value a list offers: the key it is picked by, its words and how many rows it would show.
@@ -181,10 +147,10 @@ export const DataTableFilterMenu = ({
   const id = React.useId()
   const labelId = React.useId()
   const descriptionId = React.useId()
-  const [open, setOpen] = useAtom(menuOpen(id))
-  const setTrigger = useAtomSet(menuTrigger(id))
+  const [open, setOpen] = useAtom(filterMenuOpenOf(id))
+  const setTrigger = useAtomSet(filterMenuTriggerOf(id))
   const addButtonRef = React.useRef<HTMLButtonElement>(null)
-  useAtomMount(menuShortcut(id))
+  useAtomMount(filterMenuShortcutOf(id))
 
   const hasFilters = A.isReadonlyArrayNonEmpty(filters)
 
@@ -310,7 +276,7 @@ function DataTableFilterItem({
   onFilterUpdate,
   onFilterRemove
 }: DataTableFilterItemProps) {
-  const [activeSelector, setActiveSelector] = useAtom(activeSelectorOf(React.useId()))
+  const [activeSelector, setActiveSelector] = useAtom(filterRowListOf(React.useId()))
 
   const draft = O.getOrUndefined(draftOf(filter))
   const column =

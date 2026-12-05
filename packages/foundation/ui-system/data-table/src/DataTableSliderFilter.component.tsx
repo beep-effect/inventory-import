@@ -5,12 +5,12 @@
  *
  * @packageDocumentation
  */
+
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
-import * as Atom from "effect/reactivity/Atom"
 
 import { PlusCircle, XCircle } from "lucide-react"
 import * as React from "react"
@@ -24,19 +24,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
 
+import { facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import { facetedRange, getRangeFilterBounds, getRangeStep, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 
 const INVALID_RING_DELAY_MS = 500
 
 type RangeValue = [number, number]
-
-/**
- * The range of the column's values as the filter keeps it: read again and kept each time the filter opens, and read
- * as the filter is drawn until it first opens (today's keeps it the same way).
- */
-const facetedRangeOf = Atom.family((_instance: string) =>
-  Atom.make<O.Option<O.Option<readonly [number, number]>>>(O.none())
-)
 
 /**
  * What {@link DataTableSliderFilter} takes.

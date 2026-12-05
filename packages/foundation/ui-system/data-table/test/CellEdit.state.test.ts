@@ -2,6 +2,7 @@
  * One cell's editing, cell by cell of its table: every state by every message, a dash where nothing changes and no
  * work is asked for, and each note of the table as its own case.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"

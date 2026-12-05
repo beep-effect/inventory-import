@@ -14,11 +14,11 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Atom from "effect/reactivity/Atom"
 
 import { CalendarIcon } from "lucide-react"
 import type * as React from "react"
@@ -36,6 +36,7 @@ import { Spinner } from "@inventory/ui/components/spinner"
 import type { CellEditKit } from "./CellEdit.atoms.ts"
 import type { Intent, State } from "./CellEdit.state.ts"
 import { Intent as IntentOf, Message, State as StateOf } from "./CellEdit.state.ts"
+import { calendarOpenOf, highlightedOf } from "./CellEditor.atoms.ts"
 import { editorKeyOf, tabTarget } from "./EditKeys.rules.ts"
 import { conflictSentence } from "./EditLog.rules.ts"
 import { EditorKind } from "./EditPolicy.rules.ts"
@@ -83,12 +84,6 @@ const moveAfter = (cell: CellAt, intents: ReadonlyArray<Intent>, edits: Readonly
     const to = O.getOrElse(tabTarget(columns, cell.property, leave, edits), () => cell.property)
     focusCell(CellAt.make({ row: cell.row, property: PropertyApiName.make(to) }))
   })
-
-// Which list value is highlighted in an open list, by its cell: what the notice under it speaks of.
-const highlighted = Atom.family((_key: string) => Atom.make<O.Option<string>>(O.none()))
-
-// Whether a day's calendar is open, by its cell.
-const calendarOpen = Atom.family((_key: string) => Atom.make(false))
 
 const sameValue = S.toEquivalence(EditValue)
 
@@ -150,8 +145,8 @@ const BoxEditor = <Row,>(
   const { kit, cell, column } = props
   const focusedHere = useFocusedHere(cell)
   const key = keyOf(cell)
-  const calendar = useAtomValue(calendarOpen(key))
-  const setCalendar = useAtomSet(calendarOpen(key))
+  const calendar = useAtomValue(calendarOpenOf(key))
+  const setCalendar = useAtomSet(calendarOpenOf(key))
   const addons = kit.addonsOf(cell)
   const wordsId = `cell-words-${cell.row}-${cell.property}`
   const after = (intents: ReadonlyArray<Intent>) => moveAfter(cell, intents, props.edits)
@@ -266,8 +261,8 @@ const ChoiceEditor = <Row,>(
   const key = keyOf(cell)
   const choices = kit.choicesOf(column)
   const opened = A.findFirst(choices, (choice) => sameValue(choice.value, props.before))
-  const highlight = useAtomValue(highlighted(key))
-  const setHighlight = useAtomSet(highlighted(key))
+  const highlight = useAtomValue(highlightedOf(key))
+  const setHighlight = useAtomSet(highlightedOf(key))
   const shown = O.orElse(highlight, () => O.map(opened, (choice) => choice.key))
   const notice = shown.pipe(
     O.flatMap((found) => A.findFirst(choices, (choice) => choice.key === found)),

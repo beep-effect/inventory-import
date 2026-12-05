@@ -8,6 +8,7 @@
 import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 
+import { perKey } from "@beep/browser/PerKey"
 import type { TableQuery } from "@beep/table-schema/TableQuery"
 
 import { searchBox } from "./DataTableSearch.runtime.ts"
@@ -19,7 +20,7 @@ import { setSearch } from "./QueryEdit.rules.ts"
  *
  * @category atoms
  */
-export const searchTextOf: (query: Atom.Writable<TableQuery>) => Atom.Writable<string> = Atom.family(
+export const searchTextOf: (query: Atom.Writable<TableQuery>) => Atom.Writable<string> = perKey(
   (query: Atom.Writable<TableQuery>): Atom.Writable<string> =>
     Atom.writable(
       (get) => get(query).search,

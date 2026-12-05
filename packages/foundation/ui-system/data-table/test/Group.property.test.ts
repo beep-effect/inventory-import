@@ -2,6 +2,7 @@
  * What holds for any rows grouped by any two levels: the counts add up to the rows at every level, each row is in
  * exactly one leaf, the rows of a leaf keep the order they were given in, and Not set comes last.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as N from "effect/Number"

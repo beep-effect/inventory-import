@@ -1,6 +1,3 @@
-import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
-import { dual, pipe } from "effect/Function"
 /**
  * The number and day filters' rules over plain values, copied from today's `data-table-slider-filter.tsx` and
  * `data-table-utils.ts` where they read a TanStack column: the slider's step, the bounds two boxes give, a day for the
@@ -8,6 +5,10 @@ import { dual, pipe } from "effect/Function"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import { dual, pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"

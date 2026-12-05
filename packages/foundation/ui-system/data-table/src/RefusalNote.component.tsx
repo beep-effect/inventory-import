@@ -1,10 +1,11 @@
-import type { NonEmptyReadonlyArray } from "effect/Array"
 /**
  * A refused query's reasons beside the table, each in words. Today's table has no such note (the server refuses before
  * the table draws); the experiment keeps it, so a query its interpreter refuses is never shown as rows.
  *
  * @packageDocumentation
  */
+
+import type { NonEmptyReadonlyArray } from "effect/Array"
 import * as A from "effect/Array"
 
 import type { Refusal } from "@beep/table-schema/QueryRefused"

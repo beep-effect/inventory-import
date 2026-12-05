@@ -3,6 +3,7 @@
  * key moves to exists, the tab stop always names a cell that exists, a step and its opposite come back, the page keys
  * never leave the body, and a cell scrolled into view lies inside the room that shows rows.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Num from "effect/Number"

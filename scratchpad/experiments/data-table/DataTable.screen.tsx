@@ -68,7 +68,7 @@ import { DataTableColumnHeader, headingFactsOf } from "@inventory/data-table/Dat
 import type { ColumnResize, DataTableLines } from "@inventory/data-table/DataTable.component"
 import { marksAnEdit } from "@inventory/data-table/Definition.rules"
 import type { DragStart } from "@inventory/data-table/ColumnResize.atoms"
-import { resizeDraft } from "@inventory/data-table/ColumnResize.atoms"
+import { resizeDraftOf } from "@inventory/data-table/ColumnResize.atoms"
 import { resizable } from "@inventory/data-table/HeadingMenu.rules"
 import type { FacetOption } from "@inventory/data-table/DataTableFacetedFilter.component"
 import { DataTableFacetedFilter } from "@inventory/data-table/DataTableFacetedFilter.component"
@@ -370,7 +370,7 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
   // rest, then the definition's (`heldInRoom`, said by `HeldLetGo`).
   const view = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), room - binding.around - displayWidth).view
   // A column being sized is drawn at its width now; the view takes it when the gesture ends.
-  const draft = useAtomValue(resizeDraft(binding.id))
+  const draft = useAtomValue(resizeDraftOf(binding.id))
   const properties = A.filterMap(
     A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
     ([[property, width], shown]) =>
@@ -445,8 +445,8 @@ const DerivedTable = <Row,>(props: {
   const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
   // A heading's resize handle: a drag sets the width that puts the column's drawn edge under the pointer, an arrow
   // key a step; both are drawn as they go and written once, when they end, unless the width came back to where it was.
-  const draft = useAtomValue(resizeDraft(binding.id))
-  const setDraft = useAtomSet(resizeDraft(binding.id))
+  const draft = useAtomValue(resizeDraftOf(binding.id))
+  const setDraft = useAtomSet(resizeDraftOf(binding.id))
   const resizeOf = (slot: Slot<Row> & { readonly offset: number }, label: string): ColumnResize => {
     const name = PropertyApiName.make(slot.id)
     // The handle sizes the column as drawn, its icon room with it; the view keeps the column's own width.

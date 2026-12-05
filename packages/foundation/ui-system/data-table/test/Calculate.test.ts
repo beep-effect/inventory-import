@@ -2,6 +2,7 @@
  * The totals row's arithmetic on hand-built cells: each data type's exact sum and its range, the average rounded once,
  * the median of an even count, blanks skipped, units added only like with like, and what Filled and Distinct count.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"

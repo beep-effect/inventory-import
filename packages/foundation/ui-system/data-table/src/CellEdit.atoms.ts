@@ -10,6 +10,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -22,6 +23,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { perKey } from "@beep/browser/PerKey"
 import type { Revision } from "@beep/table-schema/Edit"
 import {
   ColumnAccess,
@@ -153,7 +155,7 @@ export interface CellEditKit<Row> {
 
 const keyOf = (table: string, cell: CellAt): string => `${table}\u001f${cell.row}\u001f${cell.property}`
 
-const states = Atom.family((_key: string) => Atom.keepAlive(Atom.make<State>(initial)))
+const states = perKey((_key: string) => Atom.keepAlive(Atom.make<State>(initial)))
 
 const sameValue = S.toEquivalence(EditValue)
 

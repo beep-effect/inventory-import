@@ -1,6 +1,3 @@
-import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
-import { dual } from "effect/Function"
 /**
  * The totals row's arithmetic, pure: one calculation over one column's values in the rows a query leaves, exact for
  * each data type. A blank value is skipped (decision a-calculation-skips-blank-values), a column in more than one unit
@@ -9,6 +6,10 @@ import { dual } from "effect/Function"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"

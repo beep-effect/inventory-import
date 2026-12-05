@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import * as S from "effect/Schema"
 
 import { ConditionOperator, Join } from "@beep/table-schema/Condition"

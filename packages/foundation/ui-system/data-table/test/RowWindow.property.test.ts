@@ -3,6 +3,7 @@
  * up to the body's height, every line the view meets is drawn, the kept line is drawn, the runs are in order and apart,
  * and no more is drawn than the view, the overscan and the kept line need. A view rounded to steps holds the view.
  */
+
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
