@@ -12,6 +12,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import type { SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
+
 import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 import { Drizzle } from "@beep/d1/Drizzle"
@@ -119,16 +122,39 @@ export declare namespace ActivityLine {
   export type Encoded = Line.Encoded
 }
 
-/**
- * The two original columns of a historical line, or the code of the fact recorded today.
- *
- * @category constants
- */
 /** The operator's name while this session is signed in as the person, or null when the person signed in. */
 export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOption(ActingOperator).pipe(
   Effect.map(O.match({ onNone: () => null, onSome: (acting) => acting.name }))
 )
 
+/** The activity columns every catalog insert shares: who, the operator beside them, and what happened. */
+export const activityColumns = (
+  line: {
+    readonly activity: string
+    readonly org: string
+    readonly actor: string
+    readonly name: string
+    readonly operator: string | null
+    readonly at: string
+  },
+  rest: { readonly action: SQL; readonly detail: SQL; readonly fact: SQL }
+) => ({
+  id: sql`${line.activity}`.as("id"),
+  organizationId: sql`${line.org}`.as("organizationId"),
+  actorId: sql`${line.actor}`.as("actorId"),
+  actorName: sql`${line.name}`.as("actorName"),
+  operator: sql`${line.operator}`.as("operator"),
+  action: rest.action,
+  detail: rest.detail,
+  createdAt: sql`${line.at}`.as("createdAt"),
+  fact: rest.fact
+})
+
+/**
+ * The two original columns of a historical line, or the code of the fact recorded today.
+ *
+ * @category constants
+ */
 export const auditColumns = (entry: {
   readonly action: string
   readonly detail: string

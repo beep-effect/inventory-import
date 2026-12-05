@@ -38,6 +38,7 @@ import { importDraft } from "../ImportDraft.table.ts"
 import { importOutcome } from "../ImportOutcome.table.ts"
 import { importReplaced } from "../ImportReplaced.table.ts"
 import { item } from "../Item.table.ts"
+import { activityColumns } from "./auditLine.ts"
 import { plannedChanges } from "./changeInsert.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
@@ -510,18 +511,14 @@ export const confirmOf = Effect.fnUntraced(function* (
     build: ({ request: r, db }) =>
       db.insert(activity).select(
         db
-          .select({
-            id: sql`${r.activity}`.as("id"),
-            organizationId: sql`${r.org}`.as("organizationId"),
-            actorId: sql`${r.actor}`.as("actorId"),
-            actorName: sql`${r.name}`.as("actorName"),
-            action: sql`'Imported'`.as("action"),
-            detail: sql`''`.as("detail"),
-            operator: sql`${r.operator}`.as("operator"),
-            createdAt: sql`${r.at}`.as("createdAt"),
-            fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
+          .select(
+            activityColumns(r, {
+              action: sql`'Imported'`.as("action"),
+              detail: sql`''`.as("detail"),
+              fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
               'fileName', ${r.fileName})`.as("fact")
-          })
+            })
+          )
           .from(importBatch)
           .where(
             and(

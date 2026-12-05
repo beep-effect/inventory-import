@@ -44,7 +44,7 @@ import { importOutcome } from "../ImportOutcome.table.ts"
 import { importSuggestion } from "../ImportSuggestion.table.ts"
 import { importWriteList } from "../ImportWriteList.table.ts"
 import { item } from "../Item.table.ts"
-import { actingOperatorName } from "./auditLine.ts"
+import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { ItemsGuard, ListName, Scope, listCodecs } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
@@ -371,17 +371,13 @@ export const listsOf = Effect.fnUntraced(function* (
     build: ({ request: r, db }) =>
       db.insert(activity).select(
         db
-          .select({
-            id: sql`${r.activity}`.as("id"),
-            organizationId: sql`${r.org}`.as("organizationId"),
-            actorId: sql`${r.actor}`.as("actorId"),
-            actorName: sql`${r.name}`.as("actorName"),
-            operator: sql`${r.operator}`.as("operator"),
-            action: sql`'Reopened'`.as("action"),
-            detail: sql`''`.as("detail"),
-            createdAt: sql`${r.at}`.as("createdAt"),
-            fact: sql`${r.fact}`.as("fact")
-          })
+          .select(
+            activityColumns(r, {
+              action: sql`'Reopened'`.as("action"),
+              detail: sql`''`.as("detail"),
+              fact: sql`${r.fact}`.as("fact")
+            })
+          )
           .from(sql`(SELECT 1)`)
           .where(
             exists(

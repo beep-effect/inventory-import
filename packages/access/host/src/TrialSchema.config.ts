@@ -10,6 +10,8 @@ import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex 
 
 import { Shipped } from "@beep/locale/LocaleTag"
 
+import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
+
 /**
  * One existing sign-in account and its verification state.
  *
@@ -59,15 +61,7 @@ export const accountRecovery = pgTable(
  */
 export const operatorActivity = pgTable(
   "operatorActivity",
-  {
-    id: text("id").primaryKey(),
-    operatorId: text("operatorId").notNull(),
-    operatorName: text("operatorName").notNull(),
-    memberId: text("memberId").notNull(),
-    memberName: text("memberName").notNull(),
-    action: text("action").notNull(),
-    createdAt: timestamp("createdAt").notNull()
-  },
+  operatorActivityFields(text, timestamp("createdAt").notNull()),
   (table) => [index("operatorActivity_member_created_idx").on(table.memberId, table.createdAt)]
 )
 

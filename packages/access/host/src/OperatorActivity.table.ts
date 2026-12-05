@@ -9,6 +9,7 @@ import { index, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { date } from "@beep/d1/DrizzleColumn"
 
 import { authChecks } from "./internal/authChecks.ts"
+import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
 
 /**
  * `operatorActivity`: one named operator's action on an account.
@@ -17,15 +18,7 @@ import { authChecks } from "./internal/authChecks.ts"
  */
 export const operatorActivity = sqliteTable(
   "operatorActivity",
-  {
-    id: text("id").primaryKey(),
-    operatorId: text("operatorId").notNull(),
-    operatorName: text("operatorName").notNull(),
-    memberId: text("memberId").notNull(),
-    memberName: text("memberName").notNull(),
-    action: text("action").notNull(),
-    createdAt: date("createdAt").notNull()
-  },
+  operatorActivityFields(text, date("createdAt").notNull()),
   (t) => [
     ...authChecks({ table: "operatorActivity", columns: t }),
     index("operatorActivity_member_created_idx").on(t.memberId, t.createdAt)

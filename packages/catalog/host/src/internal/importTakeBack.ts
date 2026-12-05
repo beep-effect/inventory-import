@@ -48,7 +48,7 @@ import { importDraft } from "../ImportDraft.table.ts"
 import { importOutcome } from "../ImportOutcome.table.ts"
 import { importReplaced } from "../ImportReplaced.table.ts"
 import { item } from "../Item.table.ts"
-import { actingOperatorName } from "./auditLine.ts"
+import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
@@ -277,18 +277,14 @@ export const takeBackOf = Effect.fnUntraced(function* (
       const sum = (count: SQL) => takenBackSum({ db, org: r.org, takeBack: r.takeBack, count })
       return db.insert(activity).select(
         db
-          .select({
-            id: sql`${r.activity}`.as("id"),
-            organizationId: sql`${r.org}`.as("organizationId"),
-            actorId: sql`${r.actor}`.as("actorId"),
-            actorName: sql`${r.name}`.as("actorName"),
-            operator: sql`${r.operator}`.as("operator"),
-            action: sql`'TookBack'`.as("action"),
-            detail: sql`''`.as("detail"),
-            createdAt: sql`${r.at}`.as("createdAt"),
-            fact: sql`json_object('_tag', 'TookBack', 'fileName', ${r.fileName}, 'removed', ${sum(sql`${importBatch.removed}`)},
+          .select(
+            activityColumns(r, {
+              action: sql`'TookBack'`.as("action"),
+              detail: sql`''`.as("detail"),
+              fact: sql`json_object('_tag', 'TookBack', 'fileName', ${r.fileName}, 'removed', ${sum(sql`${importBatch.removed}`)},
               'restored', ${sum(sql`${importBatch.restored}`)}, 'kept', ${sum(sql`${importBatch.kept}`)})`.as("fact")
-          })
+            })
+          )
           .from(sql`(SELECT 1)`)
           .where(exists(ofTakeBack({ db, org: r.org, takeBack: r.takeBack })))
       )

@@ -62,7 +62,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { item } from "./Item.table.ts"
-import { actingOperatorName } from "./internal/auditLine.ts"
+import { actingOperatorName, activityColumns } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import { StoredItemFromRow } from "./internal/itemRow.ts"
 import { itemSelection } from "./internal/itemSelection.ts"
@@ -891,19 +891,15 @@ export const ItemStoreD1 = Layer.effect(
       build: ({ request: r, db }) =>
         db.insert(activity).select(
           db
-            .select({
-              id: sql`${r.activity}`.as("id"),
-              organizationId: sql`${r.org}`.as("organizationId"),
-              actorId: sql`${r.actor}`.as("actorId"),
-              actorName: sql`${r.name}`.as("actorName"),
-              operator: sql`${r.operator}`.as("operator"),
-              action: sql`'ItemEdited'`.as("action"),
-              detail: sql`''`.as("detail"),
-              createdAt: sql`${r.at}`.as("createdAt"),
-              fact: sql`json_object('_tag', 'ItemEdited', 'sku', ${item.sku}, 'name', ${r.edit.columns.name})`.as(
-                "fact"
-              )
-            })
+            .select(
+              activityColumns(r, {
+                action: sql`'ItemEdited'`.as("action"),
+                detail: sql`''`.as("detail"),
+                fact: sql`json_object('_tag', 'ItemEdited', 'sku', ${item.sku}, 'name', ${r.edit.columns.name})`.as(
+                  "fact"
+                )
+              })
+            )
             .from(item)
             .where(and(eq(item.organizationId, r.org), eq(item.id, r.id), editable({ db, r })))
         )

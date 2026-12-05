@@ -47,7 +47,7 @@ import { importDraft } from "../ImportDraft.table.ts"
 import { importUpload } from "../ImportUpload.table.ts"
 import { importUploadChunk } from "../ImportUploadChunk.table.ts"
 import { uploadPieceChars, uploadPieceDuration } from "../Upload.metrics.ts"
-import { actingOperatorName } from "./auditLine.ts"
+import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
@@ -436,17 +436,13 @@ export const uploadsOf = Effect.fnUntraced(function* (
     build: ({ request: r, db }) =>
       db.insert(activity).select(
         db
-          .select({
-            id: sql`${r.activity}`.as("id"),
-            organizationId: sql`${r.org}`.as("organizationId"),
-            actorId: sql`${r.actor}`.as("actorId"),
-            actorName: sql`${r.name}`.as("actorName"),
-            operator: sql`${r.operator}`.as("operator"),
-            action: sql`'Uploaded'`.as("action"),
-            detail: sql`''`.as("detail"),
-            createdAt: sql`${r.at}`.as("createdAt"),
-            fact: sql`${r.fact}`.as("fact")
-          })
+          .select(
+            activityColumns(r, {
+              action: sql`'Uploaded'`.as("action"),
+              detail: sql`''`.as("detail"),
+              fact: sql`${r.fact}`.as("fact")
+            })
+          )
           .from(sql`(SELECT 1)`)
           .where(stillUploading({ db, org: r.org, actor: r.actor, id: r.upload }))
       )
