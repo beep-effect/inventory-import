@@ -1179,6 +1179,93 @@ The tab keeps saying in its note above the table that it is a held list, not the
 - The rows are read from the drawn table. Build C draws only some rows of a long list, so its window has to tell the
   rules about the lines it does not draw (Page Down, Ctrl+End).
 
+## Build 3 step C, "Virtualised rows"
+
+### What was built
+
+- A long source. `source/LongSample.rules.ts` repeats the messy sample 97 times: 15,035 items. Copy 1 is the held
+  rows as they are; copy k of a row takes the name "<name> (k)", a SKU under a three-letter prefix no held SKU uses
+  (`freePrefixes`) and an id of its own, so every id, SKU and name across copies is distinct, and the names that
+  repeat inside the held sample repeat inside each copy exactly as there. The scratch source builds it once, on the
+  first read of "Long" (`Effect.cached`), never at load. It is the file switch's third choice,
+  "items_messy.csv × 97"; the first two stay the files they were (`fileSamples`). Held by `source/LongSample.test.ts`
+  (count, distinct ids and SKUs, every SKU valid, every row encodes and decodes, the quantity and unit-cost sums 97
+  times Messy's).
+- The window rule, pure: `table/RowWindow.ts` (a run of lines with the room above it, a window, its input, a line's
+  kind, the two pitches, the view in steps) and `table/RowWindow.rules.ts`. A body of more than `virtualFrom` (500)
+  lines draws `rowWindow`: every line the view meets, `overscanLines` (10) more each side, and the line the grid's
+  focus is on wherever it is, as a run of its own when it lies apart. Each run carries the room above it and the
+  window the room below, drawn as spacer rows, so the region scrolls as if every line were drawn. The view is rounded
+  to steps of four lines (`scrollBand`), so a scroll works the window out again every four lines, not every pixel.
+  The lines' heights are measured from the drawn rows, the median per kind (`measuredPitch`), 37 px until measured.
+  Held by `table/RowWindow.test.ts` (the cases of 15,035 lines at the top, the middle, past the end and with a kept
+  line) and `table/RowWindow.property.test.ts` (over any heights, view and kept line: the rooms and the drawn lines
+  add up to the body's height, the runs are in order and apart, every line the view meets is drawn, the kept line is
+  drawn, no more is drawn than the view, the overscan and the kept line need; a view in steps holds the view).
+- The frame. Only the body reads the window: `primitives/RowWindow.atoms.ts` holds one frame's view in steps and
+  pitches, `primitives/RowWindow.runtime.ts` follows the region's scroll (one read a frame) and size and re-measures
+  the rows when the drawn ones change, writing an atom only when its value changed. The heading, the totals row, the
+  toolbar and the count line are not drawn again by a scroll. The totals, the counts, the groups and their counts
+  are worked out over all rows, as before. Spacer rows are `aria-hidden`, borderless and keyed above, between and
+  below, so the kept row is never remounted. While windowed, and only then, the table carries `aria-rowcount` (the
+  lines plus the heading and the totals) and each drawn row its `aria-rowindex`, and the region drops scroll
+  anchoring (`overflow-anchor: none`). A body of 500 lines or fewer draws as before, markup for markup.
+- The keyboard and the window agree. The grid's outline for a windowed body comes from the screen's lines
+  (`BodyLines`: how many, each one's kind, key and openness), not from the drawn rows, so Page Down, Ctrl+End and the
+  arrows move over every line. A key that lands on a line not drawn sets the stop; the window keeps that line, and
+  the grid focuses it after the next draw and scrolls it clear of the heading and the totals. The focused line stays
+  drawn while the region is scrolled away from it, so focus is never lost to a scroll.
+- The screen draws each line's element once a screen draw (`drawnLines` in `DataTable.screen.tsx`), so a scroll
+  draws only the lines new to the window. Before that cache a fast scroll dropped frames (long tasks to 145 ms).
+- The totals and groups are worked out again only when what they are asked changes (`summaryOf` in
+  `DataTable.atoms.ts` compares the request by its schema): moving, pinning, sizing a column or opening a group no
+  longer reruns them (critique F19). Closing a group on Long went from 466 to 320 ms.
+- Markup tests on the frame (`primitives/DataTable.component.test.tsx`): 155 and 500 lines draw every row with no
+  row count, row index, spacer or anchoring class; 2,000 lines draw 43 rows, a spacer of the rest's height, row
+  count 2002 and row indexes 1, 2 and 2002.
+
+### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build3-C-*`)
+
+- "items_messy.csv × 97": the count line and the totals read "15,035 items", the table `aria-rowcount` 15037, 34
+  rows drawn at the top. The switch took about 1.05 s (1.86 s grouped by Category). The region's scroll height was
+  556,367 px, 15,035 lines of 37 px and the heading and totals.
+- Scrolled to 278,000 px, 20 slow and 40 fast wheel steps, then to the end: the heading held at the top and the totals
+  at the bottom; the rows under the heading, in the middle and over the totals were item rows every time, never a
+  spacer. The last row carries `aria-rowindex` 15036. Measured pitch: 36.5 px for the first row and 37 px the rest.
+  A slow wheel: no long task, the longest frame 17 ms. A fast wheel (1,500 px a step): tasks of 50 to 55 ms, in the
+  development build.
+- Unit cost's Sum on Messy $20,580.0011, on Long $1,996,260.1067, 97 times it. Name Desc put "Zinc-Plated Workbench
+  (97)" first. Category = supplies (611 ms): "3,589 of 15,035 items" (97 × 37), Sum $94,805.86 (97 × $977.38).
+  Grouped by Category: components 2,813, finished-goods 2,522, packaging 2,716, raw-materials 3,395, supplies 3,589,
+  adding to 15,035; all five closed, five lines, drawn whole.
+- Keys: Tab from View, Name's heading; Down, row 2 (`aria-rowindex`), "Fiberglass Crate (2)"; Page Down, row 19,
+  again row 36; Ctrl+End, the totals' Vendors cell (15037); Up, row 15036, scrolled to the end with 0 px between it
+  and the totals; Page Up, row 15019; Ctrl+Home, Down three times, Right three times, row 4's UoM, "KG". Wheeled to the
+  end with that cell focused: the same element focused, still in the document, no blur. Down: row 5's UoM, "L", the
+  region scrolled back to 111 px. Tab out, wheel, Shift+Tab: back on row 5.
+- Grouped: Down from a heading, "Category: components · 2,813 items"; Left closed it (`aria-expanded` false, row count
+  12229); Right opened it; Ctrl+End then Up, row 15041.
+- Focus on row 3, search "Workbench": "582 of 15,035"; the stop settled on "Brass Workbench", one `tabindex="0"`.
+- Move right on SKU took 606 ms, the totals never blank; closing a group about 320 ms. Today's tab on Long: 157 ms,
+  50 rows, "Page 1 of 301".
+- 390x844 on Long: the first card after 6.2 s, all 15,035 cards drawn (not windowed); it scrolls.
+- At rest on Messy, against the record taken before the step (`rest-before-C.json`, at `76f664092`): the headings,
+  set and drawn widths, the first row, the totals row, every heading menu, the totals menu, the View list, the
+  document's Tab order, every column's widths and first row with all shown, the first three cards at 390x844, the
+  table's attributes, the region's classes, 155 body rows and the body's markup length (751,727) read the same. The
+  one difference: the file switch's third choice.
+
+### Differences left, each explained
+
+- The phone's cards are not windowed: Long draws 15,035 cards at 390 (6.2 s). Handed up (critique F16).
+- The window is our own pure rule, not `@tanstack/react-virtual`, which the decision on a core of our own names
+  ("Rendering uses `@tanstack/react-virtual` only"). Handed up.
+- The stop settles after a draw over the drawn rows (as build B did), so when a filter removes the focused row of a
+  windowed body, its fallback is the drawn row at its old place in the window, not in the whole list. Seen once
+  (search while on row 3) and right; not checked further.
+- Tab into a scrolled table still scrolls it when the stop is a heading or a total, as in build B.
+- Timings are of the development build, with the dev server's checks on; nothing was timed on a production build.
+
 ## Still provisional
 
 Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04. No
@@ -1227,6 +1314,14 @@ decision settles what each assumes; each is one named place, so an answer is a s
   added as one tab stop, no `role="grid"`. Handed up by build 3 step B.
 - A card's heading (the card builder, `DataTable.screen.tsx`): the title column whatever was moved or pinned; the
   other lines follow the table's order. Handed up by build 3 step A.
+- When a list draws only a window of its rows (`virtualFrom`, `table/RowWindow.rules.ts`): more than 500 rows; 500 or
+  fewer draw every row, as before. Handed up by build 3 step C.
+- How far past the view rows are drawn (`overscanLines`, `table/RowWindow.rules.ts`): ten lines each side. Handed up
+  by build 3 step C with `virtualFrom`.
+- The window's rule is our own (`rowWindow`, `table/RowWindow.rules.ts`), not `@tanstack/react-virtual`, which
+  `explorations/data-table/decisions/2026-12-04-a-core-of-our-own-in-atoms.md` names. Handed up by build 3 step C.
+- The phone's cards draw every row (the card list, `DataTable.screen.tsx`): not windowed, 15,035 cards on Long.
+  Handed up by build 3 step C.
 
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"

@@ -257,6 +257,28 @@ taken before the step. Seen at 1440x900 light and dark.
 | K5 | The resize handle by key (changes G3) | Same, plus | F2 on a heading reaches its handle (the grid reads no F2); there Left and Right size, Enter resets, Escape returns, and the grid's other keys stay on it (PROVISIONAL `resizeKey`). Seen: 104 to 120 pixels, Up stayed, Escape back on the heading. |
 | K6 | A cell that holds controls (C11) | Missing | Enter to go into a cell's controls and Escape to leave them: no body cell holds a control yet (Every type's Blanks draws text), so nothing was built. |
 
+Rows A and B still read true after step C: on Messy (155 rows) nothing of the frame changed, and the keys of K2 to K4
+were seen again on the long sample (V5).
+
+## Rows build 3 step C adds
+
+Drawing only the rows near the view, built on `data-table/slice-5-handled` after step B. With nothing moved, pinned,
+sized or focused, the "Derived" tab reads as before: headings, set and drawn widths, the first row, the totals row,
+every heading menu, the totals menu, the View list, the Tab order, every column with all shown, the first three cards
+at 390, the table's attributes, the region's classes, the 155 body rows and the body's markup length matched the
+record taken before the step. The one difference is the file switch's third choice. Seen at 1440x900 light, and at
+390x844 on the long sample.
+
+| # | Feature | State | Note |
+| --- | --- | --- | --- |
+| V1 | A long sample | Same, plus | The file switch's third choice, "items_messy.csv × 97": the messy sample repeated 97 times, 15,035 items, every id, SKU and name across copies distinct, the names that repeat inside the sample repeating inside each copy (`source/LongSample.rules.ts`, built on its first read). Held by `source/LongSample.test.ts`. Seen: "15,035 items". |
+| V2 | Only the rows near the view are drawn (changes 52) | Same, plus | Past 500 rows (PROVISIONAL `virtualFrom`) the body draws the rows the view meets and ten more each side (PROVISIONAL `overscanLines`), with spacer rows holding the room above and below; 500 or fewer draw every row as before. One pure rule, `rowWindow` (`table/RowWindow.rules.ts`), held by `RowWindow.test.ts` and `RowWindow.property.test.ts`; row heights measured per kind. Our own rule, not `@tanstack/react-virtual` (handed up). Seen: 34 rows drawn at the top of 15,035; jumps, slow and fast wheels and the end never showed a spacer under the heading, in the middle or over the totals. |
+| V3 | Heading and totals held over a long body | Same | The heading stays at the frame's top and the totals at its foot while the body scrolls 556,367 px; a scroll draws neither of them again. Seen. |
+| V4 | Totals, counts and groups over every row | Same | Worked out over all rows, never the drawn ones: Unit cost's Sum on Long $1,996,260.1067 (97 × Messy's), Category = supplies "3,589 of 15,035 items", the five groups' counts adding to 15,035. Moving, pinning, sizing or opening a group no longer works them out again (critique F19). Seen. |
+| V5 | The keys over a long body (changes K2, K3) | Same, plus | Up, Down, Page Up, Page Down, Ctrl+Home and Ctrl+End move over every line, drawn or not: the grid reads the lines from the screen, and a line it lands on is drawn and focused after the next draw, scrolled clear of the heading and the totals. The focused row stays drawn while the frame scrolls away from it. Seen: Page Down to row 19 and 36, Ctrl+End then Up to row 15036 with 0 px over the totals, a wheel to the end with no blur, Down back to row 5 at 111 px; grouped, Left and Right on a group and Ctrl+End then Up to row 15041. |
+| V6 | Row count and row index for assistive tech | Same, plus | Only while windowed: the table's `aria-rowcount` (the lines plus the heading and totals, 15037) and each drawn row's `aria-rowindex`; spacer rows `aria-hidden`. A list of 500 or fewer carries none of them. Seen; held by `primitives/DataTable.component.test.tsx`. Not heard in a screen reader. |
+| V7 | Cards on a long list | Changed | Not windowed: 390x844 on Long drew 15,035 cards, the first after 6.2 s. Handed up (critique F16). Seen. |
+
 ## Rows slice 4 adds or changes
 
 Three more answers of 2026-12-04, built on `data-table/slice-4-headings-and-answers`. Read from the source and its
