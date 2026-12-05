@@ -520,7 +520,7 @@ const make = Effect.fnUntraced(function* (input: {
   const workingFolders = Effect.fnUntraced(function* (
     stats: ReadonlyArray<ProcStat>
   ): Effect.fn.Return<ReadonlyArray<string>> {
-    const folders = yield* Effect.forEach(stats, (stat) => table.workingFolder(stat.pid), { concurrency: 16 })
+    const folders = yield* Effect.forEach(stats, (stat) => table.cwd(stat.pid), { concurrency: 16 })
     return A.getSomes(folders)
   })
 

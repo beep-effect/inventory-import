@@ -184,6 +184,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
 | `bun run beep laws` | The repository's rules over its own source |
+| `bun run beep leftovers` | List the dev stacks, the worktrees merged into origin/main and the turbo run records older than a week, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, and run records older than a week. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s. |
 | `bun run beep lint` | The lint's fixers |
 | `bun run beep mutants` | Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works) |
 | `bun run beep ontology` | The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands. |
@@ -444,6 +445,17 @@ The repository's rules over its own source
 | `bun run beep laws words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts |
 | `bun run beep laws workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other |
 
+### `bun run beep leftovers`
+
+List the dev stacks, the worktrees merged into origin/main and the turbo run records older than a week, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, and run records older than a week. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s.
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep leftovers list` | List what the repository's commands left on this host, in one table: each dev stack (an `alchemy dev` and its sidecar, with their Node and workerd children) with the worktree and the process that own it and its resident memory, each worktree merged into origin/main, and each worktree's turbo run records older than a week. Each row says whether removal on request may take it and why. It removes nothing; `leftovers stacks`, `leftovers worktrees` and `leftovers runs` remove with `--remove`. |
+| `bun run beep leftovers stacks` | List each dev stack on this host: an `alchemy dev` (as `bun run dev`, `bun run beep infra dev` and the app's preview start it) with its sidecar and their Node and workerd children, or a sidecar whose `alchemy dev` is gone, with the worktree it runs from, its first process, its resident memory and its age. `--remove` ends only a stack whose `alchemy dev` is gone and that runs from a worktree of this repository: its process group with SIGTERM, then SIGKILL for any process left after five seconds, each process only while its pid still has the start time read. A stack whose `alchemy dev` still runs may be in use and is only listed: stop it where it was started. |
+| `bun run beep leftovers worktrees` | List each linked worktree whose HEAD is merged into origin/main, with its branch, when git last wrote to it, and whether removal may take it: only when no file in it is changed or untracked, git has not locked it, no process works in it or names a file in it, and git has written nothing for it for two hours. `--remove <worktree>...` removes each worktree named, with `git worktree remove` and no force, and refuses each named one that may not be removed, saying why; it never removes a worktree not named, nor its branch. |
+| `bun run beep leftovers runs` | List, for each worktree of this repository, the summaries turbo wrote in `.turbo/runs` more than a week ago, with how many, their size and the oldest's age. `--remove` deletes those files and no other: a record of the last week stays, and turbo reads a summary back only right after its run. |
+
 ### `bun run beep lint`
 
 The lint's fixers
@@ -643,6 +655,7 @@ What runs after the build
 | `bun run beep app build identity` | Fail when the production Worker bundle carries the test identity or a test layer |
 | `bun run beep app build preview` | Serve the built site and its model Worker on local Alchemy providers, with the site at localhost:4173 |
 | `bun run beep app build report` | Say what each chunk of the browser's build is made of, largest first |
+| `bun run beep app build startup` | Profile the built Website Worker with Wrangler and record active CPU time in the job summary when run in CI |
 
 ### `bun run beep app parity`
 

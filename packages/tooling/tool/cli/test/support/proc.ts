@@ -177,6 +177,12 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     ): Effect.fn.Return<O.Option<string>> {
       return yield* Effect.succeedNone
     })
+    const cwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(function* (
+      _pid: number
+    ): Effect.fn.Return<O.Option<string>> {
+      return yield* Effect.succeedNone
+    })
+    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
     const host: ProcessTableShape["host"] = Effect.succeedNone
     const self: ProcessTableShape["self"] = Effect.succeed(own)
     // Nothing of the host is read: no boot, no namespace, no mounts, and no pid ever proved gone.
@@ -187,11 +193,6 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     ): Effect.fn.Return<boolean> {
       return yield* Effect.succeed(false)
     })
-    const workingFolder: ProcessTableShape["workingFolder"] = Effect.fn("ProcessTable.workingFolder")(function* (
-      _pid: number
-    ): Effect.fn.Return<O.Option<string>> {
-      return yield* Effect.succeedNone
-    })
     const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
     const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
     return ProcessTable.of({
@@ -199,12 +200,13 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       stat,
       memory,
       commandLine,
+      cwd,
+      uptime,
       host,
       self,
       boot,
       pidNamespace,
       gone,
-      workingFolder,
       mounts,
       hangupIgnored
     })

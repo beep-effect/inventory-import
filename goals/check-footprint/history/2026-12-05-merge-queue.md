@@ -1,0 +1,81 @@
+---
+type: History
+title: "Step 11: two merge groups at once, and a replaced group's run cancelled"
+description: The ruleset's merge queue builds two groups at once, as Benjamin decided; what the queue's own history shows about a rebuilt group, the concurrency key that cancels the run of a replaced group and never a live one, what was not seen, and how to deploy and read the setting back.
+date: 2026-12-05
+---
+
+# Step 11, the merge queue
+
+## What was built
+
+- **Two groups at once.** `mergeQueue` of the `main` ruleset in `packages/infra/src/GitHub.stack.ts` gains
+  `maxEntriesToBuild: 2` ([Benjamin's decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-how-many-merge-groups-build-at-once.md)).
+  `@alchemy.run/github`'s `Ruleset` sends it as `max_entries_to_build` and fills every other field of the queue
+  with GitHub's defaults, which are what the live ruleset holds today (read with `gh api` on 2026-12-05:
+  `check_response_timeout_minutes` 60, `grouping_strategy` ALLGREEN, `max_entries_to_build` 5,
+  `max_entries_to_merge` 5, `merge_method` MERGE, `min_entries_to_merge` 1, `min_entries_to_merge_wait_minutes` 5).
+  So only the number built at once changes. `StackDeclarations.test.ts` holds the 2.
+- **A replaced group's run is cancelled.** `ci.yml`'s concurrency keys a `merge_group` run by the message of the
+  group's head commit, and `cancel-in-progress` is now true for merge groups as for pull requests. A push to main
+  keeps its group per run and every other run its group per ref, as before. The fingerprint of `ci.yml` in
+  `PrePushWorkflows.data.ts` changed with it (that one line). `CiConcurrency.test.ts` holds both expressions.
+
+## Why the message is the key
+
+GitHub names a group's branch `gh-readonly-queue/main/pr-<n>-<sha>`, where the sha is the group's **base** (the
+head of the group ahead of it), not the group's own head. The workflow's expressions cannot cut a string, so the
+pull request's number cannot be taken out of the ref. The group's head commit is the queue's merge of that pull
+request, and with the repository's merge message setting (`MERGE_MESSAGE` and `PR_TITLE`) its message is "Merge pull
+request #<n> from <owner>/<branch>", a blank line and the title. It is the same for every rebuild of one pull
+request's group and differs between two pull requests. It is passed through `toJSON`, so the key holds no line
+break. If the message were empty, the key falls back to the per-ref group, which cancels nothing.
+
+A key that is wrong one way only fails safe: a title edited between two rebuilds makes two keys, and the older run
+is simply not cancelled. The other way, two pull requests sharing a key, cannot happen while the number is in it.
+
+## What the queue's history shows
+
+Read on 2026-12-05 with `gh run list --event merge_group --workflow ci.yml -L 300 --json
+databaseId,headBranch,headSha,status,conclusion,createdAt,updatedAt` (189 runs, 2026-12-04 05:54 to 2026-12-05
+00:13 UTC), and the queue's branch creations and deletions with
+`gh api "repos/beep-effect/inventory-import/activity?activity_type=branch_deletion&per_page=100" --paginate` (and
+`branch_creation`): 186 group branches deleted, 189 created, every deletion by `github-merge-queue[bot]`.
+
+- **A pull request merges from its last group only.** Of the 80 pull requests the queue merged in that window, 80
+  merged at the head sha of the last group built for them, 0 at an earlier one.
+- **A replaced group is gone before its successor is built.** 103 pairs of consecutive groups of one pull
+  request; in 58 the earlier run was still going when the next group was made (the audit's 25 of 43, counted over a
+  longer window). In all 58, the earlier group's branch was deleted at or before the next group's branch was
+  created. 0 exceptions.
+- **Two branches of one pull request alive at once:** two cases, neither with a run going. Pull request 1058: the
+  old branch deleted one second after the new one was created, its run having failed 28 seconds before. Pull
+  request 1040: one group's branch (`pr-1040-d49e0302…`) was never deleted and is still on the remote; its run had
+  passed at 07:00:13, four minutes before the next group was made at 07:03:55, and the pull request merged from a
+  later group. An orphaned branch does not matter to the key, which does not read branches.
+- **Every group's head names its own pull request.** For all 189 runs, the first line of the head commit's message
+  was "Merge pull request #<n> from ..." with the same `<n>` as the branch's `pr-<n>`
+  (`gh api repos/beep-effect/inventory-import/commits/<headSha>`). The run's `head_commit.message` is the same text
+  (`gh api repos/beep-effect/inventory-import/actions/runs/47449885818`).
+
+So the run the new key cancels is always one whose group the queue had already thrown away, and on this history
+the cancel would have ended up to 58 runs early.
+
+## Not seen
+
+- **The key on a real merge group.** Nothing here can make a merge group without enqueueing. The first group of this
+  pull request itself runs with the new `ci.yml`: if GitHub refused the expression, that run fails to start and the
+  queue ejects this pull request, and nothing reaches main. What to watch after it merges, until ten groups have run
+  beside the audit's table: a rebuild of one pull request's group shows the earlier run as `cancelled` within
+  seconds of the new group's run starting (`gh run list --event merge_group --json
+  databaseId,headBranch,conclusion,createdAt,updatedAt`), and no pull request is ejected with a cancelled check
+  (`gh pr view <n> --json timelineItems`, no "removed from the merge queue" after a cancelled run). A very long
+  title makes a long key; no length limit is documented and none was tried.
+- **The two-at-once setting live.** Not deployed: the orchestrator deploys the GitHub stack after this merges, from
+  the repository's root on the owner's workstation: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage
+  prod`. Read back with `gh api repos/beep-effect/inventory-import/rulesets/28105025 --jq '.rules[] |
+  select(.type == "merge_queue") | .parameters'`: `max_entries_to_build` should read 2 and every other field as
+  listed above.
+- **Whether GitHub accepts 2 to build beside 5 to merge.** GitHub's interface offers the two as separate settings,
+  and no rule between them is documented; the deploy is where a refusal would show.
+- **No local check ran** (the baseline measurement holds the workstation); CI is the check.

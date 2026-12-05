@@ -110,11 +110,7 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
           expect(declared.indexes).toEqual(stored.indexes)
           expect(declared.uniques).toEqual(stored.uniques)
           expect(declared.withoutRowid).toBe(stored.withoutRowid)
-          if (table === activity) {
-            expect(A.map(declared.checks, (check) => check.sql)).toEqual(A.map(stored.checks, (check) => check.sql))
-          } else {
-            expect(declared.checks).toEqual(stored.checks)
-          }
+          expect(declared.checks).toEqual(stored.checks)
         }),
         { concurrency: 1, discard: true }
       )
@@ -151,9 +147,24 @@ layer(Database, { timeout: "60 seconds" })("access's tables on the database the 
         ["reference", 0],
         ["fact", 0]
       ])
-      expect(A.map(activities.checks, (check) => [check.name, check.sql])).toEqual([
-        [O.none(), "reference IS NULL OR (length(reference) = 32 AND reference NOT GLOB '*[^0-9a-f]*')"]
-      ])
+      expect(A.sort(A.getSomes(A.map(activities.checks, (check) => check.name)), Str.Order)).toEqual(
+        A.sort(
+          [
+            "activity_id_encoded",
+            "activity_organizationId_encoded",
+            "activity_actorId_encoded",
+            "activity_actorName_encoded",
+            "activity_action_encoded",
+            "activity_detail_encoded",
+            "activity_agent_encoded",
+            "activity_createdAt_encoded",
+            "activity_reference_encoded",
+            "activity_fact_encoded",
+            "activity_reference_trace"
+          ],
+          Str.Order
+        )
+      )
       const members = yield* D1Test.storedShape("member")
       expect(A.map(members.uniques, (unique) => unique.columns)).toEqual([["organizationId", "id"]])
       expect(

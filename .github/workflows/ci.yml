@@ -16,12 +16,19 @@ permissions:
   contents: read
 
 # A pull request's new push cancels its run in progress. Retain every main push so a burst of queue merges cannot
-# replace pending CI runs. Release branches and merge groups retain their per-ref groups.
+# replace pending CI runs. A merge group is keyed by its pull request, read from its head commit's message ("Merge pull
+# request #<n> from ..."), and a newer group of the same pull request cancels the older's run: the queue deletes a
+# group's branch before it builds that pull request's next one (goals/check-footprint, step 11), so the older group is
+# no longer in the queue. Two pull requests never share a key, so the run of a group still in the queue is never
+# cancelled. A group without a message, and a release branch, keep their per-ref groups.
 concurrency:
   group: >-
     ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-    format('ci-main-push-{0}', github.run_id) || format('ci-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    format('ci-main-push-{0}', github.run_id) ||
+    github.event_name == 'merge_group' && github.event.merge_group.head_commit.message &&
+    format('ci-merge-group-{0}', toJSON(github.event.merge_group.head_commit.message)) ||
+    format('ci-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
   # The check is jobs that start at once, so a run lasts as long as its longest part and not as long as their sum on
@@ -134,6 +141,11 @@ jobs:
         run: bun run beep check packages -- ${{ matrix.filter }} --summarize --continue --concurrency=2 ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      - name: Record Website startup CPU
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: bun run beep app build startup
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.

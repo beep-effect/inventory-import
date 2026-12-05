@@ -1,8 +1,8 @@
 /**
  * The one reader of `/proc` for processes: every process's stat, one process's stat, memory, command line and
- * working folder, whether a pid is gone, the host's memory and load, this process's own stat, boot and PID namespace,
- * whether it ignores a hangup, and the mount table. What the text means is `ProcessTable.schema.ts`'s; this only
- * reads it.
+ * working folder, whether a pid is gone, the host's memory, load and uptime, this process's own stat, boot and PID
+ * namespace, whether it ignores a hangup, and the mount table. What the text means is `ProcessTable.schema.ts`'s; this
+ * only reads it.
  *
  * **Details**
  *
@@ -37,7 +37,8 @@ import {
   pidNamespaceOf,
   procMemoryOf,
   procStatOf,
-  processesHiddenOf
+  processesHiddenOf,
+  uptimeOf
 } from "./ProcessTable.schema.ts"
 
 /**
@@ -84,6 +85,13 @@ export interface ProcessTableShape {
   readonly memory: (pid: number) => Effect.Effect<O.Option<ProcMemory>>
   /** One process's command line as `/proc/<pid>/cmdline` holds it, its arguments ended by NUL; none when it is gone. */
   readonly commandLine: (pid: number) => Effect.Effect<O.Option<string>>
+  /**
+   * The folder one process works in, as the link `/proc/<pid>/cwd` names it; none when it is gone or not this user's to
+   * read.
+   */
+  readonly cwd: (pid: number) => Effect.Effect<O.Option<string>>
+  /** The seconds since the host booted, from `/proc/uptime`; none where it cannot be read. */
+  readonly uptime: Effect.Effect<O.Option<number>>
   /** The host's memory, swap, load and memory pressure; none where `/proc/meminfo` cannot be read. */
   readonly host: Effect.Effect<O.Option<HostSample>>
   /** This process's own stat: its CPU, and its children's once reaped. */
@@ -101,8 +109,6 @@ export interface ProcessTableShape {
    * proves a process gone.
    */
   readonly gone: (pid: number) => Effect.Effect<boolean>
-  /** A process's working folder, the link `/proc/<pid>/cwd`; none when it is gone or not this user's to read. */
-  readonly workingFolder: (pid: number) => Effect.Effect<O.Option<string>>
   /** The mounted file systems, from `/proc/self/mountinfo`; none where it cannot be read. */
   readonly mounts: Effect.Effect<O.Option<ReadonlyArray<MountEntry>>>
   /** Whether this process ignores SIGHUP (`SigIgn` of its status), as under `nohup`; false where it cannot be read. */
@@ -149,6 +155,10 @@ const tableAt = Effect.fnUntraced(function* (input: {
   const memory: ProcessTableShape["memory"] = (pid) => Effect.map(read(`${pid}`, "status"), O.map(procMemoryOf))
 
   const commandLine: ProcessTableShape["commandLine"] = (pid) => read(`${pid}`, "cmdline")
+
+  const cwd: ProcessTableShape["cwd"] = (pid) => Effect.option(fs.readLink(path.join(procRoot, `${pid}`, "cwd")))
+
+  const uptime: ProcessTableShape["uptime"] = Effect.map(read("uptime"), O.flatMap(uptimeOf))
 
   const host: ProcessTableShape["host"] = Effect.gen(function* () {
     const meminfo = yield* read("meminfo")
@@ -198,9 +208,6 @@ const tableAt = Effect.fnUntraced(function* (input: {
     return O.exists(names, (listed) => !A.contains(listed, `${pid}`))
   })
 
-  const workingFolder: ProcessTableShape["workingFolder"] = (pid) =>
-    Effect.option(fs.readLink(path.join(procRoot, `${pid}`, "cwd")))
-
   const mounts: ProcessTableShape["mounts"] = Effect.map(read("self", "mountinfo"), O.map(mountsOf))
 
   const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.map(
@@ -213,12 +220,13 @@ const tableAt = Effect.fnUntraced(function* (input: {
     stat,
     memory,
     commandLine,
+    cwd,
+    uptime,
     host,
     self,
     boot,
     pidNamespace,
     gone,
-    workingFolder,
     mounts,
     hangupIgnored
   }
