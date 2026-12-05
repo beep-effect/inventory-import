@@ -1,7 +1,7 @@
 name: Replay historical Fallow verdicts
 on:
   push:
-    branches: [fallow-burndown/audit-attribution]
+    branches: [fallow-burndown/attribution-replay]
 permissions:
   contents: read
 jobs:
@@ -13,9 +13,17 @@ jobs:
       matrix:
         include:
           - pr: 1087
-            merge: 9d5a0f62375b75a75d81f58b4ee51c331295e97d
+            merge: df66b9fa8ccacaa92d4753d133167ac233d558c5
+            base: e5d81f6f08c6f0797cf211f09965449a96105c8b
           - pr: 1204
-            merge: ec93c37dd520b68d92d17fc47576e708e95dbaa6
+            merge: c25733b3e1640e68226a8b8aa0dd363e2cf44991
+            base: 6c7d088235190ca2353e8d8cc4a7c160b114a72c
+          - pr: 1167
+            merge: 48882bd29146127252b0976744cf13ffe492e91e
+            base: 2d13eef87339f62083e1434f4e442fd1033c370c
+          - pr: 1198
+            merge: fa0b44f1b4e7cd889d954ee6c642f5b6c2d55604
+            base: c620816634a0915773f77d8d2ca3d95dea181310
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +41,7 @@ jobs:
         with:
           command: audit
           config: .fallowrc.jsonc
-          changed-since: 6c7d088235190ca2353e8d8cc4a7c160b114a72c
+          changed-since: ${{ matrix.base }}
           comment: false
           annotations: false
           branded-token: false
