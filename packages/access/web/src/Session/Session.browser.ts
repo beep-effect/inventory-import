@@ -204,6 +204,8 @@ const refusedAs =
  * remains signed in and the caller displays the app's wording for the refusal. A client that did not load changes
  * no session.
  *
+ * **Details**
+ *
  * decision: 2026-12-03-a-failed-sign-in-as-lands-on-a-plain-sign-in-page
  *
  * @category programs

@@ -2,6 +2,8 @@
  * Describes a first-organization name that is empty or contains only spaces. Organization creation and sign-up
  * show the same message for that input.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-name-of-spaces-only-at-sign-up
  *
  * @packageDocumentation

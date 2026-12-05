@@ -1,6 +1,8 @@
 /**
  * Tracks this tab's organization switch from the person's press until the session confirms the chosen organization.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-switching-organization-locks-until-the-session-answers
  *
  * @packageDocumentation

@@ -51,6 +51,8 @@ export const emailMissing = "Give your email."
  * The same email validation message appears on the sign-in form and in Add person, whether the browser or the
  * server detects the malformed address.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-what-a-malformed-email-says-in-add-person
  *
  * @category constants

@@ -3,6 +3,8 @@
  * response that invalidates the current session each trigger a fresh read. The first sign-in screen can draw while
  * `askSession` loads `decodeSession` alongside the request.
  *
+ * **Details**
+ *
  * A page belongs to one member. When a refresh finds an unexpected member, organization, or signed-out session,
  * the page stops writes and offers Reload. An intentional switch keeps the same member's per-organization reads,
  * so switching back can show the previous rows immediately. Tabs share the session cookie and use `changedKey` to
@@ -53,6 +55,8 @@ import { StalePage } from "./values/StalePage.value.ts"
  * Holds the notice when the session no longer belongs to this page's member. The stale page stops reads and writes
  * and shows the notice with a Reload button.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-stale-page-says-so-before-it-reloads
  *
  * @category constants
@@ -85,6 +89,8 @@ const switchRun = Atom.make<O.Option<Fiber.Fiber<void, SwitchRefused | ChunkNotL
 
 /**
  * Locks the organization picker from the press until the session confirms the chosen organization.
+ *
+ * **Details**
  *
  * decision: 2026-12-01-switching-organization-locks-until-the-session-answers
  *

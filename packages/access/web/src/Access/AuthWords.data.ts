@@ -26,6 +26,8 @@ export const signUpClosed =
 /**
  * Shown when switching to a test account fails. The person chose an account from a menu and entered no credentials.
  *
+ * **Details**
+ *
  * decision: 2026-12-03-a-refused-sign-in-as-has-its-own-sentence
  *
  * @category constants

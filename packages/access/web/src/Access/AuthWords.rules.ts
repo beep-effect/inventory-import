@@ -2,6 +2,8 @@
  * Maps a Better Auth refusal to the app's own wording and gives the person a next step. Provider messages can be
  * blank or change independently. An unknown code uses the action that failed.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
  * @packageDocumentation
