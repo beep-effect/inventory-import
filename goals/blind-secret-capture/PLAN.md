@@ -15,7 +15,7 @@ This goal waits for Benjamin's word to start. [Start decision](../../exploration
 
 | # | Repository or location | Step | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Inventory Import | Ship the first slice as a CLI command that mints from one provider, writes via stdin and reports the four receipt fields with canary tests. | Start word and write route | todo |
+| 1 | Inventory Import | Ship the first slice as a CLI command that mints from one provider, writes via stdin and reports the four receipt fields with canary tests. | Start word and write route | done [history](history/2026-12-04-step-1-mint-and-receipt.md) |
 | 2 | Inventory Import | Add 1Password-native generation and test the same receipt contract. | 1 | todo |
 | 3 | Inventory Import | Add authorized Chrome one-time display capture with blur first. Exercise synthetic values in the agent profile. | 1 and agent sign-in | todo |
 | 4 | Inventory Import | Add local QR seed decoding and the clipboard fallback with Klipper cleanup. Check planted data stays out of output. | 1 | todo |

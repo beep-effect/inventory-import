@@ -1,0 +1,71 @@
+/**
+ * The public arguments and the four fields a blind capture can return.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+
+const GitHubId = S.String.check(S.isPattern(/^[1-9][0-9]*$/))
+
+/**
+ * The GitHub installation, signing-key reference, and destination for a single capture.
+ *
+ * @category models
+ */
+export class GitHubMint extends S.Opaque<GitHubMint, { readonly brand: unique symbol }>()(
+  S.Struct({
+    appId: GitHubId.annotateKey({ description: "Numeric GitHub App ID" }),
+    installationId: GitHubId.annotateKey({ description: "Numeric GitHub App installation ID" }),
+    repository: S.String.check(S.isPattern(/^[a-zA-Z0-9_.-]+$/)).annotateKey({
+      description: "One repository name within the installation"
+    }),
+    keyRef: S.String.check(S.isPattern(/^op:\/\/[^/\r\n]+\/[^/\r\n]+\/.+$/)).annotateKey({
+      description: "1Password reference for the App private key"
+    }),
+    vault: S.NonEmptyString.annotateKey({ description: "Destination agent vault" }),
+    title: S.NonEmptyString.annotateKey({ description: "Title of the new item" })
+  }).pipe($I.annotate("GitHubMint", { description: "Public arguments to mint and store one installation token" }))
+) {}
+
+export declare namespace GitHubMint {
+  /** The command-line spelling of the mint arguments. */
+  export interface Encoded {
+    readonly appId: string
+    readonly installationId: string
+    readonly repository: string
+    readonly keyRef: string
+    readonly vault: string
+    readonly title: string
+  }
+}
+
+/**
+ * The metadata returned after a suppressed vault read succeeds.
+ *
+ * @category models
+ */
+export class SecretReceipt extends S.Opaque<SecretReceipt, { readonly brand: unique symbol }>()(
+  S.Struct({
+    reference: S.String.check(S.isPattern(/^op:\/\/[a-z0-9]{26}\/[a-z0-9]{26}\/password$/)).annotateKey({
+      description: "1Password reference to the stored field"
+    }),
+    length: S.Int.check(S.isGreaterThan(0)).annotateKey({ description: "Length of the value" }),
+    prefix: S.NonEmptyString.annotateKey({ description: "Public provider token marker" }),
+    hash: S.String.check(S.isPattern(/^[a-f0-9]{8}$/)).annotateKey({
+      description: "First eight hex digits of the value's SHA-256"
+    })
+  }).pipe($I.annotate("SecretReceipt", { description: "Reference and fingerprint of the stored value" }))
+) {}
+
+export declare namespace SecretReceipt {
+  /** The fields serialized to standard output. */
+  export interface Encoded {
+    readonly reference: string
+    readonly length: number
+    readonly prefix: string
+    readonly hash: string
+  }
+}

@@ -1,0 +1,105 @@
+/**
+ * Mints a GitHub installation token and prints its receipt after vault verification.
+ *
+ * @packageDocumentation
+ */
+
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as S from "effect/Schema"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { example } from "../../Door.data.ts"
+import { secretCaptureLive } from "./SecretCapture.layer.ts"
+import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
+import { GitHubMint, SecretReceipt } from "./SecretCapture.schema.ts"
+import { GitHubSecretProvider, SecretVault } from "./SecretCapture.service.ts"
+
+const ReceiptJson = S.fromJsonString(SecretReceipt)
+
+/**
+ * Mints, stores and verifies one token before printing the four-field JSON receipt.
+ *
+ * @category programs
+ */
+export const mintGitHub = Effect.fnUntraced(function* (
+  input: GitHubMint.Encoded
+): Effect.fn.Return<void, RepoError, GitHubSecretProvider | SecretVault> {
+  const request = yield* S.decodeUnknownEffect(GitHubMint)(input).pipe(
+    secretFailure({
+      path: "secrets mint-github",
+      message:
+        "Supply numeric App and installation IDs, one repository name, an op:// key reference, a vault, and an item title."
+    })
+  )
+  const provider = yield* GitHubSecretProvider
+  const vault = yield* SecretVault
+  const token = yield* Effect.suspend(() => provider.mint(request)).pipe(
+    secretFailure({
+      path: "github",
+      message:
+        "GitHub token minting failed. Check the App and installation IDs, repository access, and the 1Password key reference."
+    })
+  )
+  const store = Effect.suspend(() => vault.store({ destination: request, value: token })).pipe(
+    secretFailure({
+      path: "op",
+      message:
+        "1Password could not confirm the write and read-back. Run op-doctor and inspect the requested vault before retrying."
+    }),
+    Effect.onExit((exit) => {
+      if (Exit.isSuccess(exit)) return Effect.void
+      return Effect.suspend(() => provider.revoke(token)).pipe(
+        secretFailure({
+          path: "github",
+          message: "GitHub could not confirm revocation. The installation token expires automatically."
+        })
+      )
+    })
+  )
+  const reference = yield* store
+  const document = yield* Effect.suspend(() => S.encodeEffect(ReceiptJson)(receiptOf(reference)(token))).pipe(
+    secretFailure({
+      path: "secrets mint-github",
+      message:
+        "The item was written, but its receipt could not be encoded. Inspect the requested vault before retrying."
+    })
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+const mint = Command.make(
+  "mint-github",
+  {
+    appId: Flag.String("app-id").pipe(Flag.withDescription("Numeric GitHub App ID")),
+    installationId: Flag.String("installation-id").pipe(Flag.withDescription("Numeric GitHub App installation ID")),
+    repository: Flag.String("repository").pipe(Flag.withDescription("One repository name within the installation")),
+    keyRef: Flag.String("key-ref").pipe(Flag.withDescription("op:// reference for the App signing key")),
+    vault: Flag.String("vault").pipe(Flag.withDescription("Destination 1Password agent vault")),
+    title: Flag.String("title").pipe(Flag.withDescription("Title of the new 1Password item"))
+  },
+  (input) => mintGitHub(input).pipe(Effect.provide(secretCaptureLive))
+).pipe(
+  Command.withDescription(
+    "Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password."
+  ),
+  example({
+    words:
+      '--app-id 123 --installation-id 456 --repository inventory-import --key-ref "op://Agent/GitHub App/private_key" --vault Agent --title "GitHub installation token"',
+    does: "Stores a one-hour token and prints its reference, length, prefix and hash"
+  })
+)
+
+/**
+ * `beep secrets` writes secrets directly to the agent vault.
+ *
+ * @category programs
+ */
+export const secretsCommand = Command.make("secrets").pipe(
+  Command.withDescription("Write secrets directly to 1Password and print their receipts."),
+  example({ words: "--help", does: "Lists the secret capture commands" }),
+  Command.withSubcommands([mint])
+)

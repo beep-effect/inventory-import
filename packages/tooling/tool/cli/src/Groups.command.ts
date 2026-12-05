@@ -388,6 +388,11 @@ const groups = {
         ({ scratchCommand }) => alone(scratchCommand)(call)
       )
     ),
+  secrets: (call: Call) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./commands/Secrets/Secrets.command.ts")),
+      ({ secretsCommand }) => alone(secretsCommand)(call)
+    ),
   scripts: (call: Call) =>
     withRepo(
       Effect.flatMap(
