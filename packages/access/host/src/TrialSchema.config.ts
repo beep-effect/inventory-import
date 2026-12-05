@@ -1,11 +1,20 @@
-import * as DateTime from "effect/DateTime"
+/**
+ * Drizzle declarations for the dedicated PostgreSQL authentication trial. Access keeps product membership and
+ * historical member IDs in D1.
+ *
+ * @packageDocumentation
+ */
 
-import { defineRelationsPart } from "drizzle-orm"
+import { defineRelationsPart, sql } from "drizzle-orm"
 import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
 
-/** The PostgreSQL declarations produced by Better Auth 1.7.29 for the local directory trial. */
 import { Shipped } from "@beep/locale/LocaleTag"
 
+/**
+ * One existing sign-in account and its verification state.
+ *
+ * @category constants
+ */
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -14,32 +23,45 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: timestamp("createdAt").notNull(),
   updatedAt: timestamp("updatedAt")
-    .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+    .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
     .notNull(),
   language: text("language", { enum: Shipped.literals }),
   timeZone: text("timeZone")
 })
 
-export const session = pgTable(
-  "session",
-  {
-    id: text("id").primaryKey(),
-    expiresAt: timestamp("expiresAt").notNull(),
-    token: text("token").notNull().unique(),
-    createdAt: timestamp("createdAt").notNull(),
-    updatedAt: timestamp("updatedAt")
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
-      .notNull(),
-    ipAddress: text("ipAddress"),
-    userAgent: text("userAgent"),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    activeOrganizationId: text("activeOrganizationId")
-  },
-  (table) => [index("session_userId_idx").on(table.userId)]
-)
+/**
+ * Columns shared by the session table and the directory's updatable session view.
+ *
+ * @category constructors
+ */
+export const sessionColumns = () => ({
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("createdAt").notNull(),
+  updatedAt: timestamp("updatedAt")
+    .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
+    .notNull(),
+  ipAddress: text("ipAddress"),
+  userAgent: text("userAgent"),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  activeOrganizationId: text("activeOrganizationId")
+})
 
+/**
+ * A browser session and the organization selected for that session.
+ *
+ * @category constants
+ */
+export const session = pgTable("session", sessionColumns(), (table) => [index("session_userId_idx").on(table.userId)])
+
+/**
+ * The credential or provider link used to authenticate an account.
+ *
+ * @category constants
+ */
 export const account = pgTable(
   "account",
   {
@@ -58,12 +80,17 @@ export const account = pgTable(
     password: text("password"),
     createdAt: timestamp("createdAt").notNull(),
     updatedAt: timestamp("updatedAt")
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
       .notNull()
   },
   (table) => [index("account_userId_idx").on(table.userId)]
 )
 
+/**
+ * An expiring verification record used when redeeming a sign-in code.
+ *
+ * @category constants
+ */
 export const verification = pgTable(
   "verification",
   {
@@ -73,12 +100,17 @@ export const verification = pgTable(
     expiresAt: timestamp("expiresAt").notNull(),
     createdAt: timestamp("createdAt").notNull(),
     updatedAt: timestamp("updatedAt")
-      .$onUpdate(() => DateTime.toDateUtc(DateTime.nowUnsafe()))
+      .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
       .notNull()
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)]
 )
 
+/**
+ * The organization model expected by the pinned auth adapter. The trial reads its product roster from D1.
+ *
+ * @category constants
+ */
 export const organization = pgTable(
   "organization",
   {
@@ -93,6 +125,11 @@ export const organization = pgTable(
   (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)]
 )
 
+/**
+ * The membership model expected by the pinned auth adapter. D1 owns product grants.
+ *
+ * @category constants
+ */
 export const member = pgTable(
   "member",
   {
@@ -110,6 +147,11 @@ export const member = pgTable(
   (table) => [index("member_organizationId_idx").on(table.organizationId), index("member_userId_idx").on(table.userId)]
 )
 
+/**
+ * Invitations described by the organization plugin in its generated schema.
+ *
+ * @category constants
+ */
 export const invitation = pgTable(
   "invitation",
   {
@@ -132,6 +174,11 @@ export const invitation = pgTable(
   ]
 )
 
+/**
+ * The provisioning domain bound to a directory connection.
+ *
+ * @category constants
+ */
 export const scimConnectionBinding = pgTable(
   "scimConnectionBinding",
   {
@@ -153,6 +200,11 @@ export const scimConnectionBinding = pgTable(
   (table) => [index("scimConnectionBinding_connectionId_idx").on(table.connectionId)]
 )
 
+/**
+ * The retained identity of a removed directory resource.
+ *
+ * @category constants
+ */
 export const scimIdentityTombstone = pgTable(
   "scimIdentityTombstone",
   {
@@ -174,6 +226,11 @@ export const scimIdentityTombstone = pgTable(
   ]
 )
 
+/**
+ * The subject that joins a directory resource to a sign-in account.
+ *
+ * @category constants
+ */
 export const scimSubject = pgTable(
   "scimSubject",
   {
@@ -190,6 +247,11 @@ export const scimSubject = pgTable(
   (table) => [index("scimSubject_profileSourceId_idx").on(table.profileSourceId)]
 )
 
+/**
+ * The user resource and its current state at a particular directory.
+ *
+ * @category constants
+ */
 export const scimUser = pgTable(
   "scimUser",
   {
@@ -225,6 +287,11 @@ export const scimUser = pgTable(
   ]
 )
 
+/**
+ * The effective grant projected from a directory assignment.
+ *
+ * @category constants
+ */
 export const scimProjectionGrant = pgTable(
   "scimProjectionGrant",
   {
@@ -253,6 +320,11 @@ export const scimProjectionGrant = pgTable(
   ]
 )
 
+/**
+ * A group supplied by the directory connection.
+ *
+ * @category constants
+ */
 export const scimGroup = pgTable(
   "scimGroup",
   {
@@ -274,6 +346,11 @@ export const scimGroup = pgTable(
   ]
 )
 
+/**
+ * Membership of a directory subject in a provisioned group.
+ *
+ * @category constants
+ */
 export const scimGroupMember = pgTable(
   "scimGroupMember",
   {
@@ -295,6 +372,11 @@ export const scimGroupMember = pgTable(
   ]
 )
 
+/**
+ * Request counts for Better Auth’s rate limits.
+ *
+ * @category constants
+ */
 export const rateLimit = pgTable("rateLimit", {
   id: text("id").primaryKey(),
   key: text("key").notNull().unique(),
@@ -302,6 +384,11 @@ export const rateLimit = pgTable("rateLimit", {
   lastRequest: bigint("lastRequest", { mode: "number" }).notNull()
 })
 
+/**
+ * Relations used by the pinned adapter for PostgreSQL authentication and directory records.
+ *
+ * @category constants
+ */
 export const authRelations = defineRelationsPart(
   {
     user,

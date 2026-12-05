@@ -634,6 +634,7 @@ Sign-in's tables
 | Command | What it does |
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
+| `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 
 ### `bun run beep app dev`
 

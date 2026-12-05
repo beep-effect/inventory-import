@@ -17,15 +17,12 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Scope from "effect/Scope"
+import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
-import * as HttpClient from "effect/http/HttpClient"
-import * as HttpServerRequest from "effect/http/HttpServerRequest"
-import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as HttpClient from "effect/http/HttpClient"
 
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
-import type { HttpEffect } from "alchemy/Http"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
@@ -51,6 +48,7 @@ import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middle
 import { sessionsOver } from "../../src/SignIn.layer.ts"
 import type { SignUp, SiteAuthError } from "./signIn.ts"
 import { authStore, signedInMember } from "./signIn.ts"
+import { throughBinding } from "./throughBinding.ts"
 
 /** An editor of one organization, and an admin of another. */
 export const ana: Actor = Actor.make({
@@ -118,20 +116,6 @@ export const CatalogTwins = Layer.mergeAll(
   Layer.provideMerge(HeldItemsMemory, itemRowsMemory),
   Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
 )
-
-/**
- * A client whose requests the Worker's `fetch` answers in process, in its own child of `scope`. The
- * test owns those child scopes so a response body can be read after its request returns.
- */
-export const throughBinding = ({ fetch, scope }: { readonly fetch: HttpEffect; readonly scope: Scope.Scope }) =>
-  HttpClient.make((request) =>
-    fetch.pipe(
-      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(request)),
-      Effect.provideServiceEffect(Scope.Scope, Scope.fork(scope)),
-      Effect.map((response) => HttpServerResponse.toClientResponse(response, { request })),
-      Effect.orDie
-    )
-  )
 
 /**
  * Runs `effect` with the client half of `Session` that adds nothing (`SessionSaidPerCall`): every call of these tests
