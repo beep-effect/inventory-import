@@ -1,4 +1,8 @@
 /**
+ * A guided tour that positions each step beside its target and restores focus when the tour closes.
+ *
+ * **Details**
+ *
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4); no longer as its registry has it.
  * One tour on screen is one instance, made for its `useId` (`tourInstance`): whether it is open and its step when the
  * tour set them itself, its steps in the order they mounted, and the spotlight's cut-out are its atoms. An `open` or a

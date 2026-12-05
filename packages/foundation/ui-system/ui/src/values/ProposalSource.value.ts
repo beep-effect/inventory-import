@@ -26,6 +26,10 @@ export const ProposalSource = LiteralKit(["Rule", "Model", "Person"]).pipe(
 export type ProposalSource = typeof ProposalSource.Type
 
 export declare namespace ProposalSource {
-  /** A proposal's source on the wire. */
+  /**
+   * A proposal's source on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Model" | "Person"
 }

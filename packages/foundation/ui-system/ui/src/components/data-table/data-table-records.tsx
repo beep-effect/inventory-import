@@ -39,7 +39,11 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
  * server mode instead; its cards are `DataTableCards`.
  */
 
-/** One column of a record table. The first column is the record's name: the card's heading on a phone. */
+/**
+ * One column of a record table. The first column is the record's name: the card's heading on a phone.
+ *
+ * @category models
+ */
 export type RecordColumn<Row> = {
   id: string
   label: string

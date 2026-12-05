@@ -185,7 +185,11 @@ interface DataTableNow {
 /** The typed filters of one table on screen not yet in the address, made for each instance (its `useId`). */
 const filtersDraft = Atom.family((_instance: string) => Atom.make<O.Option<FiltersDraft>>(O.none()))
 
-/** The atoms one table on screen keeps: its state when not in the address, its draft and its typing pause. */
+/**
+ * The atoms one table on screen keeps: its state when not in the address, its draft and its typing pause.
+ *
+ * @category constructors
+ */
 export const dataTableAtoms = (instance: string) => ({
   query: localTableState(`${instance}/query`),
   filters: localTableState(`${instance}/filters`),
@@ -373,6 +377,8 @@ function dataTableNow(input: {
 /**
  * What a change to one table on screen does, read and written through the registry: each handler starts from the
  * state as it is now. `useDataTable` hands these to the table; a test drives them the same way.
+ *
+ * @category constructors
  */
 export function dataTableStore(input: {
   readonly registry: AtomRegistry.AtomRegistry

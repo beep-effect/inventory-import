@@ -38,7 +38,11 @@ export const SearchText = S.Union([
 export type SearchText = typeof SearchText.Type
 
 export declare namespace SearchText {
-  /** Text, or a number before it is read as its digits. */
+  /**
+   * Text, or a number before it is read as its digits.
+   *
+   * @category models
+   */
   export type Encoded = string | number
 }
 
@@ -52,6 +56,8 @@ export declare namespace SearchText {
  *
  * searchTextOf(12) // => "12"
  * ```
+ *
+ * @category converting
  */
 export const searchTextOf = (value: unknown): string =>
   Result.getOrThrowWith(S.decodeUnknownResult(SearchText)(value), identity)

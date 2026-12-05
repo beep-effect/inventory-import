@@ -1,4 +1,8 @@
 /**
+ * File selection, validation, progress and previews for an upload control.
+ *
+ * **Details**
+ *
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4), and its native Map of
  * files to an ordered list (collections:check, 2026-11-29); no longer as its registry has it.
  * One `FileUpload` on screen is one instance, made for its `useId` (`fileUploadInstance`) and let go a second after

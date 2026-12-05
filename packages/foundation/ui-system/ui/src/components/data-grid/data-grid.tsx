@@ -1,4 +1,8 @@
 /**
+ * The editable grid viewport, including its pinned columns, visible rows and scrolling behavior.
+ *
+ * **Details**
+ *
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
  * Its native Set moved to Effect's collections (collections:check, 2026-11-29): the read-only columns are a `HashSet`.
  * The viewport of one grid on screen is one instance, made for its `useId` (`viewportOf`): the insets it measures are

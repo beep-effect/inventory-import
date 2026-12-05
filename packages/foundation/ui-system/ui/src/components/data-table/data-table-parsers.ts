@@ -218,6 +218,8 @@ export const sortColumnFiltersByIds: {
  * Local change: the filters as a comparison key, the sorted pairs of column and serialized value written as JSON, so
  * one filter whose value holds the delimiter (`brass&name=steel`) never has the key of two filters (`brass`, `steel`).
  * The order of the filters still does not count; the address keeps its own format.
+ *
+ * @category converting
  */
 export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
   return stringify(

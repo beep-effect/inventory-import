@@ -26,6 +26,10 @@ export const RunStatus = LiteralKit(["Running", "Done", "Failed"]).pipe(
 export type RunStatus = typeof RunStatus.Type
 
 export declare namespace RunStatus {
-  /** A step's status, written as itself. */
+  /**
+   * A step's status, written as itself.
+   *
+   * @category models
+   */
   export type Encoded = "Running" | "Done" | "Failed"
 }

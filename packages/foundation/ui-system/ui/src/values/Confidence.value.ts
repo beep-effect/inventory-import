@@ -26,6 +26,10 @@ export const Confidence = LiteralKit(["High", "Medium", "Low"]).pipe(
 export type Confidence = typeof Confidence.Type
 
 export declare namespace Confidence {
-  /** A proposal's confidence on the wire. */
+  /**
+   * A proposal's confidence on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "High" | "Medium" | "Low"
 }

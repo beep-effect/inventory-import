@@ -122,7 +122,7 @@ export function stringifyUnknown(value: unknown): string {
  *
  * Local change: a step of the grid's that the browser or a callback the screen gave refused (a clipboard read or
  * write, a row made, a file uploaded or deleted). Kept whole for the log; the person reads the grid's own sentence
- * for the step, never the error's own text, which can hold a provider's message or a path.
+ * for the step, never the error's own text, which can hold a provider's message or a path. The encoded failure retains its tag and cause.
  *
  * @category errors
  */
@@ -136,7 +136,6 @@ export class GridActionFailed extends S.TaggedError<GridActionFailed, { readonly
   { description: "A step of the grid's that the browser or a screen callback refused" }
 ) {}
 
-/** `GridActionFailed` as it is encoded. */
 export declare namespace GridActionFailed {
   /**
    * The encoded form accepted by the `GridActionFailed` schema, with `cause`.

@@ -1,4 +1,8 @@
 /**
+ * Creates a grid instance and keeps its table, selection and keyboard handlers in sync across renders.
+ *
+ * **Details**
+ *
  * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
  * Its native Map and Set moved to Effect's collections (collections:check, 2026-11-29): the rows by index are a
  * `MutableHashMap`, the utility column ids a `HashSet`, and the rows a shortcut deletes a list without repeats.

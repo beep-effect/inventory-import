@@ -27,6 +27,10 @@ export const ChangeState = LiteralKit(["Proposed", "Applied", "Accepted"]).pipe(
 export type ChangeState = typeof ChangeState.Type
 
 export declare namespace ChangeState {
-  /** A change's state, written as itself. */
+  /**
+   * A change's state, written as itself.
+   *
+   * @category models
+   */
   export type Encoded = "Proposed" | "Applied" | "Accepted"
 }

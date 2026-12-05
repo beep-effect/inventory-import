@@ -27,6 +27,10 @@ export const Theme = LiteralKit(["Light", "Dark", "System"]).pipe(
 export type Theme = typeof Theme.Type
 
 export declare namespace Theme {
-  /** A theme preference as stored by the browser. */
+  /**
+   * A theme preference as stored by the browser.
+   *
+   * @category models
+   */
   export type Encoded = "Light" | "Dark" | "System"
 }

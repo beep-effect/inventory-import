@@ -133,7 +133,6 @@ export declare namespace FilterOperators {
 export const OrderingOperators = FilterOperators.pick(["lt", "lte", "gt", "gte"]).pipe(
   $I.annotate("OrderingOperators", { description: "The four operators that put a cell before or after a value." })
 )
-/** One of the four operators that put a cell before or after a value. */
 export type OrderingOperators = typeof OrderingOperators.Type
 
 export declare namespace OrderingOperators {
@@ -247,12 +246,20 @@ export function getFilterVariant(meta: DataTableColumnMeta | undefined): FilterV
   return filterVariantNamed(meta?.variant)
 }
 
-/** The filter variant a column's meta names, read from meta of any shape, or text when it names none. */
+/**
+ * The filter variant a column's meta names, read from meta of any shape, or text when it names none.
+ *
+ * @category getters
+ */
 export function filterVariantOfMeta(meta: unknown): FilterVariant {
   return filterVariantNamed(P.isObject(meta) && P.hasProperty(meta, "variant") ? meta.variant : undefined)
 }
 
-/** The filter variant a column names, or text when it names none the kit knows. */
+/**
+ * The filter variant a column names, or text when it names none the kit knows.
+ *
+ * @category getters
+ */
 export function filterVariantNamed(variant: unknown): FilterVariant {
   return O.getOrElse(
     A.findFirst(FILTER_VARIANTS, (item) => item === variant),
@@ -541,6 +548,8 @@ const isFilterItem = (filter: ColumnFilter): filter is ColumnFilterItem => isFil
  * The filters as the kit's items. The feature's `setColumnFilters` makes every filter an item on the way in, but
  * TanStack also takes filters straight from `initialState`. Local change: an entry that is not an item yet (no operator,
  * variant or filter id) is made one by its column's variant here, before anything reads it, in place of a cast.
+ *
+ * @category converting
  */
 export const asFilterItems: {
   (variantOf: (columnId: string) => FilterVariant): (filters: ColumnFilter[]) => ColumnFilterItem[]

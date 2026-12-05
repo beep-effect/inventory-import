@@ -15,7 +15,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
  * rows arrive.
  */
 
-/** A column of the frame: its heading when the page knows it, its width as the table has it, and its side. */
+/**
+ * A column of the frame: its heading when the page knows it, its width as the table has it, and its side.
+ *
+ * @category models
+ */
 export type FrameColumn = { readonly label?: string; readonly width?: number; readonly align?: "right" }
 
 /** One grey bar of a cell, in one of three widths so the rows do not look stamped; at the right in a number column. */

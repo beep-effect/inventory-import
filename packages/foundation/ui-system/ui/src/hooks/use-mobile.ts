@@ -13,6 +13,8 @@ const MOBILE_BREAKPOINT = 768
  * Whether the window is a phone's width, one for the page: known on the first read (local change: starting at
  * undefined drew a phone a desktop table, then its cards), and followed while anything on screen reads it. The
  * listener goes with the atom.
+ *
+ * @category constants
  */
 export const phoneWidth: Atom.Atom<boolean> = Atom.readable((get) => {
   const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
