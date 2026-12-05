@@ -469,6 +469,12 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
 
+      - name: Change a sign-in username and verify both sign-in methods
+        if: ${{ steps.profile.outputs.run != 'false' }}
+        run: bun run beep app journey username
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
   # The name the rule on main requires. It runs whatever became of the five, and is red unless each passed: a job
   # that is skipped counts as passed for a required check, so this one is never skipped.
   check:
