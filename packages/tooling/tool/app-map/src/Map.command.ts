@@ -15,6 +15,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { examplesAt, helpTreeCommand } from "@beep/cli-help/Mount"
 
+import { captureCommand } from "./Capture.command.ts"
 import { cleanupCommand } from "./Cleanup.command.ts"
 import type { ScrubHit } from "./Scrub.schema.ts"
 import { CaptureInput } from "./Scrub.schema.ts"
@@ -64,8 +65,9 @@ export const mapCommand = Command.make("map").pipe(
   Command.withDescription("Guard application mapping requests and scrub captures"),
   example({ words: "--help", does: "Lists the mapping commands" }),
   Command.withSubcommands([
-    scrubCommand,
+    captureCommand,
     cleanupCommand,
+    scrubCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })
   ])
 )

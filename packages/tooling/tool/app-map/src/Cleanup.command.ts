@@ -16,6 +16,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { examplesAt } from "@beep/cli-help/Mount"
 
+import { CleanupReport, requestCleanup } from "./CleanupControl.task.ts"
 import type { RecordJournalError } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
 import { currentRecords, openRequests } from "./RecordList.rules.ts"
@@ -65,11 +66,24 @@ const inspect = Command.make(
   })
 )
 
-/** Inspect the business records left for cleanup.
+/** Run cleanup in the signed-in owner or inspect the local journal.
  * @category programs
  */
-export const cleanupCommand = Command.make("cleanup").pipe(
+export const cleanupCommand = Command.make(
+  "cleanup",
+  { target: Flag.String("target").pipe(Flag.withDescription("Target used by the signed-in capture owner")) },
+  Effect.fn("Map.cleanupCommand")(function* ({ target }) {
+    const fs = yield* FileSystem.FileSystem
+    const data = yield* fs.readFileString(target)
+    const policy = yield* S.decodeEffect(S.fromJsonString(Target))(data).pipe(
+      Effect.mapError(() => "Invalid target file")
+    )
+    const report = yield* Effect.scoped(requestCleanup(policy))
+    yield* Console.log(yield* S.encodeEffect(S.fromJsonString(CleanupReport))(report))
+  })
+).pipe(
   Command.withDescription("Reconcile records from the target's exclusive capture session"),
+  example({ words: "--target <file>", does: "Asks the signed-in owner to remove unchanged journaled records" }),
   example({ words: "inspect --help", does: "Explains the local journal report" }),
   Command.withSubcommands([inspect])
 )
