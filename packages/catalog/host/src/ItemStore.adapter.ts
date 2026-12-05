@@ -851,8 +851,10 @@ export const ItemStoreD1 = Layer.effect(
         )
     })
     // True while the item is at the revision the edit was made on and holds something other than the edit says.
-    const editable = ({ db, r }: { readonly db: DrizzleBuilders; readonly r: EditRequest.Encoded }): SQL =>
-      exists(
+    const editable = ({ db, r }: { readonly db: DrizzleBuilders; readonly r: EditRequest.Encoded }): SQL => {
+      const { aisleLabel, ...columns } = r.edit.columns
+      const labelChanged = O.map(O.fromUndefinedOr(aisleLabel), (label) => sql`${item.aisleLabel} IS NOT ${label}`)
+      return exists(
         db
           .select({ one: sql`1` })
           .from(item)
@@ -861,10 +863,14 @@ export const ItemStoreD1 = Layer.effect(
               eq(item.organizationId, r.org),
               eq(item.id, r.id),
               eq(item.revision, r.edit.revision),
-              or(...A.map(R.toEntries(r.edit.columns), ([column, value]) => sql`${item[column]} IS NOT ${value}`))
+              or(
+                O.getOrUndefined(labelChanged),
+                ...A.map(R.toEntries(columns), ([column, value]) => sql`${item[column]} IS NOT ${value}`)
+              )
             )
           )
       )
+    }
     // The audit line first, while the condition can still be true, then the change under the same condition.
     const editedLine = yield* Drizzle.statement({
       Request: EditRequest,
