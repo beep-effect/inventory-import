@@ -169,9 +169,15 @@ const named = (line: string) =>
  * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
  * it changes something and names no resource is not one this can judge.
  *
- * @example
- * planFinding("[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace")
- * // LosesDatabase { action: "replace" }
+ * **Example** (Refusing a plan that replaces the database)
+ *
+ * ```ts
+ * import { PlanFinding } from "./PlanCheck.check.ts"
+ * import { planFinding } from "./PlanCheck.check.ts"
+ *
+ * const plan = "[18:00:00.000] INFO: Plan: 1 to replace\n[18:00:00.000] INFO: [Database] replace"
+ * planFinding(plan) // => PlanFinding.cases.LosesDatabase.make({ action: "replace" })
+ * ```
  * planFinding("[18:00:00.000] INFO: Plan: 1 to delete\n[18:00:00.000] INFO: [ModelWorker] delete")
  * // LosesModels { action: "delete" }
  *

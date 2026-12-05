@@ -390,7 +390,15 @@ const envLineOf = (text: string): EnvLine =>
  * An env file's text as its lines, each read; the inverse of `envTextOf`, so a file read and written back is the same
  * text. `EnvFile` decodes through it.
  *
- * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: <redacted> }, Other { text: <redacted> }]
+ * **Example** (Preserving the trailing empty line in an environment file)
+ *
+ * ```ts
+ * import { envLinesOf } from "./InfraSetup.schema.ts"
+ *
+ * const lines = envLinesOf("A=1\n")
+ * lines.map((line) => line._tag) // => ["Assignment", "Other"]
+ * ```
+ *
  * @category converting
  */
 export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.split("\n")(text), envLineOf)

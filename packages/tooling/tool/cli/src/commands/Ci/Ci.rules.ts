@@ -185,7 +185,20 @@ const plainOf = (pin: {
 /**
  * The pin's release, hash and Java version, each plain, or the first key, in that order, that is not.
  *
- * @example plainPin(RobotPin.make({ release: O.some("v1.9.11"), sha256: O.some("ab"), javaMajor: O.some(17) })) // Result.succeed({ release: "v1.9.11", sha256: "ab", javaMajor: "17" })
+ * **Example** (Encoding the numeric Java version for CI)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import { RobotPin } from "./Ci.schema.ts"
+ * import { plainPin } from "./Ci.rules.ts"
+ *
+ * const pin = RobotPin.make({ release: O.some("v1.9.11"), sha256: O.some("ab"), javaMajor: O.some(17) })
+ * const plain = Result.getOrThrow(plainPin(pin))
+ * const fields = [plain.release, plain.sha256, plain.javaMajor]
+ * fields // => ["v1.9.11", "ab", "17"]
+ * ```
+ *
  * @category getters
  */
 export const plainPin = (pin: RobotPin): Result.Result<PlainPin, string> =>

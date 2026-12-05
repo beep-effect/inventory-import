@@ -5,12 +5,7 @@
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyPin.rules.ts#@example": 10,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRegistry.service.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts#@example": 1,
-  "packages/tooling/tool/cli/src/commands/Ci/Ci.rules.ts#@example": 1,
-  "packages/tooling/tool/cli/src/commands/Docs/Map.rules.ts#@example": 6,
-  "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.rules.ts#@example": 3,
-  "packages/tooling/tool/cli/src/commands/Infra/InfraSetup.schema.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Infra/InfraSetupSteps.rules.ts#@example": 2,
-  "packages/tooling/tool/cli/src/commands/Infra/PlanCheck.check.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Laws/AtomBuilds.check.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts#@example": 2,
   "packages/tooling/tool/cli/src/commands/Laws/ComponentNames.check.ts#@example": 1,
@@ -48,7 +43,6 @@
   "packages/tooling/tool/cli/src/commands/Pr/PrMerge.rules.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Pr/Provenance.schema.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Pr/Reverts.rules.ts#@example": 1,
-  "packages/tooling/tool/cli/src/commands/Release/ReleaseVersion.rules.ts#@example": 3,
   "packages/tooling/tool/cli/src/commands/Scratch/ScratchTools.task.ts#@example": 2,
   "packages/tooling/tool/cli/src/commands/VersionSync/VersionSync.task.ts#@example": 1
 }

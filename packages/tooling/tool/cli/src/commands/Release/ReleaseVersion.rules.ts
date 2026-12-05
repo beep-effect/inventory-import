@@ -216,8 +216,18 @@ class NotesRequest extends S.Opaque<NotesRequest, { readonly brand: unique symbo
  * The release notes from the subjects of the commits since the last release, grouped by their conventional type. A
  * subject that has none is listed under "Other"; a merge's subject is left out (its commits are listed).
  *
- * @example notesOf({ tag: "v0.7.0", date: DateTime.makeUnsafe("2026-11-22"), subjects: ["feat: a staging stage", "fix(ui): the key"] })
- * // "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
+ * **Example** (Grouping features and fixes under their release date)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import { notesOf } from "./ReleaseVersion.rules.ts"
+ *
+ * const notes = notesOf({
+ *   tag: "v0.7.0", date: DateTime.makeUnsafe("2026-11-22"),
+ *   subjects: ["feat: a staging stage", "fix(ui): the key"]
+ * })
+ * notes // => "## v0.7.0 — 2026-11-22\n\nAdded\n\n- a staging stage\n\nFixed\n\n- the key\n"
+ * ```
  */
 export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string => {
   const input = NotesRequest.make(request)
@@ -308,8 +318,25 @@ const CherryLine = S.String.pipe(
  * hash and nothing a commit's author wrote, so no message (an empty one least of all) can change how a line reads.
  * A line that is anything else is never skipped: a commit dropped here would be a commit nobody compared with main.
  *
- * @example comparedOf("+ 4b825dc642cb6eb9a060e54bf8d69288fbee4904") // Result.succeed([{ sha: "4b82…", held: false }])
- * @example comparedOf("+ 4b825dc fix: a subject") // Result.fail("+ 4b825dc fix: a subject")
+ * **Example** (Distinguishing new commits from changes already held)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { comparedOf } from "./ReleaseVersion.rules.ts"
+ *
+ * const sha = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+ * Result.getOrThrow(comparedOf(`+ ${sha}\n- ${sha}`)) // => [{ sha, held: false }, { sha, held: true }]
+ * ```
+ *
+ * **Example** (Reporting the malformed cherry line)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { comparedOf } from "./ReleaseVersion.rules.ts"
+ *
+ * const line = "+ 4b825dc fix: a subject"
+ * comparedOf(line) // => Result.fail(line)
+ * ```
  */
 export const comparedOf = (cherry: string): Result.Result<ReadonlyArray<Compared>, string> =>
   Result.all(A.map(linesOf(cherry), (one) => S.decodeResult(CherryLine)(one).pipe(Result.mapError(() => one))))

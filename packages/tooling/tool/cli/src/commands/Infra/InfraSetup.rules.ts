@@ -169,9 +169,17 @@ export const referenceState = (input: { readonly text: string; readonly name: st
  * over the ones above it. What this command says of a reference, and what it gives a deploy beside it, is read from
  * that same line.
  *
- * @example
- * referenceGiven({ committed: "A=op://v/i/f\n", own: "A=op://<vault>/<item>/<field>\nA=op://w/j/g\n", name: "A" })
- * // TakenLine.cases.Reference.make({ file: localEnvFile })
+ * **Example** (Taking the last local reference ahead of the committed one)
+ *
+ * ```ts
+ * import { TakenLine } from "./InfraSetup.schema.ts"
+ * import { referenceGiven } from "./InfraSetup.rules.ts"
+ *
+ * const taken = referenceGiven({
+ *   name: "A", committed: "A=op://v/i/f\n", own: "A=op://<vault>/<item>/<field>\nA=op://w/j/g\n"
+ * })
+ * taken // => TakenLine.cases.Reference.make({ file: "packages/infra/env/op.env.local" })
+ * ```
  */
 export const referenceGiven = (input: {
   readonly committed: string
@@ -195,8 +203,14 @@ export const referenceGiven = (input: {
 /**
  * The file a sentence names for a taken line: its own, or `op.env` for a variable no file names, where its line goes.
  *
- * @example
- * fileSaid(TakenLine.cases.Missing.make({})) // opEnvFile
+ * **Example** (Naming the committed reference file when an assignment is missing)
+ *
+ * ```ts
+ * import { TakenLine } from "./InfraSetup.schema.ts"
+ * import { fileSaid } from "./InfraSetup.rules.ts"
+ *
+ * fileSaid(TakenLine.cases.Missing.make({})) // => "packages/infra/env/op.env"
+ * ```
  */
 export const fileSaid: (line: TakenLine) => string = TakenLine.match({
   Missing: () => opEnvFile,
@@ -469,8 +483,15 @@ export const connected: {
  * The Cloudflare account id `alchemy profile show` gives for a profile. Only that one line is kept: the rest of what
  * the tool prints there (part of a token among it) is dropped unread.
  *
- * @example
- * accountIn("- p\n  Cloudflare (oauth) — ok\n    accountId: 0123456789abcdef0123456789abcdef") // the id
+ * **Example** (Reading the account ID from the Cloudflare profile section)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { accountIn } from "./InfraSetup.rules.ts"
+ *
+ * const profile = "- p\n  Cloudflare (oauth) — ok\n    accountId: 0123456789abcdef0123456789abcdef"
+ * accountIn(profile) // => O.some("0123456789abcdef0123456789abcdef")
+ * ```
  */
 export const accountIn = (shown: string): O.Option<string> => {
   const lines = Str.split("\n")(shown)
