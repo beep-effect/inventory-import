@@ -21,7 +21,8 @@ export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand:
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
-    settles: S.Array(RequestId).pipe(
+    settles: RequestId.pipe(
+      S.Array,
       S.annotateKey({ description: "The held command ids this choice settles once the model accepts it" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)

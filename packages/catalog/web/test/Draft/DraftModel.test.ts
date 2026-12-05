@@ -715,9 +715,9 @@ it.effect(
       choicesAfter: A.map(actions(), (button) => button.label),
       savedCommands: A.map(kept, (entry) => entry.act.commandId)
     }).toMatchObject({
-      choicesBefore: expect.arrayContaining(["Use the closed tab's"]),
-      choicesAfter: expect.arrayContaining(["Use the closed tab's"]),
-      savedCommands: expect.arrayContaining([closedAct.commandId])
+      choicesBefore: expect.arrayContaining(["Keep this tab's", "Use the closed tab's"]),
+      choicesAfter: expect.arrayContaining(["Keep this tab's", "Use the closed tab's"]),
+      savedCommands: [localAct.commandId, closedAct.commandId]
     })
   })
 )
