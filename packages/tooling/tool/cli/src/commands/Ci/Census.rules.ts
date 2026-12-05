@@ -57,21 +57,39 @@ export const requiredNames: ReadonlyArray<string> = ["Check, test and build", "P
  * counted from 1 and held between 1 and `n`. It is always one of the times given, never a mean of two, so p50 of
  * four times is the second and p95 of twenty is the nineteenth.
  *
- * **Example** (The median of three times)
- *
- * ```ts
- * import * as Duration from "effect/Duration"
- * import { percentile } from "./Census.rules.ts"
- *
- * percentile([Duration.seconds(30), Duration.seconds(10), Duration.seconds(20)], 50) // => Some(20 seconds)
- * ```
- *
  * @category getters
  */
 export const percentile: {
-  /** Data-last: the percentile `rank`, from 0 to 100, of the times it is given. */
+  /**
+   * Data-last: the rank, from 0 to 100, for a pipe.
+   *
+   * **Example** (The median of three times in a pipe)
+   *
+   * ```ts
+   * import * as Duration from "effect/Duration"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { percentile } from "./Census.rules.ts"
+   *
+   * O.map(pipe([Duration.seconds(30), Duration.seconds(10), Duration.seconds(20)], percentile(50)), Duration.toSeconds)
+   * // => O.some(20)
+   * ```
+   */
   (rank: number): (self: ReadonlyArray<Duration.Duration>) => O.Option<Duration.Duration>
-  /** Data-first: the percentile `rank`, from 0 to 100, of `self`. */
+  /**
+   * Data-first: the times, then the rank from 0 to 100.
+   *
+   * **Example** (The 95th percentile of four times)
+   *
+   * ```ts
+   * import * as Duration from "effect/Duration"
+   * import * as O from "effect/Option"
+   * import { percentile } from "./Census.rules.ts"
+   *
+   * O.map(percentile([Duration.seconds(4), Duration.seconds(1), Duration.seconds(3), Duration.seconds(2)], 95), Duration.toSeconds)
+   * // => O.some(4)
+   * ```
+   */
   (self: ReadonlyArray<Duration.Duration>, rank: number): O.Option<Duration.Duration>
 } = dual(2, (self: ReadonlyArray<Duration.Duration>, rank: number): O.Option<Duration.Duration> => {
   const sorted = A.sort(self, Duration.Order)
@@ -89,7 +107,7 @@ export const spreadOf = (times: ReadonlyArray<Duration.Duration>): Spread =>
 
 /** A time to the second, as GitHub's `created` filter reads it. */
 const secondText = (at: DateTime.Utc): string =>
-  Str.replace(/\.\d{3}Z$/, "Z")(DateTime.formatIso(DateTime.startOf(at, "second")))
+  at.pipe(DateTime.startOf("second"), DateTime.formatIso, Str.replace(/\.\d{3}Z$/, "Z"))
 
 /**
  * The `created` filter of a window: `<since>..<until>`, both ends counted, to the second.
@@ -118,6 +136,7 @@ export const spanFits = (listing: SpanListing): boolean =>
  * **Example** (Halving a day)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as DateTime from "effect/DateTime"
  * import { CensusSpan } from "./Census.schema.ts"
  * import { halves, spanQuery } from "./Census.rules.ts"
@@ -126,7 +145,7 @@ export const spanFits = (listing: SpanListing): boolean =>
  *   since: DateTime.makeUnsafe("2026-12-01T00:00:00Z"),
  *   until: DateTime.makeUnsafe("2026-12-02T00:00:00Z")
  * })
- * halves(day).map(spanQuery)
+ * A.map(halves(day), spanQuery)
  * // => ["2026-12-01T00:00:00Z..2026-12-01T12:00:00Z", "2026-12-01T12:00:01Z..2026-12-02T00:00:00Z"]
  * ```
  *
@@ -292,7 +311,7 @@ export const censusOf = (input: {
 
 /** A time in whole seconds, or a dash for none measured. */
 const secondsCell = (time: O.Option<Duration.Duration>): string =>
-  O.match(time, { onNone: () => "-", onSome: (some) => groupedCount(Duration.toSeconds(some)) })
+  O.match(time, { onNone: () => "-", onSome: (some) => some.pipe(Duration.toSeconds, groupedCount) })
 
 /** The line on main's pushes, which names a window in which main was red. */
 const mainLine = (main: MainTally): string =>

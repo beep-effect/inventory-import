@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -20,7 +21,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The three events `ci.yml` runs on, which the census counts; a run of any other event is counted apart.
+ * An event ci.yml runs on: a pull request, a merge group or a push
+ *
+ * **Details**
+ *
+ * The census counts these three; a run of any other event is counted apart.
  *
  * @category models
  */
@@ -41,7 +46,7 @@ export declare namespace CiEvent {
 }
 
 /**
- * How a run or a job of GitHub Actions ended.
+ * How a run or a job of GitHub Actions ended
  *
  * @category models
  */
@@ -84,7 +89,7 @@ const conclusion = Conclusion.pipe(
 )
 
 /**
- * A run of `ci.yml`
+ * A run of ci.yml
  *
  * **Details**
  *
@@ -261,7 +266,7 @@ export declare namespace CensusSpan {
  */
 export class SpanListing extends S.Opaque<SpanListing, { readonly brand: unique symbol }>()(
   S.Struct({
-    span: CensusSpan.pipe(S.annotateKey({ description: "The window listed" })),
+    span: CensusSpan,
     total: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "How many runs GitHub says the window holds" })
     ),
@@ -289,7 +294,7 @@ export declare namespace SpanListing {
  */
 export class RunRead extends S.Opaque<RunRead, { readonly brand: unique symbol }>()(
   S.Struct({
-    run: WorkflowRun.pipe(S.annotateKey({ description: "The run" })),
+    run: WorkflowRun,
     jobs: S.Array(WorkflowJob).pipe(S.annotateKey({ description: "Its jobs, every page" }))
   }).pipe($I.annotate("RunRead", { description: "A run with its jobs" }))
 ) {}
@@ -308,8 +313,12 @@ export declare namespace RunRead {
 
 const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
-const percentileKey = (description: string) =>
-  S.DurationFromMillis.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
+/** A time a percentile gives: finite, which its JSON can hold. */
+const finiteTime = S.DurationFromMillis.check(
+  S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" })
+)
+
+const percentileKey = (description: string) => finiteTime.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
 /**
  * A p50 and a p95
@@ -388,8 +397,8 @@ export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol
     name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
     runs: count("How many runs held the job"),
     leftOut: count("How many of those were cancelled, skipped or never ran, left out of the percentiles"),
-    wait: Spread.pipe(S.annotateKey({ description: "The wait for a runner" })),
-    work: Spread.pipe(S.annotateKey({ description: "The work, from started to completed" }))
+    wait: Spread,
+    work: Spread
   }).pipe($I.annotate("JobTally", { description: "A job's wait and work on one event" }))
 ) {}
 
@@ -425,7 +434,7 @@ export class AnswerTally extends S.Opaque<AnswerTally, { readonly brand: unique 
     name: S.String.pipe(S.annotateKey({ description: "The required name" })),
     answered: count("How many runs it answered, success or failure"),
     unanswered: count("How many runs it did not answer"),
-    time: Spread.pipe(S.annotateKey({ description: "From the run being made to the name's answer" }))
+    time: Spread
   }).pipe($I.annotate("AnswerTally", { description: "The time to a required name's answer on one event" }))
 ) {}
 
@@ -480,12 +489,12 @@ export declare namespace MainTally {
  */
 export class Census extends S.Opaque<Census, { readonly brand: unique symbol }>()(
   S.Struct({
-    span: CensusSpan.pipe(S.annotateKey({ description: "The window read" })),
+    span: CensusSpan,
     runsRead: count("The completed runs the listing gave"),
     rerunsLeftOut: count("Runs started again (run_attempt above 1), left out"),
     otherEventsLeftOut: count("First attempts of an event the census does not count, left out"),
     events: S.Array(EventTally).pipe(S.annotateKey({ description: "Each event's runs" })),
-    main: MainTally.pipe(S.annotateKey({ description: "Main's pushes" })),
+    main: MainTally,
     answers: S.Array(AnswerTally).pipe(S.annotateKey({ description: "Each event's required names" })),
     jobs: S.Array(JobTally).pipe(S.annotateKey({ description: "Each event's jobs" }))
   }).pipe($I.annotate("Census", { description: "A census of CI runs" }))

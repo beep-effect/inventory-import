@@ -20,6 +20,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -70,6 +71,40 @@ const identify = Effect.fn("Map.identifyProcess")(function* (
   return ProcessIdentity.make({ pid, startTicks })
 })
 
+// A lock directory that group or others may access, or that another user owns.
+const sharedDirectory = (info: { readonly mode: number; readonly uid: O.Option<number> }) =>
+  (info.mode & 0o077) !== 0 || !O.contains(info.uid, Process.getuid?.() ?? -1)
+
+// Refuse while the previous session's owner or browser, from this boot, may still be running.
+const checkPreviousSession = Effect.fnUntraced(function* ({
+  file,
+  boot
+}: {
+  readonly file: string
+  readonly boot: string
+}): Effect.fn.Return<void, Failure, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const saved = yield* fs.readFileString(file)
+  const previous = yield* LockReceiptFromJson.decodeEffect(saved).pipe(
+    Effect.mapError(() => "Inspect the unreadable session lock receipt.")
+  )
+  if (previous.boot !== boot) return
+  if ((yield* processStart(previous.owner.pid)) === previous.owner.startTicks)
+    return yield* Effect.fail("The previous session owner is still running.")
+  if (previous.browser === undefined)
+    return yield* Effect.fail("Inspect the interrupted browser startup before clearing its lock receipt.")
+  if ((yield* processStart(previous.browser.pid)) === previous.browser.startTicks)
+    return yield* Effect.fail("The previous browser is still running.")
+})
+
+/** A kernel lease held across the owner's sequential browser launches.
+ * @category models
+ */
+export interface SessionLease {
+  readonly beforeLaunch: Effect.Effect<void, Failure, FileSystem.FileSystem | Scope.Scope>
+  readonly registerBrowser: (pid: number) => Effect.Effect<void, Failure, FileSystem.FileSystem | Scope.Scope>
+}
+
 /**
  * Acquire the target's Linux kernel lock before starting Chrome. Register Chrome before permitting navigation.
  * An interrupted startup with no known browser identity requires inspection of the saved profile.
@@ -79,20 +114,13 @@ const identify = Effect.fn("Map.identifyProcess")(function* (
 export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
   readonly lock: string
   readonly targetDirectory: string
-}): Effect.fn.Return<
-  {
-    readonly registerBrowser: (pid: number) => Effect.Effect<void, Failure, FileSystem.FileSystem | Scope.Scope>
-  },
-  Failure,
-  Services
-> {
+}): Effect.fn.Return<SessionLease, Failure, Services> {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const directory = yield* externalDirectory({ raw: input.lock, targetDirectory: input.targetDirectory })
   const info = yield* fs.stat(directory)
-  if ((info.mode & 0o077) !== 0 || !O.contains(info.uid, Process.getuid?.() ?? -1))
-    return yield* Effect.fail("Choose an owner-only session lock directory.")
+  if (sharedDirectory(info)) return yield* Effect.fail("Choose an owner-only session lock directory.")
   const holder = yield* spawner.spawn(
     ChildProcess.make("flock", ["--nonblock", "--no-fork", directory, "cat"], {
       stdin: Stream.concat(Stream.make("ready\n"), Stream.never).pipe(Stream.encodeText),
@@ -111,20 +139,7 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
   const file = paths.join(directory, "owner.json")
   const boot = yield* fs.readFileString("/proc/sys/kernel/random/boot_id").pipe(Effect.map(Str.trim))
   const owner = yield* identify(Process.pid)
-  if (yield* fs.exists(file)) {
-    const saved = yield* fs.readFileString(file)
-    const previous = yield* LockReceiptFromJson.decodeEffect(saved).pipe(
-      Effect.mapError(() => "Inspect the unreadable session lock receipt.")
-    )
-    if (previous.boot === boot) {
-      if ((yield* processStart(previous.owner.pid)) === previous.owner.startTicks)
-        return yield* Effect.fail("The previous session owner is still running.")
-      if (previous.browser === undefined)
-        return yield* Effect.fail("Inspect the interrupted browser startup before clearing its lock receipt.")
-      if ((yield* processStart(previous.browser.pid)) === previous.browser.startTicks)
-        return yield* Effect.fail("The previous browser is still running.")
-    }
-  }
+  if (yield* fs.exists(file)) yield* checkPreviousSession({ file, boot })
   const save = Effect.fn("Map.saveSessionOwner")(function* (
     browser?: ProcessIdentity
   ): Effect.fn.Return<void, Failure, Scope.Scope> {
@@ -140,16 +155,26 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
   yield* save()
   let registered: ProcessIdentity | undefined
   // On a clean close Chrome has already exited. Preserve the receipt on an uncertain shutdown.
-  yield* Effect.addFinalizer(
-    Effect.fnUntraced(
-      function* (): Effect.fn.Return<void, Failure, FileSystem.FileSystem> {
-        if (registered === undefined || (yield* processStart(registered.pid)) === registered.startTicks) return
-        yield* fs.remove(file)
-      },
-      Effect.ignore({ log: "Warn", message: "The session lock receipt was not removed; inspect it before reopening" })
+  const releaseReceipt = Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, FileSystem.FileSystem> {
+    if (registered === undefined || (yield* processStart(registered.pid)) === registered.startTicks) return
+    yield* fs.remove(file)
+  })
+  yield* Effect.addFinalizer(() =>
+    releaseReceipt().pipe(
+      Effect.catch(() =>
+        Effect.die(CaptureFinalizerDefect.make({ message: "The session lock receipt could not be removed." }))
+      )
     )
   )
   return {
+    beforeLaunch: Effect.gen(function* () {
+      if (registered === undefined) return
+      if ((yield* processStart(registered.pid)) === registered.startTicks)
+        return yield* Effect.fail("The previous browser is still running under this lease.")
+      // An interruption during the next launch must leave an unknown browser, even though the old PID is dead.
+      yield* save()
+      registered = undefined
+    }).pipe(Effect.uninterruptible),
     registerBrowser: Effect.fn("Map.registerSessionBrowser")(function* (
       pid: number
     ): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Scope.Scope> {

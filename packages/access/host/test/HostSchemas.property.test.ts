@@ -157,6 +157,7 @@ describe("the sign-in rows' boundary values", () => {
         userAgent: null,
         userId: "usr_secret",
         activeOrganizationId: null,
+        activeTeamId: null,
         impersonatedBy: null,
         impersonatorName: null
       })

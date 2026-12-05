@@ -47,6 +47,7 @@ interface Context {
   readonly schema: G.GraphQLSchema
   readonly method: string
   readonly socket: boolean
+  readonly allowRecordWrite?: boolean | undefined
 }
 
 /** The fields supported in a GraphQL request envelope. */
@@ -113,7 +114,14 @@ const mutation = ({
   const { field, rule } = policy
   const args = G.getArgumentValues(field, root, variables)
   const ids = A.flatMap(field.args, (arg) => idsIn({ type: arg.type, value: args[arg.name] }))
-  return judgeRule({ target: ctx.target, records: ctx.records, rule, args, schemaIds: ids })
+  return judgeRule({
+    target: ctx.target,
+    records: ctx.records,
+    rule,
+    args,
+    schemaIds: ids,
+    allowRecordWrite: ctx.allowRecordWrite
+  })
 }
 
 const namedOperation = ({ doc, name }: { readonly doc: G.DocumentNode; readonly name: string | null | undefined }) => {

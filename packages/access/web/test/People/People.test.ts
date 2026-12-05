@@ -239,6 +239,9 @@ it.effect.each([
         request: HttpClientRequest.HttpClientRequest,
         url: URL
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+        if (request.method === "GET" && url.pathname !== "/api/v1/people") {
+          return HttpClientResponse.fromWeb(request, Response.json([]))
+        }
         if (request.method === "GET") return HttpClientResponse.fromWeb(request, Response.json(body))
         yield* Deferred.succeed(arrived, url.pathname)
         const response = yield* Deferred.await(answer)
