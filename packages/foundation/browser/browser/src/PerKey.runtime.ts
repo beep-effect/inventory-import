@@ -16,7 +16,18 @@ import * as O from "effect/Option"
  * For a keyed atom, the cache holds the atom after its last reader leaves. A later reader keeps that atom's state.
  * decision: 2026-11-29-perkey-is-the-one-way-to-key-an-atom
  *
- * @example const recordOf = perKey((code: string) => catalogApi.query((api) => api.items.record({ params: { code } })))
+ * **Example** (Keeping the same record for repeated reads of one SKU)
+ *
+ * ```ts
+ * import { perKey } from "@beep/browser/PerKey"
+ *
+ * const recordOf = perKey((sku: string) => ({ sku }))
+ * const first = recordOf("BRK-040")
+ * const again = recordOf("BRK-040")
+ * const other = recordOf("BRK-041")
+ * first === again // => true
+ * first === other // => false
+ * ```
  *
  * @category combinators
  */

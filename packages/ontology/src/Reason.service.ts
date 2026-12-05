@@ -140,7 +140,16 @@ export declare namespace RobotLock {
 /**
  * The pin as `robot.lock.json` holds it, decoded. It fails when the file is not a pin.
  *
- * @example robotPin // RobotLock { release: "v1.9.11", javaMajor: 17, … }
+ * **Example** (Reading the reasoner release and Java version from the pin)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { robotPin } from "./Reason.service.ts"
+ *
+ * const pin = await Effect.runPromise(robotPin)
+ * pin.release // => "v1.9.11"
+ * pin.javaMajor // => 17
+ * ```
  */
 export const robotPin = S.decodeUnknownEffect(RobotLock)(lock)
 
@@ -209,7 +218,18 @@ const JavaVersionFromString = S.String.pipe(
  * What `java -version` prints to its error stream, read for the version text it names: none when it names none. A
  * version is not written back as the lines Java printed.
  *
- * @example S.decodeEffect(JavaVersionFromProbe)('openjdk version "17.0.2" 2022-01-18') // Some("17.0.2")
+ * **Example** (Extracting the Java version from its probe output)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import * as O from "effect/Option"
+ * import { JavaVersionFromProbe } from "./Reason.service.ts"
+ *
+ * const decode = S.decodeSync(JavaVersionFromProbe)
+ * decode('openjdk version "17.0.2" 2022-01-18') // => O.some("17.0.2")
+ * decode("Java unavailable") // => O.none()
+ * ```
+ *
  * @category models
  */
 export const JavaVersionFromProbe = S.String.pipe(
@@ -756,7 +776,16 @@ export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
    * (tried on v1.9.11). In one document the ontology's declarations come first. A later file's `@base` and prefixes
    * are read from where they stand, so the document states the triples the files state apart, which a test holds.
    *
-   * @example Run.documentOf(runs[0]) // the generated ontology, then the thread's graph
+   * **Example** (Joining the declarations before the fixture statements)
+   *
+   * ```ts
+   * import { Run } from "./Reason.service.ts"
+   *
+   * const declaration = "<urn:parent> a <http://www.w3.org/2002/07/owl#ObjectProperty> ."
+   * const fixture = "<urn:child> <urn:parent> <urn:adult> ."
+   * const run = Run.make({ name: "family", ban: "consistent fixture", files: [declaration, fixture], must: "Consistent" })
+   * Run.documentOf(run) // => `${declaration}\n${fixture}`
+   * ```
    */
   static readonly documentOf = (run: Run): string => A.join(run.files, "\n")
 }

@@ -29,7 +29,18 @@ const notDone = AuthStep.match({
  * The person's sentence for a Better Auth refusal: too many attempts first, then a test account the menu could not
  * sign in as, then the sentence for its code, then a session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
  *
- * @example authSentence({ refused, step: "SignIn" }) // "The email or password is wrong. Check both, then sign in again."
+ * **Example** (Explaining a rejected sign-in in the app’s words)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+ * import { authSentence } from "./AuthWords.rules.ts"
+ *
+ * const refused = BetterAuthRefused.make({
+ *   status: O.some(401), code: O.some("INVALID_EMAIL_OR_PASSWORD"), sentence: O.none()
+ * })
+ * authSentence({ refused, step: "SignIn" }) // => "The email or password is wrong. Check both, then sign in again."
+ * ```
  *
  * @category formatting
  */

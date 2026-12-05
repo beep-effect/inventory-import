@@ -25,8 +25,7 @@ are open. The pull request's hosted checks supply the acceptance evidence.
 ## Package sweeps
 
 The current extraction has zero documentation-law findings for the kernel, documentation model, test-throw,
-DuckDB, agent-record ingest, usage contract and usage domain packages. The browser package still has four legacy
-example tags. The usage domain's two argument orders are documented for displaying what remains, folding a call
+DuckDB, agent-record ingest, usage contract and usage domain packages. The browser package now demonstrates keyed record reuse, storage reads and forking page work. The focus documentation describes the return-to-button case in prose. The usage domain's two argument orders are documented for displaying what remains, folding a call
 into the view, folding an event into the allowance and deciding whether to count a request. The generator produced
 eight runnable example tests for those overloads.
 
@@ -44,3 +43,5 @@ and 14 access-domain examples. Hosted CI owns type-check and execution evidence.
 
 The original account-admission and stage password choices remain in the
 [frozen infrastructure decisions](../../../explorations/ideal-architecture/DECISIONS.md).
+
+The next sweep removed the refused-tag ledgers for the browser, Better Auth, access web and ontology packages. It also removed empty documentation, comment and unrun-example allowances. The review hash files still track which source and prose were reviewed.

@@ -136,7 +136,24 @@ export const storageKey =
  * under another name than `window.localStorage` (a module that reads the global `localStorage`) passes its own lookup,
  * so what it reads is unchanged.
  *
- * @example browserStorage(() => window.localStorage).read("theme") // O.some("dark"), or none in a private window
+ * **Example** (Reading a saved theme when storage is available)
+ *
+ * ```ts
+ * import { browserStorage } from "@beep/browser/Storage"
+ * import * as O from "effect/Option"
+ *
+ * const saved: Storage = {
+ *   length: 1,
+ *   key: (index) => index === 0 ? "theme" : null,
+ *   getItem: (key) => key === "theme" ? "dark" : null,
+ *   setItem: () => undefined,
+ *   removeItem: () => undefined,
+ *   clear: () => undefined
+ * }
+ * const storage = browserStorage(() => saved)
+ * storage.read("theme") // => O.some("dark")
+ * storage.read("missing") // => O.none()
+ * ```
  *
  * @category constructors
  */

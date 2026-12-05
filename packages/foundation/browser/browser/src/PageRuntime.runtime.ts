@@ -28,7 +28,18 @@ export const installPageRuntime = (runtime: ManagedRuntime.ManagedRuntime<never,
 /**
  * The page's runtime, for work that is not an atom's: a timer, a chunk fetched ahead, a file handed to the person.
  *
- * @example pageRuntime().runFork(loadChunk(load).pipe(Effect.ignore({ log: "Debug", message: "…" })))
+ * **Example** (Reading the result of work forked on the page runtime)
+ *
+ * ```ts
+ * import { pageRuntime } from "@beep/browser/PageRuntime"
+ * import * as Effect from "effect/Effect"
+ * import * as Fiber from "effect/Fiber"
+ *
+ * const runtime = pageRuntime()
+ * const loaded = runtime.runFork(Effect.succeed("chunk ready"))
+ * const result = await runtime.runPromise(Fiber.join(loaded))
+ * result // => "chunk ready"
+ * ```
  *
  * @category getters
  */

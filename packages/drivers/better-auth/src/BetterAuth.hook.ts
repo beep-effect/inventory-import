@@ -61,8 +61,16 @@ export type AuthBackgroundTasks = NonNullable<NonNullable<BetterAuthOptions["adv
  * Runs a hook for Better Auth: its value is what the hook answers, and a `HookRefused` rejects as Better Auth's
  * `APIError("FORBIDDEN")` with the same sentence.
  *
- * @example
- * before: (user) => hook(mayCreate(user.email) ? Effect.void : Effect.fail(HookRefused.make({ message: closed })))
+ * **Example** (Passing an approved value through to Better Auth)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { hook } from "@beep/better-auth/Hooks"
+ *
+ * const approved = Effect.succeed({ emailVerified: true })
+ * const user = await hook(approved)
+ * user.emailVerified // => true
+ * ```
  *
  * @category converting
  */

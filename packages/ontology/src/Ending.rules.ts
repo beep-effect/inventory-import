@@ -14,8 +14,18 @@ import { GateFailed } from "./Reason.service.ts"
 /**
  * The ontology CLI's ending: a gate's failure has printed its own lines.
  *
- * @example endingText(Cause.fail(GateFailed.make({ gate: "reason" }))) // O.none()
- * @example program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReporting: true }))
+ * **Example** (Leaving a reported gate failure off standard error)
+ *
+ * ```ts
+ * import * as Cause from "effect/Cause"
+ * import * as O from "effect/Option"
+ * import { endingText } from "./Ending.rules.ts"
+ * import { GateFailed } from "./Reason.service.ts"
+ *
+ * const failure = GateFailed.make({ gate: "reason" })
+ * const cause = Cause.fail(failure)
+ * endingText(cause) // => O.none()
+ * ```
  *
  * @category rules
  */

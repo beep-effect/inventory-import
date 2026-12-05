@@ -224,7 +224,17 @@ export declare namespace DateTimeLexical {
  * lift asks the same before it states one, so the two refuse the same misreadings of a datatype. Whether the text is
  * NFC is the writer's check alone: a lifted literal that is not NFC is refused only when it is written.
  *
- * @example misread("2026-02-30T00:00:00Z", term("xsd", "dateTime")) // Some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
+ * **Example** (Refusing an impossible February date)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { term } from "./Project.rules.ts"
+ * import { misread } from "./Write.rules.ts"
+ *
+ * const dateTime = term("xsd", "dateTime")
+ * const why = misread("2026-02-30T00:00:00Z", dateTime)
+ * why // => O.some('is no xsd:dateTime: "2026-02-30T00:00:00Z"')
+ * ```
  */
 export const misread: {
   (datatype: Iri): (value: string) => O.Option<string>

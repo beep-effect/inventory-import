@@ -12,7 +12,7 @@ export const tooManyAttempts = "Too many attempts. Wait a minute, then try again
 
 /**
  * Said for a sign-up the server closed to the email given: the sentence the server's own hook gives
- * (`signUpClosedMessage`, @inventory/access-domain), written here, since Better Auth sends it with no code.
+ * (`signUpClosedMessage` in the access domain), written here, since Better Auth sends it with no code.
  */
 export const signUpClosed =
   "New accounts are not open here. Ask the person who runs this app to add your email, then try again."

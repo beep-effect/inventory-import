@@ -93,9 +93,17 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
 /**
  * The client's five calls as Effects, on a Better Auth client that `load` fetches when first needed.
  *
- * @example
- * const auth = makeBetterAuthClient(Effect.sync(() => makeBrowserClient({ baseURL: "http://localhost" })))
- * yield* auth.signIn(Credentials.make({ email: "dana@example-works.test", password: typed }))
+ * **Example** (Returning a client-load refusal to the caller)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { makeBetterAuthClient } from "@beep/better-auth/Client"
+ *
+ * const client = makeBetterAuthClient(Effect.fail("Client unavailable"))
+ * const signOutFailure = Effect.flip(client.signOut)
+ * const refusal = await Effect.runPromise(signOutFailure)
+ * refusal // => "Client unavailable"
+ * ```
  *
  * @category constructors
  */
