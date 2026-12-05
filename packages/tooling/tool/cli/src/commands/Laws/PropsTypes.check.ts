@@ -38,7 +38,7 @@ import {
   unreadFindingCase
 } from "./internal/listed.ts"
 import { PropsFault, propsNameOf, readPropsTypes } from "./internal/propsTypesCode.ts"
-import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -51,7 +51,8 @@ export const propsTypesLedger = ledgerShard("props-types")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Whether the law reads a file, from the root: a `.tsx` in one of `sources`, not a test, not vendored.
+ * Whether the law reads a `.tsx` in scratchpad experiment source or one of `sources`. The law excludes tests
+ * and the kit's vendored folders.
  *
  * **Example** (Selecting a component for props analysis)
  *
@@ -67,7 +68,7 @@ export const isPropsTypesFile =
   (sources: ReadonlyArray<string>) =>
   (file: string): boolean =>
     Str.endsWith(".tsx")(file) &&
-    A.some(sources, (source) => Str.startsWith(source)(file)) &&
+    (isScratchSource(file) || A.some(sources, (source) => Str.startsWith(source)(file))) &&
     !isTest(file) &&
     !isVendoredUi(file)
 
@@ -167,7 +168,7 @@ const insteadOf = ({
   })
 }
 
-const notRead = `every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${propsTypesLedger} are listed`
+const notRead = `.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${propsTypesLedger} are listed`
 
 /**
  * The line each finding prints.

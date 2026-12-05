@@ -2,7 +2,6 @@
  * Display-formatting rules of property values: number, date, timestamp, boolean and known-identifier formats.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 
 /**

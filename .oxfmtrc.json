@@ -73,7 +73,6 @@
     "packages/foundation/primitive/types/**",
     "packages/foundation/modeling/schema/**",
     "packages/foundation/modeling/utils/**",
-    "scratchpad/**",
     "vendor/**",
     "**/dist/**",
     "apps/inventory/migrations/**",

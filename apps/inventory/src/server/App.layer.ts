@@ -35,6 +35,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import type { Identity } from "@inventory/kernel/Identity"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -183,9 +184,16 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
       const imports = yield* ImportStore
       return {
         list: (organizationId) =>
-          imports
-            .items(organizationId)
-            .pipe(Effect.flatMap(S.encodeEffect(S.Array(StoredItem))), Effect.flatMap(S.decodeEffect(S.Array(S.Json))))
+          imports.items(organizationId).pipe(
+            Effect.flatMap((rows) =>
+              S.encodeEffect(S.Array(StoredItem))(rows).pipe(
+                Effect.flatMap(S.decodeEffect(S.Array(S.Json))),
+                Effect.catch(() =>
+                  Effect.die(Invariant.make({ message: "A stored item did not encode as JSON for MCP" }))
+                )
+              )
+            )
+          )
       }
     })
   ).pipe(Layer.provide(catalog))

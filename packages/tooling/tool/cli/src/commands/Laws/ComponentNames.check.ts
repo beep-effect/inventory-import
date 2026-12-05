@@ -36,7 +36,7 @@ import {
   unreadFindingCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -49,7 +49,7 @@ export const componentNamesLedger = ledgerShard("component-names")
 const standard = "docs/standards/building-screens.md"
 
 /**
- * Selects owned screen and component source files while excluding tests.
+ * Selects owned screen and component source files, scratchpad experiments included, while excluding tests.
  *
  * **Example** (Checking the name of a catalog screen)
  *
@@ -67,9 +67,9 @@ export const componentNamesRead =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
     O.isSome(namedFileOf(file)) &&
-    isUiFile(file, packages) &&
     !isTest(file) &&
-    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
+    (isScratchSource(file) ||
+      (isUiFile(file, packages) && A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))))
 
 /**
  * A screen declares one component named for its stem and a component file's exports start with its stem, or a refusal and each place
@@ -173,7 +173,7 @@ const insteadOf = ({
   })
 }
 
-const notRead = `every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ${componentNamesLedger} are listed`
+const notRead = `.screen.tsx and .component.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ${componentNamesLedger} are listed`
 
 /**
  * The line each finding prints.

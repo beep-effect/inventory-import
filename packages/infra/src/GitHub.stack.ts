@@ -109,10 +109,13 @@ const repositorySecrets: ReadonlyArray<string> = [
  */
 const requiredChecks = ["Check, test and build", "Proofs and search of the model", "Not held"] as const
 
-/** GitHub's id of the repository role "admin", the one actor that may bypass the rule on `main`. */
+/** GitHub's id of the repository role "admin", the one actor that may bypass the release rules. */
 const adminRole = 5
 
-/** The bypass of the rulesets on `main`, the release tags and the release branches: an admin, always. */
+/**
+ * The one bypass the release rulesets have: an admin, always. Neither `main` nor the reference point has one, and the
+ * merge queue's branches have the queue's own.
+ */
 const adminBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
   { actorType: "RepositoryRole", actorId: adminRole, bypassMode: "always" }
 ]
@@ -360,14 +363,15 @@ export const github = Effect.gen(function* () {
     deleteBranchOnMerge: true
   })
 
-  // Decision I7: the rule on main, as code, with the admin bypass that is the way out of a check that never ran.
+  // The rule on main, as code. No one bypasses it, an admin neither: a bypass lets a pull request whose checks are
+  // red merge, so a drain is a deliberate edit of the ruleset.
+  // decision: 2026-12-05-main-has-no-bypass
   yield* GitHub.Ruleset("Main", {
     ...repository,
     name: "main",
     target: "branch",
     enforcement: "active",
     conditions: { include: ["~DEFAULT_BRANCH"] },
-    bypassActors: adminBypass,
     pullRequest: { requiredApprovingReviewCount: 0 },
     mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
     requiredStatusChecks: {

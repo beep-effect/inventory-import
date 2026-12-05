@@ -1,9 +1,9 @@
 /**
- * Today's theme switch, carried from the app's shell (apps/inventory/src/web/Shell/ThemeToggle.component.tsx) as it is,
- * so the scratch page reaches the dark theme the way the app does: light by default, dark by choice.
+ * The reference tab uses the app shell's theme switch: light by default, dark by choice.
  *
  * @packageDocumentation
  */
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 
 import { MoonIcon, SunIcon } from "lucide-react"
