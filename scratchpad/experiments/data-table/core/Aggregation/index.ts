@@ -2,7 +2,6 @@
  * Aggregations: metrics, group-bys, their request and response envelopes, and the tables that say which apply where.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 
 /**

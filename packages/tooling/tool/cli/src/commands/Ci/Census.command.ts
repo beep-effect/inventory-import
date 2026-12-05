@@ -1,6 +1,6 @@
 /**
  * `ci census`: a census of `ci.yml`'s runs in a window, read through `gh`, which judges CI's wait for a runner and its
- * work (goals/ci-plan, step 1).
+ * work.
  *
  * @packageDocumentation
  */

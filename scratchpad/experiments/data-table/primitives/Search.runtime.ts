@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import type * as Atom from "effect/reactivity/Atom"
@@ -52,20 +53,17 @@ const listenerOf = (listener: unknown): ((search: string) => void) => {
 export const searchedOf: {
   (registry: AtomRegistry.AtomRegistry): (query: Atom.Writable<TableQuery>) => Searched
   (query: Atom.Writable<TableQuery>, registry: AtomRegistry.AtomRegistry): Searched
-} = dual(
-  2,
-  (query: Atom.Writable<TableQuery>, registry: AtomRegistry.AtomRegistry): Searched => ({
-    atoms: {
-      globalFilter: {
-        get: () => registry.get(query).search,
-        subscribe: (listener: unknown) => {
-          const hear = listenerOf(listener)
-          const unsubscribe = registry.subscribe(query, (next) => hear(next.search))
-          return { unsubscribe }
-        }
+} = dual(2, (query: Atom.Writable<TableQuery>, registry: AtomRegistry.AtomRegistry): Searched => ({
+  atoms: {
+    globalFilter: {
+      get: () => registry.get(query).search,
+      subscribe: (listener: unknown) => {
+        const hear = listenerOf(listener)
+        const unsubscribe = registry.subscribe(query, (next) => hear(next.search))
+        return { unsubscribe }
       }
-    },
-    setGlobalFilter: (updater: unknown) =>
-      registry.update(query, (now) => setSearch(now, P.isString(updater) ? updater : ""))
-  })
-)
+    }
+  },
+  setGlobalFilter: (updater: unknown) =>
+    registry.update(query, (now) => setSearch(now, P.isString(updater) ? updater : ""))
+}))

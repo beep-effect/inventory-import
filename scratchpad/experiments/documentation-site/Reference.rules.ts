@@ -1,12 +1,17 @@
 /**
  * Pure rules of the reference: where a page lives, the sections it has, the Markdown twin and the JSON-LD, each
  * printed from the same model as the HTML.
+ *
+ * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Api, Module, Reference } from "./Reference.schema.ts"
+import { Resolution } from "./Reference.schema.ts"
 
 /** The site's origin; a prerender requests pages here. */
 export const origin = "https://docs.example.invalid"
@@ -45,23 +50,39 @@ export interface Section {
   readonly title: string
 }
 
-const when = <X>(present: boolean, x: X): ReadonlyArray<X> => (present ? [x] : [])
+const when = <X>({ present, value }: { readonly present: boolean; readonly value: X }): ReadonlyArray<X> =>
+  present ? [value] : []
 
 /** The sections an API's page has, in order: only the ones its block fills. */
 export const sections = (api: Api): ReadonlyArray<Section> => [
   { id: "signature", title: "Signature" },
-  ...when(api.description.whenToUse !== null, { id: "when-to-use", title: "When to use" }),
-  ...when(api.description.details !== null, { id: "details", title: "Details" }),
-  ...when(api.description.gotchas !== null, { id: "gotchas", title: "Gotchas" }),
-  ...when(api.overloads.length > 0, { id: "overloads", title: "Overloads" }),
-  ...when(api.examples.length > 0, { id: "examples", title: "Examples" }),
-  ...when(api.see.length > 0, { id: "see-also", title: "See also" })
+  ...when({ present: O.isSome(api.description.whenToUse), value: { id: "when-to-use", title: "When to use" } }),
+  ...when({ present: O.isSome(api.description.details), value: { id: "details", title: "Details" } }),
+  ...when({ present: O.isSome(api.description.gotchas), value: { id: "gotchas", title: "Gotchas" } }),
+  ...when({ present: A.isReadonlyArrayNonEmpty(api.overloads), value: { id: "overloads", title: "Overloads" } }),
+  ...when({ present: A.isReadonlyArrayNonEmpty(api.examples), value: { id: "examples", title: "Examples" } }),
+  ...when({ present: A.isReadonlyArrayNonEmpty(api.see), value: { id: "see-also", title: "See also" } })
 ]
 
 const fence = (code: string): string => "```ts\n" + code + "\n```"
 
-const prose = (title: string, text: string | null): ReadonlyArray<string> =>
-  text === null ? [] : ["", `## ${title}`, "", text]
+const prose = ({ title, text }: { readonly title: string; readonly text: O.Option<string> }): ReadonlyArray<string> =>
+  A.flatMap(O.toArray(text), (body) => ["", `## ${title}`, "", body])
+
+/** The wording shared by the HTML and Markdown overload headings. */
+export const overloadFormWord: Readonly<Record<Api["overloads"][number]["form"], string>> = {
+  DataFirst: "data-first",
+  DataLast: "data-last"
+}
+
+/** The stability wording shared by the HTML and Markdown pages. */
+export const stabilityWord: Readonly<Record<Api["tags"]["stability"], string>> = {
+  Stable: "stable",
+  Experimental: "experimental",
+  Unstable: "unstable"
+}
+
+const reasonWord = { NotFound: "not-found", Ambiguous: "ambiguous" }
 
 /** The page as Markdown, from the same model as its HTML: what `llms.txt` lists. */
 export const toMarkdown: {
@@ -72,24 +93,27 @@ export const toMarkdown: {
     [
       `# ${api.apiName}`,
       "",
-      `\`${pkg}/${api.moduleName}\` · ${api.tags.category ?? "uncategorised"} · ${api.tags.stability}`,
+      `\`${pkg}/${api.moduleName}\` · ${O.match(api.tags.category, {
+        onNone: () => `uncategorised · ${stabilityWord[api.tags.stability]}`,
+        onSome: (category) => `${category} · ${stabilityWord[api.tags.stability]}`
+      })}`,
       "",
       api.description.short,
       "",
       "## Signature",
       "",
-      fence(api.signature ?? ""),
-      ...prose("When to use", api.description.whenToUse),
-      ...prose("Details", api.description.details),
-      ...prose("Gotchas", api.description.gotchas),
-      ...(api.overloads.length === 0
+      O.match(api.signature, { onNone: () => fence(""), onSome: fence }),
+      ...prose({ title: "When to use", text: api.description.whenToUse }),
+      ...prose({ title: "Details", text: api.description.details }),
+      ...prose({ title: "Gotchas", text: api.description.gotchas }),
+      ...(A.isReadonlyArrayEmpty(api.overloads)
         ? []
         : [
             "",
             "## Overloads",
             ...A.flatMap(api.overloads, (overload) => [
               "",
-              `### ${overload.form}`,
+              `### ${overloadFormWord[overload.form]}`,
               "",
               fence(overload.signature),
               "",
@@ -100,7 +124,7 @@ export const toMarkdown: {
               fence(overload.example.code)
             ])
           ]),
-      ...(api.examples.length === 0
+      ...(A.isReadonlyArrayEmpty(api.examples)
         ? []
         : [
             "",
@@ -108,12 +132,12 @@ export const toMarkdown: {
             ...A.flatMap(api.examples, (example) => [
               "",
               `### ${example.title}`,
-              ...(example.body === null ? [] : ["", example.body]),
+              ...A.flatMap(O.toArray(example.body), (body) => ["", body]),
               "",
               fence(example.code)
             ])
           ]),
-      ...(api.see.length === 0
+      ...(A.isReadonlyArrayEmpty(api.see)
         ? []
         : [
             "",
@@ -121,9 +145,10 @@ export const toMarkdown: {
             "",
             ...A.flatMap(api.see, (tag) =>
               A.map(tag.links, (link) =>
-                link.resolution._tag === "Resolved"
-                  ? `- [${link.target}](${link.target}.md): ${link.text ?? ""}`
-                  : `- ${link.target} (unresolved: ${link.resolution.reason})`
+                Resolution.match(link.resolution, {
+                  Resolved: () => `- [${link.target}](${link.target}.md): ${link.text.pipe(O.toArray, A.join(""))}`,
+                  Unresolved: ({ reason }) => `- ${link.target} (unresolved: ${reasonWord[reason]})`
+                })
               )
             )
           ]),

@@ -113,7 +113,7 @@ Pull request 4:
 - [ ] `packages/tooling/tool/app-map/test/Rules.slow.test.ts` passes: the five kinds of rule, live, on the fixture
       as GraphQL and as REST.
 - [ ] `bun run beep map introspect` against the fixture keeps one dated result and refuses a second request.
-- [ ] `bun run beep map shapes --target <own-app target>` writes Effect v4 Schemas that decode the captured bodies,
+- [x] `bun run beep map shapes --target <own-app target>` writes Effect v4 Schemas that decode the captured bodies,
       and its OpenAPI output is compared with the app's own `/api/v1/openapi.json` in a test.
 
 Pull request 5:

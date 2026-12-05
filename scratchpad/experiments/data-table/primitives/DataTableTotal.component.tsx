@@ -7,8 +7,10 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { cn } from "cn"
 import type * as React from "react"
@@ -61,7 +63,7 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
         onNone: () => `${totalsWords.menuFor} ${props.label}`,
         onSome: (calculation) => `${totalsWords.menuFor} ${props.label}: ${totalsWords.calculations[calculation]}`
       })}
-      title={props.chosen.pipe(O.map(calculation => totalsWords.calculations[calculation]), O.getOrUndefined)}
+      title={O.isSome(props.chosen) ? totalsWords.calculations[props.chosen.value] : undefined}
       data-lines={props.twoLines ? "two" : "one"}
       className={cn(
         "group/total flex h-full w-full min-w-0 flex-col justify-end px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-[state=open]:bg-accent",
@@ -71,7 +73,7 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
     >
       {O.match(props.chosen, {
         onNone: () =>
-          props.result === null ? (
+          P.isNull(props.result) ? (
             <span className="text-muted-foreground opacity-0 group-hover/total:opacity-100 group-focus-visible/total:opacity-100 group-data-[state=open]/total:opacity-100">
               {totalsWords.calculate}
             </span>
@@ -89,7 +91,12 @@ export const DataTableTotal = (props: DataTableTotalProps) => (
         )
       })}
     </DropdownMenuTrigger>
-    <DropdownMenuContent align={props.end ? "end" : "start"} side="top" className="w-40" onCloseAutoFocus={returnFocusInPlace}>
+    <DropdownMenuContent
+      align={props.end ? "end" : "start"}
+      side="top"
+      className="w-40"
+      onCloseAutoFocus={returnFocusInPlace}
+    >
       <DropdownMenuCheckboxItem checked={O.isNone(props.chosen)} onClick={() => props.onChoose(O.none())}>
         {totalsWords.none}
       </DropdownMenuCheckboxItem>

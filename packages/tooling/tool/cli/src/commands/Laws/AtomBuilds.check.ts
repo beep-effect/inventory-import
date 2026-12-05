@@ -39,7 +39,7 @@ import {
   unreadFindingCase
 } from "./internal/listed.ts"
 import type { UiPackage } from "./internal/uiPackages.ts"
-import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
+import { isScratchSource, isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
 /**
  * The ledger's file, from the root.
@@ -52,7 +52,7 @@ export const atomBuildsLedger = ledgerShard("atom-builds")
 const standard = `docs/ui.md, "State is atoms"`
 
 /**
- * Selects owned UI source while excluding tests and TypeScript declarations.
+ * Selects owned UI source and scratchpad experiment source while excluding tests and TypeScript declarations.
  *
  * **Example** (Including an inventory screen in the atom build law)
  *
@@ -69,10 +69,11 @@ const standard = `docs/ui.md, "State is atoms"`
 export const atomBuildsRead =
   (packages: ReadonlyArray<UiPackage>) =>
   (file: string): boolean =>
-    isUiFile(file, packages) &&
-    !isTest(file) &&
-    !Str.endsWith(".d.ts")(file) &&
-    A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
+    isScratchSource(file) ||
+    (isUiFile(file, packages) &&
+      !isTest(file) &&
+      !Str.endsWith(".d.ts")(file) &&
+      A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file)))
 
 /**
  * Every atom is built in an atoms or a runtime file and keyed with perKey, or a refusal and each build that is not
@@ -150,7 +151,7 @@ const insteadOf = (at: { readonly built: string; readonly fault: AtomBuildFault;
   })
 
 /** What the law reads, and what it leaves, as the output names them each time. */
-const notRead = `the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
+const notRead = `UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ${atomBuildsLedger} are listed`
 
 /**
  * The line each finding prints.

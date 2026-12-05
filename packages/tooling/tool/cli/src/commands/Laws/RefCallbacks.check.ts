@@ -36,9 +36,8 @@
  * What it does not see: a ref among spread props (`{...first}`); a steady callback on an element whose `key` changes
  * (React makes the element anew, and calls the callback, whenever the key does: an effect on the key); a hook that
  * hands back a new function on each draw; and a prop's name shared by two unrelated components, which is judged as
- * one. The vendored kit is read like our own screens; the scratchpad
- * (`scratchpad/`) is left out by name: an experiment's
- * screen is tried there under the type-checker only, and this law applies to it when it graduates into a package.
+ * one. The vendored kit and experiment screens are read like our own screens.
+ *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *
  * @packageDocumentation
@@ -54,7 +53,6 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -66,10 +64,9 @@ import type { Handed } from "./internal/refCallbacksCode.ts"
 import { ScreenRefs, Verdict, readScreen } from "./internal/refCallbacksCode.ts"
 
 /**
- * Our own screens and the vendored kit: every .tsx git would commit, the agents' skills left out, and the scratchpad:
- * an experiment's screen is held to this when it graduates into a package, not while it is tried.
+ * Every tracked or unignored TSX file outside the agent skills.
  */
-const screens = ["--", "*.tsx", ":!.agents", `:!${scratchpadFolder}`]
+const screens = ["--", "*.tsx", ":!.agents"]
 
 /**
  * Every ref is steady across draws, or a refusal and each place one is not

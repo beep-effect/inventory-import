@@ -26,6 +26,7 @@ import { recordCommand } from "./Record.command.ts"
 import type { ScrubHit } from "./Scrub.schema.ts"
 import { CaptureInput } from "./Scrub.schema.ts"
 import { scrub } from "./Scrub.task.ts"
+import { shapesCommand } from "./Shapes.command.ts"
 import { stackCommand } from "./Stack.command.ts"
 import { Target } from "./Target.schema.ts"
 import { testCommand } from "./Test.command.ts"
@@ -92,6 +93,7 @@ export const mapCommand = Command.make("map").pipe(
     operationsCommand,
     recordCommand,
     scrubCommand,
+    shapesCommand,
     stackCommand,
     testCommand,
     helpTreeCommand({ root: (): Command.Command.Any => mapCommand, door })

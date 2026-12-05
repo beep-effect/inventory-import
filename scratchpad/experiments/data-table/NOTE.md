@@ -17,7 +17,7 @@ Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 - `bun run beep scratch test data-table`: the port's core, the adapter, the kit and resolution, the formatting, and
   every sample row drawn through the derived table.
-- `bun run beep scratch check`: the type-checker with the Effect diagnostics. `table/Table.types.ts` holds the
+- `bun run beep scratch check`: the type-checker with the Effect diagnostics. `test/table/Table.types.ts` holds the
   type-level attacks (`@ts-expect-error` lines); only this check reads it.
 - `bun run beep scratch serve`, then open `/experiments/data-table/` at the address Vite prints (5273, or the next
   free port).
@@ -55,7 +55,7 @@ The layers, bottom up:
   no problems.
 - Every cell of every sample row draws: 155 rows of `items_messy.csv` give 1,373 cells shown and 22 blank, 25 rows of
   `items_clean.csv` give 222 shown and 3 blank, none missing and no mismatch in either. Every blank is in First
-  received on (`DataTable.test.ts`). Every value, an override's too, is held to its column's data type all the way
+  received on (`test/DataTable.test.ts`). Every value, an override's too, is held to its column's data type all the way
   down (`isValueOf`) before a cell receives it, so this covers every named column.
 - Where each column's cell comes from (`from.cell`): SKU, category and quantity on hand from property overrides,
   unit cost from its value type, every other column from its data type. First received on is from the data type too: its value type is only made
@@ -140,9 +140,9 @@ the ones still open are listed once, under "Still provisional" at the end.
 ### What was found
 
 - All 22 oracle queries (computed by hand over the 155 messy rows, outside the interpreter) agree on count, first three
-  and last SKU (`DataTable.oracle.test.ts`).
+  and last SKU (`test/DataTable.oracle.test.ts`).
 - The sample cannot prove the collator: its names sort the same by the locale collator and by code units. The
-  interpreter's fixtures prove it (`table/Interpret.test.ts`).
+  interpreter's fixtures prove it (`test/table/Interpret.test.ts`).
 - The design system's `TableSearch` component takes a TanStack table, which this is not. Its atoms (`BoxScope` from
   `@inventory/ui/TableSearch.atoms`) take a narrower shape, a `get`/`subscribe`/`setGlobalFilter` view of a search;
   `Search.runtime.ts` gives the query's search that shape through the registry, and `Search.component.tsx` draws the
@@ -315,7 +315,7 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
   draws them on Qty on hand, Unit cost and First received, and the Today's tab draws today's own over the same rows
   (`reference/TodaysMenus.component.tsx`).
 - A code sorts by the words shown (`codeWordsOf`), and one matrix test of thirteen data types
-  (`table/FilterMenu.matrix.test.ts`): the comparisons offered, the leaves they write, and each leaf withheld, with why.
+  (`test/table/FilterMenu.matrix.test.ts`): the comparisons offered, the leaves they write, and each leaf withheld, with why.
 
 ### Seen on screen, 2026-12-04 (1440x900, `.scratch/shots/parity-B-*`)
 
@@ -526,7 +526,7 @@ Seen on screen after the fixes (1440x900, then 390x844), keyboard only where it 
 ### Seen on screen, 2026-12-04 (`.scratch/shots/build2-B-*`)
 
 The oracle is a throwaway script in the session scratchpad (never committed): Python's Decimal over the stored rows of
-the messy sample, apart from the engine. Its numbers are also written into `DataTable.totals.test.ts`, which compares
+the messy sample, apart from the engine. Its numbers are also written into `test/DataTable.totals.test.ts`, which compares
 every calculation of every column in four slices with them.
 
 - Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and chrome as build A's screenshot, and the
@@ -567,7 +567,7 @@ every calculation of every column in four slices with them.
 - Which columns may group rows comes from the port's `allowedGroupings`, read by the data type's tag
   (`table/Group.rules.ts`, `groups`): every scalar type groups, a list and a group of fields never do (decision
   no-grouping-by-a-list-column). The kit now reads each type's groupings from the policy; one matrix test holds the
-  thirteen rows to it (`table/Group.matrix.test.ts`).
+  thirteen rows to it (`test/table/Group.matrix.test.ts`).
 - The tree (`groupTree`), pure: at each level a group for each value (and each unit beside it, PG1, decided:
   `decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md`), Not set for the blank ones, in the column's own
   order (a code by the words shown) with Not set last; each group's count and the totals row's calculations over its
@@ -602,8 +602,8 @@ every calculation of every column in four slices with them.
 ### Seen on screen, 2026-12-04 (`.scratch/shots/build2-C-*`)
 
 The oracle is a throwaway script in the session scratchpad (never committed), Python over the stored rows of the messy
-sample; its group counts and subtotals are also written into `DataTable.groups.test.ts`, its range counts into
-`DataTable.relative.test.ts`.
+sample; its group counts and subtotals are also written into `test/DataTable.groups.test.ts`, its range counts into
+`test/DataTable.relative.test.ts`.
 
 - Derived, nothing chosen, 1440x900 light: the same headings, rows, widths and cell text as build B's screenshot, and a
   Group button between Filter and View. The added button makes the toolbar wrap at 1440: the search is alone on its row
@@ -742,7 +742,7 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
 - Discontinued (`ItemsDerived.data.ts`) reads the stocking's instant through `catalogDayOf`. The Today's tab writes
   both days as main's Items cells do (`DateTime.formatIsoDateUtc`), sorts by that text, and its menus' calendar reads
   the instant's epoch milliseconds (`DateTime.toEpochMillis`, the same number `Date.parse` gave the text).
-- Tests: the 15 that failed pass with the oracle numbers unchanged; `kit/CatalogValueTypes.test.ts` holds that a day
+- Tests: the 15 that failed pass with the oracle numbers unchanged; `test/kit/CatalogValueTypes.test.ts` holds that a day
   reads as written with the zone set to America/Noronha (midnight UTC is 22:00 the evening before) and Europe/Moscow
   (03:00 that morning) in values, cells, an "is" filter and the order; that a day is found by identity under names no
   catalog field has; that an override gets the instant; that an instant not at midnight UTC draws as Mismatch; and that
@@ -837,7 +837,7 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   list Number, and its Timestamp no longer lists "Date and time, short" (its Asia/Tokyo variant stays). Qty on hand and
   Reorder point keep Number: their Default carries the unit.
 - The test that reads every choice now reads Default too, on Every type and on the Items table over the messy sample,
-  each with one more row received, discontinued and added at the moment it runs (`table/FormatChoice.matrix.test.ts`).
+  each with one more row received, discontinued and added at the moment it runs (`test/table/FormatChoice.matrix.test.ts`).
   What it holds: no two entries of a menu read the same for every value a column can hold. It does not hold for the
   Items data alone: no day there is within a day of today, so "Relative to today, within a day" reads as Date on First
   received and Discontinued, and as Date and time on Added, in all 155 rows.
@@ -849,7 +849,7 @@ experiment's `Day` ("a calendar day reads as written", "the day brand stays loca
   still shows that it falls back to the date.
 - The calendar's days on a column of instants are tested against the filter menu's own row (`rowFrom`, `queryOfRows`)
   on Every type's instant, and against the rows whose local day the platform's clock puts there
-  (`table/QueryEdit.test.ts`). The totals cell's test reads the visible text in order, a name drawn screen-reader-only
+  (`test/table/QueryEdit.test.ts`). The totals cell's test reads the visible text in order, a name drawn screen-reader-only
   or transparent not read, instead of class names. Today's columns moved to `reference/TodaysColumns.data.tsx`, where a
   test holds that Added sorts by time (Jan 2 before Jan 10) and that a card leaves off exactly what Derived draws as
   blank, row by row. The other four fixes of the second review (the Today's header's count, its skeleton and failed
@@ -928,9 +928,9 @@ path where it is built; none is provisional now.
 
 - A throwaway oracle (session scratchpad, never committed) worked out the average Unit cost with Python's Decimal,
   quantized half to even to 4 decimals: all 155 rows 132.7742 (exact 132.77420064...), Supplies 26.4157, Finished
-  goods 429.9904, UoM BX 16.0883, and each group of Category then UoM. `DataTable.totals.test.ts` and
-  `DataTable.groups.test.ts` hold those numbers; `table/Calculate.test.ts` holds a stated scale's half-to-even ties
-  (0.125 to 0.12, 0.135 to 0.14) and `table/Metadata.test.ts` that the cost's stated decimals are the most `UnitCost`
+  goods 429.9904, UoM BX 16.0883, and each group of Category then UoM. `test/DataTable.totals.test.ts` and
+  `test/DataTable.groups.test.ts` hold those numbers; `test/table/Calculate.test.ts` holds a stated scale's half-to-even ties
+  (0.125 to 0.12, 0.135 to 0.14) and `test/table/Metadata.test.ts` that the cost's stated decimals are the most `UnitCost`
   admits.
 
 ### Seen on screen, 2026-12-04 (1440x900 light, `.scratch/shots/build2-answers-*`)
@@ -954,7 +954,7 @@ Benjamin answered four more by dialog. One went against what was built; three co
   chose against what was built. One rule says which entries any heading's menu holds: `headingEntries` in
   `primitives/HeadingMenu.rules.ts` (Sort and Hide only where today's heading offers them; Format and Group by where
   they apply), read by `DataTableColumnHeader`, which is its label alone when the rule lists nothing. The screen says
-  only whether today's heading is plain (`HeadingMode.Label`); `headingHasMenu` is gone. `primitives/HeadingMenu.test.ts`
+  only whether today's heading is plain (`HeadingMode.Label`); `headingHasMenu` is gone. `test/primitives/HeadingMenu.test.ts`
   holds a sortable column, a plain column with both, with one, with none; `DataTable.component.test.tsx` that a plain
   heading's trigger is the same markup as a sortable one's.
 - PC1, the Group button: an icon alone until rows are grouped
@@ -1054,8 +1054,8 @@ The tab keeps saying in its note above the table that it is a held list, not the
   pinned columns (`runOf`, `stepInList`). A live region says each move by the column's label and its place among the
   listed columns ("Unit cost moved to position 3 of 14 columns."), and a refused step says why.
 - The cards follow the table's order; their heading stays the title column.
-- Tests: `table/TableView.moves.test.ts`, `table/TableAddress.moves.test.ts`, `primitives/ColumnResize.test.ts`, and
-  `table/ViewGestures.property.test.ts`, which runs gesture sequences (moves, the View list's reorder, pins, hides,
+- Tests: `test/table/TableView.moves.test.ts`, `test/table/TableAddress.moves.test.ts`, `test/primitives/ColumnResize.test.ts`, and
+  `test/table/ViewGestures.property.test.ts`, which runs gesture sequences (moves, the View list's reorder, pins, hides,
   widths) on both tables. A move never loses or repeats a column, the view stays grouped by pin, a definition-pinned
   column keeps its place, and every width is whole and from 48 to 800. Pin then Unpin moves only its column, and the
   address reads every view back. A drag sets the whole width that a layout model written in the test (each column
@@ -1138,7 +1138,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
   Enter and Escape to it and keeps every other key from moving off it.
 - A heading's or a total's menu now gives focus back to its button without scrolling (`returnFocusInPlace`). Before,
   Escape from a totals menu scrolled the rows by 666 px; seen at build A's last commit and gone after.
-- Tests: `primitives/GridMove.test.ts` (each case of the ruling), `primitives/GridMove.property.test.ts` (over any
+- Tests: `test/primitives/GridMove.test.ts` (each case of the ruling), `test/primitives/GridMove.property.test.ts` (over any
   outline of groups, rows and columns: a key lands on a cell that exists, the stop names one, Down then Up and Right
   then Left come back, the page keys stay in the body, Ctrl+Home and Ctrl+End are fixed points, a cell scrolled into
   view lies in the room that shows rows), and markup tests on the frame (lines and columns marked, no `tabindex="0"`
@@ -1197,7 +1197,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
   (`freePrefixes`) and an id of its own, so every id, SKU and name across copies is distinct, and the names that
   repeat inside the held sample repeat inside each copy exactly as there. The scratch source builds it once, on the
   first read of "Long" (`Effect.cached`), never at load. It is the file switch's third choice,
-  "items_messy.csv × 97"; the first two stay the files they were (`fileSamples`). Held by `source/LongSample.test.ts`
+  "items_messy.csv × 97"; the first two stay the files they were (`fileSamples`). Held by `test/source/LongSample.test.ts`
   (count, distinct ids and SKUs, every SKU valid, every row encodes and decodes, the quantity and unit-cost sums 97
   times Messy's).
 - The window rule, pure: `table/RowWindow.ts` (a run of lines with the room above it, a window, its input, a line's
@@ -1207,8 +1207,8 @@ The tab keeps saying in its note above the table that it is a held list, not the
   window the room below, drawn as spacer rows, so the region scrolls as if every line were drawn. The view is rounded
   to steps of four lines (`scrollBand`), so a scroll works the window out again every four lines, not every pixel.
   The lines' heights are measured from the drawn rows, the median per kind (`measuredPitch`), 37 px until measured.
-  Held by `table/RowWindow.test.ts` (the cases of 15,035 lines at the top, the middle, past the end and with a kept
-  line) and `table/RowWindow.property.test.ts` (over any heights, view and kept line: the rooms and the drawn lines
+  Held by `test/table/RowWindow.test.ts` (the cases of 15,035 lines at the top, the middle, past the end and with a kept
+  line) and `test/table/RowWindow.property.test.ts` (over any heights, view and kept line: the rooms and the drawn lines
   add up to the body's height, the runs are in order and apart, every line the view meets is drawn, the kept line is
   drawn, no more is drawn than the view, the overscan and the kept line need; a view in steps holds the view).
 - The frame. Only the body reads the window: `primitives/RowWindow.atoms.ts` holds one frame's view in steps and
@@ -1229,7 +1229,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
 - The totals and groups are worked out again only when what they are asked changes (`summaryOf` in
   `DataTable.atoms.ts` compares the request by its schema): moving, pinning, sizing a column or opening a group no
   longer reruns them (critique F19). Closing a group on Long went from 466 to 320 ms.
-- Markup tests on the frame (`primitives/DataTable.component.test.tsx`): 155 and 500 lines draw every row with no
+- Markup tests on the frame (`test/primitives/DataTable.component.test.tsx`): 155 and 500 lines draw every row with no
   row count, row index, spacer or anchoring class; 2,000 lines draw 43 rows, a spacer of the rest's height, row
   count 2002 and row indexes 1, 2 and 2002.
 
@@ -1282,7 +1282,7 @@ The tab keeps saying in its note above the table that it is a held list, not the
 
 - `pin=` reads as a set again, in the definition's order (`?pin=sku.start,name.start` draws Name, then SKU, as the
   reader at `9f4b6a91e` did). A person who pins Unit cost, then SKU, gets `order=` beside `pin=`, which keeps the
-  order they pinned in. `table/TableAddress.moves.test.ts` reads eight old addresses against values captured from
+  order they pinned in. `test/table/TableAddress.moves.test.ts` reads eight old addresses against values captured from
   that commit's own reader (`placeHeld` over its view), out-of-order `pin=` and Every type's refused pin included.
 - A key the address holds twice (`?width=name.300&width=name.200`, `?sort=name.desc&sort=sku.asc`) reads the first
   and says the second in the address note: `width: "name.200" is a second width key`.
@@ -1363,7 +1363,7 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   keys still read. A column the table's definition holds at the end stays there whatever `pin=` names, and a
   `<column>.end` naming it is not refused, since the writer repeats the definition's pins beside a person's. No
   definition holds a view column at the end today (Every type's Blanks is a display column). Held by
-  `table/TableAddress.moves.test.ts`; the property that reads back every written view no longer makes end pins, which
+  `test/table/TableAddress.moves.test.ts`; the property that reads back every written view no longer makes end pins, which
   no person can.
 - **A group's button and the totals' row count sit under the title column.** One rule, `titleAt`
   (`table/TitleColumn.rules.ts`), names the title column's place among the drawn columns (the title property's, else
@@ -1373,15 +1373,15 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   title column takes the count's place there, as it did when the title column was first; a calculation under a column
   drawn first stays in that column's cell and the count stays under the title. The grid needs no change: a group's
   row is one stop whose focus target is its button wherever it is, and a click on the button names the title's
-  column. Held by `table/TitleColumn.test.ts` (with a property) and `primitives/DataTableGroupRow.component.test.tsx`.
+  column. Held by `test/table/TitleColumn.test.ts` (with a property) and `test/primitives/DataTableGroupRow.component.test.tsx`.
 - **View offers "Reset columns".** `laidOutApart` (`table/TableView.rules.ts`) says whether the order, a width or a
   pin differs from the view the table opened with; `resetColumns` puts back the definition's order, widths and pins
   and keeps which columns are shown, their formats and calculations, the coverage line and the grouping (sort, filter
   and search are the query's, not the view's). The address then writes no `order=`, `width=` or `pin=`. The entry ends
   the View list after its own separator, composed as `FacetedClear` draws Clear filters (a centred item in its own
   group, no ticked state), since `FacetedClear` itself clears the list's selection. At rest the screen passes no
-  `onReset` and the list is as before. Held by `table/TableView.moves.test.ts` and a property in
-  `table/ViewGestures.property.test.ts` (reset of any gestures equals the definition's layout with the same shown
+  `onReset` and the list is as before. Held by `test/table/TableView.moves.test.ts` and a property in
+  `test/table/ViewGestures.property.test.ts` (reset of any gestures equals the definition's layout with the same shown
   columns, is not apart, is its own reset, and writes no layout key; the entry is offered exactly while the layout
   differs).
 - **Two held columns' edge** (a fix after the review, `2e9f467e4`): a second column held at the start draws its own
@@ -1454,7 +1454,7 @@ Three claims of an automated review, each checked against the code before anythi
   request unequal to the one before, and `Atom.withEquality` let the summary run again over every row. A test
   comparing the requests by the atom's own equality failed before. The screen and the groups match an answer back to
   a column by its property, never by its place, so the request now lists them in the table's own order of columns;
-  the groupings keep the order chosen (`table/TotalChoice.rules.test.ts`).
+  the groupings keep the order chosen (`test/table/TotalChoice.rules.test.ts`).
 - **F2, Ctrl+Up and Ctrl+Down after a search (true).** Seen on screen before the fix: typed "Tags" in the View list,
   emptied the box (Ctrl+A, Backspace): the list read Tags, SKU, Category, ...; Ctrl+Down on Tags moved it past First
   received to "position 10 of 14", not past SKU, the option shown below it. After the fix the list is drawn afresh
@@ -1500,8 +1500,8 @@ fit it.
 drawing, so a definition's column drawn as not held still offers no Pin, Unpin or Move. The edge line, the sticky
 offsets and the scroll padding read the drawn slot's pin, so they follow it. With every held column let go nothing is
 held, so the view drawn always leaves room (`leavesRoom`). Tests: the finding's case and a person's pin let go before
-the definition's (`table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
-(`table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
+the definition's (`test/table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
+(`test/table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
 the held ones drawn as not held, each once, a person's before the definition's, and the drawn view differs from the
 given one only in those pins.
 
@@ -1607,22 +1607,22 @@ overscan.
   and `widthRange` read), so each label reads whole beside its icon at its set width, as the decision's rationale
   has it ("would widen some columns so their labels still read whole"); at rest nothing is added. The view and the
   address keep a column's own width: a resize handle sizes the column as drawn and writes it less the icon room, so
-  its value reads the drawn width ("134 pixels" for Unit cost one step wider, written `width=unitCost.112`). Held by `primitives/TypeIcon.test.ts`,
-  `table/TableAddress.test.ts`, `table/TableView.property.test.ts` and the gestures' address property
-  (`table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
+  its value reads the drawn width ("134 pixels" for Unit cost one step wider, written `width=unitCost.112`). Held by `test/primitives/TypeIcon.test.ts`,
+  `test/table/TableAddress.test.ts`, `test/table/TableView.property.test.ts` and the gestures' address property
+  (`test/table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
 - **The phone's cards do not change.** The decision speaks of headings only and cards have none, so the switch does
   nothing on a phone; with `?icons=on` at 390x844 no icon is drawn.
 - **The Yes group first.** `groupOrder` flips a yes or no's order for its groups; the sort keeps `booleanOrder`.
-  Rows inside a group still follow the query's order. Held by `table/Interpret.test.ts` and
-  `DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
+  Rows inside a group still follow the query's order. Held by `test/table/Interpret.test.ts` and
+  `test/DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
   and sorted by Active, each group's rows read No first ascending and Yes first descending).
 - **A picked day in words.** `daysLabel(from, to, locale)` prints each end at its UTC midnight with `Intl` through
   `DateTime.formatUtc` (month short, day, year, as the decision words it: "Jan 3, 2024"; today's button writes the
   month in full, "January 3, 2024", so the two differ there, handed up), so the day cannot slip in a zone west of
   Greenwich; text that is not a day reads as written. The calendar filter's button and the filter menu's value read
   the reader's locale from one atom, `readerLocale`, moved to `primitives/ReaderLocale.atoms.ts` (the screen's atoms
-  import it from there). Held by `primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
-  `primitives/DataTableDateFilter.component.test.tsx`.
+  import it from there). Held by `test/primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
+  `test/primitives/DataTableDateFilter.component.test.tsx`.
 
 ### Seen on screen, 2026-12-05 (`.scratch/shots/build6-*`)
 
@@ -1667,7 +1667,7 @@ overscan.
   85). At 1440x900 at rest the headings read as before at 250, 130, 170, 105, 130, 170, 122, 290 px, no icon, one
   `tabindex="0"`. With the icons on at 1440 the table's least width is 1270 px (1094 and 22 for each of eight); Unit
   cost's handle read 126 (least 70, most 822), one step right read 134 and the address `width=unitCost.112`. Held by
-  `table/TableView.moves.test.ts`.
+  `test/table/TableView.moves.test.ts`.
 - **A picked day's month.** Not changed, handed up. Today's Items button writes a picked day with the month in full
   (`formatDate` in `packages/foundation/ui-system/ui/src/components/data-table/format.ts`: en-US, month "long"), so
   Feb 27, 2024 reads "February 27, 2024" there and "Feb 27, 2024" here (checked with `Intl` in the browser, the same
@@ -1707,7 +1707,7 @@ What was built. Nothing on screen changes and no table is made from a definition
 - `table/FormatChoice.ts`: `FormatParameters.patterns` gains a decoding default of `[]` and its written-out `Encoded`
   makes it optional, so a parameters object in JSON need not write `"patterns": []`; the key annotations of the
   fields that are not classes come first.
-- `table/TableDefinition.property.test.ts`: each new schema generates only valid values (`TestSchema`); a definition
+- `test/table/TableDefinition.property.test.ts`: each new schema generates only valid values (`TestSchema`); a definition
   and a problem encode and decode back to themselves; any generated columns with an opening that names them decode,
   and encode and decode back to an equivalent definition (`S.toEquivalence`); the report's Items JSON decodes with
   every default where a key is left out; an unknown key (on the table and inside a column's opening), a cell and a
@@ -1960,7 +1960,7 @@ editor; with nothing edited it reads as before.
   after an answer and the line's notes. `undoOf` gives the next undo, or why none. `forgetRow` drops a row whose
   undo was refused before sending. The line's sentences are `earlierDroppedSentence`, `cannotUndoSentence` and
   `undoRefusedSentence`, with their words in `primitives/EditWords.data.ts` (`logWords`). `SentEdit`, `LogNote` and
-  `UndoRefused` are schemas in `table/Edit.ts`. The tests run on the held items through `table/EditLog.fixture.ts`,
+  `UndoRefused` are schemas in `table/Edit.ts`. The tests run on the held items through `test/table/EditLog.fixture.ts`,
   a visit with its own store, log and editor, which records who made each write:
   - three examples, as section 2.5 lists them;
   - an undo of a row changed since;

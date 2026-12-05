@@ -31,7 +31,7 @@ const tracking = Effect.fn("tracking")(function* (
   return render(trySentence)(found)
 })
 
-const notRead = ".agents/, scratchpad/ and apps/inventory/public/theme-init.js are not read"
+const notRead = ".agents/ and apps/inventory/public/theme-init.js are not read"
 const clean = `out: try:check OK  no try statement is written (${notRead})`
 const refused = `err: try:check FAIL  a try statement is written. Write what each line says instead (${notRead}):`
 const forCatch =
@@ -386,12 +386,11 @@ describe("laws try", () => {
   )
 
   it.effect(
-    "does not read .agents/, the scratchpad or theme-init.js, and says so; a file beside them is read",
+    "does not read .agents/ or theme-init.js, and says so; a file beside them is read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
         {
           ".agents/skills/probe/scripts/probe.mjs": script,
-          "scratchpad/src/idea.ts": script,
           "apps/inventory/public/theme-init.js": script
         },
         inRepository
@@ -402,6 +401,7 @@ describe("laws try", () => {
         {
           "apps/inventory/public/theme-init.js": script,
           "apps/inventory/public/other.js": script,
+          "scratchpad/src/idea.ts": script,
           "packages/notes/scratchpad/Idea.ts": script,
           "docs/.agents/Note.ts": script
         },
@@ -411,7 +411,8 @@ describe("laws try", () => {
         refused,
         `err: apps/inventory/public/other.js:2  ${caught}`,
         `err: docs/.agents/Note.ts:2  ${caught}`,
-        `err: packages/notes/scratchpad/Idea.ts:2  ${caught}`
+        `err: packages/notes/scratchpad/Idea.ts:2  ${caught}`,
+        `err: scratchpad/src/idea.ts:2  ${caught}`
       ])
     })
   )

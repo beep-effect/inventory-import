@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import type { EditorKind } from "../table/Edit.policy.ts"
 
 /**
@@ -23,18 +24,21 @@ export const unreadWords = {
 } as const satisfies { readonly [K in EditorKind]: string }
 
 /**
- * What follows a column's heading when its box is empty and the column needs a value.
+ * What a cell says of a value it does not save, or of a record that is gone: each follows the column's heading but
+ * `gone`, which is said in its own words (decision a-save-to-a-record-that-is-gone-says-so).
  *
  * @category data
  */
-export const emptyWords = "is empty. It needs a value."
-
-/**
- * What follows a column's heading when its box holds a whole number below 0 and the column counts from 0.
- *
- * @category data
- */
-export const belowZeroWords = "cannot be below 0."
+export const refusedWords = {
+  /** The box is empty and the column needs a value. */
+  empty: "is empty. It needs a value.",
+  /** The box holds a whole number below 0 and the column counts from 0. */
+  belowZero: "cannot be below 0.",
+  /** The store's own check refuses the value a save sent, before the value as the box showed it. */
+  cannotHold: "cannot hold",
+  /** The record is not there any more. */
+  gone: "This item is not there any more: it may have been taken back with its import."
+} as const
 
 /**
  * What follows a column's heading when its box holds what a catalog value type's owner cannot read: a cost, a day.
@@ -45,14 +49,6 @@ export const catalogUnreadWords = {
   cost: "is not an amount in dollars with up to 4 decimals. Write it as digits, for example 12.50.",
   day: unreadWords.Day
 } as const
-
-/**
- * What follows a column's heading when the store's own check refuses the value a save sent, before the value as the
- * box showed it.
- *
- * @category data
- */
-export const cannotHoldWords = "cannot hold"
 
 /**
  * What the line says of this visit's saved edits and their undo, the record's name, the column's heading and the
@@ -72,14 +68,6 @@ export const logWords = {
   undo: "Undo",
   saving: "Saving"
 } as const
-
-/**
- * What a save to a record that is not there any more says, in its own words (decision
- * a-save-to-a-record-that-is-gone-says-so).
- *
- * @category data
- */
-export const goneWords = "This item is not there any more: it may have been taken back with its import."
 
 /**
  * What a cell says when someone saved its record after its editor opened, and the words of the person's two choices,
@@ -131,3 +119,10 @@ export const heldWords = {
   regroups: { before: "Now in", after: "it moves when you move on." },
   reorders: "Its place in the order changes when you move on."
 } as const
+
+/**
+ * The words of a notice before an edit saves, the labels, counts and unit put in by `uomNoticeSentence`.
+ *
+ * @category data
+ */
+export const noticeWords = { willRead: "will read" } as const

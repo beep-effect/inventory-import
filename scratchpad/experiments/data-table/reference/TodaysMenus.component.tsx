@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
@@ -51,8 +52,15 @@ const config = createDataTableConfig({
 const col = createColumnHelper<DataTableFeatures, ItemRow>()
 
 // The values a list offers, as today's held list makes them: each value once, its own words.
-const optionsOf = (rows: ReadonlyArray<ItemRow>, value: (row: ItemRow) => string, words: (value: string) => string) =>
-  A.map(A.dedupe(A.map(rows, value)), (found) => ({ value: found, label: words(found) }))
+const optionsOf = <Value extends string>({
+  rows,
+  value,
+  words
+}: {
+  readonly rows: ReadonlyArray<ItemRow>
+  readonly value: (row: ItemRow) => Value
+  readonly words: (value: NoInfer<Value>) => string
+}) => A.map(A.dedupe(A.map(rows, value)), (found) => ({ value: found, label: words(found) }))
 
 const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatures, ItemRow, unknown>> => [
   col.accessor((row): unknown => row.name, { id: "name", meta: { label: labels.name } }),
@@ -61,19 +69,22 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
     id: "category",
     meta: {
       label: labels.category,
-      options: optionsOf(rows, (row) => row.category, (value) => categoryWords[value as keyof typeof categoryWords])
+      options: optionsOf({ rows, value: (row) => row.category, words: (value) => categoryWords[value] })
     }
   }),
   col.accessor((row): unknown => row.uom, {
     id: "uom",
-    meta: { label: labels.uom, options: optionsOf(rows, (row) => row.uom, (value) => value) }
+    meta: {
+      label: labels.uom,
+      options: optionsOf({ rows, value: (row) => row.uom, words: (value) => value })
+    }
   }),
   col.accessor((row): unknown => BigDecimal.toNumberUnsafe(row.unitCost), {
     id: "unitCost",
     meta: { label: labels.unitCost }
   }),
   col.accessor((row): unknown => row.quantityOnHand, { id: "quantityOnHand", meta: { label: labels.quantityOnHand } }),
-  col.accessor((row): unknown => O.getOrUndefined(row.reorderPoint), {
+  col.accessor((row): unknown => (O.isSome(row.reorderPoint) ? row.reorderPoint.value : undefined), {
     id: "reorderPoint",
     meta: { label: labels.reorderPoint }
   }),
@@ -88,10 +99,13 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
     }
   }),
   col.accessor((row): unknown => A.join(row.tags, ", "), { id: "tags", meta: { label: labels.tags } }),
-  col.accessor((row): unknown => row.firstReceivedOn.pipe(O.map(DateTime.toEpochMillis), O.getOrUndefined), {
-    id: "firstReceivedOn",
-    meta: { label: labels.firstReceivedOn }
-  }),
+  col.accessor(
+    (row): unknown => (O.isSome(row.firstReceivedOn) ? DateTime.toEpochMillis(row.firstReceivedOn.value) : undefined),
+    {
+      id: "firstReceivedOn",
+      meta: { label: labels.firstReceivedOn }
+    }
+  ),
   col.accessor((row): unknown => O.isSome(row.dimensions), { id: "dimensions", meta: { label: labels.dimensions } }),
   col.accessor((row): unknown => row.vendors.length, { id: "vendors", meta: { label: labels.vendors } }),
   col.accessor((row): unknown => row.createdAt, { id: "createdAt", meta: { label: labels.createdAt } })
@@ -111,12 +125,14 @@ export const TodaysMenus = () => {
     config,
     getRowId: (row) => row.id
   })
-  const column = (id: string) => O.fromUndefinedOr(table.getColumn(id))
+  const quantity = O.fromUndefinedOr(table.getColumn("quantityOnHand"))
+  const cost = O.fromUndefinedOr(table.getColumn("unitCost"))
+  const received = O.fromUndefinedOr(table.getColumn("firstReceivedOn"))
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 sm:px-9" role="group" aria-label="Today's menus">
-      {column("quantityOnHand").pipe(O.map(found => <DataTableSliderFilter column={found} title={labels.quantityOnHand}/>), O.getOrNull)}
-      {column("unitCost").pipe(O.map(found => <DataTableSliderFilter column={found} title={labels.unitCost}/>), O.getOrNull)}
-      {column("firstReceivedOn").pipe(O.map(found => (<DataTableDateFilter column={found} title={labels.firstReceivedOn} multiple/>)), O.getOrNull)}
+      {O.isSome(quantity) && <DataTableSliderFilter column={quantity.value} title={labels.quantityOnHand} />}
+      {O.isSome(cost) && <DataTableSliderFilter column={cost.value} title={labels.unitCost} />}
+      {O.isSome(received) && <DataTableDateFilter column={received.value} title={labels.firstReceivedOn} multiple />}
       <DataTableSortMenu table={table} align="end" />
       <DataTableFilterMenu table={table} align="end" />
     </div>
