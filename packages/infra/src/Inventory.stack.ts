@@ -54,14 +54,13 @@ import {
 } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
+  givenPasswordSource,
   givenTestPassword,
   localWorkerName,
   modelCollectorFor,
   modelKeyFor,
   planFor,
   previewAccountVariable,
-  previewPasswordVariable,
-  stagingPasswordVariable,
   telemetryFor,
   testPasswordOf,
   withoutModelKeyFlag
@@ -93,6 +92,14 @@ const settingFrom =
 
 const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
+
+const configuredTestPassword = (stage: string) => {
+  const source = givenPasswordSource(stage)
+  return secretOf(source.variable).pipe(
+    Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage, given }))),
+    Effect.map((password) => ({ secret: O.some(password), shown: source.shown }))
+  )
+}
 
 /**
  * The sign-in secret a personal stage is given in place of minting one: the local stack (`InventoryDev.stack.ts`)
@@ -260,14 +267,7 @@ export const inventory = Effect.gen(function* () {
               : Output.map(minted.text, Redacted.value)
         }))
       ),
-    Given: () =>
-      secretOf(staging ? stagingPasswordVariable : previewPasswordVariable).pipe(
-        Effect.flatMap((given) => Effect.fromResult(givenTestPassword({ stage: plan.stage, given }))),
-        Effect.map((password) => ({
-          secret: O.some(password),
-          shown: staging ? "the staging password; never shown" : "the one every preview shares; never shown"
-        }))
-      )
+    Given: () => configuredTestPassword(plan.stage)
   })
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way

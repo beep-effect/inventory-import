@@ -121,6 +121,16 @@ export const previewPasswordVariable = "PREVIEW_TEST_ACCOUNT_PASSWORD"
 export const stagingPasswordVariable = "STAGING_TEST_ACCOUNT_PASSWORD"
 
 /**
+ * Select the configured password and the operator-facing description for a stage with a supplied test password.
+ *
+ * @category getters
+ */
+export const givenPasswordSource = (stage: string) =>
+  stage === "staging"
+    ? { variable: stagingPasswordVariable, shown: "the staging password; never shown" }
+    : { variable: previewPasswordVariable, shown: "the one every preview shares; never shown" }
+
+/**
  * The stage the repository's stack names in a refusal about a setting every preview shares: it writes them for all
  * previews at once, so no one preview is meant.
  *
@@ -240,7 +250,7 @@ export const givenTestPassword = <Password>(input: {
   Result.fromOption(input.given, () =>
     MissingPreviewPassword.make({
       stage: input.stage,
-      variable: input.stage === "staging" ? stagingPasswordVariable : previewPasswordVariable
+      variable: givenPasswordSource(input.stage).variable
     })
   )
 

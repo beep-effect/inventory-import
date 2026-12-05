@@ -51,6 +51,7 @@ import { json } from "./support/tree.ts"
 
 const account = "0123456789abcdef0123456789abcdef"
 const legacyAccount = "fedcba9876543210fedcba9876543210"
+const productionAccount = "aabbccddeeff0011aabbccddeeff0011"
 const databaseId = "01234567-89ab-4def-8012-3456789abcde"
 const record = json({
   status: "created",
@@ -247,6 +248,7 @@ const fixtures = (input: {
           STAGING_CLOUDFLARE_API_TOKEN: "synthetic-staging-token",
           PREVIEW_CLOUDFLARE_ACCOUNT_ID: legacyAccount,
           PREVIEW_CLOUDFLARE_API_TOKEN: "synthetic-preview-token",
+          PRODUCTION_CLOUDFLARE_ACCOUNT_ID: productionAccount,
           ...input.shell
         }
       })
@@ -313,9 +315,9 @@ const run: {
 )
 
 const stagingShell =
-  'sh -c export CLOUDFLARE_API_TOKEN="${STAGING_CLOUDFLARE_API_TOKEN:?}" CLOUDFLARE_ACCOUNT_ID="${STAGING_CLOUDFLARE_ACCOUNT_ID:?}"; exec "$@" staging-export'
+  'sh -c export CLOUDFLARE_API_TOKEN="${STAGING_CLOUDFLARE_API_TOKEN:?}" CLOUDFLARE_ACCOUNT_ID="${STAGING_CLOUDFLARE_ACCOUNT_ID:?}"; unset PREVIEW_CLOUDFLARE_API_TOKEN; exec "$@" staging-export'
 const legacyShell =
-  'sh -c export CLOUDFLARE_API_TOKEN="${PREVIEW_CLOUDFLARE_API_TOKEN:?}" CLOUDFLARE_ACCOUNT_ID="${PREVIEW_CLOUDFLARE_ACCOUNT_ID:?}"; exec "$@" staging-export'
+  'sh -c export CLOUDFLARE_API_TOKEN="${PREVIEW_CLOUDFLARE_API_TOKEN:?}" CLOUDFLARE_ACCOUNT_ID="${PREVIEW_CLOUDFLARE_ACCOUNT_ID:?}"; unset STAGING_CLOUDFLARE_API_TOKEN; exec "$@" staging-export'
 
 const started = (w: MutableRef.MutableRef<World>) =>
   A.filter(w.current.log, (entry) => Str.startsWith("ask: ")(entry) || Str.startsWith("quiet: ")(entry))
@@ -455,11 +457,66 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
+  it.effect.each([
+    { name: "PREVIEW_CLOUDFLARE_ACCOUNT_ID", value: "" },
+    { name: "STAGING_CLOUDFLARE_ACCOUNT_ID", value: ` ${account}` },
+    { name: "PRODUCTION_CLOUDFLARE_ACCOUNT_ID", value: Str.toUpperCase(productionAccount) }
+  ])(
+    "requires an exactly formatted $name for both staging sources",
+    Effect.fnUntraced(function* ({
+      name,
+      value
+    }: {
+      readonly name: string
+      readonly value: string
+    }): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      for (const legacyStaging of [false, true]) {
+        const w = world()
+        const result = yield* run(w, { legacyStaging, shell: { [name]: value } })
+        assertSome(
+          result.stopped,
+          `Supply ${name} as a Cloudflare account ID through the selected credential provider. Nothing was exported.`
+        )
+        expect(w.current.log).toEqual([])
+        expect(result.there).toBe(false)
+      }
+    })
+  )
+
+  it.effect.each([
+    { name: "STAGING_CLOUDFLARE_ACCOUNT_ID", value: legacyAccount },
+    { name: "PRODUCTION_CLOUDFLARE_ACCOUNT_ID", value: account },
+    { name: "PRODUCTION_CLOUDFLARE_ACCOUNT_ID", value: legacyAccount }
+  ])(
+    "refuses a collision on $name for both staging sources",
+    Effect.fnUntraced(function* ({
+      name,
+      value
+    }: {
+      readonly name: string
+      readonly value: string
+    }): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      for (const legacyStaging of [false, true]) {
+        const w = world()
+        const result = yield* run(w, { legacyStaging, shell: { [name]: value } })
+        assertSome(
+          result.stopped,
+          "Set PREVIEW_CLOUDFLARE_ACCOUNT_ID, STAGING_CLOUDFLARE_ACCOUNT_ID and PRODUCTION_CLOUDFLARE_ACCOUNT_ID to three different Cloudflare accounts. Nothing was exported."
+        )
+        expect(w.current.log).toEqual([])
+        expect(result.there).toBe(false)
+      }
+    })
+  )
+
   it.effect(
     "changing the preview profile cannot select the legacy source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
-      const result = yield* run(w, { previewProfile: "inventory-staging" })
+      const result = yield* run(w, {
+        previewProfile: "inventory-staging",
+        shell: { PREVIEW_CLOUDFLARE_API_TOKEN: "" }
+      })
       assertNone(result.stopped)
       expect(A.head(started(w))).toEqual(
         O.some(
@@ -469,11 +526,28 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     })
   )
 
-  it.effect(
-    "a state record from the other account stops before either Wrangler operation",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
-      const w = world()
-      const result = yield* run(w, { legacyStaging: true })
+  it.effect.each([
+    { legacyStaging: false, recordedAccount: legacyAccount },
+    { legacyStaging: false, recordedAccount: productionAccount },
+    { legacyStaging: true, recordedAccount: account },
+    { legacyStaging: true, recordedAccount: productionAccount }
+  ])(
+    "a state record from $recordedAccount stops before Wrangler with legacyStaging=$legacyStaging",
+    Effect.fnUntraced(function* ({
+      legacyStaging,
+      recordedAccount
+    }: {
+      readonly legacyStaging: boolean
+      readonly recordedAccount: string
+    }): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
+      const w = world({
+        state: workstationAnswer({
+          stdout: json({ attr: { databaseId, accountId: recordedAccount } }),
+          stderr: "",
+          code: 0
+        })
+      })
+      const result = yield* run(w, { legacyStaging })
       assertSome(
         result.stopped,
         "The staging state record belongs to a different Cloudflare account. Nothing was exported."
@@ -496,6 +570,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       })
       const result = yield* run(w, {
         legacyStaging: true,
+        shell: { STAGING_CLOUDFLARE_API_TOKEN: "" },
         dotenv: { "wrangler.toml": `account_id = "${account}"\n` }
       })
       assertNone(result.stopped)
@@ -560,7 +635,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       const configStillExists = yield* fs.exists(config.file)
       expect(configStillExists).toBe(false)
       const output = yield* Effect.fromOption(w.current.output).pipe(Effect.orDie)
-      const flags = `CLOUDFLARE_API_BASE_URL=https://api.cloudflare.com/client/v4 CLOUDFLARE_API_HEADERS={} WRANGLER_API_ENVIRONMENT=production WRANGLER_WRITE_LOGS=false WRANGLER_OUTPUT_FILE_PATH= WRANGLER_OUTPUT_FILE_DIRECTORY= WRANGLER_SEND_METRICS=false bunx wrangler --cwd ${path.dirname(config.file)} --config ${config.file} d1`
+      const flags = `CLOUDFLARE_API_BASE_URL=https://api.cloudflare.com/client/v4 CLOUDFLARE_API_HEADERS={} WRANGLER_API_ENVIRONMENT=production WRANGLER_WRITE_LOGS=false WRANGLER_OUTPUT_FILE_PATH= WRANGLER_OUTPUT_FILE_DIRECTORY= CI=true WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false bunx wrangler --cwd ${path.dirname(config.file)} --config ${config.file} d1`
       expect(started(w)).toEqual([
         `ask: ${stagingShell} env CI=true bunx alchemy state read inventory/staging/Database --read-only --profile inventory-staging`,
         `ask: ${stagingShell} env WRANGLER_LOG=log ${flags} execute DUMP_DATABASE --remote --json --command ${tablesQuery}`,

@@ -225,7 +225,10 @@ bunx alchemy deploy --stage staging \
 ```
 
 The flags make Alchemy check the plan it will apply under the stage's lease. They require both names to retain
-their existing protected resources. Use `alchemy drift` separately if you need to inspect or repair drift. The
+their existing protected resources. The providers compare the saved D1 UUID, Worker identity and Durable Object namespace IDs with Cloudflare.
+Keep dashboard, Wrangler and other direct provider writes to these resources paused throughout cutover and deployment.
+Cloudflare's Worker upload can recreate a script if another writer removes it between the identity check and upload.
+See the [provider retention checks](patches.md). Use `alchemy drift` separately if you need to inspect or repair drift. The
 workflow also shows a dry-run plan earlier in the job. An intentional migration and adoption before activation
 uses the separate cutover procedure.
 

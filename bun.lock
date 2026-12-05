@@ -854,6 +854,7 @@
       "name": "@inventory/patches",
       "version": "0.0.0",
       "dependencies": {
+        "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
         "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
         "alchemy": "2.0.0-beta.88-480c28e",
         "cloudflare": "5.2.0",
@@ -861,6 +862,7 @@
       },
       "devDependencies": {
         "@beep/schema": "workspace:*",
+        "@distilled.cloud/cloudflare": "1.0.0-rc.23-480c28e",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/compression": "1.8.1",
@@ -1009,6 +1011,7 @@
   "patchedDependencies": {
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch",
+    "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-480c28e.tgz": "packages/patches/alchemy-cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
     "alchemy@vendor/alchemy/alchemy-480c28e.tgz": "packages/patches/alchemy.patch",
   },

@@ -250,17 +250,17 @@ a backup: nothing takes one on a schedule, and nothing keeps one. It is taken be
 lose the database, or to move a stage's rows into a new one. The file holds every person's email and password hash.
 A production export requires Benjamin's approval for that export. See the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
 
-```bash
-bun run beep infra export --stage staging
-```
-
-For an authorized D1 export, load the account ID and token references for the selected stage:
+For a staging D1 export, put 1Password references in the ignored `packages/infra/env/op.env.local` for
+`PREVIEW_CLOUDFLARE_ACCOUNT_ID`, `STAGING_CLOUDFLARE_ACCOUNT_ID` and `PRODUCTION_CLOUDFLARE_ACCOUNT_ID`.
+All three IDs must be different, and each must be exactly 32 lowercase hexadecimal digits. Add
+`PREVIEW_CLOUDFLARE_API_TOKEN` for legacy staging or `STAGING_CLOUDFLARE_API_TOKEN` for isolated staging.
+The selected source requires only its own token.
 
 ```bash
 op run --env-file packages/infra/env/op.env.local -- bun run beep infra export --stage staging --legacy-staging
 ```
 
-This reads the legacy source using the preview pair. Omit `--legacy-staging` to select the isolated destination.
+This exports legacy staging from the preview account. Omit `--legacy-staging` to export from the isolated staging account.
 `--preview-profile` and `--staging-profile` select Alchemy profile names independently of that choice. Unset generic
 Cloudflare credentials, including the deprecated `CF_*` aliases, in the shell and active root dotenv files.
 The export maps the selected pair into both tools' environments and compares the state record with the expected
@@ -270,9 +270,9 @@ covers D1 only.
 The confirmation names the source and explains that D1 may be unavailable during export. The state lookup opens
 the store with `--read-only`. A staging export also sets `CI=true` so Alchemy uses the supplied credentials.
 Exports from other stages still support saved Alchemy profiles. Missing or outdated state stops the command.
-Wrangler uses the public Cloudflare API endpoint,
-a private configuration with the verified account and database UUID, and no custom API headers. The command suppresses
-Wrangler's export output and disk logs because they can contain a temporary download credential.
+Wrangler uses the public Cloudflare API endpoint, a private configuration with the verified account and database
+UUID, and no custom API headers. Both the table queries and the export disable metrics, exception reports and disk
+logs. The command also suppresses export output because it can contain a temporary download credential.
 
 Staging exports are named `~/inventory-dumps/staging-legacy-<time>.sql` and
 `~/inventory-dumps/staging-isolated-<time>.sql`. Use a real directory at `~/inventory-dumps`. The command downloads
@@ -301,7 +301,9 @@ The recipe below is for a disposable stage with an empty destination. For isolat
    bunx alchemy state read inventory/<new stage>/Database --read-only --profile <profile>
    ```
 
-3. Load the file:
+3. Load the file if the dump reported no rows above D1's statement limit. If it did, keep the original dump and
+   rehearse a transfer that can preserve those rows. Verify their counts and contents against the source checkpoint
+   before using the restored database.
 
    ```bash
    CLOUDFLARE_ACCOUNT_ID=<account> bunx wrangler d1 execute <database> --remote --file ~/inventory-dumps/<file>.sql
@@ -311,14 +313,9 @@ The recipe below is for a disposable stage with an empty destination. For isolat
 
 Three things to know, each seen on a local database (PLAN, step 3) and none on a deployed one:
 
-- **A row longer than 100,000 bytes is not loaded, and it stops the whole file** ("statement too long"), with
-  nothing written. The dump command names the tables that have such rows; in the app's data they are the pieces of
-  an uploaded file (`importChunk`), which only an import still open needs. Take those lines out and load again:
-
-  ```bash
-  grep -v '^INSERT INTO "importChunk"' ~/inventory-dumps/<file>.sql > ~/inventory-dumps/<file>-without-chunks.sql
-  ```
-
+- **D1 rejects statements over 100,000 UTF-8 bytes.** In the local rehearsal, a single oversized statement stopped
+  the whole file before any rows were written. The dump command reports which tables contain oversized rows,
+  including `importChunk` rows needed to resume open imports. One SQL statement can span multiple lines.
 - **The search index fills itself**: each item's `INSERT` runs the trigger that indexes it.
 - **A row that is already there stops the load** with nothing written. A stage that made its test accounts before
   the load may hold rows with the same ids: not tried.

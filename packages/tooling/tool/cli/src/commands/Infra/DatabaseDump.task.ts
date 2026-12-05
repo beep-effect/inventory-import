@@ -399,10 +399,14 @@ const profileFor = (options: StageProfiles): string => {
   return options.previewProfile
 }
 
+const productionAccountIdName = "PRODUCTION_CLOUDFLARE_ACCOUNT_ID"
+
 const accountSettingFor = (options: StageProfiles) =>
   options.legacyStaging ? previewAccountIdName : stagingAccountIdName
 
 const tokenSettingFor = (options: StageProfiles) => (options.legacyStaging ? previewTokenName : stagingTokenName)
+
+const otherTokenSettingFor = (options: StageProfiles) => (options.legacyStaging ? stagingTokenName : previewTokenName)
 
 const dumpSource = ({ stage, legacyStaging }: StageProfiles): { readonly label: string; readonly filename: string } => {
   if (stage !== "staging") return { label: stage, filename: stage }
@@ -440,7 +444,9 @@ const wrangler = ({
   "WRANGLER_WRITE_LOGS=false",
   "WRANGLER_OUTPUT_FILE_PATH=",
   "WRANGLER_OUTPUT_FILE_DIRECTORY=",
+  "CI=true",
   "WRANGLER_SEND_METRICS=false",
+  "WRANGLER_SEND_ERROR_REPORTS=false",
   "bunx",
   "wrangler",
   "--cwd",
@@ -487,7 +493,7 @@ export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   "Dry run: nothing is started and nothing is written. A run would do these steps, in this order:",
   ...(options.stage === "staging"
     ? [
-        `Staging uses ${accountSettingFor(options)} and ${tokenSettingFor(options)} for Alchemy and Wrangler. Unset generic Cloudflare credentials before running the export.`
+        `Staging verifies three distinct accounts from ${previewAccountIdName}, ${stagingAccountIdName} and ${productionAccountIdName}. Alchemy and Wrangler use ${accountSettingFor(options)} and ${tokenSettingFor(options)}. Unset generic Cloudflare credentials before running the export.`
       ]
     : []),
   `1. Ask whether to export ${dumpSource(options).label}. The database may be unavailable during export. The file will hold private account and inventory data.`,
@@ -502,10 +508,9 @@ export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   'How to load it into a new stage: docs/operations.md, "A dump of a stage\'s database".'
 ]
 
-const stagingAccountFor = Effect.fn("Infra.stagingExportAccount")(function* (input: {
-  readonly accountSetting: string
-  readonly tokenSetting: string
-}): Effect.fn.Return<string, DumpStopped, FileSystem.FileSystem | Repo> {
+const stagingAccountFor = Effect.fn("Infra.stagingExportAccount")(function* (
+  options: StageProfiles
+): Effect.fn.Return<string, DumpStopped, FileSystem.FileSystem | Repo> {
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const mode = yield* Config.schema(BunEnv).pipe(
@@ -537,21 +542,36 @@ const stagingAccountFor = Effect.fn("Infra.stagingExportAccount")(function* (inp
       `Unset ${A.join(overrides, ", ")} in the shell and root environment files for the staging export. Nothing was exported.`
     )
   }
-  const account = yield* Config.schema(CloudflareId, input.accountSetting).pipe(
+  const accountId = (name: string) =>
+    Config.schema(CloudflareId, name).pipe(
+      Effect.mapError(() =>
+        DumpStopped.make({
+          message: `Supply ${name} as a Cloudflare account ID through the selected credential provider. Nothing was exported.`
+        })
+      )
+    )
+  const accounts = yield* Effect.all(
+    {
+      preview: accountId(previewAccountIdName),
+      staging: accountId(stagingAccountIdName),
+      production: accountId(productionAccountIdName)
+    },
+    { concurrency: 1 }
+  )
+  if (A.dedupe(R.values(accounts)).length !== R.size(accounts)) {
+    return yield* stop(
+      `Set ${previewAccountIdName}, ${stagingAccountIdName} and ${productionAccountIdName} to three different Cloudflare accounts. Nothing was exported.`
+    )
+  }
+  const tokenSetting = tokenSettingFor(options)
+  yield* Config.schema(S.Redacted(S.Trimmed.check(S.isNonEmpty())), tokenSetting).pipe(
     Effect.mapError(() =>
       DumpStopped.make({
-        message: `Supply ${input.accountSetting} through the selected credential provider. Nothing was exported.`
+        message: `Supply ${tokenSetting} through the selected credential provider. Nothing was exported.`
       })
     )
   )
-  yield* Config.schema(S.Redacted(S.Trimmed.check(S.isNonEmpty())), input.tokenSetting).pipe(
-    Effect.mapError(() =>
-      DumpStopped.make({
-        message: `Supply ${input.tokenSetting} through the selected credential provider. Nothing was exported.`
-      })
-    )
-  )
-  return account
+  return options.legacyStaging ? accounts.preview : accounts.staging
 })
 
 type ToolCall = readonly [string, ReadonlyArray<string>]
@@ -572,7 +592,7 @@ const withExportCredentials = ({
         "sh",
         [
           "-c",
-          `export CLOUDFLARE_API_TOKEN="\${${tokenSettingFor(options)}:?}" CLOUDFLARE_ACCOUNT_ID="\${${accountSettingFor(options)}:?}"; exec "$@"`,
+          `export CLOUDFLARE_API_TOKEN="\${${tokenSettingFor(options)}:?}" CLOUDFLARE_ACCOUNT_ID="\${${accountSettingFor(options)}:?}"; unset ${otherTokenSettingFor(options)}; exec "$@"`,
           "staging-export",
           command,
           ...args
@@ -863,12 +883,8 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       "HOME is not set, so there is no home folder to put the dump in. Set HOME to your home folder and run it again. Nothing was started."
     )
   }
-  const accountSetting = accountSettingFor(options)
-  const tokenSetting = tokenSettingFor(options)
   const staging = options.stage === "staging"
-  const expectedAccount = yield* staging
-    ? Effect.asSome(stagingAccountFor({ accountSetting, tokenSetting }))
-    : Effect.succeedNone
+  const expectedAccount = yield* staging ? Effect.asSome(stagingAccountFor(options)) : Effect.succeedNone
   const source = dumpSource(options)
 
   const agreed = yield* workstation.confirm(

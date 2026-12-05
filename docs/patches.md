@@ -33,9 +33,24 @@ The `alchemy state` patch adds `--read-only` to `read` and `list`. It keeps save
 to workstation exports and prevents state store provisioning, convergence and upgrades. The [security audit plan](../goals/security-audit/PLAN.md)
 tracks the upstream handoff. Drop the patch when the pinned commands support both guarantees and the patch proof passes without it.
 
-The Alchemy deploy patch adds repeatable `--retain-protected-resource` flags. A deploy with those flags checks the
-named resources in the plan it applies. Staging names its exact D1 database and model Worker declarations.
-Remove the patch when a pinned Alchemy release enforces the same-plan checks and passes the proof without it.
+The Alchemy deploy and Cloudflare provider patches protect the staged inventory database and model Worker.
+The repeatable `--retain-protected-resource` flag selects the exact declarations. Before a guarded deploy
+applies its plan, the providers read the D1 UUID, the Worker's immutable script tag, and its Durable Object
+namespace IDs in the selected account. Both unchanged and updating resources must pass. A D1 update repeats the
+UUID lookup and refuses name recovery. A Worker update repeats its identity check before the upload and verifies
+the retained IDs in the upload and settings results. The guarded update can add new classes. It refuses namespace
+removal, rename, transfer and retirement, as well as dispatch, preview and staged-rollout Worker updates.
+
+Cloudflare's Worker script upload is a name-based upsert without an identity precondition in the pinned API.
+The Alchemy stage lease covers state and concurrent Alchemy applies. Keep out-of-band Worker and namespace edits
+paused throughout the staging cutover and guarded deployments, including edits through the dashboard, Wrangler
+and direct API calls. The provider checks just before the upsert and issues it once. A concurrent change between
+that check and the request remains possible. After an ambiguous response, inspect the current IDs against the
+staging record before retrying the deploy.
+
+Remove the patches when the pinned Alchemy CLI verifies physical identity for the protected rows of its own plan
+and the Cloudflare providers preserve the selected storage through reconcile. The CLI and provider regression
+suites must both pass against the replacement release with the corresponding patches omitted.
 
 One patch is of another kind, by Benjamin's decision (2026-11-22: "Teach the prover"): `03-a-schemas-own-guards`
 began as a patch that fixed no wrong answer. On the first pin the prover of `@alchemy.run/domain` read a case told with

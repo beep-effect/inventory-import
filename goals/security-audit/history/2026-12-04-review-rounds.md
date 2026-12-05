@@ -70,3 +70,21 @@ The reviewers examined `d0c03e2d8` against the cumulative audit base. Its change
 | Five new complexity warnings affected the export verifier and flow, setup, configuration checks and strict plan checks. | Fallow attributed five warnings to this branch. Separate the distinct operations and keep their existing tests. Its other eleven findings were inherited, including all seven unused namespace members and the duplicate block. |
 
 Seven offline tests exercised the normal Alchemy deploy entry point against a synthetic store. The retained update and unchanged Worker were accepted. Creation, cold adoption, missing protection, the wrong name or type, and incompatible drift repair were refused. Each test failed without its patch. All thirteen patch omission proofs passed. The 33 export tests checked publication, interruption, collisions, cleanup failures and symlink preservation. The setup suite passed 81 tests and the plan and workflow suites passed 28. Fallow reported no newly introduced complexity, unused-code or duplication findings after the repairs. The account cutover and production data remained outside these checks.
+
+## Round 5
+
+Round 4 repairs were committed at `ea223d254` after all 684 tasks passed. The audit branch integrated `main` at `0e89bae39`. Reviewers compared the resulting `e13dd9604` with that upstream parent, including the authentication trial and infrastructure changes in the merged tree. The frozen install passed and Bun reported zero advisories for 745 packages.
+
+| Finding | Evidence and required repair |
+| --- | --- |
+| A staging export could accept a colliding account configuration. | Require distinct named staging, preview and production account IDs for either staging source, and verify the state record against the selected account before reading from it. |
+| The generic restore guide used a line filter on SQL statements that can span lines. | Remove the line filter. Require a verified transfer for rows too large for the D1 import path. |
+| Wrangler's separate exception-reporting flag could still be inherited. | Disable exception reporting in the export subprocesses alongside the existing log and telemetry controls. |
+| A protected plan row could still refer to missing or replaced physical storage. | The pinned D1 and Worker providers could fall back to creating or reconciling a resource with the same name. Verify the physical resource identity and fail before adopting or recreating protected storage. |
+| The merged inventory stack repeated staging and preview password selection. | Use one stage-specific source for the configuration name, operator description and missing-setting error. Existing authentication trial stages keep their prior behavior. |
+
+The runtime reviewer found zero schema, domain, error-boundary and observability findings. The focused rerun passed 40 app tests, 24 model tests, 48 export and plan tests and 14 patch tests. A separate local Workerd run passed the 21 authentication and tenancy tests.
+
+The repaired exporter passed 42 local tests. Both staging sources reject duplicate or malformed account IDs and a state record from the wrong account before Wrangler reads D1. The stage password change passed all 198 infrastructure tests. Fallow attributed no new or worsened findings to the integrated stack after the repair.
+
+The guarded deploy verified the saved D1 UUID, Worker script ID and Durable Object namespace IDs against synthetic provider responses for unchanged and updating resources. A guarded Worker update retained its original namespace and added a new one. A same-name replacement detected at the last read stopped the upload. The frozen install, patch type-check, lint and all 75 passing patch tests succeeded, with one existing test skipped. Removing each patch triggered its regression tests in all 14 omission proofs. Direct provider edits must be paused while deploying because the final Worker upload has no identity precondition. The audit left the live staging database and model namespaces in place.

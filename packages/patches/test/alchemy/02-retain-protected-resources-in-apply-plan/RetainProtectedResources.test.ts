@@ -1,5 +1,5 @@
 /**
- * Without the patch, the deploy command cannot check that its own plan retains the staging data resources.
+ * Without the patch, the deploy command cannot verify the retained resources in the plan it applies.
  *
  * @packageDocumentation
  */
@@ -86,9 +86,20 @@ const fixture = (options: {
   readonly retainModel: boolean
   readonly protectModel: boolean
   readonly offerModelAdoption: boolean
+  readonly observe: (event: string) => Effect.Effect<void>
+  readonly workerIdentityChanged?: boolean
+  readonly workerCannotVerify?: boolean
 }) => {
-  const reconcile = ({ fqn }: { readonly fqn: string }) =>
-    Ref.update(options.reconciled, (applied) => [...applied, fqn]).pipe(Effect.as({ id: fqn }))
+  const reconcile = ({ fqn, retainPhysical }: { readonly fqn: string; readonly retainPhysical?: boolean }) =>
+    Ref.update(options.reconciled, (applied) => [...applied, fqn]).pipe(
+      Effect.andThen(options.observe(`reconcile ${fqn} ${retainPhysical}`)),
+      Effect.as({ id: fqn })
+    )
+  const verifyPhysicalRetention = (output: Attr) => options.observe(`verify ${output.id}`)
+  const verifyWorker = (output: Attr) =>
+    options.workerIdentityChanged === true
+      ? Effect.fail(new UserInputError({ message: "The synthetic Worker's identity has changed" }))
+      : verifyPhysicalRetention(output)
   const read = ({ output }: { readonly output: Attr | undefined }) => Effect.succeed(output)
   const readModel = options.offerModelAdoption ? () => Effect.succeed({ id: "ModelWorker" }) : read
   const remove = () => unexpected("A protected resource was removed")
@@ -100,8 +111,13 @@ const fixture = (options: {
     "inventory",
     {
       providers: Layer.mergeAll(
-        Provider.succeed(database, { read, reconcile, delete: remove }),
-        Provider.succeed(model, { read: readModel, reconcile, delete: remove })
+        Provider.succeed(database, { read, reconcile, delete: remove, verifyPhysicalRetention }),
+        Provider.succeed(model, {
+          read: readModel,
+          reconcile,
+          delete: remove,
+          ...(options.workerCannotVerify === true ? {} : { verifyPhysicalRetention: verifyWorker })
+        })
       ),
       state: State.inMemoryState({ inventory: { staging: order } })
     },
@@ -133,16 +149,25 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
     "applies the checked update while the existing protected model Worker requires no changes",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<Run>, TestServices> {
       const reconciled = yield* Ref.make<ReadonlyArray<string>>([])
+      const events = yield* Ref.make<ReadonlyArray<string>>([])
       yield* run(args({ model: "ModelWorker=Cloudflare.Worker", extra: [] })).pipe(
         Effect.provideService(StackModuleLoader, {
           import: vi.fn<StackModuleLoader["import"]>().mockResolvedValue({
-            default: fixture({ reconciled, retainModel: true, protectModel: true, offerModelAdoption: false })
+            default: fixture({
+              reconciled,
+              retainModel: true,
+              protectModel: true,
+              offerModelAdoption: false,
+              observe: (event) => Ref.update(events, (seen) => [...seen, event])
+            })
           })
         }),
         Effect.scoped
       )
       const applied = yield* Ref.get(reconciled)
       expect(applied).toEqual(["Database"])
+      const sequence = yield* Ref.get(events)
+      expect(sequence).toEqual(["verify Database", "verify ModelWorker", "reconcile Database true"])
     })
   )
 
@@ -153,6 +178,7 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
     offerModelAdoption: false,
     required: requiredWorker,
     extra: [],
+    observe: () => Effect.void,
     refusal: "The deploy plan must keep the existing protected resource"
   }
   it.effect.each([
@@ -165,6 +191,18 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
       extra: ["--adopt"]
     },
     { ...base, description: "a Worker without protection", protectModel: false },
+    {
+      ...base,
+      description: "an unchanged Worker whose physical identity has changed",
+      workerIdentityChanged: true,
+      refusal: "Cannot verify the existing physical resource 'ModelWorker'"
+    },
+    {
+      ...base,
+      description: "an unchanged Worker whose provider lacks verification",
+      workerCannotVerify: true,
+      refusal: "The provider cannot verify physical retention of 'ModelWorker'"
+    },
     { ...base, description: "a different resource name", required: "OtherWorker=Cloudflare.Worker" },
     { ...base, description: "a different resource type", required: "ModelWorker=Cloudflare.D1Database" },
     {
