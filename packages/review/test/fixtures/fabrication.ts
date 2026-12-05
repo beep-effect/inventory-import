@@ -544,6 +544,16 @@ export function makeRows(input: {
     const turn = MutableRef.make(0)
     return { ...family, next: () => MutableRef.getAndIncrement(turn) }
   })
+  // Bolts counted "each", bar bought in "lengths", and case fixes draw from their own unit.
+  const pieces = A.filter(cycling, (family) => family.unit === "pcs")
+  const metres = A.filter(cycling, (family) => family.unit === "m")
+  const kilograms = A.filter(cycling, (family) => family.unit === "kg")
+  const poolFor = (role: Role) => {
+    if (role === "Each" || role === "Pcs") return pieces
+    if (role === "Length") return metres
+    if (role === "Kg") return kilograms
+    return cycling
+  }
   const positions = Iterable.takeWhile(
     Iterable.makeBy((position) => position),
     (position) => position < input.size
@@ -553,29 +563,18 @@ export function makeRows(input: {
       const rank = rankOf(position % block)
       const lot = Math.floor(position / block)
       const role: Role = input.clean === true ? "Clean" : roleOf(rank)
-      // The role picks the kind of item so the mess is believable: bolts counted "each", bar bought in "lengths".
-      const pool =
-        role === "Each" || role === "Pcs"
-          ? A.filter(cycling, (family) => family.unit === "pcs")
-          : role === "Length"
-            ? A.filter(cycling, (family) => family.unit === "m")
-            : role === "Kg"
-              ? A.filter(cycling, (family) => family.unit === "kg")
-              : cycling
-      const family = A.match(pool, {
+      const family = A.match(poolFor(role), {
         onEmpty: () => A.headNonEmpty(cycling),
         onNonEmpty: (pool) => cycle(pool, position)
       })
       const turn = family.next()
-      const size = A.reduce(family.sizes, A.headNonEmpty(family.sizes), (chosen, size, index) =>
-        index === turn % family.sizes.length ? size : chosen
-      )
+      const size = cycle(family.sizes, turn)
       const series = Math.floor(turn / family.sizes.length)
       const suffix =
         series === 0 ? "" : ` / ${String.fromCharCode(65 + (series % 26))}${series > 25 ? Math.floor(series / 26) : ""}`
       const id = `r${position + 1}`
       const line = position + 2
-      const onHand = ((position * 37) % 23) * (family.unit === "pcs" ? 50 : 5) + (family.unit === "pcs" ? 100 : 10)
+      const onHand = (((position * 37) % 23) + 2) * (family.unit === "pcs" ? 50 : 5)
       const cells: StockCells = {
         name: `${family.name} ${size[0]}${suffix}`,
         sku: `${family.code}-${size[1]}${Str.isEmpty(suffix) ? "" : `-${Str.slice(3)(suffix)}`}`,

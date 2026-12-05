@@ -2136,6 +2136,47 @@ export const walk: {
       groupedAfter: 0,
       notYourStep: 0
     }
+    type WalkTally = typeof startTally
+    const countTaken = (tally: WalkTally, { kind, sent, answer }: Pressed): WalkTally => {
+      const increments = (applies: boolean) =>
+        applies
+          ? { acts: Number(kind !== "Undo"), undos: Number(kind === "Undo"), redos: Number(kind === "Redo") }
+          : { acts: 0, undos: 0, redos: 0 }
+      const isGroup = Sent.guards.GroupAct(sent)
+      const group = increments(isGroup)
+      const row = increments(Sent.guards.RowAct(sent))
+      const split = isGroup && kind !== "Undo" && side.partsIn(sent.step) > 1
+      const depth = side.depth()
+      return {
+        ...tally,
+        noAnswer: tally.noAnswer + Number(!answer),
+        groupActs: tally.groupActs + group.acts,
+        groupUndos: tally.groupUndos + group.undos,
+        rowActs: tally.rowActs + row.acts,
+        rowUndos: tally.rowUndos + row.undos,
+        redos: tally.redos + Number(kind === "Redo"),
+        groupRedos: tally.groupRedos + group.redos,
+        rowRedos: tally.rowRedos + row.redos,
+        splitGroups: tally.splitGroups + Number(split),
+        mostInForce: Math.max(tally.mostInForce, depth.inForce),
+        deepest: Math.max(tally.deepest, depth.deepest),
+        stacked: A.union(tally.stacked, depth.stacked)
+      }
+    }
+    const countPress = (tally: WalkTally, actorId: string, result: Pressed): WalkTally => {
+      const { rows, kind, answer, undid } = result
+      const counted = {
+        ...tally,
+        last: A.isReadonlyArrayNonEmpty(rows) ? { by: actorId, rows } : tally.last,
+        refusals:
+          people === "One" && (!answer || undid !== "Taken")
+            ? O.some({ text: `${kind}: answer ${answer}, ${undid}`, previous: tally.refusals })
+            : tally.refusals,
+        groupedAfter: tally.groupedAfter + Number(Undid.is.GroupedAfter(undid)),
+        notYourStep: tally.notYourStep + Number(Undid.is.NotYourStep(undid))
+      }
+      return undid === "Taken" ? countTaken(counted, result) : counted
+    }
     const {
       last: _last,
       refusals,
@@ -2153,41 +2194,12 @@ export const walk: {
         const shown = live.look()
         const press = pressFor(pick, live.history(actor), shown.views, following ? tally.last.rows : [])
         if (O.isNone(press)) return tally
-        const { kind, sent, answer, undid, rows } = yield* live.press(actor, {
+        const result = yield* live.press(actor, {
           shown,
           action: press.value,
           how: howFor(pick, people)
         })
-        const counted = {
-          ...tally,
-          last: A.isReadonlyArrayNonEmpty(rows) ? { by: actor.memberId, rows } : tally.last,
-          refusals:
-            people === "One" && (!answer || undid !== "Taken")
-              ? O.some({ text: `${kind}: answer ${answer}, ${undid}`, previous: tally.refusals })
-              : tally.refusals,
-          groupedAfter: tally.groupedAfter + Number(Undid.is.GroupedAfter(undid)),
-          notYourStep: tally.notYourStep + Number(Undid.is.NotYourStep(undid))
-        }
-        if (undid !== "Taken") return counted
-        const group = Sent.guards.GroupAct(sent)
-        const row = Sent.guards.RowAct(sent)
-        const split = group && kind !== "Undo" && side.partsIn(sent.step) > 1
-        const depth = side.depth()
-        return {
-          ...counted,
-          noAnswer: tally.noAnswer + Number(!answer),
-          groupActs: tally.groupActs + Number(group && kind !== "Undo"),
-          groupUndos: tally.groupUndos + Number(group && kind === "Undo"),
-          rowActs: tally.rowActs + Number(row && kind !== "Undo"),
-          rowUndos: tally.rowUndos + Number(row && kind === "Undo"),
-          redos: tally.redos + Number(kind === "Redo"),
-          groupRedos: tally.groupRedos + Number(group && kind === "Redo"),
-          rowRedos: tally.rowRedos + Number(row && kind === "Redo"),
-          splitGroups: tally.splitGroups + Number(split),
-          mostInForce: Math.max(tally.mostInForce, depth.inForce),
-          deepest: Math.max(tally.deepest, depth.deepest),
-          stacked: A.union(tally.stacked, depth.stacked)
-        }
+        return countPress(tally, actor.memberId, result)
       })
     )
     const refused = A.reverse(

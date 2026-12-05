@@ -57,6 +57,11 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
   const isMakerSource = (path: string): boolean => O.contains(installedMaker, repo.resolve(repo.root, path))
   const includeTests = flags.tests && !flags.census
   const write = (flags.write || flags.tests) && !flags.census
+  const formatEdited = Effect.fnUntraced(function* (edited: ReadonlyArray<string>) {
+    if (A.isReadonlyArrayEmpty(edited)) return O.none<Line>()
+    const format = yield* repo.run("bun", ["run", "format", "--", ...edited])
+    return format.code === 0 ? O.none<Line>() : O.some(err(format.stderr))
+  })
   const checked = yield* Stream.fromIterable(workspaces).pipe(
     Stream.mapEffect(
       (workspace) =>
@@ -176,10 +181,8 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
           })
           const fixes = exists && write ? yield* applyFixes() : []
           const edited = A.getSomes(A.map(fixes, (fix) => fix.edited))
-          if (A.isReadonlyArrayNonEmpty(edited)) {
-            const format = yield* repo.run("bun", ["run", "format", "--", ...edited])
-            if (format.code !== 0) return Result.fail(err(format.stderr))
-          }
+          const formatError = yield* formatEdited(edited)
+          if (O.isSome(formatError)) return Result.fail(formatError.value)
           const scanned = yield* Effect.forEach(
             sources,
             (one) =>
