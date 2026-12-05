@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -14,7 +15,7 @@ import * as Order from "effect/Order"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { FixOutcome } from "../Fix/Fix.schema.ts"
-import { FixEnd } from "../Fix/Fix.schema.ts"
+import { Deferral, FixEnd } from "../Fix/Fix.schema.ts"
 import { unreadSentence } from "../Laws/internal/budget.ts"
 import { LawFixed, SafeFixFile, SafeFixesRun } from "./LintFix.schema.ts"
 
@@ -44,9 +45,27 @@ const endLeft = (outcome: FixOutcome): O.Option<LeftWhy> =>
       O.some({ laws: A.of(law), why: `the rewrites made text that could not be read: ${unreadSentence(unread)}` })
   })
 
+/** A law that stopped on the file, and what was said of it. */
+interface Stop {
+  readonly law: string
+  readonly message: string
+}
+
+/** A rewrite its own fix could not write, as a stop of that fix; none for one only left to a later pass. */
+const faultStop: (deferral: Deferral) => O.Option<Stop> = Deferral.match({
+  Overlapped: () => O.none<Stop>(),
+  SelfOverlapping: ({ rewrite }) => O.some({ law: rewrite.law, message: `${rewrite.what}: two of its own edits meet` }),
+  OutOfText: ({ rewrite }) =>
+    O.some({ law: rewrite.law, message: `${rewrite.what}: an edit ends past the end of the text` })
+})
+
+/** Every stop on the file: each fix that stopped, then each rewrite a fix gave and could not write. */
+const stopsOf = (outcome: FixOutcome): ReadonlyArray<Stop> =>
+  A.appendAll(outcome.failed, A.filterMap(outcome.deferred, Filter.fromPredicateOption(faultStop)))
+
 /** Why the file is left as it was: a fix that stopped first, then the way the fixing ended. */
 const leftWhy = (outcome: FixOutcome): O.Option<LeftWhy> =>
-  A.match(outcome.failed, {
+  A.match(stopsOf(outcome), {
     onEmpty: () => endLeft(outcome),
     onNonEmpty: (failed) =>
       O.some({
@@ -74,8 +93,8 @@ const settledFile = (at: {
 
 /**
  * What `lint:fix` makes of the safe fixes' outcome for one file: `Fixed` when they settled and changed its text,
- * `Unchanged` when they wrote nothing, and `Left`, with the laws and why, when a fix stopped, the fixes did not settle,
- * or a text could not be read.
+ * `Unchanged` when they wrote nothing, and `Left`, with the laws and why, when a fix stopped or gave a rewrite it could
+ * not write (its own edits meet, or one ends past the text), the fixes did not settle, or a text could not be read.
  *
  * **When to use**
  *

@@ -10,6 +10,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import {
   AppliedRewrite,
+  Deferral,
   FixEnd,
   FixFailure,
   FixOutcome,
@@ -77,23 +78,22 @@ describe("lint:fix plan", () => {
   })
 })
 
-/** An outcome of the safe fixes over `text`, ending as `end`, with `applied` and `failed` as given. */
+/** A rewrite of `law`'s fix at the start of the text. */
+const rewriteOf = (law: string): Rewrite =>
+  Rewrite.make({ law, at: 0, what: "a fix", edits: [SpanEdit.make({ start: 0, end: 0, text: "" })] })
+
+/** An outcome of the safe fixes over `text`, ending as `end`, with `applied`, `deferred` and `failed` as given. */
 const outcomeOf = (at: {
   readonly text: string
   readonly end: FixEnd
   readonly laws?: ReadonlyArray<string>
   readonly failed?: ReadonlyArray<FixFailure>
+  readonly deferred?: ReadonlyArray<Deferral>
 }): FixOutcome =>
   FixOutcome.make({
     text: at.text,
-    applied: A.map(at.laws ?? [], (law) =>
-      AppliedRewrite.make({
-        rewrite: Rewrite.make({ law, at: 0, what: "a fix", edits: [SpanEdit.make({ start: 0, end: 0, text: "" })] }),
-        pass: 1,
-        line: 1
-      })
-    ),
-    deferred: [],
+    applied: A.map(at.laws ?? [], (law) => AppliedRewrite.make({ rewrite: rewriteOf(law), pass: 1, line: 1 })),
+    deferred: at.deferred ?? [],
     failed: at.failed ?? [],
     passes: 1,
     end: at.end
@@ -124,6 +124,35 @@ describe("lint:fix's reading of the safe fixes", () => {
     expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })).toEqual(
       SafeFixFile.cases.Left.make({ file: "src/a.ts", laws: ["reporting:check"], why: "a fix stopped: no tree" })
     )
+  })
+
+  it("leaves a file whose fix gave a rewrite with its own edits meeting, though another law wrote", () => {
+    const outcome = outcomeOf({
+      text: "b",
+      end: settled,
+      laws: ["hazards:check"],
+      deferred: [
+        Deferral.cases.Overlapped.make({ rewrite: rewriteOf("hazards:check") }),
+        Deferral.cases.SelfOverlapping.make({ rewrite: rewriteOf("dual:check") })
+      ]
+    })
+    expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })).toEqual(
+      SafeFixFile.cases.Left.make({
+        file: "src/a.ts",
+        laws: ["dual:check"],
+        why: "a fix stopped: a fix: two of its own edits meet"
+      })
+    )
+  })
+
+  it("writes a file whose only rewrite left over was overlapped, for a later pass", () => {
+    const outcome = outcomeOf({
+      text: "b",
+      end: settled,
+      laws: ["hazards:check"],
+      deferred: [Deferral.cases.Overlapped.make({ rewrite: rewriteOf("hazards:check") })]
+    })
+    expect(safeFixFileOf({ file: "src/a.ts", before: "a", outcome })._tag).toBe("Fixed")
   })
 
   it("leaves a file that did not settle, that could not be read or that a law's rewrites broke", () => {
