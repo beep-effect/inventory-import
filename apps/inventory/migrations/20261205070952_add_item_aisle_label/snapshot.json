@@ -1,10 +1,11 @@
 {
-  "version": "7",
   "dialect": "sqlite",
-  "id": "1bc38ca2-57af-4f43-bbd0-31895fb3a693",
+  "version": "7",
+  "id": "d9e851f0-ea03-4828-85b5-e7426c22beeb",
   "prevIds": [
     "d3b0edf2-cef5-4c8f-8717-d966aad25919"
   ],
+  "renames": [],
   "ddl": [
     {
       "name": "account",
@@ -3224,16 +3225,6 @@
     },
     {
       "table": "item",
-      "name": "aisleLabel",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "item",
       "name": "category",
       "type": "text",
       "notNull": true,
@@ -3455,6 +3446,16 @@
     {
       "table": "item",
       "name": "updatedAt",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "item",
+      "name": "aisleLabel",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -7703,12 +7704,6 @@
     },
     {
       "table": "item",
-      "name": "item_aisleLabel_encoded",
-      "value": "\"aisleLabel\" IS NULL OR typeof(\"aisleLabel\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "item",
       "name": "item_category_encoded",
       "value": "typeof(\"category\") = 'text' AND \"category\" IN ('RawMaterials', 'Components', 'FinishedGoods', 'Packaging', 'Supplies')",
       "entityType": "checks"
@@ -7843,6 +7838,12 @@
       "table": "item",
       "name": "item_updatedAt_encoded",
       "value": "\"updatedAt\" IS NULL OR typeof(\"updatedAt\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_aisleLabel_encoded",
+      "value": "\"aisleLabel\" IS NULL OR typeof(\"aisleLabel\") = 'text'",
       "entityType": "checks"
     },
     {
@@ -8073,6 +8074,5 @@
       "value": "typeof(\"importId\") = 'text'",
       "entityType": "checks"
     }
-  ],
-  "renames": []
+  ]
 }

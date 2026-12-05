@@ -28,7 +28,6 @@ export const item = sqliteTable(
     skuKey: text("skuKey").notNull(),
     name: text("name").notNull(),
     description: text("description"),
-    aisleLabel: text("aisleLabel"),
     category: text("category").notNull(),
     uom: text("uom").notNull(),
     unitCost: text("unitCost").notNull(),
@@ -51,7 +50,8 @@ export const item = sqliteTable(
     revision: integer("revision").notNull().default(1),
     updatedById: text("updatedById"),
     updatedBy: text("updatedBy"),
-    updatedAt: text("updatedAt")
+    updatedAt: text("updatedAt"),
+    aisleLabel: text("aisleLabel")
   },
   (t) => [
     ...catalogChecks({ table: "item", columns: t }),

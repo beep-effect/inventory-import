@@ -40,7 +40,7 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
     })
   }).pipe($I.annotate("StoredItem", { description: "An item as stored for one organization" }))
 ) {
-  /** The item's fields without its id, creation metadata, or revision. */
+  /** The fields compared with an import row. */
   static readonly fieldsOf = (item: StoredItem): ItemFields => {
     const { id: _id, createdAt: _at, createdBy: _by, revision: _revision, aisleLabel: _aisleLabel, ...fields } = item
     // Checked again: a stored item's fields are `ItemFields`' own, so nothing the item held is refused here.
