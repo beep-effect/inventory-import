@@ -72,7 +72,32 @@ export const removalRecord = S.fromJsonString(
  * @category rules
  */
 export const matchesRemovalRecord: {
+  /**
+   * Data-last form for checking an observation against retained identifiers.
+   *
+   * **Example** (Matching the recorded run)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { matchesRemovalRecord } from "./TrialRemoval.task.ts"
+   *
+   * pipe({ run: "12" }, matchesRemovalRecord({ run: "12" }))
+   * // => true
+   * ```
+   */
   (expected: R.ReadonlyRecord<string, string>): (observed: R.ReadonlyRecord<string, string>) => boolean
+  /**
+   * Data-first form for comparing both sets of identifiers directly.
+   *
+   * **Example** (Rejecting a different observed run)
+   *
+   * ```ts
+   * import { matchesRemovalRecord } from "./TrialRemoval.task.ts"
+   *
+   * matchesRemovalRecord({ run: "13" }, { run: "12" })
+   * // => false
+   * ```
+   */
   (observed: R.ReadonlyRecord<string, string>, expected: R.ReadonlyRecord<string, string>): boolean
 } = dual(2, R.makeEquivalence<string, string>(Equivalence.String))
 
