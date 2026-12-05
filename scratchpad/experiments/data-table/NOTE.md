@@ -1825,3 +1825,28 @@ keep their nominal types.
 `bun run beep scratch test data-table` passed all 940 tests in 69 files with one worker. `bun run beep scratch check`
 reported no data-table diagnostics. The full check still exits 1 on scratchpad configuration differences and
 diagnostics in documentation-site and ts-morph-probe.
+
+### Step 5, the builder and both screens
+
+`Table.of` writes a definition. Its column names are a nonempty tuple of row fields. The column option accepts a
+compatible registered cell or a format, and the table opening can name only columns in that tuple. Reading
+`.definition` decodes the authored value on the schema's decoded side, then checks it against the row and kit.
+Items and Every type both materialize through `Table.fromDefinition` and use the same checked value to open the
+screen. The tests that exercise raw resolver behavior keep their inline drawings in a test fixture.
+
+The Items definition holds the address keep, SKU ascending, the Category and UoM quick filters, and the Qty on hand,
+Unit cost and First received range controls in toolbar order. Every type inherits Local, pins String at the start,
+and names Boolean as its quick filter, followed by the Integer, Decimal and Date range controls. Both screens read
+their headings, filter kinds, listed facets, numeric bounds, layout and reset point from their materialized
+definition. The row's title and key come from the materialized metadata. The gutters and Every type's display-only
+Blanks column remain part of the screen frame.
+
+The Items definition matches the checked JSON fixture. The two sample files still draw 1,937 shown and 388 blank
+cells across 155 messy rows, and 312 shown and 63 blank cells across 25 clean rows, with no missing values,
+mismatches or refusals. The 180-row parity test renders the former drawing path beside the materialized table.
+Category and Dimensions come from the catalog, and the Category group heading keeps its words and gains the cell's
+hover title. Browser verification is pending.
+
+`bun run beep scratch test data-table` passed 942 tests in 69 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics, including the 55 compile-time refusal assertions. The full check exited 1
+on the two scratchpad configuration differences and diagnostics in documentation-site and ts-morph-probe.

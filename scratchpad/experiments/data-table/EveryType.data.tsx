@@ -13,7 +13,6 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { itemsAround } from "./DataTable.data.tsx"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Day } from "./core/Value/Value.model.ts"
 import { Affix, PropertyOrConstant } from "./core/ValueFormat/index.ts"
 import { $I } from "./internal/identity.ts"
@@ -25,8 +24,8 @@ import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
-import { Table as DataTable } from "./table/Table.ts"
-import { ColumnLayout } from "./table/TableView.ts"
+import { Table, withDefinition } from "./table/Table.ts"
+import { layoutOf } from "./table/TableOpening.rules.ts"
 import { ValueType } from "./table/ValueType.ts"
 
 const ByteValue = S.Int.check(S.isBetween({ minimum: -128, maximum: 127 })).pipe(
@@ -211,53 +210,29 @@ const everyTypeFormats = {
  *
  * @category data
  */
-export const everyTypeTable = Result.map(everyTypeMetadata, (metadata) =>
-  DataTable.of(metadata, everyTypeKit)
-    .columns(
-      "name",
-      "flag",
-      "byte",
-      "short",
-      "integer",
-      "long",
-      "float",
-      "double",
-      "decimal",
-      "day",
-      "instant",
-      "tags",
-      "size"
-    )
-    .column("name", { label: "String" })
-    .column("flag", { label: "Boolean", formats: everyTypeFormats.flag })
-    .column("byte", { label: "Byte", formats: everyTypeFormats.byte })
-    .column("short", { label: "Short", formats: everyTypeFormats.short })
-    .column("integer", { label: "Integer", formats: everyTypeFormats.integer })
-    .column("long", { label: "Long", formats: everyTypeFormats.long })
-    .column("float", { label: "Float", formats: everyTypeFormats.float })
-    .column("double", { label: "Double", formats: everyTypeFormats.double })
-    .column("decimal", { label: "Decimal", formats: everyTypeFormats.decimal })
-    .column("day", { label: "Date", formats: everyTypeFormats.day })
-    .column("instant", { label: "Timestamp", formats: everyTypeFormats.instant })
-    .column("tags", { label: "Array" })
-    .column("size", { label: "Struct" })
-)
+export const everyTypeTable = withDefinition(everyTypeMetadata, everyTypeKit, (metadata) => {
+  const width = O.some(140)
+  return Table.of(metadata, everyTypeKit)
+    .columns("name", "flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "tags", "size")
+    .column("name", { label: "String", opening: { width, pin: "Start", listed: true } })
+    .column("flag", { label: "Boolean", parameters: everyTypeFormats.flag, opening: { width, listed: true } })
+    .column("byte", { label: "Byte", parameters: everyTypeFormats.byte, opening: { width, listed: true } })
+    .column("short", { label: "Short", parameters: everyTypeFormats.short, opening: { width } })
+    .column("integer", { label: "Integer", parameters: everyTypeFormats.integer, opening: { width } })
+    .column("long", { label: "Long", parameters: everyTypeFormats.long, opening: { width: O.some(170) } })
+    .column("float", { label: "Float", parameters: everyTypeFormats.float, opening: { width } })
+    .column("double", { label: "Double", parameters: everyTypeFormats.double, opening: { width } })
+    .column("decimal", { label: "Decimal", parameters: everyTypeFormats.decimal, opening: { width } })
+    .column("day", { label: "Date", parameters: everyTypeFormats.day, opening: { width, listed: true } })
+    .column("instant", { label: "Timestamp", parameters: everyTypeFormats.instant, opening: { width: O.some(200) } })
+    .column("tags", { label: "Array", opening: { width, listed: true } })
+    .column("size", { label: "Struct", opening: { width } })
+    .opening({ quickFacets: ["flag"], rangeFilters: ["integer", "decimal", "day"], alwaysShown: ["name"] })
+    .definition
+})
 
-/**
- * The table's columns at one width each, the String held at the start; none steps aside, so the frame scrolls
- * sideways under the held column.
- *
- * @category data
- */
-export const everyTypeLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
-  ["name", "flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "tags", "size"] as const,
-  (id) =>
-    ColumnLayout.make({
-      property: PropertyApiName.make(id),
-      width: O.some(id === "instant" ? 200 : id === "long" ? 170 : 140),
-      pin: id === "name" ? "Start" : "None"
-    })
-)
+/** The opening layout read from the checked Every type definition. */
+export const everyTypeLayout = Result.map(everyTypeTable, ({ definition }) => layoutOf(definition))
 
 /**
  * What the table cannot use of the page beside its columns: the items table's.

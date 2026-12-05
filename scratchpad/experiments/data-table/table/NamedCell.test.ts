@@ -19,8 +19,8 @@ import { Metadata } from "./Metadata.ts"
 import { NamedCell } from "./NamedCell.ts"
 import type { CellReadingProps } from "./NamedCell.ts"
 import { catalogKit, Cents, CentsType, Money, Sku, testFloor } from "./Table.fixture.ts"
-import { Table } from "./Table.ts"
 import { CellName } from "./TableDefinition.ts"
+import { TablePreview } from "./TablePreview.fixture.ts"
 
 const markup = (drawn: Drawn): string =>
   Drawn.$match(drawn, {
@@ -91,7 +91,7 @@ describe("Kit.withCells", () => {
     const twice = Kit.withCells(kit, { Code: NamedCell.of(S.String, () => "second") })
     expect(twice.problems).toEqual([{ _tag: "CellNamedTwice", cell: "Code" }])
     const first = O.getOrThrow(HashMap.get(twice.cells, CellName.make("Code")))
-    const table = Table.of(metadata, twice).columns("code").column("code", { named: first })
+    const table = TablePreview.of(metadata, twice).columns("code").column("code", { named: first })
     expect(markup(O.getOrThrow(A.head(table.columns)).draw(line))).toBe("code not a sku")
   })
 
@@ -126,7 +126,7 @@ describe("Kit.withCells", () => {
 })
 
 describe("a named cell in a column", () => {
-  const table = Table.of(metadata, kit)
+  const table = TablePreview.of(metadata, kit)
     .columns("code", "sku", "groups", "at", "count")
     .column("code", { named: named("SkuCode") })
     .column("sku", { named: named("SkuCode") })
@@ -154,7 +154,7 @@ describe("a named cell in a column", () => {
     ])
     expect(O.isNone(column("at").writes)).toBe(true)
     expect(A.flatMap(table.columns, (found) => found.problems)).toEqual([])
-    const floorGroups = O.getOrThrow(A.head(Table.of(metadata, kit).columns("groups").columns))
+    const floorGroups = O.getOrThrow(A.head(TablePreview.of(metadata, kit).columns("groups").columns))
     expect(A.map(floorGroups.problems, (problem) => problem._tag)).toEqual(["NestedNotDrawn"])
   })
 
@@ -164,7 +164,7 @@ describe("a named cell in a column", () => {
 
   it("draws a row with a missing or wrong-typed sibling as a Mismatch", () => {
     const { by: _by, ...without } = line
-    const lacking = Table.of(
+    const lacking = TablePreview.of(
       Result.getOrThrow(
         Metadata.fromSchema(S.Struct({ code: S.String, at: S.DateTimeUtc }), kit.valueTypes, {
           primaryKey: "code",
@@ -177,7 +177,7 @@ describe("a named cell in a column", () => {
       .column("at", { named: named("AtBy") })
     expect(O.getOrThrow(A.head(lacking.columns)).draw(without)._tag).toBe("Mismatch")
     expect(O.getOrThrow(A.head(lacking.columns)).draw(line)._tag).toBe("Shown")
-    const mistyped = Table.of(
+    const mistyped = TablePreview.of(
       Result.getOrThrow(
         Metadata.fromSchema(S.Struct({ code: S.String, at: S.DateTimeUtc, by: S.Int }), kit.valueTypes, {
           primaryKey: "code",
@@ -192,23 +192,23 @@ describe("a named cell in a column", () => {
   })
 
   it("never calls its cell for a value with no row: its words stand in, else the column's type draws it", () => {
-    const words = Table.of(metadata, kit).columns("code").column("code", { named: named("Code") })
+    const words = TablePreview.of(metadata, kit).columns("code").column("code", { named: named("Code") })
     const code = O.getOrThrow(A.head(words.columns))
     expect(markup(code.drawValue("A-1", O.none(), O.none()))).toBe("the code A-1")
     expect(markup(column("at").drawValue(line.at, O.none(), O.none()))).toBe("2024-06-19T10:00:00.000Z")
   })
 
   it("says its words, unless the screen's own override gives words", () => {
-    const words = Table.of(metadata, kit).columns("code").column("code", { named: named("Code") })
+    const words = TablePreview.of(metadata, kit).columns("code").column("code", { named: named("Code") })
     expect(O.map(O.getOrThrow(A.head(words.columns)).words, (say) => say("A-1"))).toEqual(O.some(O.some("the code A-1")))
-    const own = Table.of(metadata, kit)
+    const own = TablePreview.of(metadata, kit)
       .columns("code")
       .column("code", { named: named("Code"), words: (value) => `own ${value}` })
     expect(O.map(O.getOrThrow(A.head(own.columns)).words, (say) => say("A-1"))).toEqual(O.some(O.some("own A-1")))
   })
 
   it("is refused beside a format, as a written cell is", () => {
-    const both = Table.of(metadata, kit).columns("count").column("count", { named: named("Code"), format: asANumber })
+    const both = TablePreview.of(metadata, kit).columns("count").column("count", { named: named("Code"), format: asANumber })
     expect(both.problems).toEqual([{ _tag: "CellAndFormat", name: "count" }])
   })
 })

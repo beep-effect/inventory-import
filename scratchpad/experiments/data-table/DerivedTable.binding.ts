@@ -5,6 +5,10 @@
  *
  * @packageDocumentation
  */
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -15,11 +19,13 @@ import type * as React from "react"
 import type { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import type { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { $I } from "./internal/identity.ts"
+import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import type { Facet } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
 import type { Metadata } from "./table/Metadata.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
+import type { DefinedTable } from "./table/Table.ts"
 import type { TableQuery } from "./table/TableQuery.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import type { TableView } from "./table/TableView.ts"
@@ -127,5 +133,40 @@ export interface TableBinding<Row> extends MenuBinding {
     readonly noneMatch: string
     /** The empty row when the table holds no rows at all; the toolbar is not shown then. */
     readonly none: string
+  }
+}
+
+/**
+ * Reads the opening and the row's title and key from the checked table for its browser binding.
+ *
+ * @category projections
+ */
+export const openingOf = <Row>(table: DefinedTable<Row>) => {
+  const { definition, metadata } = table
+  const heading = (plain: boolean, numeric: boolean): HeadingMode => plain ? "Label" : numeric ? "MenuEnd" : "Menu"
+  const propertyText = (name: string) => {
+    const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
+    return (row: Row): string => O.getOrElse(
+      O.filter(O.flatMap(reader, (found) => found.value(row)), P.isString),
+      () => ""
+    )
+  }
+  return {
+    quickFacets: definition.opening.quickFacets,
+    headings: R.fromEntries(A.map(
+      A.zip(table.columns, definition.columns),
+      ([column, specification]): readonly [string, HeadingMode] => [
+        specification.property,
+        heading(specification.opening.plainHeading, alignsRight(column.property.definition.dataType))
+      ]
+    )),
+    alwaysShown: definition.opening.alwaysShown,
+    filterKinds: R.fromEntries(A.getSomes(A.map(definition.columns, ({ property, opening }) =>
+      O.map(opening.filterKind, (kind) => [property, kind] as const)
+    ))),
+    rangeFilters: definition.opening.rangeFilters,
+    defaultOrder: definition.opening.order,
+    rowKey: propertyText(metadata.objectType.primaryKey),
+    titleOf: propertyText(metadata.objectType.titleProperty)
   }
 }

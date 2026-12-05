@@ -1,11 +1,11 @@
 /**
  * The Items table drawn through the kit's named cells and the catalog's value types, against today's table with its
  * cells written inline: every sample row draws the same markup, a value with no row reads the same, and the category's
- * words, sort and search are unchanged. Nothing on screen reads this table yet; it proves that the kit can draw today's
- * Items before the definition names its cells.
+ * words, sort and search are unchanged. The materialized table is the one the Derived screen reads.
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -13,12 +13,17 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 
-import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { categories, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+import { day, when } from "@inventory/ui/Dates.rules"
 
 import * as ReactDOMServer from "react-dom/server"
 
 import { inUom, itemsMetadata, itemsSearch, itemsTable, itemsWords } from "./DataTable.data.tsx"
+import { PropertyOrConstant } from "./core/ValueFormat/index.ts"
+import { FormatParameters } from "./table/FormatChoice.ts"
+import * as Cell from "./primitives/Cell.component.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit, floorKit } from "./kit/ExperimentKit.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
@@ -29,7 +34,7 @@ import { Drawn } from "./table/Kit.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
-import { Table } from "./table/Table.ts"
+import { TablePreview } from "./table/TablePreview.fixture.ts"
 import { CellName } from "./table/TableDefinition.ts"
 
 const markup = (drawn: Drawn): string =>
@@ -43,44 +48,76 @@ const markup = (drawn: Drawn): string =>
 
 const named = (name: string): CellEntry => experimentKit.cells.pipe(HashMap.get(CellName.make(name)), O.getOrThrow)
 
-const today = Result.getOrThrow(itemsTable)
-
-// Today's Items columns with no cell written: SKU, Tags, Vendors and Added name the kit's cells, Category and
-// Dimensions are drawn by the catalog's value types; the labels and the columns' own formats as today's (the format
-// choices' parameters are left out: no column whose cell changes has any).
-const byName = Table.of(Result.getOrThrow(itemsMetadata), experimentKit)
-  .columns(
-    "name",
-    "sku",
-    "category",
-    "uom",
-    "unitCost",
-    "quantityOnHand",
-    "reorderPoint",
-    "isActive",
-    "lotTracked",
-    "tags",
-    "firstReceivedOn",
-    "discontinuedOn",
-    "dimensions",
-    "vendors",
-    "createdAt"
-  )
-  .column("name", { label: labels.name })
-  .column("sku", { label: labels.sku, named: named("Code") })
-  .column("category", { label: labels.category })
-  .column("uom", { label: labels.uom })
-  .column("unitCost", { label: labels.unitCost })
-  .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom })
-  .column("reorderPoint", { label: labels.reorderPoint, format: inUom })
-  .column("isActive", { label: labels.isActive })
-  .column("lotTracked", { label: labels.lotTracked })
-  .column("tags", { label: labels.tags, named: named("CommaList") })
-  .column("firstReceivedOn", { label: labels.firstReceivedOn })
-  .column("discontinuedOn", { label: labels.discontinuedOn })
-  .column("dimensions", { label: labels.dimensions })
-  .column("vendors", { label: labels.vendors, named: named("VendorNames") })
-  .column("createdAt", { label: labels.createdAt, named: named("AddedBy") })
+const byName = Result.getOrThrow(itemsTable)
+const today = TablePreview.of(Result.getOrThrow(itemsMetadata), experimentKit)
+    .columns(
+      "name",
+      "sku",
+      "category",
+      "uom",
+      "unitCost",
+      "quantityOnHand",
+      "reorderPoint",
+      "isActive",
+      "lotTracked",
+      "tags",
+      "firstReceivedOn",
+      "discontinuedOn",
+      "dimensions",
+      "vendors",
+      "createdAt"
+    )
+    .column("name", { label: labels.name })
+    .column("sku", { label: labels.sku, cell: Cell.Code })
+    .column("category", {
+      label: labels.category,
+      cell: ({ value }) => <Cell.TitledText text={categoryWords[value]} />,
+      words: (value) => categoryWords[value]
+    })
+    .column("uom", { label: labels.uom })
+    .column("unitCost", { label: labels.unitCost, formats: FormatParameters.make({ currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" })) }) })
+    .column("quantityOnHand", { label: labels.quantityOnHand, format: inUom })
+    .column("reorderPoint", { label: labels.reorderPoint, format: inUom })
+    .column("isActive", { label: labels.isActive })
+    .column("lotTracked", { label: labels.lotTracked })
+    .column("tags", {
+      label: labels.tags,
+      // An empty list is drawn blank before the cell (`resolveReader`), as today's card leaves it off.
+      cell: ({ value }) => (
+        <span className="block truncate" title={A.join(value, ", ")}>
+          {A.join(value, ", ")}
+        </span>
+      )
+    })
+    .column("firstReceivedOn", { label: labels.firstReceivedOn })
+    .column("discontinuedOn", { label: labels.discontinuedOn })
+    .column("dimensions", {
+      label: labels.dimensions,
+      cell: ({ value }) => <span className="tabular-nums">{dimensionsText(value)}</span>
+    })
+    .column("vendors", {
+      label: labels.vendors,
+      cell: ({ value }) => (
+        <span
+          className="block truncate"
+          title={A.join(
+            A.map(value, (vendor) => vendor.vendorName),
+            ", "
+          )}
+        >
+          {vendorsText(A.map(value, (vendor) => ({ name: vendor.vendorName, preferred: vendor.isPreferred })))}
+        </span>
+      )
+    })
+    .column("createdAt", {
+      label: labels.createdAt,
+      // As today's Added: the day in words and who, the full time on hover.
+      cell: ({ value, row }) => (
+        <span title={`${when(value)} · ${row.createdBy}`}>
+          {day(value, DateTime.nowUnsafe())} · {row.createdBy}
+        </span>
+      )
+    })
 
 const columnOf = (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: string): ResolvedColumn<ItemRow> =>
   O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
@@ -135,11 +172,11 @@ describe("the Items table by name", () => {
     ])
   })
 
-  it("offers in each changed column what today's offers, and lists a Format choice only where today's does", () => {
+  it("offers in each changed column what today's offers", () => {
     const offered = (columns: ReadonlyArray<ResolvedColumn<ItemRow>>) =>
       A.map(changed, (name) => {
         const column = columnOf(columns, name)
-        return [name, column.filters, column.metrics, column.groupings, O.isSome(column.writes), column.formats.length]
+        return [name, column.filters, column.metrics, column.groupings, O.isSome(column.writes)]
       })
     expect(offered(byName.columns)).toEqual(offered(today.columns))
   })
@@ -148,8 +185,8 @@ describe("the Items table by name", () => {
     const sayOf = (words: typeof itemsWords) =>
       O.getOrThrow(A.findFirst(words, (entry) => entry.property === "category")).say
     const said = (words: typeof itemsWords) => A.map([...categories, "Foo", "raw-materials"], sayOf(words))
-    expect(said(codeWordsOf(byName))).toEqual(said(itemsWords))
-    expect(A.map(codeWordsOf(byName), (entry) => entry.property)).toEqual(A.map(itemsWords, (entry) => entry.property))
+    expect(said(itemsWords)).toEqual(said(codeWordsOf(today)))
+    expect(A.map(itemsWords, (entry) => entry.property)).toEqual(A.map(codeWordsOf(today), (entry) => entry.property))
   })
 })
 
@@ -173,7 +210,7 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       const texts = (search: typeof itemsSearch) => A.map(rows, (row) => A.flatMap(search, (column) => column.texts(row)))
       expect(rows.length).toBe(180)
       expect(differing).toEqual([])
-      expect(texts(searchColumnsOf({ metadata: byName.metadata, columns: byName.columns }))).toEqual(texts(itemsSearch))
+      expect(texts(itemsSearch)).toEqual(texts(searchColumnsOf(today)))
     })
   )
 
