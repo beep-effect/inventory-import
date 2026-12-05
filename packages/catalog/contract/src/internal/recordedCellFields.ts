@@ -14,7 +14,11 @@ interface CitedCells {
   readonly name?: CaseText
 }
 
-/** Keep an excerpt of each cited cell present on this case. Cases without those fields gain none. */
+/**
+ * Keep an excerpt of each cited cell present on this case. Cases without those fields gain none.
+ *
+ * @category converting
+ */
 export const recordedCellFields = (source: CitedCells) => ({
   ...("cell" in source ? { cell: storedText(source.cell) } : {}),
   ...("written" in source ? { written: storedText(source.written) } : {}),
