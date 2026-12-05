@@ -211,9 +211,12 @@ copied tests included, with no override.
   (`bun run beep laws defaults --write` lowers them, never raises): over the whole tree the baseline is compared with
   main's, as the bans' ledgers are, so a count raised or a file added in the same commit is refused. In a Claude Code session the same law reads each
   file as it is edited and names the new line and what to write (`bun run beep hook edit`, called from `.claude/settings.json`
-  after every Edit, Write and MultiEdit: it formats the file once with its checkout's oxfmt, writes it once, then runs
-  the laws of `hook defaults`, `hook shapes` and `hook idioms` on the file as written and says what those three say,
-  in that order; the three stay as commands for a checkout that still calls them). An old place in a file
+  after every Edit, Write and MultiEdit). Claude Code starts every hook of one event at once, so the four hooks before
+  it (`laws format-hook` and `hook defaults`, `hook shapes` and `hook idioms`) ran together, the formatter writing the
+  file while the laws read it. `hook edit` formats the file first, writes it once, and then runs the three hooks' laws
+  on what it wrote, in that order, within 15 seconds: their refusals on standard error with exit 2 and the idioms hint
+  after them, or the hint alone with exit 0. The three stay as commands for a checkout that still calls them. An old
+  place in a file
   you are changing is not yours to clean unless the task says so; a new one is refused.
   The dual and shape-rules laws are answered the same way (`bun run beep hook edit`, through `hook shapes`; `bun run beep laws shapes
   <file…>`): a file edited past its exceptions (and, for the readonly law, its number in the ledger) is named with the

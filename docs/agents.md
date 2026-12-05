@@ -51,7 +51,7 @@ one you can run yourself, to put open decisions to him as questions.
 
 After every Edit, Write and MultiEdit, Claude Code runs `bun run beep hook edit` (`.claude/settings.json`): it formats
 the file with oxfmt, writes it once, and refuses with exit 2 what the defaults, shapes and idioms laws refuse in it
-([laws](laws.md)); read the file again before the next edit when it was formatted.
+([laws](laws.md)); read the file again before the next edit: the hook may have reformatted it.
 
 ## Query local telemetry from an agent
 
