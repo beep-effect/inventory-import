@@ -24,6 +24,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@inv
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { AuthenticatorSignIn } from "../Session/Authenticator.component.tsx"
+import { PasskeySignIn } from "../Session/Passkey.component.tsx"
 import { EmailCodeSignIn } from "./EmailCodeSignIn.screen.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm } from "./SignIn.atoms.ts"
@@ -241,6 +242,7 @@ function SignInForms(props: SignInProps) {
               )
             })}
           </form>
+          {current === "SignIn" ? <PasskeySignIn features={props.features} /> : null}
           {current === "SignIn" && O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
             <EmailCodeSignIn />
           ) : null}

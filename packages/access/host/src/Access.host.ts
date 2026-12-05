@@ -30,6 +30,7 @@ export const AccessAdaptersD1 = Layer.mergeAll(MemberDirectoryD1, PeopleStoreD1,
  */
 export const accessServices = (build: {
   readonly production: boolean
+  readonly passkey?: boolean
   readonly authenticator?: boolean
   readonly emailCode?: boolean
   readonly widgetSiteKey?: string | undefined
@@ -44,6 +45,7 @@ export const accessServices = (build: {
  */
 export const AccessLive = (build: {
   readonly production: boolean
+  readonly passkey?: boolean
   readonly authenticator?: boolean
   readonly emailCode?: boolean
   readonly widgetSiteKey?: string | undefined

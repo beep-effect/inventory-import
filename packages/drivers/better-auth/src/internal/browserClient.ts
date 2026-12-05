@@ -32,10 +32,21 @@ export const makeBrowserClient = (options: ClientOptions) =>
   })
 
 /** The one client of a page. The session is an HttpOnly cookie the browser sends, so it holds no secret. */
-export const browserClient: BrowserClient = makeBrowserClient({
+const native = makeBrowserClient({
   fetchOptions: {
     onRequest: (context) => {
       for (const [name, value] of R.toEntries(browserZoneHeaders(false))) context.headers.set(name, value)
     }
   }
 })
+
+/** Session, account and organization operations used by the lazy browser driver. */
+export const browserClient: BrowserClient = native
+
+/** Let the browser interact with its authenticator only after the member presses the corresponding control. */
+export const passkeys = {
+  add: (name: string) => native.passkey.addPasskey({ name }),
+  signIn: () => native.signIn.passkey(),
+  list: () => native.passkey.listUserPasskeys(),
+  remove: (id: string) => native.passkey.deletePasskey({ id })
+}
