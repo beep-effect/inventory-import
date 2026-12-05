@@ -19,9 +19,9 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { Pending } from "@beep/d1/D1"
 import type { D1Shape } from "@beep/d1/D1"
-// D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A save, a match and a
-// confirm check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the
-// file, every item stored under them, the import's created rows and its suggestions. None of them may stop working
+// D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A match and a confirm
+// check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the file,
+// every item stored under them, the import's created rows and its suggestions. None of them may stop working
 // because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
 // SQL, so the tests spend their time on the statements they are about.
 import { D1 } from "@beep/d1/D1"
@@ -39,7 +39,6 @@ import type {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -67,7 +66,7 @@ import { as, testAppAround } from "./support/app.ts"
 import { marcus } from "./support/members.ts"
 import { pressed } from "./support/press.ts"
 
-/** The most values a statement of a save, a match or a confirm binds (the store's own arithmetic, beside its lists). */
+/** The most values a statement of a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 31
 /** D1's limit on one bound text, in bytes of UTF-8, which the local D1 does not hold a statement to. */
 const longestBound = 2_000_000
@@ -234,64 +233,6 @@ const createdBefore = Effect.fn("createdBefore")(function* (
     SELECT ${org}, ${id}, i + 2, part, 'AAA-0000', 'Oak Crate', 'Created', '' FROM n, p`
 })
 
-layer(App)("the most rows one save may name", (it) => {
-  it.effect(
-    "50,000 set and 50,000 cleared, with nothing judged: every row set is saved, one revision on",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      S.SchemaError | SqlError.SqlError | StorageUnavailable,
-      ImportStore | SqlClient.SqlClient
-    > {
-      const id = ImportId.make("00000000-0000-4000-8000-0000000000d0")
-      yield* seeded(id, 1)
-      const store = yield* ImportStore
-      const found = yield* store.find(id, org)
-      const draftOption = found
-      assertTrue(O.isSome(draftOption), "expected draft to be present")
-      const draft = draftOption.value
-      const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
-        counted(maxStagedRows, (n) => [`row-${n + 2}`, out] as const)
-      )
-      const clear = counted(maxStagedRows, (n) => `row-${n + 2 + maxStagedRows}`)
-      const saved = yield* store.decide(draft, marcus, DecisionDelta.make({ set, clear }), noItemsRead, O.none())
-      const held = yield* savedFor(id)
-      expect([saved, held]).toEqual([{ kind: "Saved", revision: 2, changed: true }, [[maxStagedRows, 0]]])
-    })
-  )
-})
-
-layer(App)("a save of long typed values", (it) => {
-  it.effect(
-    "2,000 rows with 1,500 characters typed on each: more than one value may hold, and all are saved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      S.SchemaError | SqlError.SqlError | StorageUnavailable,
-      ImportStore | SqlClient.SqlClient
-    > {
-      const id = ImportId.make("00000000-0000-4000-8000-0000000000e0")
-      yield* seeded(id, 1)
-      const store = yield* ImportStore
-      const found = yield* store.find(id, org)
-      const typed = decisionFromFlags({ edits: { description: Str.repeat(1500)("x") } })
-      const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
-        counted(2000, (n) => [`row-${n + 2}`, typed] as const)
-      )
-      const foundDraftOption = found
-      assertTrue(O.isSome(foundDraftOption), "expected foundDraft to be present")
-      const foundDraft = foundDraftOption.value
-      const saved = yield* store.decide(
-        foundDraft,
-        marcus,
-        DecisionDelta.make({ set, clear: [] }),
-        noItemsRead,
-        O.none()
-      )
-      const held = yield* savedFor(id)
-      expect([saved.kind, held]).toEqual(["Saved", [[2000, 0]]])
-    })
-  )
-})
-
 // Written as JSON inside JSON, a quote and a backslash are four bytes each; "é" is two and "木" three, as UTF-8.
 const heavy: ReadonlyArray<readonly [string, string]> = [
   ["quotes", '"'],
@@ -300,10 +241,10 @@ const heavy: ReadonlyArray<readonly [string, string]> = [
   ["characters of four bytes", "📦"]
 ]
 
-layer(App)("a save and a confirm of long typed values whose bytes are more than their characters", (it) => {
+layer(App)("a confirm of long typed values whose bytes are more than their characters", (it) => {
   for (const [index, [name, text]] of A.map(heavy, (one, index) => [index, one] as const)) {
     it.effect(
-      `2,000 rows with 1,500 ${name} typed on each: every piece fits, and all are saved and confirmed`,
+      `2,000 rows with 1,500 ${name} typed on each: every piece fits, and all are confirmed`,
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         S.SchemaError | SqlError.SqlError | StorageUnavailable,
@@ -323,22 +264,14 @@ layer(App)("a save and a confirm of long typed values whose bytes are more than 
           decisionFromFlags({ accepted: ["uom"], edits: { description: Str.repeat(1500)(text), name: by } })
         const set = (by: string): Readonly<Record<string, RowDecision>> =>
           R.fromEntries(counted(2000, (n) => [`row-${n + 2}`, typed(by)] as const))
-        const first = yield* draftNow
-        const saved = yield* store.decide(
-          first,
-          marcus,
-          DecisionDelta.make({ set: set("saved"), clear: [] }),
-          noItemsRead,
-          O.none()
-        )
-        const second = yield* draftNow
+        const draft = yield* draftNow
         const confirmed = yield* store.commit(
           ConfirmWrite.make({
             stamp: stampFor(English.words.tag),
             draft: id,
             fileName: "large.csv",
             confirm: ConfirmId.make(`00000000-0000-4000-8000-0000000000${index + 1}2`),
-            expected: second.revision,
+            expected: draft.revision,
             unsaved: { set: set("confirmed"), clear: [] },
             plan: ConfirmPlan.make({ draft: id, rows: [] }),
             itemIds: [],
@@ -356,7 +289,7 @@ layer(App)("a save and a confirm of long typed values whose bytes are more than 
           })
         )
         const held = yield* savedFor(id)
-        expect([saved.kind, confirmed.kind, held]).toEqual(["Saved", "Confirmed", [[2000, 0]]])
+        expect([confirmed.kind, held]).toEqual(["Confirmed", [[2000, 0]]])
       })
     )
   }
@@ -439,38 +372,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
   )
 })
 
-layer(App)("a save and a confirm of a file of 50,000 rows", (it) => {
-  it.effect(
-    "the save before the confirm is written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      S.SchemaError | SqlError.SqlError | StorageUnavailable,
-      ImportStore | SqlClient.SqlClient
-    > {
-      const id = ImportId.make("00000000-0000-4000-8000-0000000000b0")
-      yield* seeded(id, 1)
-      yield* createdBefore(id)
-      const store = yield* ImportStore
-      const found = yield* store.find(id, org)
-      const draftOption = found
-      assertTrue(O.isSome(draftOption), "expected draft to be present")
-      const draft = draftOption.value
-      const answer = yield* store.decide(
-        draft,
-        marcus,
-        DecisionDelta.make({ set: { "row-2": replace }, clear: [] }),
-        noItemsRead,
-        O.none()
-      )
-      const after = yield* store.find(id, org)
-      const held = yield* savedFor(id)
-      const afterDraftOption = after
-      assertTrue(O.isSome(afterDraftOption), "expected afterDraft to be present")
-      const afterDraft = afterDraftOption.value
-      expect([answer.kind, afterDraft.revision, held]).toEqual(["Saved", draft.revision + 1, [[1, 0]]])
-    })
-  )
-
+layer(App)("a confirm of a file of 50,000 rows", (it) => {
   it.effect(
     "the confirm checks everything its judgement read, however much that is, and is written",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -479,6 +381,8 @@ layer(App)("a save and a confirm of a file of 50,000 rows", (it) => {
       ImportStore | SqlClient.SqlClient
     > {
       const id = ImportId.make("00000000-0000-4000-8000-0000000000b0")
+      yield* seeded(id, 1)
+      yield* createdBefore(id)
       const store = yield* ImportStore
       const now = yield* DateTime.now
       const found = yield* store.find(id, org)
@@ -495,7 +399,7 @@ layer(App)("a save and a confirm of a file of 50,000 rows", (it) => {
           fileName: "large.csv",
           confirm: ConfirmId.make(confirm),
           expected: before.revision,
-          unsaved: { set: {}, clear: [] },
+          unsaved: { set: { "row-2": replace }, clear: [] },
           plan: ConfirmPlan.make({ draft: id, rows: [] }),
           itemIds: [],
           read,
