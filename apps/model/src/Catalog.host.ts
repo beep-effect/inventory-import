@@ -2,6 +2,8 @@
  * Hosts the catalog’s member and server APIs with separate sessions. The deployed Worker writes projections through
  * the D1 adapters. Tests can supply in-memory stores. Confirm and take-back commands require the server API.
  *
+ * **Details**
+ *
  * decision: 2026-11-22-start-model-storage-empty
  *
  * @packageDocumentation

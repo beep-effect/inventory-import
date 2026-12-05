@@ -3,6 +3,8 @@
  * batch commits atomically. Each Worker execution opens its client on demand. Building the layer must never
  * issue a query because the database binding is available only inside an execution.
  *
+ * **Details**
+ *
  * decision: 2026-11-27-model-database-declaration
  *
  * @packageDocumentation

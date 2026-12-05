@@ -2,6 +2,8 @@
  * Configures deduplication for every hosted model. A retry with the same command ID must still find the receipt
  * even months later. Delivery marks and cancelled schedules keep their separate seven-day windows.
  *
+ * **Details**
+ *
  * decision: 2026-11-27-retain-command-receipts
  *
  * @packageDocumentation

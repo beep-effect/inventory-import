@@ -2,6 +2,8 @@
  * Builds Better Auth for session reads on the model Worker. The site handles sign-in, sign-out and migrations.
  * Both Workers must agree on the secret, cookie settings and database tables for a site-issued session to work.
  *
+ * **Details**
+ *
  * decision: 2026-11-26-model-worker-sign-in-adapter
  *
  * @packageDocumentation

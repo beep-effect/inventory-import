@@ -3,6 +3,8 @@
  * Both models share a platform and workflow engine, including receipt retention and deployment backfill limits.
  * The Worker resolves each session against the site’s database and sends telemetry to the stage’s collector.
  *
+ * **Details**
+ *
  * decision: 2026-11-26-separate-model-worker
  *
  * @packageDocumentation

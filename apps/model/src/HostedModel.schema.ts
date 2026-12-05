@@ -2,6 +2,8 @@
  * Decodes the model and audience segments of a request path. The site forwards member requests to the matching
  * model’s member API. Server requests use the private service binding. Unknown model names reach neither API.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-address-each-hosted-model
  *
  * @packageDocumentation

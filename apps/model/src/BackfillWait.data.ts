@@ -3,6 +3,8 @@
  * setting. When the wait expires, the platform reports progress and the fill continues. A subsequent deployment
  * resumes waiting on the same fill.
  *
+ * **Details**
+ *
  * decision: 2026-11-26-model-view-backfill-wait
  *
  * @packageDocumentation

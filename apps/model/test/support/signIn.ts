@@ -3,6 +3,8 @@
  * but each constructs its own session service. The fixture hands the site-issued cookie to the model so the test
  * exercises the same identity check as a call across the service binding.
  *
+ * **Details**
+ *
  * decision: 2026-11-26-forward-the-cookie-to-the-model-worker
  *
  * @packageDocumentation

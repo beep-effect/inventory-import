@@ -3,6 +3,8 @@
  * same database and signing secret, and agree on whether cookies require HTTPS. The dedicated authentication trial
  * also receives an uncached Hyperdrive binding. Bundled Workers read their bindings from the execution environment.
  *
+ * **Details**
+ *
  * decision: 2026-11-27-model-database-declaration
  *
  * @packageDocumentation
