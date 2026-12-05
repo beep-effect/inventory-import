@@ -16,6 +16,8 @@ import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide
 import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 
 import { roleWords } from "@inventory/access-web/Access.data"
+import { browserAccountsOpen } from "@inventory/access-web/Session/BrowserAccounts.atoms"
+import { BrowserAccountsDialog } from "@inventory/access-web/Session/BrowserAccounts.component"
 import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
 import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
@@ -184,6 +186,7 @@ function LanguageChoices() {
 function UserMenu() {
   const { actor: member, email, features } = useAtomValue(sessionView)
   const signInTo = useAtomSet(signInSaid)
+  const openAccounts = useAtomSet(browserAccountsOpen)
   const openHandoff = useAtomSet(handoffOpen)
   const leave = useAtomSet(signOutSaid)
   const { isMobile } = useSidebar()
@@ -239,6 +242,7 @@ function UserMenu() {
             <ThemeChoices />
             <DropdownMenuSeparator />
             <LanguageChoices />
+            <DropdownMenuSeparator />
             {O.match(offered, {
               onNone: () => null,
               onSome: ({ password, others }) => (
@@ -278,13 +282,15 @@ function UserMenu() {
               )
             })}
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
-              Sign out
+              Sign out of all accounts on this browser
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <BrowserAccountsDialog />
         <BrowserHandoffDialog />
       </SidebarMenuItem>
     </SidebarMenu>
