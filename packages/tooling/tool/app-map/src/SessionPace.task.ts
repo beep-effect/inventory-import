@@ -8,12 +8,17 @@ import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Result from "effect/Result"
 import * as Semaphore from "effect/Semaphore"
 
 import { Decision } from "./Guard.rules.ts"
 import type { Target } from "./Target.schema.ts"
 
 const minute = 60_000_000_000n
+
+/** A refusal or an unknown persisted query is returned at once, never held for the budget. */
+const isFinal = (decision: Decision): boolean =>
+  Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)
 
 /** A request is judged again after waiting. Actions and background API requests use independent clocks.
  * @category models
@@ -37,6 +42,20 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
   const interval = BigInt(target.pace.actionIntervalMs) * 1_000_000n
   let previousAction: bigint | undefined
   let released: ReadonlyArray<bigint> = []
+  // Read the clock, judge and reserve without yielding, so a refusal can return immediately. Succeeds with the
+  // decision; fails with how long to wait before judging again.
+  const admit = (decide: (count: number) => Decision): Result.Result<Decision, Duration.Duration> => {
+    const now = clock.monotonicTimeNanosUnsafe()
+    released = A.filter(released, (started) => started > now - minute)
+    const decision = decide(released.length)
+    if (isFinal(decision)) return Result.succeed(decision)
+    const oldest = released[0]
+    if (oldest === undefined || released.length < target.pace.requestsPerMinute) {
+      if (Decision.guards.Pass(decision)) released = A.append(released, now)
+      return Result.succeed(decision)
+    }
+    return Result.fail(Duration.nanos(oldest + minute - now))
+  }
   const request: SessionPace["request"] = dual(
     2,
     Effect.fn("Map.admitRequest")(function* (
@@ -45,17 +64,10 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
     ): Effect.fn.Return<Decision> {
       if (URL.parse(url)?.host !== target.apiHost) return decide(0)
       while (true) {
-        // Read the clock, judge and reserve without yielding. Wait outside this section so a refusal can return immediately.
-        const now = clock.monotonicTimeNanosUnsafe()
-        released = A.filter(released, (started) => started > now - minute)
-        const decision = decide(released.length)
-        if (Decision.guards.Refuse(decision) || Decision.guards.PersistedQueryNotFound(decision)) return decision
-        const oldest = released[0]
-        if (oldest === undefined || released.length < target.pace.requestsPerMinute) {
-          if (Decision.guards.Pass(decision)) released = A.append(released, now)
-          return decision
-        }
-        yield* clock.sleep(Duration.nanos(oldest + minute - now))
+        const admitted = admit(decide)
+        if (Result.isSuccess(admitted)) return admitted.success
+        // Wait outside the judging section.
+        yield* clock.sleep(admitted.failure)
       }
     })
   )

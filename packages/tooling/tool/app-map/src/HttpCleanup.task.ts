@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -137,6 +138,16 @@ const forOperation: {
   return origin?.origin === adapter.origin && origin.host === target.apiHost ? adapter : undefined
 })
 
+type Lookup = NonNullable<Adapter["lookup"]>
+
+/** The adapter's lookup, when its route is a plain relative path. */
+const routedLookup = (adapter: Adapter): O.Option<Lookup> =>
+  O.filter(O.fromUndefinedOr(adapter.lookup), (lookup) => /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+$/.test(lookup.route))
+
+/** A pending create names its record and selects no existing one. */
+const isNamedCreate = (pending: RecordList.Pending): boolean =>
+  pending.name !== undefined && pending.ids !== undefined && !A.isReadonlyArrayNonEmpty(pending.ids)
+
 const recover: {
   (pending: RecordList.Pending): (owner: Owner) => Effect.Effect<void, RecordJournalError | string, RecordJournal>
   (owner: Owner, pending: RecordList.Pending): Effect.Effect<void, RecordJournalError | string, RecordJournal>
@@ -147,16 +158,10 @@ const recover: {
     pending: RecordList.Pending
   ): Effect.fn.Return<void, RecordJournalError | string, RecordJournal> {
     const adapter = forOperation(owner.target, pending.operation)
-    const lookup = adapter?.lookup
-    if (
-      adapter === undefined ||
-      lookup === undefined ||
-      pending.name === undefined ||
-      pending.ids === undefined ||
-      A.isReadonlyArrayNonEmpty(pending.ids) ||
-      !/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+$/.test(lookup.route)
-    )
-      return
+    if (adapter === undefined) return
+    const routed = routedLookup(adapter)
+    if (O.isNone(routed) || !isNamedCreate(pending)) return
+    const lookup = routed.value
     const journal = yield* RecordJournal
     yield* journal.reconcileCreate({
       requestId: pending.requestId,
@@ -197,6 +202,76 @@ const recover: {
   })
 )
 
+type DeleteAction = Extract<Target["rules"][number]["action"], { readonly _tag: "Delete" }>
+
+/** The one authorized delete rule for the adapter's route, when it selects the record by its route ID. */
+const routeDelete: {
+  (adapter: Adapter): (target: Target) => O.Option<DeleteAction>
+  (target: Target, adapter: Adapter): O.Option<DeleteAction>
+} = dual(2, (target: Target, adapter: Adapter): O.Option<DeleteAction> => {
+  const rule = A.filter(
+    target.rules,
+    (item) =>
+      Target.address.guards.Http(item.address) &&
+      item.address.method === "DELETE" &&
+      item.address.route === adapter.route
+  )
+  const action = rule[0]?.action
+  return rule.length === 1 &&
+    action !== undefined &&
+    Target.action.guards.Delete(action) &&
+    action.idField === "route.id"
+    ? O.some(action)
+    : O.none()
+})
+
+/** The adapter's route ends in the record ID, the ID fits a path segment, and version and command use two keys. */
+const fitsRecord: {
+  (receipt: RecordList.Confirmed): (adapter: Adapter) => boolean
+  (adapter: Adapter, receipt: RecordList.Confirmed): boolean
+} = dual(
+  2,
+  (adapter: Adapter, receipt: RecordList.Confirmed): boolean =>
+    /^\/(?:[A-Za-z0-9_-]+\/)*:id$/.test(adapter.route) &&
+    /^[A-Za-z0-9_-]+$/.test(receipt.id) &&
+    adapter.versionKey !== adapter.commandKey
+)
+
+/** The recorded version as the target expects it, or a reason when an integer version cannot be sent exactly. */
+const sendableVersion: {
+  (version: string): (adapter: Adapter) => Result.Result<number | string, string>
+  (adapter: Adapter, version: string): Result.Result<number | string, string>
+} = dual(2, (adapter: Adapter, version: string): Result.Result<number | string, string> => {
+  if (adapter.versionType !== "integer") return Result.succeed(version)
+  const expected = Number(version)
+  return Number.isSafeInteger(expected) && String(expected) === version
+    ? Result.succeed(expected)
+    : Result.fail("recorded version cannot be sent as an exact integer")
+})
+
+interface CleanupPlan {
+  readonly adapter: Adapter
+  readonly action: DeleteAction
+  readonly expected: number | string
+}
+
+/** The adapter, authorized delete and expected version for one confirmed record, or why it is kept. */
+const cleanupPlan: {
+  (receipt: RecordList.Confirmed): (target: Target) => Result.Result<CleanupPlan, string>
+  (target: Target, receipt: RecordList.Confirmed): Result.Result<CleanupPlan, string>
+} = dual(2, (target: Target, receipt: RecordList.Confirmed): Result.Result<CleanupPlan, string> => {
+  const adapter = forOperation(target, receipt.operation)
+  if (adapter === undefined) return Result.fail("no unique cleanup adapter for the journal operation")
+  const action = routeDelete(target, adapter)
+  if (O.isNone(action) || !fitsRecord(adapter, receipt))
+    return Result.fail("cleanup adapter and authorized delete rule do not match")
+  return Result.map(sendableVersion(adapter, receipt.version), (expected) => ({
+    adapter,
+    action: action.value,
+    expected
+  }))
+})
+
 const clean: {
   (receipt: RecordList.Confirmed): (owner: Owner) => Effect.Effect<string, RecordJournalError | string, RecordJournal>
   (owner: Owner, receipt: RecordList.Confirmed): Effect.Effect<string, RecordJournalError | string, RecordJournal>
@@ -207,31 +282,11 @@ const clean: {
     receipt: RecordList.Confirmed
   ): Effect.fn.Return<string, RecordJournalError | string, RecordJournal> {
     const { target } = owner
-    const adapter = forOperation(target, receipt.operation)
-    if (adapter === undefined) return "no unique cleanup adapter for the journal operation"
-    const rule = A.filter(
-      target.rules,
-      (item) =>
-        Target.address.guards.Http(item.address) &&
-        item.address.method === "DELETE" &&
-        item.address.route === adapter.route
-    )
-    const action = rule[0]?.action
-    if (
-      rule.length !== 1 ||
-      action === undefined ||
-      !Target.action.guards.Delete(action) ||
-      action.idField !== "route.id" ||
-      !/^\/(?:[A-Za-z0-9_-]+\/)*:id$/.test(adapter.route) ||
-      !/^[A-Za-z0-9_-]+$/.test(receipt.id) ||
-      adapter.versionKey === adapter.commandKey
-    )
-      return "cleanup adapter and authorized delete rule do not match"
+    const plan = cleanupPlan(target, receipt)
+    if (Result.isFailure(plan)) return plan.failure
+    const { adapter, action, expected } = plan.success
     const requestId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
     const url = adapter.origin + Str.replace(adapter.route, /:id$/, receipt.id)
-    const expected = adapter.versionType === "integer" ? Number(receipt.version) : receipt.version
-    if (P.isNumber(expected) && (!Number.isSafeInteger(expected) || String(expected) !== receipt.version))
-      return "recorded version cannot be sent as an exact integer"
     const encoded = yield* S.encodeEffect(S.fromJsonString(S.Json))({
       [adapter.versionKey]: expected,
       ...(adapter.commandKey === undefined ? {} : { [adapter.commandKey]: requestId })

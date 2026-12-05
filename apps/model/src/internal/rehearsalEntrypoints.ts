@@ -9,6 +9,7 @@
 import { DurableObject } from "cloudflare:workers"
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -77,6 +78,22 @@ class RehearsalEntrypointRefused extends S.TaggedError<RehearsalEntrypointRefuse
 
 const refusal = (message: string) => Effect.fail(RehearsalEntrypointRefused.make({ message }))
 
+const expiryPattern = /^[1-9][0-9]{12}$/
+const encryptionSecretPattern = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/
+
+/** An expiry is epoch milliseconds written as thirteen digits. */
+const isExpiry = (expiry: string | undefined): expiry is string => P.isString(expiry) && expiryPattern.test(expiry)
+
+/** The encryption secret is a 256-bit base64url key, never the authorization key. */
+const isEncryptionSecret: {
+  (authorizationSecret: string): (secret: string) => boolean
+  (secret: string, authorizationSecret: string): boolean
+} = dual(
+  2,
+  (secret: string, authorizationSecret: string): boolean =>
+    secret !== authorizationSecret && encryptionSecretPattern.test(secret)
+)
+
 const configuredRun = (env: RehearsalBindings): O.Option<RehearsalRun> => {
   const {
     REHEARSAL_AUTHORIZATION_SECRET: authorizationSecret,
@@ -86,39 +103,53 @@ const configuredRun = (env: RehearsalBindings): O.Option<RehearsalRun> => {
   } = env
   if (
     !P.isString(runId) ||
-    !P.isString(expiry) ||
-    !/^[1-9][0-9]{12}$/.test(expiry) ||
+    !isExpiry(expiry) ||
     !P.isString(authorizationSecret) ||
     !P.isString(secret) ||
-    secret === authorizationSecret ||
-    !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(secret)
+    !isEncryptionSecret(secret, authorizationSecret)
   ) {
     return O.none()
   }
   return O.some({ authorizationSecret, expiresAt: Number(expiry), runId, secret })
 }
 
-const authorization = (input: {
+interface AuthorizationInput {
   readonly role: "source" | "destination"
   readonly model: RehearsalModel
   readonly scope: RehearsalScope
   readonly ctx: DurableObjectState
   readonly env: RehearsalBindings
-}): O.Option<{ readonly run: RehearsalRun; readonly binding: RehearsalBinding }> => {
-  const { ctx, env, model, role, scope } = input
-  const { REHEARSAL_ACCOUNT_ID: accountId, REHEARSAL_WORKER_NAME: workerName } = env
-  return O.flatMap(configuredRun(env), (run) =>
-    env.REHEARSAL_ROLE !== role ||
-    scope?.model !== model ||
-    !P.isString(ctx.id.name) ||
-    ctx.id.name !== scope.logicalName ||
-    run.runId !== scope.runId ||
-    !P.isString(accountId) ||
-    !P.isString(workerName)
-      ? O.none()
-      : O.some({ run, binding: { accountId, workerName, objectId: ctx.id.toString() } })
-  )
 }
+
+/** The deployment, the permit's scope and the object it reached all name this run's object. */
+const scopeMatches: {
+  (run: RehearsalRun): (input: AuthorizationInput) => boolean
+  (input: AuthorizationInput, run: RehearsalRun): boolean
+} = dual(2, (input: AuthorizationInput, run: RehearsalRun): boolean => {
+  const { ctx, env, model, role, scope } = input
+  return (
+    env.REHEARSAL_ROLE === role &&
+    scope?.model === model &&
+    P.isString(ctx.id.name) &&
+    ctx.id.name === scope.logicalName &&
+    run.runId === scope.runId
+  )
+})
+
+/** The account, Worker and object this deployment binds a permit to. */
+const deployedBinding = (input: AuthorizationInput): O.Option<RehearsalBinding> => {
+  const { REHEARSAL_ACCOUNT_ID: accountId, REHEARSAL_WORKER_NAME: workerName } = input.env
+  return P.isString(accountId) && P.isString(workerName)
+    ? O.some({ accountId, workerName, objectId: input.ctx.id.toString() })
+    : O.none()
+}
+
+const authorization = (
+  input: AuthorizationInput
+): O.Option<{ readonly run: RehearsalRun; readonly binding: RehearsalBinding }> =>
+  O.flatMap(configuredRun(input.env), (run) =>
+    scopeMatches(input, run) ? O.map(deployedBinding(input), (binding) => ({ run, binding })) : O.none()
+  )
 
 type NativeModelClass = abstract new (
   ctx: DurableObjectState,

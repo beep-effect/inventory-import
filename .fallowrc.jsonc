@@ -193,6 +193,13 @@
         "packages/foundation/modeling/utils/src/**"
       ],
       "rules": { "unused-class-members": "off" }
+    },
+    // The rehearsal targets' `restoreRehearsal` is a Durable Object RPC method: Cloudflare calls it over RPC through a
+    // namespace stub (`namespace.getByName(...).restoreRehearsal(...)` in rehearsalWorkflow.ts), a call fallow cannot
+    // follow to the class.
+    {
+      "files": ["apps/model/src/internal/rehearsalEntrypoints.ts"],
+      "rules": { "unused-class-members": "off" }
     }
   ],
   // The patch tests' prover fixtures repeat on purpose: each aggregate under packages/patches/test/ stands alone as

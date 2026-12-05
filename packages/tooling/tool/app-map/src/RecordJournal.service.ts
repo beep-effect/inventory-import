@@ -153,35 +153,82 @@ interface JournalDisk {
   readonly paths: Path.Path
 }
 
+/** A configured path with a leading `~/` read from the home directory. */
+const expandHome: {
+  (configured: string): (paths: Path.Path) => string
+  (paths: Path.Path, configured: string): string
+} = dual(2, (paths: Path.Path, configured: string): string =>
+  Str.startsWith(configured, "~/") ? paths.join(Os.homedir(), Str.slice(configured, 2)) : configured
+)
+
+/** An absolute path that names a file, never the file system root. */
+const isRootedFile: {
+  (path: string): (paths: Path.Path) => boolean
+  (paths: Path.Path, path: string): boolean
+} = dual(
+  2,
+  (paths: Path.Path, path: string): boolean => paths.isAbsolute(path) && paths.resolve(path) !== paths.parse(path).root
+)
+
+/** A directory owned by this process's user that no group or other user can reach. */
+const isOwnerOnlyDirectory = (stat: FileSystem.File.Info): boolean =>
+  stat.type === "Directory" && (stat.mode & 0o077) === 0 && O.contains(stat.uid, process.getuid?.() ?? -1)
+
+const exists: {
+  (path: string): (disk: JournalDisk) => Effect.Effect<boolean, PlatformError.PlatformError>
+  (disk: JournalDisk, path: string): Effect.Effect<boolean, PlatformError.PlatformError>
+} = dual(2, (disk: JournalDisk, path: string): Effect.Effect<boolean, PlatformError.PlatformError> =>
+  disk.fs.lstat(path).pipe(
+    Effect.as(true),
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
+  )
+)
+
+/** The directory holds a git checkout (`.git`) or is itself a git directory (HEAD, objects and refs). */
+const isGitDirectory: {
+  (dir: string): (disk: JournalDisk) => Effect.Effect<boolean, PlatformError.PlatformError>
+  (disk: JournalDisk, dir: string): Effect.Effect<boolean, PlatformError.PlatformError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (disk: JournalDisk, dir: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
+    const has = (name: string) => exists(disk, disk.paths.join(dir, name))
+    return (yield* has(".git")) || ((yield* has("HEAD")) && (yield* has("objects")) && (yield* has("refs")))
+  })
+)
+
+/** The directory or one of its ancestors is a git checkout or git directory. */
+const insideGit: {
+  (dir: string): (disk: JournalDisk) => Effect.Effect<boolean, PlatformError.PlatformError>
+  (disk: JournalDisk, dir: string): Effect.Effect<boolean, PlatformError.PlatformError>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (disk: JournalDisk, dir: string): Effect.fn.Return<boolean, PlatformError.PlatformError> {
+    let ancestor = dir
+    while (true) {
+      if (yield* isGitDirectory(disk, ancestor)) return true
+      const parent = disk.paths.dirname(ancestor)
+      if (parent === ancestor) return false
+      ancestor = parent
+    }
+  })
+)
+
 const journalPath: {
   (configured: string): (disk: JournalDisk) => Effect.Effect<string, RecordJournalError | PlatformError.PlatformError>
   (disk: JournalDisk, configured: string): Effect.Effect<string, RecordJournalError | PlatformError.PlatformError>
 } = dual(
   2,
   Effect.fn("RecordJournal.path")(function* (
-    { fs, paths }: JournalDisk,
+    disk: JournalDisk,
     configured: string
   ): Effect.fn.Return<string, RecordJournalError | PlatformError.PlatformError> {
-    const path = Str.startsWith(configured, "~/") ? paths.join(Os.homedir(), Str.slice(configured, 2)) : configured
-    if (!paths.isAbsolute(path) || paths.resolve(path) === paths.parse(path).root)
-      return yield* failure("The journal needs an absolute file path")
+    const { fs, paths } = disk
+    const path = expandHome(paths, configured)
+    if (!isRootedFile(paths, path)) return yield* failure("The journal needs an absolute file path")
     const dir = yield* fs.realPath(paths.dirname(path))
     const stat = yield* fs.stat(dir)
-    if (stat.type !== "Directory" || (stat.mode & 0o077) !== 0 || !O.contains(stat.uid, process.getuid?.() ?? -1))
-      return yield* failure("Use an owner-only directory for the record journal")
-    let ancestor = dir
-    const exists = (name: string) =>
-      fs.lstat(paths.join(ancestor, name)).pipe(
-        Effect.as(true),
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
-      )
-    while (true) {
-      if ((yield* exists(".git")) || ((yield* exists("HEAD")) && (yield* exists("objects")) && (yield* exists("refs"))))
-        return yield* failure("The record journal must be outside git")
-      const parent = paths.dirname(ancestor)
-      if (parent === ancestor) break
-      ancestor = parent
-    }
+    if (!isOwnerOnlyDirectory(stat)) return yield* failure("Use an owner-only directory for the record journal")
+    if (yield* insideGit(disk, dir)) return yield* failure("The record journal must be outside git")
     return paths.join(dir, paths.basename(path))
   })
 )
@@ -289,6 +336,33 @@ const complete = Effect.fn("RecordJournal.complete")(function* (
   return entries
 })
 
+type WriteAction = JournalWrite<never, never>["action"]
+
+/** Distinct identifiers: none for a create, exactly one parent for a child, at least one otherwise. */
+const idsFitAction: {
+  (ids: ReadonlyArray<string>): (action: WriteAction) => boolean
+  (action: WriteAction, ids: ReadonlyArray<string>): boolean
+} = dual(
+  2,
+  (action: WriteAction, ids: ReadonlyArray<string>): boolean =>
+    A.dedupe(ids).length === ids.length &&
+    Target.action.guards.Create(action) !== A.isReadonlyArrayNonEmpty(ids) &&
+    (!Target.action.guards.Child(action) || ids.length === 1)
+)
+
+/** The pending entry for a write; a create also gets a fresh name under the target's prefix. */
+const pendingEntry = (options: {
+  readonly input: Pick<JournalWrite<never, never>, "requestId" | "operation" | "action">
+  readonly ids: ReadonlyArray<string>
+  readonly prefix: string
+}) =>
+  RecordList.entry.cases.Pending.makeEffect({
+    operation: options.input.operation,
+    requestId: options.input.requestId,
+    ids: options.ids,
+    ...(Target.action.guards.Create(options.input.action) ? { name: options.prefix + SecureRandom.uuidV4Unsafe() } : {})
+  }).pipe(Effect.mapError(() => failure("Invalid write intent")))
+
 /**
  * Open a journal within the exclusive capture session.
  *
@@ -359,20 +433,9 @@ export class RecordJournal extends Context.Service<RecordJournal, RecordJournalS
                 const ids = yield* S.decodeEffect(selectedIds)(input.ids).pipe(
                   Effect.mapError(() => failure("Invalid selected record identifiers"))
                 )
-                const create = Target.action.guards.Create(input.action)
-                const child = Target.action.guards.Child(input.action)
-                if (
-                  A.dedupe(ids).length !== ids.length ||
-                  (create ? A.isReadonlyArrayNonEmpty(ids) : !A.isReadonlyArrayNonEmpty(ids)) ||
-                  (child && ids.length !== 1)
-                )
+                if (!idsFitAction(input.action, ids))
                   return yield* failure("The selected record identifiers do not match the write")
-                const pending = yield* RecordList.entry.cases.Pending.makeEffect({
-                  operation: input.operation,
-                  requestId: input.requestId,
-                  ids,
-                  ...(create ? { name: prefix + SecureRandom.uuidV4Unsafe() } : {})
-                }).pipe(Effect.mapError(() => failure("Invalid write intent")))
+                const pending = yield* pendingEntry({ input, ids, prefix })
                 const prepared = input.prepare({
                   records,
                   ...(pending.name === undefined ? {} : { name: pending.name })
