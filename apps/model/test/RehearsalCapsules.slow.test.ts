@@ -46,8 +46,10 @@ it.effect(
     const value = "x".repeat(600_000)
     const receipt = yield* Effect.promise(() => storeCapsule(db, value))
     expect(receipt.parts).toBe(10)
-    expect(yield* Effect.promise(() => storeCapsule(db, value))).toEqual(receipt)
-    expect(yield* Effect.promise(() => readCapsule(db, receipt.capsuleSha256))).toBe(value)
+    const value_1 = yield* Effect.promise(() => storeCapsule(db, value))
+    expect(value_1).toEqual(receipt)
+    const value_1 = yield* Effect.promise(() => readCapsule(db, receipt.capsuleSha256))
+    expect(value_1).toBe(value)
     yield* Effect.promise(() =>
       db
         .prepare("UPDATE rehearsal_capsule SET payload=? WHERE part=9")
