@@ -32,6 +32,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthOptions } from "better-auth"
 import { betterAuth } from "better-auth/minimal"
 
+import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
@@ -47,6 +48,19 @@ import {
   resolveAuthSecret
 } from "./BetterAuth.schema.ts"
 import { $I } from "./internal/identity.ts"
+
+/** An HTTP error response is a defect on the server or a refusal by status. */
+const responseOutcome = ({ status }: { readonly status: number }): SpanAttributes => {
+  if (status >= 500) return { "app.outcome": "Defect", "error.type": "BetterAuthError" }
+  return { "app.outcome": status >= 400 ? "Refused" : "Ok" }
+}
+
+const handleOutcome = <E, R>(self: Effect.Effect<Response, E, R>): Effect.Effect<Response, E, R> =>
+  self.pipe(
+    Span.outcome(),
+    Span.after<Response>(responseOutcome),
+    Effect.tapError(() => Span.note({ "app.outcome": "Defect", "error.type": "BetterAuthError" }))
+  )
 
 /**
  * What the driver resolved from the settings, handed to the host's options: the secret to sign with, the public
@@ -245,13 +259,13 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
                   : Effect.fail(failure)
               )
             )
-            const answered = { "http.response.status_code": response.status } as const
-            yield* Span.note(answered)
+            const answered = { "http.response.status_code": response.status, ...responseOutcome(response) } as const
+            yield* Span.note({ "http.response.status_code": response.status })
             // A sign-in, a sign-up or a sign-out is said once, by the endpoint's template and the status: never an
             // email. A read (the session a page asks for) writes no line.
             if (request.method !== "GET") yield* Span.line("Auth request answered", { ...asked, ...answered })
             return response
-          }, Span.outcome())
+          }, handleOutcome)
           const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
             headers: Headers
           ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
@@ -292,31 +306,35 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         yield* router.add(
           "*",
           `${options.basePath}/*`,
-          Effect.fn("BetterAuth.route")(function* (
-            request: HttpServerRequest.HttpServerRequest
-          ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
-            const refused = yield* options.guard(request, auth.publicOrigin)
-            if (O.isSome(refused)) return refused.value
-            // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
-            const web = yield* HttpServerRequest.toWeb(request).pipe(
-              Effect.catch(() =>
-                Effect.die(BetterAuthInvariant.make({ message: "An /api/auth request was not a web request" }))
-              )
-            )
-            // Better Auth answers a refusal itself; one that rejects failed on our side (its database, say). Answered as
-            // a 503 with no body, which the form explains. Log the driver tag, since its cause can carry request data.
-            return yield* auth.handle(web).pipe(
-              Effect.map(HttpServerResponse.fromWeb),
-              Effect.catchTag("BetterAuthError", () =>
-                Effect.as(
-                  Effect.logError("Better Auth could not answer an /api/auth request").pipe(
-                    Effect.annotateLogs("error.type", "BetterAuthError")
-                  ),
-                  HttpServerResponse.empty({ status: 503 })
+          Effect.fn("BetterAuth.route")(
+            function* (
+              request: HttpServerRequest.HttpServerRequest
+            ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+              const refused = yield* options.guard(request, auth.publicOrigin)
+              if (O.isSome(refused)) return refused.value
+              // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
+              const web = yield* HttpServerRequest.toWeb(request).pipe(
+                Effect.catch(() =>
+                  Effect.die(BetterAuthInvariant.make({ message: "An /api/auth request was not a web request" }))
                 )
               )
-            )
-          })
+              // Better Auth answers a refusal itself; one that rejects failed on our side (its database, say). Answered as
+              // a 503 with no body, which the form explains. Log the driver tag, since its cause can carry request data.
+              return yield* auth.handle(web).pipe(
+                Effect.map(HttpServerResponse.fromWeb),
+                Effect.catchTag("BetterAuthError", () =>
+                  Effect.as(
+                    Effect.logError("Better Auth could not answer an /api/auth request").pipe(
+                      Effect.annotateLogs("error.type", "BetterAuthError")
+                    ),
+                    HttpServerResponse.empty({ status: 503 })
+                  )
+                )
+              )
+            },
+            Span.outcome(),
+            Span.after<HttpServerResponse.HttpServerResponse>(responseOutcome)
+          )
         )
       })
     )

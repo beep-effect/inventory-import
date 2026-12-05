@@ -304,7 +304,9 @@ export const inMemoryAppLimited = <E, R>({
     Layer.provide(SignedOutAuth),
     Layer.provide(ai),
     Layer.provide(HttpServer.layerServices),
-    Layer.provideMerge(Observability.layer({ production: false })),
+    // Endpoint handlers capture their build context. Install logging on the serving runtime so the
+    // request can supply its own OTLP logger when the handler runs.
+    Layer.merge(Observability.layer({ production: false })),
     Layer.provideMerge(DevToolsWhenAsked),
     Layer.provide(settingsLayer(settings))
   )

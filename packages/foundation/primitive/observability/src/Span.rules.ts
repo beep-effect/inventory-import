@@ -16,10 +16,11 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
-import type * as Tracer from "effect/Tracer"
+import * as Tracer from "effect/Tracer"
 
 import type { LogAttributes, SpanAttributes, SpanValue } from "./Keys.vocab.ts"
 import { LogKey, Outcome, SpanKind } from "./Keys.vocab.ts"
@@ -181,6 +182,45 @@ const ErrorName = NamedFailure.pipe(
  */
 export const errorType = (error: unknown): string =>
   O.match(S.decodeUnknownOption(ErrorName)(error), { onNone: () => "unknown", onSome: identity })
+
+/**
+ * Keeps the trace identity, status and error type at an export boundary. Exception messages, nested causes and
+ * stacks can contain request data. The exporter receives a fresh cause with only the error type. Log events keep
+ * their names and annotations with the rendered cause removed.
+ *
+ * @category combinators
+ */
+export const withoutExceptionDetails = (tracer: Tracer.Tracer): Tracer.Tracer =>
+  Tracer.make({
+    span(options) {
+      const span = tracer.span(options)
+      const event = span.event
+      span.event = function (name, time, attributes) {
+        event.call(
+          this,
+          name,
+          time,
+          P.isUndefined(attributes) ? attributes : R.filter(attributes, (_value, key) => key !== "effect.cause")
+        )
+      }
+      const end = span.end
+      span.end = function (endTime, exit) {
+        if (Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)) return end.call(this, endTime, exit)
+        const defect = exit.cause.pipe(Cause.findDefect, Result.getSuccess)
+        const exportedExit = O.match(defect, {
+          onSome: (error) => Exit.die(errorType(error)),
+          onNone: () =>
+            O.match(Cause.findErrorOption(exit.cause), {
+              onSome: (error) => Exit.fail(errorType(error)),
+              onNone: () => Exit.fail("unknown")
+            })
+        })
+        end.call(this, endTime, exportedExit)
+      }
+      return span
+    },
+    context: tracer.context
+  })
 
 /**
  * What a cause says on a span: `Interrupted` when nothing but an interrupt ended the work, `Defect` when anything

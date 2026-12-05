@@ -6,7 +6,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
@@ -20,11 +20,14 @@ import * as HttpBody from "effect/http/HttpBody"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestClock from "effect/testing/TestClock"
 
+import { D1Error } from "@beep/d1/D1Error"
+import * as Meter from "@beep/observability/Meter"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
@@ -32,8 +35,8 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { toTracedServe } from "../../src/server/App.layer.ts"
 import { RequestTelemetry } from "../../src/server/RequestTelemetry.service.ts"
-import { OtlpProxyRoute, RequestMetrics, collector } from "../../src/server/Telemetry.layer.ts"
-import { httpDuration } from "../../src/server/Telemetry.metrics.ts"
+import { OtlpProxyRoute, RequestMetrics, collector, routeOf } from "../../src/server/Telemetry.layer.ts"
+import { httpDuration, httpRequests } from "../../src/server/Telemetry.metrics.ts"
 import {
   afterAnswerInto,
   inMemoryApp,
@@ -55,6 +58,7 @@ import { tom } from "./support/members.ts"
 // its own test clock, independently of the exporters' isolate-wide cooldown.
 
 const endpoint = "http://collector.test"
+const statementValue = "synthetic-statement-value"
 
 type Answer = (
   request: HttpClientRequest.HttpClientRequest
@@ -127,6 +131,15 @@ const serving = (settings: Record<string, string>) =>
               "GET",
               "/api/test/telemetry",
               Effect.logWarning("The test route answered").pipe(Effect.as(HttpServerResponse.empty({ status: 200 })))
+            ),
+            HttpRouter.add(
+              "GET",
+              "/api/test/storage-failure",
+              Effect.fail(D1Error.atExecution(new Error(statementValue))).pipe(
+                Effect.withSpan("Synthetic.storage"),
+                Effect.exit,
+                Effect.as(HttpServerResponse.empty({ status: 503 }))
+              )
             )
           ),
           telemetry: RequestTelemetry.layer.pipe(
@@ -175,6 +188,20 @@ it.live(
 )
 
 it.live(
+  "exports the typed refusal from inside an API handler once to Loki",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, LOG_LEVEL: "Info", OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    const answer = yield* served.serve(page("/api/v1/imports/00000000-0000-4000-8000-000000000123", {}))
+    expect(answer.status).toBe(404)
+    yield* settled(served.pending)
+    const logs = A.filter(A.zip(collectorSeen.sent, collectorSeen.bodies), ([path]) => path === "/v1/logs")
+    expect(logs).toHaveLength(1)
+    expect(logs[0]?.[1]).toContain("ImportNotFound")
+  }, Effect.scoped)
+)
+
+it.live(
   "on: every batch names this isolate as one instance, so its counters are one series",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     collectorSeen.reset()
@@ -191,6 +218,25 @@ it.live(
     )
     expect(collectorSeen.bodies.length).toBeGreaterThanOrEqual(4)
     expect(instances.length).toBe(1)
+  }, Effect.scoped)
+)
+
+it.live(
+  "exports an error span with the driver tag and without the underlying statement value",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    collectorSeen.reset()
+    const served = yield* serving({ ...testSettings, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint })
+    expect((yield* served.serve(page("/api/test/storage-failure", {}))).status).toBe(503)
+    yield* settled(served.pending)
+    const traces = pipe(
+      A.zip(collectorSeen.sent, collectorSeen.bodies),
+      A.filter(([path]) => path === "/v1/traces"),
+      A.map(([, body]) => body),
+      A.join("")
+    )
+    expect(traces).toContain("Synthetic.storage")
+    expect(traces).toContain("D1Error")
+    expect(traces).not.toContain(statementValue)
   }, Effect.scoped)
 )
 
@@ -387,31 +433,70 @@ it.effect(
 it.effect(
   "records the handler's elapsed milliseconds in the request duration histogram",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-    const path = "/api/v1/timed/42"
+    const path = "/api/v1/items/42/timed"
     const routes = Layer.merge(
       HttpRouter.add("GET", path, Effect.succeed(HttpServerResponse.empty()).pipe(Effect.delay("1200 millis"))),
       RequestMetrics
     )
     const handle = yield* HttpRouter.toHttpEffect(routes).pipe(Effect.orDie)
     const registry = Metric.MetricRegistry.defaultValue()
-    const duration = Metric.withAttributes(httpDuration, {
+    const labels = {
       "http.request.method": "GET",
-      "http.route": "/api/v1/timed",
+      "http.route": "/api/v1/items",
       "http.response.status_class": "2xx"
-    })
+    }
+    const context = yield* Effect.context<never>()
+    const serve = HttpEffect.toWebHandlerWith<never, HttpServerRequest.HttpServerRequest | Scope.Scope>(
+      Context.add(context, Metric.MetricRegistry, registry)
+    )(handle)
     yield* TestClock.setTime(10_000)
-    const answer = yield* handle.pipe(
-      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(page(path, {}))),
-      Effect.provideService(Metric.MetricRegistry, registry),
-      Effect.orDie,
-      Effect.forkChild({ startImmediately: true })
-    )
+    const answer = yield* Effect.promise(() => serve(page(path, {}))).pipe(Effect.forkChild({ startImmediately: true }))
     yield* TestClock.adjust("1200 millis")
     expect((yield* Fiber.join(answer)).status).toBe(204)
-    const state = yield* Metric.value(duration).pipe(Effect.provideService(Metric.MetricRegistry, registry))
+    const state = yield* Meter.read(httpDuration, labels).pipe(Effect.provideService(Metric.MetricRegistry, registry))
     expect({ count: state.count, sum: state.sum }).toEqual({ count: 1, sum: 1200 })
   })
 )
+
+it.effect(
+  "counts router misses and handler defects under stable request labels",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const path = "/api/v1/items/42/defect"
+    const routes = Layer.merge(
+      HttpRouter.add("GET", path, Effect.die(Invariant.make({ message: "Synthetic telemetry failure" }))),
+      RequestMetrics
+    )
+    const handle = yield* HttpRouter.toHttpEffect(routes).pipe(Effect.orDie)
+    const registry = Metric.MetricRegistry.defaultValue()
+    const context = yield* Effect.context<never>()
+    const serve = HttpEffect.toWebHandlerWith<never, HttpServerRequest.HttpServerRequest | Scope.Scope>(
+      Context.add(context, Metric.MetricRegistry, registry)
+    )(handle)
+    expect((yield* Effect.promise(() => serve(page("/api/v1/synthetic-unknown-resource", {})))).status).toBe(404)
+    expect((yield* Effect.promise(() => serve(page(path, {})))).status).toBe(500)
+    for (const labels of [
+      { "http.route": "other", "http.response.status_class": "4xx" },
+      { "http.route": "/api/v1/items", "http.response.status_class": "5xx" }
+    ]) {
+      const dimensions = { ...labels, "http.request.method": "GET" }
+      const count = yield* Meter.read(httpRequests, dimensions).pipe(
+        Effect.provideService(Metric.MetricRegistry, registry)
+      )
+      const duration = yield* Meter.read(httpDuration, dimensions).pipe(
+        Effect.provideService(Metric.MetricRegistry, registry)
+      )
+      expect([count.count, duration.count]).toEqual([1, 1])
+    }
+  })
+)
+
+it("groups only registered API routes and matches their path boundary", () => {
+  expect(routeOf("/api/v1/activity/batches/a?query=synthetic")).toBe("/api/v1/activity")
+  expect(routeOf("/api/v1/openapi.json")).toBe("/api/v1/openapi.json")
+  expect(routeOf("/api/model/catalog/member")).toBe("/api/model")
+  expect(routeOf("/api/v1/items-private")).toBe("other")
+  expect(routeOf("/synthetic/person")).toBe("other")
+})
 
 it.live(
   "off, the default: nothing is sent, and the page is told so without a failed request",

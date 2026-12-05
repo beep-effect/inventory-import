@@ -182,8 +182,9 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     Layer.provide(options.auth),
     Layer.provide(options.database),
     Layer.provide(HttpServer.layerServices),
-    // Merged, not just provided: the logger, log level and error reporter must be in the context requests run in.
-    Layer.provideMerge(Observability.layer({ production: options.production })),
+    // Endpoint handlers capture their build context. Install logging on the serving runtime so the
+    // request can supply its own OTLP logger when the handler runs.
+    Layer.merge(Observability.layer({ production: options.production })),
     Layer.provideMerge(HttpTracing)
   )
 

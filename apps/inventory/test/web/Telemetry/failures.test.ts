@@ -11,15 +11,22 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Tracer from "effect/Tracer"
 import * as TestConsole from "effect/testing/TestConsole"
+
+import * as Span from "@beep/observability/Span"
 
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { browserReporter, errorType, quietConsole, tagOf } from "@/Telemetry/Failures.layer"
+import { browserReporter, errorType, exportedLogger, quietConsole, tagOf } from "@/Telemetry/Failures.layer"
+import { pageRoute } from "@/Telemetry/Otlp.layer"
 
 /** A deployed stage's browser logging: the quiet console alone, the reporter, and a console the test reads. */
 const deployed = Layer.mergeAll(Logger.layer([quietConsole]), ErrorReporter.layer([browserReporter])).pipe(
@@ -126,4 +133,46 @@ describe("a failure's tag", () => {
     expect(tagOf(new DOMException("moved", "NotReadableError"))).toEqual(O.some("NotReadableError"))
     expect(tagOf("text")).toEqual(O.none())
   })
+})
+
+it.effect(
+  "keeps registered browser log fields and strips failure details before OTLP",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const logs: Array<{ readonly message: unknown; readonly cause: Cause.Cause<unknown> }> = []
+    const logger = exportedLogger(
+      Logger.make(({ message, cause }) => {
+        logs.push({ message, cause })
+      })
+    )
+    const services = yield* Layer.build(Layer.merge(Logger.layer([logger]), ErrorReporter.layer([browserReporter])))
+    yield* Effect.logWarning("A synthetic refusal", {
+      url: address,
+      "upload.rows": 3,
+      "import.result": { url: address }
+    }).pipe(Effect.provideContext(services))
+    const defect = Cause.die(Invariant.make({ message: address }))
+    yield* ErrorReporter.report(defect).pipe(Effect.provideContext(services))
+    expect(logs).toEqual([
+      { message: ["A synthetic refusal", { "upload.rows": 3 }], cause: Cause.empty },
+      { message: ["A defect in the browser"], cause: Cause.empty }
+    ])
+  }, Effect.scoped)
+)
+
+it.effect(
+  "retains the trace and failure kind without sending the defect message in the span exit",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const span = yield* Effect.makeSpan("browser.defect").pipe(
+      Effect.provideService(Tracer.Tracer, Span.withoutExceptionDetails(Tracer.nativeTracer))
+    )
+    span.end(1n, Exit.die(Invariant.make({ message: address })))
+    const exit = Match.valueTags(span.status, { Ended: (ended) => O.some(ended.exit), Started: () => O.none() })
+    expect(exit).toEqual(O.some(Exit.die("Invariant")))
+  })
+)
+
+it("uses a stable page label for known and unknown page paths", () => {
+  expect(pageRoute("/items/a")).toBe("/items")
+  expect(pageRoute("/")).toBe("/")
+  expect(pageRoute("/synthetic-unknown")).toBe("other")
 })

@@ -256,9 +256,7 @@ export const inventory = Effect.gen(function* () {
   // exactly when the site's address is `https:`: on every deployed stage, and not under `alchemy dev`, where the site
   // answers on `http://localhost:1337`. The names they are bound under are the Worker's (`modelWorkerEnv`), never
   // written here, so neither side can rename one alone.
-  // Its own spans, logs and metrics go where the site's traces and logs go, by the same rule (`sendsTo`), and nowhere
-  // when that is nowhere: the Worker is handed the collector's base address and header, never a variable's name. Its
-  // own default is none, so this line is all that turns it on: the plan guard's test reads that it is here.
+  // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const dev = yield* Alchemy.ALCHEMY_DEV
   // A personal stage that keeps its data names its two Workers itself, so a restart of `bun run dev` finds the
   // Durable Objects' records on disk where the last start left them (their folders are named after the Worker); any
@@ -267,6 +265,12 @@ export const inventory = Effect.gen(function* () {
   const previewBuild = personal && dev && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
+  const localCollector = dev
+    ? O.map(R.get(localSettings, "OTEL_EXPORTER_OTLP_ENDPOINT"), (endpoint) => ({
+        endpoint,
+        ...O.getSomesStruct({ headers: R.get(localSettings, "OTEL_EXPORTER_OTLP_HEADERS") })
+      }))
+    : O.none()
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
     kept
@@ -282,7 +286,10 @@ export const inventory = Effect.gen(function* () {
         database,
         secret: signInSecret,
         secureCookies: !dev,
-        ...R.getSomes({ authDatabase: O.map(trial, ({ connection }) => connection) })
+        ...O.getSomesStruct({
+          authDatabase: O.map(trial, ({ connection }) => connection),
+          localTelemetry: localCollector
+        })
       })
     ),
     Effect.provideService(
@@ -385,7 +392,14 @@ export const inventory = Effect.gen(function* () {
     ...O.match(trial, { onNone: () => ({}), onSome: ({ subdomain }) => ({ authSenderReady: subdomain.enabled }) }),
     model: O.isSome(modelKey) ? "a model answers" : "the rules answer",
     signUp: O.isSome(signUp) ? "the named emails" : "closed",
-    telemetry: O.isSome(sendsTo) ? "traces and logs go to the collector its environment names" : "kept in Cloudflare",
+    telemetry:
+      personal && dev
+        ? O.isSome(localCollector)
+          ? "the site and model Workers send traces, logs and metrics to the configured collector"
+          : "local export is off"
+        : O.isSome(sendsTo)
+          ? "traces and logs go to the collector its environment names"
+          : "kept in Cloudflare",
     opens: O.isSome(mayOpen) ? "for the named emails only, after Cloudflare Access" : "for anyone; sign-in is the lock",
     testAccountPassword: testPassword.shown
   }

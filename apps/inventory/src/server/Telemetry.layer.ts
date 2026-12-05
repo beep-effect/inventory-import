@@ -17,6 +17,7 @@
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Clock from "effect/Clock"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
@@ -42,6 +43,7 @@ import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
+import * as HttpMethod from "effect/http/HttpMethod"
 import * as HttpMiddleware from "effect/http/HttpMiddleware"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -55,31 +57,46 @@ import * as OtlpTracer from "effect/observability/OtlpTracer"
 
 import { relay } from "alchemy/TelemetryRelay"
 
-import { logSettings, loggers } from "@beep/observability/Logging"
+import { logSettings, loggers, withoutCauseDetails } from "@beep/observability/Logging"
 import * as Meter from "@beep/observability/Meter"
+import * as Span from "@beep/observability/Span"
 
 import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
+import { modelRoutePrefix } from "../api/Model.contract.ts"
 import { OtlpSignal, OtlpStatus, otlpPrefix, otlpSignalPath, otlpStatusPath } from "../api/Otlp.contract.ts"
+import { Api, apiPrefix, docsPath, openApiPath } from "../api/v1/Api.contract.ts"
 import type { RequestExports } from "./RequestTelemetry.service.ts"
 import { Collector } from "./RequestTelemetry.service.ts"
 import { requestSourceOf } from "./SameOrigin.layer.ts"
 import { telemetrySettings } from "./Settings.config.ts"
 import { httpDuration, httpRequests } from "./Telemetry.metrics.ts"
 
+const namedRoutes = [
+  ...A.map(R.keys(Api.groups), (group) => `${apiPrefix}/${group}`),
+  "/api/auth",
+  modelRoutePrefix,
+  otlpPrefix
+]
+const documentRoutes: ReadonlyArray<string> = [openApiPath, docsPath]
+
 /**
- * The part of a path that says which part of the API was asked, without ids: "/api/v1/activity/batches/42/take-back"
- * is "/api/v1/activity", "/api/auth/sign-in/email" is "/api/auth".
+ * The registered API group or document requested, or "other" for an unknown path. Every name is fixed, so a
+ * request for a missing route cannot add a new metric series or put its path in a span name.
  *
  * @example
  * routeOf("/api/v1/activity/batches") // "/api/v1/activity"
  */
-export const routeOf = (path: string): string => {
-  const parts = Str.split(A.headNonEmpty(Str.split(path, "?")), "/")
-  return A.join(A.take(parts, parts[2] === "v1" ? 4 : 3), "/")
+export const routeOf = (url: string): string => {
+  const path = A.headNonEmpty(Str.split(url, "?"))
+  const route = A.findFirst(namedRoutes, (route) => path === route || Str.startsWith(`${route}/`)(path))
+  if (O.isSome(route)) return route.value
+  return A.contains(documentRoutes, path) ? path : "other"
 }
+
+const methodOf = (method: string): string => (HttpMethod.isHttpMethod(method) ? method : "OTHER")
 
 /**
  * When the collector last could not be reached. Its exporters retry a batch for about three seconds
@@ -139,7 +156,11 @@ export const collector = (build: { readonly production: boolean }) =>
           Layer.effect(Tracer.Tracer, OtlpTracer.make({ ...options, url: url("traces") })),
           Layer.effectDiscard(OtlpMetrics.make({ ...options, url: url("metrics") })),
           // `Logger.layer` replaces the loggers, so the tracer's is listed: a line stays an event on its span.
-          Logger.layer([loggers[log.format], Logger.tracerLogger, OtlpLogger.make({ ...options, url: url("logs") })])
+          Logger.layer([
+            loggers[log.format],
+            Logger.tracerLogger,
+            OtlpLogger.make({ ...options, url: url("logs") }).pipe(Effect.map(withoutCauseDetails))
+          ])
         ).pipe(
           Layer.provideMerge(OtlpExporter.layerFlusher),
           Layer.provide(OtlpSerialization.layerJson),
@@ -155,7 +176,7 @@ export const collector = (build: { readonly production: boolean }) =>
             return { tracer: Tracer.nativeTracer, context: Context.empty() }
           }
           const context = yield* Layer.buildWithScope(exporters, scope)
-          const tracer = Context.get(context, Tracer.Tracer)
+          const tracer = Span.withoutExceptionDetails(Context.get(context, Tracer.Tracer))
           // Decide once per request. An unselected request still has trace ids, logs and metrics.
           const selected = settings.traceSamplingRate === 1 || (yield* Random.next) < settings.traceSamplingRate
           return {
@@ -177,16 +198,21 @@ export const RequestMetrics = HttpRouter.middleware(
   Effect.fnUntraced(function* (
     httpEffect: Effect.Effect<HttpServerResponse.HttpServerResponse, Types.unhandled>
   ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, Types.unhandled, HttpServerRequest.HttpServerRequest> {
-    const request = yield* HttpServerRequest.HttpServerRequest
-    const [took, response] = yield* Effect.timed(httpEffect)
-    const labels = {
-      "http.request.method": request.method,
-      "http.route": routeOf(request.url),
-      "http.response.status_class": `${Math.floor(response.status / 100)}xx`
-    }
-    yield* Meter.put(httpRequests, labels, 1)
-    yield* Meter.put(httpDuration, labels, Duration.toMillis(took))
-    return response
+    const started = yield* Clock.currentTimeNanos
+    return yield* HttpEffect.withPreResponseHandler(
+      httpEffect,
+      Effect.fnUntraced(function* (request, response): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+        const ended = yield* Clock.currentTimeNanos
+        const labels = {
+          "http.request.method": methodOf(request.method),
+          "http.route": routeOf(request.url),
+          "http.response.status_class": `${Math.floor(response.status / 100)}xx`
+        }
+        yield* Meter.put(httpRequests, labels, 1)
+        yield* Meter.put(httpDuration, labels, Duration.toMillis(Duration.nanos(ended - started)))
+        return response
+      })
+    )
   }),
   { global: true }
 )
@@ -226,7 +252,7 @@ export const RequestReference = HttpRouter.middleware(
  */
 export const HttpTracing = Layer.mergeAll(
   Layer.succeed(HttpMiddleware.TracerDisabledWhen, (request) => Str.startsWith(otlpPrefix)(request.url)),
-  Layer.succeed(HttpMiddleware.SpanNameGenerator, (request) => `${request.method} ${routeOf(request.url)}`)
+  Layer.succeed(HttpMiddleware.SpanNameGenerator, (request) => `${methodOf(request.method)} ${routeOf(request.url)}`)
 )
 
 // Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
