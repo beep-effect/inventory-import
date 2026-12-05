@@ -324,6 +324,15 @@ its first attempt. The [reference run](https://github.com/beep-effect/inventory-
 advanced `reference` to the merge commit. GitHub returned the same SHA for the ref, and the orchestrator received
 that pin for a fresh item-field trial using the hosted draft-PR route.
 
+The fresh agent opened [draft #1144](https://github.com/beep-effect/inventory-import/pull/1144) one commit beyond
+the pin, at `28bdf6f7`. GitHub could not test the conflicting draft. The agent pushed `71c42d9a` without help,
+and GitHub started [CI](https://github.com/beep-effect/inventory-import/actions/runs/47459843418). The first build
+shard reported a catalog-host type error, a stored-row schema validation failure and an aisle-label error-path
+mismatch. The documentation law named missing `@category` tags. The slow migration-command test reported that
+its database had no `item.aisleLabel` column. The separate
+[Preview run](https://github.com/beep-effect/inventory-import/actions/runs/47459843427) reported a Worker startup
+CPU limit. The trial's final receipt and CI result are pending.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
