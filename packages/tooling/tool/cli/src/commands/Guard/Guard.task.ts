@@ -110,10 +110,13 @@ const pollOnce = Effect.fnUntraced(function* (input: {
 })
 
 /** Deliver every target in order. The first stop gets another poll if both its witness and fallback disappear. */
-const phaseAfterSend = Effect.fnUntraced(function* (
-  phase: GuardPhase,
-  step: Extract<GuardStep, { readonly _tag: "Send" }>
-): Effect.fn.Return<GuardPhase, never, ProcessTable | ProcessSignals> {
+const phaseAfterSend = Effect.fnUntraced(function* ({
+  phase,
+  step
+}: {
+  readonly phase: GuardPhase
+  readonly step: Extract<GuardStep, { readonly _tag: "Send" }>
+}): Effect.fn.Return<GuardPhase, never, ProcessTable | ProcessSignals> {
   const deliver = (targets: ReadonlyArray<SignalTarget>) =>
     Effect.forEach(targets, (target) => sendProved({ target, signal: step.signal }), { concurrency: 1 })
   const sent = yield* deliver(step.targets)
@@ -143,7 +146,7 @@ export const keepGuard = Effect.fn("Guard.keep")(function* (
   for (;;) {
     const step: GuardStep = yield* pollOnce({ order, phase, self: own.pid })
     if (GuardStep.$is("Exit")(step)) return step.end
-    phase = GuardStep.$is("Send")(step) ? yield* phaseAfterSend(phase, step) : step.next
+    phase = GuardStep.$is("Send")(step) ? yield* phaseAfterSend({ phase, step }) : step.next
     yield* Effect.sleep(pollEvery(phase))
   }
 })

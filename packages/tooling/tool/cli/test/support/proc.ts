@@ -214,13 +214,15 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     })
     const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
     const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
+    const cwd: ProcessTableShape["cwd"] = unknownCwd
+    const openPaths: ProcessTableShape["openPaths"] = Effect.succeed(A.empty<string>())
     return ProcessTable.of({
       stats,
       stat,
       memory,
       commandLine,
-      cwd: unknownCwd,
-      openPaths: Effect.succeed(A.empty<string>()),
+      cwd,
+      openPaths,
       uptime,
       host,
       self,
@@ -299,13 +301,15 @@ export const tableOver = (input: {
     })
     const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
     const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
+    const cwd: ProcessTableShape["cwd"] = unknownCwd
+    const openPaths: ProcessTableShape["openPaths"] = Effect.succeed(A.empty<string>())
     return ProcessTable.of({
       stats,
       stat,
       memory,
       commandLine,
-      cwd: unknownCwd,
-      openPaths: Effect.succeed(A.empty<string>()),
+      cwd,
+      openPaths,
       uptime,
       host,
       self,

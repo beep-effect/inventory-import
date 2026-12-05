@@ -21,6 +21,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -213,7 +214,7 @@ const tableAt = Effect.fnUntraced(function* (input: {
         Effect.asSome,
         Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
       )
-    const namesWhilePresent = (directory: string, owner: string) =>
+    const namesWhilePresent = ({ directory, owner }: { readonly directory: string; readonly owner: string }) =>
       fs
         .readDirectory(directory)
         .pipe(
@@ -229,27 +230,29 @@ const tableAt = Effect.fnUntraced(function* (input: {
       const pids = A.filter(names, (name) => O.isSome(pidOfName(name)))
       const paths = yield* Effect.forEach(
         pids,
-        (pid) =>
-          Effect.gen(function* () {
-            const owner = path.join(procRoot, pid)
-            const tasks = path.join(owner, "task")
-            const tids = yield* namesWhilePresent(tasks, owner)
-            return yield* Effect.forEach(
-              tids,
-              (tid) =>
-                Effect.gen(function* () {
-                  const task = path.join(tasks, tid)
-                  const descriptors = path.join(task, "fd")
-                  const working = yield* linkedPath(path.join(task, "cwd"))
-                  const fds = yield* namesWhilePresent(descriptors, task)
-                  const targets = yield* Effect.forEach(fds, (fd) => linkedPath(path.join(descriptors, fd)), {
-                    concurrency: 1
-                  })
-                  return A.getSomes([working, ...targets])
-                }),
-              { concurrency: 1 }
-            )
-          }),
+        Effect.fnUntraced(function* (
+          pid: string
+        ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, PlatformError.PlatformError> {
+          const owner = path.join(procRoot, pid)
+          const tasks = path.join(owner, "task")
+          const tids = yield* namesWhilePresent({ directory: tasks, owner })
+          return yield* Effect.forEach(
+            tids,
+            Effect.fnUntraced(function* (
+              tid: string
+            ): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError> {
+              const task = path.join(tasks, tid)
+              const descriptors = path.join(task, "fd")
+              const working = yield* linkedPath(path.join(task, "cwd"))
+              const fds = yield* namesWhilePresent({ directory: descriptors, owner: task })
+              const targets = yield* Effect.forEach(fds, (fd) => linkedPath(path.join(descriptors, fd)), {
+                concurrency: 1
+              })
+              return A.getSomes([working, ...targets])
+            }),
+            { concurrency: 1 }
+          )
+        }),
         { concurrency: 16 }
       )
       return A.dedupe(A.filter(A.flatten(A.flatten(paths)), path.isAbsolute))
