@@ -19,6 +19,7 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
@@ -31,6 +32,7 @@ import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCel
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -40,7 +42,13 @@ import { noLevel } from "@inventory/catalog-domain/values/Level.value"
 import { catalogModel } from "@inventory/catalog-web/Catalog.runtime"
 import { lineGroups } from "@inventory/catalog-web/Draft/LeftOver.rules"
 import { retryQueuedReviewAct } from "@inventory/catalog-web/Draft/RetryQueuedReviewAct.rules"
-import { acknowledgeAct, resumeActs, sendNextAct } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+import {
+  acknowledgeAct,
+  applyReviewReceipt,
+  resumeActs,
+  sendNextAct,
+  waitingReviewPress
+} from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
 import {
   ReviewQueueNotKept,
   claimReviewAct,
@@ -60,6 +68,7 @@ import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedRevie
 import {
   ActHeld,
   ActNotSaved,
+  ActSent,
   ActWaiting,
   ReviewActEntry
 } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
@@ -72,6 +81,7 @@ import {
   retryLiveReviewOf,
   settleLiveReviewOf
 } from "@inventory/catalog-web/Review/LiveReview.atoms"
+import { modelMatchNoticesOf } from "@inventory/catalog-web/Review/MatchNotices.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
@@ -81,6 +91,7 @@ import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
+import { stage, textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { makeWebLocks } from "../support/webLocks.adapter.ts"
 
@@ -708,6 +719,123 @@ it.effect(
     expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
     expect(A.some(writes, (saved) => Str.includes('"state":"Sent"')(saved))).toBe(true)
     expect(warnings).toEqual([0])
+  })
+)
+
+it.each([{ opening: 1 }, { madeOn: 1 }, { saw: 1 }, { sawUndone: 1 }, { sawGroup: 1 }, { redoes: O.some(1) }])(
+  "keeps the row guard captured by a different view or a history redo (%o)",
+  (changed) => {
+    const first = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const next = QueuedReviewAct.make({
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      command: DecideRow.Command.make({ ...press, ...changed })
+    })
+    expect(waitingReviewPress([ActSent.make({ act: first })], next)).toEqual(ActWaiting.make({ act: next }))
+  }
+)
+
+it("a receipt advances only the waiting press linked to it, even after restoring the queue", () => {
+  const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+  const later = QueuedReviewAct.make({
+    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+    command: DecideRow.Command.make({ ...press, step: "put-back", flags: "{}" })
+  })
+  const independent = QueuedReviewAct.make({
+    ...later,
+    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
+  })
+  const sending = [ActSent.make({ act: original })]
+  const restored = resumeActs([...sending, waitingReviewPress(sending, later), ActWaiting.make({ act: independent })])
+  const claimed = O.getOrThrow(sendNextAct(restored))
+  const remaining = applyReviewReceipt(claimed.queue, claimed.act, 4)
+  expect(remaining).toMatchObject([
+    { act: { commandId: later.commandId, command: { saw: 4, sawGroup: 0, madeOn: 0, sawUndone: 0 } } },
+    { act: independent }
+  ])
+})
+
+it.effect(
+  "a fresh untick and retick survive a colleague's rematch while the first accept is awaiting its reply",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* installTabStorage()
+    const file = yield* stage(textFile("First,Second\nA-1,B-2"))
+    const world = yield* modelWorld({ importId, table: file, owner: ana, members: [ana, dana] })
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const columns = (index: number) =>
+      S.encodeEffect(ColumnsText)({ ...fieldColumnsOf([]), sku: ColumnAt.make({ index }) }).pipe(Effect.orDie)
+    const firstMapping = yield* columns(0)
+    yield* sender.MatchColumn({ importId, columns: firstMapping, saw: 0, opening: 0 }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const recorded = yield* Deferred.make<void>()
+    const releaseReply = yield* Deferred.make<void>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: (...sent: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...sent).pipe(
+            Effect.tap(() => world.drain),
+            Effect.tap(() =>
+              sent[0].step === "first-accept"
+                ? Deferred.succeed(recorded, undefined).pipe(Effect.andThen(Deferred.await(releaseReply)))
+                : Effect.void
+            )
+          )
+      }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (off) => Effect.sync(off)
+    )
+    yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const toggle = ({ step, checked }: { readonly step: string; readonly checked: boolean }) =>
+      registry.set(
+        liveReviewPressOf(importId),
+        Act.cases.Row.make({
+          type: "Row",
+          step,
+          row: press.row,
+          label: checked ? "Accept SKU" : "Untick SKU",
+          decision: ReviewDecision.make({ accepted: checked ? ["sku"] : [] })
+        })
+      )
+    const waitForPending = (count: number) =>
+      AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+        Stream.filter((waiting) => waiting === count),
+        Stream.take(1),
+        Stream.runDrain
+      )
+
+    toggle({ step: "first-accept", checked: true })
+    yield* Deferred.await(recorded)
+    const remapped = yield* columns(1)
+    yield* colleague.MatchColumn({ importId, columns: remapped, saw: 1, opening: 0 }).pipe(Effect.orDie)
+    yield* world.drain
+    // The new matching reaches Review before the earlier request gets its reply.
+    const fresh = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    registry.set(read, fresh)
+    expect(registry.get(modelMatchNoticesOf(importId))).toMatchObject([
+      {
+        key: "matching:2:sku:accept",
+        text: "Dana matched SKU again: 1 accepted proposal was taken back, on row 2. Each row shows what it reads now, to decide again."
+      }
+    ])
+    toggle({ step: "untick-on-new-match", checked: false })
+    yield* waitForPending(2)
+    toggle({ step: "retick-on-new-match", checked: true })
+    yield* waitForPending(3)
+    yield* Deferred.succeed(releaseReply, undefined)
+    // A refused act also ends the wait so failures show the held lines and the persisted row.
+    const settled = Atom.readable((get) => get(liveReviewWaitingOf(importId)) === get(liveReviewNotSavedOf(importId)))
+    yield* AtomRegistry.toStream(registry, settled).pipe(Stream.filter(Boolean), Stream.take(1), Stream.runDrain)
+    const final = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    expect({ decisions: final.decisions, held: registry.get(liveReviewLinesOf(importId)) }).toMatchObject({
+      decisions: [{ row: press.row, by: ana.id, decision: { accepted: ["sku"] } }]
+    })
+    expect(registry.get(liveReviewLinesOf(importId))).toEqual({})
   })
 )
 

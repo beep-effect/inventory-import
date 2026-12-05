@@ -52,6 +52,20 @@ export declare namespace HostedModel {
 }
 
 /**
+ * The model gateway's internal assertion of the member in a live read's address.
+ *
+ * @category constants
+ */
+export const addressedMemberHeader = "x-model-addressed-member"
+
+/**
+ * The query parameter containing the model transport's serialized live read.
+ *
+ * @category constants
+ */
+export const modelLiveReadParam = "read"
+
+/**
  * Which of a model's two APIs a path's second segment names.
  *
  * @category schemas
@@ -81,9 +95,9 @@ export declare namespace ApiSegment {
 }
 
 /**
- * Where a member's page reaches `model` on the Worker: `/usage/member`. A live read's address adds the member's id as
- * its last segment (decided by the rule on 2026-11-27, for Benjamin to overrule), so a path under it is the member's
- * too.
+ * The canonical member route on the model Worker, such as `/usage/member`. New clients send the addressed member
+ * in the public URL's `member` query parameter. The site also accepts the legacy member suffix and forwards the
+ * canonical route with the member assertion in an internal header. The model checks it against the live session.
  *
  * @category behaviour
  */

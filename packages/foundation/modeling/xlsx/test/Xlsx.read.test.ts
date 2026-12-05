@@ -449,6 +449,26 @@ describe("layout", () => {
   )
 
   it.effect(
+    "reads absolute cell columns and reports malformed or out-of-range references",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
+      const xml = sheet(
+        '<row r="1"><c r="$AA$00"><v>1</v></c><c r="XFD1"><v>2</v></c></row>' +
+          '<row r="2"><c r="XFE2"><v>3</v></c><c r="B$"><v>4</v></c><c r="C2?"><v>5</v></c></row>'
+      )
+      const found = yield* readOf({ sheets: [{ name: "S", xml }] }, XlsxReadOptions.default)
+      expect(grid(first(found))).toEqual([
+        [1, "26:1", "16383:2"],
+        [2, "0:3", "1:4", "2:5"]
+      ])
+      expect(A.map(found.warnings, (warning) => warning.finding)).toEqual([
+        { kind: "BadAddress", sheet: "S", row: 2, raw: "XFE2" },
+        { kind: "BadAddress", sheet: "S", row: 2, raw: "B$" },
+        { kind: "BadAddress", sheet: "S", row: 2, raw: "C2?" }
+      ])
+    })
+  )
+
+  it.effect(
     "places invalid explicit references after the previous one and keeps the first repeated cell",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
       const xml = sheet(
