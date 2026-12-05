@@ -25,6 +25,7 @@ import { captureSession } from "./CaptureSession.task.ts"
 import { installCaptureSocket } from "./CaptureSocket.task.ts"
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
+import { installSocketGuard } from "./ReadGuard.task.ts"
 import type { RecordJournalError } from "./RecordJournal.service.ts"
 import { Target } from "./Target.schema.ts"
 
@@ -110,7 +111,13 @@ export const captureCommand = Command.make(
       target: policy,
       targetDirectory: paths.dirname(paths.resolve(target)),
       headless,
-      install: (input) => installCaptureHttp(input).pipe(Effect.andThen(installCaptureSocket(input))),
+      // Sockets first: the page guard refuses a socket kind no route can hold, and capture's own socket route, the later
+      // one, takes every WebSocket. Then the browser-wide hold, which replaces the page that ran before it.
+      install: (input) =>
+        installSocketGuard({
+          context: input.context,
+          onRefusal: (refused) => input.onRefusal("socket-upgrade", refused.reason)
+        }).pipe(Effect.andThen(installCaptureSocket(input)), Effect.andThen(installCaptureHttp(input))),
       finish: stdio.stdin.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead, Effect.asVoid)
     })
     const [archive] = run.result.files

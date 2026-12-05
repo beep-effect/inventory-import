@@ -11,10 +11,12 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { Browser, BrowserContext } from "playwright-core"
+import type { Browser, BrowserContext, Frame } from "playwright-core"
 
+import type { FailReason } from "./BrowserGuard.schema.ts"
 import {
   BrowserSession,
   DocumentTargetType,
@@ -56,6 +58,50 @@ export interface BrowserRequest {
  * @category models
  */
 export type RequestJudge = (request: BrowserRequest) => Effect.Effect<Decision>
+
+/**
+ * A reply the guard gives a held request in place of its server
+ *
+ * @category models
+ */
+export interface HeldReply {
+  readonly status: number
+  readonly headers: Readonly<Record<string, string>>
+  readonly body: Uint8Array
+}
+
+/**
+ * A request held by the browser-wide guard, with the three ways to settle it
+ *
+ * @category models
+ */
+export interface HeldRequest {
+  /** The address as the target asked for it, its fragment included. */
+  readonly url: string
+  readonly method: string
+  readonly headers: Readonly<Record<string, string>>
+  /** The exact bytes of the body, when the request has one. */
+  readonly body: Uint8Array | undefined
+  /** The protocol's resource type: Document, XHR, Fetch, EventSource and more. */
+  readonly resourceType: string
+  /** The frame that sent it, when a frame did. */
+  readonly frameId: string | undefined
+  /** Whether it follows a redirect the guard answered. */
+  readonly redirected: boolean
+  /** Send the request to its server as it is. */
+  readonly proceed: Effect.Effect<void, string>
+  /** Answer the request with this reply; it never reaches its server. */
+  readonly fulfill: (reply: HeldReply) => Effect.Effect<void, string>
+  /** Fail the request; it never reaches its server. */
+  readonly fail: (reason: FailReason) => Effect.Effect<void, string>
+}
+
+/**
+ * The handler of every held request: it settles the request itself. One that fails leaves the request refused.
+ *
+ * @category models
+ */
+export type RequestHandler = (request: HeldRequest) => Effect.Effect<void, string>
 
 /**
  * The script run in every worker before its own: the worker's socket constructors become refusals that cannot be
@@ -160,16 +206,61 @@ const isWorker = S.is(WorkerTargetType)
 const isDocument = S.is(DocumentTargetType)
 const hasException = (result: unknown): boolean =>
   P.isObject(result) && Reflect.get(result, "exceptionDetails") !== undefined
+const utf8 = new TextEncoder()
+const text = new TextDecoder("utf-8")
+
+// The exact bytes of a paused request's body: its base64 parts, or the body Chrome gives on request. A body with a
+// part Chrome does not carry (a file of a form) cannot be read, and the request is refused.
+const bodyOf = Effect.fnUntraced(function* ({
+  session,
+  paused
+}: {
+  readonly session: object
+  readonly paused: RequestPaused
+}): Effect.fn.Return<O.Option<Uint8Array>, string> {
+  const { requestId, request } = paused
+  const entries = request.postDataEntries
+  if (entries !== undefined && A.isReadonlyArrayNonEmpty(entries)) {
+    const parts = A.map(entries, (entry) => entry.bytes)
+    if (A.some(parts, P.isUndefined)) return yield* Effect.fail("Could not read a request's body")
+    const decoded = A.map(parts, (part) => Buffer.from(part ?? "", "base64"))
+    const whole = new Uint8Array(A.reduce(decoded, 0, (length, part) => length + part.length))
+    let at = 0
+    for (const part of decoded) {
+      whole.set(part, at)
+      at += part.length
+    }
+    return O.some(whole)
+  }
+  if (request.postData !== undefined) return O.some(utf8.encode(request.postData))
+  if (request.hasPostData !== true) return O.none()
+  const fetched = yield* send({ session, method: "Fetch.getRequestPostData", params: { requestId } }).pipe(
+    Effect.map(decodeBody)
+  )
+  if (O.isNone(fetched)) return yield* Effect.fail("Could not read a request's body")
+  return O.some(utf8.encode(fetched.value.postData))
+})
 
 /**
- * Hold every request of every target of a browser until the judge releases it, and refuse every worker's sockets
+ * The DevTools frame identifier of a Playwright frame, as a held request's `frameId` names it
+ *
+ * @category programs
+ */
+export const frameIdOf = (frame: Frame): O.Option<string> => {
+  const server = serverOf(frame)
+  const id: unknown = P.isObject(server) ? Reflect.get(server, "_id") : undefined
+  return P.isString(id) ? O.some(id) : O.none()
+}
+
+/**
+ * Hold every request of every target of a browser until the handler settles it, and refuse every worker's sockets
  *
  * **Details**
  *
  * The guard attaches to the browser itself over Playwright's own DevTools connection and enables the Fetch domain for
  * every request, so a page, a popup (`about:blank` included, now or later), a frame, and a dedicated, shared or
- * service worker are held alike. A request the judge passes is continued; any other is failed and handed to
- * `onRefusal`, and so is one the judge could not judge. Every new target is attached to before it runs
+ * service worker are held alike. The handler settles each one: sends it, answers it in its server's place, or fails
+ * it. One the handler fails on, or whose body cannot be read, is failed and handed to `onRefusal`. Every new target is attached to before it runs
  * (`waitForDebuggerOnStart`, flattened): a worker's `WebSocket`, `WebSocketStream` and `WebTransport` become
  * refusals ({@link refuseWorkerSockets}), its own new targets are attached to the same way, and only then is it
  * resumed. A page, frame or worker already running when the guard attaches is closed (a page replaced by a blank
@@ -186,13 +277,16 @@ const hasException = (result: unknown): boolean =>
  *
  * @category programs
  */
-export const interceptBrowser = Effect.fn("Map.interceptBrowser")(function* (input: {
+export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
   readonly owner: Browser | BrowserContext
-  readonly judge: RequestJudge
+  readonly handle: RequestHandler
   readonly onRefusal: (refused: Refused) => void
 }): Effect.fn.Return<void, string> {
-  const { owner, judge, onRefusal } = input
+  const { owner, handle, onRefusal } = input
   const connection = yield* browserConnectionOf(owner)
+  const contexts = "contexts" in owner ? owner.contexts() : [owner]
+  // The pages already open: each ran before the guard and is replaced, and Playwright must see it go.
+  const before = A.flatMap(contexts, (context) => context.pages())
   if (A.some(intercepted, (entry) => entry === connection)) return
   intercepted = A.append(intercepted, connection)
   const root: unknown = Reflect.get(connection, "rootSession")
@@ -205,30 +299,37 @@ export const interceptBrowser = Effect.fn("Map.interceptBrowser")(function* (inp
     Effect.mapError(() => "Could not attach to the browser")
   )
 
-  const answer = Effect.fnUntraced(function* ({
+  const held = Effect.fnUntraced(function* ({
     session,
     paused
   }: {
     readonly session: object
     readonly paused: RequestPaused
-  }): Effect.fn.Return<void, string> {
+  }): Effect.fn.Return<HeldRequest, string> {
     const { requestId, request } = paused
-    const fetched =
-      request.postData === undefined && request.hasPostData === true
-        ? yield* send({ session, method: "Fetch.getRequestPostData", params: { requestId } }).pipe(
-            Effect.map((result) => O.map(decodeBody(result), ({ postData }) => postData))
-          )
-        : O.fromUndefinedOr(request.postData)
-    if (request.hasPostData === true && O.isNone(fetched)) return yield* Effect.fail("Could not read a request's body")
-    const decision = yield* judge({
-      url: request.url,
+    const body = yield* bodyOf({ session, paused })
+    const settle = (answer: { readonly method: string; readonly params: object }) =>
+      send({ session, method: answer.method, params: { requestId, ...answer.params } }).pipe(Effect.asVoid)
+    return {
+      url: request.url + (request.urlFragment ?? ""),
       method: request.method,
       headers: request.headers,
-      ...(O.isSome(fetched) ? { body: fetched.value } : {})
-    })
-    if (Decisions.guards.Pass(decision))
-      return yield* send({ session, method: "Fetch.continueRequest", params: { requestId } }).pipe(Effect.asVoid)
-    return yield* Effect.fail(Decisions.guards.Refuse(decision) ? decision.reason : "Refused by the guard")
+      body: O.getOrUndefined(body),
+      resourceType: paused.resourceType ?? "Other",
+      frameId: paused.frameId,
+      redirected: paused.redirectedRequestId !== undefined,
+      proceed: settle({ method: "Fetch.continueRequest", params: {} }),
+      fulfill: (reply) =>
+        settle({
+          method: "Fetch.fulfillRequest",
+          params: {
+            responseCode: reply.status,
+            responseHeaders: A.map(R.toEntries(reply.headers), ([name, value]) => ({ name, value })),
+            body: Buffer.from(reply.body).toString("base64")
+          }
+        }),
+      fail: (errorReason) => settle({ method: "Fetch.failRequest", params: { errorReason } })
+    }
   })
 
   const onPaused =
@@ -239,7 +340,8 @@ export const interceptBrowser = Effect.fn("Map.interceptBrowser")(function* (inp
       if (O.isNone(paused)) return
       const { requestId, request } = paused.value
       Effect.runFork(
-        answer({ session, paused: paused.value }).pipe(
+        held({ session, paused: paused.value }).pipe(
+          Effect.flatMap(handle),
           Effect.catch((reason) =>
             Effect.sync(() => onRefusal({ method: request.method, url: request.url, reason })).pipe(
               Effect.andThen(
@@ -257,6 +359,16 @@ export const interceptBrowser = Effect.fn("Map.interceptBrowser")(function* (inp
   const setUp = (input: { readonly browser: object; readonly child: object; readonly event: TargetAttached }) => {
     const { browser, child, event } = input
     const { targetId, type, url } = event.targetInfo
+    // Chrome's own interface (an omnibox popup, a tab strip) runs no page of the mapped app and loads nothing the
+    // Fetch domain does not hold: it is resumed as it is, and never closed, which could close the browser.
+    if (!isDocument(type) && !isWorker(type)) {
+      Effect.runFork(
+        send({ session: child, method: "Runtime.runIfWaitingForDebugger" }).pipe(
+          Effect.ignore({ log: "Debug", message: "A target of Chrome's own interface did not wait to be resumed" })
+        )
+      )
+      return
+    }
     const steps = Effect.gen(function* () {
       if (isWorker(type)) {
         const result = yield* send({
@@ -363,4 +475,64 @@ export const interceptBrowser = Effect.fn("Map.interceptBrowser")(function* (inp
   )
   // Chrome reports the targets already running before it answers `setAutoAttach`.
   yield* Fiber.awaitAll(closing)
+  // Playwright learns of a closed page and of its blank replacement after Chrome does: the guard returns once it has,
+  // so a call on the context's pages does not meet the closing one.
+  yield* Effect.forEach(
+    before,
+    (page) =>
+      page.isClosed()
+        ? Effect.void
+        : Effect.tryPromise({
+            try: () => page.waitForEvent("close", { timeout: 5000 }),
+            catch: () => "A page that ran before the guard did not close"
+          }),
+    { discard: true }
+  )
+  yield* Effect.forEach(
+    contexts,
+    (context) =>
+      A.isReadonlyArrayNonEmpty(A.filter(before, (page) => page.context() === context)) &&
+      !A.isReadonlyArrayNonEmpty(context.pages())
+        ? Effect.tryPromise({
+            try: () => context.waitForEvent("page", { timeout: 5000 }),
+            catch: () => "The blank page that replaced one that ran before the guard did not open"
+          })
+        : Effect.void,
+    { discard: true }
+  )
+})
+
+/**
+ * Hold every request of every target of a browser until the judge releases it, and refuse every worker's sockets
+ *
+ * **Details**
+ *
+ * {@link holdBrowser} with a judge: a request the judge passes is sent as it is; any other is failed and handed to
+ * `onRefusal`, and so is one the judge could not judge.
+ *
+ * @category programs
+ */
+export const interceptBrowser = Effect.fn("Map.interceptBrowser")(function* (input: {
+  readonly owner: Browser | BrowserContext
+  readonly judge: RequestJudge
+  readonly onRefusal: (refused: Refused) => void
+}): Effect.fn.Return<void, string> {
+  const { owner, judge, onRefusal } = input
+  yield* holdBrowser({
+    owner,
+    onRefusal,
+    handle: (held) =>
+      judge({
+        url: held.url,
+        method: held.method,
+        headers: held.headers,
+        ...(held.body === undefined ? {} : { body: text.decode(held.body) })
+      }).pipe(
+        Effect.flatMap((decision) =>
+          Decisions.guards.Pass(decision)
+            ? held.proceed
+            : Effect.fail(Decisions.guards.Refuse(decision) ? decision.reason : "Refused by the guard")
+        )
+      )
+  })
 })

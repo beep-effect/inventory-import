@@ -121,16 +121,41 @@ export declare namespace TargetDetached {
 }
 
 /**
+ * One part of a paused request's body
+ *
+ * @category models
+ */
+export class PostDataEntry extends S.Opaque<PostDataEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    bytes: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The part's bytes, base64" }))
+  }).pipe($I.annotate("PostDataEntry", { description: "One part of a paused request's body" }))
+) {}
+export declare namespace PostDataEntry {
+  /**
+   * Fields carried by the encoded representation.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly bytes?: string
+  }
+}
+
+/**
  * The request of a `Fetch.requestPaused` event
  *
  * @category models
  */
 export class PausedRequest extends S.Opaque<PausedRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    url: S.String.pipe(S.annotateKey({ description: "The request's address" })),
+    url: S.String.pipe(S.annotateKey({ description: "The request's address, without its fragment" })),
+    urlFragment: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The address's fragment, from #" })),
     method: S.String.pipe(S.annotateKey({ description: "The request's method" })),
     headers: S.Record(S.String, S.String).pipe(S.annotateKey({ description: "The request's headers" })),
     postData: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The request's body, when Chrome sent it" })),
+    postDataEntries: PostDataEntry.pipe(S.Array, S.optionalKey).pipe(
+      S.annotateKey({ description: "The request's body as base64 parts, when Chrome sent it" })
+    ),
     hasPostData: S.optionalKey(S.Boolean).pipe(S.annotateKey({ description: "Whether the request has a body" }))
   }).pipe($I.annotate("PausedRequest", { description: "The request of a paused fetch" }))
 ) {}
@@ -142,9 +167,11 @@ export declare namespace PausedRequest {
    */
   export interface Encoded {
     readonly url: string
+    readonly urlFragment?: string
     readonly method: string
     readonly headers: Readonly<Record<string, string>>
     readonly postData?: string
+    readonly postDataEntries?: ReadonlyArray<PostDataEntry.Encoded>
     readonly hasPostData?: boolean
   }
 }
@@ -157,7 +184,14 @@ export declare namespace PausedRequest {
 export class RequestPaused extends S.Opaque<RequestPaused, { readonly brand: unique symbol }>()(
   S.Struct({
     requestId: S.String.pipe(S.annotateKey({ description: "The paused request's identifier" })),
-    request: PausedRequest
+    request: PausedRequest,
+    frameId: S.optionalKey(S.String).pipe(S.annotateKey({ description: "The frame that sent the request" })),
+    resourceType: S.optionalKey(S.String).pipe(
+      S.annotateKey({ description: "Document, XHR, Fetch, EventSource, WebSocket and more" })
+    ),
+    redirectedRequestId: S.optionalKey(S.String).pipe(
+      S.annotateKey({ description: "The request this one follows a redirect of, when it does" })
+    )
   }).pipe($I.annotate("RequestPaused", { description: "A request held until the guard answers" }))
 ) {}
 export declare namespace RequestPaused {
@@ -169,6 +203,9 @@ export declare namespace RequestPaused {
   export interface Encoded {
     readonly requestId: string
     readonly request: PausedRequest.Encoded
+    readonly frameId?: string
+    readonly resourceType?: string
+    readonly redirectedRequestId?: string
   }
 }
 
@@ -212,4 +249,22 @@ export declare namespace PostData {
   export interface Encoded {
     readonly postData: string
   }
+}
+
+/**
+ * How a held request is failed: refused by the guard, or failed because it could not be settled
+ *
+ * @category models
+ */
+export const FailReason = LiteralKit(["BlockedByClient", "Failed"]).pipe(
+  $I.annotate("FailReason", { description: "How a held request is failed" })
+)
+export type FailReason = typeof FailReason.Type
+export declare namespace FailReason {
+  /**
+   * The encoded representation.
+   *
+   * @category models
+   */
+  export type Encoded = "BlockedByClient" | "Failed"
 }

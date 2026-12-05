@@ -10,13 +10,16 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type * as G from "graphql"
-import type { BrowserContext, Page, Route } from "playwright-core"
+import type { BrowserContext, Frame, Page } from "playwright-core"
 
+import type { HeldRequest } from "./BrowserGuard.task.ts"
+import { frameIdOf } from "./BrowserGuard.task.ts"
 import { CaptureFinalizerDefect } from "./Capture.errors.ts"
 import type { Refusal } from "./CaptureRefusals.task.ts"
 import { captureRefusals } from "./CaptureRefusals.task.ts"
@@ -32,7 +35,6 @@ import type { AttachStreamTarget } from "./Streams.task.ts"
 import type { CaptureManifest } from "./Target.schema.ts"
 import { RecordList, Target } from "./Target.schema.ts"
 import { withVerifiedSession } from "./VerifiedSession.task.ts"
-import { routeRequests } from "./internal/routes.ts"
 
 interface CapturePolicy {
   readonly context: BrowserContext
@@ -44,7 +46,11 @@ interface CapturePolicy {
   readonly stop: (reason: string) => void
   readonly mayWrite: () => boolean
   readonly signingIn: () => boolean
+  readonly observe: (request: HeldRequest) => Effect.Effect<void, string>
 }
+
+// The observer of held requests while the recording runs: it attaches an event source's frame before release.
+type Observer = (request: HeldRequest) => Effect.Effect<void, string>
 
 type Session = NonNullable<Target["capture"]["session"]>
 
@@ -90,38 +96,45 @@ const landing = Effect.fnUntraced(function* (input: {
   return yield* Effect.try({ try: () => matches(new URL(page.url())), catch: () => unverified })
 })
 
-// Attach the page before its first recorded navigation and attach isolated frame stream sources before release.
+// Chrome names an event source's request XHR while it is held; an event source always asks for an event stream.
+const eventSource = (request: HeldRequest) =>
+  request.resourceType === "EventSource" ||
+  A.some(
+    R.toEntries(request.headers),
+    ([name, value]) => Str.toLowerCase(name) === "accept" && Str.toLowerCase(value) === "text/event-stream"
+  )
+
+// The page and frame a held request's frame identifier names, among the context's open pages.
+const frameOf = ({ context, frameId }: { readonly context: BrowserContext; readonly frameId: string }) =>
+  A.findFirst(
+    A.flatMap(context.pages(), (page) => page.frames()),
+    (frame: Frame) => O.exists(frameIdOf(frame), (id) => id === frameId)
+  )
+
+// Attach the page before its first recorded navigation, and attach an event source's page and isolated frame while
+// the browser-wide guard holds its request, before it is answered.
 const observePage = Effect.fn("Map.observeCapturePage")(function* <E, R>(input: {
   readonly context: BrowserContext
   readonly attach: AttachStreamTarget
   readonly stop: (reason: string) => void
+  readonly observe: (observer: Observer | undefined) => void
   readonly visit: (page: Page) => Effect.Effect<void, E, R>
 }): Effect.fn.Return<void, E | string, R> {
   const services = yield* Effect.context<never>()
   const fork = Effect.runForkWith(services)
-  const observeRoute = Effect.fnUntraced(function* (route: Route): Effect.fn.Return<void, string> {
-    const request = route.request()
-    if (request.resourceType() === "eventsource") {
-      const frame = request.frame()
-      const page = frame.page()
-      yield* input.attach(page)
-      if (frame !== page.mainFrame() && new URL(frame.url()).origin !== new URL(page.url()).origin)
-        yield* input.attach(frame)
-    }
-    yield* Effect.tryPromise({ try: () => route.fallback(), catch: () => "Could not release an observed request" })
+  const observeRequest = Effect.fnUntraced(function* (request: HeldRequest): Effect.fn.Return<void, string> {
+    if (!eventSource(request)) return
+    const frame =
+      request.frameId === undefined ? O.none() : frameOf({ context: input.context, frameId: request.frameId })
+    if (O.isNone(frame)) return yield* Effect.fail("The frame of an event source could not be found")
+    const page = frame.value.page()
+    yield* input.attach(page)
+    if (frame.value !== page.mainFrame() && new URL(frame.value.url()).origin !== new URL(page.url()).origin)
+      yield* input.attach(frame.value)
   })
-  const observed = (route: Route) =>
-    observeRoute(route).pipe(
-      Effect.catchCause(() =>
-        Effect.sync(() => input.stop("A stream source could not be observed.")).pipe(
-          Effect.andThen(
-            Effect.tryPromise({
-              try: () => route.abort("blockedbyclient"),
-              catch: () => "Could not refuse an unobserved request"
-            }).pipe(Effect.ignore({ log: "Debug", message: "An unobserved request was already settled when refused" }))
-          )
-        )
-      )
+  const observed = (request: HeldRequest) =>
+    observeRequest(request).pipe(
+      Effect.tapError(() => Effect.sync(() => input.stop("A stream source could not be observed.")))
     )
   const visitObserved = Effect.fnUntraced(function* (): Effect.fn.Return<void, E | string, R> {
     const page = yield* tab(input.context)
@@ -143,12 +156,9 @@ const observePage = Effect.fn("Map.observeCapturePage")(function* <E, R>(input: 
     )
   })
   yield* Effect.acquireUseRelease(
-    routeRequests({ context: input.context, handle: observed, failure: "Could not install stream observation" }),
+    Effect.sync(() => input.observe(observed)),
     visitObserved,
-    ({ unroute }) =>
-      unroute.pipe(
-        Effect.ignore({ log: "Debug", message: "Stream observation was not detached; the context's close detaches it" })
-      )
+    () => Effect.sync(() => input.observe(undefined))
   )
 })
 
@@ -203,6 +213,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   let recording = false
   // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
   let signingIn = false
+  let observer: Observer | undefined
   let run: string | undefined
   return yield* withVerifiedSession({
     target,
@@ -221,7 +232,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
         stop: control.stop,
         onRefusal: control.onRefusal,
         mayWrite: () => recording && !control.isStopped(),
-        signingIn: () => signingIn && !control.isStopped()
+        signingIn: () => signingIn && !control.isStopped(),
+        observe: (request) => (observer === undefined ? Effect.void : observer(request))
       }),
     signIn: ({ context, pace }) =>
       control.untilStopped(
@@ -265,6 +277,9 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
               context,
               attach,
               stop: control.stop,
+              observe: (next) => {
+                observer = next
+              },
               visit: Effect.fnUntraced(
                 function* (page): Effect.fn.Return<void, E | string, R> {
                   recording = true

@@ -182,7 +182,12 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         })
       })
 
-      expect(authSeen).toEqual(["GET /authorize", "GET /me", "POST /oauth/token"])
+      // The browser's own favicon read is held and judged like any other read, which Playwright's route never saw.
+      expect(A.filter(authSeen, (seen) => seen !== "GET /favicon.ico")).toEqual([
+        "GET /authorize",
+        "GET /me",
+        "POST /oauth/token"
+      ])
       expect(refusals).toContainEqual(["HTTP", "Unlisted HTTP request"])
       expect(refusals).toContainEqual(["HTTP", "Unsupported HTTP response routing or stream"])
       const [har] = manifest.files

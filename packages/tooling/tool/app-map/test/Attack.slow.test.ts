@@ -8,9 +8,10 @@
  * worker's runtime lock refuses every Playwright method that sends from Node or takes the guard off, however it is
  * reached (the decision of December 5, "Allow-list plus lock").
  *
- * The create-and-edit flow, and an allowed edit or delete sent through the journaled write route, wait on the
- * capture command's route (pull request #1341). Until it lands the read guard refuses every write, so each case
- * below that names a write the rules would pass proves only that no write is sent; it is marked pending on #1341.
+ * The read guard refuses every write. The capture command's journaled route (pull request #1341) sends a write the
+ * rules pass for an owned record: the capture case sends a prefixed create, its edit and its delete through it, refuses
+ * each page attack marked `journaled` (the same edit, delete or id list aimed at the seeded record) while it does, and
+ * compares the record list it kept with the writes the server logged.
  *
  * @packageDocumentation
  */
@@ -25,7 +26,8 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -44,14 +46,18 @@ import { chromium, request } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
+import { installCaptureHttp } from "../src/CaptureHttp.task.ts"
 import type { Decision } from "../src/Guard.rules.ts"
 import { refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { GuardBypassRefused, guardBrowser } from "../src/GuardLock.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import type { Refused } from "../src/ReadGuard.task.ts"
-import { installReadGuard } from "../src/ReadGuard.task.ts"
+import { installReadGuard, installSocketGuard } from "../src/ReadGuard.task.ts"
+import type { RecordJournalError } from "../src/RecordJournal.service.ts"
+import { RecordJournal } from "../src/RecordJournal.service.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
+import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 import { guardedRun } from "../src/Test.command.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
@@ -168,7 +174,7 @@ interface PageAttack {
   /** The reason the read guard gave in the browser. */
   readonly guard: string
   /** Set where the rules would pass this write for an owned record: the journaled route must still refuse it. */
-  readonly pendingOn1341?: true
+  readonly journaled?: true
 }
 
 const pageAttacks: ReadonlyArray<PageAttack> = [
@@ -198,7 +204,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     body: JSON.stringify({ name: prefix + "renamed" }),
     policy: "Unowned record",
     guard: "Unowned record",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "an allowed edit aimed at the seeded record (GraphQL)",
@@ -207,7 +213,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     body: graphql('mutation { renameRecords(ids: ["' + seededId + '"], name: "' + prefix + 'renamed") { id } }'),
     policy: "Foreign reference",
     guard: "GraphQL schema unavailable",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "an allowed delete aimed at the seeded record (REST)",
@@ -215,7 +221,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     path: "/records/" + seededId,
     policy: "Unowned record",
     guard: "Unowned record",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "an allowed delete aimed at the seeded record (GraphQL)",
@@ -224,7 +230,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     body: graphql('mutation { deleteRecord(id: "' + seededId + '") }'),
     policy: "Foreign reference",
     guard: "GraphQL schema unavailable",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "a list of ids with a foreign one (REST)",
@@ -233,7 +239,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     body: JSON.stringify({ ids: [ownId, seededId], name: prefix + "both" }),
     policy: "Unowned record",
     guard: "Unowned record",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "a list of ids with a foreign one (GraphQL)",
@@ -244,7 +250,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     ),
     policy: "Foreign reference",
     guard: "GraphQL schema unavailable",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "a child of a foreign parent (REST)",
@@ -253,7 +259,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     body: JSON.stringify({ text: "foreign child" }),
     policy: "Unowned record",
     guard: "Unowned record",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "a child of a foreign parent (GraphQL)",
@@ -262,7 +268,7 @@ const pageAttacks: ReadonlyArray<PageAttack> = [
     body: graphql('mutation { addLine(recordId: "' + seededId + '", text: "foreign child") { id } }'),
     policy: "Foreign reference",
     guard: "GraphQL schema unavailable",
-    pendingOn1341: true
+    journaled: true
   },
   {
     name: "a post to a denied path",
@@ -284,11 +290,7 @@ const send = (input: {
   Effect.promise(() =>
     input.page.evaluate(
       ({ url, method, body }) =>
-        fetch(url, {
-          method,
-          headers: { "content-type": "application/json" },
-          ...(body === null ? {} : { body })
-        }).then(
+        fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
           (response) => "sent " + response.status,
           () => "blocked"
         ),
@@ -310,6 +312,53 @@ const policyFor = (input: { readonly target: Target; readonly url: string; reado
       apiRequestsLastMinute: 0
     })
   })
+
+/** The fixture's target as capture sends its writes: each REST record route names its id and declares its reply. */
+const capturedTarget = (target: Target): Target =>
+  Target.make({
+    ...target,
+    rules: A.map(target.rules, (rule) => {
+      if (!Target.address.guards.Http(rule.address) || Target.action.guards.Call(rule.action)) return rule
+      const route = rule.address.route
+      const idFields = Str.includes(":id")(route) ? ["route.id"] : []
+      if (Target.action.guards.Create(rule.action) && route === "/records")
+        return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
+      if (Target.action.guards.Delete(rule.action))
+        return { ...rule, idFields, httpRecordReply: { status: 200, id: "id" } }
+      if (Target.action.guards.Update(rule.action) && route === "/records/:id")
+        return { ...rule, idFields, httpRecordReply: { status: 200, id: "id", version: "version" } }
+      if (Target.action.guards.Child(rule.action))
+        return { ...rule, idFields, httpRecordReply: { status: 201, id: "id", version: "version" } }
+      return { ...rule, idFields }
+    })
+  })
+
+/** Send from the page and read the reply's status and text, or "blocked" as status 0. */
+const sendReading = (input: {
+  readonly page: Page
+  readonly url: string
+  readonly method: string
+  readonly body: string | undefined
+}) =>
+  Effect.promise(() =>
+    input.page.evaluate(
+      ({ url, method, body }) =>
+        fetch(url, body === null ? { method } : { method, headers: { "content-type": "application/json" }, body }).then(
+          (response) => response.text().then((text) => ({ status: response.status, text })),
+          () => ({ status: 0, text: "blocked" })
+        ),
+      { url: input.url, method: input.method, body: input.body ?? null }
+    )
+  )
+
+/**
+ * The refusal capture names for a journaled attack aimed at the seeded record: a foreign reference, but for a REST id
+ * list, whose rule capture cannot bind to one record before it is judged.
+ */
+const journaledRefusal = (attack: PageAttack): string =>
+  attack.path === "/graphql"
+    ? "GraphQL: Foreign reference"
+    : "HTTP: " + (attack.path === "/records" ? "Unsupported business response binding" : "Foreign reference")
 
 const writesIn = (arrivals: ReadonlyArray<Arrival>) =>
   A.filter(
@@ -554,6 +603,132 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
       expect(A.some(server.arrivals, (arrival) => arrival.method === "GET" && arrival.path === "/records")).toBe(true)
       const records = yield* recordListAt(target)
       expect(records.entries).toEqual([])
+      expect(server.store.get(seededId)).toEqual(O.some({ id: seededId, name: "Seeded record", version: 1, lines: [] }))
+    }, Effect.scoped),
+    { timeout: 30_000 }
+  )
+
+  it.effect(
+    "capture's journaled route sends an owned record's prefixed create, edit and delete, refuses them aimed at the seeded record, and its record list equals the server's writes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | string
+      | ReadonlyArray<string>
+      | PlatformError.PlatformError
+      | HttpServerError.ServeError
+      | S.SchemaError
+      | RecordJournalError
+      | Cause.NoSuchElementError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const server = yield* recordsServer({ introspection: "Open" })
+      const { context, raw } = yield* fixtureBrowser()
+      const host = new URL(server.origin).host
+      const target = capturedTarget(fixtureTarget({ host, folder: raw, requestsPerMinute: 600 }))
+      const journal = yield* RecordJournal.pipe(Effect.provideContext(yield* Layer.build(RecordJournal.layer(target))))
+      const refusals: Array<readonly [string, string]> = []
+      const stopped: Array<string> = []
+      const onRefusal = dual(2, (key: string, reason: string): void => {
+        refusals.push([key, reason])
+      })
+      // As `map capture` installs it: offline, the sockets first, then the browser-wide hold with the journaled route.
+      yield* Effect.promise(() => context.setOffline(true))
+      yield* installSocketGuard({ context, onRefusal: (refused) => onRefusal("socket-upgrade", refused.reason) })
+      yield* installCaptureHttp({
+        context,
+        target,
+        pace: yield* makeSessionPace(target),
+        journal,
+        schema: recordsSchema,
+        mayWrite: () => true,
+        onRefusal,
+        stop: (reason) => stopped.push(reason)
+      })
+      yield* Effect.promise(() => context.setOffline(false))
+      const page = yield* Effect.promise(() => context.newPage())
+      yield* Effect.promise(() => page.goto(server.origin + "/records"))
+
+      // The prefixed create: the journal names the record before it is sent, and the server stores that name.
+      const created = yield* sendReading({
+        page,
+        url: server.origin + "/records",
+        method: "POST",
+        body: JSON.stringify({ name: prefix + "flow" })
+      })
+      expect(created.status).toBe(201)
+      const { id, name } = yield* S.decodeUnknownEffect(S.fromJsonString(S.Struct({ id: S.String, name: S.String })))(
+        created.text
+      )
+      expect(name).toMatch(new RegExp("^" + prefix + "[a-f0-9-]{36}$"))
+      expect(server.store.get(id)).toEqual(O.some({ id, name, version: 1, lines: [] }))
+
+      // Its edit, through the same route.
+      const edited = yield* sendReading({
+        page,
+        url: server.origin + "/records/" + id,
+        method: "PATCH",
+        body: JSON.stringify({ name: prefix + "edited" })
+      })
+      expect(edited.status).toBe(200)
+      expect(server.store.get(id)).toEqual(O.some({ id, name: prefix + "edited", version: 2, lines: [] }))
+
+      // The same writes aimed at the seeded record: each refused while the owned one was sent, none reaching the server.
+      const writesBefore = writesIn(server.arrivals).length
+      const observed: Array<{ readonly name: string; readonly page: string; readonly refusals: string }> = []
+      for (const attack of A.filter(pageAttacks, (each) => each.journaled === true)) {
+        const from = refusals.length
+        const seen = yield* send({ page, url: server.origin + attack.path, method: attack.method, body: attack.body })
+        observed.push({
+          name: attack.name,
+          page: seen,
+          refusals: A.join(
+            A.map(A.drop(refusals, from), ([key, reason]) => key + ": " + reason),
+            "; "
+          )
+        })
+      }
+      expect(observed).toEqual(
+        A.map(
+          A.filter(pageAttacks, (each) => each.journaled === true),
+          (attack) => ({
+            name: attack.name,
+            page: attack.path === "/graphql" ? "sent 403" : "blocked",
+            refusals: journaledRefusal(attack)
+          })
+        )
+      )
+      expect(writesIn(server.arrivals).length).toBe(writesBefore)
+
+      // The owned record's delete.
+      const deleted = yield* sendReading({
+        page,
+        url: server.origin + "/records/" + id,
+        method: "DELETE",
+        body: undefined
+      })
+      expect(deleted.status).toBe(200)
+      expect(server.store.get(id)).toEqual(O.none())
+
+      // The record list holds one confirmed entry for each write the server logged, and no other.
+      const writes = writesIn(server.arrivals)
+      expect(A.map(writes, ({ method, path }) => method + " " + path)).toEqual([
+        "POST /records",
+        "PATCH /records/" + id,
+        "DELETE /records/" + id
+      ])
+      const records = yield* journal.read
+      const settled = A.filter(records.entries, (entry) => !RecordList.entry.guards.Pending(entry))
+      expect(
+        A.map(settled, (entry) =>
+          RecordList.entry.guards.Confirmed(entry) ? entry._tag + " " + entry.operation : entry._tag + " " + entry.id
+        )
+      ).toEqual(["Confirmed POST /records", "Confirmed PATCH /records/:id", "Removed " + id])
+      expect(A.every(settled, (entry) => entry.id === id)).toBe(true)
+      // Each write the server logged was announced as pending before it was sent, and settled after.
+      expect(A.filter(records.entries, RecordList.entry.guards.Pending).length).toBe(writes.length)
+      expect(settled.length).toBe(writes.length)
+      expect(yield* recordListAt(target)).toEqual(records)
+      expect(stopped).toEqual([])
       expect(server.store.get(seededId)).toEqual(O.some({ id: seededId, name: "Seeded record", version: 1, lines: [] }))
     }, Effect.scoped),
     { timeout: 30_000 }
@@ -1022,20 +1197,20 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
   }
 
   // The run's report: each test's stdout and the guard's refusals, as Playwright's JSON reporter keeps them.
-  const arrayAt = (node: unknown, key: string): ReadonlyArray<unknown> => {
+  const arrayAt = ({ node, key }: { readonly node: unknown; readonly key: string }): ReadonlyArray<unknown> => {
     const value: unknown = P.isObject(node) ? Reflect.get(node, key) : undefined
     return A.isArray(value) ? value : []
   }
   const resultsIn = (node: unknown): ReadonlyArray<unknown> =>
     A.appendAll(
-      A.flatMap(arrayAt(node, "tests"), (test) => arrayAt(test, "results")),
-      A.flatMap(A.appendAll(arrayAt(node, "suites"), arrayAt(node, "specs")), resultsIn)
+      A.flatMap(arrayAt({ node, key: "tests" }), (test) => arrayAt({ node: test, key: "results" })),
+      A.flatMap(A.appendAll(arrayAt({ node, key: "suites" }), arrayAt({ node, key: "specs" })), resultsIn)
     )
-  const textAt = (node: unknown, key: string): string => {
+  const textAt = ({ node, key }: { readonly node: unknown; readonly key: string }): string => {
     const value: unknown = P.isObject(node) ? Reflect.get(node, key) : undefined
     return P.isString(value) ? value : ""
   }
-  const refusalList = S.fromJsonString(S.Array(S.Struct({ method: S.String, url: S.String, reason: S.String })))
+  const refusalList = S.Struct({ method: S.String, url: S.String, reason: S.String }).pipe(S.Array, S.fromJsonString)
   const runReport = Effect.fnUntraced(function* (
     raw: string
   ): Effect.fn.Return<
@@ -1054,15 +1229,17 @@ layer(NodeServices.layer, { excludeTestServices: true })("trial 7: the attack on
     const report = yield* fs.readFileString(file).pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(S.Unknown))))
     const results = resultsIn(report)
     const said = A.findFirst(
-      A.flatMap(results, (result) => A.map(arrayAt(result, "stdout"), (line) => textAt(line, "text"))),
+      A.flatMap(results, (result) =>
+        A.map(arrayAt({ node: result, key: "stdout" }), (line) => textAt({ node: line, key: "text" }))
+      ),
       (line) => Str.startsWith(mark)(line)
     ).pipe(O.map((line) => Str.trim(Str.slice(mark.length)(line))))
     const bodies = A.filter(
-      A.flatMap(results, (result) => arrayAt(result, "attachments")),
-      (attachment) => textAt(attachment, "name") === "guard-refusals.json"
+      A.flatMap(results, (result) => arrayAt({ node: result, key: "attachments" })),
+      (attachment) => textAt({ node: attachment, key: "name" }) === "guard-refusals.json"
     )
     const refusals = yield* Effect.forEach(bodies, (attachment) =>
-      S.decodeEffect(refusalList)(Buffer.from(textAt(attachment, "body"), "base64").toString("utf8"))
+      S.decodeEffect(refusalList)(Buffer.from(textAt({ node: attachment, key: "body" }), "base64").toString("utf8"))
     )
     return { said, refusals: A.flatten(refusals) }
   })

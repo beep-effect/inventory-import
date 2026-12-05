@@ -215,7 +215,9 @@ const routes: ReadonlyArray<RestRoute> = [
   {
     method: "DELETE",
     path: /^\/records\/([^/]+)$/,
-    answer: ({ store, id }) => Effect.succeed(HttpServerResponse.empty({ status: store.remove(id) ? 204 : 404 }))
+    // The removed record's id, so a journaled delete can be confirmed from its reply.
+    answer: ({ store, id }) =>
+      store.remove(id) ? HttpServerResponse.json({ id }) : Effect.succeed(HttpServerResponse.empty({ status: 404 }))
   },
   {
     method: "POST",
