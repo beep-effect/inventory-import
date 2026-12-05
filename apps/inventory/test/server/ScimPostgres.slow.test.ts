@@ -42,7 +42,11 @@ const userBody = (name: string) => ({ schemas: [coreUser], userName: name, email
 layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
   it.effect(
     "provisions an organization-scoped directory through the site and rolls back a failed PostgreSQL commit",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, FileSystem.FileSystem | Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+      FileSystem.FileSystem | Scope.Scope
+    > {
       const pool = yield* temporaryPostgres
       const [empty, declared] = yield* Effect.all(
         [Effect.promise(() => generateDrizzleJson({})), Effect.promise(() => generateDrizzleJson(schema))],

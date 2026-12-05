@@ -15,7 +15,11 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The store a construction of Better Auth runs on: the site's D1, or the integration stage's PostgreSQL.
+ * The store a construction of Better Auth runs on
+ *
+ * **Details**
+ *
+ * The site uses D1. The integration stage uses PostgreSQL.
  *
  * @category models
  */
@@ -23,21 +27,23 @@ export const AuthStore = LiteralKit(["D1", "Postgres"]).pipe(
   $I.annotate("AuthStore", { description: "The store a construction of Better Auth runs on" })
 )
 
-/**
- * The decoded value of `AuthStore`.
- *
- * @category models
- */
 export type AuthStore = typeof AuthStore.Type
 
-/** The encoded value of `AuthStore`, written out. */
 export declare namespace AuthStore {
+  /**
+   * The store name used in a plugin selection.
+   *
+   * @category models
+   */
   export type Encoded = "D1" | "Postgres"
 }
 
 /**
- * Where a plugin runs: on both stores (no tables, or tables both hold), or on PostgreSQL only (native transactions,
- * or tables only PostgreSQL holds).
+ * The stores a Better Auth plugin runs on
+ *
+ * **Details**
+ *
+ * Both covers plugins whose required tables exist in both stores. Postgres covers plugins that require its tables or native transactions.
  *
  * @category models
  */
@@ -45,15 +51,14 @@ export const PluginStores = LiteralKit(["Both", "Postgres"]).pipe(
   $I.annotate("PluginStores", { description: "The stores a Better Auth plugin runs on" })
 )
 
-/**
- * The decoded value of `PluginStores`.
- *
- * @category models
- */
 export type PluginStores = typeof PluginStores.Type
 
-/** The encoded value of `PluginStores`, written out. */
 export declare namespace PluginStores {
+  /**
+   * The store selection carried by a plugin declaration.
+   *
+   * @category models
+   */
   export type Encoded = "Both" | "Postgres"
 }
 

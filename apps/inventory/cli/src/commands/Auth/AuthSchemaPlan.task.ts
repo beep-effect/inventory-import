@@ -1,3 +1,9 @@
+/**
+ * Compare the selected Better Auth options with the database migration plan.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"

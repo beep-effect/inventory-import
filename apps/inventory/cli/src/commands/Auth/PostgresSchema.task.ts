@@ -42,6 +42,7 @@ const snapshot = S.fromJsonString(
   S.Struct({
     // literal-case: Drizzle's PostgreSQL snapshot format.
     dialect: S.Literal("postgres"),
+    // literal-case: Drizzle writes its snapshot version as a numeric string.
     version: S.Literal("10"),
     id: S.String.check(S.isUUID()),
     prevIds: S.NonEmptyArray(S.String.check(S.isUUID())),

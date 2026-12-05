@@ -3,7 +3,9 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 
 import { App } from "../src/App.service.ts"
 import { CheckFailed } from "../src/Cli.errors.ts"
@@ -14,8 +16,8 @@ const check = cliOf(authCommand)(["auth", "schema", "--store", "postgres", "--ch
 
 it.effect(
   "checks the committed PostgreSQL migrations and detects a missing authentication column",
-  () =>
-    Effect.gen(function* () {
+  Effect.fnUntraced(
+    function* (): Effect.fn.Return<void, PlatformError.PlatformError, NodeServices.NodeServices | App | Scope.Scope> {
       const result = yield* Effect.result(check)
       expect(result).toEqual(Result.succeed(undefined))
       const fs = yield* FileSystem.FileSystem
@@ -31,6 +33,9 @@ it.effect(
       yield* fs.copyFile(folder + "/20261204000000_trial/snapshot.json", later + "/snapshot.json")
       const missing = yield* check.pipe(built(App.inFolder(root + "/apps/inventory")), Effect.result)
       expect(missing).toEqual(Result.fail(CheckFailed.make({})))
-    }).pipe(built(App.layer.pipe(Layer.provideMerge(NodeServices.layer))), Effect.orDie),
+    },
+    built(App.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+    Effect.orDie
+  ),
   120_000
 )

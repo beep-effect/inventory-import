@@ -80,7 +80,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
     "retains the existing cookie, stable actors and product history on a second migration",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError,
+      S.SchemaError | Effect.Error<typeof temporaryPostgres>,
       D1Binding | FileSystem.FileSystem | Scope.Scope
     > {
       const source = yield* D1Binding
