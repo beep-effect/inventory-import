@@ -10,6 +10,10 @@
     "tests": "vitest run",
     "types": "tsrs -p tsconfig.json"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@alchemy.run/aws": "2.0.0-beta.88-480c28e",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
+    "@alchemy.run/gcp": "2.0.0-beta.88-480c28e"
+  },
   "devDependencies": {}
 }
