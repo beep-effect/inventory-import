@@ -363,7 +363,7 @@ describe("SafeFixes with the registry's laws, props-types among them", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const reads = yield* Ref.make(0)
       const uiRoots = Ref.update(reads, (count) => count + 1).pipe(Effect.as(A.of("packages/stock/web/src/")))
-      const layer = SafeFixes.layerWith({ specs: safeFixSpecs, uiRoots })
+      const layer = SafeFixes.layerWith({ specs: safeFixSpecs, uiRoots, guard: "Guarded" })
       const component = "export function Card(props: { readonly a: number }) { return <b /> }\n"
       const counted = Effect.fnUntraced(function* (input: {
         readonly file: string

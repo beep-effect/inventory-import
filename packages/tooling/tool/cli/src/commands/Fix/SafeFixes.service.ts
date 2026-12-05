@@ -3,7 +3,8 @@
  * written through the one applier, pass after pass until a pass writes nothing or the cap is reached. It formats
  * nothing: the caller runs oxfmt once after. The one thing not to break: it never fails on a file, so a text that
  * cannot be read is left as it was, a pass that breaks the text keeps only the laws before the one that broke it, a fix
- * that throws is listed and passed over, and a rewrite that meets another waits for a later pass.
+ * that throws is listed and passed over, and a rewrite that meets another waits for a later pass. Guarded, as the edit
+ * hook and `lint:fix` run it, a law's fix leaves a file its ledger holds places for to the sweep that lowers it.
  *
  * @packageDocumentation
  */
@@ -12,16 +13,21 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
+import type { Ledger } from "../Laws/internal/ledger.ts"
+import { readLedger } from "../Laws/internal/ledger.ts"
 import type { ListedSpec } from "../Laws/internal/listed.ts"
 import { scopedToUi } from "../Laws/internal/listed.ts"
 import { sourceRootOf, uiPackages } from "../Laws/internal/uiPackages.ts"
-import type { FixOutcome } from "./Fix.schema.ts"
+import type { FixOutcome, LedgerGuard } from "./Fix.schema.ts"
 import { FixSubject } from "./Fix.schema.ts"
 import { safeFixSpecs } from "./SafeFixes.data.ts"
 import { fixedPoint, leftAsIs } from "./SafeFixes.rules.ts"
@@ -64,17 +70,56 @@ const mayReadUi =
 /** Whether a path taken from the repository's root climbs out of it. */
 const outsideRoot = (fromRoot: string): boolean => fromRoot === ".." || Str.startsWith("../")(fromRoot)
 
-/** What the members of `SafeFixes` are made from: the laws, in order, and how the UI packages' roots are read. */
+/**
+ * What the members of `SafeFixes` are made from: the laws, in order, how the UI packages' roots are read, and whether a
+ * law's fix leaves a file its ledger holds places for.
+ */
 interface SafeFixesInput {
   readonly specs: ReadonlyArray<ListedSpec>
   readonly uiRoots: Effect.Effect<ReadonlyArray<string>, unknown, Repo>
+  readonly guard: LedgerGuard
 }
+
+/** One law's ledger, by the law's check name. */
+interface LawLedger {
+  readonly check: string
+  readonly ledger: Ledger
+}
+
+/**
+ * The ledgers of the laws of `specs`, as the listed harness reads them: a law with none, and a ledger that is missing
+ * or cannot be read, hold nothing.
+ */
+const ledgersOf = (specs: ReadonlyArray<ListedSpec>): Effect.Effect<ReadonlyArray<LawLedger>, never, Repo> =>
+  Effect.forEach(
+    specs,
+    (spec) =>
+      O.match(spec.ledger, {
+        onNone: () => Effect.succeed<Ledger>({}),
+        onSome: (path) =>
+          Effect.map(
+            readLedger(path),
+            Result.getOrElse((): Ledger => ({}))
+          )
+      }).pipe(
+        Effect.orElseSucceed((): Ledger => ({})),
+        Effect.map((ledger): LawLedger => ({ check: spec.check, ledger }))
+      ),
+    { concurrency: 1 }
+  )
+
+/** The laws whose ledger holds places for `at.file`, by their check names. */
+const ledgeredIn = (at: { readonly ledgers: ReadonlyArray<LawLedger>; readonly file: string }): ReadonlyArray<string> =>
+  A.map(
+    A.filter(at.ledgers, ({ ledger }) => O.exists(R.get(ledger, at.file), (places) => places > 0)),
+    ({ check }) => check
+  )
 
 /**
  * The members of `SafeFixes` over `input.specs`: the files of the kit held by their hashes read once, when a law
  * leaves the kit out; the UI packages' roots read once, at the first file a law they scope could read, and none when
- * that read fails, so such a law reads no file while every other law goes on; and every file inside the repository
- * fixed to its fixed point.
+ * that read fails, so such a law reads no file while every other law goes on; the laws' ledgers read once, at the
+ * first file, when the guard is on; and every file inside the repository fixed to its fixed point.
  */
 const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
   input: SafeFixesInput
@@ -87,9 +132,14 @@ const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
       Effect.catchCause(() => Effect.succeed(A.empty<string>()))
     )
   )
+  const ledgers = yield* Effect.cached(ledgersOf(input.specs).pipe(Effect.provideService(Repo, repo)))
   const mayRead = mayReadUi(input.specs)
   const rootsFor = (file: string): Effect.Effect<ReadonlyArray<string>> =>
     mayRead(file) ? roots : Effect.succeed(A.empty<string>())
+  const ledgeredFor = (file: string): Effect.Effect<ReadonlyArray<string>> =>
+    input.guard === "Bypassed"
+      ? Effect.succeed(A.empty<string>())
+      : Effect.map(ledgers, (read) => ledgeredIn({ ledgers: read, file }))
   const fixFile: SafeFixesShape["fixFile"] = Effect.fnUntraced(function* (given: {
     readonly file: string
     readonly source: string
@@ -97,8 +147,9 @@ const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
     const file = repo.relative(repo.resolve(repo.cwd, given.file), repo.root)
     if (outsideRoot(file)) return leftAsIs(given.source)
     const sources = yield* rootsFor(file)
+    const ledgered = yield* ledgeredFor(file)
     return fixedPoint(
-      FixSubject.make({ file, source: given.source, hashedKit }),
+      FixSubject.make({ file, source: given.source, hashedKit, ledgered }),
       A.map(input.specs, scopedToUi(sources))
     )
   })
@@ -112,8 +163,9 @@ const safeFixesOf = Effect.fn("SafeFixes.safeFixesOf")(function* (
  */
 export class SafeFixes extends Context.Service<SafeFixes, SafeFixesShape>()($I.id("SafeFixes")) {
   /**
-   * The fixes of `input.specs`, in that order, with the UI packages' roots read by `input.uiRoots`: for a test that
-   * stands in for that read.
+   * The fixes of `input.specs`, in that order, with the UI packages' roots read by `input.uiRoots`, and the ledgers
+   * guarded or not as `input.guard` says: for a test that stands in for that read, and for a sweep, which lowers the
+   * ledger it fixes past.
    *
    * @category layers
    */
@@ -121,12 +173,12 @@ export class SafeFixes extends Context.Service<SafeFixes, SafeFixesShape>()($I.i
     safeFixesOf(input).pipe(Effect.map(SafeFixes.of), Layer.effect(SafeFixes))
 
   /**
-   * The fixes of `specs`, in that order: for a test, a list of laws of its own.
+   * The fixes of `specs`, in that order, guarded: for a test, a list of laws of its own.
    *
    * @category layers
    */
   static readonly layerOf = (specs: ReadonlyArray<ListedSpec>): Layer.Layer<SafeFixes, RepoError, Repo> =>
-    SafeFixes.layerWith({ specs, uiRoots: uiPackageRoots })
+    SafeFixes.layerWith({ specs, uiRoots: uiPackageRoots, guard: "Guarded" })
 
   /**
    * The fixes of every law listed in `safeFixSpecs`, over the repository's kit and its UI packages.

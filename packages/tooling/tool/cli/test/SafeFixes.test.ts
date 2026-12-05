@@ -15,7 +15,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import type { FixOutcome } from "../src/commands/Fix/Fix.schema.ts"
+import type { FixOutcome, LedgerGuard } from "../src/commands/Fix/Fix.schema.ts"
 import { FixEnd, FixSubject, RewriteDraft, SpanEdit } from "../src/commands/Fix/Fix.schema.ts"
 import { maxFixPasses } from "../src/commands/Fix/SafeFixes.data.ts"
 import { fixedOnce, fixedPoint, fixesFile, leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
@@ -175,6 +175,12 @@ describe("fixesFile", () => {
     expect(fixesFile(lets, at("kit/Held.ts"))).toBe(false)
     expect(fixesFile(lets, at("src/Excepted.ts"))).toBe(false)
     expect(fixesFile({ ...lets, leavesHashedKit: false }, at("kit/Held.ts"))).toBe(true)
+  })
+
+  it("keeps from it a file whose subject names the law's ledger as holding it, and gives that file to other laws", () => {
+    const held = FixSubject.make({ file: "src/a.ts", source: "var a = 1", hashedKit: [], ledgered: ["lets:check"] })
+    expect(fixesFile(lets, held)).toBe(false)
+    expect(fixesFile(exportsLaw, held)).toBe(true)
   })
 
   it("keeps from it every file its readsFile refuses, and every file from a law with no fix", () => {
@@ -355,6 +361,37 @@ describe("SafeFixes", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const outcome = yield* inTree({}, fixedAt("../elsewhere/a.ts").pipe(Effect.provide(SafeFixes.layerOf([lets]))))
       expect(outcome).toEqual(leftAsIs("var a = 1\n"))
+    })
+  )
+
+  it.effect(
+    "guarded, leaves a file a law's ledger holds to that law and still fixes it by another; bypassed, fixes it by both",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const ledgered: ListedSpec = { ...lets, ledger: O.some("ledgers/lets.json") }
+      const tree = { "ledgers/lets.json": '{\n  "src/held.ts": 2\n}\n' }
+      const fixedWith = (guard: LedgerGuard) =>
+        Effect.all([fixedAt("src/held.ts"), fixedAt("src/free.ts")], { concurrency: 1 }).pipe(
+          Effect.provide(SafeFixes.layerWith({ specs: [ledgered, exportsLaw], uiRoots: Effect.succeed([]), guard }))
+        )
+      const [held, free] = yield* inTree(tree, fixedWith("Guarded"))
+      expect(held.text).toBe("export var a = 1\n")
+      expect(A.map(held.applied, (written) => written.rewrite.law)).toEqual(["exports:check"])
+      expect(free.text).toBe("export let a = 1\n")
+      const [swept] = yield* inTree(tree, fixedWith("Bypassed"))
+      expect(swept.text).toBe("export let a = 1\n")
+    })
+  )
+
+  it.effect(
+    "fixes a file by a law whose ledger is missing or cannot be read, which holds nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const missing: ListedSpec = { ...lets, ledger: O.some("ledgers/missing.json") }
+      const broken: ListedSpec = { ...exportsLaw, ledger: O.some("ledgers/broken.json") }
+      const outcome = yield* inTree(
+        { "ledgers/broken.json": "not json" },
+        fixedAt("src/held.ts").pipe(Effect.provide(SafeFixes.layerOf([missing, broken])))
+      )
+      expect(outcome.text).toBe("export let a = 1\n")
     })
   )
 
