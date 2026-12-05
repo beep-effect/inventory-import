@@ -254,14 +254,25 @@ export const boundariesCommand = Command.make(
               Effect.flatMap(emit((line: Line) => line))
             )
         )
-      : Effect.flatMap(
-          Effect.promise(() => import("./Boundaries.check.ts")),
-          ({ boundaries, BoundariesFinding }) =>
-            Effect.flatMap(boundaries(), emit(BoundariesFinding.boundariesSentence))
+      : Effect.all(
+          [
+            Effect.promise(() => import("./Boundaries.check.ts")),
+            Effect.promise(() => import("./BoundaryOverrides.task.ts"))
+          ],
+          { concurrency: 1 }
+        ).pipe(
+          Effect.flatMap(([{ boundaries, BoundariesFinding }, { staleOverrides }]) =>
+            Effect.all([boundaries(), staleOverrides()], { concurrency: 1 }).pipe(
+              Effect.map(([findings, stale]) =>
+                A.appendAll(A.map(findings, BoundariesFinding.boundariesSentence), stale)
+              )
+            )
+          ),
+          Effect.flatMap(emit((line: Line) => line))
         )
 ).pipe(
   Command.withDescription(
-    "Every workspace imports only what it declares and what its family and layer allow; --write writes each workspace's generated Oxlint restriction from the same table"
+    "Every workspace imports only what it declares and what its family and layer allow, and each workspace's generated Oxlint restriction is what the same table writes; --write writes them"
   ),
   examples([
     { does: "Checks that every workspace imports only what it declares and its layer allows" },

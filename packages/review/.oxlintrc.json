@@ -5,7 +5,7 @@
   // (reference-grade, step 7). The restated list equals the atoms rule's but for those two names:
   // packages/tooling/tool/cli/test/LintOverrides.test.ts fails when the two part.
   "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
-  "extends": ["../../.oxlintrc.web.jsonc", "../../.oxlintrc.atoms.jsonc"],
+  "extends": ["../../.oxlintrc.web.jsonc", "../../.oxlintrc.atoms.jsonc", "./.oxlintrc.boundaries.json"],
   "ignorePatterns": ["dist/**"],
   "overrides": [
     {

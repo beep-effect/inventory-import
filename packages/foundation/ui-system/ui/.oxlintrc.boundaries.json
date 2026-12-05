@@ -1,0 +1,109 @@
+{
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "radix-ui/internal",
+            "message": "Radix's internal hooks (useLayoutEffect, useControllableState, useCallbackRef and the rest) are effects and state by another name: use an atom, a ref callback, or the component's own controlled props (goals/atoms)."
+          },
+          {
+            "name": "@tanstack/react-query",
+            "message": "Server state is an atom: makeApiAtoms(tag).query for a read, .write for a write, optimisticWrite for one the screen shows at once (@inventory/client)."
+          },
+          {
+            "name": "@tanstack/react-form",
+            "importNames": ["useSelector", "useStore"],
+            "message": "A form's store is read in one place, @inventory/form's Form.component.tsx: draw a box with the form's own fields (form.AppField), and read the form's state in an atom with formStateOf from @inventory/form/Form.atoms (goals/forms)."
+          }
+        ],
+        "patterns": [
+          {
+            "group": ["**/hooks/use-debounced-callback*"],
+            "message": "The kit's debounce hook is an effect after every draw, and is for the vendored kit alone: a pause is Atom.debounce on the atom that holds what is typed (goals/atoms)."
+          },
+          {
+            "group": [
+              "@radix-ui/react-use-*",
+              "@radix-ui/react-compose-refs",
+              "use-sync-external-store",
+              "use-sync-external-store/*",
+              "@tanstack/query-core",
+              "@tanstack/query-core/*",
+              "@tanstack/react-query/*"
+            ],
+            "message": "Effects, state and a query cache by another package's name: use an atom, a ref callback, or the component's own controlled props (goals/atoms)."
+          },
+          {
+            "group": ["@tanstack/store", "@tanstack/store/*", "@tanstack/react-store", "@tanstack/react-store/*"],
+            "message": "TanStack's store is state outside atoms: hold the value in an atom (Atom.make), and read it with useAtomValue (goals/atoms)."
+          },
+          {
+            "group": [
+              "@beep/agent-record",
+              "@beep/agent-record/*",
+              "@beep/agent-record-ingest",
+              "@beep/agent-record-ingest/*",
+              "@beep/app-map",
+              "@beep/app-map/*",
+              "@beep/better-auth",
+              "@beep/better-auth/*",
+              "@beep/d1",
+              "@beep/d1/*",
+              "@beep/doc-model",
+              "@beep/doc-model/*",
+              "@beep/duckdb",
+              "@beep/duckdb/*",
+              "@beep/infra",
+              "@beep/infra/*",
+              "@beep/openrouter",
+              "@beep/openrouter/*",
+              "@beep/repo-cli",
+              "@beep/repo-cli/*",
+              "@inventory/access-contract",
+              "@inventory/access-contract/*",
+              "@inventory/access-domain",
+              "@inventory/access-domain/*",
+              "@inventory/access-host",
+              "@inventory/access-host/*",
+              "@inventory/access-web",
+              "@inventory/access-web/*",
+              "@inventory/agent-briefings-host",
+              "@inventory/agent-briefings-host/*",
+              "@inventory/app",
+              "@inventory/app/*",
+              "@inventory/catalog-contract",
+              "@inventory/catalog-contract/*",
+              "@inventory/catalog-domain",
+              "@inventory/catalog-domain/*",
+              "@inventory/catalog-host",
+              "@inventory/catalog-host/*",
+              "@inventory/catalog-web",
+              "@inventory/catalog-web/*",
+              "@inventory/client",
+              "@inventory/client/*",
+              "@inventory/docs",
+              "@inventory/docs/*",
+              "@inventory/kernel",
+              "@inventory/kernel/*",
+              "@inventory/model-app",
+              "@inventory/model-app/*",
+              "@inventory/ontology",
+              "@inventory/ontology/*",
+              "@inventory/patches",
+              "@inventory/patches/*",
+              "@inventory/taxonomy",
+              "@inventory/taxonomy/*",
+              "@inventory/usage-contract",
+              "@inventory/usage-contract/*",
+              "@inventory/usage-domain",
+              "@inventory/usage-domain/*"
+            ],
+            "message": "@inventory/ui may never use this workspace: its family and layer forbid it (bun run beep laws boundaries)."
+          }
+        ]
+      }
+    ]
+  }
+}

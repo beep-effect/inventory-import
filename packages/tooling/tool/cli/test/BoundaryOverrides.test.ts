@@ -6,7 +6,7 @@ import * as S from "effect/Schema"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { overrideFile, writeOverrides } from "../src/commands/Laws/BoundaryOverrides.task.ts"
+import { overrideFile, staleOverrides, writeOverrides } from "../src/commands/Laws/BoundaryOverrides.task.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const context = ({
@@ -148,6 +148,45 @@ describe("laws boundaries --write", () => {
       expect(A.map(lines, (line) => line.text)).toEqual([
         "boundaries:write packages/catalog/domain: vendored with no Oxlint config of its own, left alone",
         "boundaries:write packages/usage/domain: .oxlintrc.json sets no-restricted-imports itself, which would hide the generated file; move its patterns into a profile it extends"
+      ])
+    })
+  )
+
+  it.effect(
+    "finds the generated files current after a write, and names a missing, stale or stray one with its repair",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError> {
+      const result = yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const at = (file: string) => repo.join(repo.root, file)
+          const texts = (lines: ReadonlyArray<{ readonly text: string }>) => A.map(lines, (line) => line.text)
+          const before = yield* staleOverrides()
+          yield* writeOverrides({ folders: [], format: () => Effect.void })
+          const current = yield* staleOverrides()
+          // A new context's domain: every restriction now misses it, and it has none of its own; and a stray file in a
+          // workspace the table gives nothing.
+          yield* repo.write(context({ name: "@x/finance-domain", context: "finance", layer: "domain" }))(
+            at("packages/finance/domain/package.json")
+          )
+          yield* repo.write(json({ name: "@x/odd" }))(at("packages/odd/package.json"))
+          yield* repo.write("{}\n")(at(`packages/odd/${overrideFile}`))
+          const after = yield* staleOverrides()
+          return { before: texts(before), current: texts(current), after: texts(after) }
+        })
+      )
+      expect(result.before).toContain(
+        "  packages/catalog/domain/.oxlintrc.boundaries.json is missing: run bun run beep laws boundaries --write"
+      )
+      expect(result.current).toEqual(["boundaries-overrides OK  4 generated restrictions current"])
+      expect(result.after).toEqual([
+        "boundaries-overrides FAIL",
+        "  packages/catalog/domain/.oxlintrc.boundaries.json is stale: run bun run beep laws boundaries --write",
+        "  packages/catalog/web/.oxlintrc.boundaries.json is stale: run bun run beep laws boundaries --write",
+        "  packages/finance/domain/.oxlintrc.boundaries.json is missing: run bun run beep laws boundaries --write",
+        "  packages/kernel/.oxlintrc.boundaries.json is stale: run bun run beep laws boundaries --write",
+        "  packages/usage/domain/.oxlintrc.boundaries.json is stale: run bun run beep laws boundaries --write",
+        "  packages/odd/.oxlintrc.boundaries.json is not one the law writes: remove it, or run bun run beep laws boundaries --write"
       ])
     })
   )

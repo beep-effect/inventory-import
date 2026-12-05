@@ -1,0 +1,70 @@
+{
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "@beep/agent-record",
+              "@beep/agent-record/*",
+              "@beep/app-map",
+              "@beep/app-map/*",
+              "@beep/doc-model",
+              "@beep/doc-model/*",
+              "@beep/infra",
+              "@beep/infra/*",
+              "@beep/repo-cli",
+              "@beep/repo-cli/*",
+              "@inventory/access-contract",
+              "@inventory/access-contract/*",
+              "@inventory/access-domain",
+              "@inventory/access-domain/*",
+              "@inventory/access-host",
+              "@inventory/access-host/*",
+              "@inventory/access-web",
+              "@inventory/access-web/*",
+              "@inventory/agent-briefings-host",
+              "@inventory/agent-briefings-host/*",
+              "@inventory/app",
+              "@inventory/app/*",
+              "@inventory/catalog-contract",
+              "@inventory/catalog-contract/*",
+              "@inventory/catalog-domain",
+              "@inventory/catalog-domain/*",
+              "@inventory/catalog-host",
+              "@inventory/catalog-host/*",
+              "@inventory/catalog-web",
+              "@inventory/catalog-web/*",
+              "@inventory/client",
+              "@inventory/client/*",
+              "@inventory/docs",
+              "@inventory/docs/*",
+              "@inventory/form",
+              "@inventory/form/*",
+              "@inventory/kernel",
+              "@inventory/kernel/*",
+              "@inventory/model-app",
+              "@inventory/model-app/*",
+              "@inventory/ontology",
+              "@inventory/ontology/*",
+              "@inventory/patches",
+              "@inventory/patches/*",
+              "@inventory/review",
+              "@inventory/review/*",
+              "@inventory/taxonomy",
+              "@inventory/taxonomy/*",
+              "@inventory/ui",
+              "@inventory/ui/*",
+              "@inventory/usage-contract",
+              "@inventory/usage-contract/*",
+              "@inventory/usage-domain",
+              "@inventory/usage-domain/*"
+            ],
+            "message": "@beep/agent-record-ingest may never use this workspace: its family and layer forbid it (bun run beep laws boundaries)."
+          }
+        ]
+      }
+    ]
+  }
+}

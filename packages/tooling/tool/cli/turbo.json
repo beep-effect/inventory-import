@@ -91,9 +91,13 @@
     // Which package may import which (`beep laws boundaries`): every package.json and every import under src and test.
     "boundaries:check": {
       // What the law reads: every manifest, every file under src and test, and for the scratchpad's rule also each
-      // workspace's scripts, its root files and stylesheets, and the repository's own root files and manifest.
+      // workspace's scripts, its root files and stylesheets, and the repository's own root files and manifest; and
+      // for the generated restrictions, the root's Oxlint profiles and each workspace's Oxlint config.
       "inputs": [
         "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/.oxlintrc*.{json,jsonc}",
+        "$TURBO_ROOT$/apps/*/.oxlintrc*.json",
+        "$TURBO_ROOT$/packages/**/.oxlintrc*.json",
         "$TURBO_ROOT$/*.{ts,tsx,mts,cts,js,mjs,cjs}",
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,cts,js,mjs,cjs,css}",

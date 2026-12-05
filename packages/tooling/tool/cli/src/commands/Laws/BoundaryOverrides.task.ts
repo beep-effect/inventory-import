@@ -176,6 +176,97 @@ const extendingText = (text: string): string =>
     }
   })
 
+/** What one workspace is given: its generated file and its config's text, or a line saying why it is given nothing. */
+type Planned =
+  | {
+      readonly _tag: "Write"
+      readonly where: string
+      readonly forbidden: number
+      readonly override: string
+      readonly generated: string
+      readonly config: string
+      readonly configText: O.Option<string>
+      readonly extended: string
+    }
+  | { readonly _tag: "Skip"; readonly line: Line }
+
+/** Each chosen workspace's plan, and every workspace's folder that is given no generated file. */
+const planOverrides = Effect.fnUntraced(function* (
+  folders: ReadonlyArray<string>
+): Effect.fn.Return<
+  { readonly planned: ReadonlyArray<Planned>; readonly bare: ReadonlyArray<string> },
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const workspaces = yield* repo.workspaces
+  const wanted = A.map(folders, (folder) => repo.resolve(repo.cwd, folder))
+  const chosen = A.filter(
+    workspaces,
+    (workspace) =>
+      O.isSome(workspace.manifest.name) && (A.isReadonlyArrayEmpty(wanted) || A.contains(wanted, workspace.dir))
+  )
+  const planned = yield* Effect.forEach(
+    chosen,
+    Effect.fnUntraced(function* (workspace): Effect.fn.Return<Planned, RepoError, Repo> {
+      const name = O.getOrElse(workspace.manifest.name, () => workspace.dir)
+      const where = repo.relative(workspace.dir, repo.root)
+      const skip = (line: Line): Planned => ({ _tag: "Skip", line })
+      const forbidden = forbiddenNames({ workspaces, name })
+      if (A.isReadonlyArrayEmpty(forbidden))
+        return skip(out(`boundaries:write ${where}: nothing forbidden, nothing written`))
+      const config = repo.join(workspace.dir, configFile)
+      const hasConfig = yield* repo.exists(config)
+      const vendored = yield* repo.exists(repo.join(workspace.dir, "vendor.json"))
+      if (vendored && !hasConfig)
+        return skip(out(`boundaries:write ${where}: vendored with no Oxlint config of its own, left alone`))
+      const configText = hasConfig ? yield* repo.text(config) : "{}\n"
+      const read = yield* decodeJsonc(OxlintConfig)(config, configText)
+      const ownRule = O.flatMap(O.fromUndefinedOr(read.rules[ruleName]), S.decodeUnknownOption(RuleEntry))
+      if (O.isSome(ownRule))
+        return skip(
+          err(
+            `boundaries:write ${where}: ${configFile} sets ${ruleName} itself, which would hide the generated file; move its patterns into a profile it extends`
+          )
+        )
+      const found = yield* inheritedFrom(config)
+      const inherited = O.getOrElse(found, () => Restriction.make({ patterns: [], paths: [] }))
+      const override = repo.join(workspace.dir, overrideFile)
+      const generated = yield* encodedAt(override)(overrideOf({ name, forbidden, inherited }))
+      const extended = !hasConfig
+        ? `{\n  "extends": ["${overrideEntry}"]\n}\n`
+        : Str.includes(overrideEntry)(configText)
+          ? configText
+          : extendingText(configText)
+      return {
+        _tag: "Write",
+        where,
+        forbidden: forbidden.length,
+        override,
+        generated,
+        config,
+        configText: hasConfig ? O.some(configText) : O.none(),
+        extended
+      }
+    }),
+    { concurrency: 1 }
+  )
+  const given = A.flatMap(planned, (plan) => (plan._tag === "Write" ? [repo.dirname(plan.override)] : []))
+  const bare = A.filter(
+    A.map(workspaces, (workspace) => workspace.dir),
+    (dir) => !A.contains(given, dir)
+  )
+  return { planned, bare }
+})
+
+/** A value as the generated file writes it, two spaces deep; a value JSON cannot hold is the file's failure. */
+const encodedAt =
+  (path: string) =>
+  (value: unknown): Effect.Effect<string, RepoError> =>
+    S.encodeEffect(JsonText)(value).pipe(
+      Effect.mapError((cause) => RepoError.make({ path, message: `${path} could not be written: ${cause.message}` }))
+    )
+
 /**
  * Writes the generated restriction of each workspace in `folders` (every workspace with a name when none is given),
  * and makes its config extend it; formats what it wrote. Each line says what was written or why nothing was.
@@ -190,54 +281,71 @@ export const writeOverrides = Effect.fn("BoundaryOverrides.writeOverrides")(func
   readonly format: FormatWritten
 }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   const repo = yield* Repo
-  const workspaces = yield* repo.workspaces
-  const wanted = A.map(folders, (folder) => repo.resolve(repo.cwd, folder))
-  const chosen = A.filter(
-    workspaces,
-    (workspace) =>
-      O.isSome(workspace.manifest.name) && (A.isReadonlyArrayEmpty(wanted) || A.contains(wanted, workspace.dir))
-  )
-  const lines = yield* Effect.forEach(
-    chosen,
-    Effect.fnUntraced(function* (workspace): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
-      const name = O.getOrElse(workspace.manifest.name, () => workspace.dir)
-      const where = repo.relative(workspace.dir, repo.root)
-      const forbidden = forbiddenNames({ workspaces, name })
-      if (A.isReadonlyArrayEmpty(forbidden))
-        return A.of(out(`boundaries:write ${where}: nothing forbidden, nothing written`))
-      const config = repo.join(workspace.dir, configFile)
-      const hasConfig = yield* repo.exists(config)
-      const vendored = yield* repo.exists(repo.join(workspace.dir, "vendor.json"))
-      if (vendored && !hasConfig)
-        return A.of(out(`boundaries:write ${where}: vendored with no Oxlint config of its own, left alone`))
-      const configText = hasConfig ? yield* repo.text(config) : "{}\n"
-      const read = yield* decodeJsonc(OxlintConfig)(config, configText)
-      const ownRule = O.flatMap(O.fromUndefinedOr(read.rules[ruleName]), S.decodeUnknownOption(RuleEntry))
-      if (O.isSome(ownRule))
-        return A.of(
-          err(
-            `boundaries:write ${where}: ${configFile} sets ${ruleName} itself, which would hide the generated file; move its patterns into a profile it extends`
-          )
-        )
-      const found = yield* inheritedFrom(config)
-      const inherited = O.getOrElse(found, () => Restriction.make({ patterns: [], paths: [] }))
-      const override = repo.join(workspace.dir, overrideFile)
-      const generated = yield* S.encodeEffect(JsonText)(overrideOf({ name, forbidden, inherited })).pipe(
-        Effect.mapError((cause) =>
-          RepoError.make({ path: override, message: `${override} could not be written: ${cause.message}` })
-        )
-      )
-      yield* repo.write(generated)(override)
-      const extended = !hasConfig
-        ? `{\n  "extends": ["${overrideEntry}"]\n}\n`
-        : Str.includes(overrideEntry)(configText)
-          ? configText
-          : extendingText(configText)
-      if (extended !== configText) yield* repo.write(extended)(config)
-      yield* format([override, config])
-      return A.of(out(`boundaries:write ${where}: ${forbidden.length} workspaces forbidden, ${overrideFile} written`))
+  const { planned } = yield* planOverrides(folders)
+  return yield* Effect.forEach(
+    planned,
+    Effect.fnUntraced(function* (plan): Effect.fn.Return<Line, RepoError, Repo> {
+      if (plan._tag === "Skip") return plan.line
+      yield* repo.write(plan.generated)(plan.override)
+      if (!O.contains(plan.configText, plan.extended)) yield* repo.write(plan.extended)(plan.config)
+      yield* format([plan.override, plan.config])
+      return out(`boundaries:write ${plan.where}: ${plan.forbidden} workspaces forbidden, ${overrideFile} written`)
     }),
     { concurrency: 1 }
   )
-  return A.flatten(lines)
+})
+
+/**
+ * Whether every generated restriction is what the write mode would write now: a missing or changed file, a config
+ * that does not extend it, a generated file where none belongs and a config that hides it are each one line, with
+ * the command that repairs it. The formatter's layout is not compared, only what the file says.
+ *
+ * @category programs
+ */
+export const staleOverrides = Effect.fn("BoundaryOverrides.staleOverrides")(function* (): Effect.fn.Return<
+  ReadonlyArray<Line>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const { planned, bare } = yield* planOverrides([])
+  const repair = "run bun run beep laws boundaries --write"
+  const fromPlans = yield* Effect.forEach(
+    planned,
+    Effect.fnUntraced(function* (plan): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+      if (plan._tag === "Skip") return plan.line.to === "Err" ? A.of(plan.line) : A.empty<Line>()
+      const present = yield* repo.exists(plan.override)
+      if (!present) return A.of(err(`  ${plan.where}/${overrideFile} is missing: ${repair}`))
+      const text = yield* repo.text(plan.override)
+      const written = yield* decodeJsonc(S.Unknown)(plan.override, text)
+      const same = yield* encodedAt(plan.override)(written)
+      const stale =
+        same === plan.generated ? A.empty<Line>() : A.of(err(`  ${plan.where}/${overrideFile} is stale: ${repair}`))
+      const unextended = O.contains(plan.configText, plan.extended)
+        ? A.empty<Line>()
+        : A.of(err(`  ${plan.where}/${configFile} does not extend ${overrideEntry}: ${repair}`))
+      return A.appendAll(stale, unextended)
+    }),
+    { concurrency: 1 }
+  )
+  const extra = yield* Effect.forEach(
+    bare,
+    Effect.fnUntraced(function* (dir): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+      const present = yield* repo.exists(repo.join(dir, overrideFile))
+      return present
+        ? A.of(
+            err(`  ${repo.relative(dir, repo.root)}/${overrideFile} is not one the law writes: remove it, or ${repair}`)
+          )
+        : A.empty<Line>()
+    }),
+    { concurrency: 1 }
+  )
+  const findings = A.appendAll(A.flatten(fromPlans), A.flatten(extra))
+  return A.isReadonlyArrayEmpty(findings)
+    ? A.of(
+        out(
+          `boundaries-overrides OK  ${A.filter(planned, (plan) => plan._tag === "Write").length} generated restrictions current`
+        )
+      )
+    : A.prepend(findings, err("boundaries-overrides FAIL"))
 })

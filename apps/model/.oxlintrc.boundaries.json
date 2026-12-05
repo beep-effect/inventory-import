@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "@beep/agent-record",
+              "@beep/agent-record/*",
+              "@beep/app-map",
+              "@beep/app-map/*",
+              "@beep/doc-model",
+              "@beep/doc-model/*",
+              "@beep/infra",
+              "@beep/infra/*",
+              "@beep/repo-cli",
+              "@beep/repo-cli/*",
+              "@inventory/ontology",
+              "@inventory/ontology/*",
+              "@inventory/patches",
+              "@inventory/patches/*"
+            ],
+            "message": "@inventory/model-app may never use this workspace: its family and layer forbid it (bun run beep laws boundaries)."
+          }
+        ]
+      }
+    ]
+  }
+}
