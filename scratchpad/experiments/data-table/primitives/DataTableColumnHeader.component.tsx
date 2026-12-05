@@ -5,7 +5,8 @@
  * the column (never on a column that may not group them). Which of these a heading lists is `headingEntries`'s to say:
  * a heading today's table shows as a plain label lists Format and Group by alone, behind the same arrow, or is still its
  * label alone when neither applies. After them, on a heading that has a menu, Move left, Move right and Pin to start or
- * Unpin, each where its column can take it. The heading only says what was chosen; the screen
+ * Unpin, each where its column can take it. While the View list's "Type icons" is on, the label has its column's type
+ * icon before it (`typeIcon`). The heading only says what was chosen; the screen
  * sorts with today's rule (`sortFirst`: the column first, the other keys kept, its own direction again clears it) and
  * draws with the chosen format. No row reaches the heading: the screen hands it each preview as drawn.
  *
@@ -16,6 +17,7 @@ import * as O from "effect/Option"
 
 import { cn } from "cn"
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, ListTree, Pin, PinOff, Type } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import type * as React from "react"
 
 import {
@@ -95,6 +97,8 @@ export interface DataTableColumnHeaderProps {
   readonly grouping?: { readonly grouped: boolean; readonly onToggle: () => void }
   /** Move left, Move right, Pin to start and Unpin; none moves or pins nothing from here. */
   readonly moves?: HeadingMoves
+  /** The icon of the column's data type, drawn before the label; none at rest, so the heading reads as today's. */
+  readonly typeIcon?: LucideIcon
   /** Today's `justify-end` for a column of numbers. */
   readonly className?: string
   /** Today's word overrides for the menu's three items. */
@@ -198,8 +202,18 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   // A plain heading with a menu carries the same mark as the others: the direction when the Sort menu sorts by its
   // column, else both arrows.
   const arrow = sorts || props.plain === true
+  // The type icon says what the label names; the label is still the heading's name, so the icon is hidden from a
+  // screen reader.
+  const Icon = props.typeIcon
   return !A.isReadonlyArrayNonEmpty(entries) ? (
-    <div className={cn("truncate", props.className)}>{props.label}</div>
+    Icon === undefined ? (
+      <div className={cn("truncate", props.className)}>{props.label}</div>
+    ) : (
+      <div className={cn("flex min-w-0 items-center gap-1.5", props.className)}>
+        <Icon aria-hidden="true" data-type-icon="" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate">{props.label}</span>
+      </div>
+    )
   ) : (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -211,7 +225,14 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
           props.className
         )}
       >
-        <bdi className="truncate">{props.label}</bdi>
+        {Icon === undefined ? (
+          <bdi className="truncate">{props.label}</bdi>
+        ) : (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Icon aria-hidden="true" data-type-icon="" />
+            <bdi className="truncate">{props.label}</bdi>
+          </span>
+        )}
         {arrow &&
           (props.sorted === "Desc" ? <ChevronDown /> : props.sorted === "Asc" ? <ChevronUp /> : <ChevronsUpDown />)}
       </DropdownMenuTrigger>

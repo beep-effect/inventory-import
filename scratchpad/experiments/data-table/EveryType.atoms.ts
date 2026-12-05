@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
-import { readerLocale } from "./DataTable.atoms.ts"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import { everyTypeMetadata, everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "./EveryType.data.tsx"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"

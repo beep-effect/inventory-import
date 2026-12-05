@@ -10,7 +10,8 @@ libraries:
 Can a data table derive its columns and behavior from a real inventory row model? See the
 [exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", slice 2,
 "Asked", the rework, builds 2 and 3, and the answers that settled build 3 ("Decided, the fourth round", near the
-end). Slice 2's own controls named below were deleted in step A; its pure rules stay.
+end), and the three answers built after it with the marks they settled ("Decided, the fifth round", at the end).
+Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 ## How to run it
 
@@ -1436,38 +1437,115 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   29 items" whole under Name (250 px), Active's cell empty, the totals "Calculate" then "155 items"; from
   `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
   columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
-- **Left as today's table has it:** after a search in the View list is emptied, the list keeps the order the search
-  sorted it into until it is opened again (cmdk's behaviour, the same with today's component). A reset reached by
-  typing "reset" therefore leaves the list in that order once.
+- **No longer left as today's table has it:** after a search in the View list was emptied, the list kept the order
+  the search sorted it into (cmdk's behaviour, the same with today's component), so a reset reached by typing "reset"
+  left it in that order once. The list is now drawn afresh whenever its search box is emptied, so it is in the table's
+  order again, after a reset reached by typing too (see the next section, F2). While text is in the box it filters and
+  ranks as today's does.
 - **Not changed:** a second Reset columns in one opening of the list puts the same sentence in the live region, which
   a screen reader may not read again.
 
+### After a review of those fixes
+
+Three claims of an automated review, each checked against the code before anything changed.
+
+- **F1, the summary request (true).** `summaryRequestOf` listed its calculations and coverage in the order the
+  columns are shown, so a column moved with a calculation, or any column moved with the coverage line on, made a
+  request unequal to the one before, and `Atom.withEquality` let the summary run again over every row. A test
+  comparing the requests by the atom's own equality failed before. The screen and the groups match an answer back to
+  a column by its property, never by its place, so the request now lists them in the table's own order of columns;
+  the groupings keep the order chosen (`table/TotalChoice.rules.test.ts`).
+- **F2, Ctrl+Up and Ctrl+Down after a search (true).** Seen on screen before the fix: typed "Tags" in the View list,
+  emptied the box (Ctrl+A, Backspace): the list read Tags, SKU, Category, ...; Ctrl+Down on Tags moved it past First
+  received to "position 10 of 14", not past SKU, the option shown below it. After the fix the list is drawn afresh
+  whenever the box is emptied (`rankedBySearch`, `primitives/ViewList.rules.ts`): the same steps read SKU, Category,
+  ..., Lot tracked, Tags, First received, and Ctrl+Down on Tags said "Tags moved to position 10 of 14 columns." with
+  Tags shown below First received; Ctrl+Up put it back at 9. Typed "SKU", emptied, Ctrl+Down: "SKU moved to position
+  2 of 14 columns.", the list Category, SKU, UoM. Typed "d": Discontinued, Dimensions, Qty on hand, Lot tracked, First
+  received, Added, Reorder point, Vendors, as today's list on the "Today's" tab ranks it. Typed "reset", Enter: the
+  box empty, the list SKU, Category, ... in the table's order, SKU highlighted. A grip drag of SKU onto UoM left
+  Category, UoM, SKU. While searching, Ctrl+Up and Ctrl+Down still step by the table's order among all the columns,
+  not among the ones the search shows: not changed, and read in the code, not tried on screen.
+- **F3, the drag's width (true; the note above that called the rule right was wrong for this case).** For a pointer
+  at 1262 px, nothing before, 48 px after and a 2511 px frame, `widthForEdge` solved 48.50 and rounded it to 48,
+  drawn 6.5 px from the pointer, where 49 is drawn 6.44 px from it; the property test failed on it. Where the table is
+  spread the drawn edge does not move in step with the width, so the rule now draws both whole widths either side of
+  the solved one, within the range, and sets the nearer (the wider on a tie). The case is a fixed test beside the
+  property, which still states that the width set is the whole one drawn nearest the pointer, at the ends of the
+  range too.
+
+### A column the definition holds, sized wider than the frame
+
+**What was wrong.** `heldInRoom` let go only the pins a person made, never a column the definition holds, so Every
+type's String, sized to 800 px on a wide frame, stayed held on a narrower one and covered every other column. Seen on
+screen before the fix (1440x900, light): String dragged to 800 (its handle read 800 of 800), then the window narrowed.
+At 1440 the frame was 1,368 px and every other column could be scrolled clear of String and Blanks. At 1100 (frame
+1,028) and 1024 (frame 952) String stayed sticky at 800 beside the 88 px Blanks held at the end, leaving 140 and 64
+px: at 1024 none of the twelve other columns could be scrolled into view whole, at 1100 nothing wider than 140 (Long,
+Timestamp) ever could, and no note said why. Below 1024 the experiment's frame turns to the phone's cards (the page's
+area is the window less the 256 px a sidebar would take, and cards start under 768), so 1024 is the narrowest table.
+
+**Decided** (`decisions/2026-12-04-a-column-the-definition-pins-scrolls-too-where-a-screen-cannot-hold-it.md`,
+extending the rule that pins a narrower screen cannot hold scroll with the rest): once no person's pin is left to let
+go and the room is still not left, `heldInRoom` lets the definition's held columns go too, the last drawn first, and
+names each in the released list, so the same sentence says it. A column the definition holds at the end is let go the
+same way, after a person's pins and before the ones at the start (it is drawn last): the decision says "one rule for
+every pin, and no value is ever covered", and a person can size such a column too, so held it could cover a value. No
+table holds a view's column at the end today (Blanks, a display column, is outside the view and is taken off the room
+before the rule runs), so that branch is not seen on screen, and the sentence's words "held at the start" would not
+fit it.
+
+**What holds now.** The view and the address keep the definition's pin; only the drawing changes. The heading's menu,
+`runOf`, `moveColumn`, `pinColumn`, `unpinColumn` and `reorderColumns` all read the view and the opened view, never the
+drawing, so a definition's column drawn as not held still offers no Pin, Unpin or Move. The edge line, the sticky
+offsets and the scroll padding read the drawn slot's pin, so they follow it. With every held column let go nothing is
+held, so the view drawn always leaves room (`leavesRoom`). Tests: the finding's case and a person's pin let go before
+the definition's (`table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
+(`table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
+the held ones drawn as not held, each once, a person's before the definition's, and the drawn view differs from the
+given one only in those pins.
+
+**Seen on screen after the fix** (`.scratch/shots/build3-defpin-*`). The same steps: at 1440, String sticky at 800 and
+no note; at 1100 and 1024, String drawn at 800 and scrolling (not sticky, no `data-pin`, scroll padding 0 at the start
+and 88 at the end for Blanks), the note "String scrolls with the other columns here: held at the start, it would leave
+no room to see the rest.", and String and eleven of the other twelve columns scrolled whole into view, clear of
+Blanks. Struct, the last, was missed only by the probe's 5 px scroll steps, which never reach the scroll's very end;
+read there at 1440 it spans 1,175 to 1,315 px, String ending at 837 and Blanks starting at 1,315 (at 1024 it was not
+read at the end). Back at 1440, String sticky
+again and the note gone. String's heading menu read Asc, Desc, Group by at 1024 and at 1440: no Pin, Unpin or Move
+either way. The bar after a reload: "Derived" at 1440x900 set widths 200, 104, 136, 84, 104, 136, 98, 232 (handles'
+values) for Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors, totals "155 items" then seven
+"Calculate"; "Every type" at rest String first, 140 px, sticky with `data-pin=start`, no note.
+
+### Known and not yet fixed, found by the checkers of those fixes
+
+None was added by the fixes; each is a small change for the next step.
+
+- **A let-go column's resize handle** says a value outside its range: with String sized to 800 and let go at a
+  1024 window, the handle reads 800 of at most 406, and the first Left press takes it from 800 to 406 in one step
+  instead of 8 px. The same holds for a person's pin let go.
+- **A hidden held column can be named in the note.** `heldInRoom` picks the last held column without skipping
+  hidden ones, while `leavesRoom` counts only shown columns, so letting a hidden one go frees no room and the note
+  names a column that is not on screen.
+- **The room is measured conservatively on this page**: about 256 px less than the window, for a sidebar the
+  experiment's page does not draw, so a pin is let go a little sooner than it must be. Nothing is ever covered.
+- **A total of money reads with four decimals** ("Sum $20,580.0011" under Unit cost); whether a total takes its
+  column's format's decimals was not checked.
+- **Move right from a heading's menu** swaps with the next shown column across hidden ones, and the passed column
+  takes the mover's old place in the whole order. What is shown is right; whether the hidden columns' order should
+  be left alone was not judged.
+
 ## Still provisional
 
-Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
-fifteen that settled build 3. No decision settles what each assumes; each is one named place, so an answer is a small change.
+Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04, the
+fifteen that settled build 3 and the eight marks the fifth round settled (see "Decided, the fifth round"). No decision
+settles what each assumes; each is one named place, so an answer is a small change.
 
-- R5, what a blank is (`isBlank`, `table/Order.rules.ts`): a missing key, null, `None`, an empty text or an empty list.
-  Not asked. The decisions on blanks say what a blank does (sorts last, kept by "is not", skipped by a calculation);
-  only the calculation's counts a row with no tags among them.
-- R11, the order of a yes or no (`booleanOrder`, `table/Order.rules.ts`): No before Yes. Not asked.
-- R12, which types sort (`orderable`, `core/Ordering/Ordering.policy.ts`): every scalar type; a list or a group of
-  fields never. Not asked; `decisions/2026-12-04-no-grouping-by-a-list-column.md` decides grouping only.
-- R13, how far text folds (`fold`, `table/Search.rules.ts`, and the text leaves in `table/Evaluate.rules.ts`): case and
-  accents ignored, ß and ø kept as themselves; equality on text exact. Not asked yet: one of the packet's open
-  questions, put to Benjamin when its step is reached. The text leaves' orderings use the sort's collator, as
-  `decisions/2026-12-04-text-sorts-in-the-persons-language.md` compares text.
-- R30, a value that is not its column's own (`isBlankFor`, `table/Order.rules.ts`): blank to the whole interpreter, a
-  mismatch in its cell. Said in slice 2 to be asked of Benjamin; no decision answers it, and the packet's open
-  questions do not list it.
-- The zone a picked day is read in against instants (`localInstant` and `todayOf`, `table/DayOnInstant.rules.ts`; the
-  relative ranges read today through it): the reader's, in the browser's zone, as today's filter. Not asked yet: one
-  of the packet's open questions.
-- The calendar filter's label for a day (`daysLabel`, `primitives/RangeFilter.rules.ts`): as written, year-month-day,
-  as the cells show it (ruling 8). Not asked yet: one of the packet's open questions;
-  `decisions/2026-12-04-a-day-in-a-table-reads-as-written.md` decides the cell only.
-- A column's default label (`defaultLabel`, `table/Label.rules.ts`): the field's name in sentence case, relabelled by
-  an override. Deferred by the brief, asked when its step is reached.
+- R13's rest, the filter's orderings on text (`textTest`'s neighbours, `table/Evaluate.rules.ts`): less than and
+  greater than on a text column use the sort's collator. How far text folds and that "is" on text is exact are
+  decided (`decisions/2026-12-04-text-matches-with-capitals-and-accents-ignored.md`);
+  `decisions/2026-12-04-text-sorts-in-the-persons-language.md` decides the sort only, so that the filter's orderings
+  follow it is not asked.
 - A condition naming several properties, under a facet (`withoutProperty`, `table/Facet.rules.ts`): only a condition
   every leaf of which names the property is the facet's own choice and is left out of its count; a mixed one stays
   among the others. Not asked; the two facet decisions do not say.
@@ -1485,3 +1563,120 @@ fifteen that settled build 3. No decision settles what each assumes; each is one
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"
 (one of the packet's open questions; no number box is built yet, so nothing carries it).
+
+## Decided, the fifth round (2026-12-04 answers, built 2026-12-05)
+
+Three answers of 2026-12-04 that were decided and not yet built, built on `data-table/slice-6-answers`, and the
+PROVISIONAL marks the answers of 2026-12-04 settle. Each mark below is gone from the code; its comment now states the
+rule as decided and names the decision.
+
+| Rule | Was | Now | Decision |
+| --- | --- | --- | --- |
+| R11, `booleanOrder` and the groups' order (`table/Order.rules.ts`, `groupOrder`; `table/Group.rules.ts`) | No before Yes everywhere, groups too | A sort puts No first ascending and Yes first descending; grouped by a yes or no, the Yes group comes first (new rule `groupOrder`, which `levelReader` reads); Not set stays last | `decisions/2026-12-04-a-yes-group-comes-first-and-a-sort-puts-no-first.md` |
+| `daysLabel` (`primitives/RangeFilter.rules.ts`) | Year-month-day, as the cells | In words in the reader's language, each end of a range: "Jan 3, 2024 - Feb 1, 2024" in English, "3 ene 2024 - 1 feb 2024" in Spanish; the cells still read year-month-day. Today's button writes the month in full ("January 3, 2024"): which month stands is handed up | `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` (with `a-day-in-a-table-reads-as-written`) |
+| The zone a picked day is read in (`localInstant`, `todayOf`, `table/DayOnInstant.rules.ts`) | The browser's zone, assumed | The same, decided; comment only | `decisions/2026-12-04-a-picked-day-is-read-in-the-readers-zone.md` |
+| R5, `isBlank` (`table/Order.rules.ts`) | Missing, empty text or an empty list, assumed | The same, decided; text of only spaces is not blank; comment only | `decisions/2026-12-04-a-blank-is-missing-empty-text-or-an-empty-list.md` |
+| R30, `isBlankFor` (`table/Order.rules.ts`) | Said in its cell, blank to the interpreter, assumed | The same, decided; comment only | `decisions/2026-12-04-a-value-not-its-columns-own-is-said-in-its-cell-and-read-as-blank.md` |
+| R12, `orderable` (`core/Ordering/Ordering.policy.ts`) | Every scalar sorts, a list and a group of fields never, assumed | The same, decided; comment only | `decisions/2026-12-04-a-list-column-does-not-sort.md` |
+| R13, `fold` (`table/Search.rules.ts`) and the text leaves (`table/Evaluate.rules.ts`) | Capitals and accents ignored, ß and ø kept, "is" exact, assumed | The same, decided. The filter's orderings on text keep the mark (see "Still provisional") | `decisions/2026-12-04-text-matches-with-capitals-and-accents-ignored.md` |
+| `defaultLabel` (`table/Label.rules.ts`) and a field's title (`keyWords`, `table/Metadata.ts`) | A title was sentence-cased like a name ("SKU" would read "Sku") | A title reads as written; only a label made from a field's name is sentence-cased. No field has a title today, so no heading changed | `explorations/data-table/decisions/2026-12-04-a-fields-title-is-shown-as-written.md` |
+
+Read and found to settle no mark: the decisions on searching the text columns as shown, trimming typed text, a
+quick range's days, codes read in their owner's words and sorted by them, and a yes or no's words (each already
+built as decided or about a step not built). The facet decisions do not say what a condition naming several
+properties is; no decision draws a nested value, lets a person unpin a column the definition holds, or tunes the
+overscan.
+
+### What was built
+
+- **Type icons from View** (`decisions/2026-12-04-type-icons-are-off-until-switched-on-from-view.md`). `TableView`
+  gains `typeIcons` (off when not said). The address writes `icons=on` only while on, reads it back, and refuses any
+  other value with a note (`icons: "yes"`), as `coverage` does; Reset columns keeps it, since it is not the layout.
+  One rule, `typeIcon` (`primitives/TypeIcon.rules.ts`), maps each of the thirteen data types to a lucide icon
+  through a record keyed by every type tag, so a type added to the core without an icon fails the type-check: a yes
+  or no `ToggleLeft`, every number `Hash`, text `CaseSensitive`, a day `Calendar`, a moment `CalendarClock`, a list
+  `List`, a group of fields `Braces`. The heading draws it before its label, hidden from a screen reader (the label
+  stays the heading's name); a display column (Every type's Blanks) has no type and no icon. View lists "Type icons"
+  after Coverage, in Coverage's group, composed as its switch is. While on, every column is drawn 22 px wider (the
+  icon's 16 px and its 6 px gap: `iconRoom`, `table/TableView.rules.ts`, which `shownWidths`, the held columns' room
+  and `widthRange` read), so each label reads whole beside its icon at its set width, as the decision's rationale
+  has it ("would widen some columns so their labels still read whole"); at rest nothing is added. The view and the
+  address keep a column's own width: a resize handle sizes the column as drawn and writes it less the icon room, so
+  its value reads the drawn width ("134 pixels" for Unit cost one step wider, written `width=unitCost.112`). Held by `primitives/TypeIcon.test.ts`,
+  `table/TableAddress.test.ts`, `table/TableView.property.test.ts` and the gestures' address property
+  (`table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
+- **The phone's cards do not change.** The decision speaks of headings only and cards have none, so the switch does
+  nothing on a phone; with `?icons=on` at 390x844 no icon is drawn.
+- **The Yes group first.** `groupOrder` flips a yes or no's order for its groups; the sort keeps `booleanOrder`.
+  Rows inside a group still follow the query's order. Held by `table/Interpret.test.ts` and
+  `DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
+  and sorted by Active, each group's rows read No first ascending and Yes first descending).
+- **A picked day in words.** `daysLabel(from, to, locale)` prints each end at its UTC midnight with `Intl` through
+  `DateTime.formatUtc` (month short, day, year, as the decision words it: "Jan 3, 2024"; today's button writes the
+  month in full, "January 3, 2024", so the two differ there, handed up), so the day cannot slip in a zone west of
+  Greenwich; text that is not a day reads as written. The calendar filter's button and the filter menu's value read
+  the reader's locale from one atom, `readerLocale`, moved to `primitives/ReaderLocale.atoms.ts` (the screen's atoms
+  import it from there). Held by `primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
+  `primitives/DataTableDateFilter.component.test.tsx`.
+
+### Seen on screen, 2026-12-05 (`.scratch/shots/build6-*`)
+
+- At rest, 1440x900 light, Derived: headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors at set
+  widths 200, 104, 136, 84, 104, 136, 98, 232 px (drawn 250, 130, 170, 105, 130, 170, 122, 290, the table spread to
+  its frame); row 1 Brass Washer M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then
+  seven "Calculate"; one `tabindex="0"` in the table; no icon drawn. View listed SKU ... Added, Coverage, Type icons,
+  neither ticked. After the title change the headings, their set widths, row 1 and the one `tabindex="0"` read the
+  same again.
+- View, chose "Type icons": the address read `?icons=on`, the entry ticked, and every heading showed its icon: Name,
+  SKU, Category and UoM the letters, Unit cost and Qty on hand the hash, Active the switch, Vendors the list
+  (`build6-icons-derived-on.png`). At 1440 every label read whole. Measured at the set widths (the table held to their
+  sum, 1094 px, for the measure only): Name, SKU, Category and Vendors read whole; **UoM (23 of 29 px), Unit cost
+  (43 of 56), Qty on hand (75 of 76) and Active (37 of 39) are cut** wherever the table is drawn at its set widths.
+  Nothing was widened then; fixed after the check (below).
+- `?icons=yes`: no icon, and the note read 'The address held what this table could not read, so it was left out:
+  icons: "yes".'
+- Every type, View, "Type icons": String the letters, Boolean the switch, Byte to Decimal the hash, Date the
+  calendar, Timestamp the calendar with a clock, Array the list, Struct the braces, Blanks none; every label whole at
+  its set width (140, 170 for Long, 200 for Timestamp). Every type keeps its view in its own atom, so the address did
+  not change.
+- `?group=isActive`: the group rows read "Active: Yes · 141 items" then "Active: No · 14 items". With
+  `&sort=isActive.asc` the same order. `?sort=isActive.asc` alone: the first 14 rows' Active read No, then Yes.
+- `?group=category`, Sort, chose Active in place of SKU (the address became `sort=isActive.asc`): inside every group
+  the No rows came first (components N then 28 Y; packaging NNNN then Y; raw-materials six N then Y).
+- First received, picked Dec 1 then Dec 3 2026 in the calendar: the button read "First received | Dec 1, 2026 - Dec 3,
+  2026" (`firstReceivedOn=between.2026-12-01,2026-12-03`, no row). With
+  `?firstReceivedOn=between.2024-01-01,2024-06-30&show=firstReceivedOn`: the button read "Jan 1, 2024 - Jun 30, 2024",
+  the cells "2024-02-27", "2024-04-03", "2024-06-20", "8 items"; the Filter menu's row read "First received / Is
+  between / Jan 1, 2024 - Jun 30, 2024" (`build6-day-words.png`).
+- 390x844 at rest: no sideways scroll (390 px), the first card "Brass Washer M6" then SKU, Category, UoM, Unit cost,
+  Qty on hand, Active as before; one `tabindex="0"`. With `?icons=on` no icon was drawn on the cards.
+- Not seen: dark mode; a Spanish reader (only the tests read "es"); a screen reader.
+
+### After the check of the fifth round
+
+- **A label reads whole beside its icon.** Reproduced at 1100x900 with
+  `?icons=on&show=isActive,firstReceivedOn` (the table at its set widths, 986 px in a 1026 px frame, then stretched):
+  UoM 26 of 29 px, Unit cost 47 of 56, First received 69 of 85 were cut. Now each column is drawn 22 px wider while
+  the icons are on (`iconRoom`, above): the same link draws the table 1162 px wide, scrolled sideways, and every
+  label reads whole (UoM 29 of 29, Unit cost 56 of 56, Qty on hand 76 of 76, Active 39 of 39, First received 85 of
+  85). At 1440x900 at rest the headings read as before at 250, 130, 170, 105, 130, 170, 122, 290 px, no icon, one
+  `tabindex="0"`. With the icons on at 1440 the table's least width is 1270 px (1094 and 22 for each of eight); Unit
+  cost's handle read 126 (least 70, most 822), one step right read 134 and the address `width=unitCost.112`. Held by
+  `table/TableView.moves.test.ts`.
+- **A picked day's month.** Not changed, handed up. Today's Items button writes a picked day with the month in full
+  (`formatDate` in `packages/foundation/ui-system/ui/src/components/data-table/format.ts`: en-US, month "long"), so
+  Feb 27, 2024 reads "February 27, 2024" there and "Feb 27, 2024" here (checked with `Intl` in the browser, the same
+  options each side). The decision says both "Jan 3, 2024" and "exactly as today's", which cannot both hold; the
+  claims in `daysLabel`'s comment and above that the short month is today's were false and now say so.
+- **Every type's view is not in the address.** Not a defect: Every type keeps its view in its own atoms, as recorded
+  above, so with `?icons=on` its switch reads off and toggling it changes no address, as Coverage does there.
+  Nothing changed.
+
+### Since decided (2026-12-04, by dialog)
+
+- **A picked day's month is written in full**, as today's button writes it: "February 27, 2024" in English, "27 de
+  febrero de 2024" in Spanish (`decisions/2026-12-04-a-picked-days-month-is-written-in-full.md`, which supersedes the
+  short-month example of the picked-day decision). `dayInWords` asks for the long month; every line of the fifth round
+  that says "Jan 3, 2024" or "handed up" about the month is from before this answer.
+- **A column is drawn 22 px wider while type icons are on**, as built
+  (`decisions/2026-12-04-a-heading-is-22-px-wider-while-type-icons-are-on.md`).

@@ -186,8 +186,8 @@ const refuse = <Row>(path: ReadonlyArray<string>, reason: UntypedField["reason"]
 const decodePropertyName = S.decodeOption(PropertyApiName)
 const decodeObjectName = S.decodeOption(ObjectTypeApiName)
 
-// A field's key annotations: its title, when the schema gives one, is its label (in sentence case); its description
-// is the property's description.
+// A field's key annotations: its title, when the schema gives one, is its label as written (decision
+// a-fields-title-is-shown-as-written: "SKU" stays "SKU"); its description is the property's description.
 const keyWords = (signature: SchemaAST.PropertySignature) => {
   const annotations = O.fromUndefinedOr(signature.type.context?.annotations)
   const text = (key: "title" | "description") =>
@@ -195,7 +195,7 @@ const keyWords = (signature: SchemaAST.PropertySignature) => {
       const value = found[key]
       return P.isString(value) ? O.some(value) : O.none()
     })
-  return { displayName: O.map(text("title"), defaultLabel), description: text("description") }
+  return { displayName: text("title"), description: text("description") }
 }
 
 const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw))
