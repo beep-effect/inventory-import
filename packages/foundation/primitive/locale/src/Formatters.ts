@@ -1,17 +1,19 @@
 /**
- * The formatters a reader's full language tag builds: counts, money from exact digits, days and moments in the
- * reader's time zone, lists, plural categories and the order of words.
+ * The formatters a reader's full language tag builds: counts, money and numbers from exact digits, days and moments in
+ * the reader's time zone, dates in a named zone, times from now, lists, plural categories and the order of words.
  *
  * @packageDocumentation
  */
 
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as Order from "effect/Order"
+import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -55,6 +57,243 @@ export declare namespace PluralCategory {
    * @category models
    */
   export type Encoded = "zero" | "one" | "two" | "few" | "many" | "other"
+}
+
+/**
+ * How the magnitude of a number is written: as it stands, in scientific or engineering notation, or compact ("1.2K").
+ *
+ * @category models
+ */
+export const NumberNotation = LiteralKit(["Standard", "Scientific", "Engineering", "Compact"]).pipe(
+  $I.annotate("NumberNotation", {
+    description:
+      'How the magnitude of a number is written: as it stands, in scientific or engineering notation, or compact ("1.2K").'
+  })
+)
+export type NumberNotation = typeof NumberNotation.Type
+export declare namespace NumberNotation {
+  /**
+   * The notation names.
+   *
+   * @category models
+   */
+  export type Encoded = "Standard" | "Scientific" | "Engineering" | "Compact"
+}
+
+/**
+ * Which way the digits past the last one shown are rounded: up, down, or to the closest with halves away from zero.
+ *
+ * @category models
+ */
+export const NumberRounding = LiteralKit(["Ceil", "Floor", "RoundClosest"]).pipe(
+  $I.annotate("NumberRounding", {
+    description:
+      "Which way the digits past the last one shown are rounded: up, down, or to the closest with halves away from zero."
+  })
+)
+export type NumberRounding = typeof NumberRounding.Type
+export declare namespace NumberRounding {
+  /**
+   * The rounding names.
+   *
+   * @category models
+   */
+  export type Encoded = "Ceil" | "Floor" | "RoundClosest"
+}
+
+/**
+ * Which of two digit limits wins when both are set: the one that shows more digits or the one that shows fewer.
+ *
+ * @category models
+ */
+export const NumberPrecisionWins = LiteralKit(["MorePrecision", "LessPrecision"]).pipe(
+  $I.annotate("NumberPrecisionWins", {
+    description:
+      "Which of two digit limits wins when both are set: the one that shows more digits or the one that shows fewer."
+  })
+)
+export type NumberPrecisionWins = typeof NumberPrecisionWins.Type
+export declare namespace NumberPrecisionWins {
+  /**
+   * The names of the two limits.
+   *
+   * @category models
+   */
+  export type Encoded = "MorePrecision" | "LessPrecision"
+}
+
+/**
+ * What a number is: a plain number, an amount in a currency, a quantity in a unit, or a fraction written as a percent.
+ *
+ * **Details**
+ *
+ * The currency is an ISO 4217 code and the unit one of the units Intl knows (`kilogram`, `liter`); a code or a unit
+ * the engine does not know makes the number formatter answer none.
+ *
+ * **Example** (A number in kilograms)
+ *
+ * ```ts
+ * import { NumberStyle } from "@beep/locale/Formatters"
+ *
+ * const weight = NumberStyle.cases.Unit.make({ unit: "kilogram" })
+ * NumberStyle.guards.Unit(weight) // => true
+ * ```
+ *
+ * @category models
+ */
+export const NumberStyle = S.TaggedUnion({
+  Plain: {},
+  Currency: { code: S.String.annotateKey({ description: "The ISO 4217 code of the currency." }) },
+  Unit: { unit: S.String.annotateKey({ description: "The unit, as Intl names it." }) },
+  Percent: {}
+}).pipe(
+  $I.annotate("NumberStyle", {
+    description:
+      "What a number is: a plain number, an amount in a currency, a quantity in a unit, or a fraction written as a percent."
+  })
+)
+export type NumberStyle = typeof NumberStyle.Type
+export declare namespace NumberStyle {
+  /**
+   * `NumberStyle` on the wire.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Plain" }
+    | { readonly _tag: "Currency"; readonly code: string }
+    | { readonly _tag: "Unit"; readonly unit: string }
+    | { readonly _tag: "Percent" }
+}
+
+/**
+ * How one number is written: its style, its grouping, its digits, its notation and its rounding, each only where set.
+ *
+ * **Details**
+ *
+ * A setting left out is the language's own. Every digit count is a whole number.
+ *
+ * **Example** (Two decimals, compact)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { NumberOptions } from "@beep/locale/Formatters"
+ *
+ * const options = NumberOptions.make({ maximumFractionDigits: O.some(2), notation: O.some("Compact") })
+ * const facts = [options.style._tag, O.isNone(options.grouping)]
+ * facts // => ["Plain", true]
+ * ```
+ *
+ * @category models
+ */
+export class NumberOptions extends S.Opaque<NumberOptions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    style: NumberStyle.pipe(
+      S.withConstructorDefault(Effect.succeed(NumberStyle.cases.Plain.make({}))),
+      S.annotateKey({ description: "What the number is: plain, money, a quantity in a unit or a percent." })
+    ),
+    grouping: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Whether digits are grouped with the language's separators." })
+    ),
+    minimumIntegerDigits: S.OptionFromOptionalKey(S.Int).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Least number of digits before the decimal point, padded with zeros." })
+    ),
+    minimumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Least number of digits after the decimal point, padded with zeros." })
+    ),
+    maximumFractionDigits: S.OptionFromOptionalKey(S.Int).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Most digits after the decimal point; the rest is rounded away." })
+    ),
+    minimumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Least number of significant digits, padded with zeros." })
+    ),
+    maximumSignificantDigits: S.OptionFromOptionalKey(S.Int).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Most significant digits; the rest is rounded away." })
+    ),
+    notation: S.OptionFromOptionalKey(NumberNotation).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "How the magnitude is written." })
+    ),
+    rounding: S.OptionFromOptionalKey(NumberRounding).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Which way the digits past the last one shown are rounded." })
+    ),
+    precisionWins: S.OptionFromOptionalKey(NumberPrecisionWins).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "Which limit wins when both fraction and significant digits are limited." })
+    )
+  }).pipe(
+    $I.annotate("NumberOptions", {
+      description:
+        "How one number is written: its style, its grouping, its digits, its notation and its rounding, each only where set."
+    })
+  )
+) {}
+
+export declare namespace NumberOptions {
+  /**
+   * `NumberOptions` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly style: NumberStyle.Encoded
+    readonly grouping?: boolean
+    readonly minimumIntegerDigits?: number
+    readonly minimumFractionDigits?: number
+    readonly maximumFractionDigits?: number
+    readonly minimumSignificantDigits?: number
+    readonly maximumSignificantDigits?: number
+    readonly notation?: NumberNotation.Encoded
+    readonly rounding?: NumberRounding.Encoded
+    readonly precisionWins?: NumberPrecisionWins.Encoded
+  }
+}
+
+/**
+ * The parts of a date shown: the day with its weekday, the year and month, the day with its time to the second, the
+ * day with its time to the minute, or the time alone.
+ *
+ * @category models
+ */
+export const DateShape = LiteralKit(["Day", "YearAndMonth", "DayAndTime", "DayAndShortTime", "Time"]).pipe(
+  $I.annotate("DateShape", {
+    description:
+      "The parts of a date shown: the day with its weekday, the year and month, the day with its time to the second, the day with its time to the minute, or the time alone."
+  })
+)
+export type DateShape = typeof DateShape.Type
+export declare namespace DateShape {
+  /**
+   * The shape names.
+   *
+   * @category models
+   */
+  export type Encoded = "Day" | "YearAndMonth" | "DayAndTime" | "DayAndShortTime" | "Time"
+}
+
+/**
+ * The unit a time from now is said in.
+ *
+ * @category models
+ */
+export const RelativeUnit = LiteralKit(["Second", "Minute", "Hour", "Day"]).pipe(
+  $I.annotate("RelativeUnit", { description: "The unit a time from now is said in." })
+)
+export type RelativeUnit = typeof RelativeUnit.Type
+export declare namespace RelativeUnit {
+  /**
+   * The unit names.
+   *
+   * @category models
+   */
+  export type Encoded = "Second" | "Minute" | "Hour" | "Day"
 }
 
 /**
@@ -122,6 +361,119 @@ export interface Formatters {
   readonly pluralCategory: (n: number) => PluralCategory
   /** The order the language sorts words in. */
   readonly order: Order.Order<string>
+  /** A number written as its options say, from its exact digits; none when the engine refuses a setting, a currency or a unit. */
+  readonly number: {
+    /**
+     * Data-last. Capture the options before writing numbers.
+     *
+     * **Example** (Write quantities in kilograms)
+     *
+     * ```ts
+     * import * as BigDecimal from "effect/BigDecimal"
+     * import * as O from "effect/Option"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     * import { NumberOptions, NumberStyle } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     *
+     * const kilograms = formatters.number(NumberOptions.make({ style: NumberStyle.cases.Unit.make({ unit: "kilogram" }) }))
+     * kilograms(BigDecimal.make(125n, 1)) // => O.some("12.5 kg")
+     * ```
+     */
+    (options: NumberOptions): (amount: BigDecimal.BigDecimal) => O.Option<string>
+    /**
+     * Data-first. Write one number with its options.
+     *
+     * **Example** (Refuse a unit the engine does not know)
+     *
+     * ```ts
+     * import * as BigDecimal from "effect/BigDecimal"
+     * import * as O from "effect/Option"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     * import { NumberOptions, NumberStyle } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     *
+     * const boxes = NumberOptions.make({ style: NumberStyle.cases.Unit.make({ unit: "box" }) })
+     * O.isNone(formatters.number(BigDecimal.make(3n, 0), boxes)) // => true
+     * ```
+     */
+    (amount: BigDecimal.BigDecimal, options: NumberOptions): O.Option<string>
+  }
+  /** An instant's date in a named zone, showing the parts its shape names. */
+  readonly dateIn: {
+    /**
+     * Data-last. Capture the zone and the shape before writing instants.
+     *
+     * **Example** (Write the day in Tokyo)
+     *
+     * ```ts
+     * import * as DateTime from "effect/DateTime"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     * const tokyoDay = formatters.dateIn(DateTime.zoneMakeNamedUnsafe("Asia/Tokyo"), "Day")
+     * tokyoDay(DateTime.makeUnsafe("2024-01-04T20:00:00.000Z")) // => "Fri, Jan 5, 2024"
+     * ```
+     */
+    (zone: DateTime.TimeZone.Named, shape: DateShape): (at: DateTime.Utc) => string
+    /**
+     * Data-first. Write one instant in a zone.
+     *
+     * **Example** (Write the year and month in UTC)
+     *
+     * ```ts
+     * import * as DateTime from "effect/DateTime"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     * const utc = DateTime.zoneMakeNamedUnsafe("UTC")
+     * formatters.dateIn(DateTime.makeUnsafe("2024-01-04T20:00:00.000Z"), utc, "YearAndMonth") // => "January 2024"
+     * ```
+     */
+    (at: DateTime.Utc, zone: DateTime.TimeZone.Named, shape: DateShape): string
+  }
+  /** A time from now in whole units, as the language says it: "in 2 hours", "yesterday". */
+  readonly relative: {
+    /**
+     * Data-last. Capture the unit before saying amounts.
+     *
+     * **Example** (Say hours from now)
+     *
+     * ```ts
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     * const hours = formatters.relative("Hour")
+     * const said = [hours(2), hours(-3)]
+     * said // => ["in 2 hours", "3 hours ago"]
+     * ```
+     */
+    (unit: RelativeUnit): (amount: number) => string
+    /**
+     * Data-first. Say one amount in its unit.
+     *
+     * **Example** (Say yesterday)
+     *
+     * ```ts
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     * formatters.relative(-1, "Day") // => "yesterday"
+     * ```
+     */
+    (amount: number, unit: RelativeUnit): string
+  }
 }
 
 /** The most fraction digits Intl writes: an amount is written in full up to this many places. */
@@ -132,6 +484,89 @@ const mostFractionDigits = 100
  * in the template type, so this refinement tells it.
  */
 const isDecimalText = (text: string): text is Intl.StringNumericLiteral => /^-?\d+e-?\d+$/.test(text)
+
+const notations = {
+  Standard: "standard",
+  Scientific: "scientific",
+  Engineering: "engineering",
+  Compact: "compact"
+} as const satisfies Record<NumberNotation, Intl.NumberFormatOptions["notation"]>
+
+const roundings = {
+  Ceil: "ceil",
+  Floor: "floor",
+  RoundClosest: "halfExpand"
+} as const satisfies Record<NumberRounding, Intl.NumberFormatOptions["roundingMode"]>
+
+const precisions = {
+  MorePrecision: "morePrecision",
+  LessPrecision: "lessPrecision"
+} as const satisfies Record<NumberPrecisionWins, Intl.NumberFormatOptions["roundingPriority"]>
+
+const dayParts = { weekday: "short", year: "numeric", month: "short", day: "numeric" } as const
+
+const dateShapes = {
+  Day: dayParts,
+  YearAndMonth: { year: "numeric", month: "long" },
+  DayAndTime: { ...dayParts, hour: "numeric", minute: "2-digit", second: "2-digit" },
+  DayAndShortTime: { dateStyle: "medium", timeStyle: "short" },
+  Time: { timeStyle: "medium" }
+} as const satisfies Record<DateShape, Intl.DateTimeFormatOptions>
+
+const relativeUnits = {
+  Second: "second",
+  Minute: "minute",
+  Hour: "hour",
+  Day: "day"
+} as const satisfies Record<RelativeUnit, Intl.RelativeTimeFormatUnit>
+
+const styleOptions = NumberStyle.match({
+  Plain: (): Intl.NumberFormatOptions => ({}),
+  Currency: ({ code }): Intl.NumberFormatOptions => ({ style: "currency", currency: code }),
+  Unit: ({ unit }): Intl.NumberFormatOptions => ({ style: "unit", unit }),
+  Percent: (): Intl.NumberFormatOptions => ({ style: "percent" })
+})
+
+const makeNumberFormat = O.liftThrowable(
+  (locale: string, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options)
+)
+
+// The engine's number format for the options, or none when it refuses one of them.
+const numberFormatOf: {
+  (locale: string, options: NumberOptions): O.Option<Intl.NumberFormat>
+  (options: NumberOptions): (locale: string) => O.Option<Intl.NumberFormat>
+} = dual(2, (locale: string, options: NumberOptions): O.Option<Intl.NumberFormat> =>
+  makeNumberFormat(locale, {
+    ...styleOptions(options.style),
+    ...O.match(options.grouping, { onNone: () => ({}), onSome: (grouping) => ({ useGrouping: grouping }) }),
+    ...O.match(options.minimumIntegerDigits, {
+      onNone: () => ({}),
+      onSome: (minimumIntegerDigits) => ({ minimumIntegerDigits })
+    }),
+    ...O.match(options.minimumFractionDigits, {
+      onNone: () => ({}),
+      onSome: (minimumFractionDigits) => ({ minimumFractionDigits })
+    }),
+    ...O.match(options.maximumFractionDigits, {
+      onNone: () => ({}),
+      onSome: (maximumFractionDigits) => ({ maximumFractionDigits })
+    }),
+    ...O.match(options.minimumSignificantDigits, {
+      onNone: () => ({}),
+      onSome: (minimumSignificantDigits) => ({ minimumSignificantDigits })
+    }),
+    ...O.match(options.maximumSignificantDigits, {
+      onNone: () => ({}),
+      onSome: (maximumSignificantDigits) => ({ maximumSignificantDigits })
+    }),
+    ...O.match(options.notation, { onNone: () => ({}), onSome: (notation) => ({ notation: notations[notation] }) }),
+    ...O.match(options.rounding, { onNone: () => ({}), onSome: (rounding) => ({ roundingMode: roundings[rounding] }) }),
+    ...O.match(options.precisionWins, {
+      onNone: () => ({}),
+      onSome: (wins) => ({ roundingPriority: precisions[wins] })
+    })
+  })
+)
 
 /**
  * The formatters for a reader, each built with the Intl locale of their tag and their time zone.
@@ -189,5 +624,24 @@ export const make = (reader: Reader): Formatters => {
   const list: Formatters["list"] = (items) => lists.format(items)
   const pluralCategory: Formatters["pluralCategory"] = (n) => plurals.select(n)
   const order: Formatters["order"] = (self, that) => Num.sign(collator.compare(self, that))
-  return { reader, count, money, day, moment, list, pluralCategory, order }
+  const number: Formatters["number"] = dual(
+    2,
+    (amount: BigDecimal.BigDecimal, options: NumberOptions): O.Option<string> =>
+      O.map(numberFormatOf(locale, options), (format) => {
+        const exact = BigDecimal.normalize(amount)
+        // Decimal text, so no number goes through a float on its way to the screen.
+        const text = `${exact.value}e${-exact.scale}`
+        return isDecimalText(text) ? format.format(text) : BigDecimal.format(exact)
+      })
+  )
+  const dateIn: Formatters["dateIn"] = dual(
+    3,
+    (at: DateTime.Utc, zone: DateTime.TimeZone.Named, shape: DateShape): string =>
+      DateTime.formatIntl(at, new Intl.DateTimeFormat(locale, { ...dateShapes[shape], timeZone: zone.id }))
+  )
+  const relatives = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
+  const relative: Formatters["relative"] = dual(2, (amount: number, unit: RelativeUnit): string =>
+    relatives.format(amount, relativeUnits[unit])
+  )
+  return { reader, count, money, day, moment, list, pluralCategory, order, number, dateIn, relative }
 }
