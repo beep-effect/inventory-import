@@ -16,14 +16,14 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 
 import { outsideGit, rawRoot } from "./RawFolder.task.ts"
-import { CaptureInput, StreamKind } from "./Scrub.schema.ts"
+import { CaptureInput, RecordedStreamKind } from "./Scrub.schema.ts"
 import type { Target } from "./Target.schema.ts"
 import { CaptureManifest } from "./Target.schema.ts"
 
 const decodeRow = S.decodeOption(
   S.fromJsonString(
     S.Struct({
-      kind: StreamKind,
+      kind: RecordedStreamKind,
       url: S.NonEmptyString,
       data: S.String
     })

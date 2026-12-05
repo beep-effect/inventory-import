@@ -4,6 +4,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as CliError from "effect/cli/CliError"
 
 import { $I } from "./internal/identity.ts"
@@ -26,6 +27,45 @@ export declare namespace StreamKind {
    * @category models
    */
   export type Encoded = "EventSource" | "SocketSent" | "SocketReceived"
+}
+
+// literal-case: captures recorded before the stream kinds were PascalCase carry these spellings
+const PriorStreamKind = S.Literals(["event-source", "socket-sent", "socket-received"])
+type PriorStreamKind = typeof PriorStreamKind.Type
+const kindOf = {
+  EventSource: "EventSource",
+  SocketSent: "SocketSent",
+  SocketReceived: "SocketReceived",
+  "event-source": "EventSource",
+  "socket-sent": "SocketSent",
+  "socket-received": "SocketReceived"
+} as const
+
+/**
+ * A stream row's kind as a capture on disk spells it, the earlier lowercase words included
+ *
+ * @category models
+ */
+export const RecordedStreamKind = S.Union([StreamKind, PriorStreamKind]).pipe(
+  S.decodeTo(
+    StreamKind,
+    SchemaTransformation.transform({
+      decode: (kind) => kindOf[kind],
+      encode: (kind): StreamKind | PriorStreamKind => kind
+    })
+  ),
+  $I.annotate("RecordedStreamKind", {
+    description: "A stream row's kind as a capture on disk spells it, the earlier lowercase words included"
+  })
+)
+export type RecordedStreamKind = typeof RecordedStreamKind.Type
+export declare namespace RecordedStreamKind {
+  /**
+   * The words a capture on disk may store.
+   *
+   * @category models
+   */
+  export type Encoded = StreamKind.Encoded | "event-source" | "socket-sent" | "socket-received"
 }
 
 /**
