@@ -166,7 +166,49 @@ export type RegionTableInput = {
  * @category constructors
  */
 export const makeRegionTable: {
+  /**
+   * Data-last. Keeping the table row order for the review.
+   *
+   * **Example** (Keeping the table row order for the review)
+   *
+   * ```ts
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { onTestFinished, vi } from "vitest"
+   * import { makeRegionTable } from "./RegionTable.runtime.ts"
+   * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
+   *
+   * vi.hoisted(() => { vi.stubGlobal("document", { cookie: "" }) })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * const registry = AtomRegistry.make()
+   * const input = reviewTableInput(registry, ["brass", "steel"])
+   * const table = registry.get(Atom.readable((ctx) => makeRegionTable(ctx)(input)))
+   * registry.get(table.ordered).map((view) => view.row.id) // => ["brass", "steel"]
+   * registry.dispose()
+   * ```
+   */
   (ctx: Atom.AtomContext): (input: RegionTableInput) => RegionTable
+  /**
+   * Data-first. Leaving ready rows out of the flagged list.
+   *
+   * **Example** (Leaving ready rows out of the flagged list)
+   *
+   * ```ts
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { onTestFinished, vi } from "vitest"
+   * import { makeRegionTable } from "./RegionTable.runtime.ts"
+   * import { reviewTableInput } from "../../test/support/ReviewTable.ts"
+   *
+   * vi.hoisted(() => { vi.stubGlobal("document", { cookie: "" }) })
+   * onTestFinished(() => { vi.unstubAllGlobals() })
+   * const registry = AtomRegistry.make()
+   * const input = reviewTableInput(registry, ["brass"])
+   * const table = registry.get(Atom.readable((ctx) => makeRegionTable(input, ctx)))
+   * registry.get(table.flagged).length // => 0
+   * registry.dispose()
+   * ```
+   */
   (input: RegionTableInput, ctx: Atom.AtomContext): RegionTable
 } = dual(2, (input: RegionTableInput, ctx: Atom.AtomContext): RegionTable => {
   const { region, table } = input
