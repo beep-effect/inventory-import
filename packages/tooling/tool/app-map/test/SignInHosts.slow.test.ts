@@ -136,15 +136,17 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         stop: () => undefined
       })
       yield* Effect.promise(() => context.setOffline(false))
-      const page = yield* Effect.promise(() => context.newPage())
-
-      const early = yield* Effect.tryPromise(() => page.goto(app + "/start")).pipe(
+      // The refused attempt has a page of its own: its error page may still be loading and would interrupt a later visit.
+      const refusedPage = yield* Effect.promise(() => context.newPage())
+      const early = yield* Effect.tryPromise(() => refusedPage.goto(app + "/start")).pipe(
         Effect.as("opened"),
         Effect.orElseSucceed(() => "refused")
       )
       expect(early).toBe("refused")
       expect(authSeen).toEqual([])
+      yield* Effect.promise(() => refusedPage.close())
 
+      const page = yield* Effect.promise(() => context.newPage())
       signingIn = true
       yield* Effect.promise(() => page.goto(app + "/start"))
       yield* Effect.promise(() => page.getByText("Fixture home", { exact: true }).waitFor({ timeout: 8000 }))
