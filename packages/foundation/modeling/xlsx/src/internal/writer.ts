@@ -11,8 +11,11 @@ import * as A from "effect/Array"
 import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -50,32 +53,44 @@ const escapeStartsAt: {
     text[at + 6] === "_"
 )
 
-const xmlEntities: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
-const xmlReferences: Readonly<Record<string, string>> = { ...xmlEntities, "\t": "&#9;", "\n": "&#10;", "\r": "&#13;" }
+const entities: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
+const highSurrogate = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
+const lowSurrogate = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff
 
-/** XML normalizes literal whitespace in attributes and carriage returns in formulas. */
-const xmlText = (text: string): string => text.replace(/[&<>"\t\n\r]/g, (letter) => xmlReferences[letter] ?? letter)
+const needsExcelEscape = (unit: number): boolean =>
+  (unit < 0x20 && unit !== 0x09 && unit !== 0x0a) || unit === 0xfffe || unit === 0xffff
 
-/** Cell text can carry tabs and line feeds literally. Other C0 controls need an Excel escape. */
-const needsExcelEscape = (point: number): boolean =>
-  (point < 0x20 && point !== 0x09 && point !== 0x0a) ||
-  (point >= 0xd800 && point <= 0xdfff) ||
-  point === 0xfffe ||
-  point === 0xffff
+const needsXmlReference = (unit: number): boolean => unit === 0x09 || unit === 0x0a || unit === 0x0d
 
-/** Iterate by code point to preserve valid surrogate pairs and escape a surrogate that occurs alone. */
-const cellText = (text: string): string => {
-  let out = ""
-  let offset = 0
-  for (const letter of text) {
-    const point = letter.codePointAt(0) ?? 0
-    if (needsExcelEscape(point)) out += `_x${hex(point)}_`
-    else if (letter === "_" && escapeStartsAt(text, offset)) out += "_x005F_"
-    else out += xmlEntities[letter] ?? letter
-    offset += letter.length
+/**
+ * Text for an element. `&`, `<` and `>` become entities. With `cell`, a character XML cannot hold becomes Excel's
+ * `_xHHHH_`, as does a carriage return, and an underscore that would read as such an escape is escaped itself;
+ * without it, a tab or a line break becomes a character reference, which is what a formula or an attribute needs.
+ */
+const escaped: {
+  (cell: boolean): (text: string) => string
+  (text: string, cell: boolean): string
+} = dual(2, (text: string, cell: boolean): string => {
+  if (Str.isEmpty(text)) return ""
+  const charUnit = (i: number): number => O.getOrElse(Str.charCodeAt(text, i), () => 0)
+  const loneSurrogate = ({ i, unit }: { readonly i: number; readonly unit: number }): boolean =>
+    (highSurrogate(unit) && !lowSurrogate(charUnit(i + 1))) || (lowSurrogate(unit) && !highSurrogate(charUnit(i - 1)))
+  const escapedCell = (i: number): string => {
+    const unit = charUnit(i)
+    if (needsExcelEscape(unit) || loneSurrogate({ i, unit })) return `_x${hex(unit)}_`
+    const letter = Str.slice(i, i + 1)(text)
+    return letter === "_" && escapeStartsAt(text, i) ? "_x005F_" : letter
   }
-  return out
-}
+  const escapedXml = (i: number): string => {
+    const unit = charUnit(i)
+    return needsXmlReference(unit) ? `&#${unit};` : Str.slice(i, i + 1)(text)
+  }
+  const escapedUnit = cell ? escapedCell : escapedXml
+  const units = Iterable.makeBy((i) => O.getOrElse(R.get(entities, text[i] ?? ""), () => escapedUnit(i)), {
+    length: text.length
+  })
+  return Iterable.reduce(units, "", (out, unit) => out + unit)
+})
 
 const numberText = S.encodeResult(S.FiniteFromString)
 
@@ -86,17 +101,18 @@ const cellXml: {
   const reference = `${columnLetters(cell.column)}${row}`
   const style = styleOf(cell.format.id)
   const open = `<c r="${reference}"${style === 0 ? "" : ` s="${style}"`}`
-  const formula = O.match(cell.formula, { onNone: () => "", onSome: (text) => `<f>${xmlText(text)}</f>` })
+  const formula = O.match(cell.formula, { onNone: () => "", onSome: (text) => `<f>${escaped(text, false)}</f>` })
   const numeric = (value: number) => Result.map(numberText(value), (text) => `${open}>${formula}<v>${text}</v></c>`)
   return XlsxValue.match(cell.value, {
     Blank: () => Result.succeed(`${open}>${formula}</c>`),
     Text: ({ text }) =>
-      Result.succeed(`${open} t="inlineStr">${formula}<is><t xml:space="preserve">${cellText(text)}</t></is></c>`),
+      Result.succeed(`${open} t="inlineStr">${formula}<is><t xml:space="preserve">${escaped(text, true)}</t></is></c>`),
     Number: ({ value }) => numeric(value),
     Date: ({ serial }) => numeric(serial),
     Boolean: ({ value }) => Result.succeed(`${open} t="b">${formula}<v>${value ? "1" : "0"}</v></c>`),
-    Error: ({ code }) => Result.succeed(`${open} t="e">${formula}<v>${xmlText(code)}</v></c>`),
-    Unreadable: ({ raw }) => Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${cellText(raw)}</v></c>`)
+    Error: ({ code }) => Result.succeed(`${open} t="e">${formula}<v>${escaped(code, false)}</v></c>`),
+    Unreadable: ({ raw }) =>
+      Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${escaped(raw, true)}</v></c>`)
   })
 })
 
@@ -143,25 +159,20 @@ const sheetXml: {
 export const partsOf = (
   workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">
 ): Result.Result<ReadonlyArray<readonly [string, string]>, S.SchemaError> => {
-  const styles = MutableHashMap.empty<number, number>()
-  const formats: Array<{ readonly id: number; readonly code: string }> = []
-  MutableHashMap.set(styles, 0, 0)
-  const registerFormat = (format: Cell["format"]): void => {
-    if (MutableHashMap.has(styles, format.id)) return
-    formats.push(format)
-    MutableHashMap.set(styles, format.id, formats.length)
-  }
-  for (const sheet of workbook.sheets) {
-    for (const row of sheet.rows) {
-      for (const cell of row.cells) registerFormat(cell.format)
-    }
-  }
+  const cells = Iterable.flatMap(workbook.sheets, (sheet) => Iterable.flatMap(sheet.rows, (row) => row.cells))
+  const seen = MutableHashSet.make(0)
+  const formats = A.filterMap(cells, (cell) => {
+    if (MutableHashSet.has(seen, cell.format.id)) return Result.failVoid
+    MutableHashSet.add(seen, cell.format.id)
+    return Result.succeed(cell.format)
+  })
+  const styles = MutableHashMap.fromIterable(Iterable.map(formats, (format, index) => [format.id, index + 1] as const))
   const styleOf = (id: number): number => O.getOrElse(MutableHashMap.get(styles, id), () => 0)
   const custom = A.filter(formats, (format) => format.id >= FIRST_CUSTOM_FORMAT)
   const numFmts = A.isReadonlyArrayEmpty(custom)
     ? ""
     : `<numFmts count="${custom.length}">${A.join(
-        A.map(custom, (format) => `<numFmt numFmtId="${format.id}" formatCode="${xmlText(format.code)}"/>`),
+        A.map(custom, (format) => `<numFmt numFmtId="${format.id}" formatCode="${escaped(format.code, false)}"/>`),
         ""
       )}</numFmts>`
   const xfs = A.join(
@@ -203,7 +214,7 @@ export const partsOf = (
       A.map(
         workbook.sheets,
         (sheet, i) =>
-          `<sheet name="${xmlText(sheet.info.name)}" sheetId="${i + 1}"${XlsxSheetState.is.visible(sheet.info.state) ? "" : ` state="${sheet.info.state}"`} r:id="rId${i + 1}"/>`
+          `<sheet name="${escaped(sheet.info.name, false)}" sheetId="${i + 1}"${XlsxSheetState.is.visible(sheet.info.state) ? "" : ` state="${sheet.info.state}"`} r:id="rId${i + 1}"/>`
       ),
       ""
     ) +
