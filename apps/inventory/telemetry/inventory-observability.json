@@ -1,0 +1,434 @@
+{
+  "uid": "inventory-observability",
+  "title": "Inventory observability",
+  "description": "Local inventory import diagnostics. The time picker scopes trace and log search and selects which Worker instances contribute their latest cumulative metric samples.",
+  "tags": ["inventory", "local"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "editable": false,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "refresh": "",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Confirmed rows",
+      "description": "Latest cumulative count for each Worker instance seen in the time range. Use the trace to reconcile one Confirm.",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 7,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "sum by (import_row_outcome) (last_over_time(import_rows_total{service_name=\"inventory\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{import_row_outcome}}"
+        }
+      ],
+      "options": {
+        "displayMode": "basic",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "namePlacement": "top"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Refusals by type",
+      "description": "Latest cumulative counts by known error type. See failure logs below for individual responses.",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 7,
+        "y": 0,
+        "w": 7,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "sum by (error_type) (last_over_time(app_refusals_total{service_name=\"inventory\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{error_type}}"
+        }
+      ],
+      "options": {
+        "displayMode": "basic",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "namePlacement": "top"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Upload pieces",
+      "description": "Latest cumulative count of completed piece measurements for Worker instances seen in the time range.",
+      "type": "stat",
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "sum (last_over_time(upload_piece_duration_ms_count{service_name=\"inventory\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Pieces"
+        }
+      ],
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Piece p95",
+      "description": "Estimated from cumulative histogram buckets of Worker instances seen in the time range. The highest finite bucket is 5 s. Check the trace for longer pieces.",
+      "type": "stat",
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (last_over_time(upload_piece_duration_ms_bucket{service_name=\"inventory\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Piece duration"
+        }
+      ],
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "unit": "ms"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "API v1 requests by route",
+      "description": "Latest cumulative replies from Worker instances seen in the time range. The route groups concrete paths.",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "sum by (http_request_method, http_route, http_response_status_class) (last_over_time(http_requests_total{service_name=\"inventory\",http_route=~\"/api/v1/.+\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{http_request_method}} {{http_route}} · {{http_response_status_class}}"
+        }
+      ],
+      "options": {
+        "displayMode": "basic",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "namePlacement": "top"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "API v1 response p95 by route",
+      "description": "Estimated from cumulative buckets of Worker instances with the current HTTP histogram. The highest finite bucket is 60 s. Check the trace for longer requests.",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le, http_request_method, http_route) (last_over_time(http_duration_ms_bucket{service_name=\"inventory\",http_route=~\"/api/v1/.+\"}[$__range]) and ignoring (le) last_over_time(http_duration_ms_bucket{service_name=\"inventory\",http_route=~\"/api/v1/.+\",le=\"60000\"}[$__range])))",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{http_request_method}} {{http_route}}"
+        }
+      ],
+      "options": {
+        "displayMode": "basic",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "namePlacement": "top"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "unit": "ms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Import and item traces",
+      "description": "Open a trace to see the request, its browser parent when present, and the spans that matched.",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "tableType": "traces",
+          "limit": 20,
+          "query": "{(resource.service.name = \"inventory\" && span:name =~ \"imports[.](beginUpload|putChunk|finishUpload|suggest|decide|confirmChecked|commit|takeBack|reopen|remove)|items[.](page|edit)\") || (resource.service.name = \"inventory-model\" && span:name =~ \"Import[.](ConfirmImport|TakeBackImport)|Deciding(Group)?[.]decide\")} with (most_recent=true)"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trace ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 290
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Name"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 245
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 154
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Service"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "title": "Refusals and errors",
+      "description": "Typed refusals, defects and error-level lines. Open a line to inspect its attributes and follow its trace ID.",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "expr": "{service_name=~\"inventory|inventory-web|inventory-model\"} | error_kind=~\"failure|defect\" or app_outcome=~\"Refused|Defect\" or detected_level=~\"error|fatal\"",
+          "queryType": "range",
+          "maxLines": 100
+        }
+      ],
+      "options": {
+        "showLabels": false,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ]
+}

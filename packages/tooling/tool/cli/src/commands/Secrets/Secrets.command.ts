@@ -1,5 +1,5 @@
 /**
- * Mints a GitHub installation token and prints its receipt after vault verification.
+ * Stores GitHub installation tokens and 1Password-generated passwords and prints their receipts.
  *
  * @packageDocumentation
  */
@@ -14,7 +14,7 @@ import type * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
-import { GitHubMint, SecretReceipt } from "./SecretCapture.schema.ts"
+import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 import { GitHubSecretProvider, SecretVault } from "./SecretCapture.service.ts"
 
 const ReceiptJson = S.fromJsonString(SecretReceipt)
@@ -70,6 +70,44 @@ export const mintGitHub = Effect.fnUntraced(function* (
   yield* Console.log(document)
 }, Effect.withTracerEnabled(false))
 
+/**
+ * Generates a password in 1Password and prints its four-field receipt after read-back.
+ *
+ * @category programs
+ */
+export const generatePassword = Effect.fnUntraced(function* (
+  input: PasswordDestination.Encoded
+): Effect.fn.Return<void, RepoError, SecretVault | Digest.Digest> {
+  const destination = yield* S.decodeEffect(PasswordDestination)(input).pipe(
+    secretFailure({
+      path: "secrets generate-password",
+      message: "Supply the destination 1Password agent vault and the new item title."
+    })
+  )
+  const vault = yield* SecretVault
+  const document = yield* Effect.suspend(() => vault.generate(destination)).pipe(
+    Effect.flatMap(S.encodeEffect(ReceiptJson)),
+    secretFailure({
+      path: "secrets generate-password",
+      message: "Could not produce a password receipt. Run op-doctor and inspect the requested vault before retrying."
+    })
+  )
+  yield* Console.log(document)
+}, Effect.withTracerEnabled(false))
+
+const destinationFlags = {
+  vault: Flag.String("vault").pipe(Flag.withDescription("Destination 1Password agent vault")),
+  title: Flag.String("title").pipe(Flag.withDescription("Title of the new 1Password item"))
+}
+
+const generate = Command.make("generate-password", destinationFlags, generatePassword).pipe(
+  Command.withDescription("Generate and store a password in 1Password, then print its receipt after read-back."),
+  example({
+    words: '--vault Agent --title "Service password"',
+    does: "Stores a 32-character password and prints its reference, length, four-character prefix and hash"
+  })
+)
+
 const mint = Command.make(
   "mint-github",
   {
@@ -77,8 +115,7 @@ const mint = Command.make(
     installationId: Flag.String("installation-id").pipe(Flag.withDescription("Numeric GitHub App installation ID")),
     repository: Flag.String("repository").pipe(Flag.withDescription("One repository name within the installation")),
     keyRef: Flag.String("key-ref").pipe(Flag.withDescription("op:// reference for the App signing key")),
-    vault: Flag.String("vault").pipe(Flag.withDescription("Destination 1Password agent vault")),
-    title: Flag.String("title").pipe(Flag.withDescription("Title of the new 1Password item"))
+    ...destinationFlags
   },
   mintGitHub
 ).pipe(
@@ -100,5 +137,5 @@ const mint = Command.make(
 export const secretsCommand = Command.make("secrets").pipe(
   Command.withDescription("Write secrets directly to 1Password and print their receipts."),
   example({ words: "--help", does: "Lists the secret capture commands" }),
-  Command.withSubcommands([mint])
+  Command.withSubcommands([generate, mint])
 )
