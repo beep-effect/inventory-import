@@ -151,12 +151,126 @@ export interface ResolvedColumn<Row> {
    * column's type are said as `draw` says them; the rule's refusal is `Refused`.
    */
   readonly drawAs: {
+    /**
+     * Data-last: the rule first, for a pipe from the row.
+     *
+     * **Example** (An absent value is said as the column says it)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * pipe({ quantity: O.none() }, column.drawAs(asANumber))._tag // => "Missing"
+     * ```
+     */
     (rule: ValueFormat): (row: Row) => Drawn
+    /**
+     * Data-first: the row and the rule.
+     *
+     * **Example** (Draw a quantity as a number)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * column.drawAs({ quantity: O.some(1234) }, asANumber)._tag // => "Shown"
+     * ```
+     */
     (row: Row, rule: ValueFormat): Drawn
   }
   /** The row's value printed by a rule, for the Format menu's preview: none when blank, not its own, or refused. */
   readonly previewAs: {
+    /**
+     * Data-last: the rule first, for a pipe from the row.
+     *
+     * **Example** (A blank value has no preview)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * pipe({ quantity: O.none() }, column.previewAs(asANumber)) // => O.none()
+     * ```
+     */
     (rule: ValueFormat): (row: Row) => O.Option<string>
+    /**
+     * Data-first: the row and the rule.
+     *
+     * **Example** (Preview a quantity as a number)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * column.previewAs({ quantity: O.some(1234) }, asANumber) // => O.some("1,234")
+     * ```
+     */
     (row: Row, rule: ValueFormat): O.Option<string>
   }
   /**
@@ -166,7 +280,61 @@ export interface ResolvedColumn<Row> {
    * sum drawn as a whole number) by the floor of the data type it is drawn as.
    */
   readonly drawTotal: {
+    /**
+     * Data-last: what it is drawn as, the rule and the unit first, for a total worked out later.
+     *
+     * **Example** (A sum drawn by the column's own floor)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * column.drawTotal("Integer", O.none(), O.none())(12)._tag // => "Shown"
+     * ```
+     */
     (as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    /**
+     * Data-first: the total, what it is drawn as, the rule and the unit.
+     *
+     * **Example** (An average of whole numbers is drawn as a double)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * column.drawTotal(12.5, "Double", O.none(), O.none())._tag // => "Shown"
+     * ```
+     */
     (value: unknown, as: PropertyTypeKind, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
   }
   /**
@@ -177,7 +345,62 @@ export interface ResolvedColumn<Row> {
    * the column's own are said as `draw` says them.
    */
   readonly drawValue: {
+    /**
+     * Data-last: the rule and the unit first, for a group heading's value.
+     *
+     * **Example** (A value not of the column's type is a mismatch)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * column.drawValue(O.none(), O.none())("12")._tag // => "Mismatch"
+     * ```
+     */
     (rule: O.Option<ValueFormat>, unit: O.Option<string>): (value: unknown) => Drawn
+    /**
+     * Data-first: the value, the rule and the unit.
+     *
+     * **Example** (Draw a heading's value through a rule)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { IntegerType } from "@beep/table-schema/DataType"
+     * import { PropertyDefinition } from "@beep/table-schema/Property"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+     * import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+     *
+     * const column: ResolvedColumn<{ readonly quantity: O.Option<number> }> = resolveReader(
+     *   floorKit,
+     *   {
+     *     name: "quantity",
+     *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+     *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+     *     reads: false
+     *   },
+     *   {}
+     * )
+     * column.drawValue(12, O.some(asANumber), O.none())._tag // => "Shown"
+     * ```
+     */
     (value: unknown, rule: O.Option<ValueFormat>, unit: O.Option<string>): Drawn
   }
   /**
@@ -282,7 +505,40 @@ const offersFrom: {
  * @category getters
  */
 export const inheritedOffers: {
+  /**
+   * Data-last: the property's definition first, for a pipe from the kit.
+   *
+   * **Example** (A whole number offers a range)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { inheritedOffers } from "@inventory/data-table/Resolve.rules"
+   *
+   * const offers = pipe(floorKit, inheritedOffers(PropertyDefinition.make({ dataType: IntegerType.make({}) })))
+   * A.contains(offers.filters, "Range") // => true
+   * ```
+   */
   (definition: PropertyDefinition): (kit: Kit) => Offers
+  /**
+   * Data-first: the kit and the property's definition.
+   *
+   * **Example** (A text offers a text search)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { inheritedOffers } from "@inventory/data-table/Resolve.rules"
+   *
+   * const offers = inheritedOffers(floorKit, PropertyDefinition.make({ dataType: StringType.make({}) }))
+   * A.contains(offers.filters, "Text") // => true
+   * ```
+   */
   (kit: Kit, definition: PropertyDefinition): Offers
 } = dual(2, (kit: Kit, definition: PropertyDefinition): Offers => {
   const tag = definition.dataType.type
@@ -305,7 +561,52 @@ export const inheritedOffers: {
  * @category constructors
  */
 export const resolveReader: {
+  /**
+   * Data-last: the reader and the override first, for a pipe from the kit.
+   *
+   * **Example** (The screen's label wins)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const reader = {
+   *   name: "name",
+   *   definition: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   get: (row: { readonly name: O.Option<string> }) => row.name,
+   *   value: (row: { readonly name: O.Option<string> }) => row.name,
+   *   reads: false
+   * }
+   * pipe(floorKit, resolveReader(reader, { label: "Item" })).label // => "Item"
+   * ```
+   */
   <Row, A>(reader: PropertyReader<Row, A>, override: Override<Row, A>): (kit: Kit) => ResolvedColumn<Row>
+  /**
+   * Data-first: the kit, the reader and the override.
+   *
+   * **Example** (A required value that is absent is Missing)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   *
+   * const reader = {
+   *   name: "name",
+   *   definition: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *   get: (row: { readonly name: O.Option<string> }) => row.name,
+   *   value: (row: { readonly name: O.Option<string> }) => row.name,
+   *   reads: false
+   * }
+   * resolveReader(floorKit, reader, {}).draw({ name: O.none() })._tag // => "Missing"
+   * ```
+   */
   <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row>
 } = dual(3, <Row, A>(kit: Kit, reader: PropertyReader<Row, A>, override: Override<Row, A>): ResolvedColumn<Row> => {
   const property: PropertyDescription = { name: reader.name, definition: reader.definition }
@@ -576,11 +877,48 @@ export const resolveReader: {
  * @category constructors
  */
 export const resolve: {
+  /**
+   * Data-last: the metadata, the property's name and the override first, for a pipe from the kit.
+   *
+   * **Example** (Give a column the screen's label)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { resolve } from "@inventory/data-table/Resolve.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * Result.map(metadata, (found) => pipe(floorKit, resolve(found, "sku", { label: "Code" })).label) // => Result.succeed("Code")
+   * ```
+   */
   <Row, K extends ColumnName<Row>>(
     metadata: Metadata<Row>,
     name: K,
     override: Override<Row, Present<Row[K]>>
   ): (kit: Kit) => ResolvedColumn<Row>
+  /**
+   * Data-first: the kit, the metadata, the property's name and the override.
+   *
+   * **Example** (A label made from the property's name)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { resolve } from "@inventory/data-table/Resolve.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * Result.map(metadata, (found) => resolve(floorKit, found, "name", {}).label) // => Result.succeed("Name")
+   * ```
+   */
   <Row, K extends ColumnName<Row>>(
     kit: Kit,
     metadata: Metadata<Row>,

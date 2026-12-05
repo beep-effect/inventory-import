@@ -155,8 +155,43 @@ export interface CellEditKit<Row> {
   readonly columnOf: (property: string) => O.Option<ResolvedColumn<Row>>
   readonly editorOf: (column: ResolvedColumn<Row>) => EditorKind
   readonly choicesOf: (column: ResolvedColumn<Row>) => ReadonlyArray<Choice>
+  /** The notice said under a cell's box for a value: none where its column has no notice or its row is not held. */
   readonly noticeOf: {
+    /**
+     * Data-last: the value first, for asking it of each cell.
+     *
+     * **Example** (The notices of a value in several cells)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import type { CellAt, EditValue } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     *
+     * export const noticesOf =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (value: EditValue) =>
+     *   (cells: ReadonlyArray<CellAt>) =>
+     *     A.getSomes(A.map(cells, kit.noticeOf(value)))
+     * ```
+     */
     (value: EditValue): (cell: CellAt) => O.Option<string>
+    /**
+     * Data-first: the cell and the value.
+     *
+     * **Example** (Ask whether a value earns a notice)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type { CellAt, EditValue } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     *
+     * export const hasNotice =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (cell: CellAt) =>
+     *   (value: EditValue): boolean =>
+     *     O.isSome(kit.noticeOf(cell, value))
+     * ```
+     */
     (cell: CellAt, value: EditValue): O.Option<string>
   }
   readonly addonsOf: (cell: CellAt) => BoxAddons
@@ -167,23 +202,154 @@ export interface CellEditKit<Row> {
    * in its owner's words, else as its box writes it.
    */
   readonly spoken: {
+    /**
+     * Data-last: the value and the row first, for saying it in a column.
+     *
+     * **Example** (Say a value in the column the line names)
+     *
+     * ```ts
+     * import type { EditValue, RecordKey } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     *
+     * export const sayIn =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (value: EditValue) =>
+     *   (row: RecordKey) =>
+     *     kit.spoken(value, row)
+     * ```
+     */
     (value: EditValue, row: RecordKey): (column: ResolvedColumn<Row>) => string
+    /**
+     * Data-first: the column, the value and the row.
+     *
+     * **Example** (Say a stored value in a sentence)
+     *
+     * ```ts
+     * import type { EditValue, RecordKey } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     * import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+     *
+     * export const said =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (column: ResolvedColumn<Row>) =>
+     *   (row: RecordKey) =>
+     *   (value: EditValue): string =>
+     *     kit.spoken(column, value, row)
+     * ```
+     */
     (column: ResolvedColumn<Row>, value: EditValue, row: RecordKey): string
   }
   /** The grid's Edit, Explain and Undo. */
   readonly act: (intent: EditIntent) => void
+  /**
+   * One message to a cell's editor: its machine moves on, the line follows, a save it asks for is sent, and the intents
+   * it gave are returned for the screen to act on.
+   */
   readonly step: {
+    /**
+     * Data-last: the message first, for sending it to a cell.
+     *
+     * **Example** (What the box holds now)
+     *
+     * ```ts
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     * import { Message } from "@inventory/data-table/values/Message.value"
+     *
+     * export const typed =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (text: string) =>
+     *     kit.step(Message.cases.Typed.make({ text }))
+     * ```
+     */
     (message: Message): (cell: CellAt) => ReadonlyArray<Intent>
+    /**
+     * Data-first: the cell and the message.
+     *
+     * **Example** (Escape leaves the editor)
+     *
+     * ```ts
+     * import type { CellAt } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     * import { Message } from "@inventory/data-table/values/Message.value"
+     *
+     * export const abandon =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (cell: CellAt) =>
+     *     kit.step(cell, Message.cases.Abandoned.make({}))
+     * ```
+     */
     (cell: CellAt, message: Message): ReadonlyArray<Intent>
   }
   /** Enter, Tab or focus leaving a box: what is typed, read through the column's box. */
   readonly confirm: {
+    /**
+     * Data-last: the draft and how the person left first, for a pipe from the cell.
+     *
+     * **Example** (Tab confirms and moves on)
+     *
+     * ```ts
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     *
+     * export const tabbed =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (draft: string) =>
+     *     kit.confirm(draft, "Next")
+     * ```
+     */
     (draft: string, leave: Leave): (cell: CellAt) => ReadonlyArray<Intent>
+    /**
+     * Data-first: the cell, the draft and how the person left.
+     *
+     * **Example** (Focus leaving the box confirms it)
+     *
+     * ```ts
+     * import type { CellAt } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     *
+     * export const leftBox =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (cell: CellAt) =>
+     *   (draft: string) =>
+     *     kit.confirm(cell, draft, "Away")
+     * ```
+     */
     (cell: CellAt, draft: string, leave: Leave): ReadonlyArray<Intent>
   }
   /** A pick from a list or the calendar, or leaving a list with nothing picked (the value the editor opened on). */
   readonly pick: {
+    /**
+     * Data-last: the value and how the person left first, for a pipe from the cell.
+     *
+     * **Example** (A pick from the list stays on the cell)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type { EditValue } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     *
+     * export const picked =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (value: EditValue) =>
+     *     kit.pick(O.some(value), "Stay")
+     * ```
+     */
     (value: O.Option<EditValue>, leave: Leave): (cell: CellAt) => ReadonlyArray<Intent>
+    /**
+     * Data-first: the cell, the value and how the person left.
+     *
+     * **Example** (Leaving a list with nothing picked)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import type { CellAt } from "@beep/table-schema/Edit"
+     * import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+     *
+     * export const leftList =
+     *   <Row>(kit: CellEditKit<Row>) =>
+     *   (cell: CellAt) =>
+     *     kit.pick(cell, O.none(), "Away")
+     * ```
+     */
     (cell: CellAt, value: O.Option<EditValue>, leave: Leave): ReadonlyArray<Intent>
   }
   readonly undo: () => void
