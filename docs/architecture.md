@@ -534,6 +534,11 @@ result. The Worker records the erasing operator from its `ERASE_PERSON` and `ERA
 belongs to several senders, pass both `--person` and `--machine` to select one. For fingerprint erasure pass the
 SHA-256 digest and the original UTF-8 byte length. Supply a reason suitable for the permanent tombstone.
 After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
+The same erase, with the same credential, deletes the agent loop's replay candidates under `loop/candidates/`: for a
+session erase, every candidate of that harness and session id in any repository; for a fingerprint erase, every
+candidate cut from a segment it deleted. The tombstone counts them in `candidates`. The erase leaves a mark under
+`erase/sessions/` or `erase/segments/`, and the loop's door answers `Erased` to a later candidate of that session or
+segment, which `agents replay-candidates` counts as not cut with its reason.
 
 Each rebuilt generation also publishes `claim/date=*/*.parquet`. A claim endpoint identifies a stamped writer,
 repository, source root, file and harness session ID. Successive chunks of the file extend that observation.
