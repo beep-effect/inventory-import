@@ -7,30 +7,38 @@
  */
 import * as O from "effect/Option"
 
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 import { catalogDayOf } from "./kit/CatalogValueTypes.data.ts"
-import { Derived } from "./table/Derived.ts"
+import { Derivation, Derivations } from "./table/Derivation.ts"
 
 // The stocking's day is the catalog's IsoDate, held as midnight UTC on the day, and is read as the table's Day through
 // the same reading as every catalog day (`catalogDayOf`), so it always reads as the day written; one that did not would
 // read as Not set rather than as another value.
 
+/** The computations of the two properties Items reads from its stored row. */
+export const itemsDerivations = Derivations.make({
+  ItemIsActive: Derivation.of(
+    StoredItem,
+    { dataType: "Boolean", presence: "Required" },
+    ["stocking"],
+    (item) => isActive(item.stocking)
+  ),
+  ItemDiscontinuedOn: Derivation.of(
+    StoredItem,
+    { dataType: "Date", presence: "Optional" },
+    ["stocking"],
+    (item) => O.flatMap(discontinuedOn(item.stocking), catalogDayOf)
+  )
+})
+
 /**
- * Active and Discontinued, computed from the stored item's stocking, as today's `ItemCellActive` and
- * `ItemCellDiscontinued` read them.
+ * Active and Discontinued, computed from the stored item's stocking, as today's cells read them.
  *
  * @category data
  */
-export const itemsDerived = Derived.of<StoredItem>()(
-  {
-    isActive: { dataType: "Boolean", presence: "Required" },
-    discontinuedOn: { dataType: "Date", presence: "Optional" }
-  },
-  {
-    isActive: (item) => isActive(item.stocking),
-    discontinuedOn: (item) => O.flatMap(discontinuedOn(item.stocking), catalogDayOf)
-  },
-  ["stocking"]
-)
+export const itemsDerived = Derivations.pick(itemsDerivations, {
+  isActive: "ItemIsActive",
+  discontinuedOn: "ItemDiscontinuedOn"
+})

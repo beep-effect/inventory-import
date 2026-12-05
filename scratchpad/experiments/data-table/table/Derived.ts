@@ -10,18 +10,10 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 
 import type { PropertySpec, RowOf } from "./Metadata.ts"
 
-/**
- * How each derived value is computed from the stored row, typed by its declared data type and presence.
- *
- * @category models
- */
-export type DerivedGets<Source, Properties extends { readonly [name: string]: PropertySpec }> = {
-  readonly [K in keyof Properties]: (row: Source) => RowOf<Properties>[K]
-}
+import type { DerivedProperty } from "./TableDefinition.ts"
 
 /**
  * A table's derived properties over its stored row `Source`: each one's data type and presence, the stored fields it
@@ -32,35 +24,12 @@ export type DerivedGets<Source, Properties extends { readonly [name: string]: Pr
  */
 export interface Derived<Source, Properties extends { readonly [name: string]: PropertySpec }> {
   readonly properties: Properties
+  /** The registry names used to compute the properties. */
+  readonly entries: ReadonlyArray<DerivedProperty>
   /** The stored fields the derived values are computed from. */
   readonly reads: ReadonlyArray<Extract<keyof Source, string>>
   /** The stored row with each derived value added, computed once. */
   readonly row: <Row extends Source>(source: Row) => Row & RowOf<Properties>
-}
-
-/**
- * Makes a table's derived properties: `Derived.of<StoredItem>()(properties, gets, reads)`. The properties are read
- * first (their data types fix each value's type), then each value's computation is held to it by the compiler.
- *
- * @category constructors
- */
-export const Derived = {
-  of:
-    <Source>() =>
-    <const Properties extends { readonly [name: string]: PropertySpec }>(
-      properties: Properties,
-      gets: DerivedGets<Source, Properties>,
-      reads: ReadonlyArray<Extract<keyof Source, string>>
-    ): Derived<Source, Properties> => ({
-      properties,
-      reads,
-      row: <Row extends Source>(source: Row): Row & RowOf<Properties> => {
-        const each: Readonly<Record<string, (row: Source) => unknown>> = gets
-        const computed = R.map(each, (get) => get(source))
-        // The one place a row gains its derived values: each computed by its own `get`, typed by `RowOf`.
-        return { ...source, ...computed } as Row & RowOf<Properties>
-      }
-    })
 }
 
 /**

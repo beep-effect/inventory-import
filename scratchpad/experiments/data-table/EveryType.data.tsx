@@ -25,8 +25,10 @@ import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
-import { Table as DataTable } from "./table/Table.ts"
-import { ColumnLayout } from "./table/TableView.ts"
+import { Table, withDefinition } from "./table/Table.ts"
+import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "./table/TableAnnotations.ts"
+import { ColumnOpening, TableOpening } from "./table/TableDefinition.ts"
+import { layoutOf } from "./table/TableOpening.rules.ts"
 import { ValueType } from "./table/ValueType.ts"
 
 const ByteValue = S.Int.check(S.isBetween({ minimum: -128, maximum: 127 })).pipe(
@@ -66,28 +68,94 @@ export declare namespace Size {
   }
 }
 
+const constant = (value: string) => O.some(PropertyOrConstant.cases.Constant.make({ value }))
+
+// Every parametric rule each column's policy row admits, declared on it, so each type reaches all its formats (decision
+// thirteen-types-every-format-and-metric): a yes or no's words; on every number a currency, a custom and a standard
+// unit, an affix and a duration, and on the four whole types labels too (labels key whole numbers only); on days and
+// instants a pattern, and on instants a zone.
+const numberParameters = {
+  currency: constant("EUR"),
+  unit: constant("pcs"),
+  standardUnit: constant("kilogram"),
+  affix: O.some(Affix.make({ prefix: constant("#") })),
+  duration: O.some("Milliseconds" as const)
+}
+const wholeParameters = FormatParameters.make({
+  ...numberParameters,
+  labels: O.some({ "-128": "Lowest", "0": "Zero", "127": "Highest", "-91": "Low" })
+})
+const fractionalParameters = FormatParameters.make(numberParameters)
+
+const everyTypeFormats = {
+  flag: FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue: "On", valueIfFalse: "Off" })) }),
+  byte: wholeParameters,
+  short: wholeParameters,
+  integer: wholeParameters,
+  long: wholeParameters,
+  float: fractionalParameters,
+  double: fractionalParameters,
+  decimal: fractionalParameters,
+  day: FormatParameters.make({ patterns: ["dd/MM/yyyy"] }),
+  instant: FormatParameters.make({ patterns: ["yyyy-MM-dd HH:mm"], zone: constant("Asia/Tokyo") })
+}
+
+const everyTypeOrder = [
+  "name", "flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "tags", "size"
+] as const
+const everyTypeOpening = {
+  quickFacets: ["flag"], rangeFilters: ["integer", "decimal", "day"], alwaysShown: ["name"]
+} as const
+
+const everyTypeColumn = (
+  title: string,
+  opening: NonNullable<Parameters<typeof ColumnOpening.make>[0]> = {},
+  parameters = FormatParameters.make({})
+) => ({
+  title,
+  description: `A ${title} column`,
+  dataTableColumn: ColumnAnnotation.make({
+    opening: ColumnOpening.make({ width: O.some(140), ...opening }),
+    parameters
+  })
+})
+
+const everyTypeFields = S.Struct({
+  id: S.String.pipe(S.annotateKey({ description: "The row's key" })),
+  name: S.String.pipe(S.annotateKey(everyTypeColumn("String", { pin: "Start", listed: true }))),
+  flag: S.Boolean.pipe(annotateOptionalColumn(everyTypeColumn("Boolean", { listed: true }, everyTypeFormats.flag))),
+  byte: ByteValue.pipe(annotateOptionalColumn(everyTypeColumn("Byte", { listed: true }, everyTypeFormats.byte))),
+  short: ShortValue.pipe(annotateOptionalColumn(everyTypeColumn("Short", {}, everyTypeFormats.short))),
+  integer: S.Int.pipe(annotateOptionalColumn(everyTypeColumn("Integer", {}, everyTypeFormats.integer))),
+  long: S.BigInt.pipe(annotateOptionalColumn(everyTypeColumn("Long", { width: O.some(170) }, everyTypeFormats.long))),
+  float: FloatValue.pipe(annotateOptionalColumn(everyTypeColumn("Float", {}, everyTypeFormats.float))),
+  double: S.Finite.pipe(annotateOptionalColumn(everyTypeColumn("Double", {}, everyTypeFormats.double))),
+  decimal: S.BigDecimal.pipe(annotateOptionalColumn(everyTypeColumn("Decimal", {}, everyTypeFormats.decimal))),
+  day: Day.pipe(annotateOptionalColumn(everyTypeColumn("Date", { listed: true }, everyTypeFormats.day))),
+  instant: S.DateTimeUtcFromString.pipe(
+    annotateOptionalColumn(everyTypeColumn("Timestamp", { width: O.some(200) }, everyTypeFormats.instant))
+  ),
+  tags: S.Array(S.String).pipe(S.annotateKey(everyTypeColumn("Array", { listed: true }))),
+  size: Size.pipe(annotateOptionalColumn(everyTypeColumn("Struct")))
+})
+
 /**
  * The row: one field of each data type, every field but the key, the name and the tags blank on some rows.
  *
  * @category data
  */
 export class EveryTypeRow extends S.Opaque<EveryTypeRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.String.pipe(S.annotateKey({ description: "The row's key" })),
-    name: S.String.pipe(S.annotateKey({ description: "A String" })),
-    flag: S.Boolean.pipe(S.annotateKey({ description: "A Boolean" }), S.OptionFromOptionalKey),
-    byte: ByteValue.pipe(S.annotateKey({ description: "A Byte" }), S.OptionFromOptionalKey),
-    short: ShortValue.pipe(S.annotateKey({ description: "A Short" }), S.OptionFromOptionalKey),
-    integer: S.Int.pipe(S.annotateKey({ description: "An Integer" }), S.OptionFromOptionalKey),
-    long: S.BigInt.pipe(S.annotateKey({ description: "A Long" }), S.OptionFromOptionalKey),
-    float: FloatValue.pipe(S.annotateKey({ description: "A Float" }), S.OptionFromOptionalKey),
-    double: S.Finite.pipe(S.annotateKey({ description: "A Double" }), S.OptionFromOptionalKey),
-    decimal: S.BigDecimal.pipe(S.annotateKey({ description: "A Decimal" }), S.OptionFromOptionalKey),
-    day: Day.pipe(S.annotateKey({ description: "A Date" }), S.OptionFromOptionalKey),
-    instant: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "A Timestamp" }), S.OptionFromOptionalKey),
-    tags: S.Array(S.String).pipe(S.annotateKey({ description: "An Array" })),
-    size: Size.pipe(S.annotateKey({ description: "A Struct" }), S.OptionFromOptionalKey)
-  }).pipe($I.annotate("EveryTypeRow", { description: "A row with one field of each data type" }))
+  everyTypeFields.pipe($I.annotate("EveryTypeRow", {
+    description: "A row with one field of each data type",
+    dataTable: tableAnnotationFor(everyTypeFields)({
+      columns: everyTypeOrder,
+      opening: TableOpening.make({
+        quickFacets: A.map(everyTypeOpening.quickFacets, (name) => PropertyApiName.make(name)),
+        rangeFilters: A.map(everyTypeOpening.rangeFilters, (name) => PropertyApiName.make(name)),
+        alwaysShown: A.map(everyTypeOpening.alwaysShown, (name) => PropertyApiName.make(name))
+      })
+    })
+  }))
 ) {}
 
 /**
@@ -174,90 +242,34 @@ export const everyTypeMetadata = Metadata.fromSchema(EveryTypeRow, everyTypeKit.
   titleProperty: "name"
 })
 
-const constant = (value: string) => O.some(PropertyOrConstant.cases.Constant.make({ value }))
-
-// Every parametric rule each column's policy row admits, declared on it, so each type reaches all its formats (decision
-// thirteen-types-every-format-and-metric): a yes or no's words; on every number a currency, a custom and a standard
-// unit, an affix and a duration, and on the four whole types labels too (labels key whole numbers only); on days and
-// instants a pattern, and on instants a zone.
-const numberParameters = {
-  currency: constant("EUR"),
-  unit: constant("pcs"),
-  standardUnit: constant("kilogram"),
-  affix: O.some(Affix.make({ prefix: constant("#") })),
-  duration: O.some("Milliseconds" as const)
-}
-const wholeParameters = FormatParameters.make({
-  ...numberParameters,
-  labels: O.some({ "-128": "Lowest", "0": "Zero", "127": "Highest", "-91": "Low" })
-})
-const fractionalParameters = FormatParameters.make(numberParameters)
-
-const everyTypeFormats = {
-  flag: FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue: "On", valueIfFalse: "Off" })) }),
-  byte: wholeParameters,
-  short: wholeParameters,
-  integer: wholeParameters,
-  long: wholeParameters,
-  float: fractionalParameters,
-  double: fractionalParameters,
-  decimal: fractionalParameters,
-  day: FormatParameters.make({ patterns: ["dd/MM/yyyy"] }),
-  instant: FormatParameters.make({ patterns: ["yyyy-MM-dd HH:mm"], zone: constant("Asia/Tokyo") })
-}
-
 /**
  * The table: every field but the key, each headed by its data type.
  *
  * @category data
  */
-export const everyTypeTable = Result.map(everyTypeMetadata, (metadata) =>
-  DataTable.of(metadata, everyTypeKit)
-    .columns(
-      "name",
-      "flag",
-      "byte",
-      "short",
-      "integer",
-      "long",
-      "float",
-      "double",
-      "decimal",
-      "day",
-      "instant",
-      "tags",
-      "size"
-    )
-    .column("name", { label: "String" })
-    .column("flag", { label: "Boolean", formats: everyTypeFormats.flag })
-    .column("byte", { label: "Byte", formats: everyTypeFormats.byte })
-    .column("short", { label: "Short", formats: everyTypeFormats.short })
-    .column("integer", { label: "Integer", formats: everyTypeFormats.integer })
-    .column("long", { label: "Long", formats: everyTypeFormats.long })
-    .column("float", { label: "Float", formats: everyTypeFormats.float })
-    .column("double", { label: "Double", formats: everyTypeFormats.double })
-    .column("decimal", { label: "Decimal", formats: everyTypeFormats.decimal })
-    .column("day", { label: "Date", formats: everyTypeFormats.day })
-    .column("instant", { label: "Timestamp", formats: everyTypeFormats.instant })
-    .column("tags", { label: "Array" })
-    .column("size", { label: "Struct" })
-)
+export const everyTypeTable = withDefinition(everyTypeMetadata, everyTypeKit, (metadata) => {
+  const width = O.some(140)
+  return Table.of(metadata, everyTypeKit)
+    .columns(...everyTypeOrder)
+    .column("name", { label: "String", opening: { width, pin: "Start", listed: true } })
+    .column("flag", { label: "Boolean", parameters: everyTypeFormats.flag, opening: { width, listed: true } })
+    .column("byte", { label: "Byte", parameters: everyTypeFormats.byte, opening: { width, listed: true } })
+    .column("short", { label: "Short", parameters: everyTypeFormats.short, opening: { width } })
+    .column("integer", { label: "Integer", parameters: everyTypeFormats.integer, opening: { width } })
+    .column("long", { label: "Long", parameters: everyTypeFormats.long, opening: { width: O.some(170) } })
+    .column("float", { label: "Float", parameters: everyTypeFormats.float, opening: { width } })
+    .column("double", { label: "Double", parameters: everyTypeFormats.double, opening: { width } })
+    .column("decimal", { label: "Decimal", parameters: everyTypeFormats.decimal, opening: { width } })
+    .column("day", { label: "Date", parameters: everyTypeFormats.day, opening: { width, listed: true } })
+    .column("instant", { label: "Timestamp", parameters: everyTypeFormats.instant, opening: { width: O.some(200) } })
+    .column("tags", { label: "Array", opening: { width, listed: true } })
+    .column("size", { label: "Struct", opening: { width } })
+    .opening(everyTypeOpening)
+    .definition
+})
 
-/**
- * The table's columns at one width each, the String held at the start; none steps aside, so the frame scrolls
- * sideways under the held column.
- *
- * @category data
- */
-export const everyTypeLayout: A.NonEmptyReadonlyArray<ColumnLayout> = A.map(
-  ["name", "flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "tags", "size"] as const,
-  (id) =>
-    ColumnLayout.make({
-      property: PropertyApiName.make(id),
-      width: O.some(id === "instant" ? 200 : id === "long" ? 170 : 140),
-      pin: id === "name" ? "Start" : "None"
-    })
-)
+/** The opening layout read from the checked Every type definition. */
+export const everyTypeLayout = Result.map(everyTypeTable, ({ definition }) => layoutOf(definition))
 
 /**
  * What the table cannot use of the page beside its columns: the items table's.
