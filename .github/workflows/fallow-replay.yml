@@ -1,4 +1,4 @@
-name: Compare event prop member lookup and wrapper traversal
+name: Compare three schema annotation test callbacks on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [0c3bc840d6d06683c319cd9d872dae3bce48bf1e, 016d75bd840706840da56ec17da6c3d80c33263f]
+        source: [d9b7fda58529258f1a39a46f3397b7f78b75c8a3, f23485d33bf838a54b6338d46858ccdcca1201f1]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,14 +27,12 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - working-directory: packages/client
+        run: bun run test test/ClientSchemas.property.test.ts
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Boundaries.test.ts test/EventProps.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/Boundaries.check.ts --coverage.include=src/commands/Laws/internal/eventPropsCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+        run: bun run test test/DocFacets.test.ts
+      - run: bunx fallow health --complexity --max-crap 0.1 --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: laws-${{ matrix.source }}
-          path: |
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/laws/coverage-final.json
+          name: annotation-tests-${{ matrix.source }}
+          path: ${{ runner.temp }}/health.json
