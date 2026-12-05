@@ -10,8 +10,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type { Relation, Term } from "@beep/vocabulary/Taxonomy"
-import { RelationKind, TermKind } from "@beep/vocabulary/Taxonomy"
+import type { Relation } from "@beep/vocabulary/Taxonomy"
+import { RelationKind, Term, TermKind } from "@beep/vocabulary/Taxonomy"
 
 type Endpoint = Pick<Term, "id" | "label"> & { readonly kind: Term["kind"] | "Datatype" }
 
@@ -31,7 +31,7 @@ const isPropertyTarget = (relation: Relation): relation is Relation & { readonly
 export const classEdges = ({ term, terms }: { readonly term: Term; readonly terms: ReadonlyArray<Term> }) => {
   const byId = R.fromEntries(A.map(terms, (entry) => [entry.id, entry] as const))
   const parents = A.filterMap(
-    term.relations,
+    Term.outgoing(term),
     Filter.fromPredicateOption((relation): O.Option<Edge> =>
       RelationKind.is.Parent(relation.kind)
         ? O.map(R.get(byId, relation.target), (parent) => ({ kind: "Parent", from: term, to: parent }))
@@ -41,7 +41,7 @@ export const classEdges = ({ term, terms }: { readonly term: Term; readonly term
   const children = A.filterMap(
     terms,
     Filter.fromPredicateOption((entry): O.Option<Edge> =>
-      A.some(entry.relations, ({ kind, target }) => RelationKind.is.Parent(kind) && target === term.id)
+      A.some(Term.outgoing(entry), ({ kind, target }) => RelationKind.is.Parent(kind) && target === term.id)
         ? O.some({ kind: "Parent", from: entry, to: term })
         : O.none()
     )
@@ -51,8 +51,8 @@ export const classEdges = ({ term, terms }: { readonly term: Term; readonly term
     Filter.fromPredicateOption((property): O.Option<Edge> => {
       if (!TermKind.is.ObjectProperty(property.kind) && !TermKind.is.DatatypeProperty(property.kind)) return O.none()
 
-      const domain = A.findFirst(property.relations, (relation) => RelationKind.is.Domain(relation.kind))
-      const range = A.findFirst(property.relations, isPropertyTarget)
+      const domain = A.findFirst(Term.outgoing(property), (relation) => RelationKind.is.Domain(relation.kind))
+      const range = A.findFirst(Term.outgoing(property), isPropertyTarget)
 
       if (O.isNone(domain) || O.isNone(range)) return O.none()
 

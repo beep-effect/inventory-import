@@ -1,7 +1,7 @@
 INSERT INTO organization (id, name, slug, createdAt)
-VALUES ('org', 'Original', 'org', '2026-12-01');
+VALUES ('org', 'Original', 'org', '2026-12-01T00:00:00.000Z');
 INSERT INTO member (id, organizationId, name, role, createdAt)
-VALUES ('actor', 'org', 'person', 'editor', '2026-12-01');
+VALUES ('actor', 'org', 'person', 'editor', '2026-12-01T00:00:00.000Z');
 INSERT INTO importDraft (
   id, organizationId, actorId, actorName, fileName, headJson, rowCount, status, createdAt,
   choicesJson, takenBackJson, draftUploadJson, draftStanding

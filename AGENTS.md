@@ -15,6 +15,10 @@ for Claude Code, and so is a headless Playwright browser for looking at the app;
 (`.claude/agents/qa.md`). `docs/kit.md` says how to look a component up and add it ("Finding and adding a
 component") and how the browsers are set up ("The browser for QA").
 
+A goal run (`/goal` in Claude Code or Codex) is complete only when `bun run beep goals done <slug>` printed
+`goals/<slug>: complete` in that run: never mark a goal complete with your harness's goal tool, or say it is, before
+then. `goals/README.md`, "Running a goal with `/goal`", has the condition to launch with and what a run does on the way.
+
 <!-- BEGIN asking-benjamin (ruling R14, 2026-11-29). Projected by beep; edit the source in beep-effect
      goals/agent-pool-doctrine, not this copy. -->
 ## Asking Benjamin (every harness)

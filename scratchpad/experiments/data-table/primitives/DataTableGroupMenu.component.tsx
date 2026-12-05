@@ -142,7 +142,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
             </Button>
           </PopoverTrigger>
         ) : (
-          // Its icon alone while nothing is grouped (PC1, `groupIconAlone`).
+          // Its icon alone while nothing is grouped (`groupIconAlone`).
           <Tooltip>
             <TooltipTrigger asChild>
               <PopoverTrigger asChild>

@@ -120,6 +120,11 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   feel. Captured on 2026-12-04; six research reports, twenty-nine decisions and a draft brief, with a scratchpad
   experiment whose first slice of five is built.
 
+- [agent-autonomy](agent-autonomy/README.md): the routine waits agents brought to Benjamin and the guidance
+  that sent them there. Three reports and twelve decisions. Graduated to `onepassword-write-route`,
+  `standing-authority`, `agent-sign-in`, `blind-secret-capture` and `consoles-as-code` on 2026-12-04.
+  The first two started and three were seeded.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 

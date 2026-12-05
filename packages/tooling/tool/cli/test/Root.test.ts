@@ -30,7 +30,10 @@ import { Repo } from "../src/Repo.service.ts"
 import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
 import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
 import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
+import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
+import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
@@ -56,7 +59,12 @@ const services = Layer.mergeAll(
   AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
   Deflate.layer,
   RefusingProxy.layer,
-  HostBudget.layer
+  HostBudget.layer,
+  // The recorder that records nothing: a test writes no line to the host's records.
+  CheckRecorder.layerNone,
+  // The meter that measures nothing, and the real process table, which `check history` asks whether a run lives.
+  ProcessMeter.layerNone,
+  ProcessTable.layer
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -76,6 +84,7 @@ const mounted = [
   "deps",
   "docs",
   "effect-idioms",
+  "goals",
   "hook",
   "i18n",
   "infra",
@@ -126,12 +135,15 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
       | HostBudget
+      | ProcessMeter
+      | ProcessTable
       | MergeCheck
       | MergeGitHub
       | Path.Path
@@ -157,12 +169,15 @@ layer(services)("beep, the root command", (it) => {
       void,
       never,
       | AlchemyRegistry
+      | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
       | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
       | HostBudget
+      | ProcessMeter
+      | ProcessTable
       | MergeCheck
       | MergeGitHub
       | Path.Path

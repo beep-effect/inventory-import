@@ -14,8 +14,10 @@ import { PropertyType } from "../core/Property/Property.model.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 
-// PROVISIONAL R13: text matches with case and accents ignored. Both sides are decomposed (NFD), their combining marks
-// removed and lower-cased in the reader's language. A letter that is not a base letter plus a mark stays itself:
+// PROVISIONAL R13, not asked yet (one of the packet's open questions, put to Benjamin when its step is reached; no
+// decision says how far the search folds text): it assumes text matches with case and accents ignored. Both sides are
+// decomposed (NFD), their combining marks removed and lower-cased in the reader's language. A letter that is not a
+// base letter plus a mark stays itself:
 // "ß" is not "ss" and "ø" is not "o".
 /**
  * Folds text for matching: decomposed, its combining marks removed, lower-cased in the reader's language.
@@ -109,9 +111,9 @@ const isText = (type: PropertyType): boolean =>
     () => false
   )
 
-// PROVISIONAL R15 (asked of Benjamin): the search box reads the table's named columns that hold text, or a list of
-// texts, each as the person reads it: in the owner's words where the column gives them, else as stored. A different
-// answer (every text property, or a list the screen names) changes this function only.
+// The search box reads the table's named columns that hold text, or a list of texts, each as the person reads it (in
+// the owner's words where the column gives them, else as stored), as
+// decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says.
 /**
  * The columns a table's search box reads: each named column of text or of a list of texts, in the owner's words where
  * the column gives them.

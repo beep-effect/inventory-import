@@ -5,8 +5,12 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import * as React from "react"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
@@ -17,6 +21,8 @@ import {
   DatetimeFormat,
   DatetimeTimezone,
   DurationFormatStyle,
+  FormatInput,
+  formatValue,
   NumberFormat,
   NumberFormatOptions,
   NumberRatio,
@@ -28,9 +34,12 @@ import type { DatetimePreset, PropertyOrConstant } from "../core/ValueFormat/ind
 import { formatWords } from "../primitives/FormatWords.data.ts"
 import type { FormatParameters } from "./FormatChoice.ts"
 import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
+import { readerSettings } from "./Formatted.ts"
 import { Drawn } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import type { TableView } from "./TableView.ts"
+import { unitSiblingOf } from "./TotalChoice.rules.ts"
 
 const choice = (id: string, words: string, rule: ValueFormat): FormatChoice =>
   FormatChoice.make({ id: FormatChoiceId.make(id), words, rule })
@@ -135,10 +144,9 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
   ])
 ]
 
-// PROVISIONAL PF3 (asked of Benjamin: whether "Relative to today, within a day" is listed on a column none of whose
-// values is within a day of today, where it reads as Date, or Date and time, does): it is listed whatever the column
-// holds, since a menu read from the data would change as days pass, and it comes last on a day and an instant alike,
-// after every preset that writes the value out.
+// PF3: "Relative to today, within a day" is listed wherever the type admits it, whatever the column holds, as
+// explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md
+// lists every admitted rule; it comes last on a day and an instant alike, after every preset that writes the value out.
 const relativeLast = (presets: ReadonlyArray<DatetimePreset>): ReadonlyArray<DatetimePreset> =>
   A.appendAll(
     A.filter(presets, (preset) => preset !== "DateFormatRelativeToNow"),
@@ -236,6 +244,35 @@ export const formatChoicesFor: {
   }
 )
 
+// One of the unit, as a choice is drawn to see what its figure counts; no sibling is read, so the figure stands alone.
+const oneOfTheUnit = FormatInput.cases.Number.make({ value: BigDecimal.fromBigInt(1n) })
+const figureOf = (text: string): O.Option<number> =>
+  O.map(O.fromNullishOr(/-?\d[\d,]*(?:\.\d+)?/.exec(text)), ([found]) => Number(Str.replaceAll(",", "")(found)))
+const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
+  O.flatMap(Result.getSuccess(formatValue(oneOfTheUnit, rule, { ...readerSettings(), sibling: () => O.none() })), figureOf)
+
+// explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
+// whose own format reads a unit from a sibling lists only the choices that keep that unit.
+/**
+ * A column's choices less those that drop the unit its own format reads from a sibling. Read from each choice's rule by
+ * drawing one of the unit through it: a choice keeps the unit when its figure still counts that unit, one of it reading
+ * as no more than one (1, 0.001K, 0.000001M), so the sibling's unit still says what the figure counts; a choice whose
+ * figure is a share of the value (100%, 1,000‰, 10,000 bp) or that prints no figure (a label) drops it. A column whose
+ * own format reads no unit keeps every choice.
+ *
+ * @category rules
+ */
+export const keptInItsUnit: {
+  (own: O.Option<ValueFormat>): (choices: ReadonlyArray<FormatChoice>) => ReadonlyArray<FormatChoice>
+  (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice>
+} = dual(
+  2,
+  (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice> =>
+    O.isNone(O.flatMap(own, unitSiblingOf))
+      ? choices
+      : A.filter(choices, (found) => O.exists(figureDrawnBy(found.rule), (figure) => Math.abs(figure) <= 1))
+)
+
 /**
  * Each column's catalogue by id, as the address reads a `format` against it.
  *
@@ -273,9 +310,19 @@ const namingUnit = (drawn: Drawn, unit: O.Option<string>): Drawn =>
         : drawn
   })
 
+// One set of words per column, read from the chosen format
+// (decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md): a yes or no chosen in its table's
+// declared words is said in them by the facet list and the filter menu too, as its cells, cards and group headings draw
+// it. A yes-or-no rule is the one choice that names a column's words; every other keeps the column's own.
+const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<string>> =>
+  rule.type === "Boolean"
+    ? O.some((value: unknown) => (P.isBoolean(value) ? O.some(value ? rule.valueIfTrue : rule.valueIfFalse) : O.none()))
+    : O.none()
+
 /**
- * The column as the view says to draw it, its cells and its total: through the chosen format when its catalogue offers
- * that id, else as it opened (an id it does not offer is drawn as Default; the address read refuses it with why).
+ * The column as the view says to draw it, its cells, its total and its words: through the chosen format when its
+ * catalogue offers that id, else as it opened (an id it does not offer is drawn as Default; the address read refuses it
+ * with why).
  *
  * @category rules
  */
@@ -297,9 +344,33 @@ export const withFormat: {
             namingUnit(
               column.drawValue(value, O.some(choice.rule), unit),
               A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
-            )
+            ),
+          words: O.orElse(wordsOfRule(choice.rule), () => column.words)
         })
       }
+    )
+)
+
+/**
+ * Every column as the view says to draw it (`withFormat` with the format the view chose for it), for what says a
+ * column's values outside its cells: the quick filters and the filter menu.
+ *
+ * @category rules
+ */
+export const withFormats: {
+  (view: TableView): <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>) => ReadonlyArray<ResolvedColumn<Row>>
+  <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>>
+} = dual(
+  2,
+  <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>> =>
+    A.map(columns, (column) =>
+      withFormat(
+        column,
+        O.flatMap(
+          A.findFirst(view.columns, (viewed) => viewed.property === column.property.name),
+          (viewed) => viewed.format
+        )
+      )
     )
 )
 

@@ -16,17 +16,25 @@ import { RepoError } from "../../Cli.errors.ts"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { checkAffects } from "./CheckAffects.command.ts"
+import { checkBaselineCommand } from "./CheckBaseline.command.ts"
 import { checkChanged } from "./CheckChanged.command.ts"
+import { checkHistoryCommand } from "./CheckHistory.command.ts"
 import { checkLaws, checkTier } from "./CheckLaws.command.ts"
 import { checkPackages } from "./CheckPackages.command.ts"
 import { checkProfile } from "./CheckProfile.command.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
+import { LawShard, RunStart, RunSubject } from "./CheckRecord.schema.ts"
+import { recordedAs } from "./CheckRecorder.service.ts"
 import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import { CheckTier, proofsTasks } from "./CheckTier.schema.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
+
+/** What a check command's recording starts from: what it runs and the words it was given, in this worktree. */
+const startOf = (input: { readonly subject: RunSubject; readonly args: ReadonlyArray<string> }): RunStart =>
+  RunStart.make({ subject: input.subject, args: input.args, where: O.none() })
 
 /** Shows the latest turbo record without starting another check. */
 export const checkSummaryCommand = Command.make("summary", {}, () =>
@@ -51,7 +59,15 @@ export const checkRunCommand = Command.make(
       Argument.variadic()
     )
   },
-  ({ tier, args }) => (O.isSome(tier) ? checkTier({ tier: tier.value, args }) : checkRun(args))
+  ({ tier, args }) =>
+    O.match(tier, {
+      onSome: (given) =>
+        checkTier({ tier: given, args }).pipe(
+          recordedAs(startOf({ subject: RunSubject.cases.Tier.make({ tier: given }), args }))
+        ),
+      onNone: () =>
+        checkRun(args).pipe(recordedAs(startOf({ subject: RunSubject.cases.Command.make({ words: args }), args })))
+    })
 ).pipe(
   Command.withShortDescription(
     "Run a tier of the check through turbo (its package tasks and every law), or any command with turbo's failure summary"
@@ -81,7 +97,8 @@ export const checkChangedCommand = Command.make(
     ),
     args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
   },
-  ({ base, args }) => checkChanged({ base, args })
+  ({ base, args }) =>
+    checkChanged({ base, args }).pipe(recordedAs(startOf({ subject: RunSubject.cases.Changed.make({ base }), args })))
 ).pipe(
   Command.withShortDescription(
     "Check what the change reaches: every law, the changed packages and their dependents, and the changed packages' tests"
@@ -146,13 +163,16 @@ export const checkProfileCommand = Command.make(
 export const checkLawsCommand = Command.make(
   "laws",
   {
-    shard: Flag.Literals("shard", ["all", "root", "documentation"]).pipe(
+    shard: Flag.Literals("shard", LawShard.literals).pipe(
       Flag.withDescription("Select all laws, the documentation ledgers, or the remaining root laws"),
       Flag.withDefault("all")
     ),
     args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
   },
-  (flags) => checkLaws(flags)
+  (flags) =>
+    checkLaws(flags).pipe(
+      recordedAs(startOf({ subject: RunSubject.cases.Laws.make({ shard: flags.shard }), args: flags.args }))
+    )
 ).pipe(
   Command.withShortDescription("Run every law of bun run check through turbo, and no package task"),
   Command.withDescription(
@@ -164,7 +184,7 @@ export const checkLawsCommand = Command.make(
 export const checkPackagesCommand = Command.make(
   "packages",
   { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
-  ({ args }) => checkPackages(args)
+  ({ args }) => checkPackages(args).pipe(recordedAs(startOf({ subject: RunSubject.cases.Packages.make({}), args })))
 ).pipe(
   Command.withShortDescription("Run the package tasks of check:ci through turbo, and no law"),
   Command.withDescription(
@@ -186,7 +206,10 @@ export const checkReplayCommand = Command.make("replay", {}, () => checkReplay()
 export const checkTypesCommand = Command.make(
   "types",
   { args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic()) },
-  ({ args }) => checkRun(["turbo", "run", "check", ...args])
+  ({ args }) =>
+    checkRun(["turbo", "run", "check", ...args]).pipe(
+      recordedAs(startOf({ subject: RunSubject.cases.Types.make({}), args }))
+    )
 ).pipe(
   Command.withShortDescription("Type-check every package through turbo (each package's check task), and nothing else"),
   Command.withDescription(
@@ -209,7 +232,10 @@ export const checkProofsCommand = Command.make(
     ),
     args: Argument.String("args").pipe(Argument.withDescription("Turbo's flags, after --"), Argument.variadic())
   },
-  ({ nightly, args }) => checkRun(["turbo", "run", ...proofsTasks(nightly), ...args])
+  ({ nightly, args }) =>
+    checkRun(["turbo", "run", ...proofsTasks(nightly), ...args]).pipe(
+      recordedAs(startOf({ subject: RunSubject.cases.Proofs.make({ nightly }), args }))
+    )
 ).pipe(
   Command.withShortDescription(
     "The models' proofs, Verify's search, the fold and a sample of the mutants through turbo; --nightly adds the walks and every mutant"
@@ -236,6 +262,8 @@ export const checkCommand = Command.make("check").pipe(
     checkLawsCommand,
     checkPackagesCommand,
     checkTypesCommand,
-    checkProofsCommand
+    checkProofsCommand,
+    checkHistoryCommand,
+    checkBaselineCommand
   ])
 )

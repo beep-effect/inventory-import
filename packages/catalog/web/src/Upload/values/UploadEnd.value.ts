@@ -14,7 +14,9 @@ import { UploadFailureStep } from "./UploadFailureStep.value.ts"
  *
  * **Details**
  *
- * A caller can keep the chosen file for Continue until it receives this outcome.
+ * A caller can keep the chosen file for Continue until it receives this outcome. `Refused` is the file's own
+ * problem; `Rejected` is the server refusing the save for good (a bad request, a missing upload, a role), where
+ * asking again gets the same answer; `Failed` is a failure another try may pass (the network, a server error).
  *
  * @category models
  */
@@ -22,6 +24,7 @@ export const UploadEnd = S.TaggedUnion({
   Arrived: {},
   Cancelled: {},
   Refused: {},
+  Rejected: {},
   Failed: { step: UploadFailureStep },
   Outdated: {}
 }).pipe(
@@ -40,6 +43,7 @@ export declare namespace UploadEnd {
     | { readonly _tag: "Arrived" }
     | { readonly _tag: "Cancelled" }
     | { readonly _tag: "Refused" }
+    | { readonly _tag: "Rejected" }
     | { readonly _tag: "Failed"; readonly step: UploadFailureStep.Encoded }
     | { readonly _tag: "Outdated" }
 }

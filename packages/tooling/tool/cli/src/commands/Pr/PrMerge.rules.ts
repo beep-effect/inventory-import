@@ -1,9 +1,11 @@
 /**
  * What the merge gate decides, with no GitHub and no git: a job's state from what GitHub says of it, the `main` a run
- * names in its step, the jobs a body says it mends, and the gate's answer for one pull request at one moment.
+ * names in its step, the jobs a body says it mends, whether GitHub turned a merge request down only because a check
+ * has not reported, and the gate's answer for one pull request at one moment.
  *
  * The one thing not to break: `Merge` only when `main` is not red (or the pull request mends what is), every job of the
- * pull request's run passed, and that run tested the `main` there is now.
+ * pull request's run passed, and that run tested the `main` there is now; `Queue` on the same terms but the last, and
+ * only where `main` has a merge queue, which checks the head merged with the `main` there is then.
  *
  * @packageDocumentation
  */
@@ -16,7 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 import type { CiJob, JobState, MergeInput, MergeTarget } from "./PrMerge.schema.ts"
-import { MainRun, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
+import { MainLanding, MainRun, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
 
 /**
  * The name of the step of `ci.yml`'s `rest` that names the `main` a pull request's run tested, before the commit.
@@ -63,6 +65,16 @@ export const testedMainOf = (stepNames: ReadonlyArray<string>): O.Option<string>
 export const mendsOf = (body: string): ReadonlyArray<string> =>
   A.flatMap(Str.split(/\r?\n/)(body), (line) => A.fromNullishOr(/^\s*Mends main:\s*(.+?)\s*$/.exec(line)?.[1]))
 
+/**
+ * Whether gh's refusal of a merge request says only that the pull request is not ready for the merge queue yet, most
+ * often because a check of it has not reported: `gh pr merge` then falls back to auto-merge, which the repository does
+ * not allow, and the same request a few minutes later goes through. GitHub's sentence decides it, never the mutation
+ * name gh puts after every refusal on that path.
+ *
+ * @category predicates
+ */
+export const checksNotReported = (said: string): boolean => Str.includes("Auto merge is not allowed")(said)
+
 /** Why a pull request is not one the gate merges, before any run is read. */
 export const notMergeable = (target: MergeTarget): O.Option<string> =>
   !target.open
@@ -84,7 +96,8 @@ const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jo
 /**
  * The gate's answer for one pull request at one moment. `main` red refuses unless the pull request mends one of its red
  * jobs; then the pull request's own run: none or red refuses, running waits; then the `main` it tested: the current one
- * merges, any other (or none named) checks the head merged with the current `main` first.
+ * merges; any other (or none named) goes to the merge queue where `main` has one, which checks the head merged with
+ * the current `main` before it lands, and is checked merged with the current `main` here first where it has none.
  *
  * @category rules
  */
@@ -125,15 +138,29 @@ export const mergeVerdict = (input: MergeInput): MergeVerdict => {
         return MergeVerdict.cases.Merge.make({
           sentence: `#${number}'s run ${run.runId} passed on ${short(head)} merged with main as it is now (${short(mainNow)}).`
         })
-      return MergeVerdict.cases.Recheck.make({
-        from: run.testedMain,
-        to: mainNow,
-        sentence: O.match(run.testedMain, {
-          onNone: () =>
-            `#${number}'s run ${run.runId} passed, but it does not name the main it tested: checking ${short(head)} merged with main (${short(mainNow)}) here first.`,
-          onSome: (tested) =>
-            `#${number}'s run ${run.runId} passed on main as it was (${short(tested)}); main is at ${short(mainNow)} now: checking ${short(head)} merged with it here first.`
-        })
+      return MainLanding.match(input.landing, {
+        Queue: () =>
+          MergeVerdict.cases.Queue.make({
+            from: run.testedMain,
+            to: mainNow,
+            sentence: O.match(run.testedMain, {
+              onNone: () =>
+                `#${number}'s run ${run.runId} passed, but it does not name the main it tested: the merge queue checks ${short(head)} merged with main (${short(mainNow)}) before it lands.`,
+              onSome: (tested) =>
+                `#${number}'s run ${run.runId} passed on main as it was (${short(tested)}); main is at ${short(mainNow)} now, and the merge queue checks ${short(head)} merged with it before it lands.`
+            })
+          }),
+        Direct: () =>
+          MergeVerdict.cases.Recheck.make({
+            from: run.testedMain,
+            to: mainNow,
+            sentence: O.match(run.testedMain, {
+              onNone: () =>
+                `#${number}'s run ${run.runId} passed, but it does not name the main it tested: checking ${short(head)} merged with main (${short(mainNow)}) here first.`,
+              onSome: (tested) =>
+                `#${number}'s run ${run.runId} passed on main as it was (${short(tested)}); main is at ${short(mainNow)} now: checking ${short(head)} merged with it here first.`
+            })
+          })
       })
     }
   })

@@ -27,7 +27,10 @@
     "./Ingest": "./src/Ingest.schema.ts",
     "./EraseApi": "./src/EraseApi.ts",
     "./RebuildApi": "./src/RebuildApi.ts",
-    "./IngestApi": "./src/IngestApi.ts"
+    "./IngestApi": "./src/IngestApi.ts",
+    "./CandidateStore": "./src/CandidateStore.ts",
+    "./ReplayCandidate": "./src/ReplayCandidate.schema.ts",
+    "./LoopApi": "./src/LoopApi.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

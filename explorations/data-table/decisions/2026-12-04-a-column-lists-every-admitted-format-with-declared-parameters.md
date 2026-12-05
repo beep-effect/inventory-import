@@ -11,6 +11,8 @@ options:
   - "A short hand-picked list per type"
 recommended: "Every admitted rule, declared parameters"
 answer: "Every admitted rule, declared parameters"
+superseded_by:
+  - "explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it#every admitted rule, on a column whose own format reads a unit"
 ---
 
 Question: the port's value-format rules take parameters (a unit, a currency, labels, a prefix, a date pattern, a

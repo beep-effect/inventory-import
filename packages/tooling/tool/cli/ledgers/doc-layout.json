@@ -17,8 +17,6 @@
   "packages/tooling/tool/cli/src/commands/Alchemy/Deflate.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Alchemy/RefusingProxy.service.ts": 2,
   "packages/tooling/tool/cli/src/commands/Check/CheckSummary.schema.ts": 4,
-  "packages/tooling/tool/cli/src/commands/Check/HostBudget.schema.ts": 4,
-  "packages/tooling/tool/cli/src/commands/Check/HostBudget.service.ts": 3,
   "packages/tooling/tool/cli/src/commands/Ci/Ci.command.ts": 2,
   "packages/tooling/tool/cli/src/commands/Ci/Ci.rules.ts": 2,
   "packages/tooling/tool/cli/src/commands/Ci/Ci.schema.ts": 2,
