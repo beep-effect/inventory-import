@@ -75,15 +75,19 @@ const stopRequest = Effect.fnUntraced(function* (): Effect.fn.Return<Deferred.De
   const request = () => {
     Deferred.doneUnsafe(stopped, Effect.void)
   }
+  // The owner can close its status pipe just before a final write. The write's EPIPE must not end the supervisor.
+  const ignorePipe = () => {}
   yield* Effect.acquireRelease(
     Effect.sync(() => {
       Process.on("SIGINT", request)
       Process.on("SIGTERM", request)
+      Process.on("SIGPIPE", ignorePipe)
     }),
     () =>
       Effect.sync(() => {
         Process.off("SIGINT", request)
         Process.off("SIGTERM", request)
+        Process.off("SIGPIPE", ignorePipe)
       })
   )
   yield* Effect.gen(function* () {
