@@ -18,6 +18,8 @@ import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 import { roleWords } from "@inventory/access-web/Access.data"
 import { browserAccountsOpen } from "@inventory/access-web/Session/BrowserAccounts.atoms"
 import { BrowserAccountsDialog } from "@inventory/access-web/Session/BrowserAccounts.component"
+import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
+import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import { readerLanguage, sessionView, signedInAsked, switching } from "@inventory/access-web/Session/Session.atoms"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
@@ -185,6 +187,7 @@ function UserMenu() {
   const { actor: member, email, features } = useAtomValue(sessionView)
   const signInTo = useAtomSet(signInSaid)
   const openAccounts = useAtomSet(browserAccountsOpen)
+  const openHandoff = useAtomSet(handoffOpen)
   const leave = useAtomSet(signOutSaid)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
@@ -280,6 +283,7 @@ function UserMenu() {
             })}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
               Sign out of all accounts on this browser
@@ -287,6 +291,7 @@ function UserMenu() {
           </DropdownMenuContent>
         </DropdownMenu>
         <BrowserAccountsDialog />
+        <BrowserHandoffDialog />
       </SidebarMenuItem>
     </SidebarMenu>
   )

@@ -38,22 +38,20 @@ const widthsWith: {
     trim: "None",
     limits
   })
-  let state = MachineState.initial
-  const widths: Array<number> = []
-  let at = 0
-  while (at < sample.length && widths.length < PREVIEW && !state.stopped) {
+  const batches = A.unfold({ state: MachineState.initial, at: 0, remaining: PREVIEW }, ({ state, at, remaining }) => {
+    if (remaining <= 0 || state.stopped) return O.none()
+    if (at >= sample.length) {
+      const widths = A.map(end(state, config).records, (record) => record.cells.length)
+      const endsAtBoundary = !state.content && !state.held && Str.isNonEmpty(sample)
+      return O.some([endsAtBoundary ? A.append(widths, 1) : widths, { state, at, remaining: 0 }])
+    }
     const step = push(state, Str.slice(at, at + PIECE)(sample), config)
-    state = step.state
-    for (const record of step.records) widths.push(record.cells.length)
-    at += PIECE
-  }
-  if (widths.length < PREVIEW && !state.stopped) {
-    const endsAtBoundary = !state.content && !state.held && Str.isNonEmpty(sample)
-    const last = end(state, config)
-    for (const record of last.records) widths.push(record.cells.length)
-    if (endsAtBoundary) widths.push(1)
-  }
-  return A.take(widths, PREVIEW)
+    return O.some([
+      A.map(A.take(step.records, remaining), (record) => record.cells.length),
+      { state: step.state, at: at + PIECE, remaining: remaining - step.records.length }
+    ])
+  })
+  return A.take(A.flatten(batches), PREVIEW)
 })
 
 /**
@@ -67,24 +65,25 @@ export const sniffDelimiter = (input: {
   readonly limits: CsvReadOptions["limits"]
 }): O.Option<CsvDelimiter> => {
   const { sample, candidates, limits } = input
-  let best: O.Option<{ readonly delimiter: CsvDelimiter; readonly delta: number; readonly average: number }> = O.none()
-  for (const delimiter of candidates) {
-    const widths = widthsWith(sample, delimiter, limits)
-    const [first, ...rest] = widths
-    if (first === undefined) continue
-    let previous = first
-    let delta = 0
-    for (const width of rest) {
-      delta += Math.abs(width - previous)
-      previous = width
+  const best = A.reduce(
+    candidates,
+    O.none<{ readonly delimiter: CsvDelimiter; readonly delta: number; readonly average: number }>(),
+    (best, delimiter) => {
+      const widths = widthsWith(sample, delimiter, limits)
+      const [first, ...rest] = widths
+      if (first === undefined) return best
+      const { delta } = A.reduce(rest, { previous: first, delta: 0 }, ({ previous, delta }, width) => ({
+        previous: width,
+        delta: delta + Math.abs(width - previous)
+      }))
+      const average = A.reduce(widths, 0, (sum, width) => sum + width) / widths.length
+      if (average <= 1.99) return best
+      const better = O.match(best, {
+        onNone: () => true,
+        onSome: (current) => delta < current.delta || (delta === current.delta && average > current.average)
+      })
+      return better ? O.some({ delimiter, delta, average }) : best
     }
-    const average = A.reduce(widths, 0, (sum, width) => sum + width) / widths.length
-    if (average <= 1.99) continue
-    const better = O.match(best, {
-      onNone: () => true,
-      onSome: (current) => delta < current.delta || (delta === current.delta && average > current.average)
-    })
-    if (better) best = O.some({ delimiter, delta, average })
-  }
+  )
   return O.map(best, (found) => found.delimiter)
 }

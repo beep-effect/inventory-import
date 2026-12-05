@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -26,18 +27,18 @@ export const shifted = (input: {
   readonly rows: number
 }): string => {
   if (input.columns === 0 && input.rows === 0) return input.formula
-  let out = ""
-  let at = 0
-  for (const found of Str.matchAll(reference)(input.formula)) {
+  const { out, at } = Iterable.reduce(Str.matchAll(reference)(input.formula), { out: "", at: 0 }, (state, found) => {
     const index = found.index ?? 0
     const [whole, before = "", fixedColumn = "", letters = "", fixedRow = "", digits = ""] = found
     const column = columnFromLetters(letters)
-    if (O.isNone(column)) continue
+    if (O.isNone(column)) return state
     const movedColumn = fixedColumn === "$" ? column.value : column.value + input.columns
     const movedRow = fixedRow === "$" ? Number(digits) : Number(digits) + input.rows
-    if (!isColumn(movedColumn) || !isRow(movedRow)) continue
-    out += `${Str.slice(at, index)(input.formula)}${before}${fixedColumn}${columnLetters(movedColumn)}${fixedRow}${movedRow}`
-    at = index + whole.length
-  }
+    if (!isColumn(movedColumn) || !isRow(movedRow)) return state
+    return {
+      out: `${state.out}${Str.slice(state.at, index)(input.formula)}${before}${fixedColumn}${columnLetters(movedColumn)}${fixedRow}${movedRow}`,
+      at: index + whole.length
+    }
+  })
   return out + Str.slice(at)(input.formula)
 }

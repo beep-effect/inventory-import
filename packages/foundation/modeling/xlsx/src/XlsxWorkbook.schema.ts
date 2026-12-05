@@ -9,6 +9,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -425,19 +427,21 @@ const boundsOf: {
 } = dual(
   2,
   (sheet: Pick<XlsxWorksheet, "rows">, includes: (cell: XlsxRow["cells"][number]) => boolean): O.Option<XlsxRange> => {
-    let firstRow = MAX_ROW + 1
-    let lastRow = 0
-    let firstColumn = MAX_COLUMN + 1
-    let lastColumn = -1
-    for (const row of sheet.rows) {
-      for (const cell of row.cells) {
-        if (!includes(cell)) continue
-        firstRow = Math.min(firstRow, row.number)
-        lastRow = Math.max(lastRow, row.number)
-        firstColumn = Math.min(firstColumn, cell.column)
-        lastColumn = Math.max(lastColumn, cell.column)
-      }
-    }
+    const { firstRow, lastRow, firstColumn, lastColumn } = A.reduce(
+      sheet.rows,
+      { firstRow: MAX_ROW + 1, lastRow: 0, firstColumn: MAX_COLUMN + 1, lastColumn: -1 },
+      (bounds, row) =>
+        A.reduce(row.cells, bounds, (bounds, cell) =>
+          includes(cell)
+            ? {
+                firstRow: Math.min(bounds.firstRow, row.number),
+                lastRow: Math.max(bounds.lastRow, row.number),
+                firstColumn: Math.min(bounds.firstColumn, cell.column),
+                lastColumn: Math.max(bounds.lastColumn, cell.column)
+              }
+            : bounds
+        )
+    )
     return lastRow === 0
       ? O.none()
       : O.some(
@@ -488,16 +492,20 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
 
   /** How much a sheet holds, counted from its rows. */
   static readonly count = (sheet: Pick<XlsxWorksheet, "info" | "rows">): XlsxSheetCount => {
-    let rowsWithValues = 0
-    let cellsWithValues = 0
-    let lastRow = 0
-    for (const row of sheet.rows) {
-      const held = A.reduce(row.cells, 0, (n, cell) => (holdsSomething(cell.value) ? n + 1 : n))
-      if (held === 0) continue
-      rowsWithValues += 1
-      cellsWithValues += held
-      lastRow = Math.max(lastRow, row.number)
-    }
+    const { rowsWithValues, cellsWithValues, lastRow } = A.reduce(
+      sheet.rows,
+      { rowsWithValues: 0, cellsWithValues: 0, lastRow: 0 },
+      (count, row) => {
+        const held = A.countBy(row.cells, (cell) => holdsSomething(cell.value))
+        return held === 0
+          ? count
+          : {
+              rowsWithValues: count.rowsWithValues + 1,
+              cellsWithValues: count.cellsWithValues + held,
+              lastRow: Math.max(count.lastRow, row.number)
+            }
+      }
+    )
     return XlsxSheetCount.make({
       info: sheet.info,
       rows: sheet.rows.length,
@@ -685,17 +693,10 @@ export class XlsxWorkbook extends S.Opaque<XlsxWorkbook, { readonly brand: uniqu
    * the codes and has no id past the last.
    */
   static readonly formatsFit = (workbook: Pick<XlsxWorkbook, "sheets">): boolean => {
-    const custom = MutableHashSet.empty<string>()
-    for (const sheet of workbook.sheets) {
-      for (const row of sheet.rows) {
-        for (const cell of row.cells) {
-          if (!isWritten(cell)) continue
-          const code = XlsxCell.canonical(cell).format.code
-          if (O.isNone(R.get(builtinIds, code))) MutableHashSet.add(custom, code)
-        }
-      }
-    }
-    return MutableHashSet.size(custom) <= LAST_FORMAT_ID - FIRST_CUSTOM_FORMAT + 1
+    const cells = Iterable.flatMap(workbook.sheets, (sheet) => Iterable.flatMap(sheet.rows, (row) => row.cells))
+    const codes = Iterable.map(Iterable.filter(cells, isWritten), (cell) => XlsxCell.canonical(cell).format.code)
+    const custom = HashSet.fromIterable(Iterable.filter(codes, (code) => O.isNone(R.get(builtinIds, code))))
+    return HashSet.size(custom) <= LAST_FORMAT_ID - FIRST_CUSTOM_FORMAT + 1
   }
 
   /** The sheet of a name, whatever the case, when the workbook has it. */

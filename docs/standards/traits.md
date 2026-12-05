@@ -53,6 +53,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`literals-are-pascal-case`](../../.agents/traits/literals-are-pascal-case.md) | a literal or tag member that is not PascalCase, where a law cannot decide: a plain TypeScript string union, and whether a member kept as written is really a third party's | — |
 | [`match-with-the-owning-union`](../../.agents/traits/match-with-the-owning-union.md) | whether dispatch on an existing tagged union uses its own matcher when available | — |
 | [`collect-with-a-filter`](../../.agents/traits/collect-with-a-filter.md) | Collecting accepted values from a pure reader. | — |
+| [`derive-traversal-results`](../../.agents/traits/derive-traversal-results.md) | Building a result from an empty seed in one traversal, including sequential effects. | — |
 | [`match-on-the-extracted-value`](../../.agents/traits/match-on-the-extracted-value.md) | Ordered cases that parse or normalize an open input. | — |
 | [`select-paths-with-path-filter`](../../.agents/traits/select-paths-with-path-filter.md) | Selecting files by a combination of include and exclude patterns. | — |
 | [`temporal-values-stay-canonical`](../../.agents/traits/temporal-values-stay-canonical.md) | whether interpreted time values stay canonical through application logic until their consumer requires encoding | — |

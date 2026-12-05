@@ -23,7 +23,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -101,25 +103,21 @@ export interface Folders {
 const pushesIn: {
   (folders: Folders): (command: string) => ReadonlyArray<GitPush>
   (command: string, folders: Folders): ReadonlyArray<GitPush>
-} = dual(
-  2,
-  (command: string, { cwd, home }: Folders): ReadonlyArray<GitPush> =>
-    A.reduce(simpleCommands(command), { directory: cwd, pushes: A.empty<GitPush>() }, (state, words) => {
+} = dual(2, (command: string, { cwd, home }: Folders): ReadonlyArray<GitPush> => {
+  const commands = Iterable.scan(
+    simpleCommands(command),
+    { directory: cwd, push: O.none<GitPush>() },
+    ({ directory }, words) => {
       const run = program(words)
-      return O.match(A.head(run), {
-        onNone: () => state,
-        onSome: (first) => {
-          if (first === "cd" || first === "pushd")
-            return { ...state, directory: changedTo(A.drop(run, 1), state.directory, home) }
-          if (!isGit(first)) return state
-          return O.match(readGit(A.drop(run, 1), state.directory, home), {
-            onNone: () => state,
-            onSome: (push) => ({ ...state, pushes: A.append(state.pushes, push) })
-          })
-        }
-      })
-    }).pushes
-)
+      const first = A.head(run)
+      if (O.isNone(first)) return { directory, push: O.none() }
+      if (first.value === "cd" || first.value === "pushd")
+        return { directory: changedTo(A.drop(run, 1), directory, home), push: O.none() }
+      return { directory, push: isGit(first.value) ? readGit(A.drop(run, 1), directory, home) : O.none() }
+    }
+  )
+  return A.getSomes(Iterable.map(commands, ({ push }) => push))
+})
 
 /**
  * Every `git push` of a shell command, each with the folder it runs in.
@@ -163,17 +161,21 @@ export const pushesOf: {
 const valued = ["--repo", "--receive-pack", "--exec", "-o", "--push-option"]
 
 /** A push's words as its options and its positionals (the remote, then the refspecs). */
-const parts = (args: Words): { readonly options: Words; readonly positionals: Words } =>
-  A.reduce(
+const parts = (args: Words): { readonly options: Words; readonly positionals: Words } => {
+  const { options, positionals } = A.reduce(
     args,
-    { options: A.empty<string>(), positionals: A.empty<string>(), skip: false, ended: false },
+    { options: Chunk.empty<string>(), positionals: Chunk.empty<string>(), skip: false, ended: false },
     (state, word) => {
       if (state.skip) return { ...state, skip: false }
-      if (state.ended || !Str.startsWith("-")(word)) return { ...state, positionals: A.append(state.positionals, word) }
+      if (state.ended || !Str.startsWith("-")(word)) {
+        return { ...state, positionals: Chunk.append(state.positionals, word) }
+      }
       if (word === "--") return { ...state, ended: true }
-      return { ...state, options: A.append(state.options, word), skip: A.contains(valued, word) }
+      return { ...state, options: Chunk.append(state.options, word), skip: A.contains(valued, word) }
     }
   )
+  return { options: Chunk.toReadonlyArray(options), positionals: Chunk.toReadonlyArray(positionals) }
+}
 
 /** Whether a word is a cluster of short flags holding `letter`, as `-uf` holds `f`. */
 const holds: {

@@ -18,6 +18,7 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
+import { browserHandoff } from "./BrowserHandoff.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
 
 /**
@@ -36,6 +37,7 @@ export const authPlugins = (input: {
 }): ReadonlyArray<AuthPluginDeclaration> => [
   ...O.toArray(input.challenge),
   browserAccounts,
+  browserHandoff,
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)
 ]
