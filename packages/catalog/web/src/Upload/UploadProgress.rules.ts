@@ -18,7 +18,29 @@ import { RowEstimate } from "./values/RowEstimate.value.ts"
  * @category getters
  */
 export const count: {
+  /**
+   * Data-last. Grouping thousands in the row total.
+   *
+   * **Example** (Grouping thousands in the row total)
+   *
+   * ```ts
+   * import { count } from "@inventory/catalog-web/Upload/UploadProgress.rules"
+   *
+   * count("row")(1200) // => "1,200 rows"
+   * ```
+   */
   (noun: string): (n: number) => string
+  /**
+   * Data-first. Naming a single row.
+   *
+   * **Example** (Naming a single row)
+   *
+   * ```ts
+   * import { count } from "@inventory/catalog-web/Upload/UploadProgress.rules"
+   *
+   * count(1, "row") // => "1 row"
+   * ```
+   */
   (n: number, noun: string): string
 } = dual(2, (n: number, noun: string): string => `${wholeNumber.format(n)} ${noun}${n === 1 ? "" : "s"}`)
 

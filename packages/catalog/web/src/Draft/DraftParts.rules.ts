@@ -49,7 +49,37 @@ export const partsOf = (change: O.Option<RowDecision>): ReadonlyArray<string> =>
  * @category combinators
  */
 export const withParts: {
+  /**
+   * Data-first. Keeping only the accepted unit.
+   *
+   * **Example** (Keeping only the accepted unit)
+   *
+   * ```ts
+   * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   *
+   * partsOf(withParts(decision, (part) => part === "accept:uom")) // => ["accept:uom"]
+   * ```
+   */
   (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision>
+  /**
+   * Data-last. Removing the acceptance invalidated by a match.
+   *
+   * **Example** (Removing the acceptance invalidated by a match)
+   *
+   * ```ts
+   * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   *
+   * partsOf(withParts((part) => part !== "accept:uom")(decision)) // => ["accept:unitCost"]
+   * ```
+   */
   (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
 } = dual(2, (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision> =>
   O.map(change, (decision) =>
@@ -99,7 +129,41 @@ export const partsNamed = (taken: ReadonlyArray<StaleAccept>): ((rowId: string) 
  * @category getters
  */
 export const dateOf: {
+  /**
+   * Data-first. Reading an acceptance carried from revision two.
+   *
+   * **Example** (Reading an acceptance carried from revision two)
+   *
+   * ```ts
+   * import { dateOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * dateOf(side, "accept:uom") // => 2
+   * ```
+   */
   (side: Side, part: string): number
+  /**
+   * Data-last. Dating a new acceptance to its decision.
+   *
+   * **Example** (Dating a new acceptance to its decision)
+   *
+   * ```ts
+   * import { dateOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * dateOf("accept:unitCost")(side) // => 5
+   * ```
+   */
   (part: string): (side: Side) => number
 } = dual(2, (side: Side, part: string): number =>
   O.match(R.get(side.dates, part), { onNone: () => side.madeOn, onSome: identity })
@@ -122,7 +186,43 @@ export const oldestOf = (side: Side): number =>
  * @category predicates
  */
 export const matchWithin: {
+  /**
+   * Data-first. Finding the first match between two edits.
+   *
+   * **Example** (Finding the first match between two edits)
+   *
+   * ```ts
+   * import { matchWithin } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * matchWithin(State.make({ matches: [4, 3] }), side) // => O.some(3)
+   * ```
+   */
   (draft: State, side: Side): O.Option<number>
+  /**
+   * Data-last. Skipping matches after both edits.
+   *
+   * **Example** (Skipping matches after both edits)
+   *
+   * ```ts
+   * import { matchWithin } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * O.isNone(matchWithin(side)(State.make({ matches: [7] }))) // => true
+   * ```
+   */
   (side: Side): (draft: State) => O.Option<number>
 } = dual(2, (draft: State, side: Side): O.Option<number> => {
   const dates = datesIn(side)
@@ -139,7 +239,43 @@ export const matchWithin: {
  * @category getters
  */
 export const firstSent: {
+  /**
+   * Data-first. Sending the older field before crossing a match.
+   *
+   * **Example** (Sending the older field before crossing a match)
+   *
+   * ```ts
+   * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * partsOf(firstSent(State.make({ matches: [3] }), side).decision) // => ["accept:uom"]
+   * ```
+   */
   (draft: State, side: Side): Side
+  /**
+   * Data-last. Sending both fields when no match intervenes.
+   *
+   * **Example** (Sending both fields when no match intervenes)
+   *
+   * ```ts
+   * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * partsOf(firstSent(side)(State.make({})).decision) // => ["accept:uom", "accept:unitCost"]
+   * ```
+   */
   (side: Side): (draft: State) => Side
 } = dual(2, (draft: State, side: Side): Side =>
   O.match(matchWithin(draft, side), {
@@ -154,7 +290,42 @@ export const firstSent: {
  * @category getters
  */
 export const datesOf: {
+  /**
+   * Data-first. Keeping the earlier date of a retained acceptance.
+   *
+   * **Example** (Keeping the earlier date of a retained acceptance)
+   *
+   * ```ts
+   * import { datesOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * datesOf(O.some(side), decision, 9)["accept:uom"] // => 2
+   * ```
+   */
   (earlier: O.Option<Side>, decision: O.Option<RowDecision>, at: number): Side["dates"]
+  /**
+   * Data-last. Dating a newly added undo to the current revision.
+   *
+   * **Example** (Dating a newly added undo to the current revision)
+   *
+   * ```ts
+   * import { datesOf } from "@inventory/catalog-web/Draft/DraftHolds.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
+   *
+   * const next = O.some(decisionOf({ reverted: ["unitCost"] }))
+   * datesOf(next, 9)(O.some(side))["undo:unitCost"] // => 9
+   * ```
+   */
   (decision: O.Option<RowDecision>, at: number): (earlier: O.Option<Side>) => Side["dates"]
 } = dual(3, (earlier: O.Option<Side>, decision: O.Option<RowDecision>, at: number): Side["dates"] =>
   O.match(earlier, {
