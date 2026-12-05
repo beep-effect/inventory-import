@@ -83,6 +83,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import { ledgerSaidCase, silencedCase } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
@@ -660,13 +661,8 @@ export const AssertionsFinding = S.TaggedUnion({
       S.annotateKey({ description: "A listed file with no number held, or a number for no listed file" })
     )
   },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  },
+  Ledger: ledgerSaidCase,
+  Silenced: silencedCase,
   Cast: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line that reaches `cast`, as file:line" }))
   }

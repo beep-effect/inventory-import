@@ -41,6 +41,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import { ledgerFindingLines, ledgerSaidCase, standingFindingFields } from "./internal/listed.ts"
 import { KeyReading, exactAdvice, keyLine, openedIn, openerOf, readKey } from "./internal/patternKeysCode.ts"
 import { uiPackages } from "./internal/uiPackages.ts"
 
@@ -96,14 +97,8 @@ export const PatternKeysFinding = S.TaggedUnion({
     source: S.String.pipe(S.annotateKey({ description: "Where the kinds it opens are written" }))
   },
   NotAPath: { place, key },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of exact keys moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Standing: standingFindingFields("A listed file whose number of exact keys moved"),
+  Ledger: ledgerSaidCase
 }).pipe(
   $I.annotate("PatternKeysFinding", {
     description:
@@ -143,8 +138,8 @@ export const PatternKeysFinding = S.TaggedUnion({
         err(
           `${place}  "${key}" has a target that is not one path (a conditional export): a UI package's key names its kind's files, as "./*.component": "./src/*.component.tsx"`
         ),
-      Standing: ({ file, words }) => err(`${file}  ${words}`),
-      Ledger: ({ said }) => err(said)
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
     })
   }))
 )

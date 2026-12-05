@@ -37,7 +37,7 @@ import { Layer, layerOf } from "./Kinds.schema.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import type { LedgerCasesEncoded } from "./internal/listed.ts"
-import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
+import { committedFiles, ledgerFindingLines, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
 import {
   ModuleFault,
   ModulePackage,
@@ -115,11 +115,11 @@ export const ModuleFoldersFinding = S.TaggedUnion({
           `module-folders:check FAIL  a file of a package with module folders is out of its module, or a list of modules does not hold. Do what each line says (${notRead}):`
         ),
       Unheld: () => err(`module-folders:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      Unlisted: ledgerFindingLines.Unlisted,
       At: ({ file, ...at }) => err(`${file}  ${atWords(at)}`),
       List: ({ manifest, says }) => err(`${manifest}  ${says}; see ${standard}`),
-      Standing: ({ file, words }) => err(`${file}  ${words}`),
-      Ledger: ({ said }) => err(said)
+      Standing: ledgerFindingLines.Standing,
+      Ledger: ledgerFindingLines.Ledger
     })
   }))
 )

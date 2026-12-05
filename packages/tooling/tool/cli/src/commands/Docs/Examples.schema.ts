@@ -18,6 +18,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { unlistedCase } from "../Laws/internal/listed.ts"
 
 /**
  * How a fence runs: Run (type-checked and run), Check (type-checked only) or Broken (neither)
@@ -189,9 +190,7 @@ export const ExamplesFinding = S.TaggedUnion({
       S.annotateKey({ description: "What the package lacks: a tsconfig that includes test, or a test script" })
     )
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }

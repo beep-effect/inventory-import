@@ -43,7 +43,7 @@ import { $I } from "../../internal/identity.ts"
 import { ignore, ignoredLines, noCheck, uncheckedLines } from "../Scratch/ScratchDirectives.rules.ts"
 import type { Silencing } from "./internal/directives.ts"
 import { silencings } from "./internal/directives.ts"
-import { codeFiles } from "./internal/listed.ts"
+import { codeFiles, unlistedCase } from "./internal/listed.ts"
 
 /**
  * The folders the law reads, from the root, each with its closing slash.
@@ -78,9 +78,7 @@ export const SilencedFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  }
+  Unlisted: unlistedCase
 }).pipe(
   $I.annotate("SilencedFinding", {
     description: "No comment turns a check off in code of ours, or a refusal and each place"

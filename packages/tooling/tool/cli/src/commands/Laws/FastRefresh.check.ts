@@ -25,8 +25,9 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile, readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { silencings } from "./internal/directives.ts"
+import { silencingsIn } from "./internal/directives.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { grewFindingFields, ledgerSaidCase, placeAtCase, silencedCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { fastRefreshLeftOut, isScratchSource, screenFolders } from "./internal/uiPackages.ts"
 
@@ -97,23 +98,10 @@ export const FastRefreshFinding = S.TaggedUnion({
       S.annotateKey({ description: "Why the profile, git's list or oxlint's report could not be read" })
     )
   },
-  At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
-  },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    grew: S.Boolean.pipe(
-      S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
-    ),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  }
+  At: placeAtCase,
+  Standing: grewFindingFields("A listed file whose number of places moved"),
+  Ledger: ledgerSaidCase,
+  Silenced: silencedCase
 }).pipe(
   $I.annotate("FastRefreshFinding", {
     description: "Every file of screens exports components only, or a refusal and each place one does not"
@@ -401,16 +389,11 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
   const files = yield* Effect.filter(A.filter(entries, isRead), (file) => repo.exists(repo.join(repo.root, file)), {
     concurrency: 1
   })
-  const comments = yield* Effect.forEach(
+  const comments = yield* silencingsIn({
     files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-        A.map(silencings({ text, silences }), ({ directive, line }) =>
-          FastRefreshFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-        )
-      ),
-    { concurrency: 16 }
-  )
+    silences,
+    silenced: (at): FastRefreshFinding => FastRefreshFinding.cases.Silenced.make(at)
+  })
   const places = A.isReadonlyArrayEmpty(files)
     ? Result.succeed<ReadonlyArray<{ readonly file: string; readonly line: number }>>([])
     : yield* placesIn(files)
@@ -433,7 +416,7 @@ export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Ef
   const against = yield* ledgerAgainst({ path: fastRefreshLedger, now: ledger.success, files })
   const problems = A.flatten<ReadonlyArray<ReadonlyArray<FastRefreshFinding>>>([
     A.map(against, (said) => FastRefreshFinding.cases.Ledger.make({ said })),
-    A.flatten(comments),
+    comments,
     found
   ])
   return A.isReadonlyArrayNonEmpty(problems)

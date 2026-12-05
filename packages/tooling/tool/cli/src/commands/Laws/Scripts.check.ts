@@ -50,7 +50,7 @@ import { err, out, render } from "../../Report.schema.ts"
 import { InsideCheckout, isCoveredBy, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { KeptScript } from "../RootScripts/RootScripts.schema.ts"
-import { committedFiles } from "./internal/listed.ts"
+import { committedFiles, unlistedCase } from "./internal/listed.ts"
 import {
   ScriptsKind,
   extraRootScripts,
@@ -136,9 +136,7 @@ export const ScriptsFinding = S.TaggedUnion({
       S.annotateKey({ description: "Whether a place breaks the rule, or only what the law reads does not hold" })
     )
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file, and the line where there is one, as file:line" })),
     kind: ScriptsKind.pipe(S.annotateKey({ description: "What kind of place runs a script" })),

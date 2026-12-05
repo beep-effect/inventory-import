@@ -195,6 +195,9 @@ export const listedPlaces = {
   )
 }
 
+/** How a listed file's number moved, and what to do. */
+const movedWords = S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+
 /**
  * The file, ledger standing and explanation used by laws that count places in a file.
  *
@@ -203,8 +206,51 @@ export const listedPlaces = {
 export const standingFindingFields = (fileDescription = "A listed file whose number of places moved") => ({
   file: S.String.pipe(S.annotateKey({ description: fileDescription })),
   standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-  words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
+  words: movedWords
 })
+
+/**
+ * The file, whether its number grew, and explanation used by laws that count places in a file and say only whether
+ * the number grew.
+ *
+ * @category constructors
+ */
+export const grewFindingFields = (fileDescription: string) => ({
+  file: S.String.pipe(S.annotateKey({ description: fileDescription })),
+  grew: S.Boolean.pipe(
+    S.annotateKey({ description: "Whether its number rose above the ledger's, which is code that breaks the rule" })
+  ),
+  words: movedWords
+})
+
+/**
+ * The field of what a ledger says against the files and against main, for a law whose finding names no schema for
+ * it.
+ *
+ * @category constants
+ */
+export const ledgerSaidCase = {
+  said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
+}
+
+/**
+ * The field of what git said when it could not list the files, for a law whose finding names no schema for it.
+ *
+ * @category constants
+ */
+export const unlistedCase = {
+  why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
+}
+
+/**
+ * The fields of a comment that silences a rule: its place and its directive, as written.
+ *
+ * @category constants
+ */
+export const silencedCase = {
+  place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
+  directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
+}
 
 /**
  * The location and reason a law stopped reading a file.
@@ -560,8 +606,8 @@ export const unlistedLine = ({ why }: { readonly why: string }): Line =>
  */
 export const ledgerFindingLines = {
   Unlisted: unlistedLine,
-  Standing: ({ file, words }: ListedFinding.Standing) => err(`${file}  ${words}`),
-  Ledger: ({ said }: ListedFinding.Ledger) => err(said),
+  Standing: ({ file, words }: { readonly file: string; readonly words: string }) => err(`${file}  ${words}`),
+  Ledger: ({ said }: { readonly said: string }) => err(said),
   Unread: ({ place, why }: ListedFinding.Unread) => err(`${place}  ${why}`)
 }
 

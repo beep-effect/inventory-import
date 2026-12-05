@@ -40,7 +40,7 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
-import { codeFiles, committedFiles, ownListedFiles, unreadFindingCase } from "./internal/listed.ts"
+import { codeFiles, committedFiles, ownListedFiles, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
 import { isPascalWord, quoted, readLiteralCase } from "./internal/literalCaseCode.ts"
 import { isVendoredUi } from "./internal/uiPackages.ts"
 
@@ -67,9 +67,7 @@ export const literalCaseRead: ReadonlyArray<string> = ["apps/", "packages/", "sc
 export const LiteralCaseFinding = S.TaggedUnion({
   Clean: {},
   Broken: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line of the member, as file:line" })),
     member: S.String.pipe(S.annotateKey({ description: "The member as it is written" })),

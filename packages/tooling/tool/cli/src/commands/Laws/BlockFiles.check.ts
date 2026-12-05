@@ -117,6 +117,7 @@ import { BlockKind, BlocksRead, readBlocks } from "./internal/blocksCode.ts"
 import { Unread } from "./internal/budget.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { Standing, ledgerAgainst, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
+import { ledgerSaidCase, standingFindingFields } from "./internal/listed.ts"
 import type { ModuleImport, NamedPackage } from "./internal/stateFilesCode.ts"
 import {
   ModuleRead,
@@ -207,14 +208,8 @@ export const BlockFilesFinding = S.TaggedUnion({
     holds: S.String.pipe(S.annotateKey({ description: "What a file of its kind holds, as the registry says it" })),
     write: S.String.pipe(S.annotateKey({ description: "Where it goes instead: the file of the kind that holds it" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of lines moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    words: S.String.pipe(S.annotateKey({ description: "How it moved, and what to do" }))
-  },
-  Ledger: {
-    said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
-  }
+  Standing: standingFindingFields("A listed file whose number of lines moved"),
+  Ledger: ledgerSaidCase
 }).pipe(
   $I.annotate("BlockFilesFinding", {
     description: "Every block of a model in the file its ending names, or each file whose ending is wrong"

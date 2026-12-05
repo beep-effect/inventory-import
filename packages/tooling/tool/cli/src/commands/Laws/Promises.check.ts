@@ -68,8 +68,8 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
-import { silencings } from "./internal/directives.ts"
-import { codeFiles, unreadFindingCase } from "./internal/listed.ts"
+import { silencingsIn } from "./internal/directives.ts"
+import { codeFiles, silencedCase, unlistedCase, unreadFindingCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 import { PromiseUse, promiseReadIs, readPromises, useField } from "./internal/promiseCode.ts"
 import type { CheckedRead } from "./internal/promiseTypes.ts"
@@ -200,9 +200,7 @@ export const PromiseFinding = S.TaggedUnion({
   Broken: {},
   // No Promise was found, but the law could not finish its checks.
   Unfinished: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     ...useField
@@ -219,10 +217,7 @@ export const PromiseFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "The file TypeScript's checker could not read, from the root" })),
     why: S.String.pipe(S.annotateKey({ description: "Why it could not" }))
   },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  },
+  Silenced: silencedCase,
   Loosened: {
     why: S.String.pipe(S.annotateKey({ description: "How the typed profile differs from the one the law holds" }))
   },
@@ -586,17 +581,12 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
       )
     }
   }
-  const comments = yield* Effect.forEach(
+  const comments = yield* silencingsIn({
     files,
-    (file) =>
-      Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-        A.map(silencings({ text, silences: silencesTyped }), ({ directive, line }) =>
-          PromiseFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-        )
-      ),
-    { concurrency: 16 }
-  )
-  if (A.isReadonlyArrayEmpty(files)) return { places: none, problems: A.flatten(comments) }
+    silences: silencesTyped,
+    silenced: (at): PromiseFinding => PromiseFinding.cases.Silenced.make(at)
+  })
+  if (A.isReadonlyArrayEmpty(files)) return { places: none, problems: comments }
   const tool = (name: string) => repo.join(repo.root, "node_modules", ".bin", name)
   const answer = yield* repo.run(
     tool("oxlint"),
@@ -623,7 +613,7 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
     line: A.match(diagnostic.labels, { onEmpty: () => 0, onNonEmpty: ([first]) => first.span.line }),
     note: `${Str.trim(diagnostic.message)}${O.match(diagnostic.code, { onNone: () => "", onSome: (code) => ` (${code})` })}`
   }))
-  return { places, problems: A.appendAll(skipped, A.flatten(comments)) }
+  return { places, problems: A.appendAll(skipped, comments) }
 })
 
 /**

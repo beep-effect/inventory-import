@@ -39,8 +39,8 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile, collapsedLine, readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { silencedBy, silencings } from "./internal/directives.ts"
-import { committedFiles } from "./internal/listed.ts"
+import { silencedBy, silencingsIn } from "./internal/directives.ts"
+import { committedFiles, silencedCase, unlistedCase } from "./internal/listed.ts"
 import { oxlintReport } from "./internal/oxlintReport.ts"
 
 /** The profile, from the root. */
@@ -146,9 +146,7 @@ export const DeprecatedApisFinding = S.TaggedUnion({
     place: S.String.pipe(S.annotateKey({ description: "The file, line and column, as file:line:column" })),
     note: S.String.pipe(S.annotateKey({ description: "What is deprecated, and what its note says to use" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   Unread: {
     listed: S.Int.pipe(S.annotateKey({ description: "How many files git would commit" })),
     read: S.Int.pipe(S.annotateKey({ description: "How many of them oxlint read" }))
@@ -159,10 +157,7 @@ export const DeprecatedApisFinding = S.TaggedUnion({
   Loosened: {
     why: S.String.pipe(S.annotateKey({ description: "Where the profile is not the one rule as an error" }))
   },
-  Silenced: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
-    directive: S.String.pipe(S.annotateKey({ description: "The comment's directive, as written" }))
-  }
+  Silenced: silencedCase
 }).pipe(
   $I.annotate("DeprecatedApisFinding", {
     description: "No deprecated API is used, or each use, or why that could not be told"
@@ -488,19 +483,11 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
   })
 
   /** Each comment that turns the rule off, in the files oxlint is handed: it would drop the finding without a word. */
-  const silenced = Effect.map(
-    Effect.forEach(
-      files,
-      (file) =>
-        Effect.map(repo.text(repo.join(repo.root, file)), (text) =>
-          A.map(silencings({ text, silences }), ({ directive, line }) =>
-            DeprecatedApisFinding.cases.Silenced.make({ place: `${file}:${line}`, directive })
-          )
-        ),
-      { concurrency: 16 }
-    ),
-    A.flatten
-  )
+  const silenced = silencingsIn({
+    files,
+    silences,
+    silenced: (at): DeprecatedApisFinding => DeprecatedApisFinding.cases.Silenced.make(at)
+  })
 
   const [orphans, report, comments] = yield* Effect.all([unowned, linted, silenced], { concurrency: "unbounded" })
   const unread =

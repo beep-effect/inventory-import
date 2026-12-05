@@ -52,7 +52,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readLines } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
-import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
+import { listedWithVendor, ownListedFiles, unlistedCase } from "./internal/listed.ts"
 import { HowKind, TagsRead, readTags } from "./internal/tagsCode.ts"
 import { vendoredPathspecs } from "./internal/uiPackages.ts"
 
@@ -100,9 +100,7 @@ const ownCode = A.appendAll(
 export const TagsFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     how: HowKind.pipe(

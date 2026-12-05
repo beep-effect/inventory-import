@@ -61,6 +61,7 @@ import { err, out } from "../../Report.schema.ts"
 import { readLine, readLines } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Unread } from "./internal/budget.ts"
+import { unlistedCase } from "./internal/listed.ts"
 import type { Handed } from "./internal/refCallbacksCode.ts"
 import { ScreenRefs, Verdict, readScreen } from "./internal/refCallbacksCode.ts"
 
@@ -81,9 +82,7 @@ const screens = ["--", "*.tsx", ":!.agents"]
 export const RefCallbacksFinding = S.TaggedUnion({
   Clean: {},
   Refused: {},
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     why: S.String.pipe(S.annotateKey({ description: "What the ref is given, in words" }))

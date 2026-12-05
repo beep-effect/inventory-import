@@ -37,6 +37,7 @@ import { $I } from "../../internal/identity.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import { generatedTestSources } from "./internal/generatedTestSources.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
+import { unlistedCase } from "./internal/listed.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
 
@@ -138,9 +139,7 @@ export const EncodedFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "A drift test that is missing, stale or not needed" })),
     reason: StaleReason.pipe(S.annotateKey({ description: "What is wrong with it" }))
   },
-  Unlisted: {
-    why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
-  },
+  Unlisted: unlistedCase,
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
   }
