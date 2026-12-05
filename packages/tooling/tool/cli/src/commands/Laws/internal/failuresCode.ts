@@ -29,10 +29,31 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import { bare, isNamed, isTest } from "./idiomsCode.ts"
-import type { ListedSource } from "./listed.ts"
+import type { ListedSource, ListedSpec } from "./listed.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, syntaxNodeTypes } from "./tryCode.ts"
+
+/** Failure laws read production files and keep the listed law's two calling forms. */
+const sourceOffsets = (scan: (program: Node, file: string) => ReadonlyArray<number>): ListedSpec["offsets"] =>
+  dual(2, (program: Node, read: ListedSource) => (isTest(read.file) ? [] : scan(program, read.file)))
+
+/** Visit each node in source order after the law has admitted the file. A node can report several offsets. */
+const nodeOffsets = (law: {
+  readonly readsFile?: (file: string) => boolean
+  readonly offsets: (node: Node, file: string) => ReadonlyArray<number>
+}): ListedSpec["offsets"] =>
+  sourceOffsets((program, file) => {
+    if (law.readsFile !== undefined && !law.readsFile(file)) return []
+    return A.flatMap(nodesOf(program), (node) => law.offsets(node, file))
+  })
+
+/** The member being called, with parentheses and type assertions removed. */
+const memberCall = (node: Node): O.Option<Node> => {
+  if (node.type !== "CallExpression") return O.none()
+  const callee = bare(node["callee"])
+  return isNode(callee) && callee.type === "MemberExpression" ? O.some(callee) : O.none()
+}
 
 /** A plain member (`x.name`, `x?.name`) whose property is one of `names`. */
 const isMemberNamed: {
@@ -49,14 +70,8 @@ const isMemberNamed: {
  *
  * @example squashes(program, { file: "a.ts", source, comments }) // [offset of `Cause.squash`]
  */
-export const squashes: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file)) return []
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
-    isMemberNamed(node, ["squash"]) && isNamed(bare(node["object"]), ["Cause"]) ? [node.start] : []
-  )
+export const squashes = nodeOffsets({
+  offsets: (node) => (isMemberNamed(node, ["squash"]) && isNamed(bare(node["object"]), ["Cause"]) ? [node.start] : [])
 })
 
 /**
@@ -115,14 +130,10 @@ const globalRunners: ReadonlyArray<string> = [
  *
  * @example globalRuns(program, { file: "packages/client/src/Api.atoms.ts", source, comments }) // [offset of `Effect.runFork`]
  */
-export const globalRuns: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file) || !isBrowserCode(read.file)) return []
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> =>
+export const globalRuns = nodeOffsets({
+  readsFile: isBrowserCode,
+  offsets: (node) =>
     isMemberNamed(node, globalRunners) && isNamed(bare(node["object"]), ["Effect"]) ? [node.start] : []
-  )
 })
 
 /** A value that is a cause by its name: `cause`, or a member `.cause`. */
@@ -146,6 +157,12 @@ const isTracerLogger = (value: unknown): boolean => {
   return isMemberNamed(node, ["tracerLogger"]) && isNode(node) && isNamed(bare(node["object"]), ["Logger"])
 }
 
+const containsTracer = (list: unknown): boolean => {
+  const listed = bare(list)
+  return
+  isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
+}
+
 /** True for an options object that says `mergeWithExisting: true`, so the loggers already there are kept. */
 const mergesWithExisting = (value: unknown): boolean => {
   const node = bare(value)
@@ -167,21 +184,16 @@ const mergesWithExisting = (value: unknown): boolean => {
  *
  * @example replacedLoggers(program, { file: "apps/inventory/src/server/a.ts", source, comments }) // [offset of `Logger.layer`]
  */
-export const replacedLoggers: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file) || isBrowserCode(read.file)) return []
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
-    if (node.type !== "CallExpression") return []
-    const callee = bare(node["callee"])
-    if (!isMemberNamed(callee, ["layer"]) || !isNode(callee) || !isNamed(bare(callee["object"]), ["Logger"])) return []
+export const replacedLoggers = nodeOffsets({
+  readsFile: P.not(isBrowserCode),
+  offsets: (node) => {
+    const member = memberCall(node)
+    if (O.isNone(member)) return []
+    const callee = member.value
+    if (!isMemberNamed(callee, ["layer"]) || !isNamed(bare(callee["object"]), ["Logger"])) return []
     const [list, options] = listIn(node, "arguments")
-    const listed = bare(list)
-    const keepsTracer =
-      isNode(listed) && listed.type === "ArrayExpression" && A.some(listIn(listed, "elements"), isTracerLogger)
-    return keepsTracer || mergesWithExisting(options) ? [] : [node.start]
-  })
+    return containsTracer(list) || mergesWithExisting(options) ? [] : [node.start]
+  }
 })
 
 /** Where the span helpers live: the one place that calls Effect's own annotators, under the registry's types. */
@@ -226,20 +238,17 @@ const namesAttributes = namesKey("attributes")
  *
  * @example handWrittenAttributes(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Effect.annotateCurrentSpan`]
  */
-export const handWrittenAttributes: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file) || S.is(SpanHelpers)(read.file)) return []
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
-    if (node.type !== "CallExpression") return []
-    const callee = bare(node["callee"])
-    if (!isNode(callee) || callee.type !== "MemberExpression") return []
+export const handWrittenAttributes = nodeOffsets({
+  readsFile: P.not(S.is(SpanHelpers)),
+  offsets: (node) => {
+    const member = memberCall(node)
+    if (O.isNone(member)) return []
+    const callee = member.value
     const owner = bare(callee["object"])
     if (isMemberNamed(callee, spanAnnotators) && isNamed(owner, ["Effect"])) return [node.start]
     const opens = isMemberNamed(callee, spanOpeners) && isNamed(owner, ["Effect", "Layer"])
     return opens && A.some(listIn(node, "arguments"), namesAttributes) ? [node.start] : []
-  })
+  }
 })
 
 /** Effect's calls that make a metric instrument. */
@@ -271,19 +280,16 @@ const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/
  *
  * @example strayMetrics(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Metric.counter`]
  */
-export const strayMetrics: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file)) return []
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
-    if (node.type !== "CallExpression") return []
-    const callee = bare(node["callee"])
-    if (!isNode(callee) || callee.type !== "MemberExpression" || !isNamed(bare(callee["object"]), ["Metric"])) return []
-    const made = isMemberNamed(callee, metricMakers) && !S.is(MetricsFile)(read.file)
-    const labelled = isMemberNamed(callee, ["withAttributes"]) && !S.is(MeterHelpers)(read.file)
+export const strayMetrics = nodeOffsets({
+  offsets: (node, file) => {
+    const member = memberCall(node)
+    if (O.isNone(member)) return []
+    const callee = member.value
+    if (!isNamed(bare(callee["object"]), ["Metric"])) return []
+    const made = isMemberNamed(callee, metricMakers) && !S.is(MetricsFile)(file)
+    const labelled = isMemberNamed(callee, ["withAttributes"]) && !S.is(MeterHelpers)(file)
     return made || labelled ? [node.start] : []
-  })
+  }
 })
 
 /** The calls that run a finalizer when their effect ends: where a scope opened by hand is closed. */
@@ -315,11 +321,8 @@ const importsEffectScope = (program: Node): boolean =>
  *
  * @example openScopes(program, { file: "apps/x/src/a.ts", source, comments }) // [offset of `Scope.make()`]
  */
-export const openScopes: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file) || !importsEffectScope(program)) return []
+export const openScopes = sourceOffsets((program) => {
+  if (!importsEffectScope(program)) return []
   const all = nodesOf(program)
   const guarded = A.some(all, (node) => isGuard(node) && A.some(nodesOf(node), isScopeClose))
   return guarded ? [] : A.flatMap(all, (node) => (isScopeMake(node) ? [node.start] : []))
@@ -330,12 +333,8 @@ export const openScopes: {
  *
  * @example causeStrings(program, { file: "a.ts", source, comments }) // [offset of `String(cause)`]
  */
-export const causeStrings: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file)) return []
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+export const causeStrings = nodeOffsets({
+  offsets: (node) => {
     if (node.type === "CallExpression" && isNamed(bare(node["callee"]), ["String"])) {
       return A.some(listIn(node, "arguments"), isCauseByName) ? [node.start] : []
     }
@@ -345,7 +344,7 @@ export const causeStrings: {
       )
     }
     return []
-  })
+  }
 })
 
 /** The options that name a swallow's log level, `log`. */
@@ -372,11 +371,7 @@ const doesNothing = (value: unknown): boolean => {
  *
  * @example swallows(program, { file: "a.ts", source, comments }) // [offset of `Effect.ignore`]
  */
-export const swallows: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file)) return []
+export const swallows = sourceOffsets((program) => {
   const nodes = nodesOf(program)
   // Each `Effect.ignore` that is called with options naming `log`, by where it starts.
   const logged = A.flatMap(nodes, (node): ReadonlyArray<number> => {
@@ -460,18 +455,14 @@ export const levelFor = (status: number): ReportLevel => (status === 409 || stat
  *
  * @example undeclaredRefusals(program, { file: "a.ts", source, comments }) // [offset of `class Gone`]
  */
-export const undeclaredRefusals: {
-  (read: ListedSource): (program: Node) => ReadonlyArray<number>
-  (program: Node, read: ListedSource): ReadonlyArray<number>
-} = dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> => {
-  if (isTest(read.file)) return []
-  return A.flatMap(nodesOf(program), (node): ReadonlyArray<number> => {
+export const undeclaredRefusals = nodeOffsets({
+  offsets: (node) => {
     if (node.type !== "ClassDeclaration" && node.type !== "ClassExpression") return []
     return O.match(refusalStatus(node["superClass"]), {
       onNone: () => [],
       onSome: (status) => (O.contains(declaredLevel(node["body"]), levelFor(status)) ? [] : [node.start])
     })
-  })
+  }
 })
 
 /** A text written in the code: a string literal or a template. */
