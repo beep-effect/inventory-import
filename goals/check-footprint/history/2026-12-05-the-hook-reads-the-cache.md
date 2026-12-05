@@ -1,0 +1,86 @@
+---
+type: History
+title: The hook reads the shared cache
+description: Step 7, the pre-push hook's turbo steps reading the workstation's shared cache and writing nothing to it, the REPLAYED lines that count what each step and the push replayed, what the dry runs showed, and the host command still to run for the acceptance line.
+date: 2026-12-05
+---
+
+# The hook reads the shared cache
+
+Step 7, by [the decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-what-the-pre-push-hook-may-replay.md):
+read the shared cache, write nothing. It is built on the hook's lease folder of step 2
+([the hook cleans up](2026-12-05-the-hook-cleans-up.md), pull request 1149) and changes none of its leases, sweep or
+process marks.
+
+## Where the cache was, and where it is now
+
+- **The shared cache** is the folder the workstation's shell names in `TURBO_CACHE_DIR` (set in the login shell's
+  environment and in the session's `environment.d`), which `bun run check` reads and writes. Turbo takes it from the
+  variable; nothing in the repository names the folder.
+- **Before.** Every step got a stripped environment (`PrePushProcess.task.ts`) with `TURBO_CACHE=local:rw` and no
+  `TURBO_CACHE_DIR`, and ran with the clone's own home, so turbo kept its cache in the clone's `.turbo/cache`, removed
+  with the clone: the "Local Turbo replays are scoped to that run" of `docs/publication.md`.
+- **Now.** The hook reads its own `TURBO_CACHE_DIR` once a step (`prePushCache`, `PrePushPlan.task.ts`) into a
+  `PushCache` (`PrePushCache.schema.ts`): `Shared` with the folder when it is an absolute path, `Own` otherwise. A
+  step is told `TURBO_CACHE=local:r` and `TURBO_CACHE_DIR=<folder>` for `Shared`, and `TURBO_CACHE=local:rw` as before
+  for `Own` (a relative folder would be read from the clone's root, which the clone removes). The step's own variables
+  cannot replace them; only TMPDIR and HOME come after.
+- **Read only, as turbo 2.11.13 says it.** `turbo run --help` of the pinned turbo: `--cache` takes comma-separated
+  `local`/`remote` with `r`, `w` or `rw`; `--no-cache` is "Equivalent to `--cache=local:r,remote:r`", that is, read
+  and save nothing. The hook sets the same through the variable `TURBO_CACHE`, as it already set `local:rw`, so no
+  step's arguments change and the runner's own (`--summarize`, `--continue`, `--concurrency`) stay as they were. The
+  remote cache is not opened: the clone has no `.env`, so the runner resolves no token, as before.
+- **CI is untouched.** No workflow runs `ci pre-push` or `ci preflight`; CI's jobs set their own cache through
+  `ci shared-cache`. The hook's steps still run with `CI=true`, which is a pass-through variable and in no hash.
+- **The laws that are never cached** (`cache: false` in a `turbo.json`) run every time: a read-only cache replays only
+  what turbo would replay from any cache.
+
+## What the receipt says
+
+Every step that ran turbo now ends on a line of its own, counted from the run summaries that appeared in the clone's
+`.turbo/runs` while it ran (the counts the recorder already read, now read whether or not the push is recorded):
+
+    REPLAYED CI root laws: 40 of 87 tasks from the shared cache <folder>, which the hook reads and never writes.
+
+and the push, before its PASS line, sums them:
+
+    REPLAYED 210 of 680 tasks in this push from the shared cache <folder>, which the hook reads and never writes.
+
+(the numbers are the test's, not a measurement). A step that starts no turbo prints no REPLAYED line. The PASS line
+is still the last, unchanged. `ci pre-push` and `ci preflight` say so in their help, and `docs/commands.md` was
+written again from it.
+
+## What was measured, and how
+
+- **Do the steps share tasks, which a read-only cache would no longer replay between them?** Dry runs of the three
+  package steps' task lists (`turbo run check lint test build` with each step's filters, `--dry=json`): the only tasks
+  in two steps are the `transit` tasks of the shared packages and `@beep/repo-cli#patches:installed`. `transit` has
+  no script anywhere (`turbo.json`), so running it again costs nothing; `patches:installed` is never cached. A
+  read-only cache loses no replay inside a push.
+- **Does a step's environment give the same hashes as `bun run check`, so the shared cache can replay at all?**
+  `turbo run check lint test --filter=@beep/identity --dry=json` twice in this worktree: once in the shell, once with
+  a step's environment (`env -i`, a home of its own, `CI=true`, `TURBO_CACHE=local:r`, the shell's
+  `TURBO_CACHE_DIR`). The 16 task hashes were identical, and the shared cache answered HIT for
+  `@beep/identity#lint`, `#test`, `#encoded:write` and `#examples:write` (the type check, edited on other branches
+  since, was a MISS). The hash does not hold the checkout's path: the same entries serve every worktree.
+- **The hash experiment of the constraints** is not needed: no task's inputs were narrowed and no task was made
+  cacheable.
+
+## What the tests hold
+
+`test/PrePushPlan.test.ts`: a step's environment names the shared folder with `local:r`, and the step's process sees
+exactly that (the shell's `TURBO_CACHE_DIR=/shared` reaches it read only); without one it sees `local:rw` and no
+folder; a relative or empty folder is no shared folder; the REPLAYED lines' words; and `checkGreenSteps` over three
+stand-in steps, two writing run summaries and one not, answers the summed counts (9 tasks, 3 replayed) and prints one
+REPLAYED line per summarising step. `CheckRecorder.test.ts` and `PrePushLeases.test.ts` pass unchanged. Run one file
+at a time on the workstation: 17, 18 and 23 tests passed; the CLI's `tsrs -p tsconfig.test.json` passed.
+
+## Not verified
+
+- **The acceptance line on the host**, which needs a real push: the shared folder's newest file before and after one
+  hooked push or `ci preflight`, and the receipt's REPLAYED line. Not run: the workstation's baseline forbade a full
+  hook run in this lane.
+- **That `local:r` writes nothing**, beyond turbo's own help. A dry run writes nothing either way; only the host run
+  above shows it.
+- How many tasks a push replays now. The audit's reading of the nine pushes (193 to 230 of about 585 cacheable) is
+  the estimate; step 13 measures it.

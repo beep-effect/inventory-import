@@ -219,7 +219,7 @@ const ciPrePushCommand = Command.make(
   Command.provide(leasesLive),
   Command.withShortDescription("Check Git's feature-branch updates from pre-push stdin against freshly fetched main"),
   Command.withDescription(
-    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs), whose `tmp` is its steps' TMPDIR. It first removes the leases whose process is gone, and its own lease is removed when it ends."
+    "Called by Lefthook with Git's pre-push arguments and standard input. Checks the prospective merge of every pushed feature-branch commit with freshly fetched main, in clones in one lease folder on disk (`~/.cache/beep/pre-push/<repository>/<lease>`, never on a tmpfs), whose `tmp` is its steps' TMPDIR. It first removes the leases whose process is gone, and its own lease is removed when it ends. Its turbo steps read the workstation's shared cache (`TURBO_CACHE_DIR`) and write nothing to it; each step and the receipt say how many tasks were replayed."
   ),
   example({ words: "origin <push-url>", does: "Reads Git's pre-push records and checks the named branch updates" })
 )
@@ -236,7 +236,7 @@ const ciPreflightCommand = Command.make(
   Command.provide(leasesLive),
   Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
   Command.withDescription(
-    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, and how many minutes it took."
+    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
   ),
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
 )

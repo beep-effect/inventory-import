@@ -5,7 +5,7 @@
  */
 
 import * as A from "effect/Array"
-import type * as Config from "effect/Config"
+import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -26,6 +26,8 @@ import { tierTasks } from "../Check/CheckTier.schema.ts"
 import { Ceilings, PushHost, ceilingsEnv, ceilingsWords, hostRunEnv } from "../Check/HostBudget.schema.ts"
 import { HostBudget } from "../Check/HostBudget.service.ts"
 import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
+import type { PushCache } from "./PrePushCache.schema.ts"
+import { pushCacheEnv, pushCacheOf } from "./PrePushCache.schema.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 import { plannedWorkflows } from "./PrePushWorkflows.data.ts"
@@ -134,8 +136,20 @@ export const asPush = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, 
   Effect.flatMap(pushHost(), (push) => Effect.provideService(self, CurrentPush, O.some(push)))
 
 /**
+ * The turbo cache the hook's own environment names for its steps: the workstation's shared folder
+ * (`TURBO_CACHE_DIR`, the one `bun run check` uses), read only, or the clone's own when it names none.
+ *
+ * @category programs
+ */
+export const prePushCache = Effect.fn("PrePush.cache")(function* (): Effect.fn.Return<PushCache, Config.ConfigError> {
+  const folder = yield* Config.option(Config.String("TURBO_CACHE_DIR"))
+  return pushCacheOf(folder)
+})
+
+/**
  * A step's environment: its own variables, its ceilings, the push's host variables, the recording that measures it,
- * the lease's TMPDIR, and the clone's home last, so nothing replaces it.
+ * its turbo cache (the shared folder read only, or the clone's own), the lease's TMPDIR, and the clone's home last,
+ * so nothing replaces it.
  *
  * @category converting
  */
@@ -145,11 +159,13 @@ export const prePushStepEnv = (input: {
   readonly tmp: string
   readonly push: O.Option<PushHost>
   readonly recordedBy: Readonly<Record<string, string>>
+  readonly cache: PushCache
 }): Readonly<Record<string, string>> => ({
   ...input.step.env,
   ...O.match(O.fromNullishOr(input.step.ceilings), { onNone: () => ({}), onSome: ceilingsEnv }),
   ...O.match(input.push, { onNone: () => ({}), onSome: (push) => push.env }),
   ...input.recordedBy,
+  ...pushCacheEnv(input.cache),
   TMPDIR: input.tmp,
   HOME: input.home
 })
@@ -186,7 +202,8 @@ export const prePushStepLine = (input: { readonly step: PrePushStep; readonly pu
 }
 
 /**
- * Selects the actual PR jobs from the merge checkout. The workstation check uses the same isolated Turbo cache.
+ * Selects the actual PR jobs from the merge checkout. Its turbo steps read the workstation's shared cache and write
+ * nothing to it (`prePushCache`).
  *
  * @category programs
  */
@@ -412,12 +429,13 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   yield* fs.makeDirectory(home, { recursive: true })
   // The step is counted as the push it is part of, and reads the host's budget file, both named to it by path.
   const push = yield* CurrentPush
+  const cache = yield* prePushCache()
   yield* Console.log(prePushStepLine({ step, push }))
   const answer = yield* prePushProcess({
     cwd: step.directory === undefined ? cwd : `${cwd}/${step.directory}`,
     command: "bun",
     args: step.args,
-    env: prePushStepEnv({ step, home, tmp, push, recordedBy }),
+    env: prePushStepEnv({ step, home, tmp, push, recordedBy, cache }),
     live: !capture
   })
   if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)
