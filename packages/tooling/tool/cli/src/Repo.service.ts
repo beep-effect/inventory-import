@@ -171,7 +171,46 @@ export interface RepoShape {
   /** Joins path segments. */
   readonly join: (...segments: ReadonlyArray<string>) => string
   /** `path` as seen from `from`. */
-  readonly relative: { (from: string): (self: string) => string; (self: string, from: string): string }
+  readonly relative: {
+    /**
+     * Data-last. Showing a path from its parent.
+     *
+     * **Example** (Showing a path from its parent)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   return repo.relative(repo.root)(repo.join(repo.root, "reports"))
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "reports"
+     * ```
+     */
+    (from: string): (self: string) => string
+    /**
+     * Data-first. Finding a sibling directory.
+     *
+     * **Example** (Finding a sibling directory)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   return repo.relative(repo.join(repo.root, "reports"), repo.join(repo.root, "inputs"))
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "../reports"
+     * ```
+     */
+    (self: string, from: string): string
+  }
   /** The folder a path is in. */
   readonly dirname: (path: string) => string
   /** An absolute path from segments, the first of which may be relative to the starting folder. */
@@ -187,12 +226,92 @@ export interface RepoShape {
   readonly bytes: (path: string) => Effect.Effect<Uint8Array, RepoError>
   /** Writes a file's text, making its folder first. */
   readonly write: {
+    /**
+     * Data-last. Creating the parent folder for a note.
+     *
+     * **Example** (Creating the parent folder for a note)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   const file = repo.join(repo.root, "notes", "first.txt")
+     *   yield* repo.write("First note")(file)
+     *   return yield* repo.text(file)
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "First note"
+     * ```
+     */
     (text: string): (self: string) => Effect.Effect<void, RepoError>
+    /**
+     * Data-first. Replacing a file’s text.
+     *
+     * **Example** (Replacing a file’s text)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   const file = repo.join(repo.root, "note.txt")
+     *   yield* repo.write(file, "Revised")
+     *   return yield* repo.text(file)
+     * })
+     * const result = await Effect.runPromise(inTree({"note.txt": "Original"}, task))
+     * result // => "Revised"
+     * ```
+     */
     (self: string, text: string): Effect.Effect<void, RepoError>
   }
   /** Writes a file's bytes, making its folder first. */
   readonly writeBytes: {
+    /**
+     * Data-last. Saving a zero byte.
+     *
+     * **Example** (Saving a zero byte)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   const file = repo.join(repo.root, "out", "sample.bin")
+     *   yield* repo.writeBytes(Uint8Array.of(0))(file)
+     *   return Array.from(yield* repo.bytes(file))
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => [0]
+     * ```
+     */
     (data: Uint8Array): (self: string) => Effect.Effect<void, RepoError>
+    /**
+     * Data-first. Preserving bytes outside ASCII.
+     *
+     * **Example** (Preserving bytes outside ASCII)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   const file = repo.join(repo.root, "sample.bin")
+     *   yield* repo.writeBytes(file, Uint8Array.of(255, 128))
+     *   return Array.from(yield* repo.bytes(file))
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => [255, 128]
+     * ```
+     */
     (self: string, data: Uint8Array): Effect.Effect<void, RepoError>
   }
   /** Removes a file or a whole folder; one that is not there is not an error. */
@@ -215,7 +334,45 @@ export interface RepoShape {
   readonly sha256: (data: Uint8Array) => Effect.Effect<string>
   /** Runs a tool and waits for it. A tool that cannot be started is a `RepoError`; a non-zero exit is an answer. */
   readonly run: {
+    /**
+     * Data-last. Reading the child process output.
+     *
+     * **Example** (Reading the child process output)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   const answer = yield* repo.run(["-e", "process.stdout.write('ready')"])(process.execPath)
+     *   return answer.stdout
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => "ready"
+     * ```
+     */
     (args: ReadonlyArray<string>, options?: RunOptionsInput): (self: string) => Effect.Effect<ToolAnswer, RepoError>
+    /**
+     * Data-first. Receiving a nonzero exit code.
+     *
+     * **Example** (Receiving a nonzero exit code)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { Repo } from "./Repo.service.ts"
+     * import { inTree } from "../test/support/tree.ts"
+     *
+     * const task = Effect.gen(function* () {
+     *   const repo = yield* Repo
+     *   const answer = yield* repo.run(process.execPath, ["-e", "process.exit(3)"])
+     *   return Number(answer.code)
+     * })
+     * const result = await Effect.runPromise(inTree({}, task))
+     * result // => 3
+     * ```
+     */
     (self: string, args: ReadonlyArray<string>, options?: RunOptionsInput): Effect.Effect<ToolAnswer, RepoError>
   }
 }

@@ -236,7 +236,49 @@ export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, 
  * @category programs
  */
 export const unpack: {
+  /**
+   * Data-last. Naming an unreadable archive.
+   *
+   * **Example** (Naming an unreadable archive)
+   *
+   * ```ts
+   * import { unpack } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const failure = yield* Effect.flip(unpack(repo.join(repo.root, "restored"))("damaged.tgz"))
+   *   return failure.path
+   * })
+   * const result = await Effect.runPromise(inTree({"damaged.tgz":"plain text"}, task))
+   * result // => "damaged.tgz"
+   * ```
+   */
   (into: string): (keptFile: string) => Effect.Effect<void, RepoError, Repo>
+  /**
+   * Data-first. Reading a file from a kept package archive.
+   *
+   * **Example** (Reading a file from a kept package archive)
+   *
+   * ```ts
+   * import { unpack } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* repo.run("tar", ["-czf", "sample.tgz", "package"], { cwd: repo.root })
+   *   const into = repo.join(repo.root, "restored")
+   *   yield* unpack("sample.tgz", into)
+   *   return yield* repo.text(repo.join(into, "label.txt"))
+   * })
+   * const result = await Effect.runPromise(inTree({"package/label.txt":"sample"}, task))
+   * result // => "sample"
+   * ```
+   */
   (keptFile: string, into: string): Effect.Effect<void, RepoError, Repo>
 } = dual(
   2,
@@ -256,7 +298,51 @@ export const unpack: {
  * @category programs
  */
 export const gitApply: {
+  /**
+   * Data-last. Checking whether a replacement still applies.
+   *
+   * **Example** (Checking whether a replacement still applies)
+   *
+   * ```ts
+   * import { gitApply } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const answer = yield* gitApply(["--check"], repo.join(repo.root, "change.patch"))(repo.root)
+   *   return answer.code !== 0
+   * })
+   * const result = await Effect.runPromise(inTree({"label.txt":"different\n","change.patch":patch}, task))
+   * result // => true
+   * ```
+   */
   (flags: ReadonlyArray<string>, patch: string): (dir: string) => Effect.Effect<ToolAnswer, RepoError, Repo>
+  /**
+   * Data-first. Applying a single-line replacement.
+   *
+   * **Example** (Applying a single-line replacement)
+   *
+   * ```ts
+   * import { gitApply } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* gitApply(repo.root, [], repo.join(repo.root, "change.patch"))
+   *   return yield* repo.text(repo.join(repo.root, "label.txt"))
+   * })
+   * const result = await Effect.runPromise(inTree({"label.txt":"old\n","change.patch":patch}, task))
+   * result // => "new\n"
+   * ```
+   */
   (dir: string, flags: ReadonlyArray<string>, patch: string): Effect.Effect<ToolAnswer, RepoError, Repo>
 } = dual(
   3,
@@ -280,7 +366,59 @@ export const gitApply: {
  * @category programs
  */
 export const applyEach: {
+  /**
+   * Data-last. Refusing a patch against different content.
+   *
+   * **Example** (Refusing a patch against different content)
+   *
+   * ```ts
+   * import { applyEach, readPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   * import { patchesFolder } from "./Patches.schema.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const inventory = yield* readPatches()
+   *   const set = O.getOrThrow(O.fromUndefinedOr(inventory.sets[0]))
+   *   const refused = yield* applyEach(repo.join(repo.root, "sample"))(set)
+   *   return O.isSome(refused)
+   * })
+   * const result = await Effect.runPromise(inTree({[patchesFolder+"/sample/01.patch"]:patch,"sample/label.txt":"different\n"}, task))
+   * result // => true
+   * ```
+   */
   (dir: string): (set: PatchSet) => Effect.Effect<O.Option<Refused>, RepoError, Repo>
+  /**
+   * Data-first. Applying a package’s ordered changes.
+   *
+   * **Example** (Applying a package’s ordered changes)
+   *
+   * ```ts
+   * import { applyEach, readPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   * import { patchesFolder } from "./Patches.schema.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const inventory = yield* readPatches()
+   *   const set = O.getOrThrow(O.fromUndefinedOr(inventory.sets[0]))
+   *   const refused = yield* applyEach(set, repo.join(repo.root, "sample"))
+   *   return O.isNone(refused) && (yield* repo.text(repo.join(repo.root, "sample/label.txt"))) === "new\n"
+   * })
+   * const result = await Effect.runPromise(inTree({[patchesFolder+"/sample/01.patch"]:patch,"sample/label.txt":"old\n"}, task))
+   * result // => true
+   * ```
+   */
   (set: PatchSet, dir: string): Effect.Effect<O.Option<Refused>, RepoError, Repo>
 } = dual(
   2,
@@ -319,7 +457,49 @@ export const installedAt = (name: string): string => `node_modules/${name}`
  * @category programs
  */
 export const holdsPatches: {
+  /**
+   * Data-last. Recognizing an installed package before patching.
+   *
+   * **Example** (Recognizing an installed package before patching)
+   *
+   * ```ts
+   * import { holdsPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   return yield* holdsPatches("change.patch")("sample")
+   * })
+   * const result = await Effect.runPromise(inTree({"node_modules/sample/label.txt":"old\n","change.patch":patch}, task))
+   * result // => false
+   * ```
+   */
   (built: string): (name: string) => Effect.Effect<boolean, RepoError, Repo>
+  /**
+   * Data-first. Recognizing the installed patched content.
+   *
+   * **Example** (Recognizing the installed patched content)
+   *
+   * ```ts
+   * import { holdsPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   return yield* holdsPatches("sample", "change.patch")
+   * })
+   * const result = await Effect.runPromise(inTree({"node_modules/sample/label.txt":"new\n","change.patch":patch}, task))
+   * result // => true
+   * ```
+   */
   (name: string, built: string): Effect.Effect<boolean, RepoError, Repo>
 } = dual(
   2,

@@ -1098,7 +1098,41 @@ export const bun: PackageManager = {
  * @category programs
  */
 export const depsUpdate: {
+  /**
+   * Data-last. Skipping a dependency absent from the registry.
+   *
+   * **Example** (Skipping a dependency absent from the registry)
+   *
+   * ```ts
+   * import { depsUpdate } from "./Deps.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const packages = { newest: () => Effect.succeed(O.none<string>()), install: Effect.succeed({ code: 0, output: "" }) }
+   *
+   * const findings = await Effect.runPromise(inTree({"package.json": JSON.stringify({name:"root",workspaces:[],dependencies:{sample:"1.0.0"}})}, depsUpdate(packages)("Check")))
+   * findings.some((finding) => finding._tag === "Skipped") // => true
+   * ```
+   */
   (packages: PackageManager): (mode: Mode) => Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
+  /**
+   * Data-first. Summarizing an empty dependency set.
+   *
+   * **Example** (Summarizing an empty dependency set)
+   *
+   * ```ts
+   * import { depsUpdate } from "./Deps.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const packages = { newest: () => Effect.succeed(O.none<string>()), install: Effect.succeed({ code: 0, output: "" }) }
+   *
+   * const findings = await Effect.runPromise(inTree({}, depsUpdate("Check", packages)))
+   * findings.map((finding) => finding._tag) // => ["Summary"]
+   * ```
+   */
   (mode: Mode, packages: PackageManager): Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
 } = dual(
   2,

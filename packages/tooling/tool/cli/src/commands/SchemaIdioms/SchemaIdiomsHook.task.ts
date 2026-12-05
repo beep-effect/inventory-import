@@ -76,9 +76,48 @@ export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
  * @category programs
  */
 export const schemaIdiomHookOutput: {
+  /**
+   * Data-last. Ignoring an edit outside TypeScript.
+   *
+   * **Example** (Ignoring an edit outside TypeScript)
+   *
+   * ```ts
+   * import { schemaIdiomHookOutput } from "./SchemaIdiomsHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as NodeServices from "@effect/platform-node/NodeServices"
+   *
+   * const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
+   *
+   * const input = JSON.stringify({ tool_name: "Write", session_id: "sample", tool_input: { file_path: "notes.txt", content: "notes" } })
+   * const answer = await Effect.runPromise(schemaIdiomHookOutput(O.none())(input).pipe(Effect.provide(services)))
+   * O.isNone(answer) // => true
+   * ```
+   */
   (
     statePath: O.Option<string>
   ): (self: string) => Effect.Effect<O.Option<string>, never, FileSystem.FileSystem | Digest.Digest>
+  /**
+   * Data-first. Ignoring malformed hook input.
+   *
+   * **Example** (Ignoring malformed hook input)
+   *
+   * ```ts
+   * import { schemaIdiomHookOutput } from "./SchemaIdiomsHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as NodeServices from "@effect/platform-node/NodeServices"
+   *
+   * const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
+   *
+   * const answer = await Effect.runPromise(schemaIdiomHookOutput("invalid", O.none()).pipe(Effect.provide(services)))
+   * O.isNone(answer) // => true
+   * ```
+   */
   (
     self: string,
     statePath: O.Option<string>

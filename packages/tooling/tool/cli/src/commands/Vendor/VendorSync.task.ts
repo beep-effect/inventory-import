@@ -349,7 +349,51 @@ const isEffectImport = (specifier: string): boolean => specifier === "effect" ||
  * @category programs
  */
 export const vendorSync: {
+  /**
+   * Data-last. Reporting a missing revision in an upstream checkout.
+   *
+   * **Example** (Reporting a missing revision in an upstream checkout)
+   *
+   * ```ts
+   * import { vendorSync } from "./VendorSync.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* repo.run("git", ["init", "-q", repo.root])
+   *   const failure = yield* Effect.flip(vendorSync(O.some("missing-revision"))(repo.root))
+   *   return failure.message.includes("git rev-parse missing-revision failed")
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => true
+   * ```
+   */
   (wanted: O.Option<string>): (from: string) => Effect.Effect<ReadonlyArray<VendorSyncFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting an absent upstream checkout.
+   *
+   * **Example** (Reporting an absent upstream checkout)
+   *
+   * ```ts
+   * import { vendorSync } from "./VendorSync.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const from = repo.join(repo.root, "absent")
+   *   const failure = yield* Effect.flip(vendorSync(from, O.none()))
+   *   return failure.message.includes("git rev-parse HEAD failed")
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => true
+   * ```
+   */
   (from: string, wanted: O.Option<string>): Effect.Effect<ReadonlyArray<VendorSyncFinding>, RepoError, Repo>
 } = dual(
   2,

@@ -466,7 +466,37 @@ const withoutLedger: {
  * @category programs
  */
 export const strict: {
+  /**
+   * Data-last. Requesting a ceiling for a configured plugin.
+   *
+   * **Example** (Requesting a ceiling for a configured plugin)
+   *
+   * ```ts
+   * import { strict } from "./Strict.check.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const findings = await Effect.runPromise(inTree({"tsconfig.base.json": JSON.stringify({compilerOptions:{plugins:[{name:"@effect/language-service"}]}})}, strict(false)(O.none())))
+   * findings[0]?._tag // => "NoCeilingFile"
+   * ```
+   */
   (all: boolean): (ceilingFile: O.Option<string>) => Effect.Effect<ReadonlyArray<StrictFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting a configuration without the Effect plugin.
+   *
+   * **Example** (Reporting a configuration without the Effect plugin)
+   *
+   * ```ts
+   * import { strict } from "./Strict.check.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const findings = await Effect.runPromise(inTree({"tsconfig.base.json":"{}"}, strict(O.none(), false)))
+   * findings[0]?._tag // => "NoPlugin"
+   * ```
+   */
   (ceilingFile: O.Option<string>, all: boolean): Effect.Effect<ReadonlyArray<StrictFinding>, RepoError, Repo>
 } = dual(
   2,
