@@ -10,6 +10,7 @@ import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizz
 import { organization } from "@inventory/access-host/Organization.table"
 
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * One piece of a list staged for an atomic import write.
@@ -27,6 +28,7 @@ export const importWriteList = sqliteTable(
     piece: text("piece").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importWriteList", columns: t }),
     primaryKey({ columns: [t.organizationId, t.writeId, t.list, t.seq] }),
     foreignKey({
       columns: [t.organizationId, t.importId],

@@ -13,6 +13,7 @@ import { organization } from "@inventory/access-host/Organization.table"
 import { importBatch } from "./ImportBatch.table.ts"
 import { importDraft } from "./ImportDraft.table.ts"
 import { item } from "./Item.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * An item's earlier values and revisions, kept so a take-back can restore them.
@@ -50,6 +51,7 @@ export const importReplaced = sqliteTable(
     restored: integer("restored").notNull().default(0)
   },
   (t) => [
+    ...catalogChecks({ table: "importReplaced", columns: t }),
     primaryKey({ columns: [t.organizationId, t.batchId, t.itemId] }),
     foreignKey({ columns: [t.organizationId, t.itemId], foreignColumns: [item.organizationId, item.id] }).onDelete(
       "cascade"

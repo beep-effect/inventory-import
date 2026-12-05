@@ -65,12 +65,7 @@ export const ImportStoreD1 = Layer.effect(
     const staged = stagedOf({ ...kit, ...reads })
     const lists = yield* listsOf({ ...kit, ...reads })
     const removing = yield* removingOf(kit)
-    const columns = yield* columnsOf({
-      ...kit,
-      ...reads,
-      ...lists,
-      decisions: staged.decisions
-    })
+    const columns = columnsOf({ ...kit, ...reads })
     const confirming = yield* confirmOf({ ...kit, ...lists })
     const takeBacks = yield* takeBackOf({ ...kit, ...reads })
     const failings = yield* failedOf(kit)
@@ -118,7 +113,6 @@ export const ImportStoreD1 = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = lists.listPast
     const remove: ImportStoreShape["remove"] = removing.remove
     const choices: ImportStoreShape["choices"] = columns.choices
-    const matchColumn: ImportStoreShape["matchColumn"] = columns.matchColumn
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
     const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
       organizationId: OrganizationId
@@ -231,7 +225,6 @@ export const ImportStoreD1 = Layer.effect(
       listPast,
       remove,
       choices,
-      matchColumn,
       createdRows,
       changes,
       find,

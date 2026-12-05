@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * A fact or act recorded at an event's position in the draft journal.
@@ -26,6 +27,7 @@ export const importDraftFact = sqliteTable(
     payload: text("payload").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importDraftFact", columns: t }),
     primaryKey({ columns: [t.organizationId, t.importId, t.kind, t.stream, t.seq, t.position] }),
     foreignKey({
       columns: [t.organizationId, t.importId],

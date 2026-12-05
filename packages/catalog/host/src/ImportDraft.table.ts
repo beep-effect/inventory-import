@@ -10,6 +10,8 @@ import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from
 import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * A staged import's file header, review progress, column matches and projection state.
  *
@@ -41,6 +43,7 @@ export const importDraft = sqliteTable(
     draftStanding: text("draftStanding").notNull().default("Open")
   },
   (t) => [
+    ...catalogChecks({ table: "importDraft", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.actorId], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),

@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm"
 import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { confirmPlan } from "./ConfirmPlan.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * An ordered piece of a confirm's staged rows or replacements.
@@ -24,6 +25,7 @@ export const confirmPlanPiece = sqliteTable(
     payload: text("payload").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "confirmPlanPiece", columns: t }),
     primaryKey({ columns: [t.organizationId, t.commandId, t.kind, t.position] }),
     foreignKey({
       columns: [t.organizationId, t.commandId],

@@ -9,6 +9,8 @@ import { foreignKey, index, integer, primaryKey, sqliteTable, text, unique } fro
 import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * An unfinished upload's header, expected chunks and idempotency key.
  *
@@ -29,6 +31,7 @@ export const importUpload = sqliteTable(
     createdAt: text("createdAt").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importUpload", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.actorId], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),

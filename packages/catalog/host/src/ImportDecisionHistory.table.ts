@@ -10,6 +10,7 @@ import { foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizz
 import { member } from "@inventory/access-host/Member.table"
 
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * One decision-history entry with the member and change numbers used to find it.
@@ -28,6 +29,7 @@ export const importDecisionHistory = sqliteTable(
     payload: text("payload").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importDecisionHistory", columns: t }),
     primaryKey({ columns: [t.organizationId, t.importId, t.position] }),
     foreignKey({ columns: [t.organizationId, t.memberId], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({

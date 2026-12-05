@@ -11,6 +11,7 @@ import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
 
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * A legacy confirm and its counts, including the take-back when one has run.
@@ -41,6 +42,7 @@ export const importBatch = sqliteTable(
     catalogHash: text("catalogHash")
   },
   (t) => [
+    ...catalogChecks({ table: "importBatch", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.takenBackById], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({ columns: [t.organizationId, t.confirmedById], foreignColumns: [member.organizationId, member.id] }),

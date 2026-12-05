@@ -9,6 +9,8 @@ import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from
 
 import { organization } from "@inventory/access-host/Organization.table"
 
+import { catalogChecks } from "./internal/catalogChecks.ts"
+
 /**
  * A projected confirm, with counts populated when the item write or take-back finishes.
  *
@@ -37,6 +39,7 @@ export const importBatchRow = sqliteTable(
     kept: integer("kept")
   },
   (t) => [
+    ...catalogChecks({ table: "importBatchRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("importBatchRow_import").on(t.organizationId, t.importId, t.confirmedAt),

@@ -7,6 +7,7 @@
 import { foreignKey, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * A part of a decision taken back after its column match changed.
@@ -21,6 +22,7 @@ export const importDraftTakenBack = sqliteTable(
     payload: text("payload").notNull()
   },
   (t) => [
+    ...catalogChecks({ table: "importDraftTakenBack", columns: t }),
     primaryKey({ columns: [t.organizationId, t.importId, t.payload] }),
     foreignKey({
       columns: [t.organizationId, t.importId],
