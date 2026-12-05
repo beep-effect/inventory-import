@@ -24,7 +24,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { ghAgain } from "./Census.task.ts"
@@ -125,7 +125,9 @@ export const CensusPullsGitHubLive: Layer.Layer<CensusPullsGitHub, never, Repo> 
         ],
         stdin: pullsQuery
       }).pipe(ghAgain)
-      return yield* S.decodeEffect(S.fromJsonString(PullsAnswer))(said).pipe(Effect.mapError(ghUndecoded(step)))
+      return yield* S.decodeEffect(S.fromJsonString(PullsAnswer))(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
     })
 
     /** A further page of one pull request's files. */
@@ -153,7 +155,9 @@ export const CensusPullsGitHubLive: Layer.Layer<CensusPullsGitHub, never, Repo> 
         ],
         stdin: filesQuery
       }).pipe(ghAgain)
-      const answer = yield* S.decodeEffect(S.fromJsonString(FilesAnswer))(said).pipe(Effect.mapError(ghUndecoded(step)))
+      const answer = yield* S.decodeEffect(S.fromJsonString(FilesAnswer))(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
       return answer.data.repository.pullRequest.files
     })
 
