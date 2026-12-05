@@ -19,6 +19,6 @@ import { gridRegion } from "./GridRegion.runtime.ts"
  * @category atoms
  */
 export const GridScope = ScopedAtom.make(() => {
-  const state = Atom.keepAlive(Atom.make(GridState.make({ stop: O.none(), holding: false })))
+  const state = Atom.keepAlive(Atom.make(GridState.make({ stop: O.none(), holding: false, pending: O.none() })))
   return Atom.keepAlive(Atom.readable((get) => gridRegion(get.registry, state)))
 })

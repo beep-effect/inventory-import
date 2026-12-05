@@ -215,12 +215,9 @@ const focusCell = (region: HTMLElement, cell: GridCell): void =>
     }
   })
 
-// Focuses `cell` now when it is drawn; else after the next draw, which a long body's window makes with the cell's line
-// kept at its place (the grid's stop is set first), then scrolls to it.
-const focusDrawn = (region: HTMLElement, cell: GridCell): void => {
-  if (O.isSome(targetOf(region, cell))) focusCell(region, cell)
-  else requestAnimationFrame(() => focusCell(region, cell))
-}
+// How long a cell a key moved to may take to be drawn before it is given up: a long body's window draws its line on
+// the next draw, which a busy page (a sort of 15,000 rows) can hold back by most of a second.
+const pendingFor = 3000
 
 const sameFocus = (a: O.Option<GridFocus>, b: GridFocus): boolean =>
   O.exists(
@@ -281,8 +278,32 @@ export const gridRegion: {
       markStop(region, target)
       return target
     })
+  // Focuses `cell` now when it is drawn; else keeps it pending, and the draw that adds it (the window keeps the stop's
+  // line, and the stop was set first) focuses it and scrolls to it, however many frames that draw takes.
+  const focusDrawn = (region: HTMLElement, cell: GridCell): void => {
+    if (O.isSome(targetOf(region, cell))) {
+      update((now) => GridState.make({ ...now, pending: O.none() }))
+      focusCell(region, cell)
+    } else update((now) => GridState.make({ ...now, pending: O.some({ cell, until: performance.now() + pendingFor }) }))
+  }
+  // A pending cell now drawn is focused; one not drawn yet keeps the stop where the key set it (the drawn rows do not
+  // hold its line yet, so settling now would move the stop off it), until it is given up.
+  const waitsFor = (region: HTMLElement): boolean =>
+    O.match(registry.get(state).pending, {
+      onNone: () => false,
+      onSome: ({ cell, until }) => {
+        if (O.isSome(targetOf(region, cell))) {
+          update((now) => GridState.make({ ...now, pending: O.none() }))
+          focusCell(region, cell)
+          return false
+        }
+        if (performance.now() < until) return true
+        update((now) => GridState.make({ ...now, pending: O.none() }))
+        return false
+      }
+    })
   const settleIn = (region: HTMLElement) =>
-    O.map(readOutline(region, O.none()), (outline) => {
+    O.map(waitsFor(region) ? O.none() : readOutline(region, O.none()), (outline) => {
       const now = registry.get(state)
       const next = settle(outline, now.stop)
       O.map(take(region, next), (target) => {
@@ -349,7 +370,7 @@ export const gridRegion: {
           onNone: () => update((now) => GridState.make({ ...now, holding: true })),
           onSome: (focus) => {
             take(region, focus)
-            update(() => GridState.make({ stop: O.some(focus), holding: true }))
+            update(() => GridState.make({ stop: O.some(focus), holding: true, pending: O.none() }))
           }
         }
       )
@@ -359,7 +380,8 @@ export const gridRegion: {
       const next = event.relatedTarget
       if (next !== null) {
         // To another cell the focus listener follows; elsewhere the grid lets go (a menu's focus takes it back).
-        if (!event.currentTarget.contains(next)) update((now) => GridState.make({ ...now, holding: false }))
+        if (!event.currentTarget.contains(next))
+          update((now) => GridState.make({ ...now, holding: false, pending: O.none() }))
         return
       }
       // Focus went nowhere: the focused cell was taken out of the page (the grid hands focus on), the window lost

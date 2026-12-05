@@ -192,15 +192,24 @@ export const GridBox = S.Struct({
 export type GridBox = typeof GridBox.Type
 
 /**
- * One table's grid as a person holds it: the cell with the tab stop (none before the table first drew), and whether
+ * One table's grid as a person holds it: the cell with the tab stop (none before the table first drew), whether
  * focus is in the grid or in a menu opened from it, so that a cell that goes while focus is on it hands focus on
- * rather than to the page.
+ * rather than to the page, and a cell a key moved to that is not drawn yet, which focus goes to once it is.
  *
  * @category models
  */
 export const GridState = S.Struct({
   stop: S.Option(GridFocus),
-  holding: S.Boolean.annotateKey({ description: "Focus is in the grid, or in a menu opened from one of its cells." })
+  holding: S.Boolean.annotateKey({ description: "Focus is in the grid, or in a menu opened from one of its cells." }),
+  pending: S.Option(
+    S.Struct({
+      cell: GridCell,
+      until: S.Finite.annotateKey({ description: "The time (ms, the page's clock) after which it is given up." })
+    })
+  ).annotateKey({
+    description:
+      "A cell a key moved focus to that was not drawn yet (a long body draws its line on the next draw): focused once it is drawn."
+  })
 }).pipe($I.annotate("GridState", { description: "Which cell holds the grid's tab stop, and whether focus is in it." }))
 
 /**
