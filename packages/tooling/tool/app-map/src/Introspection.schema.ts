@@ -52,6 +52,15 @@ export const IntrospectionFile = S.fromJsonString(IntrospectionRecord).pipe(
 )
 export type IntrospectionFile = typeof IntrospectionFile.Type
 
+export declare namespace IntrospectionFile {
+  /**
+   * The record file's JSON text.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
 export declare namespace IntrospectionRecord {
   /**
    * Fields carried by the encoded representation.

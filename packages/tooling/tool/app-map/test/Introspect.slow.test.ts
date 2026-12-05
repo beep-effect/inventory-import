@@ -97,7 +97,7 @@ const kept = Effect.fnUntraced(function* (
   raw: string
 ): Effect.fn.Return<{ readonly text: string; readonly record: IntrospectionRecord }, Failure, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const text = yield* fs.readFileString(raw + "/introspection.json")
+  const text: IntrospectionFile.Encoded = yield* fs.readFileString(raw + "/introspection.json")
   const record = yield* S.decodeEffect(IntrospectionFile)(text)
   return { text, record }
 })
