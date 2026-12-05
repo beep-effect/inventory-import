@@ -28,7 +28,7 @@ import { D1 } from "@beep/d1/D1"
 import * as English from "@beep/locale/English"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
@@ -234,46 +234,6 @@ const createdBefore = Effect.fn("createdBefore")(function* (
     SELECT ${org}, ${id}, i + 2, part, 'AAA-0000', 'Oak Crate', 'Created', '' FROM n, p`
 })
 
-layer(App)("a save of every row of a file of 50,000", (it) => {
-  it.effect(
-    "carrying a Replace made before its cost was matched again, with 12,000 of the file's SKUs stored: every row is saved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | S.SchemaError
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | RevisionAhead
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError
-      | SqlError.SqlError,
-      SqlClient.SqlClient | TestApiNeeds<"imports">
-    > {
-      const id = ImportId.make("00000000-0000-4000-8000-0000000000a0")
-      yield* seeded(id, 12_000)
-      const client = yield* HttpApiTest.groups(Api, ["imports"])
-      const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
-        counted(maxStagedRows, (n) => [`row-${n + 2}`, n === 0 ? replace : out] as const)
-      )
-      const saved = yield* client.imports
-        .decide({
-          params: { id },
-          payload: SaveRequest.make({ over: {}, madeOn: R.map(set, () => 0), set, clear: [] })
-        })
-        .pipe(as("mem_marcus"))
-      expect([saved.notApplied, saved.changed, saved.revision]).toEqual([[], true, 2])
-      const held = yield* savedFor(id)
-      expect(held).toEqual([[maxStagedRows, 0]])
-    })
-  )
-})
-
 layer(App)("the most rows one save may name", (it) => {
   it.effect(
     "50,000 set and 50,000 cleared, with nothing judged: every row set is saved, one revision on",
@@ -400,109 +360,6 @@ layer(App)("a save and a confirm of long typed values whose bytes are more than 
       })
     )
   }
-})
-
-layer(App)("a save of 50,000 rows that waited", (it) => {
-  it.effect(
-    "each named with what it may be written over: every row but the one decided since is written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | S.SchemaError
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | RevisionAhead
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError
-      | SqlError.SqlError,
-      SqlClient.SqlClient | TestApiNeeds<"imports">
-    > {
-      const id = ImportId.make("00000000-0000-4000-8000-0000000000f0")
-      yield* seeded(id, 1)
-      const client = yield* HttpApiTest.groups(Api, ["imports"])
-      const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
-        counted(maxStagedRows, (n) => [`row-${n + 2}`, n === 0 ? replace : out] as const)
-      )
-      const theirs = decisionFromFlags({ edits: { name: "Pine Crate" } })
-      yield* client.imports
-        .decide({
-          params: { id },
-          payload: SaveRequest.make({ over: {}, madeOn: { "row-9": 1 }, set: { "row-9": theirs }, clear: [] })
-        })
-        .pipe(as("mem_dana"))
-      const saved = yield* client.imports
-        .decide({
-          params: { id },
-          payload: SaveRequest.make({
-            madeOn: R.map(set, () => 0),
-            set,
-            clear: [],
-            over: R.map(set, () => [O.none(), O.some(replace)])
-          })
-        })
-        .pipe(as("mem_marcus"))
-      expect([saved.decidedSince, saved.changed, saved.revision]).toEqual([
-        [{ rowId: "row-9", theirs: O.some(theirs) }],
-        true,
-        3
-      ])
-      const held = yield* savedFor(id)
-      expect(held).toEqual([[maxStagedRows, 0]])
-    })
-  )
-})
-
-layer(App)("a save of 50,000 Replaces that waited across a match of their cost", (it) => {
-  it.effect(
-    "each naming three decisions it may be written over: judged once, and every row written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | S.SchemaError
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | RevisionAhead
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError
-      | SqlError.SqlError,
-      SqlClient.SqlClient | TestApiNeeds<"imports">
-    > {
-      const id = ImportId.make("00000000-0000-4000-8000-0000000000f1")
-      yield* seeded(id, 12_000)
-      const client = yield* HttpApiTest.groups(Api, ["imports"])
-      // Every row's own Replace was made before the cost was matched again: the file's review is asked of each.
-      const set: Readonly<Record<string, RowDecision>> = R.fromEntries(
-        counted(maxStagedRows, (n) => [`row-${n + 2}`, replace] as const)
-      )
-      const keep = decisionFromFlags({ stored: "Keep" })
-      const saved = yield* client.imports
-        .decide({
-          params: { id },
-          payload: SaveRequest.make({
-            madeOn: R.map(set, () => 0),
-            set,
-            clear: [],
-            over: R.map(set, () => [O.none(), O.some(replace), O.some(keep)])
-          })
-        })
-        .pipe(as("mem_marcus"))
-      expect([saved.decidedSince, saved.notApplied, saved.changed]).toEqual([[], [], true])
-      const held = yield* savedFor(id)
-      expect(held).toEqual([[maxStagedRows, 0]])
-    })
-  )
 })
 
 layer(App)("a confirm that writes every row of a file of 50,000", (it) => {

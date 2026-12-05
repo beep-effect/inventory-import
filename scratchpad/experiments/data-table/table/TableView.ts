@@ -47,6 +47,37 @@ export declare namespace ColumnPin {
 }
 
 /**
+ * The run of columns a column moves within in the View list: the ones held at the start, the ones held nowhere, the
+ * ones held at the end, or, for a column the table's definition holds, none (it stays where it is).
+ *
+ * @category models
+ */
+export const ColumnRun = LiteralKit(["Start", "None", "End", "Held"]).pipe(
+  $I.annotate("ColumnRun", { description: "The run of columns a column moves within in the View list." })
+)
+
+/**
+ * Runtime type of {@link ColumnRun}.
+ *
+ * @category models
+ */
+export type ColumnRun = typeof ColumnRun.Type
+
+/**
+ * Companion namespace for {@link ColumnRun}.
+ *
+ * @category type-level
+ */
+export declare namespace ColumnRun {
+  /**
+   * Encoded form of {@link ColumnRun}.
+   *
+   * @category type-level
+   */
+  export type Encoded = typeof ColumnRun.Encoded
+}
+
+/**
  * A column's width in pixels: a whole number from 48 to 800.
  *
  * @category models

@@ -691,7 +691,13 @@ layer(settingsLayer({ ...testSettings, BETTER_AUTH_SECRET: "" }), { timeout: "60
       "a production build refuses to start, and says how to set one",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const started = yield* Effect.gen(function* () {
-          return signIn({ database: yield* D1Binding, production: true, backgroundTasks: O.none(), rateLimit: true })
+          return signIn({
+            database: yield* D1Binding,
+            production: true,
+            backgroundTasks: O.none(),
+            rateLimit: true,
+            signInCodes: O.none()
+          })
         }).pipe(Layer.unwrap, Layer.provide(TestDatabase), Layer.build, Effect.scoped, Effect.exit)
         assertTrue(Exit.isFailure(started), "expected failureCause to be present")
         const failureCause = started.cause

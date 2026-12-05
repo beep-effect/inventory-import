@@ -28,9 +28,9 @@ import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/Cata
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
 import type { ItemNotFound } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemChanged, ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView, SuggestOutcome } from "@inventory/catalog-contract/Import/Import.read"
-import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
   AcceptsTakenBack,
   AlreadyImported,
@@ -41,14 +41,12 @@ import {
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishSuggestionLine } from "@inventory/catalog-contract/Import/Suggestion.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -85,19 +83,7 @@ import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
-import {
-  as,
-  confirmPress,
-  dana,
-  elena,
-  fiveLines,
-  marcus,
-  priya,
-  removePress,
-  stage,
-  tableOf,
-  takeBackPress
-} from "./support.ts"
+import { as, confirmPress, dana, elena, fiveLines, marcus, priya, stage, tableOf, takeBackPress } from "./support.ts"
 
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogMemory)
@@ -469,67 +455,6 @@ describe("an import, over the twins", () => {
     )
 
     it.effect(
-      "a decision is saved under a new revision, the same one again is not, and leaving a row out counts it",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportView
-        | AlreadyImported
-        | DraftBusy
-        | DraftMoved
-        | ImportNotFound
-        | RevisionAhead
-        | ImportKept
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer | CatalogMemoryRef
-      > {
-        const imports = yield* importsEndpoints
-        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        const set = { "row-2": decisionFromFlags({ out: true }) }
-        const first = yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        const second = yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              { over: {}, madeOn: R.map(set, () => view.revision), set, clear: [] },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        expect(second.revision).toBe(first.revision)
-        // The answer says which save moved the draft: the first did, the same one again did not.
-        expect([first.changed, second.changed]).toEqual([true, false])
-        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect(after.progress.ready).toBe(2)
-        const cleared = yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make({ over: {}, madeOn: {}, set: {}, clear: ["row-2"] }, { disableChecks: true })
-          })
-          .pipe(as(marcus))
-        expect(cleared.revision).toBe(first.revision + 1)
-        expect(cleared.changed).toBe(true)
-        // Nothing of it is in the system, so it may be removed, once.
-        yield* imports.remove({ params, payload: removePress() }).pipe(as(marcus))
-        yield* refusedAs(imports.get({ query: { row: [] }, params }).pipe(as(marcus)), ImportNotFound)
-        const got4 = yield* said("Removed an import")
-        expect(got4).toEqual(["Marcus Oyelaran: Removed an import: five.csv: 5 rows, nothing had been imported"])
-      })
-    )
-
-    it.effect(
       "a confirm made on an older picture is DraftMoved and writes nothing; on the newer one it writes, unsent rows too",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
@@ -558,20 +483,16 @@ describe("an import, over the twins", () => {
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         // Dana leaves row 2 out; Marcus's screen has not shown it.
-        const theirs = yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              {
-                over: {},
-                madeOn: { "row-2": view.revision },
-                set: { "row-2": decisionFromFlags({ out: true }) },
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(dana))
+        const store = yield* ImportStore
+        const staged = yield* store.find(view.id, dana.organizationId)
+        yield* store.decide(
+          O.getOrThrow(staged),
+          dana,
+          DecisionDelta.make({ set: { "row-2": decisionFromFlags({ out: true }) }, clear: [] }),
+          noItemsRead,
+          O.none()
+        )
+        const theirs = yield* imports.get({ query: { row: [] }, params }).pipe(as(dana))
         const mine = { "row-3": decisionFromFlags({ out: true }) }
         const refused = yield* Effect.flip(
           imports
@@ -1398,7 +1319,7 @@ describe("a confirm another save overtakes after the handler checked its revisio
 describe("a revision the draft has not reached", () => {
   layer(withCrypto(catalogMemory))("is not taken on the client's word", (it) => {
     it.effect(
-      "a save whose row names a later madeOn, and a confirm naming a later revision, are refused and write nothing",
+      "a confirm naming a later revision is refused and writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -1406,12 +1327,6 @@ describe("a revision the draft has not reached", () => {
         | UploadNotFound
         | ImportView
         | ImportNotFound
-        | {
-            readonly revision: number
-            readonly changed: boolean
-            readonly notApplied: ReadonlyArray<StaleAccept>
-            readonly decidedSince: ReadonlyArray<DecidedSince>
-          }
         | Cause.NoSuchElementError
         | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | Answerer
@@ -1419,18 +1334,6 @@ describe("a revision the draft has not reached", () => {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
-        const accept = { "row-2": decisionFromFlags({ out: true }) }
-        const save = yield* Effect.flip(
-          imports
-            .decide({
-              params,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-2": view.revision + 1 }, set: accept, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
         const confirm = yield* Effect.flip(
           imports
             .commit({
@@ -1442,7 +1345,7 @@ describe("a revision the draft has not reached", () => {
             })
             .pipe(as(marcus))
         )
-        expect([S.is(RevisionAhead)(save), S.is(RevisionAhead)(confirm)]).toEqual([true, true])
+        assertTrue(S.is(RevisionAhead)(confirm))
         const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })

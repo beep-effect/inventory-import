@@ -23,8 +23,9 @@ import { memberPathOf } from "@inventory/model-app/HostedModel"
 import { modelsWorker } from "@inventory/model-app/Models"
 
 import { modelServices } from "../src/ModelServices.layer.ts"
-import { at, saidPerCall, throughBinding } from "./support/binding.ts"
+import { at, saidPerCall } from "./support/binding.ts"
 import { siteSecret, withWorkerSettings } from "./support/signIn.ts"
+import { throughBinding } from "./support/throughBinding.ts"
 
 vi.mock("@alchemy.run/cloudflare/D1/SQL", { spy: true })
 vi.mock("@alchemy.run/better-auth/BetterAuth", () => ({
