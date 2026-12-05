@@ -173,7 +173,43 @@ export const textsFor: {
  * @category constructors
  */
 export const rowFrom: {
+  /**
+   * Data-last: the row's key and the draft first, for a pipe from the column.
+   *
+   * **Example** (A bound the column reads is applied)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { rowFrom } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const applied = rowFrom("a", { property: PropertyApiName.make("quantity"), operator: "Gt", texts: ["10"] })
+   * pipe({ property: quantity }, applied)._tag // => "Applied"
+   * ```
+   */
   (key: RowKey, draft: RowDraft): (column: { readonly property: PropertyDescription }) => FilterMenuRow
+  /**
+   * Data-first: the column, the row's key and the draft.
+   *
+   * **Example** (A range with one end is still being written)
+   *
+   * ```ts
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { rowFrom } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * rowFrom({ property: quantity }, "a", {
+   *   property: PropertyApiName.make("quantity"),
+   *   operator: "Between",
+   *   texts: ["10", ""]
+   * })._tag // => "Pending"
+   * ```
+   */
   (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow
 } = dual(3, (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow =>
   holdsInstants(column) && !isNoValue(draft.operator)
@@ -339,9 +375,48 @@ export interface MenuField<C> {
  * @category getters
  */
 export const menuFields: {
+  /**
+   * Data-last: how each column is read first, for a call on the table's columns.
+   *
+   * **Example** (A number column with a range offers its bounds)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { menuFields } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const fields = menuFields(() => "Number")([{ property: quantity, filters: ["Range"] }])
+   * A.map(fields, (field) => field.operators.length) // => [5]
+   * ```
+   */
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
     kindOf: (column: C) => ConditionKind
   ): (columns: ReadonlyArray<C>) => ReadonlyArray<MenuField<C>>
+  /**
+   * Data-first: the table's columns and how each is read.
+   *
+   * **Example** (A column with no comparison is left out)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { menuFields } from "@inventory/data-table/FilterMenu.rules"
+   *
+   * const quantity = { name: "quantity", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const cost = { name: "cost", definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const fields = menuFields(
+   *   [
+   *     { property: quantity, filters: ["Range"] },
+   *     { property: cost, filters: [] }
+   *   ],
+   *   () => "Number"
+   * )
+   * A.map(fields, (field) => field.column.property.name) // => ["quantity"]
+   * ```
+   */
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
     columns: ReadonlyArray<C>,
     kindOf: (column: C) => ConditionKind

@@ -70,7 +70,62 @@ export const unitSiblingOf = (format: ValueFormat): O.Option<PropertyApiName> =>
  * @category predicates
  */
 export const offers: {
+  /**
+   * Data-last: the calculation first, for a check asked of each column.
+   *
+   * **Example** (A whole number offers the median)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   * import { offers } from "@inventory/data-table/TotalChoice.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * pipe(column, offers("Median")) // => true
+   * ```
+   */
   (calculation: Calculation): (column: TotalsColumn) => boolean
+  /**
+   * Data-first: the column and the calculation.
+   *
+   * **Example** (A text column offers no sum)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   * import { offers } from "@inventory/data-table/TotalChoice.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "name",
+   *     definition: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *     get: (row: { readonly name: O.Option<string> }) => row.name,
+   *     value: (row: { readonly name: O.Option<string> }) => row.name,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * offers(column, "Sum") // => false
+   * ```
+   */
   (column: TotalsColumn, calculation: Calculation): boolean
 } = dual(2, (column: TotalsColumn, calculation: Calculation): boolean =>
   A.contains(calculationsOf(column.metrics), calculation)
@@ -90,7 +145,71 @@ export const offers: {
  * @category getters
  */
 export const summaryRequestOf: {
+  /**
+   * Data-last: the table's columns first, for a pipe from the view.
+   *
+   * **Example** (Ask for the sum chosen under a column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import { IntegerType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   * import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "quantity",
+   *     definition: PropertyDefinition.make({ dataType: IntegerType.make({}) }),
+   *     get: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     value: (row: { readonly quantity: O.Option<number> }) => row.quantity,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * const quantity = PropertyApiName.make("quantity")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: quantity, total: O.some("Sum") })] })
+   * A.map(pipe(view, summaryRequestOf([column])).totals, (total) => total.calculation) // => ["Sum"]
+   * ```
+   */
   (columns: ReadonlyArray<TotalsColumn>): (view: TableView) => SummaryRequest
+  /**
+   * Data-first: the view and the table's columns.
+   *
+   * **Example** (A calculation the column does not offer is not asked for)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { StringType } from "@beep/table-schema/DataType"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { PropertyDefinition } from "@beep/table-schema/Property"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   * import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
+   *
+   * const column = resolveReader(
+   *   floorKit,
+   *   {
+   *     name: "name",
+   *     definition: PropertyDefinition.make({ dataType: StringType.make({}) }),
+   *     get: (row: { readonly name: O.Option<string> }) => row.name,
+   *     value: (row: { readonly name: O.Option<string> }) => row.name,
+   *     reads: false
+   *   },
+   *   {}
+   * )
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: name, total: O.some("Sum") })] })
+   * summaryRequestOf(view, [column]).totals.length // => 0
+   * ```
+   */
   (view: TableView, columns: ReadonlyArray<TotalsColumn>): SummaryRequest
 } = dual(2, (view: TableView, columns: ReadonlyArray<TotalsColumn>): SummaryRequest => {
   // The table's own order, not the order shown: a moved column asks the same, so the summary is not worked out again.

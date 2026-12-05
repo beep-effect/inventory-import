@@ -657,7 +657,39 @@ export class Kit<Cells extends CellsShape = {}> {
   // alike; a later one, or one with no identity, is a problem and changes nothing.
   /** Refines a kit with value types' entries, in order. Returns a new kit, its named cells kept. */
   static readonly byValueType: {
+    /**
+     * Data-last: the entries first, for a pipe from the kit.
+     *
+     * **Example** (A named value type is made known)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as HashMap from "effect/HashMap"
+     * import * as S from "effect/Schema"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { Kit } from "@inventory/data-table/Kit.rules"
+     * import { ValueType } from "@inventory/data-table/ValueType.rules"
+     *
+     * const Sku = ValueType.of(S.String.annotate({ identifier: "Sku" }), { dataType: "String" })
+     * HashMap.size(pipe(floorKit, Kit.byValueType([Kit.valueType(Sku)])).byValueType) // => 1
+     * ```
+     */
     (entries: ReadonlyArray<ValueEntry>): <Cells extends CellsShape>(kit: Kit<Cells>) => Kit<Cells>
+    /**
+     * Data-first: the kit and the entries.
+     *
+     * **Example** (A value type with no identity is listed as a problem)
+     *
+     * ```ts
+     * import * as S from "effect/Schema"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import { Kit } from "@inventory/data-table/Kit.rules"
+     * import { ValueType } from "@inventory/data-table/ValueType.rules"
+     *
+     * const plain = ValueType.of(S.String, { dataType: "String" })
+     * Kit.byValueType(floorKit, [Kit.valueType(plain)]).problems.length // => 1
+     * ```
+     */
     <Cells extends CellsShape>(kit: Kit<Cells>, entries: ReadonlyArray<ValueEntry>): Kit<Cells>
   } = dual(2, <Cells extends CellsShape>(kit: Kit<Cells>, entries: ReadonlyArray<ValueEntry>): Kit<Cells> =>
     A.reduce(entries, kit, (acc, entry) => {
@@ -688,9 +720,44 @@ export class Kit<Cells extends CellsShape = {}> {
    * (`NotACellName`). Each is listed in the kit's problems.
    */
   static readonly withCells: {
+    /**
+     * Data-last: the named cells first, for a pipe from the kit.
+     *
+     * **Example** (Register a cell under its name)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as HashMap from "effect/HashMap"
+     * import * as S from "effect/Schema"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { CellProps } from "@inventory/data-table/Kit.rules"
+     * import { Kit } from "@inventory/data-table/Kit.rules"
+     * import { NamedCell } from "@inventory/data-table/NamedCell.rules"
+     *
+     * const AsCode = (props: CellProps<string>) => `code ${props.value}`
+     * HashMap.size(pipe(floorKit, Kit.withCells({ Code: NamedCell.of(S.String, AsCode) })).cells) // => 1
+     * ```
+     */
     <const Added extends NamedCells>(
       added: Added
     ): <Cells extends CellsShape>(kit: Kit<Cells>) => Kit<Cells & NamedCellValues<Added>>
+    /**
+     * Data-first: the kit and the named cells.
+     *
+     * **Example** (A name that is not PascalCase is not registered)
+     *
+     * ```ts
+     * import * as HashMap from "effect/HashMap"
+     * import * as S from "effect/Schema"
+     * import { floorKit } from "@inventory/data-table/FloorKit.data"
+     * import type { CellProps } from "@inventory/data-table/Kit.rules"
+     * import { Kit } from "@inventory/data-table/Kit.rules"
+     * import { NamedCell } from "@inventory/data-table/NamedCell.rules"
+     *
+     * const AsCode = (props: CellProps<string>) => `code ${props.value}`
+     * HashMap.size(Kit.withCells(floorKit, { code: NamedCell.of(S.String, AsCode) }).cells) // => 0
+     * ```
+     */
     <Cells extends CellsShape, const Added extends NamedCells>(
       kit: Kit<Cells>,
       added: Added

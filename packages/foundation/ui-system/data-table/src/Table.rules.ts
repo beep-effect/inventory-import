@@ -257,7 +257,73 @@ const noParameters = FormatParameters.make({})
  * @category combinators
  */
 export const catalogued: {
+  /**
+   * Data-last: the column and the parameters first, for a pipe from the metadata.
+   *
+   * **Example** (A number column is given its format choices)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { FormatParameters } from "@beep/table-schema/FormatChoice"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   * import { catalogued } from "@inventory/data-table/Table.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String, quantity: S.Finite })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) =>
+   *     pipe(
+   *       A.findFirst(found.ordered, (reader) => reader.name === "quantity"),
+   *       O.map((reader) => pipe(found, catalogued(resolveReader(floorKit, reader, {}), FormatParameters.make({}))))
+   *     )
+   *   ),
+   *   O.exists((column) => A.isReadonlyArrayNonEmpty(column.formats))
+   * ) // => true
+   * ```
+   */
   <Row>(column: ResolvedColumn<Row>, parameters: FormatParameters): (metadata: Metadata<Row>) => ResolvedColumn<Row>
+  /**
+   * Data-first: the metadata, the column and the parameters.
+   *
+   * **Example** (A text column has no format to choose)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { FormatParameters } from "@beep/table-schema/FormatChoice"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { resolveReader } from "@inventory/data-table/Resolve.rules"
+   * import { catalogued } from "@inventory/data-table/Table.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) =>
+   *     pipe(
+   *       A.findFirst(found.ordered, (reader) => reader.name === "name"),
+   *       O.map((reader) => catalogued(found, resolveReader(floorKit, reader, {}), FormatParameters.make({})))
+   *     )
+   *   ),
+   *   O.map((column) => column.formats.length)
+   * ) // => O.some(0)
+   * ```
+   */
   <Row>(metadata: Metadata<Row>, column: ResolvedColumn<Row>, parameters: FormatParameters): ResolvedColumn<Row>
 } = dual(
   3,
@@ -416,12 +482,75 @@ const BuildFailure = Data.taggedEnum<BuildFailure>()
  * @category constructors
  */
 export const withDefinition: {
+  /**
+   * Data-last: the kit and the check first, for a pipe from the metadata.
+   *
+   * **Example** (Build the table a definition describes)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnDefinition, TableDefinition } from "@beep/table-schema/TableDefinition"
+   * import { checkDefinition } from "@inventory/data-table/Definition.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { withDefinition } from "@inventory/data-table/Table.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const table = pipe(
+   *   metadata,
+   *   withDefinition(floorKit, (found: Metadata<typeof Item.Type>) =>
+   *     checkDefinition(
+   *       TableDefinition.make({
+   *         objectType: found.objectType.apiName,
+   *         columns: [ColumnDefinition.make({ property: PropertyApiName.make("sku"), access: "Reads" })]
+   *       }),
+   *       found,
+   *       floorKit
+   *     )
+   *   )
+   * )
+   * Result.map(table, (built) => built.definition.columns.length) // => Result.succeed(1)
+   * ```
+   */
   <Row>(
     kit: Kit,
     build: (metadata: Metadata<Row>) => Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProblem>>
   ): (
     metadata: Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>
   ) => Result.Result<DefinedTable<Row>, BuildFailure>
+  /**
+   * Data-first: the metadata, the kit and the check.
+   *
+   * **Example** (A definition for another row is refused)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnDefinition, TableDefinition } from "@beep/table-schema/TableDefinition"
+   * import { checkDefinition } from "@inventory/data-table/Definition.rules"
+   * import { floorKit } from "@inventory/data-table/FloorKit.data"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { withDefinition } from "@inventory/data-table/Table.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const definition = TableDefinition.make({
+   *   objectType: ObjectTypeApiName.make("Order"),
+   *   columns: [ColumnDefinition.make({ property: PropertyApiName.make("sku"), access: "Reads" })]
+   * })
+   * const table = withDefinition(metadata, floorKit, (found) => checkDefinition(definition, found, floorKit))
+   * pipe(table, Result.getFailure, O.map((failure) => failure._tag)) // => O.some("InvalidDefinition")
+   * ```
+   */
   <Row>(
     metadata: Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>,
     kit: Kit,

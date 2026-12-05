@@ -126,11 +126,68 @@ const rangeFilters: {
  * @category getters
  */
 export const withinFilter: {
+  /**
+   * Data-last: the metadata, today's day and the column to leave out first, for a pipe from the query.
+   *
+   * **Example** (A facet leaves its own column's range out)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { setWithin } from "@inventory/data-table/QueryEdit.rules"
+   * import { withinFilter } from "@inventory/data-table/RelativeRange.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String, received: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const received = PropertyApiName.make("received")
+   * const query = setWithin(TableQuery.empty, received, O.some("Last7Days"))
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) => pipe(query, withinFilter(found, "2026-12-05", O.some(received))))
+   * ) // => O.none()
+   * ```
+   */
   <Row>(
     metadata: Metadata<Row>,
     today: string,
     except: O.Option<PropertyApiName>
   ): (query: TableQuery) => O.Option<FilterModel.ObjectFilter>
+  /**
+   * Data-first: the query, the metadata, today's day and the column to leave out.
+   *
+   * **Example** (A range on a column of text keeps no row)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import * as FilterModel from "@beep/table-schema/Filter"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { setWithin } from "@inventory/data-table/QueryEdit.rules"
+   * import { withinFilter } from "@inventory/data-table/RelativeRange.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String, received: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const query = setWithin(TableQuery.empty, PropertyApiName.make("received"), O.some("Last7Days"))
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.flatMap((found) => withinFilter(query, found, "2026-12-05", O.none())),
+   *   O.exists(FilterModel.ObjectFilter.guards.And)
+   * ) // => true
+   * ```
+   */
   <Row>(
     query: TableQuery,
     metadata: Metadata<Row>,
@@ -163,7 +220,59 @@ export const withinFilter: {
  * @category combinators
  */
 export const resolveWithin: {
+  /**
+   * Data-last: the metadata and today's day first, for a pipe from the query.
+   *
+   * **Example** (The range moves into the filter)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { setWithin } from "@inventory/data-table/QueryEdit.rules"
+   * import { resolveWithin } from "@inventory/data-table/RelativeRange.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String, received: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * const query = setWithin(TableQuery.empty, PropertyApiName.make("received"), O.some("ThisMonth"))
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.map((found) => pipe(query, resolveWithin(found, "2026-12-05"))),
+   *   O.map((resolved) => [resolved.within.length, O.isSome(resolved.where)])
+   * ) // => O.some([0, true])
+   * ```
+   */
   <Row>(metadata: Metadata<Row>, today: string): (query: TableQuery) => TableQuery
+  /**
+   * Data-first: the query, the metadata and today's day.
+   *
+   * **Example** (A query with no range is returned as it is)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as Result from "effect/Result"
+   * import * as S from "effect/Schema"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { Metadata } from "@inventory/data-table/Metadata.rules"
+   * import { resolveWithin } from "@inventory/data-table/RelativeRange.rules"
+   * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+   *
+   * const Item = S.Struct({ sku: S.String, name: S.String })
+   * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+   * pipe(
+   *   metadata,
+   *   Result.getSuccess,
+   *   O.map((found) => resolveWithin(TableQuery.empty, found, "2026-12-05") === TableQuery.empty)
+   * ) // => O.some(true)
+   * ```
+   */
   <Row>(query: TableQuery, metadata: Metadata<Row>, today: string): TableQuery
 } = dual(3, <Row>(query: TableQuery, metadata: Metadata<Row>, today: string): TableQuery =>
   O.match(withinFilter(query, metadata, today, O.none()), {

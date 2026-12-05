@@ -77,7 +77,46 @@ const writeOwned: {
  * @category constructors
  */
 export const keptQuery: {
+  /**
+   * Data-last: the table's columns first, for a pipe from the keep.
+   *
+   * **Example** (A table kept beside the page opens with no condition)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { TableKeep } from "@beep/table-schema/TableAddress"
+   * import { keptQuery } from "@inventory/data-table/TableKeep.atoms"
+   *
+   * const registry = AtomRegistry.make()
+   * const keep = Atom.make(TableKeep.cases.Local.make({}))
+   * const kept = pipe(keep, keptQuery({ columns: [] }))
+   * registry.get(kept.query).within.length // => 0
+   * ```
+   */
   (options: Omit<QueryAddressOptions, "prefix">): (keep: Atom.Atom<TableKeep>) => KeptQuery
+  /**
+   * Data-first: the keep and the table's columns.
+   *
+   * **Example** (A query kept beside the page holds what was set)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableKeep } from "@beep/table-schema/TableAddress"
+   * import { TableQuery } from "@beep/table-schema/TableQuery"
+   * import { setWithin } from "@inventory/data-table/QueryEdit.rules"
+   * import { keptQuery } from "@inventory/data-table/TableKeep.atoms"
+   *
+   * const registry = AtomRegistry.make()
+   * const kept = keptQuery(Atom.make(TableKeep.cases.Local.make({})), { columns: [] })
+   * registry.set(kept.query, setWithin(TableQuery.empty, PropertyApiName.make("received"), O.some("Last7Days")))
+   * registry.get(kept.query).within.length // => 1
+   * ```
+   */
   (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery
 } = dual(2, (keep: Atom.Atom<TableKeep>, options: Omit<QueryAddressOptions, "prefix">): KeptQuery => {
   // Kept while nothing reads it: a table drawn again (its tab shown again) finds what was set on it.
@@ -122,7 +161,57 @@ export interface ViewChoices {
  * @category constructors
  */
 export const keptView: {
+  /**
+   * Data-last: the view it opens with and the choices first, for a pipe from the keep.
+   *
+   * **Example** (A table kept beside the page opens with its own view)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableKeep } from "@beep/table-schema/TableAddress"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { keptView } from "@inventory/data-table/TableKeep.atoms"
+   *
+   * const registry = AtomRegistry.make()
+   * const base = Atom.make(TableView.make({ columns: [ColumnView.make({ property: PropertyApiName.make("sku") })] }))
+   * const keep = Atom.make(TableKeep.cases.Local.make({}))
+   * const kept = pipe(keep, keptView(base, { formats: [], totals: [], groupable: [] }))
+   * A.map(registry.get(kept.view).columns, (column) => column.property) // => ["sku"]
+   * ```
+   */
   (base: Atom.Atom<TableView>, choices: ViewChoices): (keep: Atom.Atom<TableKeep>) => KeptView
+  /**
+   * Data-first: the keep, the view it opens with and the choices.
+   *
+   * **Example** (A view kept beside the page holds what was set)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { TableKeep } from "@beep/table-schema/TableAddress"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { keptView } from "@inventory/data-table/TableKeep.atoms"
+   * import { hideColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku })] })
+   * const registry = AtomRegistry.make()
+   * const kept = keptView(Atom.make(TableKeep.cases.Local.make({})), Atom.make(view), {
+   *   formats: [],
+   *   totals: [],
+   *   groupable: []
+   * })
+   * registry.set(kept.view, pipe(view, hideColumn(sku)))
+   * A.map(registry.get(kept.view).columns, (column) => column.hidden) // => [true]
+   * ```
+   */
   (keep: Atom.Atom<TableKeep>, base: Atom.Atom<TableView>, choices: ViewChoices): KeptView
 } = dual(
   3,

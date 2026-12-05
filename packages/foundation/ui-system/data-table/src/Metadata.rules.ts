@@ -395,12 +395,47 @@ export class Metadata<Row> {
    * row. A query that is not paged does not compile; one with no `success` is refused `NotARow`.
    */
   static readonly fromQuery: {
+    /**
+     * Data-last: the value types and the options first, the row's schema named, for a call on the query.
+     *
+     * **Example** (Read the row of a paged query)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import * as S from "effect/Schema"
+     * import { Metadata } from "@inventory/data-table/Metadata.rules"
+     * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * const Item = S.Struct({ sku: S.String, name: S.String, unit: S.String })
+     * const read = Metadata.fromQuery<typeof Item>(ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+     * Result.map(read({ definition: { paged: true, success: Item } }), (found) => found.ordered.length) // => Result.succeed(3)
+     * ```
+     */
     <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
       valueTypes: ValueTypes,
       options: DeriveOptions<Sch["Type"], Omitted>
     ): (query: {
       readonly definition: { readonly paged?: true; readonly success?: Sch }
     }) => Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>>
+    /**
+     * Data-first: the query, the value types and the options.
+     *
+     * **Example** (Each field of the success schema is a column)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     * import * as S from "effect/Schema"
+     * import { Metadata } from "@inventory/data-table/Metadata.rules"
+     * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * const Item = S.Struct({ sku: S.String, name: S.String })
+     * const metadata = Metadata.fromQuery({ definition: { paged: true, success: Item } }, ValueTypes.empty, {
+     *   primaryKey: "sku",
+     *   titleProperty: "name"
+     * })
+     * Result.map(metadata, (found) => found.ordered.length) // => Result.succeed(2)
+     * ```
+     */
     <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
       query: { readonly definition: { readonly paged?: true; readonly success?: Sch } },
       valueTypes: ValueTypes,
@@ -470,12 +505,72 @@ export class Metadata<Row> {
    * row does not compile.
    */
   static readonly withDerived: {
+    /**
+     * Data-last: the derived properties first, for a pipe from the metadata.
+     *
+     * **Example** (A derived property is one more column)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     * import * as S from "effect/Schema"
+     * import { Metadata } from "@inventory/data-table/Metadata.rules"
+     * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * const Item = S.Struct({ sku: S.String, name: S.String, quantity: S.Finite })
+     * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+     * const withStock = Result.map(metadata, (found) =>
+     *   pipe(
+     *     found,
+     *     Metadata.withDerived({
+     *       properties: { inStock: { dataType: "Boolean", presence: "Required" } },
+     *       entries: [],
+     *       reads: ["quantity"],
+     *       row: <Row extends { readonly quantity: number }>(source: Row) => ({ ...source, inStock: source.quantity > 0 })
+     *     })
+     *   )
+     * )
+     * Result.map(withStock, (found) => found.ordered.length) // => Result.succeed(4)
+     * ```
+     */
     <Row, Source, const Properties extends { readonly [name: string]: PropertySpec }>(
       derived: DerivedProperties<Source, Properties> &
         ([Extract<keyof Properties, ColumnName<Row>>] extends [never]
           ? unknown
           : { readonly nameTaken: Extract<keyof Properties, ColumnName<Row>> })
     ): (metadata: Metadata<Row>) => Metadata<Row & RowOf<Properties>>
+    /**
+     * Data-first: the metadata and the derived properties.
+     *
+     * **Example** (The derived column comes after the stored ones)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import * as Result from "effect/Result"
+     * import * as S from "effect/Schema"
+     * import { Metadata } from "@inventory/data-table/Metadata.rules"
+     * import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+     *
+     * const Item = S.Struct({ sku: S.String, name: S.String, quantity: S.Finite })
+     * const metadata = Metadata.fromSchema(Item, ValueTypes.empty, { primaryKey: "sku", titleProperty: "name" })
+     * pipe(
+     *   metadata,
+     *   Result.getSuccess,
+     *   O.map((found) =>
+     *     Metadata.withDerived(found, {
+     *       properties: { inStock: { dataType: "Boolean", presence: "Required" } },
+     *       entries: [],
+     *       reads: ["quantity"],
+     *       row: <Row extends { readonly quantity: number }>(source: Row) => ({ ...source, inStock: source.quantity > 0 })
+     *     })
+     *   ),
+     *   O.flatMap((found) => A.last(found.ordered)),
+     *   O.map((reader) => reader.name)
+     * ) // => O.some("inStock")
+     * ```
+     */
     <Row, Source, const Properties extends { readonly [name: string]: PropertySpec }>(
       metadata: Metadata<Row>,
       derived: DerivedProperties<Source, Properties> &
