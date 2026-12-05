@@ -28,9 +28,64 @@ const sameRowView = Equivalence.Struct({
   sawGroup: Equivalence.Number
 })
 
-/** Link a new row press to the pending press it follows on the same view of that row. */
+/**
+ * Link a new row press to the pending press it follows on the same view of that row.
+ *
+ * @category constructors
+ */
 export const waitingReviewPress: {
+  /**
+   * Data-last. Supply the new press before passing in the queue.
+   *
+   * **Example** (Queueing the first press on a row)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   *
+   * const act = S.decodeUnknownSync(QueuedReviewAct)({
+   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
+   *   command: {
+   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
+   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   }
+   * })
+   * O.isNone(pipe([], waitingReviewPress(act)).follows)
+   * // => true
+   * ```
+   */
   (act: QueuedReviewAct): (queue: ReadonlyArray<ReviewActEntry>) => ActWaiting
+  /**
+   * Data-first. Supply the queue followed by the new press.
+   *
+   * **Example** (Linking a second press to the first send)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   * import { waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
+   *
+   * const act = S.decodeUnknownSync(QueuedReviewAct)({
+   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
+   *   command: {
+   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
+   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   }
+   * })
+   * const next = QueuedReviewAct.make({ ...act, commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
+   * const waiting = waitingReviewPress([ActSent.make({ act })], next)
+   * O.contains(waiting.follows, act.commandId)
+   * // => true
+   * ```
+   */
   (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting
 } = dual(2, (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting => {
   const { command } = act
@@ -65,9 +120,66 @@ export const acknowledgeAct: {
   A.filter(queue, (entry) => !ReviewActEntry.guards.Sent(entry) || entry.act.commandId !== commandId)
 )
 
-/** Persist the row change from this receipt with the next press that explicitly followed it. */
+/**
+ * Persist the row change from this receipt with the next press that explicitly followed it.
+ *
+ * @category combinators
+ */
 export const applyReviewReceipt: {
+  /**
+   * Data-last. Supply the acknowledged press and its recorded change before the queue.
+   *
+   * **Example** (Clearing the last outstanding send)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as S from "effect/Schema"
+   * import { applyReviewReceipt } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+   *
+   * const act = S.decodeUnknownSync(QueuedReviewAct)({
+   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
+   *   command: {
+   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
+   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   }
+   * })
+   * pipe([ActSent.make({ act })], applyReviewReceipt(act, 4)).length
+   * // => 0
+   * ```
+   */
   (act: QueuedReviewAct, change: number): (queue: ReadonlyArray<ReviewActEntry>) => ReadonlyArray<ReviewActEntry>
+  /**
+   * Data-first. Supply the queue, the acknowledged press and its recorded change.
+   *
+   * **Example** (Advancing the linked press to the acknowledged row version)
+   *
+   * ```ts
+   * import * as S from "effect/Schema"
+   * import { applyReviewReceipt, waitingReviewPress } from "@inventory/catalog-web/Draft/ReviewActQueue.rules"
+   * import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+   * import { ActSent } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
+   * import { RequestId } from "@inventory/kernel/Ids"
+   *
+   * const act = S.decodeUnknownSync(QueuedReviewAct)({
+   *   commandId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61",
+   *   command: {
+   *     _tag: "DecideRow", importId: "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60", row: "row-2",
+   *     step: "accept-sku", label: "Accept SKU", flags: '{"accepted":["sku"]}',
+   *     opening: 0, madeOn: 1, saw: 0, sawUndone: 0, sawGroup: 0, covered: false, asItReads: false
+   *   }
+   * })
+   * const next = QueuedReviewAct.make({ ...act, commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62") })
+   * const sent = ActSent.make({ act })
+   * const waiting = waitingReviewPress([sent], next)
+   * const [remaining] = applyReviewReceipt([sent, waiting], act, 4)
+   * const command = remaining?.act.command
+   * command?._tag === "DecideRow" && command.saw === 4
+   * // => true
+   * ```
+   */
   (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct, change: number): ReadonlyArray<ReviewActEntry>
 } = dual(
   3,
