@@ -39,6 +39,7 @@
     "./TrialSchema": "./src/TrialSchema.config.ts",
     "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
     "./TrialPostgres": "./src/TrialPostgres.config.ts",
+    "./TrialTurnstile": "./src/TrialTurnstile.config.ts",
     "./TrialSignIn": "./src/TrialSignIn.route.ts"
   },
   "scripts": {
