@@ -57,9 +57,7 @@ const createBody = S.fromJsonString(S.Struct({ name: S.String }))
 const recordJson = S.fromJsonString(RecordList)
 
 layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
-  // Skipped: on the hosted runner this test hangs after the create and times out while the HAR is finished. It comes
-  // back when that hang is found and fixed.
-  it.effect.skip(
+  it.effect(
     "records the transmitted create and its reply exactly once",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
@@ -73,9 +71,9 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
     > {
       const fs = yield* FileSystem.FileSystem
       const paths = yield* Path.Path
-      const { context, raw } = yield* fixtureBrowser()
-      const journalPath = paths.join(raw, "records.json")
       const ledger: Array<{ readonly body: string; readonly reply: string; readonly pending: RecordList }> = []
+      // The servers open before the browser so that the browser, and every connection it or its request client holds,
+      // closes first: a server's close waits for its open connections.
       const app = yield* originFor(
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
@@ -88,6 +86,8 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
           return HttpServerResponse.text(reply, { status: 201, contentType: "application/json" })
         }).pipe(Effect.orDie)
       )
+      const { context, raw } = yield* fixtureBrowser()
+      const journalPath = paths.join(raw, "records.json")
       const host = new URL(app).host
       const action = Target.action.cases.Create.make({ nameField: "body.name" })
       const target = Target.make({
