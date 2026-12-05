@@ -613,6 +613,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
 | `bun run beep agents replay-candidates` | Cut a replay candidate from each session linked to a merge the outcomes mark reworked or reverted, and keep it on the loop's prefix of the private bucket with AGENT_LOOP. Prints the sessions read, the candidates written, and each merge it could not judge or cut, with the reason |
 | `bun run beep agents loop-proposal` | Count private replay cases of one assessed pattern against current Witness records and optionally publish the one checked change. |
+| `bun run beep agents loop-weekly` | Run the weekly private review for an enrolled repository and publish a qualifying proposal. |
 
 ## `bun run beep app`
 
