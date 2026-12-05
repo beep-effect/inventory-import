@@ -96,19 +96,24 @@ const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
   providerSignIn: vi.fn<BetterAuthClient["signIn"]>(),
   providerPreload: vi.fn<() => Effect.Effect<void>>()
 }))
-vi.mock("@beep/better-auth/Client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@beep/better-auth/Client")>()),
-  betterAuthClient: {
-    preload: Effect.suspend(() => providerPreload()),
-    requestCode: () => Effect.void,
-    redeemCode: () => Effect.void,
-    signIn: providerSignIn,
-    signUp: () => Effect.void,
-    signOut: Effect.void,
-    setActiveOrganization: () => Effect.void,
-    createOrganization: providerCreate
-  } satisfies BetterAuthClient
-}))
+vi.mock("@beep/better-auth/Client", (importOriginal) =>
+  Effect.promise(() => importOriginal<typeof import("@beep/better-auth/Client")>()).pipe(
+    Effect.map((original) => ({
+      ...original,
+      betterAuthClient: {
+        preload: Effect.suspend(() => providerPreload()),
+        requestCode: () => Effect.void,
+        redeemCode: () => Effect.void,
+        signIn: providerSignIn,
+        signUp: () => Effect.void,
+        signOut: Effect.void,
+        setActiveOrganization: () => Effect.void,
+        createOrganization: providerCreate
+      } satisfies BetterAuthClient
+    })),
+    Effect.runPromise
+  )
+)
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
