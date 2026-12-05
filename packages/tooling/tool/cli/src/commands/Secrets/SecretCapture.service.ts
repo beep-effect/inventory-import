@@ -214,34 +214,35 @@ export const decodeEnrollmentQr = Effect.fnUntraced(
  *
  * @category programs
  */
-export const readSecretPaste = Effect.fnUntraced(
-  function* (
-    destination: PasswordDestination
-  ): Effect.fn.Return<
-    Redacted.Redacted<string>,
-    RepoError | PlatformError.PlatformError | Cause.TimeoutError | S.SchemaError,
-    ChildProcessSpawner.ChildProcessSpawner
-  > {
-    const output = yield* runSecretProcess(
-      ChildProcess.make(
-        "kdialog",
-        [
-          "--title",
-          "Store a new secret in 1Password",
-          "--password",
-          `Paste one new secret of at least five characters for vault “${destination.vault}”, item “${destination.title}”. If Klipper saved the copied value, remove only that entry after closing this dialog.`
-        ],
-        { stdin: "ignore", stdout: "pipe", stderr: "ignore" }
+export const readSecretPaste = (destination: PasswordDestination) =>
+  Effect.fnUntraced(
+    function* (
+      env: Readonly<Record<string, string>>
+    ): Effect.fn.Return<
+      Redacted.Redacted<string>,
+      RepoError | PlatformError.PlatformError | Cause.TimeoutError | S.SchemaError,
+      ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const output = yield* runSecretProcess(
+        ChildProcess.make(
+          "kdialog",
+          [
+            "--title",
+            "Store a new secret in 1Password",
+            "--password",
+            `Paste one new secret of at least five characters for vault “${destination.vault}”, item “${destination.title}”. Copy and paste only inside this private session.`
+          ],
+          { env, extendEnv: false, stdin: "ignore", stdout: "pipe", stderr: "ignore", forceKillAfter: "2 seconds" }
+        )
       )
-    )
-    return yield* S.decodeEffect(PastedSecret)(Str.replace(/\r?\n$/u, "")(output))
-  },
-  secretFailure({
-    path: "secrets paste",
-    message:
-      "The masked dialog did not return a single-line secret of at least five characters within 30 seconds. Check KDE and kdialog before retrying."
-  })
-)
+      return yield* S.decodeEffect(PastedSecret)(Str.replace(/\r?\n$/u, "")(output))
+    },
+    secretFailure({
+      path: "secrets paste",
+      message:
+        "The private dialog did not return a single-line secret of at least five characters within 30 seconds. Check kdialog before retrying."
+    })
+  )
 
 /**
  * Runs the 1Password commands and keeps verification output within the vault service.

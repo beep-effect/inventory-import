@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
 import { expect, it } from "@effect/vitest"
 import { assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
@@ -14,6 +15,7 @@ import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import type * as Path from "effect/Path"
@@ -52,6 +54,7 @@ const canary = "ghs_synthetic-blind-capture-canary"
 const token = Redacted.make(canary)
 const generatedCanary = "Ab9!synthetic-vault-canary-12345"
 const enrollment = "otpauth://totp/Fixture:demo?secret=JBSWY3DPEHPK3PXP&issuer=Fixture"
+const pasteSource = "https://example.com/"
 const vaultId = Str.repeat(26)("v")
 const itemId = Str.repeat(26)("i")
 const reference = `op://${vaultId}/${itemId}/password`
@@ -74,19 +77,21 @@ const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 const answer = ({
   stdout,
   code,
-  diagnostic = canary
+  diagnostic = canary,
+  exitOnRead = true
 }: {
   readonly stdout: string
   readonly code: number
   readonly diagnostic?: string
+  readonly exitOnRead?: boolean
 }) => {
   const bytes = Stream.make(stdout).pipe(Stream.encodeText)
   const stderr = Stream.make(diagnostic).pipe(Stream.encodeText)
   const status = ChildProcessSpawner.ExitCode(code)
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
-    exitCode: Effect.succeed(status),
-    exitStatus: Effect.succeed(Exited({ code: status })),
+    exitCode: exitOnRead ? Effect.succeed(status) : Effect.never,
+    exitStatus: exitOnRead ? Effect.succeed(Exited({ code: status })) : Effect.never,
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     stdin: Sink.drain,
@@ -98,6 +103,93 @@ const answer = ({
     unref: Effect.succeed(Effect.void)
   })
 }
+
+type LocalReply = { readonly command: "zbarimg" | "kdialog"; readonly stdout: string; readonly code: number }
+
+const fixtureClipboard = ({
+  command,
+  planted,
+  local
+}: {
+  readonly command: ChildProcess.StandardCommand
+  readonly planted: string
+  readonly local?: LocalReply | undefined
+}) => {
+  if (command.command === "Xvfb") {
+    expect(command.args).toEqual([
+      "-displayfd",
+      "1",
+      "-nolisten",
+      "tcp",
+      "-auth",
+      expect.stringContaining("Xauthority")
+    ])
+    return answer({ stdout: "194\n", code: 0, exitOnRead: false })
+  }
+  if (command.command === "google-chrome-stable" || command.command === "kdialog") {
+    expect(command.options.extendEnv).toBe(false)
+    expect(command.options.env).toMatchObject({ DISPLAY: ":194", DBUS_SESSION_BUS_ADDRESS: "disabled:" })
+  }
+  if (command.command === "google-chrome-stable") {
+    expect(command.args).toContain(pasteSource)
+    return answer({ stdout: "", code: 0, exitOnRead: false })
+  }
+  expect(command.command).toBe(local?.command)
+  if (command.command === "zbarimg") expect(command.args).toContain("--nodbus")
+  expect(command.options.stdin).toBe("ignore")
+  expect(command.options.stdout).toBe("pipe")
+  return answer({ stdout: local?.stdout ?? "", diagnostic: planted, code: local?.code ?? 1 })
+}
+
+const fakeVaultCommand = Effect.fnUntraced(function* ({
+  command,
+  output,
+  planted,
+  createCode,
+  readBack,
+  verifyCode,
+  local
+}: {
+  readonly command: ChildProcess.StandardCommand
+  readonly output: string
+  readonly planted: string
+  readonly createCode: number
+  readonly readBack: string
+  readonly verifyCode: number
+  readonly local?: LocalReply | undefined
+}): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError> {
+  if (!A.contains(command.args, "create")) {
+    expect(command.options.stdin).toBe("ignore")
+    if (A.contains(command.args, "--no-newline")) {
+      expect(command.options.stdout).toBe("pipe")
+      return answer({ stdout: readBack, diagnostic: planted, code: verifyCode })
+    }
+    expect(command.options.stdout).toBe("ignore")
+    return answer({ stdout: "", code: verifyCode })
+  }
+
+  expect(command.options.stdout).toBe("pipe")
+  if (A.contains(command.args, "--generate-password=letters,digits,symbols,32")) {
+    expect(command.options.stdin).toBe("ignore")
+    return answer({ stdout: output, diagnostic: planted, code: createCode })
+  }
+  const stdin = command.options.stdin
+  if (!Stream.isStream(stdin))
+    return yield* Effect.die(RepoError.make({ path: "secret capture test", message: "Expected a stdin stream" }))
+  const template = yield* stdin.pipe(
+    Stream.decodeText(),
+    Stream.mkString,
+    Effect.flatMap(decodeTemplate),
+    Effect.catch(() =>
+      Effect.die(RepoError.make({ path: "secret capture test", message: "The op template could not be decoded" }))
+    )
+  )
+  const field = template.fields[0]
+  expect(Redacted.value(field.value) === planted).toBe(true)
+  expect(field.id).toBe(local?.command === "zbarimg" ? "otp" : "password")
+  expect(field.type).toBe(local?.command === "zbarimg" ? "OTP" : "CONCEALED")
+  return answer({ stdout: output, code: createCode })
+})
 
 const exercise = Effect.fnUntraced(function* ({
   mint: mintResult,
@@ -117,10 +209,15 @@ const exercise = Effect.fnUntraced(function* ({
   readonly program?: Effect.Effect<
     void,
     RepoError,
-    GitHubSecretProvider | SecretVault | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Path.Path
+    | GitHubSecretProvider
+    | SecretVault
+    | Digest.Digest
+    | ChildProcessSpawner.ChildProcessSpawner
+    | Path.Path
+    | FileSystem.FileSystem
   >
   readonly planted?: string
-  readonly local?: { readonly command: "zbarimg" | "kdialog"; readonly stdout: string; readonly code: number }
+  readonly local?: LocalReply
 }): Effect.fn.Return<{
   readonly exit: Exit.Exit<void, RepoError>
   readonly stdout: ReadonlyArray<string>
@@ -142,43 +239,10 @@ const exercise = Effect.fnUntraced(function* ({
       yield* Ref.update(calls, A.append(args))
       expect(A.some(args, Str.includes(planted))).toBe(false)
       expect(command.options.stderr).toBe("ignore")
-      if (command.command === local?.command) {
-        if (command.command === "zbarimg") expect(args).toContain("--nodbus")
-        expect(command.options.stdin).toBe("ignore")
-        expect(command.options.stdout).toBe("pipe")
-        return answer({ stdout: local.stdout, diagnostic: planted, code: local.code })
+      if (command.command === "op") {
+        return yield* fakeVaultCommand({ command, output, planted, createCode, readBack, verifyCode, local })
       }
-      expect(command.command).toBe("op")
-      if (A.contains(command.args, "create")) {
-        expect(command.options.stdout).toBe("pipe")
-        if (A.contains(command.args, "--generate-password=letters,digits,symbols,32")) {
-          expect(command.options.stdin).toBe("ignore")
-          return answer({ stdout: output, diagnostic: planted, code: createCode })
-        }
-        const stdin = command.options.stdin
-        if (!Stream.isStream(stdin))
-          return yield* Effect.die(RepoError.make({ path: "secret capture test", message: "Expected a stdin stream" }))
-        const template = yield* stdin.pipe(
-          Stream.decodeText(),
-          Stream.mkString,
-          Effect.flatMap(decodeTemplate),
-          Effect.catch(() =>
-            Effect.die(RepoError.make({ path: "secret capture test", message: "The op template could not be decoded" }))
-          )
-        )
-        const field = template.fields[0]
-        expect(Redacted.value(field.value) === planted).toBe(true)
-        expect(field.id).toBe(local?.command === "zbarimg" ? "otp" : "password")
-        expect(field.type).toBe(local?.command === "zbarimg" ? "OTP" : "CONCEALED")
-        return answer({ stdout: output, code: 0 })
-      }
-      expect(command.options.stdin).toBe("ignore")
-      if (A.contains(command.args, "--no-newline")) {
-        expect(command.options.stdout).toBe("pipe")
-        return answer({ stdout: readBack, diagnostic: planted, code: verifyCode })
-      }
-      expect(command.options.stdout).toBe("ignore")
-      return answer({ stdout: "", code: verifyCode })
+      return fixtureClipboard({ command, planted, local })
     })
   )
   const stdout: Array<string> = []
@@ -202,6 +266,7 @@ const exercise = Effect.fnUntraced(function* ({
     Effect.provideService(Console.Console, captureConsole),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     Effect.provide([
+      NodeFileSystem.layer,
       NodePath.layer,
       Digest.layerWebCrypto,
       Logger.layer([
@@ -225,6 +290,24 @@ const exercise = Effect.fnUntraced(function* ({
 })
 
 const created = `{"id":"${itemId}","vault":{"id":"${vaultId}"},"fields":[{"value":"${canary}"}]}`
+
+it.effect(
+  "refuses an unsupported browser source before starting any process",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const run = yield* exercise({
+      mint: Effect.succeed(token),
+      output: created,
+      verifyCode: 0,
+      program: importLocalSecret({ ...input, source: "file:///tmp/fixture.html" })
+    })
+    expect(Exit.isFailure(run.exit)).toBe(true)
+    expect(run.stdout).toEqual([])
+    expect(run.stderr).toEqual([
+      "Supply an HTTPS source page or a localhost HTTP fixture. Open it in the private browser before copying."
+    ])
+    expect(run.calls).toEqual([])
+  })
+)
 
 it.effect.each([
   {
@@ -259,17 +342,18 @@ it.effect.each([
       planted: value,
       output: `{"id":"${itemId}","vault":{"id":"${vaultId}"},"fields":[{"value":"${value}"}]}`,
       verifyCode: 0,
-      program: importLocalSecret({ ...input, image })
+      program: importLocalSecret(image === undefined ? { ...input, source: pasteSource } : { ...input, image })
     })
     const expectedRef = `op://${vaultId}/${itemId}/${field}`
     assertExitSuccess(run.exit, undefined)
     expect(run.stdout).toEqual([
       `{"reference":"${expectedRef}","length":${value.length},"prefix":"${prefix}","hash":"${field === "otp" ? "11c8311f" : "d1363cf8"}"}`
     ])
-    expect(run.stderr).toEqual([])
+    if (command === "zbarimg") expect(run.stderr).toEqual([])
+    else expect(run.stderr).toEqual([expect.stringContaining("Private browser and paste dialog use DISPLAY=:194")])
     expect(run.logs).toEqual([])
-    expect(run.calls).toHaveLength(3)
-    expect(run.calls[1]).toEqual([
+    expect(run.calls).toHaveLength(command === "zbarimg" ? 3 : 5)
+    expect(run.calls.at(-2)).toEqual([
       "item",
       "create",
       "-",
@@ -282,7 +366,7 @@ it.effect.each([
       "--format",
       "json"
     ])
-    expect(run.calls[2]).toEqual(["read", expectedRef])
+    expect(run.calls.at(-1)).toEqual(["read", expectedRef])
   })
 )
 
@@ -307,13 +391,15 @@ it.effect.each([
       planted: Str.startsWith("otpauth://totp")(local.stdout) ? enrollment : canary,
       output: created,
       verifyCode: 0,
-      program: importLocalSecret({ ...input, image: local.command === "zbarimg" ? "fixture.png" : undefined })
+      program: importLocalSecret(
+        local.command === "zbarimg" ? { ...input, image: "fixture.png" } : { ...input, source: pasteSource }
+      )
     })
     expect(Exit.isFailure(run.exit)).toBe(true)
     expect(run.stdout).toEqual([])
-    expect(run.stderr).toHaveLength(1)
+    expect(run.stderr).toHaveLength(local.command === "zbarimg" ? 1 : 2)
     expect(run.logs).toEqual([])
-    expect(run.calls).toHaveLength(1)
+    expect(run.calls).toHaveLength(local.command === "zbarimg" ? 1 : 3)
   })
 )
 

@@ -6,6 +6,7 @@
 
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
@@ -15,6 +16,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { withPrivateClipboard } from "./PrivateClipboard.adapter.ts"
 import { receiptOf, secretFailure } from "./SecretCapture.rules.ts"
 import { GitHubMint, PasswordDestination, SecretReceipt } from "./SecretCapture.schema.ts"
 import { GitHubSecretProvider, SecretVault, decodeEnrollmentQr, readSecretPaste } from "./SecretCapture.service.ts"
@@ -108,11 +110,12 @@ const destinationFlags = {
  * @category programs
  */
 export const importLocalSecret = Effect.fnUntraced(function* (
-  input: PasswordDestination.Encoded & { readonly image?: string | undefined }
+  input: PasswordDestination.Encoded &
+    ({ readonly image: string; readonly source?: never } | { readonly source: string; readonly image?: never })
 ): Effect.fn.Return<
   void,
   RepoError,
-  SecretVault | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Path.Path
+  SecretVault | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Path.Path | FileSystem.FileSystem
 > {
   const destination = yield* S.decodeEffect(PasswordDestination)({ vault: input.vault, title: input.title }).pipe(
     secretFailure({
@@ -121,7 +124,9 @@ export const importLocalSecret = Effect.fnUntraced(function* (
     })
   )
   const vault = yield* SecretVault
-  const value = yield* input.image === undefined ? readSecretPaste(destination) : decodeEnrollmentQr(input.image)
+  const value = yield* input.source === undefined
+    ? decodeEnrollmentQr(input.image)
+    : withPrivateClipboard(input.source)(readSecretPaste(destination))
   const document = yield* Effect.suspend(() =>
     vault.store({ destination, value, kind: input.image === undefined ? undefined : "Totp" })
   ).pipe(
@@ -148,11 +153,20 @@ const importQr = Command.make(
   })
 )
 
-const paste = Command.make("paste", destinationFlags, importLocalSecret).pipe(
-  Command.withDescription("Accept a new secret in a masked KDE dialog, then print its receipt after read-back."),
+const paste = Command.make(
+  "paste",
+  {
+    ...destinationFlags,
+    source: Flag.String("source").pipe(Flag.withDescription("HTTPS page to open in a private browser"))
+  },
+  importLocalSecret
+).pipe(
+  Command.withDescription(
+    "Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt."
+  ),
   example({
-    words: '--vault Agent --title "Service token"',
-    does: "Opens a masked prompt for an explicit paste into a new Password item"
+    words: '--source https://example.com/ --vault Agent --title "Service token"',
+    does: "Opens the source and a masked prompt on a private display for a single paste"
   })
 )
 
