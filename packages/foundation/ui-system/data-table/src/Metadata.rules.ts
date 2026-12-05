@@ -279,65 +279,100 @@ export class Metadata<Row> {
    * `Type` is `Row`, and tests hold it (the names equal the schema's fields; every sample row is drawn). Each also
    * reads its value as the table does, through its value type's reading where it has one (`readingOf`).
    */
-  private static unsafeOf<Row>(
-    objectType: ObjectType,
-    valueTypes: ValueTypes,
-    derived: ReadonlyArray<DerivedProperty>,
-    held: Readonly<Record<PropertyApiName, HeldField>>
-  ): Metadata<Row> {
-    const read = readingOf(valueTypes)
-    const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
-      const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
-      const reading = read(definition)
-      // A property its value type does not read keeps its values as held.
-      const value = (row: Row) =>
-        O.match(reading, { onNone: () => get(row), onSome: (readValue) => O.map(get(row), readValue) })
-      return { name, definition, get, value, reads: O.isSome(reading) }
-    })
-    const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
-    return new Metadata<Row>(
-      objectType,
-      properties as unknown as Metadata<Row>["properties"],
-      ordered,
-      valueTypes,
-      derived,
-      held
-    )
-  }
+  private static readonly unsafeOf: {
+    (
+      valueTypes: ValueTypes,
+      derived: ReadonlyArray<DerivedProperty>,
+      held: Readonly<Record<PropertyApiName, HeldField>>
+    ): <Row>(objectType: ObjectType) => Metadata<Row>
+    <Row>(
+      objectType: ObjectType,
+      valueTypes: ValueTypes,
+      derived: ReadonlyArray<DerivedProperty>,
+      held: Readonly<Record<PropertyApiName, HeldField>>
+    ): Metadata<Row>
+  } = dual(
+    4,
+    <Row>(
+      objectType: ObjectType,
+      valueTypes: ValueTypes,
+      derived: ReadonlyArray<DerivedProperty>,
+      held: Readonly<Record<PropertyApiName, HeldField>>
+    ): Metadata<Row> => {
+      const read = readingOf(valueTypes)
+      const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
+        const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
+        const reading = read(definition)
+        // A property its value type does not read keeps its values as held.
+        const value = (row: Row) =>
+          O.match(reading, { onNone: () => get(row), onSome: (readValue) => O.map(get(row), readValue) })
+        return { name, definition, get, value, reads: O.isSome(reading) }
+      })
+      const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
+      return new Metadata<Row>(
+        objectType,
+        properties as unknown as Metadata<Row>["properties"],
+        ordered,
+        valueTypes,
+        derived,
+        held
+      )
+    }
+  )
 
   /**
    * Derives a known row's metadata from its struct schema, on the decoded side. Returns the metadata of every field
-   * not left out, or every field it refused, by path. Never a guess. Data-first only: the options are typed by the
-   * row, so the row must be read first.
+   * not left out, or every field it refused, by path. Never a guess. The options are typed by the row: data-first reads
+   * the row before them, and data-last needs the row's schema named as a type argument.
    */
-  static fromSchema<
-    Sch extends S.Top & { readonly fields: S.Struct.Fields },
-    const Omitted extends ColumnName<Sch["Type"]> = never
-  >(
-    row: Sch,
-    valueTypes: ValueTypes,
-    options: DeriveOptions<Sch["Type"], Omitted>
-  ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> {
-    return Metadata.fromAst<Without<Sch["Type"], Omitted>>(row.ast, valueTypes, options)
-  }
+  static readonly fromSchema: {
+    <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
+      valueTypes: ValueTypes,
+      options: DeriveOptions<Sch["Type"], Omitted>
+    ): (row: Sch) => Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>>
+    <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
+      row: Sch,
+      valueTypes: ValueTypes,
+      options: DeriveOptions<Sch["Type"], Omitted>
+    ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>>
+  } = dual(
+    3,
+    <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
+      row: Sch,
+      valueTypes: ValueTypes,
+      options: DeriveOptions<Sch["Type"], Omitted>
+    ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> =>
+      Metadata.fromAst<Without<Sch["Type"], Omitted>>(row.ast, valueTypes, options)
+  )
 
   /**
    * Derives the metadata of a paged query's row: its `success` schema, read as {@link Metadata.fromSchema} reads a
    * row. A query that is not paged does not compile; one with no `success` is refused `NotARow`.
    */
-  static fromQuery<
-    Sch extends S.Top & { readonly fields: S.Struct.Fields },
-    const Omitted extends ColumnName<Sch["Type"]> = never
-  >(
-    query: { readonly definition: { readonly paged?: true; readonly success?: Sch } },
-    valueTypes: ValueTypes,
-    options: DeriveOptions<Sch["Type"], Omitted>
-  ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> {
-    return O.match(O.fromUndefinedOr(query.definition.success), {
-      onNone: () => refuse([], UntypedReason.cases.NotARow.make({})),
-      onSome: (success) => Metadata.fromAst<Without<Sch["Type"], Omitted>>(success.ast, valueTypes, options)
-    })
-  }
+  static readonly fromQuery: {
+    <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
+      valueTypes: ValueTypes,
+      options: DeriveOptions<Sch["Type"], Omitted>
+    ): (query: {
+      readonly definition: { readonly paged?: true; readonly success?: Sch }
+    }) => Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>>
+    <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
+      query: { readonly definition: { readonly paged?: true; readonly success?: Sch } },
+      valueTypes: ValueTypes,
+      options: DeriveOptions<Sch["Type"], Omitted>
+    ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>>
+  } = dual(
+    3,
+    <Sch extends S.Top & { readonly fields: S.Struct.Fields }, const Omitted extends ColumnName<Sch["Type"]> = never>(
+      query: { readonly definition: { readonly paged?: true; readonly success?: Sch } },
+      valueTypes: ValueTypes,
+      options: DeriveOptions<Sch["Type"], Omitted>
+    ): Result.Result<Metadata<Without<Sch["Type"], Omitted>>, A.NonEmptyReadonlyArray<UntypedField>> =>
+      O.match(O.fromUndefinedOr(query.definition.success), {
+        onNone: () => refuse([], UntypedReason.cases.NotARow.make({})),
+        onSome: (success) => Metadata.fromAst<Without<Sch["Type"], Omitted>>(success.ast, valueTypes, options)
+      })
+  )
 
   /**
    * Metadata written as a value, its row type read from the data types. The names are checked by the compiler; the
@@ -389,112 +424,152 @@ export class Metadata<Row> {
    * The rows are given their values where they are held (`Derived.row`). A derived name that is already a field of the
    * row does not compile.
    */
-  static withDerived<Row, Source, const Properties extends { readonly [name: string]: PropertySpec }>(
-    metadata: Metadata<Row>,
-    derived: DerivedProperties<Source, Properties> &
-      ([Extract<keyof Properties, ColumnName<Row>>] extends [never]
-        ? unknown
-        : { readonly nameTaken: Extract<keyof Properties, ColumnName<Row>> })
-  ): Metadata<Row & RowOf<Properties>> {
-    const added = R.fromEntries(
-      A.map(
-        R.toEntries(derived.properties),
-        ([name, property]) =>
-          [
-            PropertyApiName.make(name),
-            PropertyDefinition.make({ dataType: scalarPropertyType(property.dataType), presence: property.presence })
-          ] as const
+  static readonly withDerived: {
+    <Row, Source, const Properties extends { readonly [name: string]: PropertySpec }>(
+      derived: DerivedProperties<Source, Properties> &
+        ([Extract<keyof Properties, ColumnName<Row>>] extends [never]
+          ? unknown
+          : { readonly nameTaken: Extract<keyof Properties, ColumnName<Row>> })
+    ): (metadata: Metadata<Row>) => Metadata<Row & RowOf<Properties>>
+    <Row, Source, const Properties extends { readonly [name: string]: PropertySpec }>(
+      metadata: Metadata<Row>,
+      derived: DerivedProperties<Source, Properties> &
+        ([Extract<keyof Properties, ColumnName<Row>>] extends [never]
+          ? unknown
+          : { readonly nameTaken: Extract<keyof Properties, ColumnName<Row>> })
+    ): Metadata<Row & RowOf<Properties>>
+  } = dual(
+    2,
+    <Row, Source, const Properties extends { readonly [name: string]: PropertySpec }>(
+      metadata: Metadata<Row>,
+      derived: DerivedProperties<Source, Properties> &
+        ([Extract<keyof Properties, ColumnName<Row>>] extends [never]
+          ? unknown
+          : { readonly nameTaken: Extract<keyof Properties, ColumnName<Row>> })
+    ): Metadata<Row & RowOf<Properties>> => {
+      const added = R.fromEntries(
+        A.map(
+          R.toEntries(derived.properties),
+          ([name, property]) =>
+            [
+              PropertyApiName.make(name),
+              PropertyDefinition.make({ dataType: scalarPropertyType(property.dataType), presence: property.presence })
+            ] as const
+        )
       )
-    )
-    return Metadata.unsafeOf<Row & RowOf<Properties>>(
-      ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } }),
-      metadata.valueTypes,
-      A.appendAll(metadata.derived, derived.entries),
-      {
-        ...metadata.held,
-        ...R.map(added, (property): HeldField => (property.presence === "Required" ? "Plain" : "Option"))
-      }
-    )
-  }
+      return Metadata.unsafeOf<Row & RowOf<Properties>>(
+        ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } }),
+        metadata.valueTypes,
+        A.appendAll(metadata.derived, derived.entries),
+        {
+          ...metadata.held,
+          ...R.map(added, (property): HeldField => (property.presence === "Required" ? "Plain" : "Option"))
+        }
+      )
+    }
+  )
 
   /**
    * The metadata of an object type known only at run time: its row's values are raw, read through the guards, and
    * through the reading of a value type the given ones name (none by default).
    */
-  static fromObjectType(objectType: ObjectType, valueTypes?: ValueTypes): Metadata<DynamicRow> {
-    return O.match(O.fromUndefinedOr(valueTypes), {
+  static readonly fromObjectType: {
+    (objectType: ObjectType): Metadata<DynamicRow>
+    (objectType: ObjectType, valueTypes: ValueTypes): Metadata<DynamicRow>
+  } = (objectType: ObjectType, valueTypes?: ValueTypes): Metadata<DynamicRow> =>
+    O.match(O.fromUndefinedOr(valueTypes), {
       onNone: () => Metadata.unsafeOf<DynamicRow>(objectType, ValueTypes.empty, [], {}),
       onSome: (given) => Metadata.unsafeOf<DynamicRow>(objectType, given, [], {})
     })
-  }
 
-  private static fromAst<Row>(
-    rowAst: SchemaAST.AST,
-    valueTypes: ValueTypes,
-    options: {
-      readonly primaryKey: string
-      readonly titleProperty: string
-      readonly omit?: ReadonlyArray<string>
+  private static readonly fromAst: {
+    (
+      valueTypes: ValueTypes,
+      options: {
+        readonly primaryKey: string
+        readonly titleProperty: string
+        readonly omit?: ReadonlyArray<string>
+      }
+    ): <Row>(rowAst: SchemaAST.AST) => Derived<Row>
+    <Row>(
+      rowAst: SchemaAST.AST,
+      valueTypes: ValueTypes,
+      options: {
+        readonly primaryKey: string
+        readonly titleProperty: string
+        readonly omit?: ReadonlyArray<string>
+      }
+    ): Derived<Row>
+  } = dual(
+    3,
+    <Row>(
+      rowAst: SchemaAST.AST,
+      valueTypes: ValueTypes,
+      options: {
+        readonly primaryKey: string
+        readonly titleProperty: string
+        readonly omit?: ReadonlyArray<string>
+      }
+    ): Derived<Row> => {
+      const ast = SchemaAST.toType(rowAst)
+      if (!SchemaAST.isObjects(ast)) {
+        return refuse([], UntypedReason.cases.NotARow.make({}))
+      }
+      const omitted = (name: string): boolean => O.exists(O.fromUndefinedOr(options.omit), A.contains(name))
+      const results = A.flatMap(
+        ast.propertySignatures,
+        (signature): Array<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
+          P.isSymbol(signature.name)
+            ? [symbolKey(signature.name, [])]
+            : P.isString(signature.name) && !omitted(signature.name)
+              ? [field(signature.name, signature, valueTypes)]
+              : []
+      )
+      const refused = A.flatten(A.getFailures(results))
+      if (A.isReadonlyArrayNonEmpty(refused)) {
+        return Result.fail(refused)
+      }
+      const fields = A.getSuccesses(results)
+      const properties = R.fromEntries(A.map(fields, ([name, definition]) => [name, definition] as const))
+      const held = R.fromEntries(A.map(fields, ([name, , representation]) => [name, representation] as const))
+      // The row's name from its schema's identifier; a schema with none names its row "Row".
+      const identified = O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)).pipe(O.flatMap(decodeObjectName))
+      return pipe(
+        O.all({
+          primaryKey: O.filter(decodePropertyName(options.primaryKey), (name) => R.has(properties, name)),
+          titleProperty: O.filter(decodePropertyName(options.titleProperty), (name) => R.has(properties, name))
+        }),
+        O.flatMap(({ primaryKey, titleProperty }) => {
+          const named = (apiName: ObjectTypeApiName) =>
+            ObjectType.makeOption({
+              apiName,
+              // An identifier is `<package>/<Name>`: its last part names the row.
+              displayName: defaultLabel(pipe(apiName, Str.split("/"), A.lastNonEmpty)),
+              primaryKey,
+              titleProperty,
+              properties
+            })
+          return O.match(identified, { onNone: () => named(ObjectTypeApiName.make("Row")), onSome: named })
+        }),
+        O.match({
+          // The names are typed by the row's type, which can hold a name the schema has no field of (a getter): each
+          // name is checked here, the title first, and a key that is a field fails only on its type.
+          onNone: () => {
+            const fieldOf = (name: string) => O.flatMap(decodePropertyName(name), (key) => R.get(properties, key))
+            return O.isNone(fieldOf(options.titleProperty))
+              ? refuse<Row>([options.titleProperty], UntypedReason.cases.NotAField.make({}))
+              : O.match(fieldOf(options.primaryKey), {
+                  onNone: () => refuse<Row>([options.primaryKey], UntypedReason.cases.NotAField.make({})),
+                  onSome: (definition) =>
+                    refuse<Row>(
+                      [options.primaryKey],
+                      UntypedReason.cases.NotAPrimaryKey.make({ found: definition.dataType.type })
+                    )
+                })
+          },
+          onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType, valueTypes, [], held))
+        })
+      )
     }
-  ): Derived<Row> {
-    const ast = SchemaAST.toType(rowAst)
-    if (!SchemaAST.isObjects(ast)) {
-      return refuse([], UntypedReason.cases.NotARow.make({}))
-    }
-    const omitted = (name: string): boolean => O.exists(O.fromUndefinedOr(options.omit), A.contains(name))
-    const results = A.flatMap(
-      ast.propertySignatures,
-      (signature): Array<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
-        P.isSymbol(signature.name)
-          ? [symbolKey(signature.name, [])]
-          : P.isString(signature.name) && !omitted(signature.name)
-            ? [field(signature.name, signature, valueTypes)]
-            : []
-    )
-    const refused = A.flatten(A.getFailures(results))
-    if (A.isReadonlyArrayNonEmpty(refused)) {
-      return Result.fail(refused)
-    }
-    const fields = A.getSuccesses(results)
-    const properties = R.fromEntries(A.map(fields, ([name, definition]) => [name, definition] as const))
-    const held = R.fromEntries(A.map(fields, ([name, , representation]) => [name, representation] as const))
-    // The row's name from its schema's identifier; a schema with none names its row "Row".
-    const identified = O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)).pipe(O.flatMap(decodeObjectName))
-    return pipe(
-      O.all({
-        primaryKey: O.filter(decodePropertyName(options.primaryKey), (name) => R.has(properties, name)),
-        titleProperty: O.filter(decodePropertyName(options.titleProperty), (name) => R.has(properties, name))
-      }),
-      O.flatMap(({ primaryKey, titleProperty }) => {
-        const named = (apiName: ObjectTypeApiName) =>
-          ObjectType.makeOption({
-            apiName,
-            // An identifier is `<package>/<Name>`: its last part names the row.
-            displayName: defaultLabel(pipe(apiName, Str.split("/"), A.lastNonEmpty)),
-            primaryKey,
-            titleProperty,
-            properties
-          })
-        return O.match(identified, { onNone: () => named(ObjectTypeApiName.make("Row")), onSome: named })
-      }),
-      O.match({
-        // The names are typed by the row's type, which can hold a name the schema has no field of (a getter): each
-        // name is checked here, the title first, and a key that is a field fails only on its type.
-        onNone: () => {
-          const fieldOf = (name: string) => O.flatMap(decodePropertyName(name), (key) => R.get(properties, key))
-          return O.isNone(fieldOf(options.titleProperty))
-            ? refuse<Row>([options.titleProperty], UntypedReason.cases.NotAField.make({}))
-            : O.match(fieldOf(options.primaryKey), {
-                onNone: () => refuse<Row>([options.primaryKey], UntypedReason.cases.NotAField.make({})),
-                onSome: (definition) =>
-                  refuse<Row>(
-                    [options.primaryKey],
-                    UntypedReason.cases.NotAPrimaryKey.make({ found: definition.dataType.type })
-                  )
-              })
-        },
-        onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType, valueTypes, [], held))
-      })
-    )
-  }
+  )
 }
