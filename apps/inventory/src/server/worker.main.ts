@@ -32,7 +32,7 @@ export const makeFetch = <E>(build: Effect.Effect<Served["serve"], E>) => {
   )
   const start = (context?: Pick<ExecutionContext, "waitUntil">): Effect.Effect<Served["serve"], E> => {
     // The yield lets us publish the pending build before it can finish, including on immediate failure.
-    const ready = Fiber.join(Effect.runFork(startup))
+    const ready = startup.pipe(Effect.runFork, Fiber.join)
     // A disconnected first caller must not strand every later request on its startup promise.
     context?.waitUntil(Effect.runPromiseExit(ready))
     load = () => ready
