@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Str from "effect/String"
 
@@ -206,3 +207,41 @@ describe("a goal whose table records its opening without a link", () => {
     )
   })
 })
+
+it.effect.each([
+  { phase: "during migration", target: packet, initial: before },
+  { phase: "before write", target: spec, initial: goal }
+])("preserves a document that changes $phase and leaves the receipt unpublished", ({ phase, target, initial }) =>
+  inTree(
+    files,
+    Effect.gen(function* () {
+      yield* onMain()
+      const repo = yield* Repo
+      const fs = yield* FileSystem.FileSystem
+      const corpus = yield* Layer.build(CorpusLive)
+      const changed = initial + "\nAnother writer's change.\n"
+      const absolute = repo.join(yield* fs.realPath(repo.root), target)
+      const intervene = fs.writeFileString(absolute, changed)
+      const failure = yield* docsMigratePacketGoals(true).pipe(
+        Effect.provideContext(corpus),
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          readFile: (path) =>
+            phase === "during migration" && path === absolute
+              ? intervene.pipe(Effect.andThen(fs.readFile(path)))
+              : fs.readFile(path),
+          writeFileString: (path, data, options) => {
+            const write = fs.writeFileString(path, data, options)
+            return phase === "before write" ? write.pipe(Effect.andThen(intervene)) : write
+          }
+        }),
+        Effect.flip
+      )
+      expect(failure.message).toBe(target + ": document changed " + phase + "; rerun")
+      expect(yield* repo.text(absolute)).toBe(changed)
+      const sibling = target === packet ? spec : packet
+      expect(yield* repo.text(repo.join(repo.root, sibling))).toBe(target === packet ? goal : before)
+      expect(yield* repo.exists(repo.join(repo.root, packetSweepHistory))).toBe(false)
+    })
+  )
+)
