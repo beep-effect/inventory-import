@@ -1,17 +1,20 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
+import { mergeGroupBase } from "../src/commands/Docs/AgainstMain.task.ts"
 import {
   PlanChangesFinding,
   planAgainstMain,
   planChanges,
   planChangesSentence
 } from "../src/commands/Docs/PlanChanges.check.ts"
-import { inTree, mergedTwice, onMain, printed } from "./support/tree.ts"
+import { committed, inTree, mergedTwice, onMain, printed, queuedBehind } from "./support/tree.ts"
 
 const plan = (input: { readonly rows: ReadonlyArray<string>; readonly after?: ReadonlyArray<string> }) =>
   A.join(
@@ -177,6 +180,163 @@ describe("docs check, a plan against main", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree({ "goals/a/PLAN.md": main }, Effect.map(planChanges(), render(planChangesSentence)))
       expect(report.failed).toBe(false)
+    })
+  )
+})
+
+describe("a merge group's branch, read into the commit the group was built on", () => {
+  // Forty lower-case hex digits, as a commit's hash is written.
+  const sha = Str.repeat(20)("5e")
+
+  it("reads the commit at the end of a group's branch, whatever the base branch", () => {
+    expect(mergeGroupBase(`gh-readonly-queue/main/pr-12-${sha}`)).toEqual(O.some(sha))
+    expect(mergeGroupBase(`gh-readonly-queue/release/next/pr-7-${sha}`)).toEqual(O.some(sha))
+  })
+
+  it("reads nothing from a name that only looks like a group's", () => {
+    expect(mergeGroupBase(`feature/gh-readonly-queue/main/pr-7-${sha}`)).toEqual(O.none())
+    expect(mergeGroupBase(`gh-readonly-queue/main/pr-7-${sha}-again`)).toEqual(O.none())
+    expect(mergeGroupBase(`gh-readonly-queue/main/pr-seven-${sha}`)).toEqual(O.none())
+    expect(mergeGroupBase(`gh-readonly-queue/pr-7-${sha}`)).toEqual(O.none())
+  })
+
+  it("reads nothing from a short or upper-case hash", () => {
+    expect(mergeGroupBase(`gh-readonly-queue/main/pr-7-${Str.takeLeft(7)(sha)}`)).toEqual(O.none())
+    expect(mergeGroupBase(`gh-readonly-queue/main/pr-7-${Str.toUpperCase(sha)}`)).toEqual(O.none())
+  })
+
+  it("reads nothing from another branch", () => {
+    expect(mergeGroupBase("work")).toEqual(O.none())
+    expect(mergeGroupBase("main")).toEqual(O.none())
+  })
+})
+
+describe("docs check, a plan in a merge group", () => {
+  const rows = ["| 1 | One | nothing | done |", "| 2 | Two | 1 | doing |"]
+  const landed = ["", "Step 1 landed, 12 places."]
+  // The group queued ahead: code, and a line of prose in the plan, which a branch of Markdown alone may write.
+  const earlier = (repo: Repo["Service"]) =>
+    Effect.andThen(
+      repo.write(repo.join(repo.root, "src/a.ts"), "export const a = 2\n"),
+      repo.write(repo.join(repo.root, file), plan({ rows, after: landed }))
+    )
+  const group = (earlierSha: string) => `gh-readonly-queue/main/pr-7-${earlierSha}`
+  const statusCell = plan({ rows: ["| 1 | One | nothing | done |", "| 2 | Two | 1 | done |"], after: landed })
+  const ownProse = plan({ rows, after: [...landed, "", "Step 2 landed, 3 places."] })
+  const code = "export const b = 1\n"
+
+  const cases: ReadonlyArray<{
+    readonly name: string
+    readonly ours: ReadonlyArray<{ readonly path: string; readonly text: string }>
+    readonly findings: ReadonlyArray<PlanChangesFinding>
+  }> = [
+    {
+      name: "a change of Markdown alone is not compared, as on its own run",
+      ours: [{ path: "docs/note.md", text: "A closing note.\n" }],
+      findings: [
+        found.NotCompared.make({ why: "every file this branch changes is Markdown, so a plan may be reshaped" })
+      ]
+    },
+    {
+      name: "code and a status cell pass, the earlier group's prose not held against them",
+      ours: [
+        { path: "src/b.ts", text: code },
+        { path: file, text: statusCell }
+      ],
+      findings: [found.Held.make({ plans: 1 })]
+    },
+    {
+      name: "code and a line of its own prose are refused, at its own line",
+      ours: [
+        { path: "src/b.ts", text: code },
+        { path: file, text: ownProse }
+      ],
+      findings: [found.ProseAdded.make({ file, line: 16 })]
+    }
+  ]
+
+  it.effect.each(cases)(
+    "compares with the commit the group was built on: $name",
+    Effect.fnUntraced(function* ({ ours, findings }): Effect.fn.Return<void, RepoError> {
+      const answer = yield* inTree(
+        { [file]: main, "src/a.ts": "export const a = 1\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          const before = yield* repo.run("git", ["rev-parse", "main"])
+          yield* queuedBehind({
+            earlier: earlier(repo),
+            ours: Effect.forEach(ours, ({ path, text }) => repo.write(repo.join(repo.root, path), text), {
+              concurrency: 1,
+              discard: true
+            }),
+            branch: group
+          })
+          const after = yield* repo.run("git", ["rev-parse", "main"])
+          const compared = yield* planChanges()
+          return { moved: Str.trim(before.stdout) !== Str.trim(after.stdout), compared }
+        })
+      )
+      // Main does not hold the earlier group: the group's branch is the only thing that names its commit.
+      expect(answer.moved).toBe(false)
+      expect(answer.compared).toEqual(findings)
+    })
+  )
+
+  it.effect(
+    "compares the same tree on a branch with an ordinary name with main, the earlier group's prose with it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const findings = yield* inTree(
+        { [file]: main, "src/a.ts": "export const a = 1\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* queuedBehind({
+            earlier: earlier(repo),
+            ours: Effect.andThen(
+              repo.write(repo.join(repo.root, "src/b.ts"), code),
+              repo.write(repo.join(repo.root, file), statusCell)
+            ),
+            branch: () => "queued-work"
+          })
+          return yield* planChanges()
+        })
+      )
+      expect(findings).toEqual([found.ProseAdded.make({ file, line: 14 })])
+    })
+  )
+
+  it.effect.each([{ commit: "is not an ancestor of HEAD" }, { commit: "is not here" }])(
+    "compares with main when the group's commit $commit",
+    Effect.fnUntraced(function* ({ commit }): Effect.fn.Return<void, RepoError> {
+      const findings = yield* inTree(
+        { [file]: main, "src/a.ts": "export const a = 1\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          // A commit beside the branch, off main, which HEAD will not descend from.
+          yield* repo.run("git", ["checkout", "-q", "-b", "beside"])
+          yield* repo.write(repo.join(repo.root, "src/c.ts"), "export const c = 1\n")
+          yield* committed("beside")
+          const beside = yield* repo.run("git", ["rev-parse", "HEAD"])
+          yield* repo.run("git", ["checkout", "-q", "work"])
+          // The hash of a text git never stored: a commit that is not here.
+          yield* repo.write(repo.join(repo.root, "unstored.txt"), "never stored\n")
+          const unwritten = yield* repo.run("git", ["hash-object", "unstored.txt"])
+          yield* repo.remove(repo.join(repo.root, "unstored.txt"))
+          const named = commit === "is not here" ? unwritten : beside
+          yield* queuedBehind({
+            earlier: earlier(repo),
+            ours: Effect.andThen(
+              repo.write(repo.join(repo.root, "src/b.ts"), code),
+              repo.write(repo.join(repo.root, file), statusCell)
+            ),
+            branch: () => group(Str.trim(named.stdout))
+          })
+          return yield* planChanges()
+        })
+      )
+      expect(findings).toEqual([found.ProseAdded.make({ file, line: 14 })])
     })
   )
 })

@@ -7,7 +7,7 @@
     "moduleResolution": "bundler",
     "types": ["node", "vite/client"]
   },
-  // The tests of the browser's code have the browser's types: tsconfig.test-web.json.
+  // Browser and Worker entry tests use their own platform types.
   "include": ["test"],
-  "exclude": ["test/web"]
+  "exclude": ["test/web", "test/server/WebsiteStartup.test.ts"]
 }

@@ -32,7 +32,6 @@
   "apps/inventory/src/server/Telemetry.layer.ts": 3,
   "apps/inventory/src/server/WhenLeft.rules.ts": 3,
   "apps/inventory/src/server/env.d.ts": 2,
-  "apps/inventory/src/server/worker.main.ts": 1,
   "apps/inventory/src/web/Runtime/Api.runtime.ts": {
     "places": 2,
     "from": ["apps/inventory/src/web/lib/Api.runtime.ts"]

@@ -272,10 +272,15 @@ const make = Effect.gen(function* () {
         for (const field of R.keys(declared)) {
           const expected = field === "checks" ? A.map(declared.checks, (c) => c.sql) : declared[field]
           const found = field === "checks" ? A.map(actual.checks, (c) => c.sql) : actual[field]
-          if (!isDeepStrictEqual(expected, found))
+          if (!isDeepStrictEqual(expected, found)) {
+            const columnOrder =
+              field === "columns"
+                ? " For ALTER TABLE ADD COLUMN, put the new column last in the table declaration, then regenerate your new migration and its snapshot."
+                : ""
             return yield* fail(
-              `Reconcile ${declared.table}.${field} with the migrations. Stored ${Formatter.format(found)}. Declared ${Formatter.format(expected)}.`
+              `Reconcile ${declared.table}.${field} with the migrations. Stored ${Formatter.format(found)}. Declared ${Formatter.format(expected)}.${columnOrder}`
             )
+          }
         }
       }
       for (const name of names)
