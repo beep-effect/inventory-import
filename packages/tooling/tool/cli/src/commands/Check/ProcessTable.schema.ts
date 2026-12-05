@@ -14,11 +14,14 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
+import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -42,6 +45,9 @@ export class ProcStat extends S.Opaque<ProcStat, { readonly brand: unique symbol
   S.Struct({
     pid: Pid.pipe(S.annotateKey({ description: "Field 1: the process" })),
     name: S.String.pipe(S.annotateKey({ description: "Field 2, comm: the command's name, at most 15 characters" })),
+    zombie: S.Boolean.pipe(
+      S.annotateKey({ description: "Field 3 is Z or X: the process has ended and only its exit status is left" })
+    ),
     ppid: Count0.pipe(S.annotateKey({ description: "Field 4: the parent; 0 for the kernel's own first processes" })),
     group: Count0.pipe(S.annotateKey({ description: "Field 5: the process group" })),
     ownTicks: Count0.pipe(S.annotateKey({ description: "utime + stime (fields 14 and 15), in clock ticks" })),
@@ -66,6 +72,7 @@ export declare namespace ProcStat {
   export interface Encoded {
     readonly pid: number
     readonly name: string
+    readonly zombie: boolean
     readonly ppid: number
     readonly group: number
     readonly ownTicks: number
@@ -96,6 +103,7 @@ export const procStatOf = (text: string): O.Option<ProcStat> =>
     // Field 3 (the state) is the first word after the name, so field n is at n - 3.
     const fields = A.filter(Str.split(" ")(Str.trim(Str.slice(close + 1)(text))), Str.isNonEmpty)
     const field = (n: number) => O.flatMap(A.get(fields, n - 3), decimal)
+    const state = yield* A.head(fields)
     const utime = yield* field(14)
     const stime = yield* field(15)
     const cutime = yield* field(16)
@@ -103,6 +111,7 @@ export const procStatOf = (text: string): O.Option<ProcStat> =>
     return yield* S.decodeOption(ProcStat)({
       pid,
       name,
+      zombie: state === "Z" || state === "X",
       ppid: yield* field(4),
       group: yield* field(5),
       ownTicks: utime + stime,
@@ -307,6 +316,45 @@ export const hostSampleOf = (input: {
 export const uptimeOf = (text: string): O.Option<number> => O.flatMap(A.head(Str.split(" ")(Str.trim(text))), fraction)
 
 /**
+ * Every root and every process descended from one by parent, the roots first and each generation after the one
+ * before, each process once; nothing else, so a sibling, a parent and an orphan taken in by pid 1 are left out. A root
+ * that is none of `stats` adds nothing. When `acceptChild` is given, only edges passing that predicate are walked.
+ *
+ * @category getters
+ */
+export const treesOf = (input: {
+  readonly stats: ReadonlyArray<ProcStat>
+  readonly roots: ReadonlyArray<number>
+  readonly acceptChild?: (edge: { readonly parent: ProcStat; readonly child: ProcStat }) => boolean
+}): ReadonlyArray<ProcStat> => {
+  const children = MutableHashMap.empty<number, Array<ProcStat>>()
+  A.forEach(input.stats, (stat) => {
+    const siblings = MutableHashMap.get(children, stat.ppid)
+    if (O.isSome(siblings)) siblings.value.push(stat)
+    else MutableHashMap.set(children, stat.ppid, [stat])
+  })
+  const tree: Array<ProcStat> = []
+  let seen = HashSet.empty<number>()
+  let generation: ReadonlyArray<ProcStat> = A.filter(input.stats, (stat) => A.contains(input.roots, stat.pid))
+  // A pid is its own child only in a broken table; a process met twice is walked once, so the walk always ends.
+  while (A.isReadonlyArrayNonEmpty(generation)) {
+    const fresh: Array<ProcStat> = []
+    A.forEach(generation, (stat) => {
+      if (HashSet.has(seen, stat.pid)) return
+      seen = HashSet.add(seen, stat.pid)
+      fresh.push(stat)
+    })
+    tree.push(...fresh)
+    generation = A.flatMap(fresh, (parent) => {
+      const rows = O.getOrElse(MutableHashMap.get(children, parent.pid), (): ReadonlyArray<ProcStat> => [])
+      const acceptChild = input.acceptChild
+      return acceptChild === undefined ? rows : A.filter(rows, (child) => acceptChild({ parent, child }))
+    })
+  }
+  return tree
+}
+
+/**
  * `root` and every process descended from it by parent, root first and each generation after the one before; nothing
  * else, so a sibling, the parent and an orphan taken in by pid 1 are left out. None of `stats` being `root` gives an
  * empty tree.
@@ -316,24 +364,208 @@ export const uptimeOf = (text: string): O.Option<number> => O.flatMap(A.head(Str
 export const treeOf = (input: {
   readonly stats: ReadonlyArray<ProcStat>
   readonly root: number
-}): ReadonlyArray<ProcStat> => {
-  const children = MutableHashMap.empty<number, Array<ProcStat>>()
-  A.forEach(input.stats, (stat) => {
-    const siblings = MutableHashMap.get(children, stat.ppid)
-    if (O.isSome(siblings)) siblings.value.push(stat)
-    else MutableHashMap.set(children, stat.ppid, [stat])
-  })
-  const tree: Array<ProcStat> = []
-  let generation = A.filter(input.stats, (stat) => stat.pid === input.root)
-  // A pid is its own child only in a broken table; the walk stops at the size of the table whatever it holds.
-  while (A.isReadonlyArrayNonEmpty(generation) && tree.length < input.stats.length) {
-    tree.push(...generation)
-    generation = A.flatMap(generation, (stat) =>
-      O.getOrElse(MutableHashMap.get(children, stat.pid), (): ReadonlyArray<ProcStat> => [])
-    )
-  }
-  return tree
+}): ReadonlyArray<ProcStat> => treesOf({ stats: input.stats, roots: [input.root] })
+
+/**
+ * One process, told apart from a later one with its pid by its start in clock ticks after boot
+ *
+ * @category models
+ */
+export class ProcessIdentity extends S.Opaque<ProcessIdentity, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pid: Pid.pipe(S.annotateKey({ description: "The process's pid" })),
+    startTicks: Count0.pipe(S.annotateKey({ description: "Clock ticks after boot when it started" }))
+  }).pipe(
+    $I.annotate("ProcessIdentity", {
+      description: "One process, told apart from a later one with its pid by its start in clock ticks after boot"
+    })
+  )
+) {
+  /** The identity of the process a stat line was read from. */
+  static readonly of = (stat: ProcStat): ProcessIdentity =>
+    ProcessIdentity.make({ pid: stat.pid, startTicks: stat.startTicks })
 }
+
+export declare namespace ProcessIdentity {
+  /**
+   * `ProcessIdentity` as it is written.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly pid: number
+    readonly startTicks: number
+  }
+}
+
+/**
+ * Whether a process still runs: Live, Dead (proved gone), or Unknown (not proved either way)
+ *
+ * @category models
+ */
+export const ProcessState = LiteralKit(["Live", "Dead", "Unknown"]).pipe(
+  $I.annotate("ProcessState", {
+    description: "Whether a process still runs: Live, Dead (proved gone), or Unknown (not proved either way)"
+  })
+)
+
+export type ProcessState = typeof ProcessState.Type
+
+export declare namespace ProcessState {
+  /**
+   * `ProcessState` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "Live" | "Dead" | "Unknown"
+}
+
+/**
+ * A signal one process sends another: SIGINT, SIGTERM or SIGKILL
+ *
+ * @category models
+ */
+// literal-case: POSIX signal names, as kill(2) reads them
+export const ProcessSignal = LiteralKit(["SIGINT", "SIGTERM", "SIGKILL"]).pipe(
+  $I.annotate("ProcessSignal", { description: "A signal one process sends another: SIGINT, SIGTERM or SIGKILL" })
+)
+
+export type ProcessSignal = typeof ProcessSignal.Type
+
+export declare namespace ProcessSignal {
+  /**
+   * `ProcessSignal` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "SIGINT" | "SIGTERM" | "SIGKILL"
+}
+
+/**
+ * The signal a child's normal interruption gets: SIGINT for turbo, SIGTERM for a step
+ *
+ * @category models
+ */
+// literal-case: POSIX signal names, as kill(2) reads them
+export const StopSignal = ProcessSignal.pick(["SIGINT", "SIGTERM"]).pipe(
+  $I.annotate("StopSignal", {
+    description: "The signal a child's normal interruption gets: SIGINT for turbo, SIGTERM for a step"
+  })
+)
+
+export type StopSignal = typeof StopSignal.Type
+
+export declare namespace StopSignal {
+  /**
+   * `StopSignal` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "SIGINT" | "SIGTERM"
+}
+
+/**
+ * Whether `stat` is the process `identity` names, now: there, with the same pid and start ticks, and not a zombie. The
+ * one test of "this process, now" that every verdict on a recorded process rests on.
+ *
+ * @category predicates
+ */
+export const isLiveIdentity = (input: {
+  readonly identity: ProcessIdentity
+  readonly stat: O.Option<ProcStat>
+}): boolean =>
+  O.exists(
+    input.stat,
+    (stat) => stat.pid === input.identity.pid && stat.startTicks === input.identity.startTicks && !stat.zombie
+  )
+
+/**
+ * Whether the process `identity` names still runs: Live while `isLiveIdentity`; Dead when its pid now has another
+ * start, is a zombie, or is proved `gone`; Unknown when its stat could not be read and nothing proves it gone (a
+ * `/proc` under `hidepid`, a failed read).
+ *
+ * @category getters
+ */
+export const identityStateOf = (input: {
+  readonly identity: ProcessIdentity
+  readonly stat: O.Option<ProcStat>
+  readonly gone: boolean
+}): ProcessState => {
+  if (isLiveIdentity(input)) return "Live"
+  if (O.exists(input.stat, (stat) => stat.pid === input.identity.pid)) return "Dead"
+  return input.gone ? "Dead" : "Unknown"
+}
+
+/**
+ * The row of `pid` in one reading of the table; none when the reading holds no row for it.
+ *
+ * @category getters
+ */
+export const rowOf = (input: { readonly stats: ReadonlyArray<ProcStat>; readonly pid: number }): O.Option<ProcStat> =>
+  A.findFirst(input.stats, (stat) => stat.pid === input.pid)
+
+/**
+ * The processes of a run in one reading of the table: each `recorded` identity not proved ended (Live, or Unknown when
+ * its row is missing and its pid is not in `provedGone`), then every process below a live one by parent, as its
+ * identity, leaving out a zombie, `self` and pid 1. Each pid once; nothing below an Unknown or Dead identity is walked.
+ *
+ * **Details**
+ *
+ * A row missing from one scan proves nothing: only `provedGone` (a listing of `/proc` that holds no folder for the
+ * pid) drops a recorded process whose row is missing. A process found once stays recorded until it is proved ended,
+ * so an orphan taken in by pid 1 is still the run's. Rows are read separately. A child older than its proposed
+ * parent cannot prove a discovery edge because that parent PID may have been reused between reads.
+ *
+ * @category getters
+ */
+export const runOf = (input: {
+  readonly stats: ReadonlyArray<ProcStat>
+  readonly recorded: ReadonlyArray<ProcessIdentity>
+  readonly provedGone: HashSet.HashSet<number>
+  readonly self: number
+}): ReadonlyArray<ProcessIdentity> => {
+  const kept = A.filter(
+    input.recorded,
+    (identity) =>
+      identityStateOf({
+        identity,
+        stat: rowOf({ stats: input.stats, pid: identity.pid }),
+        gone: HashSet.has(input.provedGone, identity.pid)
+      }) !== "Dead"
+  )
+  const live = A.filter(kept, (identity) =>
+    isLiveIdentity({ identity, stat: rowOf({ stats: input.stats, pid: identity.pid }) })
+  )
+  const below = A.map(
+    A.filter(
+      treesOf({
+        stats: input.stats,
+        roots: A.map(live, (identity) => identity.pid),
+        acceptChild: ({ parent, child }) =>
+          child.startTicks >= parent.startTicks && child.pid !== input.self && child.pid !== 1
+      }),
+      (stat) => !stat.zombie && stat.pid !== input.self && stat.pid !== 1
+    ),
+    ProcessIdentity.of
+  )
+  return A.dedupeWith(A.appendAll(kept, below), (one, other) => one.pid === other.pid)
+}
+
+/**
+ * The first process of `run` that is live in `stats` (`isLiveIdentity`) and sits in process group `group`: the
+ * witness that the group is still the run's at that reading. None means the group is not proved the run's now.
+ *
+ * @category getters
+ */
+export const groupWitnessOf = (input: {
+  readonly stats: ReadonlyArray<ProcStat>
+  readonly run: ReadonlyArray<ProcessIdentity>
+  readonly group: number
+}): O.Option<ProcessIdentity> =>
+  A.findFirst(input.run, (identity) => {
+    const stat = rowOf({ stats: input.stats, pid: identity.pid })
+    return isLiveIdentity({ identity, stat }) && O.exists(stat, (row) => row.group === input.group)
+  })
 
 /**
  * The boot a process ran in: the first eight hex digits of /proc/sys/kernel/random/boot_id.
@@ -523,6 +755,44 @@ const memoryFileSystems: ReadonlyArray<string> = ["tmpfs", "ramfs"]
  * @category predicates
  */
 export const isMemoryFileSystem = (fileSystem: string): boolean => A.contains(memoryFileSystems, fileSystem)
+
+/**
+ * A process's arguments from its `/proc/<pid>/cmdline`, each ended by NUL: the words in order, the program first. An
+ * empty command line (a kernel thread, a zombie) gives none.
+ *
+ * @category converting
+ */
+export const argvOf = (cmdline: string): ReadonlyArray<string> => {
+  if (Str.isEmpty(cmdline)) return []
+  const words = Str.split("\u0000")(cmdline)
+  return Str.endsWith("\u0000")(cmdline) ? A.dropRight(words, 1) : words
+}
+
+/** The names Bun's binary goes by: `bun`, or `bun.native` where an installer's wrapper of that name runs it. */
+const bunNames = ["bun", "bun.native"]
+
+/**
+ * Whether `argv` is a `bun run`: its program's base name is `bun` or `bun.native`, at any path, and its first word that
+ * is not a flag is `run` (`bun run check`, `bun run --silent beep check run -- turbo`, `bun run <file> -- ci`).
+ *
+ * **Details**
+ *
+ * The command a person types to start the CLI, `bun run check` or `bun run beep ci preflight HEAD`, is the CLI's
+ * parent, and the process they usually kill. `bun <file>`, `bun x <tool>`, a shell, `lefthook`, `git` and `node` are
+ * not one.
+ *
+ * **Gotchas**
+ *
+ * A flag that takes a value written before `run` (`bun --cwd apps run x`) hides the `run`: such a parent is not taken
+ * for one, which leaves its child as unguarded against it as before, never signalled on a guess.
+ *
+ * @category predicates
+ */
+export const isBunRun = (argv: ReadonlyArray<string>): boolean => {
+  const program = O.flatMap(A.head(argv), (first) => A.last(Str.split("/")(first)))
+  const verb = A.findFirst(A.drop(argv, 1), (word) => !Str.startsWith("-")(word))
+  return O.exists(program, (name) => A.contains(bunNames, name)) && O.contains(verb, "run")
+}
 
 /** The programs that run a script named by their first argument, whose name alone says nothing. */
 const runners = ["bun", "node"]

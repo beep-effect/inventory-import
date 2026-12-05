@@ -365,8 +365,11 @@ describe("the push's plan", () => {
 })
 
 describe("a step's environment", () => {
-  it("is the clone's home, the push's budget file and run, and the step's ceilings, with no TMPDIR of the lease's, whatever tries to set HOME", () => {
-    const step: PrePushStep = { ...rootLaws, env: { HOME: "/elsewhere", SLOW_SHARD: "1/2" } }
+  it("keeps the clone home, short lease TMPDIR and read-only shared cache when a step requests overrides", () => {
+    const step: PrePushStep = {
+      ...rootLaws,
+      env: { HOME: "/elsewhere", TMPDIR: "/elsewhere/tmp", TURBO_CACHE: "local:rw", SLOW_SHARD: "1/2" }
+    }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
       env: { BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json", HOME: "/also-elsewhere" }
@@ -375,13 +378,14 @@ describe("a step's environment", () => {
       prePushStepEnv({
         step,
         home: "/clone/.scratch/preflight-home",
-        tmp: "/cache/beep/pre-push/0123456789abcdef/a9c2f0cf-4026531836-1234-98765-k3/tmp",
+        tmp: "/cache/beep/t/k3",
         push: O.some(push),
         recordedBy: { BEEP_CHECK_RECORD: "0" },
         cache: PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" })
       })
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
+      TMPDIR: "/cache/beep/t/k3",
       SLOW_SHARD: "1/2",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",

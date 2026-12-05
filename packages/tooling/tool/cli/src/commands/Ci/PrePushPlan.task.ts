@@ -148,9 +148,7 @@ export const prePushCache = Effect.fn("PrePush.cache")(function* (): Effect.fn.R
 
 /**
  * A step's environment: its own variables, its ceilings, the push's host variables, the recording that measures it,
- * its turbo cache (the shared folder read only, or the clone's own), and the clone's home last, so nothing replaces
- * it. `tmp`, the lease's temporary folder, is not handed to the step: its path is too long for a Unix socket made
- * under it, so a step keeps the host's TMPDIR.
+ * the push's cache policy, the lease's short TMPDIR and the clone's home. The last three take precedence.
  *
  * @category converting
  */
@@ -167,6 +165,7 @@ export const prePushStepEnv = (input: {
   ...O.match(input.push, { onNone: () => ({}), onSome: (push) => push.env }),
   ...input.recordedBy,
   ...pushCacheEnv(input.cache),
+  TMPDIR: input.tmp,
   HOME: input.home
 })
 
@@ -410,7 +409,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
 })
 
 /**
- * Runs a selected check under the host's TMPDIR. Capture mode retains the diagnostic for comparison on the draft path.
+ * Runs a selected check, its TMPDIR the lease's short `tmp` folder. Capture mode retains the diagnostic for comparison
+ * on the draft path.
  *
  * @category programs
  */
@@ -449,7 +449,9 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
     command: "bun",
     args: step.args,
     env: prePushStepEnv({ step, home, tmp, push, recordedBy, cache }),
-    live: !capture
+    live: !capture,
+    // The guard ends the step if the push is killed outright.
+    guarded: true
   })
   if (capture && Str.isNonEmpty(answer.stdout)) yield* Console.log(answer.stdout)
   if (capture && Str.isNonEmpty(answer.stderr)) yield* Console.error(answer.stderr)
