@@ -24,7 +24,7 @@
     // (`Review/ItemsOfRow.reference.ts`), never a `.context.ts` (Benjamin, 2026-11-26, and again on 2026-11-27).
     "prove": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit"
       ],
@@ -76,7 +76,7 @@
       // replayed as a run under another.
       "env": ["CI", "UPDATE_VERIFY_LOCK", "PROPERTY_RUNS"],
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit"
       ],
@@ -139,7 +139,7 @@
     // has it. The contract's `transit` brings what the contract is built on, as the kernel's does for the kit.
     "mutants:sample": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit",
         "@beep/repo-cli#transit"
@@ -206,7 +206,7 @@
     },
     "mutants": {
       "dependsOn": [
-        "@beep/repo-cli#patches:installed",
+        "@inventory/patches#patches:installed",
         "@inventory/kernel#transit",
         "@inventory/catalog-contract#transit",
         "@beep/repo-cli#transit"

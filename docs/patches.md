@@ -213,7 +213,7 @@ To give up on an edit instead: `rm -rf node_modules/@alchemy.run/domain && bun i
 | The file bun reads differing from the folder's files | bun would apply something else |
 | No line in `patchedDependencies` for it, a line for another resolution, or a patch file with no folder | bun applies only what is registered |
 | An installed package that does not hold what the patches write | The install is behind: `bun install` |
-| A task in a `turbo.json` that does not wait for `@beep/repo-cli#patches:installed` | It could run on an install that is behind (below) |
+| A task in a `turbo.json` that does not wait for `@inventory/patches#patches:installed` | It could run on an install that is behind (below) |
 
 `bun run beep patches prove` (`patches:prove` in `bun run check`) refuses a patch whose test passes, or does not run,
 beside the package with that one patch left out, and a test that fails for a later patch's sake.
@@ -221,7 +221,9 @@ beside the package with that one patch left out, and a test that fails for a lat
 ### Nothing runs on an install that is behind
 
 `bun run beep patches installed` (`patches:installed`) asks one thing: does `node_modules` hold what every file
-named in `patchedDependencies` writes? It reads no header, takes under a second and is never replayed.
+named in `patchedDependencies` writes? It reads no header, takes under a second and is never replayed. It is the
+patches folder's task (`@inventory/patches#patches:installed`), not the CLI's: every task that waits for it takes in
+its hash the package.json and turbo.json of the package it belongs to, and the CLI's change with every law.
 
 Every task that runs or type-checks code waits for it in `turbo.json`, whichever script started the task
 (`bun run test` and `bun run beep check proofs` as well as the checks), and when it fails none of them runs. The reason is the
