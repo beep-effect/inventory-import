@@ -22,8 +22,10 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -484,15 +486,16 @@ export const withoutSome: {
   ): Effect.fn.Return<Without, RepoError, Repo> {
     const said = yield* withoutPatches(set, name, appliesTo, into)
     if (O.isSome(said)) return patchPreparation.Stopped.make({ reason: said.value })
-    const refused = yield* Effect.reduce(
+    const refused = yield* Effect.filterMapEffect(
       set.patches,
-      () => A.empty<PatchFile>(),
-      (refused, file) =>
+      Filter.makeEffect((file) =>
         A.contains(out, file.name)
-          ? Effect.succeed(refused)
+          ? Effect.succeed(Result.failVoid)
           : Effect.map(gitApply(into, [], file.absolute), (answer) =>
-              answer.code === 0 ? refused : A.append(refused, file)
+              answer.code === 0 ? Result.failVoid : Result.succeed(file)
             )
+      ),
+      { concurrency: 1 }
     )
     return patchPreparation.Attempted.make({ refused })
   })

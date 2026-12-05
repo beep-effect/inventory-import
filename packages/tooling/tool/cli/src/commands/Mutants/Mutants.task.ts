@@ -25,6 +25,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -867,35 +868,33 @@ const whyProof = (messages: ReadonlyArray<string>) => {
   // not proved, and under it "    ✗ <command>: <how it stands>" for the import's rules. A "✗" line that names no rule
   // ("✗ DecideGroup is never accepted") is the report's own, and no rule.
   interface Walk {
-    readonly found: ReadonlyArray<string>
     readonly current: O.Option<string>
-    readonly under: ReadonlyArray<string>
+    readonly under: Chunk.Chunk<string>
   }
-  const close = (walk: Walk): ReadonlyArray<string> =>
-    O.match(walk.current, {
-      onNone: () => walk.found,
-      onSome: (rule) =>
-        A.append(walk.found, A.isReadonlyArrayNonEmpty(walk.under) ? `${rule} (${A.join(walk.under, ", ")})` : rule)
-    })
-  const walked = A.reduce(
+  const close = (walk: Walk): O.Option<string> =>
+    O.map(walk.current, (rule) => (Chunk.isNonEmpty(walk.under) ? `${rule} (${A.join(walk.under, ", ")})` : rule))
+  const [walked, closed] = A.mapAccum(
     lines(text),
-    { found: A.empty<string>(), current: O.none<string>(), under: A.empty<string>() } satisfies Walk,
-    (walk, line): Walk => {
+    { current: O.none<string>(), under: Chunk.empty<string>() } satisfies Walk,
+    (walk, line): readonly [Walk, O.Option<string>] => {
       const top = Str.match(topLine)(line)
       if (O.isSome(top)) {
-        return { found: close(walk), current: A.get(top.value, 1), under: [] }
+        return [{ current: A.get(top.value, 1), under: Chunk.empty() }, close(walk)]
       }
       const sub = Str.match(subLine)(line)
       if (O.isSome(sub) && O.isSome(walk.current)) {
-        return { ...walk, under: A.append(walk.under, `${sub.value[1]} ${sub.value[2]}`) }
+        return [{ ...walk, under: Chunk.append(walk.under, `${sub.value[1]} ${sub.value[2]}`) }, O.none()]
       }
       if (O.isSome(walk.current) && !Str.startsWith(" ")(line)) {
-        return { found: close(walk), current: O.none(), under: [] }
+        return [{ current: O.none(), under: Chunk.empty() }, close(walk)]
       }
-      return walk
+      return [walk, O.none()]
     }
   )
-  const found = A.filter(A.dedupe(close(walked)), (r) => !Str.startsWith("Import folds")(r))
+  const found = A.filter(
+    A.dedupe(A.getSomes(A.append(closed, close(walked)))),
+    (r) => !Str.startsWith("Import folds")(r)
+  )
   // Only "violated" is a rule noticing the change: the solver found a state and a command, and the real code broke
   // the rule on them. Every other standing is the prover not finishing, not reading the changed code, or not
   // confirming what it found, and none of those shows that a rule forbids the change.

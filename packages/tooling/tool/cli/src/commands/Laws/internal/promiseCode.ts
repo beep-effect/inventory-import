@@ -15,6 +15,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -289,15 +290,20 @@ export const readPromises = (input: { readonly file: string; readonly source: st
   if (Result.isFailure(whole)) return unreadAt(whole.failure)
   const program = whole.success.program
   const imported = importedNames(program)
-  const found: Array<PromiseAt> = []
-  // Each node once, from a list of its own rather than the stack, as the `try` law walks.
-  const left: Array<Placed> = [{ node: program, within: O.none() }]
-  while (A.isArrayNonEmpty(left)) {
-    const placed = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    const use = useOf(placed, imported)
-    if (O.isSome(use)) found.push(PromiseAt.make({ line: lineAt(placed.node.start), use: use.value }))
-    for (const next of A.reverse(placedUnder(placed.node))) left.push(next)
+  const walk = function* (): IterableIterator<Placed> {
+    const pending: Array<Placed> = [{ node: program, within: O.none() }]
+    while (A.isArrayNonEmpty(pending)) {
+      const placed = A.lastNonEmpty(pending)
+      pending.pop()
+      yield placed
+      for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+    }
   }
+  const found = Iterable.filterMap(
+    walk(),
+    Filter.fromPredicateOption((placed: Placed) =>
+      O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
+    )
+  )
   return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
 }

@@ -7,11 +7,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import * as MutableHashMap from "effect/MutableHashMap"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 
 import type * as React from "react"
 
@@ -124,27 +123,58 @@ export type CellEditor = {
 export type RowAction = { readonly label: string; readonly onSelect: () => void }
 
 /**
- * One facet choice's spellings, each with the rows that have it, in the order first met. A hash map, not a plain
- * record: a spelling `__proto__` or `constructor` is counted like any other.
+ * The row count and first occurrence of each spelling of a facet choice, including reserved property names.
  *
  * @category models
  */
-export type SpellingTally = MutableHashMap.MutableHashMap<string, number>
+export type SpellingTally = HashMap.HashMap<string, { readonly count: number; readonly first: number }>
 
 /**
- * Counts one more row of `spelling` in a facet choice's tally.
+ * Returns the tally with one more row of the given spelling. The first occurrence breaks ties when naming the choice.
  *
- * @category programs
+ * @category combinators
  */
-export const tallySpelling =
-  (tally: SpellingTally) =>
-  (spelling: string): void => {
-    MutableHashMap.set(
-      tally,
-      spelling,
-      O.match(MutableHashMap.get(tally, spelling), { onNone: () => 1, onSome: (count) => count + 1 })
+export const tallySpelling: {
+  /**
+   * Data-last form.
+   *
+   * **Example** (Counting the next spelling in a pipe)
+   *
+   * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import type { SpellingTally } from "@inventory/review/Region/ReviewRegion.rules"
+   * import { tallySpelling } from "@inventory/review/Region/ReviewRegion.rules"
+   *
+   * const empty: SpellingTally = HashMap.empty()
+   * empty.pipe(tallySpelling("Blue"))
+   * ```
+   */
+  (spelling: string): (tally: SpellingTally) => SpellingTally
+  /**
+   * Data-first form.
+   *
+   * **Example** (Counting the first spelling)
+   *
+   * ```ts
+   * import * as HashMap from "effect/HashMap"
+   * import type { SpellingTally } from "@inventory/review/Region/ReviewRegion.rules"
+   * import { tallySpelling } from "@inventory/review/Region/ReviewRegion.rules"
+   *
+   * const empty: SpellingTally = HashMap.empty()
+   * tallySpelling(empty, "Blue")
+   * ```
+   */
+  (tally: SpellingTally, spelling: string): SpellingTally
+} = dual(2, (tally: SpellingTally, spelling: string): SpellingTally =>
+  HashMap.modifyAt(tally, spelling, (old) =>
+    O.some(
+      O.match(old, {
+        onNone: () => ({ count: 1, first: HashMap.size(tally) }),
+        onSome: (entry) => ({ ...entry, count: entry.count + 1 })
+      })
     )
-  }
+  )
+)
 
 /**
  * The spelling most rows of a facet choice have, the first met winning a tie; `fallback` where none was counted.
@@ -154,12 +184,8 @@ export const tallySpelling =
 export const mostSpelled =
   (tally: SpellingTally) =>
   (fallback: string): string =>
-    O.match(
-      A.head(
-        A.sort(
-          A.fromIterable(tally),
-          Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count)
-        )
-      ),
-      { onNone: () => fallback, onSome: ([spelling]) => spelling }
-    )
+    HashMap.reduce(tally, { spelling: fallback, count: 0, first: 0 }, (best, entry, spelling) =>
+      entry.count > best.count || (entry.count === best.count && entry.first < best.first)
+        ? { ...entry, spelling }
+        : best
+    ).spelling

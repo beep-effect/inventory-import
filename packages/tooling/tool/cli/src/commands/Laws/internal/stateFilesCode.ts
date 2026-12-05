@@ -20,6 +20,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -289,8 +290,10 @@ export const readModuleImports = (input: {
 /** A path from the root with each `.` and `..` worked out: `packages/x/src/a/../b.ts` is `packages/x/src/b.ts`. */
 const normalised = (path: string): string =>
   A.join(
-    A.reduce(Str.split("/")(path), A.empty<string>(), (kept, part) =>
-      part === "." || Str.isEmpty(part) ? kept : part === ".." ? A.dropRight(kept, 1) : A.append(kept, part)
+    Chunk.reverse(
+      A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
+        part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
+      )
     ),
     "/"
   )

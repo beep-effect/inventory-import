@@ -19,6 +19,7 @@ import * as Path from "effect/Path"
 import * as Random from "effect/Random"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -222,25 +223,37 @@ export const capture = Effect.fn("capture")(function* (input: {
   }): Effect.fn.Return<FileCapture, SourceUnreadable | OutboxUnwritable> {
     const { source, file } = part
     const last = lastOf({ root: source.root, file })
-    let after = O.map(last, (entry) => entry.cursor)
-    let entry = O.none<LedgerEntry>()
-    const segments: Array<Segment> = []
-    const redactions: Array<RedactionCount> = []
-    while (true) {
-      const chunk = yield* reader.read(ReadRequest.make({ source, file, after }))
-      if (O.isNone(chunk)) break
-      const read = yield* sha256(chunk.value.bytes)
-      // A file rewritten whole is kept again only when its bytes changed.
-      if (Cursor.guards.Whole(chunk.value.cursor) && O.exists(last, (previous) => previous.read === read)) break
-      const kept = yield* keep({ source, file, cursor: chunk.value.cursor, bytes: chunk.value.bytes })
-      segments.push(kept.segment)
-      redactions.push(...kept.redactions)
-      entry = O.some(LedgerEntry.make({ root: source.root, file, cursor: chunk.value.cursor, read }))
-      if (Cursor.guards.Whole(chunk.value.cursor)) break
-      after = O.some(chunk.value.cursor)
+    const chunks = yield* Stream.paginate(
+      O.map(last, (entry) => entry.cursor),
+      Effect.fnUntraced(function* (after): Effect.fn.Return<
+        readonly [
+          ReadonlyArray<{
+            readonly segment: Segment
+            readonly redactions: ReadonlyArray<RedactionCount>
+            readonly entry: LedgerEntry
+          }>,
+          O.Option<O.Option<Cursor>>
+        ],
+        SourceUnreadable | OutboxUnwritable
+      > {
+        const chunk = yield* reader.read(ReadRequest.make({ source, file, after }))
+        if (O.isNone(chunk)) return [[], O.none<O.Option<Cursor>>()] as const
+        const read = yield* sha256(chunk.value.bytes)
+        // A file rewritten whole is kept again only when its bytes changed.
+        const cursor = chunk.value.cursor
+        const whole = Cursor.guards.Whole(cursor)
+        if (whole && O.exists(last, (previous) => previous.read === read))
+          return [[], O.none<O.Option<Cursor>>()] as const
+        const kept = yield* keep({ source, file, cursor, bytes: chunk.value.bytes })
+        const entry = LedgerEntry.make({ root: source.root, file, cursor, read })
+        return [[{ ...kept, entry }], whole ? O.none<O.Option<Cursor>>() : O.some(O.some(cursor))] as const
+      })
+    ).pipe(Stream.runCollect)
+    return {
+      segments: A.map(chunks, (one) => one.segment),
+      redactions: A.flatMap(chunks, (one) => one.redactions),
+      entry: O.map(A.last(chunks), (one) => one.entry)
     }
-    const captured: FileCapture = { segments, redactions, entry }
-    return captured
   })
 
   /** One source: its receipt, and what it captured. */

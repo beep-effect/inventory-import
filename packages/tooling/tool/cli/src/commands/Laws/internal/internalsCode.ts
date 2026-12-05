@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -366,32 +367,44 @@ export const readLinks = (input: { readonly file: string; readonly source: strin
   const { program } = parseSync(input.file, input.source)
   if (!isNode(program)) return []
   const lineAt = linesOf(input.source)
-  const found: Array<Link> = []
-  const walk = (node: Node): void => {
-    if (A.contains(linking, node.type)) {
-      const specifier = O.flatMap(child(node, "source"), stringValueOf)
-      if (O.isSome(specifier)) {
-        const names = namesOf(node)
-        const exported =
-          node.type === "ExportAllDeclaration" ? nameOf(O.getOrElse(child(node, "exported"), () => node)) : ""
-        found.push({
-          specifier: specifier.value,
-          line: lineAt(node.start),
-          reexport: node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration",
-          all: node.type === "ExportAllDeclaration" && Str.isEmpty(exported),
-          typeOnly: node.type === "TSImportType" || isTyped(node),
-          typeNames: A.map(
-            A.filter(names, (named) => named.typed),
-            (named) => named.name
-          ),
-          locals: node.type === "ImportDeclaration" ? A.map(names, (named) => named.local) : []
-        })
+  const walk = function* (): IterableIterator<Node> {
+    yield program
+    const pending = [children(program)[Symbol.iterator]()]
+    while (A.isArrayNonEmpty(pending)) {
+      const next = A.lastNonEmpty(pending).next()
+      if (next.done === true) {
+        pending.pop()
+      } else {
+        yield next.value
+        pending.push(children(next.value)[Symbol.iterator]())
       }
     }
-    for (const next of children(node)) walk(next)
   }
-  walk(program)
-  return found
+  return A.fromIterable(
+    Iterable.filterMap(
+      walk(),
+      Filter.fromPredicateOption((node: Node): O.Option<Link> => {
+        if (!A.contains(linking, node.type)) return O.none()
+        return O.map(O.flatMap(child(node, "source"), stringValueOf), (specifier) => {
+          const names = namesOf(node)
+          const exported =
+            node.type === "ExportAllDeclaration" ? nameOf(O.getOrElse(child(node, "exported"), () => node)) : ""
+          return {
+            specifier,
+            line: lineAt(node.start),
+            reexport: node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration",
+            all: node.type === "ExportAllDeclaration" && Str.isEmpty(exported),
+            typeOnly: node.type === "TSImportType" || isTyped(node),
+            typeNames: A.map(
+              A.filter(names, (named) => named.typed),
+              (named) => named.name
+            ),
+            locals: node.type === "ImportDeclaration" ? A.map(names, (named) => named.local) : []
+          }
+        })
+      })
+    )
+  )
 }
 
 /** The name a reference starts with: `A` of `A`, of `A.B` and of `A.B.C`. */

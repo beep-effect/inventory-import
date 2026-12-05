@@ -9,6 +9,7 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -236,38 +237,47 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
     const queue = get(keptQueue(id))
     const settling = settlingIds(queue)
     const tab = get(thisTab)
-    return A.reduce(queue, R.empty<string, LineShown>(), (lines, entry) => {
-      const { command } = entry.act
-      if (!isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId)) return lines
-      const decision = S.decodeOption(FlagsText)(command.flags)
-      const saved = O.map(
-        A.findFirst(read.value.decisions, (row) => row.row === command.row),
-        (row) => row.decision
-      )
-      const refused = ReviewActEntry.guards.NotSaved(entry)
-        ? O.map(entry.refusal, ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence)
-        : O.none()
-      const overtaken =
-        ReviewActEntry.guards.Held(entry) &&
-        !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
-      const side = Side.make({
-        decision,
-        madeOn: command.madeOn,
-        here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
-        overtaken,
-        refused
+    const shown = A.filterMap(
+      queue,
+      Filter.fromPredicateOption((entry) => {
+        const { command } = entry.act
+        if (!isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId)) return O.none()
+        const decision = S.decodeOption(FlagsText)(command.flags)
+        const saved = O.map(
+          A.findFirst(read.value.decisions, (row) => row.row === command.row),
+          (row) => row.decision
+        )
+        const refused = ReviewActEntry.guards.NotSaved(entry)
+          ? O.map(
+              entry.refusal,
+              ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence
+            )
+          : O.none()
+        const overtaken =
+          ReviewActEntry.guards.Held(entry) &&
+          !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
+        const side = Side.make({
+          decision,
+          madeOn: command.madeOn,
+          here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
+          overtaken,
+          refused
+        })
+        return O.some({ row: command.row, side, saved, overtaken })
       })
-      const earlier = O.match(R.get(lines, command.row), { onNone: () => [], onSome: (line) => line.sides })
-      return {
-        ...lines,
-        [command.row]: {
-          sides: A.append(earlier, side),
-          theirs: O.some(saved),
+    )
+    return R.map(
+      A.groupBy(shown, ({ row }) => row),
+      (entries) => {
+        const latest = A.lastNonEmpty(entries)
+        return {
+          sides: A.map(entries, ({ side }) => side),
+          theirs: O.some(latest.saved),
           going: O.none(),
-          since: overtaken
+          since: latest.overtaken
         }
       }
-    })
+    )
   })
 )
 

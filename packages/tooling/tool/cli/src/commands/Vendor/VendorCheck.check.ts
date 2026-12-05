@@ -19,6 +19,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -493,7 +495,7 @@ const problem = (finding: VendorCheckFinding): Checked => ({ problems: [finding]
 const merge = (all: ReadonlyArray<Checked>): Checked => ({
   problems: A.flatMap(all, (one) => one.problems),
   patched: A.flatMap(all, (one) => one.patched),
-  counted: A.reduce(all, 0, (sum, one) => sum + one.counted)
+  counted: Num.sumAll(Iterable.map(all, (one) => one.counted))
 })
 
 /**

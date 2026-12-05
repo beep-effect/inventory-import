@@ -32,7 +32,9 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -474,14 +476,13 @@ const carriedAgainst = (input: {
     )
   )
   // Lines that share a source share one total: each group is the sources reached from one another through a line.
-  let groups: ReadonlyArray<{ readonly sources: ReadonlyArray<string>; readonly lines: ReadonlyArray<string> }> = []
-  for (const file of lines) {
+  type Group = { readonly sources: ReadonlyArray<string>; readonly lines: ReadonlyArray<string> }
+  const groups = A.reduce(lines, A.empty<Group>(), (groups, file) => {
     const sources = A.filter(A.dedupe(fromOf(file)), onMain)
-    if (A.isReadonlyArrayEmpty(sources)) continue
-    const meets = (group: { readonly sources: ReadonlyArray<string> }) =>
-      A.some(group.sources, (source) => A.contains(sources, source))
+    if (A.isReadonlyArrayEmpty(sources)) return groups
+    const meets = (group: Group) => A.some(group.sources, (source) => A.contains(sources, source))
     const joined = A.filter(groups, meets)
-    groups = A.append(
+    return A.append(
       A.filter(groups, (group) => !meets(group)),
       {
         sources: A.dedupe(
@@ -496,7 +497,7 @@ const carriedAgainst = (input: {
         )
       }
     )
-  }
+  })
   const count = (file: string): number => O.getOrElse(R.get(input.now, file), () => 0)
   const over = A.flatMap(groups, (group) => {
     const held = A.reduce(group.sources, 0, (sum, source) => sum + O.getOrElse(R.get(input.before, source), () => 0))
@@ -1052,18 +1053,22 @@ const ledgerPartsAt = Effect.fn("ledger.ledgerPartsAt")(function* (at: {
 export const joinParts =
   <V>(read: { readonly decode: (text: string) => O.Option<Readonly<Record<string, V>>>; readonly what: string }) =>
   (at: { readonly shard: string } & LedgerParts): Result.Result<Readonly<Record<string, V>>, string> => {
-    let joined: Readonly<Record<string, V>> = {}
-    for (const part of at.parts) {
-      const decoded = read.decode(part.text)
-      if (O.isNone(decoded)) return Result.fail(`${part.path} is not a ledger: ${read.what}`)
-      for (const [file, value] of R.toEntries(decoded.value)) {
-        const own = shardFor(at)(file)
-        if (own !== part.path)
-          return Result.fail(`${file}  is in ${part.path} but is a file of another package: move its line to ${own}`)
-        joined = { ...joined, [file]: value }
-      }
-    }
-    return Result.succeed(joined)
+    const partOf = shardFor(at)
+    const entries = Result.all(
+      Iterable.map(at.parts, (part) => {
+        const decoded = read.decode(part.text)
+        if (O.isNone(decoded)) return Result.fail(`${part.path} is not a ledger: ${read.what}`)
+        return Result.all(
+          Iterable.map(R.toEntries(decoded.value), ([file, value]) => {
+            const own = partOf(file)
+            return own === part.path
+              ? Result.succeed(Tuple.make(file, value))
+              : Result.fail(`${file}  is in ${part.path} but is a file of another package: move its line to ${own}`)
+          })
+        )
+      })
+    )
+    return Result.map(entries, (parts) => R.fromEntries(A.flatten(parts)))
   }
 
 /** A ledger as its JSON file holds it: each file with its line, a number of places or a carried line. */
@@ -1496,13 +1501,26 @@ export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<s
   }): Effect.fn.Return<Result.Result<O.Option<Readonly<Record<string, V>>>, string>, RepoError, Repo> {
     const parts = yield* ledgerPartsAt(at)
     if (A.isReadonlyArrayEmpty(parts)) return Result.succeed(O.none())
-    let joined: Readonly<Record<string, V>> = {}
-    for (const part of parts) {
-      const decoded = decode(part.text)
-      if (O.isNone(decoded)) return Result.fail(`${part.path} on main is not a ledger, so nothing could be compared`)
-      joined = { ...joined, ...decoded.value }
-    }
-    return Result.succeed(O.some(joined))
+    const entries = Result.all(
+      Iterable.map(parts, (part) => {
+        const decoded = decode(part.text)
+        if (O.isNone(decoded)) {
+          return Result.fail(`${part.path} on main is not a ledger, so nothing could be compared`)
+        }
+        const record: Readonly<Record<PropertyKey, V>> = decoded.value
+        return Result.succeed(
+          A.filterMap(
+            Reflect.ownKeys(record),
+            Filter.fromPredicateOption((key) =>
+              Object.prototype.propertyIsEnumerable.call(record, key)
+                ? O.some(Tuple.make(key, Reflect.get(record, key)))
+                : O.none()
+            )
+          )
+        )
+      })
+    )
+    return Result.map(entries, (parts) => O.some(R.fromEntries(A.flatten(parts))))
   })
 
 /**
