@@ -230,7 +230,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
           Forbidden | Result.Result<{ readonly seq: number; readonly rows: number }, FileProblem> | StorageUnavailable
         > {
           const refused = yield* imports.putChunk({ ...request, payload: originalPiece }).pipe(as(member), Effect.flip)
-          expect(S.is(UploadNotFound)(refused)).toBe(true)
+          expect(UploadNotFound.is(refused)).toBe(true)
           const discarded = yield* imports.discardUpload(request).pipe(as(member))
           expect(discarded).toEqual(uploadDiscard(false))
         }),
@@ -243,7 +243,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
       const before = yield* Ref.get(ref)
       for (const member of [dana, elena]) {
         const refused = yield* imports.finishUpload(request).pipe(as(member), Effect.result)
-        expect(Result.isFailure(refused) && S.is(UploadNotFound)(refused.failure)).toBe(true)
+        expect(Result.isFailure(refused) && UploadNotFound.is(refused.failure)).toBe(true)
         const state = yield* Ref.get(ref)
         expect(state.drafts).toEqual(before.drafts)
         expect(state.activity).toEqual(before.activity)

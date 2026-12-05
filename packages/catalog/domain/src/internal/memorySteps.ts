@@ -444,10 +444,10 @@ export const commitStep: {
  * **Example** (The same decision sent again keeps its author and moves who saved it last)
  *
  * ```ts
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { withSaved } from "./memorySteps.ts"
  *
- * const decision = decisionFromFlags({ kept: true })
+ * const decision = RowDecision.fromFlags({ kept: true })
  * const set = { rowId: "row-2", json: '{"kept":true}', decision }
  * const first = withSaved([], { sets: [set], clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0 })
  * const again = withSaved(first, { sets: [set], clear: [], author: "Ben", authorId: "ben", savedAt: 2, savedOn: 1 })
@@ -465,10 +465,10 @@ export const withSaved: {
    * **Example** (Record who saved a new row decision)
    *
    * ```ts
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { withSaved } from "./memorySteps.ts"
    *
-   * const decision = decisionFromFlags({ kept: true })
+   * const decision = RowDecision.fromFlags({ kept: true })
    * const save = {
    *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
    *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0
@@ -493,10 +493,10 @@ export const withSaved: {
    * **Example** (Record who saved a new row decision)
    *
    * ```ts
-   * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { withSaved } from "./memorySteps.ts"
    *
-   * const decision = decisionFromFlags({ kept: true })
+   * const decision = RowDecision.fromFlags({ kept: true })
    * const save = {
    *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
    *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0

@@ -17,6 +17,8 @@ import * as Str from "effect/String"
 import { generateSpec } from "har-to-openapi"
 import { InputData, jsonInputForTargetLanguage, quicktype } from "quicktype-core"
 
+import { JsonValue, UnknownValue } from "@beep/schema/Wire"
+
 import { ShapeInferenceFailed } from "./Shapes.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -35,9 +37,6 @@ export interface ShapeInferenceShape {
   readonly openApi: (har: S.JsonObject) => Effect.Effect<S.JsonObject, ShapeInferenceFailed>
 }
 
-const decodeJson = S.decodeEffect(S.fromJsonString(S.Json))
-// The document as JSON text holds it: a key whose value is undefined is left out, as JSON leaves it out.
-const asJsonText = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
 const toObject = S.decodeEffect(S.fromJsonString(S.JsonObject))
 type HarInput = Parameters<typeof generateSpec>[0]
 const isHar = (value: S.JsonObject): value is S.JsonObject & HarInput => P.hasProperty(value.log, "entries")
@@ -63,7 +62,9 @@ const jsonSchema: ShapeInferenceShape["jsonSchema"] = Effect.fnUntraced(function
     catch: failed("quicktype")
   })
   const lines = result.lines
-  return yield* decodeJson(A.join(lines, "\n")).pipe(Effect.mapError(failed("quicktype")))
+  return yield* Effect.fromResult(JsonValue.FromJson.decodeResult(A.join(lines, "\n"))).pipe(
+    Effect.mapError(failed("quicktype"))
+  )
 })
 
 const openApi: ShapeInferenceShape["openApi"] = Effect.fnUntraced(function* (
@@ -86,7 +87,10 @@ const openApi: ShapeInferenceShape["openApi"] = Effect.fnUntraced(function* (
       }),
     catch: failed("har-to-openapi")
   })
-  const text = yield* asJsonText(result.spec).pipe(Effect.mapError(failed("har-to-openapi")))
+  // The document as JSON text holds it: a key whose value is undefined is left out, as JSON leaves it out.
+  const text = yield* UnknownValue.FromJson.encodeUnknownEffect(result.spec).pipe(
+    Effect.mapError(failed("har-to-openapi"))
+  )
   return yield* toObject(text).pipe(Effect.mapError(failed("har-to-openapi")))
 })
 

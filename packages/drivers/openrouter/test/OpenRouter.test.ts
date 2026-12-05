@@ -44,6 +44,7 @@ import type { ModelAnswer } from "@beep/openrouter/OpenRouterModel"
 import { ModelId, ModelPrompt } from "@beep/openrouter/OpenRouterModel"
 import type { ScriptedReply } from "@beep/openrouter/OpenRouterTest"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { $I } from "../src/internal/identity.ts"
 import { ask } from "../src/internal/plan.ts"
@@ -90,7 +91,9 @@ class LoggedWarning extends S.Opaque<LoggedWarning, { readonly brand: unique sym
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
     annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))
   }).pipe($I.annotate("LoggedWarning", { description: "A warning the structured logger wrote" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /** An Info line as `Logger.consoleStructured` writes it: the one line a model call ends with. */
 class LoggedInfo extends S.Opaque<LoggedInfo, { readonly brand: unique symbol }>()(
@@ -100,7 +103,9 @@ class LoggedInfo extends S.Opaque<LoggedInfo, { readonly brand: unique symbol }>
     message: S.Unknown.pipe(S.annotateKey({ description: "What was logged" })),
     annotations: S.Record(S.String, S.Unknown).pipe(S.annotateKey({ description: "The log's annotations, by key" }))
   }).pipe($I.annotate("LoggedInfo", { description: "An Info line the structured logger wrote" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /** `LoggedInfo` as the logger wrote it. */
 declare namespace LoggedInfo {
@@ -115,10 +120,10 @@ declare namespace LoggedInfo {
 const structuredLogs = Logger.layer([Logger.consoleStructured])
 
 /** The warnings the test's console holds, each the object the structured logger wrote, in order. */
-const warnings = Effect.map(TestConsole.logLines, A.filter(S.is(LoggedWarning)))
+const warnings = Effect.map(TestConsole.logLines, A.filter(LoggedWarning.is))
 
 /** The Info lines the test's console holds, in order. */
-const outcomes = Effect.map(TestConsole.logLines, A.filter(S.is(LoggedInfo)))
+const outcomes = Effect.map(TestConsole.logLines, A.filter(LoggedInfo.is))
 
 const greet = OpenRouter.pipe(Effect.flatMap((openRouter) => pipe(prompt, openRouter.generateObject(Greeting))))
 const failure = greet.pipe(Effect.flip)
@@ -270,7 +275,7 @@ describe("a scripted model", () => {
         "gives up after the policy's retries, as busy",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ModelAnswer<Greeting>, OpenRouter> {
           const error = yield* failure
-          expect(S.is(ModelUnavailable)(error)).toBe(true)
+          expect(ModelUnavailable.is(error)).toBe(true)
           expect(error).toMatchObject({ trouble: "Busy", retryable: true })
           expect(calls()).toBe(3)
         })
@@ -667,7 +672,7 @@ describe("over OpenRouter's real client", () => {
         const [first] = MutableRef.get(requests)
         assertDefined(first)
         assertSome(Headers.get(first.headers, "authorization"), `Bearer ${syntheticKey}`)
-        const body = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(first.body)
+        const body = yield* UnknownValue.FromJson.decodeEffect(first.body)
         expect(body).toMatchObject({
           model: "anthropic/claude-haiku-5.5",
           models: ["anthropic/claude-haiku-5.5", "openai/gpt-5.5", "google/gemini-3.8-flash"],
@@ -708,7 +713,7 @@ describe("over OpenRouter's real client", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ModelUnavailable, OpenRouter> {
           yield* greet
           const request = MutableRef.get(requestBody)
-          const body = yield* S.decodeEffect(S.fromJsonString(S.Unknown))(request)
+          const body = yield* UnknownValue.FromJson.decodeEffect(request)
           expect(body).toHaveProperty("messages", [{ role: "user", content: "Say hello." }])
           expect(body).not.toHaveProperty("max_tokens")
         })
@@ -794,7 +799,7 @@ describe("over OpenRouter's real client", () => {
           const [entry] = entries
           assertDefined(entry)
           expect(entry.annotations["ai.detail"]).not.toContain(forbiddenText)
-          const serialized = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(entries)
+          const serialized = yield* UnknownValue.FromJson.encodeEffect(entries)
           expect(serialized).not.toContain(forbiddenText)
           expect(entry).toMatchObject({
             message: "Model call failed",
@@ -972,7 +977,7 @@ describe("over OpenRouter's real client", () => {
 it.effect(
   "ModelPolicy's defaults are today's policy",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const decoded = yield* S.decodeEffect(ModelPolicy)({})
+    const decoded = yield* ModelPolicy.decodeEffect({})
     expect(decoded).toEqual(ModelPolicy.make({}))
     expect(Duration.toMillis(ModelPolicy.default.attemptTimeout)).toBe(15_000)
     expect(ModelPolicy.default.retries).toBe(2)
@@ -984,7 +989,7 @@ it.effect(
 it.effect(
   "settings enable the model and leave fallbacks empty by default",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const decoded = yield* S.decodeEffect(OpenRouterSettings)({ model })
+    const decoded = yield* OpenRouterSettings.decodeEffect({ model })
     expect(decoded).toEqual(OpenRouterSettings.make({ model }))
     expect(decoded).toMatchObject({ enabled: true, fallbackModels: [] })
   })
@@ -1074,7 +1079,7 @@ describe("the one line a model call ends with", () => {
           ])
           expect(A.map(entries, (entry) => R.has(entry.annotations, "ai.detail"))).toEqual([false])
           const everything = yield* TestConsole.logLines
-          const written = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(everything)
+          const written = yield* UnknownValue.FromJson.encodeEffect(everything)
           expect(written).not.toContain(secret)
         })
       )

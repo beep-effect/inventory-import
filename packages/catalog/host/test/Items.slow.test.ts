@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
@@ -454,7 +453,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(edited.name).toBe(payload.name)
       expect(retry).toEqual(edited)
       assertTrue(Result.isFailure(stale), "the conflicting revision must be refused")
-      assertTrue(S.is(ItemChanged)(stale.failure), "the conflicting revision must return ItemChanged")
+      assertTrue(ItemChanged.is(stale.failure), "the conflicting revision must return ItemChanged")
       expect(stale.failure.item).toEqual(edited)
       const final = yield* items.list()
       const stored = A.findFirst(final, (item) => item.id === original.id)
@@ -509,7 +508,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       expect(taken).toEqual(TookBack.cases.TookBack.make({}))
       const refused = yield* items.edit({ params: { id }, payload }).pipe(Effect.result)
       assertTrue(Result.isFailure(refused), "editing a removed item must fail")
-      assertTrue(S.is(ItemNotFound)(refused.failure), "the removed item must return ItemNotFound")
+      assertTrue(ItemNotFound.is(refused.failure), "the removed item must return ItemNotFound")
       const after = yield* items.list()
       assertNone(A.findFirst(after, (item) => item.id === id))
       const edits =

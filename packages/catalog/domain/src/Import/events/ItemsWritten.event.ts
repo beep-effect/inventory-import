@@ -30,7 +30,10 @@ export class Event extends Domain.Event(
     ...ItemWriteTotals.fields
   },
   $I.named("ItemsWritten", { description: "The items for the import's confirmed plan were written" })
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly is = S.is(this)
+}
 
 export declare namespace Event {
   /**

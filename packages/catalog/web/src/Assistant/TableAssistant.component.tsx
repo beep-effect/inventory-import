@@ -14,7 +14,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ArrowUp, ChevronRight, MessageSquarePlus, Sparkles, Undo2, X } from "lucide-react"
@@ -56,8 +55,6 @@ import { Conversation } from "./values/Conversation.value.ts"
 import { Entry } from "./values/Entry.value.ts"
 import { NewEntry, savedEntry } from "./values/NewEntry.value.ts"
 import type { ViewState } from "./values/ViewState.value.ts"
-
-const readPrompt = S.decodeOption(ViewRequest.fields.prompt)
 
 /** For `lastLineOf`: brings the newest line of that table's conversation into view, a frame later, when it is drawn. */
 const bringNewest = (now: LastLine): void => {
@@ -128,7 +125,7 @@ export function TableAssistant(props: TableAssistantProps) {
   })
 
   const send = (words: string) =>
-    O.map(readPrompt(words), (typed) => {
+    O.map(ViewRequest.Prompt.decodeOption(words), (typed) => {
       if (O.isSome(pending)) return
       setUi((now) => ({ ...now, prompt: "" }))
       setOut(O.some(typed))
@@ -460,7 +457,7 @@ export function TableAssistant(props: TableAssistantProps) {
               type="submit"
               size="icon"
               aria-label="Send"
-              disabled={O.isSome(pending) || O.isNone(readPrompt(prompt))}
+              disabled={O.isSome(pending) || O.isNone(ViewRequest.Prompt.decodeOption(prompt))}
             >
               <ArrowUp />
             </Button>

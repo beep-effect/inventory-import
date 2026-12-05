@@ -16,9 +16,7 @@
  * - asks `tsgolint` (the linter `tsrs-lint` is a port of, and the one that says it) which project each file has, and
  *   fails on a file that has none, JavaScript included.
  *
- * Two folders are left out, each by name and each a named exception (`leftOut`): `.agents/`, the agent skills,
- * vendored as they were published, most from other people and some from beep-effect; and `scratchpad/`,
- * where an idea is tried under the type-checker only and this law applies when its code graduates into a package.
+ * The agent skills are vendored as published and excluded.
  *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -33,8 +31,9 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
-import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -48,18 +47,16 @@ import { loosenedProfile, typedRuleReport, typedRuleSilencings } from "./interna
 const profile = ".oxlintrc.deprecated-apis.jsonc"
 
 /** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = S.is(CodeFile)
 
 /**
  * The folders that are not read, each from the root with its closing slash. `.agents/` holds the agent skills, copied
  * as they were published and never run by the app or its checks: 16 of its 18 code files are other people's, and two
  * (the ontology auditor's script and its test) are from Benjamin's own beep-effect. One of the others reads deprecated
  * CSS properties on purpose, to report a page that uses them. Leaving the folder out is his decision
- * (explorations/ideal-architecture/DECISIONS.md, 2026-11-22). The scratchpad is left out by the decision of the same
- * day that made it: the laws on how code is written apply to an experiment when it graduates into a package.
+ * (explorations/ideal-architecture/DECISIONS.md, 2026-11-22).
  * Anything else git would commit is read, a new folder included.
  */
-const leftOut: ReadonlyArray<string> = [".agents/", `${scratchpadFolder}/`]
+const leftOut: ReadonlyArray<string> = [".agents/"]
 
 /**
  * Whether a directive (`internal/directives.ts`) turns this rule off: it names it, under any plugin's spelling, or
@@ -142,7 +139,32 @@ export const DeprecatedApisFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("DeprecatedApisFinding", {
     description: "No deprecated API is used, or each use, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    deprecatedApisSentence: schema.match({
+      Clean: () => out("deprecated:check OK  no deprecated API is used (.agents/ is not read)"),
+      Refused: () => fail("a deprecated API is used. Move to what its note names:"),
+      At: ({ note, place }) => err(`${place}  ${note}`),
+      Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
+      Unread: ({ listed, read }) =>
+        fail(`oxlint read ${read} of the ${listed} files it was handed: none may be passed over`),
+      Unowned: ({ file }) =>
+        fail(
+          `${file} is in no tsconfig, so it is read without its package's types: include it in one the nearest tsconfig.json above it references, or the root's`
+        ),
+      Loosened: ({ why }) =>
+        fail(
+          `${profile} must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: ${why}`
+        ),
+      Silenced: ({ directive: written, place }) =>
+        fail(`${place} turns the rule off (${written}): no comment does. Move to what the note names`)
+    })
+  }))
 )
 
 export type DeprecatedApisFinding = typeof DeprecatedApisFinding.Type
@@ -343,30 +365,6 @@ export declare namespace DeprecatedApisFinding {
 
 const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const deprecatedApisSentence: (finding: DeprecatedApisFinding) => Line = DeprecatedApisFinding.match({
-  Clean: () => out("deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"),
-  Refused: () => fail("a deprecated API is used. Move to what its note names:"),
-  At: ({ note, place }) => err(`${place}  ${note}`),
-  Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
-  Unread: ({ listed, read }) =>
-    fail(`oxlint read ${read} of the ${listed} files it was handed: none may be passed over`),
-  Unowned: ({ file }) =>
-    fail(
-      `${file} is in no tsconfig, so it is read without its package's types: include it in one the nearest tsconfig.json above it references, or the root's`
-    ),
-  Loosened: ({ why }) =>
-    fail(
-      `${profile} must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: ${why}`
-    ),
-  Silenced: ({ directive: written, place }) =>
-    fail(`${place} turns the rule off (${written}): no comment does. Move to what the note names`)
-})
-
 /** What `tsgolint` is asked: these files, with these rules. With no rule it only finds each file's project. */
 class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -376,9 +374,13 @@ class OwnersRequest extends S.Opaque<OwnersRequest, { readonly brand: unique sym
       rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules to run: none" }))
     }).pipe(S.Array, S.annotateKey({ description: "The files, by the rules to run on them" }))
   }).pipe($I.annotate("OwnersRequest", { description: "A request to tsgolint in its headless mode" }))
-) {}
-
-const asRequest = S.encodeEffect(S.fromJsonString(OwnersRequest))
+) {
+  static readonly FromJson = S.fromJsonString(OwnersRequest).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 /**
  * Reads every code file git would commit, from the repository's root.
@@ -399,7 +401,7 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
   // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
   // quoted name is no file. No pathspec either: a code file in a folder nobody thought of is still listed.
   const listed = yield* committedFiles(
-    (file) => isCode(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
+    (file) => CodeFile.is(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
   )
   if (Result.isFailure(listed)) {
     return A.of<DeprecatedApisFinding>(DeprecatedApisFinding.cases.Unlisted.make({ why: listed.failure }))
@@ -411,7 +413,7 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
   /** The files with no project, by the summary `tsgolint` logs: no summary is not an empty one. */
   const unowned = Effect.gen(function* () {
     // `OwnersRequest` holds no check over its types, so its make refuses nothing; the encode is what can fail.
-    const request = yield* asRequest(
+    const request = yield* OwnersRequest.FromJson.encodeEffect(
       OwnersRequest.make({
         version: 2,
         configs: [{ file_paths: A.map(files, (file) => repo.join(repo.root, file)), rules: [] }]

@@ -19,8 +19,8 @@ import {
   PlanHistory,
   PlanHistoryFromStored,
   RecordedPlans,
+  UnrecordedPlanText,
   UnrecordedPlans,
-  isUnrecordedPlanHistory,
   planToken,
   unrecordedPlanHistory
 } from "@inventory/catalog-domain/Import/values/ConfirmPlanHistory.value"
@@ -38,10 +38,10 @@ import {
   BelowStateFromText,
   CUT,
   CutBelow,
+  CutText,
   NothingBelow,
   SealedBelow,
-  SealedHistoryText,
-  isCut
+  SealedHistoryText
 } from "@inventory/catalog-domain/values/Below.value"
 import { HeldChange } from "@inventory/catalog-domain/values/Change.value"
 import { Level, letGo, noLevel, seal } from "@inventory/catalog-domain/values/Level.value"
@@ -70,12 +70,12 @@ describe("a row's below text", () => {
       yield* decoding.succeedEffect("", NothingBelow.make({}))
       yield* decoding.succeedEffect("cut", CutBelow.make({}))
       yield* decoding.succeedEffect("Cut", CutBelow.make({}))
-      expect(isCut("cut")).toBe(true)
-      expect(isCut("Cut")).toBe(true)
-      expect(isCut(sealed)).toBe(false)
+      expect(CutText.is("cut")).toBe(true)
+      expect(CutText.is("Cut")).toBe(true)
+      expect(CutText.is(sealed)).toBe(false)
       yield* decoding.succeedEffect(sealed, SealedBelow.make({ seal: sealed }))
       yield* decoding.succeedEffect(sealedLetGo, SealedBelow.make({ seal: sealedLetGo }))
-      assertNone(S.decodeOption(BelowStateFromText)("cuts"))
+      assertNone(BelowStateFromText.decodeOption("cuts"))
       const encoding = asserts.encoding()
       yield* encoding.succeedEffect(NothingBelow.make({}), "")
       yield* encoding.succeedEffect(CutBelow.make({}), "Cut")
@@ -85,17 +85,16 @@ describe("a row's below text", () => {
 
   it("canonicalizes the old terminal sentinel before the lock reads it and preserves payload text", () => {
     const history = (below: string): string => seal({ level: noLevel, below: seal({ level: letGo, below }) })
-    const read = S.decodeUnknownOption(SealedHistoryText)
-    expect(read(history("cut"))).toEqual(O.some(history("Cut")))
-    expect(S.encodeOption(SealedHistoryText)(history("cut"))).toEqual(O.some(history("Cut")))
-    expect(read(history("Cut"))).toEqual(O.some(history("Cut")))
-    expect(read(history(""))).toEqual(O.some(history("")))
+    expect(SealedHistoryText.decodeUnknownOption(history("cut"))).toEqual(O.some(history("Cut")))
+    expect(SealedHistoryText.encodeOption(history("cut"))).toEqual(O.some(history("Cut")))
+    expect(SealedHistoryText.decodeUnknownOption(history("Cut"))).toEqual(O.some(history("Cut")))
+    expect(SealedHistoryText.decodeUnknownOption(history(""))).toEqual(O.some(history("")))
     const flags = (text: string): string =>
       seal({
         level: Level.make(Struct.assign(noLevel, { flags: text, flagsSize: text.length })),
         below: ""
       })
-    expect(read(flags("cut"))).toEqual(O.some(flags("cut")))
+    expect(SealedHistoryText.decodeUnknownOption(flags("cut"))).toEqual(O.some(flags("cut")))
   })
 
   it("is a union read with its own match", () => {
@@ -124,7 +123,7 @@ describe("an act's undoneAt", () => {
   )
 
   it("refuses a negative number and generates only standings it reads", () => {
-    assertNone(S.decodeOption(ActStandingFromUndoneAt)(-1))
+    assertNone(ActStandingFromUndoneAt.decodeOption(-1))
     new TestSchema.Asserts(ActStanding).arbitrary().verifyGeneration()
     assertTrue(ActStanding.guards.InForce(InForce.make({})))
     assertFalse(ActStanding.guards.InForce(Undone.make({ at: 2 })))
@@ -159,9 +158,9 @@ describe("what lies under a row's decision", () => {
   )
 
   it("refuses a change of 0 or -1 with texts and a change below -1, and generates only states it reads", () => {
-    assertNone(S.decodeOption(LevelStateFromLevel)(Struct.assign(noLevel, { by: "Dana", bySize: 4 })))
-    assertNone(S.decodeOption(LevelStateFromLevel)(Struct.assign(letGo, { label: "Typed", labelSize: 5 })))
-    assertNone(S.decodeOption(LevelStateFromLevel)(Struct.assign(noLevel, { change: -2 })))
+    assertNone(LevelStateFromLevel.decodeOption(Struct.assign(noLevel, { by: "Dana", bySize: 4 })))
+    assertNone(LevelStateFromLevel.decodeOption(Struct.assign(letGo, { label: "Typed", labelSize: 5 })))
+    assertNone(LevelStateFromLevel.decodeOption(Struct.assign(noLevel, { change: -2 })))
     new TestSchema.Asserts(LevelState).arbitrary().verifyGeneration()
     const words = LevelState.match({ None: () => "none", LetGo: () => "let go", Kept: ({ change }) => `${change}` })
     expect(
@@ -185,7 +184,7 @@ describe("the change a row holds", () => {
   )
 
   it("refuses a negative number and generates only what it reads", () => {
-    assertNone(S.decodeOption(HeldChange)(-1))
+    assertNone(HeldChange.decodeOption(-1))
     new TestSchema.Asserts(S.toType(HeldChange)).arbitrary().verifyGeneration()
   })
 })
@@ -205,9 +204,9 @@ describe("an import's confirm-plan history", () => {
         { ...unrecorded, accepted: "unrecorded" },
         UnrecordedPlans.make({ fenced: ["p-4"] })
       )
-      expect(isUnrecordedPlanHistory("unrecorded")).toBe(true)
-      expect(isUnrecordedPlanHistory("Unrecorded")).toBe(true)
-      expect(isUnrecordedPlanHistory(recorded.accepted)).toBe(false)
+      expect(UnrecordedPlanText.is("unrecorded")).toBe(true)
+      expect(UnrecordedPlanText.is("Unrecorded")).toBe(true)
+      expect(UnrecordedPlanText.is(recorded.accepted)).toBe(false)
       yield* decoding.succeedEffect({ accepted: "", fenced: "" }, RecordedPlans.make({ accepted: [], fenced: [] }))
       const encoding = asserts.encoding()
       yield* encoding.succeedEffect(RecordedPlans.make({ accepted: ["p-1", "p-2"], fenced: ["p-3"] }), recorded)
@@ -219,8 +218,8 @@ describe("an import's confirm-plan history", () => {
   )
 
   it("refuses a text that is not plan tokens, and generates only histories it reads", () => {
-    assertNone(S.decodeOption(PlanHistoryFromStored)({ accepted: "plan:p-1", fenced: "" }))
-    assertNone(S.decodeOption(PlanHistoryFromStored)({ accepted: "", fenced: "|plan:|" }))
+    assertNone(PlanHistoryFromStored.decodeOption({ accepted: "plan:p-1", fenced: "" }))
+    assertNone(PlanHistoryFromStored.decodeOption({ accepted: "", fenced: "|plan:|" }))
     new TestSchema.Asserts(PlanHistory).arbitrary().verifyGeneration()
   })
 })
@@ -247,8 +246,8 @@ describe("an item's instance and a write's mark", () => {
   )
 
   it("refuses an instance with no organization's id and a mark with no event's number", () => {
-    assertNone(S.decodeOption(ItemInstanceId)("/BLT-1"))
-    assertNone(S.decodeOption(WriteMark)("org-1/BLT-1:0"))
+    assertNone(ItemInstanceId.decodeOption("/BLT-1"))
+    assertNone(WriteMark.decodeOption("org-1/BLT-1:0"))
   })
 })
 
@@ -269,8 +268,8 @@ describe("the version a create gives an item", () => {
   )
 
   it("refuses a version with no confirm or a row not in digits", () => {
-    assertNone(S.decodeOption(CreateVersion)("/12/0"))
-    assertNone(S.decodeOption(CreateVersion)("c-1/012/0"))
+    assertNone(CreateVersion.decodeOption("/12/0"))
+    assertNone(CreateVersion.decodeOption("c-1/012/0"))
   })
 })
 

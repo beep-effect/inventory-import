@@ -15,7 +15,6 @@ import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -102,7 +101,7 @@ const report = Effect.fnUntraced(function* (
     Match.tag("Exited", ({ code }) => code),
     Match.exhaustive
   )
-  yield* S.encodeUnknownEffect(WorkStatus)(value).pipe(
+  yield* WorkStatus.encodeUnknownEffect(value).pipe(
     Effect.flatMap((line) => Stream.make(line + "\n").pipe(Stream.run(stdio.stdout()))),
     Effect.ignore({ log: "Debug", message: "The workload's exit status could not be delivered to its owner" })
   )

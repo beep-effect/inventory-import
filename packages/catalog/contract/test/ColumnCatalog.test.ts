@@ -35,7 +35,7 @@ describe("a column catalog", () => {
   it.effect(
     "reads one whose columns each offer what their type allows",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const catalog = yield* S.decodeEffect(ColumnCatalog)(wellFormed)
+      const catalog = yield* ColumnCatalog.decodeEffect(wellFormed)
       expect(A.map(catalog, (one) => one.id)).toStrictEqual(["name", "unitCost", "counted", "uom"])
     })
   )
@@ -75,5 +75,5 @@ describe("a column catalog", () => {
         column({ id: "name", label: "Name", type: "Text", sortable: false })
       ]
     }
-  ])("refuses $refused", ({ catalog }) => S.decodeEffect(ColumnCatalog)(catalog).pipe(Effect.flip))
+  ])("refuses $refused", ({ catalog }) => ColumnCatalog.decodeEffect(catalog).pipe(Effect.flip))
 })

@@ -15,7 +15,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import type { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { misusedSpread, misusedSpreadSentence } from "../src/commands/Laws/MisusedSpread.check.ts"
+import { MisusedSpreadFinding, misusedSpread } from "../src/commands/Laws/MisusedSpread.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 import { committedRepository, off, project } from "./support/typedLaw.ts"
@@ -35,7 +35,7 @@ const packages: Tree = {
 const inRepository = Effect.fn("inRepository")(function* (): Effect.fn.Return<Report, RepoError, Repo> {
   yield* committedRepository({ profile, links: {}, untracked: {} })
   const found = yield* misusedSpread()
-  return render(misusedSpreadSentence)(found)
+  return render(MisusedSpreadFinding.misusedSpreadSentence)(found)
 })
 
 /** What the law prints on the package, with these files beside it. */

@@ -12,7 +12,9 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { fileNameOf, storedFromText, toStored, toWaiting } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
 import { Line } from "@inventory/catalog-web/Draft/values/Line.value"
 import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
@@ -20,10 +22,14 @@ import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
 import { StoredWaiting } from "@inventory/catalog-web/Draft/values/StoredWaiting.value"
 import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
 
-const out = decisionFromFlags({ out: true })
-const kept = decisionFromFlags({ kept: true })
-const asText = S.fromJsonString(StoredWaiting)
-const encoded = (stored: StoredWaiting): O.Option<string> => S.encodeOption(asText)(stored)
+const out = RowDecision.fromFlags({ out: true })
+const kept = RowDecision.fromFlags({ kept: true })
+const asText = S.fromJsonString(StoredWaiting).pipe(
+  withStatics((schema) => ({
+    encodeOption: S.encodeOption(schema)
+  }))
+)
+const encoded = (stored: StoredWaiting): O.Option<string> => asText.encodeOption(stored)
 
 /** A side as it comes back from this browser: it waited, so it is never live. */
 const side = (parts: Partial<Side>): Side =>

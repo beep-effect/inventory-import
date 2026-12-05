@@ -30,6 +30,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
@@ -42,9 +44,6 @@ import { loosenedProfile, typedRuleReport, typedRuleSilencings } from "./interna
 
 /** The profile, from the root. */
 const profile = ".oxlintrc.misused-spread.jsonc"
-
-/** A code file, by its name: TypeScript or JavaScript, wherever it is. */
-const isCode = S.is(CodeFile)
 
 /**
  * The folders that are not read, each from the root with its closing slash. `.agents/` holds the agent skills, copied
@@ -93,7 +92,31 @@ export const MisusedSpreadFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("MisusedSpreadFinding", {
     description: "No spread loses what it copies, or each that does, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    misusedSpreadSentence: schema.match({
+      Clean: () => out("misused-spread:check OK  no spread loses what it copies (.agents/ is not read)"),
+      Refused: () =>
+        fail(
+          "a spread loses what it copies. Copy a class instance with Struct.assign from effect/Struct, never a spread (docs/standards/misused-spread.md):"
+        ),
+      At: ({ note, place }) => err(`${place}  ${note}`),
+      Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
+      Unread: ({ listed, read }) =>
+        fail(`oxlint read ${read} of the ${listed} files it was handed: none may be passed over`),
+      Loosened: ({ why }) =>
+        fail(
+          `${profile} must be the one rule as an error and nothing else (no allow list, overrides, ignorePatterns or extends), so nothing was checked: ${why}`
+        ),
+      Silenced: ({ directive: written, place }) =>
+        fail(`${place} turns the rule off (${written}): no comment does. Copy with Struct.assign instead`)
+    })
+  }))
 )
 
 export type MisusedSpreadFinding = typeof MisusedSpreadFinding.Type
@@ -272,29 +295,6 @@ export declare namespace MisusedSpreadFinding {
 const fail = (message: string): Line => err(`misused-spread:check FAIL  ${message}`)
 
 /**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const misusedSpreadSentence: (finding: MisusedSpreadFinding) => Line = MisusedSpreadFinding.match({
-  Clean: () => out("misused-spread:check OK  no spread loses what it copies (.agents/ is not read)"),
-  Refused: () =>
-    fail(
-      "a spread loses what it copies. Copy a class instance with Struct.assign from effect/Struct, never a spread (docs/standards/misused-spread.md):"
-    ),
-  At: ({ note, place }) => err(`${place}  ${note}`),
-  Unlisted: ({ why }) => fail(`git could not list the files, so none was checked: ${why}`),
-  Unread: ({ listed, read }) =>
-    fail(`oxlint read ${read} of the ${listed} files it was handed: none may be passed over`),
-  Loosened: ({ why }) =>
-    fail(
-      `${profile} must be the one rule as an error and nothing else (no allow list, overrides, ignorePatterns or extends), so nothing was checked: ${why}`
-    ),
-  Silenced: ({ directive: written, place }) =>
-    fail(`${place} turns the rule off (${written}): no comment does. Copy with Struct.assign instead`)
-})
-
-/**
  * Reads every code file git would commit, from the repository's root.
  *
  * @category programs
@@ -310,7 +310,7 @@ export const misusedSpread = Effect.fn("MisusedSpread.misusedSpread")(function* 
     return A.of<MisusedSpreadFinding>(MisusedSpreadFinding.cases.Loosened.make({ why: loosened.value }))
   }
   const listed = yield* committedFiles(
-    (file) => isCode(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
+    (file) => CodeFile.is(file) && !A.some(leftOut, (folder) => Str.startsWith(folder)(file))
   )
   if (Result.isFailure(listed)) {
     return A.of<MisusedSpreadFinding>(MisusedSpreadFinding.cases.Unlisted.make({ why: listed.failure }))

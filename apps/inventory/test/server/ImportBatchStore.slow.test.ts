@@ -33,6 +33,7 @@ import * as English from "@beep/locale/English"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
@@ -269,8 +270,8 @@ const cases: ReadonlyArray<Case> = [
     },
     holds: (held) => {
       const outcomes = held.prairie.outcomes
-      expect(A.filter(outcomes, (row) => row.outcome === "TakenBack").length).toBe(154)
-      expect(A.filter(outcomes, (row) => row.outcome === "Created").length).toBe(1)
+      expect(A.filter(outcomes, (row) => OutcomeKind.is.TakenBack(row.outcome)).length).toBe(154)
+      expect(A.filter(outcomes, (row) => OutcomeKind.is.Created(row.outcome)).length).toBe(1)
       expect(A.map(held.prairie.batches, (batch) => O.flatMap(batch.takeBack, (back) => back.counts))).toEqual([
         O.some(TakeBackCounts.make({ removed: 154, restored: 0, kept: 1 }))
       ])
@@ -304,7 +305,7 @@ const cases: ReadonlyArray<Case> = [
       ]
     },
     holds: (held) => {
-      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "Created").length).toBe(155)
+      expect(A.filter(held.prairie.outcomes, (row) => OutcomeKind.is.Created(row.outcome)).length).toBe(155)
       // The first confirm is taken back, the second stands.
       expect(
         A.sort(
@@ -335,8 +336,8 @@ const cases: ReadonlyArray<Case> = [
       ]
     },
     holds: (held) => {
-      expect(A.filter(held.prairie.outcomes, (row) => row.outcome === "Created").length).toBe(155)
-      expect(A.filter(held.northline.outcomes, (row) => row.outcome === "TakenBack").length).toBe(155)
+      expect(A.filter(held.prairie.outcomes, (row) => OutcomeKind.is.Created(row.outcome)).length).toBe(155)
+      expect(A.filter(held.northline.outcomes, (row) => OutcomeKind.is.TakenBack(row.outcome)).length).toBe(155)
       expect(A.map(held.prairie.batches, (batch) => batch.takeBack)).toEqual([O.none()])
     }
   }
@@ -498,7 +499,7 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
           onNone: () => ({ action: line.action, detail: line.detail }),
           onSome: (value) => ({ action: activityActionCode(value), detail: sayActivity(English.words)(value).detail })
         })
-        assertTrue(S.is(BatchAction)(words.action), "expected a persisted confirm or take-back")
+        assertTrue(BatchAction.is(words.action), "expected a persisted confirm or take-back")
         return BatchLine.make({
           ...line,
           fact,

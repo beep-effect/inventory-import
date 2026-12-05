@@ -37,8 +37,8 @@ describe("a staged row", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | UploadChunk> {
       const cell = StagedCell.make({ text: "AB-3", shown: O.none() })
       const row = StagedRow.make({ rowNumber: 9_999_999, cells: A.replicate(cell, 200) })
-      const wire = yield* S.encodeEffect(StagedRow)(row)
-      const wireCell = yield* S.encodeEffect(StagedCell)(cell)
+      const wire = yield* StagedRow.encodeEffect(row)
+      const wireCell = yield* StagedCell.encodeEffect(cell)
       const decoding = new TestSchema.Asserts(UploadChunk).decoding()
       yield* decoding.succeedEffect({ seq: 0, rows: [wire] }, UploadChunk.make({ seq: 0, rows: [row] }))
       const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
@@ -139,8 +139,8 @@ describe("a staged head's notes", () => {
       const full = [...head.notes, ...copies(note, maxNotes - head.notes.length)]
       expect(full.length).toBe(1000)
       expect(copies(note, maxNotes - full.length)).toEqual([])
-      expect(S.is(UploadHead)(Struct.assign(head, { notes: full }))).toBe(true)
-      expect(S.is(UploadHead)(Struct.assign(head, { notes: [...full, note] }))).toBe(false)
+      expect(UploadHead.is(Struct.assign(head, { notes: full }))).toBe(true)
+      expect(UploadHead.is(Struct.assign(head, { notes: [...full, note] }))).toBe(false)
     },
     { arbitrary: { runs: 20 } }
   )
@@ -150,8 +150,8 @@ describe("a staged head's notes", () => {
     [Arbitrary.schema(UploadHead), Arbitrary.schema(StagedNote)],
     Effect.fnUntraced(function* ([head, note]): Effect.fn.Return<void, S.SchemaError> {
       const stored = StagedHead.make(Struct.assign(head, { notes: [...head.notes, ...copies(note, maxNotes + 1)] }))
-      const json = yield* S.encodeEffect(StagedHeadJson)(stored)
-      const read = yield* S.decodeEffect(StagedHeadJson)(json)
+      const json = yield* StagedHeadJson.encodeEffect(stored)
+      const read = yield* StagedHeadJson.decodeEffect(json)
       expect(read.notes.length).toBe(head.notes.length + 1001)
       expect(read).toEqual(stored)
     }),
@@ -165,7 +165,7 @@ describe("a staged head's notes", () => {
       // A label merged down a whole worksheet: 1,048,576 rows, Excel's last, far more than an import stages.
       const sheet = A.makeBy(1048576, Num.increment)
       expect(sheet.length).toBeGreaterThan(maxStagedRows)
-      expect(S.is(StagedNote)(Struct.assign(note, { rows: sheet }))).toBe(true)
+      expect(StagedNote.is(Struct.assign(note, { rows: sheet }))).toBe(true)
     },
     { arbitrary: { runs: 5 } }
   )
@@ -208,9 +208,9 @@ describe("the start of an upload", () => {
     ([start]) => {
       expect(start.chunkCount).toBeLessThanOrEqual(start.rowCount)
       expect(start.chunkCount * chunkRows).toBeGreaterThanOrEqual(start.rowCount)
-      expect(S.is(UploadStart)({ ...start, chunkCount: start.rowCount + 1 })).toBe(false)
+      expect(UploadStart.is({ ...start, chunkCount: start.rowCount + 1 })).toBe(false)
       const fewest = Math.ceil(start.rowCount / chunkRows)
-      if (fewest > 1) expect(S.is(UploadStart)({ ...start, chunkCount: fewest - 1 })).toBe(false)
+      if (fewest > 1) expect(UploadStart.is({ ...start, chunkCount: fewest - 1 })).toBe(false)
     },
     runs
   )
@@ -220,7 +220,7 @@ describe("the start of an upload", () => {
     [Arbitrary.schema(UploadStart), Arbitrary.schema(StagedNote)],
     ([start, note]) => {
       const notes = [...start.head.notes, ...copies(note, maxNotes + 1 - start.head.notes.length)]
-      expect(S.is(UploadStart)({ ...start, head: Struct.assign(start.head, { notes }) })).toBe(false)
+      expect(UploadStart.is({ ...start, head: Struct.assign(start.head, { notes }) })).toBe(false)
     },
     { arbitrary: { runs: 20 } }
   )
@@ -238,8 +238,8 @@ describe("the start of an upload", () => {
           readonly chunkCount: number
         }
     > {
-      const wire = yield* S.encodeEffect(UploadStart)(start)
-      const refused = yield* Effect.flip(S.decodeEffect(UploadStart)({ ...wire, chunkCount: wire.rowCount + 1 }))
+      const wire = yield* UploadStart.encodeEffect(start)
+      const refused = yield* Effect.flip(UploadStart.decodeEffect({ ...wire, chunkCount: wire.rowCount + 1 }))
       const issues = SchemaIssue.makeFormatterStandardSchemaV1()(refused.issue).issues
       expect(A.map(issues, (issue) => issue.path)).toEqual([["chunkCount"]])
     }),
@@ -275,7 +275,7 @@ describe("the start of an upload", () => {
     ([start]) => {
       // The browser cuts the rows into pieces of `chunkRows`: that many pieces is always a count a start may announce.
       const pieces = Math.ceil(start.rowCount / chunkRows)
-      expect(S.is(UploadStart)({ ...start, chunkCount: pieces })).toBe(true)
+      expect(UploadStart.is({ ...start, chunkCount: pieces })).toBe(true)
       const lastSeq = UploadChunk.fields.seq
       expect(S.is(lastSeq)(start.chunkCount - 1)).toBe(true)
       expect(S.is(lastSeq)(start.chunkCount)).toBe(start.chunkCount < maxStagedRows)
@@ -289,7 +289,7 @@ describe("an upload chunk payload", () => {
     "accepts the adjacent valid sequence numbers and batch sizes at both bounds",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SchemaIssue.Issue | UploadChunk> {
       const row = StagedRow.make({ rowNumber: 2, cells: [StagedCell.make({ text: "AB-3", shown: O.none() })] })
-      const wireRow = yield* S.encodeEffect(StagedRow)(row)
+      const wireRow = yield* StagedRow.encodeEffect(row)
       const one = { seq: 0, rows: [wireRow] }
       const decoding = new TestSchema.Asserts(UploadChunk).decoding()
       const decode = decoding.decodeUnknownEffect

@@ -17,7 +17,7 @@ import * as Struct from "effect/Struct"
 
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { ColumnPick } from "@inventory/catalog-contract/Import/values/ColumnPick.value"
-import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { Field, fields } from "@inventory/catalog-contract/values/Field.value"
 import * as MatchColumn from "@inventory/catalog-domain/Import/commands/MatchColumn.command"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
@@ -45,8 +45,6 @@ import { Patch as PatchText } from "@inventory/catalog-domain/values/Patch.value
 import { Rows } from "@inventory/catalog-domain/values/Rows.value"
 
 import { RowKey } from "../src/values/RowKey.id.ts"
-const sameColumn = S.toEquivalence(FieldColumn)
-const sameDecision = S.toEquivalence(RowDecision)
 
 /** One field's match, as `matchColumns` would give it: a column by its heading or by hand, as `byHand` says. */
 const matchOf: {
@@ -100,32 +98,32 @@ it.effect.prop(
     // Columns: by heading or by hand, the same column is the same text.
     const byHeading = fieldColumnsOf(matchesOf(columns, () => false))
     const mixed = fieldColumnsOf(matchesOf(columns, (name) => A.contains(hands, name)))
-    const text = yield* S.encodeEffect(ColumnsText)(byHeading)
-    const mixedText = yield* S.encodeEffect(ColumnsText)(mixed)
+    const text = yield* ColumnsText.encodeEffect(byHeading)
+    const mixedText = yield* ColumnsText.encodeEffect(mixed)
     expect(byHeading).toEqual(columns)
     expect(mixedText).toBe(text)
     // The same value built in another order of fields is the same text.
     const { sku, ...rest } = columns
-    const backwards = yield* S.encodeEffect(ColumnsText)({ ...rest, sku })
+    const backwards = yield* ColumnsText.encodeEffect({ ...rest, sku })
     expect(backwards).toBe(text)
     // Fifteen fields fit the import's `Columns`, and read back.
     expect(text.length).toBeLessThan(10_000)
-    expect(S.is(Columns)(text)).toBe(true)
-    const columnsBack = yield* S.decodeEffect(ColumnsText)(text)
+    expect(Columns.is(text)).toBe(true)
+    const columnsBack = yield* ColumnsText.decodeEffect(text)
     expect(columnsBack).toEqual(columns)
     // A difference in one field is another text.
-    const next = sameColumn(columns[field], other)
+    const next = FieldColumn.equivalence(columns[field], other)
       ? FieldColumn.guards.NotMatched(other)
         ? NoneOnPurpose.make({})
         : NotMatched.make({})
       : other
-    const changedText = yield* S.encodeEffect(ColumnsText)({ ...columns, [field]: next })
+    const changedText = yield* ColumnsText.encodeEffect({ ...columns, [field]: next })
     expect(changedText).not.toBe(text)
     // None on purpose is not no column found, though neither reads a column.
     const onPurpose = { ...columns, [field]: NoneOnPurpose.make({}) }
     const notFound = { ...columns, [field]: NotMatched.make({}) }
-    const onPurposeText = yield* S.encodeEffect(ColumnsText)(onPurpose)
-    const notFoundText = yield* S.encodeEffect(ColumnsText)(notFound)
+    const onPurposeText = yield* ColumnsText.encodeEffect(onPurpose)
+    const notFoundText = yield* ColumnsText.encodeEffect(notFound)
     expect(onPurposeText).not.toBe(notFoundText)
     expect(columnRead(onPurpose, { field, columnCount: 5 })).toEqual(O.none())
     expect(columnRead(notFound, { field, columnCount: 5 })).toEqual(O.none())
@@ -135,31 +133,33 @@ it.effect.prop(
     expect(columnRead(at, { field, columnCount: 5 })).toEqual(O.none())
 
     // Rows: 50,000 ids at their longest fit, and the same ids in another order, named twice, are the same text.
-    const inOrder = yield* S.encodeEffect(GroupRows)([rowsOf(longestIds)])
+    const inOrder = yield* GroupRows.encodeEffect([rowsOf(longestIds)])
     const turned = [...A.reverse(A.drop(longestIds, turn)), ...A.take(longestIds, turn), ...A.take(longestIds, 3)]
-    const again = yield* S.encodeEffect(GroupRows)([rowsOf(turned)])
+    const again = yield* GroupRows.encodeEffect([rowsOf(turned)])
     expect(again).toBe(inOrder)
-    expect(S.is(Rows)(inOrder)).toBe(true)
-    const few = yield* S.encodeEffect(GroupRows)([rowsOf(rows), rowsOf(A.reverse(rows))])
-    const fewBack = yield* S.decodeEffect(GroupRows)(few)
+    expect(Rows.is(inOrder)).toBe(true)
+    const few = yield* GroupRows.encodeEffect([rowsOf(rows), rowsOf(A.reverse(rows))])
+    const fewBack = yield* GroupRows.decodeEffect(few)
     expect(fewBack).toEqual([rowsOf(rows), rowsOf(rows)])
 
     // Patch: what a group does reads back, and a text that fits is a `Patch`.
-    const patchText = yield* S.encodeEffect(GroupPatches)(patches)
-    const patchesBack = yield* S.decodeEffect(GroupPatches)(patchText)
+    const patchText = yield* GroupPatches.encodeEffect(patches)
+    const patchesBack = yield* GroupPatches.decodeEffect(patchText)
     expect(patchesBack).toEqual(patches)
-    expect(S.is(PatchText)(patchText)).toBe(patchText.length <= 10_000)
+    expect(PatchText.is(patchText)).toBe(patchText.length <= 10_000)
 
     // Flags: two equal decisions are one text, no decision is "{}", and the text reads back.
-    const flags = yield* S.encodeEffect(FlagsText)(decision)
-    const equal = decisionOf(Struct.assign(decision, { edits: R.fromEntries(A.reverse(R.toEntries(decision.edits))) }))
-    expect(sameDecision(equal, decision)).toBe(true)
-    const equalFlags = yield* S.encodeEffect(FlagsText)(equal)
+    const flags = yield* FlagsText.encodeEffect(decision)
+    const equal = RowDecision.fromParts(
+      Struct.assign(decision, { edits: R.fromEntries(A.reverse(R.toEntries(decision.edits))) })
+    )
+    expect(RowDecision.equivalence(equal, decision)).toBe(true)
+    const equalFlags = yield* FlagsText.encodeEffect(equal)
     expect(equalFlags).toBe(flags)
-    expect(S.is(Flags)(flags)).toBe(true)
-    const decisionBack = yield* S.decodeEffect(FlagsText)(flags)
-    expect(sameDecision(decisionBack, decision)).toBe(true)
-    const none = yield* S.encodeEffect(FlagsText)(nothingDecided)
+    expect(Flags.is(flags)).toBe(true)
+    const decisionBack = yield* FlagsText.decodeEffect(flags)
+    expect(RowDecision.equivalence(decisionBack, decision)).toBe(true)
+    const none = yield* FlagsText.encodeEffect(RowDecision.empty)
     expect(none).toBe(NO_DECISION)
   }),
   { arbitrary: { runs: 40 } }
@@ -174,10 +174,10 @@ it.effect.prop(
     rows: S.toType(GroupRows)
   },
   Effect.fnUntraced(function* ({ columns, decision, patches, rows }): Effect.fn.Return<void, S.SchemaError> {
-    const columnsText = yield* S.encodeEffect(ColumnsText)(columns)
-    const flagsText = yield* S.encodeEffect(FlagsText)(decision)
-    const patchText = yield* S.encodeEffect(GroupPatches)(patches)
-    const rowsText = yield* S.encodeEffect(GroupRows)(rows)
+    const columnsText = yield* ColumnsText.encodeEffect(columns)
+    const flagsText = yield* FlagsText.encodeEffect(decision)
+    const patchText = yield* GroupPatches.encodeEffect(patches)
+    const rowsText = yield* GroupRows.encodeEffect(rows)
     const fields = [
       { field: StageImport.Command.fields.columns, text: columnsText },
       { field: MatchColumn.Command.fields.columns, text: columnsText },

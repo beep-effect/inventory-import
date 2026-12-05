@@ -75,7 +75,7 @@ const detecting: {
 /** One millisecond before a lookup is given up: detection is still waiting then. */
 const JUST_UNDER_THE_BUDGET = Duration.subtract(LOOKUP_BUDGET, Duration.millis(1))
 
-const decodeRows = S.decodeEffect(CodexThreadRow.pipe(S.Array, S.fromJsonString))
+const decodeRows = CodexThreadRow.Collection.FromJson.decodeEffect
 
 it("keeps descriptions on encoded optional fields, including a nested model", () => {
   expect(S.toJsonSchemaDocument(T3Thread).definitions).toMatchObject({
@@ -253,7 +253,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       assertSome(found.facts.sessionName, "refactor the reader")
       assertSome(found.facts.entrypoint, "codex-exec")
       assertSome(found.facts.model, "gpt-6.2-sol")
-      const published = yield* S.encodeEffect(S.fromJsonString(SessionFacts))(found.facts)
+      const published = yield* SessionFacts.FromJson.encodeEffect(found.facts)
       expect(Str.includes("RAW PROMPT")(published)).toBe(false)
     })
   )
@@ -312,30 +312,32 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
 
 describe("optional fields in session JSON", () => {
   it("decodes omitted, null and populated values and omits None when encoding", () => {
-    const decode = S.decodeUnknownOption(T3Thread)
     const base = { threadId: "thread" }
-    assertSome(decode(base), T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() }))
     assertSome(
-      decode({ ...base, title: null }),
+      T3Thread.decodeUnknownOption(base),
       T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() })
     )
     assertSome(
-      decode({ ...base, title: "Title" }),
+      T3Thread.decodeUnknownOption({ ...base, title: null }),
+      T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() })
+    )
+    assertSome(
+      T3Thread.decodeUnknownOption({ ...base, title: "Title" }),
       T3Thread.make({ ...base, title: O.some("Title"), parentThreadId: O.none(), model: O.none() })
     )
-    assertNone(decode({ ...base, title: undefined }))
+    assertNone(T3Thread.decodeUnknownOption({ ...base, title: undefined }))
     assertSome(
-      S.encodeOption(T3Thread)(T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() })),
+      T3Thread.encodeOption(T3Thread.make({ ...base, title: O.none(), parentThreadId: O.none(), model: O.none() })),
       base
     )
   })
 
   it("rejects explicit undefined in Claude and Codex projections", () => {
-    assertNone(S.decodeUnknownOption(ClaudeIndex)({ sessionId: "id", name: undefined }))
-    assertNone(S.decodeUnknownOption(ClaudeTranscriptLine)({ type: "assistant", message: undefined }))
-    assertNone(S.decodeUnknownOption(ClaudeTranscriptLine)({ type: "assistant", message: { model: undefined } }))
-    assertNone(S.decodeUnknownOption(CodexThreadRow)({ id: "id", model: undefined }))
-    assertNone(S.decodeUnknownOption(CodexIndexLine)({ id: "id", thread_name: undefined }))
+    assertNone(ClaudeIndex.decodeUnknownOption({ sessionId: "id", name: undefined }))
+    assertNone(ClaudeTranscriptLine.decodeUnknownOption({ type: "assistant", message: undefined }))
+    assertNone(ClaudeTranscriptLine.decodeUnknownOption({ type: "assistant", message: { model: undefined } }))
+    assertNone(CodexThreadRow.decodeUnknownOption({ id: "id", model: undefined }))
+    assertNone(CodexIndexLine.decodeUnknownOption({ id: "id", thread_name: undefined }))
   })
 })
 

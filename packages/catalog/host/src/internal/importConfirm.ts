@@ -506,7 +506,7 @@ export const confirmOf = Effect.fnUntraced(function* (
       ...CommitScope.fields,
       activity: S.String,
       fileName: S.String,
-      operator: S.NullOr(S.String)
+      operator: S.String.pipe(S.OptionFromNullOr)
     }),
     Result: NoRows,
     build: ({ request: r, db }) =>
@@ -632,7 +632,7 @@ export const confirmOf = Effect.fnUntraced(function* (
           Struct.assign(scope, {
             activity: audit.id,
             fileName: write.fileName,
-            operator: O.getOrNull(audit.operator)
+            operator: audit.operator
           })
         ),
         dropLists(lists)

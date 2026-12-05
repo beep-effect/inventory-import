@@ -13,7 +13,6 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -209,7 +208,7 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
           if (A.isReadonlyArrayNonEmpty(get.registry.get(importMatching.pending(id)))) return
           const matching = reported.pipe(
             AsyncResult.value,
-            O.flatMap(({ state }) => O.map(O.liftPredicate(state, S.is(Open)), (open) => open.matching))
+            O.flatMap(({ state }) => O.map(O.liftPredicate(state, Open.is), (open) => open.matching))
           )
           O.map(matching, (next) => {
             if (O.exists(last, (previous) => previous === next)) return

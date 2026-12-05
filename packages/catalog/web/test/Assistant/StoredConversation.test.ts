@@ -11,7 +11,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -21,7 +20,7 @@ import { FilterChange, HideChange, SortChange } from "@inventory/catalog-contrac
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.rules"
 import { Applied } from "@inventory/catalog-web/Assistant/values/Applied.value"
-import { Conversation, emptyConversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
+import { Conversation } from "@inventory/catalog-web/Assistant/values/Conversation.value"
 import { Entry } from "@inventory/catalog-web/Assistant/values/Entry.value"
 import { NewEntry, savedEntry } from "@inventory/catalog-web/Assistant/values/NewEntry.value"
 import { Patch } from "@inventory/catalog-web/Assistant/values/Patch.value"
@@ -143,8 +142,8 @@ describe("the assistant's conversation as this browser keeps it", () => {
       prompt: "sort by cost",
       reason: "The request timed out."
     })
-    expect(S.decodeUnknownOption(NewEntry)({ ...failure, reason: null })).toEqual(O.none())
-    expect(S.decodeOption(NewEntry)({ ...failure, reason: "" })).toEqual(O.none())
+    expect(NewEntry.decodeUnknownOption({ ...failure, reason: null })).toEqual(O.none())
+    expect(NewEntry.decodeOption({ ...failure, reason: "" })).toEqual(O.none())
     const kept: Record<string, string> = {}
     keptIn(kept)
     writeConversation(key, Conversation.make({ entries: [savedEntry(failure)] }))
@@ -167,7 +166,7 @@ describe("the assistant's conversation as this browser keeps it", () => {
   it("before anything is asked, is this text", () => {
     const kept: Record<string, string> = {}
     keptIn(kept)
-    writeConversation(key, emptyConversation)
+    writeConversation(key, Conversation.empty)
     expect(kept).toEqual({ [key]: `{"version":2,"entries":[],"visibility":{}}` })
   })
 
@@ -175,7 +174,7 @@ describe("the assistant's conversation as this browser keeps it", () => {
     for (const text of [`{"version":3,"entries":[],"visibility":{}}`, `{"entries":[]}`, "{"]) {
       const kept: Record<string, string> = { [key]: text }
       keptIn(kept)
-      expect(readConversation(key)).toEqual(emptyConversation)
+      expect(readConversation(key)).toEqual(Conversation.empty)
       expect(kept).toEqual({})
     }
   })

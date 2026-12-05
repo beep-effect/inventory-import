@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -23,7 +23,7 @@ import type * as SqlError from "effect/sql/SqlError"
 
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
@@ -86,7 +86,7 @@ const removed = {
 
 const rowTwo = RowId.make("row-2")
 const rowThree = RowId.make("row-3")
-const accept = decisionFromFlags(RowDecisionFlags.make({ accepted: ["uom"] }))
+const accept = RowDecision.fromFlags(RowDecisionFlags.make({ accepted: ["uom"] }))
 const flags = '{"accepted":["uom"]}'
 const firstStep = DecisionStep.cases.Row.make({
   step: "own",
@@ -284,8 +284,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         )
       )
       const { rows, ...head } = table
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
-      const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))(rows)
+      const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
+      const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect(rows)
 
       for (const order of ["count-first", "group-first"]) {
         const generated = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
@@ -395,8 +395,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         new File(["SKU,Name,Category,UOM,Unit Cost\nABC-1234,Bracket,components,EA,1.20"], fileName)
       )
       const { rows, ...head } = table
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
-      const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))(rows)
+      const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
+      const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect(rows)
 
       const tenants = [
         { organization: org, id, member: dana, name: "Dana Whitfield", item: "Prairie bracket" },
@@ -456,12 +456,12 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         )
       )
       const { rows, ...head } = table
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(StagedHead.make(head))
+      const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
       yield* sql`INSERT INTO importUpload
         (organizationId, id, actorId, actorName, requestKey, fileName, headJson, rowCount, chunkCount, createdAt)
         VALUES (${org}, ${id}, ${dana}, 'Name when the upload began', ${id}, ${fileName}, ${headJson}, 2, 2, ${at})`
       for (const [seq, row] of A.map(rows, (row, seq) => [seq, row] as const)) {
-        const rowsJson = yield* S.encodeEffect(StagedRow.pipe(S.Array, S.fromJsonString))([row])
+        const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect([row])
         yield* sql`INSERT INTO importUploadChunk (organizationId, uploadId, seq, rowCount, rowsJson)
           VALUES (${org}, ${id}, ${seq}, 1, ${rowsJson})`
       }

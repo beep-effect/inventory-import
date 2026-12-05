@@ -23,11 +23,12 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { beforeEach, vi } from "vitest"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -1915,11 +1916,11 @@ workstationTests("infra setup: what it reads", (it) => {
       EnvLine.cases.Commented.make({ name: "B", text: Redacted.make("  # B=x") }),
       EnvLine.cases.Other.make({ text: Redacted.make("note") })
     ])
-    const written: O.Option<ReadonlyArray<EnvLine.Encoded>> = S.encodeOption(S.Array(EnvLine))(
+    const written: O.Option<ReadonlyArray<EnvLine.Encoded>> = EnvLine.Collection.encodeOption(
       envLinesOf("A=op://v/i/f\n  # B=x\nnote")
     )
     assertSome(
-      O.flatMap(written, S.encodeOption(S.fromJsonString(S.Unknown))),
+      O.flatMap(written, UnknownValue.FromJson.encodeOption),
       '[{"_tag":"Assignment","name":"A","value":"op://v/i/f"},{"_tag":"Commented","name":"B","text":"  # B=x"},{"_tag":"Other","text":"note"}]'
     )
     expect(withReference({ text: "", name: "A", reference: "op://v/i/f" })).toBe("A=op://v/i/f\n")

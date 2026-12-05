@@ -434,7 +434,7 @@ export const memoryConfirms = ({
   ): Effect.fn.Return<Confirmed, S.SchemaError> {
     const unsaved = yield* Effect.forEach(
       R.toEntries(write.unsaved.set),
-      ([rowId, decision]) => Effect.map(S.encodeEffect(FlagsText)(decision), (json) => ({ rowId, json, decision })),
+      ([rowId, decision]) => Effect.map(FlagsText.encodeEffect(decision), (json) => ({ rowId, json, decision })),
       { concurrency: 1 }
     )
     return yield* Ref.modify(ref, (state) => commitStep(state, write, unsaved))

@@ -175,9 +175,15 @@ fixtures("docs loop through public command", (spec) => {
           const phase = yield* Ref.make("Ready")
           const refusedTool = toolAnswer(Struct.assign(ok(), { stderr: "forced publication failure", code: 1 }))
           const calls = yield* Ref.make(0)
-          const asks = (command: ChildProcess.StandardCommand, words: string) =>
+          const asks: {
+            (words: string): (command: ChildProcess.StandardCommand) => boolean
+            (command: ChildProcess.StandardCommand, words: string): boolean
+          } = dual(2, (command: ChildProcess.StandardCommand, words: string) =>
             A.some(command.args, (word) => P.isString(word) && Str.includes(words)(word))
-          const fixerAnswer = Effect.fnUntraced(function* (command: ChildProcess.StandardCommand) {
+          )
+          const fixerAnswer = Effect.fnUntraced(function* (
+            command: ChildProcess.StandardCommand
+          ): Effect.fn.Return<string, PlatformError.PlatformError> {
             const stdin = command.options.stdin
             const raw = Stream.isStream(stdin) ? yield* stdin.pipe(Stream.decodeText(), Stream.mkString) : ""
             expect(raw).toContain("addition")

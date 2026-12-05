@@ -35,8 +35,9 @@ import type {
   ViewStopped
 } from "@beep/agent-record/AgentRecordTool"
 import { capture } from "@beep/agent-record/Capture"
-import { EnrolledRepository, LocalEnrollment, toEnrollment } from "@beep/agent-record/LocalEnrollment"
+import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { makeRedactor } from "@beep/agent-record/Redaction"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { CodexPage } from "../src/CodexCapture.schema.ts"
 import { makeCodexReader } from "../src/CodexReader.service.ts"
@@ -97,7 +98,7 @@ layer(services)("Codex capture", (it) => {
       const rolloutFolder = path.join(directory, "sessions")
       const rollout = path.join(rolloutFolder, "rollout-2031-05-05-in.jsonl")
       yield* fs.makeDirectory(rolloutFolder)
-      const response = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+      const response = yield* UnknownValue.FromJson.encodeEffect({
         repository,
         subject: { kind: "Package", name: "@example/legacy" },
         through: "c6e126596ab38cc5545ce99b0dad57cc33101517",
@@ -147,17 +148,13 @@ layer(services)("Codex capture", (it) => {
           }
         }
       ]
-      const rolloutLines = yield* Effect.forEach(
-        rolloutEvents,
-        (event) => S.encodeEffect(S.fromJsonString(S.Unknown))(event),
-        {
-          concurrency: 1
-        }
-      )
+      const rolloutLines = yield* Effect.forEach(rolloutEvents, (event) => UnknownValue.FromJson.encodeEffect(event), {
+        concurrency: 1
+      })
       yield* fs.writeFileString(rollout, A.join([...rolloutLines, ""], "\n"))
       state.prepare("UPDATE threads SET rollout_path = ? WHERE id = 'in'").run(rollout)
       const reader = yield* makeCodexReader({ directory, enrollment })
-      const sources = yield* reader.sources(toEnrollment(enrollment))
+      const sources = yield* reader.sources(LocalEnrollment.toEnrollment(enrollment))
       const data = path.join(directory, "outbox-data")
       const run = capture({ data, enrollment }).pipe(
         Effect.provideService(SourceReader, reader),
@@ -168,7 +165,7 @@ layer(services)("Codex capture", (it) => {
 
       const manifest = yield* fs
         .readFileString(path.join(first.run, "manifest.json"))
-        .pipe(Effect.flatMap(S.decodeEffect(S.fromJsonString(Manifest))))
+        .pipe(Effect.flatMap(Manifest.FromJson.decodeEffect))
       const loaded = yield* Effect.forEach(
         manifest.segments,
         (segment) =>
@@ -200,15 +197,12 @@ layer(services)("Codex capture", (it) => {
       expect(sessions).toHaveLength(1)
       expect(sessions[0]?.evidence).toHaveLength(4)
       const old = WitnessSession.make(
-        A.head(sessions).pipe(
-          O.getOrThrow,
-          Struct.assign({
-            session: SessionKey.make({ harness: "Codex", sessionId: "old" }),
-            briefingReads: O.none()
-          })
-        )
+        Struct.assign(O.getOrThrow(A.head(sessions)), {
+          session: SessionKey.make({ harness: "Codex", sessionId: "old" }),
+          briefingReads: O.none()
+        })
       )
-      const json = yield* S.encodeEffect(WitnessSession.pipe(S.Array, S.fromJsonString))([old])
+      const json = yield* WitnessSession.Collection.FromJson.encodeEffect([old])
       const connection = yield* openParquet()
       yield* writePartition({
         connection,
@@ -247,7 +241,7 @@ layer(services)("Codex capture", (it) => {
       )
       const captured = O.getOrThrow(chunk)
       expect(captured.cursor).toMatchObject({ kind: "Changes", after: 0, through: 8 })
-      const page = yield* S.decodeEffect(CodexPage)(new TextDecoder().decode(captured.bytes))
+      const page = yield* CodexPage.decodeEffect(new TextDecoder().decode(captured.bytes))
       expect(page.rows).toMatchObject([{ thread_id: "in", item_json: { note: "revised" } }])
       history.exec(`
         WITH RECURSIVE values_to_add(n) AS (SELECT 9 UNION ALL SELECT n + 1 FROM values_to_add WHERE n < 150)
@@ -264,7 +258,7 @@ layer(services)("Codex capture", (it) => {
       const secondChunk = O.getOrThrow(pageTwo)
       const allNew = yield* Effect.forEach(
         [firstChunk, secondChunk],
-        (entry) => S.decodeEffect(CodexPage)(new TextDecoder().decode(entry.bytes)),
+        (entry) => CodexPage.decodeEffect(new TextDecoder().decode(entry.bytes)),
         { concurrency: 1 }
       )
       expect(A.flatMap(allNew, (entry) => entry.rows)).toHaveLength(143)

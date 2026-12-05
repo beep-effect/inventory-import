@@ -17,7 +17,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
 
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -146,7 +146,7 @@ layer(fixture)("D1 draft comparison", (it) => {
       const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 1, activity })
       const decision = DecisionRow.make({
         row,
-        decision: decisionFromFlags({ accepted: ["uom"] }),
+        decision: RowDecision.fromFlags({ accepted: ["uom"] }),
         by: editor.id,
         holds: 1
       })

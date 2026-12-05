@@ -89,7 +89,7 @@ export const memoryUploads = ({
       const made = yield* random.uuidV4()
       const now = yield* DateTime.now
       const before = DateTime.subtractDuration(now, abandonedAfter)
-      const headJson = yield* S.encodeEffect(StagedHeadJson)(head)
+      const headJson = yield* StagedHeadJson.encodeEffect(head)
       const id = yield* Ref.modify(ref, (state): readonly [ImportId, CatalogState] => {
         // An upload left unfinished for an hour is gone before the next one of its organization starts.
         const kept = A.filter(

@@ -12,7 +12,6 @@ import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
@@ -80,7 +79,6 @@ const noFault = (_call: StoreCall): O.Option<StorageUnavailable | Invariant> => 
 
 /** D1 failing in SQL, as the D1 store refuses it. */
 const inSql = StorageUnavailable.make({ during: "Write" })
-const isRefused = S.is(StorageUnavailable)
 
 /** The sweep and the observations collected at its boundaries. */
 interface SweepFixture {
@@ -134,7 +132,7 @@ const fixture = Effect.fnUntraced(function* (
     const fails = yield* Ref.get(fault)
     return yield* O.match(fails(call), {
       onNone: () => Effect.void,
-      onSome: (failure) => (isRefused(failure) ? Effect.fail(failure) : Effect.die(failure))
+      onSome: (failure) => (StorageUnavailable.is(failure) ? Effect.fail(failure) : Effect.die(failure))
     })
   })
   const remaining = yield* Ref.make<ReadonlyArray<ExpiringConfirmPlan>>(A.flatten(pages))

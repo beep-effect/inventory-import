@@ -100,7 +100,6 @@ import {
 } from "@beep/xlsx/XlsxWorkbook"
 import { XlsxDroppedKind, XlsxSheetNameKey } from "@beep/xlsx/XlsxWorkbook"
 
-const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {
   XlsxColumn,
   XlsxRowNumber,
@@ -182,15 +181,7 @@ const schemas: Record<string, S.Top> = {
 
 describe("every schema generates only valid values", () => {
   for (const [name, schema] of R.toEntries(schemas)) {
-    const decoded = S.toType(schema)
-    it.prop(
-      name,
-      [Arbitrary.schema(decoded)],
-      ([value]) => {
-        expect(S.is(decoded)(value)).toBe(true)
-      },
-      runs
-    )
+    it(name, () => new TestSchema.Asserts(S.toType(schema)).arbitrary().verifyGeneration({ runs: 50 }))
   }
 })
 

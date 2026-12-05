@@ -18,7 +18,6 @@ import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -455,7 +454,7 @@ describe("the history command", () => {
               startedLine({ id: "c-1", minute: 2, pid: 9999, startTicks: 1 }),
               endedLine({ id: "c-1", minute: 3, cpuSeconds: 4 })
             ],
-            (line) => S.encodeEffect(CheckRecordText)(line),
+            (line) => CheckRecordText.encodeEffect(line),
             { concurrency: 1 }
           )
           const broken = '{"_tag":"Started","v":1'
@@ -493,13 +492,9 @@ describe("the history command", () => {
           const jsonMark = yield* consoleMark
           yield* checkHistory({ ...flags, json: true }).pipe(Effect.provideContext(built))
           const [json] = yield* linesSince(jsonMark)
-          const decoded = yield* Effect.forEach(
-            json,
-            (line) => S.decodeUnknownEffect(S.fromJsonString(HistoryRun))(line),
-            {
-              concurrency: 1
-            }
-          )
+          const decoded = yield* Effect.forEach(json, (line) => HistoryRun.FromJson.decodeUnknownEffect(line), {
+            concurrency: 1
+          })
           const caseOf = HistoryRun.match({
             Finished: () => "Finished",
             Going: () => "Going",

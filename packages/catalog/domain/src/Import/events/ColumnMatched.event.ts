@@ -41,7 +41,9 @@ export class Event extends Domain.Event(
     )
   },
   $I.named("ColumnMatched", { description: "A column was matched to a field: every field's column after it" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Gives an open import the match's columns, matching number and change number; any other state is left as it was.

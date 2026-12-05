@@ -25,10 +25,9 @@ import { KnownText, RepositoryName } from "@beep/agent-record-model/Common"
 import { CommitId, Merge } from "@beep/agent-record-model/Outcome"
 import { SessionKey } from "@beep/agent-record-model/Witness"
 import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { sessionMergeLinks } from "../src/MergeLinks.rules.ts"
-
-const json = S.encodeUnknownEffect(S.fromJsonString(S.Unknown))
 
 layer(NodeServices.layer)("session merge links", (it) => {
   it.effect(
@@ -65,7 +64,11 @@ layer(NodeServices.layer)("session merge links", (it) => {
       const git = (...args: Array<string>) => run(remote)("git")(args)
       const cli = (...args: Array<string>) => run(checkout)("bun")(["run", "beep", "agents", ...args])
       yield* run(root)("git")(["init", "-b", "main", remote])
-      const kinds = yield* json({ Exploration: "exploration", Goal: "goal", Step: "step" })
+      const kinds = yield* UnknownValue.FromJson.encodeUnknownEffect({
+        Exploration: "exploration",
+        Goal: "goal",
+        Step: "step"
+      })
       yield* fs.writeFileString(path.join(remote, "agent-record.units.json"), kinds)
       yield* git("add", "agent-record.units.json")
       yield* git("commit", "-m", "root")
@@ -97,7 +100,7 @@ exec "${gitExecutable}" "$@"
 `
       )
       yield* fs.chmod(gitStub, 0o700)
-      const local = yield* json({
+      const local = yield* UnknownValue.FromJson.encodeUnknownEffect({
         person: "octocat",
         machine: "sample",
         repositories: [{ repository: "invented/widgets", clones: [clone] }]
@@ -111,7 +114,7 @@ exec "${gitExecutable}" "$@"
         ["unknown-settings", "build/catalog"],
         ["opener", "different"]
       ] as const) {
-        const record = yield* json({
+        const record = yield* UnknownValue.FromJson.encodeUnknownEffect({
           type: "user",
           sessionId: id,
           timestamp: "2001-01-01T00:00:00Z",
@@ -127,7 +130,7 @@ exec "${gitExecutable}" "$@"
       }
       yield* cli("capture", "--data", data, "--projects", projects, "--enrollment", enrollment)
       yield* cli("rebuild", "--data", data)
-      const twin = yield* json({
+      const twin = yield* UnknownValue.FromJson.encodeUnknownEffect({
         schemaVersion: 1,
         workspace: "widgets",
         branch: "claim",
@@ -144,7 +147,7 @@ exec "${gitExecutable}" "$@"
         ]
       })
       const body = "<!-- pr-provenance:start -->\n<!-- pr-provenance\n" + twin + "\n-->\n<!-- pr-provenance:end -->"
-      const reply = yield* json([
+      const reply = yield* UnknownValue.FromJson.encodeUnknownEffect([
         [one, "invented/widgets", "build/forms", ""],
         [two, "invented/widgets", "claim", body],
         [three, "invented/widgets", "build/items", ""],
@@ -187,7 +190,7 @@ it.effect(
   "rejects fork, repeated, default and post-merge branch evidence",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const repository = RepositoryName.make("invented/widgets")
-    const merge = yield* S.decodeEffect(Merge)({
+    const merge = yield* Merge.decodeEffect({
       kind: "Merge",
       repository,
       merge: Str.repeat("a", 40),

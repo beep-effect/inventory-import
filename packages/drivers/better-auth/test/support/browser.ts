@@ -52,7 +52,7 @@ export const browser = (server: ReturnType<typeof authServer>) => {
   const getSession = Effect.fn("TestBrowser.getSession")(() =>
     Effect.tryPromise({
       try: () => sdk.getSession(),
-      catch: (cause) => BetterAuthError.make({ operation: "Session", cause })
+      catch: BetterAuthError.fromOperationError("Session")
     })
   )
   return { client: makeBetterAuthClient(Effect.succeed(sdk)), headers, getSession }

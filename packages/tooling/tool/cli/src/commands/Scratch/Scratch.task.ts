@@ -1,8 +1,9 @@
 /**
  * The scratchpad: a folder beside the workspaces, not one of them (`scratchpad/`), whose experiments import every
  * package of the repository from the root's install. An idea is tried in a folder of its own
- * (`scratchpad/experiments/<name>/`). The root check type-checks its TypeScript with the shared Effect profile
- * and checks imports, keys and home paths.
+ * (`scratchpad/experiments/<name>/`); the root's install, build and deploy stay independent. The root check
+ * type-checks its TypeScript with the shared Effect profile and applies the formatter, the experiment layout and the
+ * source laws.
  *
  * **Details**
  *
@@ -14,7 +15,7 @@
  *   configuration as the CLI writes it; then the type-checker with the Effect diagnostics.
  * - `scratch graduate` and `scratch drop` end an experiment: its folder is deleted, the libraries only it named are
  *   removed, and one line of what was learned is appended to `scratchpad/LOG.md`. Moving code into a package is the
- *   person's, before graduating; there the repository's laws apply to it.
+ *   person's, before graduating.
  *
  * @packageDocumentation
  */
@@ -35,11 +36,11 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo, toolDisplay } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { entriesOf, objectOf, renderObject } from "../../Sync.rules.ts"
 import { PathCover, collapsedLine, decodeJsonc } from "../../Text.schema.ts"
@@ -56,8 +57,10 @@ import {
   uncheckedLines
 } from "./ScratchDirectives.rules.ts"
 import { scratchpadFiles } from "./ScratchFiles.data.ts"
-import { Template, filesOf, needsProver, servesPage, templates } from "./ScratchTemplates.data.ts"
+import type { TemplateFile } from "./ScratchTemplates.data.ts"
+import { Template, filesOf, templateFile } from "./ScratchTemplates.data.ts"
 import type { Install, Listing, RunTests } from "./ScratchTools.task.ts"
+import { lastLines } from "./ScratchTools.task.ts"
 
 // What the tests and the other commands import from this path, which keeps serving them.
 /**
@@ -204,7 +207,12 @@ export const GraduationPath = S.String.check(
     (path: string) => path !== scratchpad && !Str.startsWith(`${scratchpad}/`)(path) && !Str.startsWith("..")(path),
     { expected: "a path inside the repository and outside the scratchpad" }
   )
-).pipe($I.annotate("GraduationPath", { description: "Where an experiment may graduate to, from the root" }))
+).pipe(
+  $I.annotate("GraduationPath", { description: "Where an experiment may graduate to, from the root" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type GraduationPath = typeof GraduationPath.Type
 
@@ -241,7 +249,12 @@ export declare namespace Status {
   export type Encoded = "open" | "graduated" | "dropped"
 }
 
-const day = CivilDay.pipe(S.annotateKey({ description: "A day, as 2026-11-22" }))
+const day = CivilDay.pipe(
+  S.annotateKey({ description: "A day, as 2026-11-22" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /**
  * What an experiment is, when it started and the libraries only it needs
@@ -302,7 +315,12 @@ class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique
   )
 ) {}
 
-const NoteFromFrontmatter = NoteFrontmatter.pipe(S.decodeTo(Note))
+const NoteFromFrontmatter = NoteFrontmatter.pipe(
+  S.decodeTo(Note),
+  withStatics((schema) => ({
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
+)
 
 /**
  * Graduated to a place in the repository, or dropped
@@ -316,7 +334,15 @@ const NoteFromFrontmatter = NoteFrontmatter.pipe(S.decodeTo(Note))
 export const Ending = S.TaggedUnion({
   Graduated: { to: S.String.pipe(S.annotateKey({ description: "Where its code went, from the root" })) },
   Dropped: {}
-}).pipe($I.annotate("Ending", { description: "Graduated to a place in the repository, or dropped" }))
+}).pipe(
+  $I.annotate("Ending", { description: "Graduated to a place in the repository, or dropped" }),
+  withStatics((schema) => ({
+    endingWords: schema.match({
+      Graduated: ({ to }) => `graduated to ${to}`,
+      Dropped: () => "dropped"
+    })
+  }))
+)
 
 export type Ending = typeof Ending.Type
 export declare namespace Ending {
@@ -429,7 +455,13 @@ export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: un
     )
   },
   { description: "The scratchpad's name and what it depends on" }
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(ScratchPackage).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec)
+    }))
+  )
+}
 export declare namespace ScratchPackage {
   /**
    * `ScratchPackage` on the wire.
@@ -505,7 +537,60 @@ export const ScratchFinding = S.TaggedUnion({
     files: S.Int.pipe(S.annotateKey({ description: "How many files were deleted" })),
     libraries: S.Array(S.String).pipe(S.annotateKey({ description: "The libraries removed with it" }))
   }
-}).pipe($I.annotate("ScratchFinding", { description: "What a scratch command made, found, listed or ended" }))
+}).pipe(
+  $I.annotate("ScratchFinding", { description: "What a scratch command made, found, listed or ended" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    scratchSentence: schema.match({
+      Created: ({ name: slug, template, files }) =>
+        out(
+          `scratch:new  ${slug}, from the ${template} template: ${plural(files.length, "file", "files")} in ${scratchpad}/experiments/${slug}`
+        ),
+      Next: ({ text }) => out(`  ${text}`),
+      None: () => out("scratch:list  no experiment is open"),
+      Listed: ({ open }) => out(`scratch:list  ${plural(open, "experiment is", "experiments are")} open`),
+      Open: ({ name: slug, template, started, days, files }) =>
+        out(
+          `  open  ${slug} (${template}), since ${DateTime.formatIsoDateUtc(started)}: ${days.pipe(Duration.toDays, plural("day", "days"))}, ${plural(files, "file", "files")}`
+        ),
+      Warned: ({ name: slug, why }) =>
+        out(
+          `  look  ${slug} ${why}: graduate it (\`bun run beep scratch graduate\`) or drop it (\`bun run beep scratch drop\`)`
+        ),
+      Learned: ({ ended }) => out(`  ${Str.slice(2)(logLine(ended))}`),
+      Kept: ({ experiments, dependencies }) =>
+        out(
+          `scratch:check OK  ${plural(experiments, "experiment", "experiments")}, none with an install of its own; ${plural(dependencies, "dependency", "dependencies")} accounted for`
+        ),
+      Refused: ({ problems }) => err(`scratch:check FAIL  ${plural(problems, "problem", "problems")}`),
+      Problem: ({ where, message }) => err(`  ${where}: ${message}`),
+      Typed: ({ experiments }) =>
+        out(
+          `scratch:check OK  the scratchpad's configuration and ${plural(experiments, "experiment pass", "experiments pass")} the type-checker and the Effect diagnostics`
+        ),
+      TestsPassed: ({ name: which, output }) => out(`scratch:test OK  ${which}\n${output}`),
+      TestsFailed: ({ name: which, output }) => err(`scratch:test FAIL  ${which}\n${output}`),
+      NoTests: ({ name: which, folder, output }) =>
+        err(
+          `scratch:test FAIL  ${which}\n${output}\n${folder} has no test file: an experiment starts with one (\`bun run beep scratch new\`)`
+        ),
+      TypeErrors: ({ output }) =>
+        err(`scratch:check FAIL  the type-checker, with the Effect diagnostics, over the experiments:\n${output}`),
+      Over: ({ ended, files, libraries }) =>
+        out(
+          `scratch  ${ended.name} ${Ending.endingWords(ended.ending)}: ${plural(files, "file", "files")} deleted${
+            A.isReadonlyArrayEmpty(libraries)
+              ? ""
+              : `, ${A.join(libraries, ", ")} removed from the scratchpad's package.json`
+          }, one line added to ${scratchpad}/LOG.md`
+        )
+    })
+  }))
+)
 
 export type ScratchFinding = typeof ScratchFinding.Type
 export declare namespace ScratchFinding {
@@ -899,18 +984,13 @@ export declare namespace ScratchFinding {
     | Over.Encoded
 }
 
-const endingWords: (ending: Ending) => string = Ending.match({
-  Graduated: ({ to }) => `graduated to ${to}`,
-  Dropped: () => "dropped"
-})
-
 /**
  * An ended experiment as its line of the log, and back.
  *
  * @category converting
  */
 export const logLine = (ended: Ended): string =>
-  `- ${DateTime.formatIsoDateUtc(ended.day)} ${ended.name}: ${endingWords(ended.ending)}. ${ended.learned}`
+  `- ${DateTime.formatIsoDateUtc(ended.day)} ${ended.name}: ${Ending.endingWords(ended.ending)}. ${ended.learned}`
 
 /** A line of the log: `- <day> <name>: graduated to <where>. <learned>`, or `dropped.` for the ending. */
 const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated to (\S+)|dropped)\. (.+)$/
@@ -932,7 +1012,7 @@ export const EndedLogLine = S.String.pipe(
         O.flatMap((match) =>
           O.map(
             O.all({
-              day: O.flatMap(A.get(match, 1), S.decodeOption(day)),
+              day: O.flatMap(A.get(match, 1), day.decodeOption),
               name: A.get(match, 2),
               learned: A.get(match, 4)
             }),
@@ -955,7 +1035,10 @@ export const EndedLogLine = S.String.pipe(
     ),
     encode: SchemaGetter.transform(logLine)
   }),
-  $I.annotate("EndedLogLine", { description: "An ended experiment as its line of the log" })
+  $I.annotate("EndedLogLine", { description: "An ended experiment as its line of the log" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type EndedLogLine = typeof EndedLogLine.Type
@@ -974,72 +1057,30 @@ export declare namespace EndedLogLine {
  *
  * @category converting
  */
-export const readLogLine = (line: string): O.Option<Ended> => S.decodeOption(EndedLogLine)(line)
+export const readLogLine = (line: string): O.Option<Ended> => EndedLogLine.decodeOption(line)
 
 const plural: {
   (one: string, many: string): (count: number) => string
   (count: number, one: string, many: string): string
 } = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding.match({
-  Created: ({ name: slug, template, files }) =>
-    out(
-      `scratch:new  ${slug}, from the ${template} template: ${plural(files.length, "file", "files")} in ${scratchpad}/experiments/${slug}`
-    ),
-  Next: ({ text }) => out(`  ${text}`),
-  None: () => out("scratch:list  no experiment is open"),
-  Listed: ({ open }) => out(`scratch:list  ${plural(open, "experiment is", "experiments are")} open`),
-  Open: ({ name: slug, template, started, days, files }) =>
-    out(
-      `  open  ${slug} (${template}), since ${DateTime.formatIsoDateUtc(started)}: ${days.pipe(Duration.toDays, plural("day", "days"))}, ${plural(files, "file", "files")}`
-    ),
-  Warned: ({ name: slug, why }) =>
-    out(
-      `  look  ${slug} ${why}: graduate it (\`bun run beep scratch graduate\`) or drop it (\`bun run beep scratch drop\`)`
-    ),
-  Learned: ({ ended }) => out(`  ${Str.slice(2)(logLine(ended))}`),
-  Kept: ({ experiments, dependencies }) =>
-    out(
-      `scratch:check OK  ${plural(experiments, "experiment", "experiments")}, none with an install of its own; ${plural(dependencies, "dependency", "dependencies")} accounted for`
-    ),
-  Refused: ({ problems }) => err(`scratch:check FAIL  ${plural(problems, "problem", "problems")}`),
-  Problem: ({ where, message }) => err(`  ${where}: ${message}`),
-  Typed: ({ experiments }) =>
-    out(
-      `scratch:check OK  the scratchpad's configuration and ${plural(experiments, "experiment pass", "experiments pass")} the type-checker and the Effect diagnostics`
-    ),
-  TestsPassed: ({ name: which, output }) => out(`scratch:test OK  ${which}\n${output}`),
-  TestsFailed: ({ name: which, output }) => err(`scratch:test FAIL  ${which}\n${output}`),
-  NoTests: ({ name: which, folder, output }) =>
-    err(
-      `scratch:test FAIL  ${which}\n${output}\n${folder} has no test file: an experiment starts with one (\`bun run beep scratch new\`)`
-    ),
-  TypeErrors: ({ output }) =>
-    err(`scratch:check FAIL  the type-checker, with the Effect diagnostics, over the experiments:\n${output}`),
-  Over: ({ ended, files, libraries }) =>
-    out(
-      `scratch  ${ended.name} ${endingWords(ended.ending)}: ${plural(files, "file", "files")} deleted${
-        A.isReadonlyArrayEmpty(libraries)
-          ? ""
-          : `, ${A.join(libraries, ", ")} removed from the scratchpad's package.json`
-      }, one line added to ${scratchpad}/LOG.md`
-    )
-})
-
 const refuse: {
   (message: string): (path: string) => RepoError
   (path: string, message: string): RepoError
 } = dual(2, (path: string, message: string): RepoError => RepoError.make({ path, message }))
 /** An experiment's name: small letters, digits and single hyphens, starting with a letter, at most 40 characters. */
-const ExperimentName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40))
+const ExperimentName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** A library the root installs for every package: Effect's, and React's. */
-const RootOwnedName = S.String.check(S.isPattern(/^(?:effect$|@effect\/|react)/))
+const RootOwnedName = S.String.check(S.isPattern(/^(?:effect$|@effect\/|react)/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 const installs = ["package.json", "bun.lock", "bun.lockb", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"]
 const ownState = (path: string) =>
   A.some([".state", "node_modules", "dist"], (folder) => A.contains(Str.split("/")(path), folder))
@@ -1063,7 +1104,7 @@ export const readNote = (text: string): O.Option<Note> => {
       )
     )
   )
-  return O.flatMap(fields, S.decodeUnknownOption(NoteFromFrontmatter))
+  return O.flatMap(fields, NoteFromFrontmatter.decodeUnknownOption)
 }
 
 /**
@@ -1113,7 +1154,10 @@ const IncludeEntry = S.String.pipe(
     ),
     encode: SchemaGetter.forbidden(() => "an include entry is not written back from what it names")
   }),
-  $I.annotate("IncludeEntry", { description: "A tsconfig include entry, read as the file or folder it names" })
+  $I.annotate("IncludeEntry", { description: "A tsconfig include entry, read as the file or folder it names" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A
@@ -1136,7 +1180,7 @@ const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<R
     A.flatten(included),
     Filter.fromPredicateOption((entry) =>
       O.map(
-        S.decodeOption(IncludeEntry)(entry),
+        IncludeEntry.decodeOption(entry),
         PathCover.match({
           File: ({ path }) => repo.normalize(repo.join(dir, path)),
           Folder: ({ prefix }) => `${Str.replace(/\/+$/, "")(repo.normalize(repo.join(dir, prefix)))}/`
@@ -1259,14 +1303,60 @@ interface Reading {
   readonly manifest: ScratchPackage
 }
 
-/** The scratchpad as the rules read it: its folders, its experiments and its package.json. */
-const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Reading, RepoError, Repo> {
+/** Read the independent scratchpad manifest from the repository root. */
+const readScratchManifest = Effect.fn("Scratch.readScratchManifest")(function* (): Effect.fn.Return<
+  Pick<Reading, "dir" | "manifestFile" | "manifestText" | "manifest">,
+  RepoError,
+  Repo
+> {
   const repo = yield* Repo
   const dir = repo.join(repo.root, scratchpad)
   const manifestFile = repo.join(dir, "package.json")
   if (!(yield* repo.exists(manifestFile))) {
     return yield* refuse(manifestFile, `${scratchpad}/package.json is not there: this repository has no scratchpad`)
   }
+  const manifestText = yield* repo.text(manifestFile)
+  const manifest = yield* decodeJsonc(ScratchPackage)(`${scratchpad}/package.json`, manifestText)
+  return { dir, manifestFile, manifestText, manifest }
+})
+
+const missingLockfile = `lists libraries and ${scratchpad}/bun.lock is not there: run \`bun install --cwd ${scratchpad}\` and commit ${scratchpad}/bun.lock`
+
+/**
+ * Restore the scratchpad's locked libraries before a compiler, test runner or dev server loads an experiment.
+ *
+ * **Details**
+ *
+ * An empty scratchpad manifest can omit its lockfile. When a lockfile exists, the frozen install also checks that it
+ * still agrees with the manifest after the last dependency is removed.
+ *
+ * @category programs
+ */
+export const scratchDependencies = Effect.fn("Scratch.scratchDependencies")(function* (
+  install: Install
+): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const { dir, manifest } = yield* readScratchManifest()
+  const lockfile = `${scratchpad}/bun.lock`
+  if (!(yield* repo.exists(repo.join(dir, "bun.lock")))) {
+    const declared = { ...manifest.dependencies, ...manifest.devDependencies }
+    if (R.isEmptyReadonlyRecord(declared)) return
+    return yield* refuse(`${scratchpad}/package.json`, missingLockfile)
+  }
+  const installed = yield* install
+  if (installed.code !== 0) {
+    return yield* refuse(
+      lockfile,
+      `the frozen scratchpad install failed. If the manifest changed, run \`bun install --cwd ${scratchpad}\` and commit the updated lockfile. Bun reported:\n${lastLines(installed.output)}`
+    )
+  }
+})
+
+/** The scratchpad as the rules read it: its folders, its experiments and its package.json. */
+const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Reading, RepoError, Repo> {
+  const repo = yield* Repo
+  const source = yield* readScratchManifest()
+  const { dir } = source
   const experimentsDir = repo.join(dir, "experiments")
   const entries = yield* repo.entries(experimentsDir)
   const folders = A.sort(
@@ -1288,9 +1378,7 @@ const reading = Effect.fn("Scratch.reading")(function* (): Effect.fn.Return<Read
     }),
     { concurrency: 1 }
   )
-  const manifestText = yield* repo.text(manifestFile)
-  const manifest = yield* decodeJsonc(ScratchPackage)(`${scratchpad}/package.json`, manifestText)
-  return { dir, experimentsDir, experiments, manifestFile, manifestText, manifest }
+  return { ...source, experimentsDir, experiments }
 })
 
 const today = Effect.map(DateTime.now, DateTime.startOf("day"))
@@ -1336,7 +1424,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 }): Effect.fn.Return<ReadonlyArray<ScratchFinding>, RepoError, Repo> {
   const repo = yield* Repo
   const slug = options.name
-  if (!S.is(ExperimentName)(slug)) {
+  if (!ExperimentName.is(slug)) {
     return yield* refuse(
       slug,
       `"${slug}" cannot name an experiment: use small letters, digits and single hyphens, starting with a letter, at most 40 characters (stock-count, xlsx-dates-2)`
@@ -1351,13 +1439,13 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 
   // The prover comes from the root's install, as every package of the repository does: it is there once a package
   // asks for it. A second copy in the scratchpad would be a second Effect beside the packages'.
-  if (needsProver(options.template)) {
+  if (Template.needsProver(options.template)) {
     const prover = repo.join(repo.root, "node_modules", "@alchemy.run", "domain", "package.json")
     if (!(yield* repo.exists(prover))) {
       return yield* refuse(
         prover,
         `the ${options.template} template needs @alchemy.run/domain, and the root's install does not have it (no package asks for it yet, or \`bun install\` has not run). Until it does, start from ${A.join(
-          A.filter(templates, (template) => !needsProver(template)),
+          A.filter(Template.literals, (template) => !Template.needsProver(template)),
           ", "
         )}`
       )
@@ -1371,7 +1459,23 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
     template: options.template,
     libraries: []
   })
-  const files = A.prepend(filesOf(options.template)(slug), {
+  const sources = filesOf(options.template)(slug)
+  const formatter = repo.join(repo.root, "node_modules", ".bin", "oxfmt")
+  const formatted = (yield* repo.exists(formatter))
+    ? yield* Effect.forEach(
+        sources,
+        Effect.fnUntraced(function* (source: TemplateFile): Effect.fn.Return<TemplateFile, RepoError> {
+          const file = repo.join(folder, source.name)
+          const answer = yield* repo.run(formatter, [`--stdin-filepath=${file}`], { stdin: source.text })
+          if (answer.code !== 0 || Str.isEmpty(answer.stdout)) {
+            return yield* refuse(file, `could not format the generated file with oxfmt: ${toolDisplay(answer).output}`)
+          }
+          return templateFile({ name: source.name, text: answer.stdout })
+        }),
+        { concurrency: 1 }
+      )
+    : sources
+  const files = A.prepend(formatted, {
     name: "NOTE.md",
     text: noteText({ name: slug, note, question: options.question })
   })
@@ -1390,7 +1494,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   )
   const next: ReadonlyArray<string> = A.flatten([
     [`bun run beep scratch test ${slug}    its test, which passes as written`],
-    servesPage(options.template)
+    Template.servesPage(options.template)
       ? [`bun run beep scratch serve experiments/${slug}    its page, on http://localhost:5273`]
       : [],
     ["bun run beep scratch check    the type-checker and the Effect diagnostics, over every experiment"],
@@ -1631,6 +1735,19 @@ export const scratchCheck: {
         ),
       { concurrency: 1 }
     )
+    const testFile = /\.(?:test\.tsx?|types\.ts)$/
+    const outsideExperiments = A.map(
+      A.filter(
+        code,
+        (path) =>
+          Str.startsWith(`${scratchpad}/`)(path) &&
+          !A.some(state.experiments, (experiment) =>
+            Str.startsWith(`${scratchpad}/experiments/${experiment.slug}/`)(path)
+          ) &&
+          testFile.test(path)
+      ),
+      (path) => problem(path, "put this test under its experiment's test/ folder")
+    )
     const perExperiment = A.flatMap(state.experiments, (experiment) => {
       const where = `${scratchpad}/experiments/${experiment.slug}`
       const nested = A.filter(experiment.paths, (path) => {
@@ -1642,19 +1759,25 @@ export const scratchCheck: {
           ) || O.contains(A.last(segments), "node_modules")
         )
       })
+      const misplaced = A.filter(experiment.paths, (path) => testFile.test(path) && !Str.startsWith("test/")(path))
       return A.appendAll(
-        A.map(nested, (path) =>
-          problem(
-            `${where}/${path}`,
-            "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
+        [
+          ...A.map(misplaced, (path) =>
+            problem(`${where}/${path}`, "put this test under the experiment's test/ folder")
+          ),
+          ...A.map(nested, (path) =>
+            problem(
+              `${where}/${path}`,
+              "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
+            )
           )
-        ),
+        ],
         O.isSome(experiment.note)
           ? []
           : [
               problem(
                 `${where}/NOTE.md`,
-                `is missing or does not read as a note: it starts with status: open, started: a day, template: one of ${A.join(templates, ", ")}, and libraries: (empty, or names separated by commas), between two lines of ---`
+                `is missing or does not read as a note: it starts with status: open, started: a day, template: one of ${A.join(Template.literals, ", ")}, and libraries: (empty, or names separated by commas), between two lines of ---`
               )
             ]
       )
@@ -1672,7 +1795,7 @@ export const scratchCheck: {
     const declared = R.toEntries({ ...state.manifest.dependencies, ...state.manifest.devDependencies })
     const shared = yield* Effect.filter(
       A.map(declared, ([dependency]) => dependency),
-      (dependency) => Effect.map(fromRoot(dependency), (installed) => installed || S.is(RootOwnedName)(dependency)),
+      (dependency) => Effect.map(fromRoot(dependency), (installed) => installed || RootOwnedName.is(dependency)),
       { concurrency: 1 }
     )
     const sharedProblems = A.map(shared, (dependency) =>
@@ -1697,12 +1820,7 @@ export const scratchCheck: {
     const hasLockfile = yield* repo.exists(lockfile)
     const unlocked =
       A.isReadonlyArrayNonEmpty(declared) && !hasLockfile
-        ? [
-            problem(
-              `${scratchpad}/package.json`,
-              `lists libraries and ${scratchpad}/bun.lock is not there: run \`bun install --cwd ${scratchpad}\` and commit ${scratchpad}/bun.lock`
-            )
-          ]
+        ? [problem(`${scratchpad}/package.json`, missingLockfile)]
         : []
     // Its configuration is the CLI's (scratch new writes it): a file that differs would be read by nothing that checks it.
     const configs = yield* Effect.forEach(
@@ -1730,9 +1848,7 @@ export const scratchCheck: {
     const cliScripts = A.flatMap(
       O.toArray(A.findFirst(scratchpadFiles, (file) => file.name === "package.json")),
       (file) =>
-        A.flatMap(O.toArray(S.decodeOption(S.fromJsonString(ScratchPackage))(file.text)), ({ scripts }) =>
-          R.toEntries(scripts)
-        )
+        A.flatMap(O.toArray(ScratchPackage.FromJson.decodeOption(file.text)), ({ scripts }) => R.toEntries(scripts))
     )
     const scripts = A.flatMap(cliScripts, ([script, command]) => {
       const found = A.findFirst(written, ([name]) => name === script)
@@ -1758,6 +1874,7 @@ export const scratchCheck: {
     )
     const problems = A.flatten([
       perExperiment,
+      outsideExperiments,
       listing,
       A.flatten(turnedOff),
       sharedProblems,
@@ -1876,7 +1993,7 @@ export const scratchEnd: {
     const to = O.map(options.to, (path) => repo.relative(repo.resolve(path), repo.root))
     if (O.isSome(to)) {
       const target = repo.join(repo.root, to.value)
-      if (!S.is(GraduationPath)(to.value) || !(yield* repo.exists(target))) {
+      if (!GraduationPath.is(to.value) || !(yield* repo.exists(target))) {
         return yield* refuse(
           to.value,
           `an experiment graduates to where its code now is: a file or folder of this repository outside the scratchpad, with no space in its path. ${to.value} is not one. Move the code first, then graduate`

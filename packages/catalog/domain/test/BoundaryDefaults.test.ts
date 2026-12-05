@@ -72,7 +72,7 @@ it("changing the preferred vendor preserves both missing keys and explicit nulls
 })
 
 it.prop("StoredDecisions generates only valid values", [Arbitrary.schema(StoredDecisions)], ([value]) => {
-  expect(S.is(StoredDecisions)(value)).toBe(true)
+  expect(StoredDecisions.is(value)).toBe(true)
 })
 
 const decisionsWire = { decisions: {}, authors: {}, deciders: {}, savedAt: {}, lastSavedBy: {}, lastSavedOn: {} }
@@ -82,13 +82,13 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const value = Str.repeat(120)("\u0000")
     const wire = ActionNotice.cases.ActionSet.make({ count: maxStagedRows, value })
-    const text = yield* S.decodeEffect(ActionNoticeText)(wire)
-    const decoded = yield* S.encodeEffect(ActionNoticeText)(text)
+    const text = yield* ActionNoticeText.decodeEffect(wire)
+    const decoded = yield* ActionNoticeText.encodeEffect(text)
     expect(decoded).toEqual(wire)
-    expect(S.decodeOption(ActionNoticeText)({ ...wire, count: maxStagedRows + 1 })).toEqual(O.none())
-    expect(S.decodeOption(ActionNoticeText)({ ...wire, value: `${value}x` })).toEqual(O.none())
-    expect(S.encodeOption(ActionNoticeText)(Str.repeat(801)("x"))).toEqual(O.none())
-    expect(S.encodeOption(ActionNoticeText)('{"_tag":"UnknownAction"}')).toEqual(O.none())
+    expect(ActionNoticeText.decodeOption({ ...wire, count: maxStagedRows + 1 })).toEqual(O.none())
+    expect(ActionNoticeText.decodeOption({ ...wire, value: `${value}x` })).toEqual(O.none())
+    expect(ActionNoticeText.encodeOption(Str.repeat(801)("x"))).toEqual(O.none())
+    expect(ActionNoticeText.encodeOption('{"_tag":"UnknownAction"}')).toEqual(O.none())
   })
 )
 it.effect("constructs empty saved decisions and decodes all six maps", () => {
@@ -98,7 +98,7 @@ it.effect("constructs empty saved decisions and decodes all six maps", () => {
 })
 
 it.effect.each(R.keys(decisionsWire))("refuses saved decisions without %s", (missing) =>
-  S.decodeUnknownEffect(StoredDecisions)(R.remove(decisionsWire, missing)).pipe(
+  StoredDecisions.decodeUnknownEffect(R.remove(decisionsWire, missing)).pipe(
     Effect.flip,
     Effect.map((error) => {
       expect(error).toBeInstanceOf(S.SchemaError)
@@ -167,19 +167,19 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const ordinary = DraftFact.cases.Counted.make({ change: 2, group: false })
     expect(ordinary.redoes).toEqual(O.none())
-    const written = yield* S.encodeEffect(DraftFact)(ordinary)
+    const written = yield* DraftFact.encodeEffect(ordinary)
     expect(written).toMatchObject({ change: 2, group: false })
     expect(written).not.toHaveProperty("redoes")
     yield* new TestSchema.Asserts(DraftFact).decoding().succeedEffect(written, ordinary)
     const redo = DraftFact.cases.Counted.make({ change: 3, group: true, redoes: O.some(1) })
-    const encoded = yield* S.encodeEffect(DraftFact)(redo)
-    const decoded = yield* S.decodeEffect(DraftFact)(encoded)
+    const encoded = yield* DraftFact.encodeEffect(redo)
+    const decoded = yield* DraftFact.decodeEffect(encoded)
     expect(decoded).toEqual(redo)
   })
 )
 
 it("recognizes only the two date fields", () => {
-  const read = S.decodeUnknownOption(DateField)
+  const read = DateField.decodeUnknownOption
   expect(read("firstReceivedOn")).toEqual(O.some("firstReceivedOn"))
   expect(read("discontinuedOn")).toEqual(O.some("discontinuedOn"))
   expect(read("quantityOnHand")).toEqual(O.none())
@@ -198,7 +198,7 @@ it.each([
 
 it("accepts zero and positive review counts and generates no negatives", () => {
   const counts = { needsAtStart: 0, needs: 0, decision: 0, cannot: 0, ready: 1, fixedRows: 0, fixedCells: 0, rows: 1 }
-  const read = S.decodeUnknownOption(ReviewProgress)
+  const read = ReviewProgress.decodeUnknownOption
   assertSome(read(counts), ReviewProgress.make(counts))
   assertNone(read({ ...counts, ready: -1 }))
   new TestSchema.Asserts(ReviewProgress).arbitrary().verifyGeneration({ runs: 30 })
@@ -207,13 +207,12 @@ it("accepts zero and positive review counts and generates no negatives", () => {
 it("requires ready rows to carry an item and forbids item or replacement data on blocked rows", () => {
   const ready = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.Ready))
   const cannot = O.getOrThrow(A.findFirst(unstocked.rows, ReviewedRow.guards.Cannot))
-  const valid = S.is(ReviewedRow)
-  expect(valid(ready)).toBe(true)
-  expect(valid(cannot)).toBe(true)
-  expect(valid(Struct.assign(ready, { item: O.none() }))).toBe(false)
-  expect(valid(Struct.assign(cannot, { item: ready.item }))).toBe(false)
-  expect(valid(Struct.assign(cannot, { update: true }))).toBe(false)
-  expect(valid(Struct.assign(cannot, { status: "Ready" }))).toBe(false)
+  expect(ReviewedRow.is(ready)).toBe(true)
+  expect(ReviewedRow.is(cannot)).toBe(true)
+  expect(ReviewedRow.is(Struct.assign(ready, { item: O.none() }))).toBe(false)
+  expect(ReviewedRow.is(Struct.assign(cannot, { item: ready.item }))).toBe(false)
+  expect(ReviewedRow.is(Struct.assign(cannot, { update: true }))).toBe(false)
+  expect(ReviewedRow.is(Struct.assign(cannot, { status: "Ready" }))).toBe(false)
 })
 
 it.effect(
@@ -232,7 +231,7 @@ it.effect(
     const empty = DecisionHistory.make({ by: "ana", entry, under: O.none() })
     const under = UndoLevel.make({ row: RowKey.make("row-2"), next: noLevel, below: "" })
     const populated = DecisionHistory.make(Struct.assign(empty, { under: O.some(under) }))
-    const wireEntry = yield* S.encodeEffect(DecisionStep)(entry)
+    const wireEntry = yield* DecisionStep.encodeEffect(entry)
     expect(wireEntry).not.toHaveProperty("notice")
     const wire = { by: "ana", entry: wireEntry }
     const codec = new TestSchema.Asserts(DecisionHistory)

@@ -174,6 +174,9 @@ export class Problem extends S.Opaque<Problem, { readonly brand: unique symbol }
   static pickPrompt(problem: Problem): string {
     return O.match(problem.ask, { onNone: () => "Choose", onSome: (ask) => ask })
   }
+
+  static readonly decodeOption = S.decodeOption(this)
+  static readonly is = S.is(this)
 }
 export declare namespace Problem {
   /**

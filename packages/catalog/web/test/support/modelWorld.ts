@@ -12,7 +12,6 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
@@ -136,7 +135,7 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
   })
   const registryAs: ModelWorld["registryAs"] = (who) =>
     Effect.flatMap(memberAs(who), (client) => registryOver({ who, client }))
-  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf([])).pipe(Effect.orDie)
+  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf([])).pipe(Effect.orDie)
   yield* server
     .StageImport({
       importId: input.importId,

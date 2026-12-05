@@ -6,10 +6,14 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
+
+import { getSomesStruct } from "@beep/utils/Option"
 
 import type { BodyLineKind, WindowInput } from "./RowWindow.ts"
 import { LinePitch, RowSegment, RowWindow, ScrollBand } from "./RowWindow.ts"
@@ -74,21 +78,24 @@ export const lineTops = (heights: ReadonlyArray<number>): ReadonlyArray<number> 
   A.scan(heights, 0, (top, height) => top + Num.max(0, height))
 
 // The line whose span holds `y` (its top at or above `y`, its bottom below), clamped to the lines there are.
-const lineAt = (tops: ReadonlyArray<number>, y: number): number => {
+const lineAt: {
+  (y: number): (tops: ReadonlyArray<number>) => number
+  (tops: ReadonlyArray<number>, y: number): number
+} = dual(2, (tops: ReadonlyArray<number>, y: number): number => {
   const count = tops.length - 1
   let low = 0
   let high = count - 1
   while (low < high) {
     const middle = Math.ceil((low + high) / 2)
-    if (tops[middle]! <= y) low = middle
+    if (O.exists(A.get(tops, middle), (top) => top <= y)) low = middle
     else high = middle - 1
   }
   return low
-}
+})
 
 /**
- * The lines to draw of a body whose line tops are `tops` (`lineTops`), for a view `input.offset` pixels into it and
- * `input.viewport` tall: every line the view meets, `input.overscan` more on each side, and the line `input.keep`
+ * The lines to draw of a body whose line tops are `tops` (`lineTops`), for a view `options.offset` pixels into it and
+ * `options.viewport` tall: every line the view meets, `options.overscan` more on each side, and the line `options.keep`
  * wherever it is, as a run of its own when it lies apart (beside the run it joins it). Each run carries the room above
  * it; `tail` is the room below the last. A view past either end is held at it. No lines, no runs.
  *
@@ -99,20 +106,21 @@ const lineAt = (tops: ReadonlyArray<number>, y: number): number => {
  * @category rules
  */
 export const rowWindow: {
-  (input: WindowInput): (tops: ReadonlyArray<number>) => RowWindow
-  (tops: ReadonlyArray<number>, input: WindowInput): RowWindow
-} = dual(2, (tops: ReadonlyArray<number>, input: WindowInput): RowWindow => {
+  (options: WindowInput): (tops: ReadonlyArray<number>) => RowWindow
+  (tops: ReadonlyArray<number>, options: WindowInput): RowWindow
+} = dual(2, (tops: ReadonlyArray<number>, options: WindowInput): RowWindow => {
   const count = tops.length - 1
-  if (count <= 0) return RowWindow.make({ segments: [], tail: 0 })
-  const total = tops[count]!
-  const start = Num.clamp(input.offset, { minimum: 0, maximum: total })
-  const end = start + Num.max(0, input.viewport)
+  const height = A.last(tops)
+  if (count <= 0 || O.isNone(height)) return RowWindow.make({ segments: [], tail: 0 })
+  const total = height.value
+  const start = Num.clamp(options.offset, { minimum: 0, maximum: total })
+  const end = start + Num.max(0, options.viewport)
   const seen = { first: lineAt(tops, start), last: Num.max(lineAt(tops, start), lineAt(tops, end - 1e-6)) }
   const near = {
-    first: Num.max(0, seen.first - input.overscan),
-    last: Num.min(count - 1, seen.last + input.overscan)
+    first: Num.max(0, seen.first - options.overscan),
+    last: Num.min(count - 1, seen.last + options.overscan)
   }
-  const kept = O.filter(input.keep, (line) => line >= 0 && line < count)
+  const kept = O.filter(options.keep, (line) => line >= 0 && line < count)
   const runs: ReadonlyArray<{ readonly first: number; readonly last: number }> = O.match(kept, {
     onNone: () => [near],
     onSome: (line) =>
@@ -122,11 +130,13 @@ export const rowWindow: {
           ? [near, { first: line, last: line }]
           : [{ first: Num.min(near.first, line), last: Num.max(near.last, line) }]
   })
-  const placed = A.mapAccum(runs, 0, (above, run) => [
-    tops[run.last + 1]!,
-    RowSegment.make({ first: run.first, last: run.last, spacer: tops[run.first]! - above })
-  ])
-  return RowWindow.make({ segments: placed[1], tail: total - placed[0] })
+  const [bottom, segments] = A.mapAccum(runs, 0, (above, run) => {
+    const span = O.all([A.get(tops, run.first), A.get(tops, run.last + 1)])
+    if (O.isNone(span)) return [above, O.none<RowSegment>()]
+    const [top, bottom] = span.value
+    return [bottom, O.some(RowSegment.make({ first: run.first, last: run.last, spacer: top - above }))]
+  })
+  return RowWindow.make({ segments: A.getSomes(segments), tail: total - bottom })
 })
 
 /**
@@ -179,10 +189,7 @@ export const measuredPitch: {
           (sample) => sample.pitch
         )
       )
-    return LinePitch.make({
-      item: O.getOrElse(of("Item"), () => now.item),
-      group: O.getOrElse(of("Group"), () => now.group)
-    })
+    return LinePitch.make(Struct.assign(now, getSomesStruct({ item: of("Item"), group: of("Group") })))
   }
 )
 

@@ -24,6 +24,8 @@ import * as Struct from "effect/Struct"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { JsonValue } from "@beep/schema/Wire"
+
 import { cleanupRecord } from "../src/Cleanup.task.ts"
 import { Decision, pass, refuse } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
@@ -66,7 +68,7 @@ const readDisk = Effect.fnUntraced(function* (
 ): Effect.fn.Return<RecordList, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const data = yield* fs.readFileString(target.folders.records ?? "")
-  return yield* S.decodeEffect(S.fromJsonString(RecordList))(data)
+  return yield* RecordList.FromJson.decodeEffect(data)
 })
 
 const openJournal = Effect.fnUntraced(function* (
@@ -77,9 +79,8 @@ const openJournal = Effect.fnUntraced(function* (
 })
 
 // A write or lookup the guard refused carries the refusal it was given.
-const isRecordJournalError = S.is(RecordJournalError)
 const isRefused = (error: unknown): boolean =>
-  isRecordJournalError(error) && error.decision !== undefined && Decision.guards.Refuse(error.decision)
+  RecordJournalError.is(error) && error.decision !== undefined && Decision.guards.Refuse(error.decision)
 
 const create = <A, E, R>(input: {
   readonly target: Target
@@ -98,7 +99,7 @@ const create = <A, E, R>(input: {
         url: "https://fixture.test/items",
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: S.encodeResult(S.fromJsonString(S.Json))({ name }).pipe(
+        body: JsonValue.FromJson.encodeResult({ name }).pipe(
           // A name containing a prefix and a UUID always encodes.
           Result.getOrElse(() => "")
         ),
@@ -286,7 +287,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
                   url: "https://fixture.test/items/" + id,
                   method: "DELETE",
                   headers: { "content-type": "application/json" },
-                  body: O.getOrThrow(S.encodeOption(S.fromJsonString(S.Json))({ seen: receipt.version })),
+                  body: Result.getOrThrow(JsonValue.FromJson.encodeResult({ seen: receipt.version })),
                   socket: false,
                   apiRequestsLastMinute: 0
                 })

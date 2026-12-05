@@ -13,6 +13,7 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
@@ -20,8 +21,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type { GridAt, GridBox, GridKey, GridLine, GridOutline } from "./GridMove.ts"
-import { GridFocus, GridIntent, GridLine as Line } from "./GridMove.ts"
+import type { GridAt, GridBox, GridLine, GridOutline } from "./GridMove.ts"
+import { GridCell, GridFocus, GridIntent, GridKey, GridLine as Line } from "./GridMove.ts"
 
 /**
  * The heading row's line key.
@@ -52,7 +53,9 @@ const itemPrefix = "item:"
  * @category rules
  */
 export const rowKeyOfLine = (line: string): O.Option<string> =>
-  Str.startsWith(line, itemPrefix) && line.length > itemPrefix.length ? O.some(Str.slice(itemPrefix.length)(line)) : O.none()
+  Str.startsWith(line, itemPrefix) && line.length > itemPrefix.length
+    ? O.some(Str.slice(itemPrefix.length)(line))
+    : O.none()
 
 /**
  * A group's line key, from its path (each level's key, outermost first).
@@ -116,12 +119,23 @@ export const gridKeyOf = (event: {
           : O.none()
       : R.get(plainKeys, event.key)
 
-const placeOf = (outline: GridOutline, line: number, column: number): GridFocus =>
+// The item at a place of a list that is never empty, the place held inside the list.
+const itemAt = <A>(input: { readonly items: A.NonEmptyReadonlyArray<A>; readonly at: number }): A =>
+  A.headNonEmpty(A.rotate(input.items, -Num.clamp(input.at, { minimum: 0, maximum: input.items.length - 1 })))
+
+const placeOf: {
+  (line: number, column: number): (outline: GridOutline) => GridFocus
+  (outline: GridOutline, line: number, column: number): GridFocus
+} = dual(3, (outline: GridOutline, line: number, column: number): GridFocus =>
   GridFocus.make({
-    cell: { line: lineKey(outline.lines[line]!), column: outline.columns[column]! },
+    cell: GridCell.make({
+      line: lineKey(itemAt({ items: outline.lines, at: line })),
+      column: itemAt({ items: outline.columns, at: column })
+    }),
     line,
     column
   })
+)
 
 /**
  * The cell that holds the tab stop in `outline`: the one that held it while its line and its column are drawn; when
@@ -139,18 +153,23 @@ export const settle: {
     onNone: () => placeOf(outline, 0, 0),
     onSome: (focus) => {
       const lastColumn = outline.columns.length - 1
-      const column = O.getOrElse(
-        A.findFirstIndex(outline.columns, (column) => column === focus.cell.column),
-        () => Num.clamp(focus.column, { minimum: 0, maximum: lastColumn })
-      )
-      const firstBody = A.findFirstIndex(outline.lines, isBody)
-      const lastBody = A.findLastIndex(outline.lines, isBody)
-      const line = O.getOrElse(
-        A.findFirstIndex(outline.lines, (line) => lineKey(line) === focus.cell.line),
-        () =>
-          O.all([firstBody, lastBody]).pipe(O.map(([first, last]) => Num.clamp(focus.line, { minimum: first, maximum: last })), O.getOrElse(() => 0))
-      )
-      return placeOf(outline, line, column)
+      const priorColumn = A.findFirstIndex(outline.columns, (column) => column === focus.cell.column)
+      const priorLine = A.findFirstIndex(outline.lines, (line) => lineKey(line) === focus.cell.line)
+      const body = O.all([A.findFirstIndex(outline.lines, isBody), A.findLastIndex(outline.lines, isBody)])
+      // The line now at its place: the body's, held inside the body; the heading's when no body line is left.
+      const lineNow = O.match(body, {
+        onNone: () => 0,
+        onSome: ([first, last]) => Num.clamp(focus.line, { minimum: first, maximum: last })
+      })
+      const inColumn = (column: number): GridFocus =>
+        O.match(priorLine, {
+          onNone: () => placeOf(outline, lineNow, column),
+          onSome: (line) => placeOf(outline, line, column)
+        })
+      return O.match(priorColumn, {
+        onNone: () => inColumn(Num.clamp(focus.column, { minimum: 0, maximum: lastColumn })),
+        onSome: inColumn
+      })
     }
   })
 )
@@ -196,60 +215,58 @@ export const gridIntent: {
   const pass = GridIntent.cases.Pass.make({})
   if (at.handle) return key === "Left" || key === "Right" || key === "Enter" || key === "Escape" ? pass : stay
   const here = settle(outline, O.some(at.focus))
-  const line = outline.lines[here.line]!
+  const line = A.get(outline.lines, here.line)
   const lastLine = outline.lines.length - 1
   const lastColumn = outline.columns.length - 1
-  const to = (lineAt: number, columnAt: number): GridIntent =>
+  const to: {
+    (columnAt: number): (lineAt: number) => GridIntent
+    (lineAt: number, columnAt: number): GridIntent
+  } = dual(2, (lineAt: number, columnAt: number): GridIntent =>
     lineAt === here.line && columnAt === here.column
       ? stay
       : GridIntent.cases.Focus.make({ cell: placeOf(outline, lineAt, columnAt).cell })
-  const group = Line.guards.Group(line) ? O.some(line) : O.none()
+  )
+  const group = O.filter(line, Line.guards.Group)
   const page = (direction: -1 | 1): GridIntent => {
     const firstBody = A.findFirstIndex(outline.lines, isBody)
     const lastBody = A.findLastIndex(outline.lines, isBody)
-    return O.all([firstBody, lastBody]).pipe(O.flatMap(([first, last]) => {
-    const target = Num.clamp(here.line + direction * outline.page, { minimum: first, maximum: last });
-    return (direction === 1 ? target > here.line : target < here.line) ? O.some(to(target, here.column)) : O.none();
-}), O.getOrElse(() => stay))
+    const body = O.all([firstBody, lastBody])
+    if (O.isNone(body)) return stay
+    const [first, last] = body.value
+    const target = Num.clamp(here.line + direction * outline.page, { minimum: first, maximum: last })
+    return (direction === 1 ? target > here.line : target < here.line) ? to(target, here.column) : stay
   }
-  switch (key) {
-    case "Up":
-      return to(Num.max(0, here.line - 1), here.column)
-    case "Down":
-      return to(Num.min(lastLine, here.line + 1), here.column)
-    case "Left":
-      return O.match(group, {
+  return GridKey.match(key, {
+    Up: () => to(Num.max(0, here.line - 1), here.column),
+    Down: () => to(Num.min(lastLine, here.line + 1), here.column),
+    Left: () =>
+      O.match(group, {
         onNone: () => to(here.line, Num.max(0, here.column - 1)),
         onSome: (found) => (found.open ? GridIntent.cases.Close.make({ line: found.key }) : stay)
-      })
-    case "Right":
-      return O.match(group, {
+      }),
+    Right: () =>
+      O.match(group, {
         onNone: () => to(here.line, Num.min(lastColumn, here.column + 1)),
         onSome: (found) => (found.open ? stay : GridIntent.cases.Open.make({ line: found.key }))
-      })
-    case "Home":
-      return O.isSome(group) ? stay : to(here.line, 0)
-    case "End":
-      return O.isSome(group) ? stay : to(here.line, lastColumn)
-    case "GridHome":
-      return to(0, 0)
-    case "GridEnd":
-      return to(lastLine, lastColumn)
-    case "PageUp":
-      return page(-1)
-    case "PageDown":
-      return page(1)
-    case "Enter":
-    case "Space":
-      return at.control ? pass : stay
-    case "Escape":
-      return pass
-  }
+      }),
+    Home: () => (O.isSome(group) ? stay : to(here.line, 0)),
+    End: () => (O.isSome(group) ? stay : to(here.line, lastColumn)),
+    GridHome: () => to(0, 0),
+    GridEnd: () => to(lastLine, lastColumn),
+    PageUp: () => page(-1),
+    PageDown: () => page(1),
+    Enter: () => (at.control ? pass : stay),
+    Space: () => (at.control ? pass : stay),
+    Escape: () => pass
+  })
 })
 
 // How far one axis scrolls so the span from `low` to `high` shows between `portLow` and `portHigh`: none when it
 // shows, else to its nearer edge; a span longer than the room is brought to its start.
-const reveal = (low: number, high: number, portLow: number, portHigh: number): number =>
+const reveal: {
+  (high: number, portLow: number, portHigh: number): (low: number) => number
+  (low: number, high: number, portLow: number, portHigh: number): number
+} = dual(4, (low: number, high: number, portLow: number, portHigh: number): number =>
   high - low >= portHigh - portLow
     ? low - portLow
     : low < portLow
@@ -257,6 +274,7 @@ const reveal = (low: number, high: number, portLow: number, portHigh: number): n
       : high > portHigh
         ? high - portHigh
         : 0
+)
 
 /**
  * How far the region scrolls (added to its scroll offsets) so a focused cell shows in `port`, the part of the region

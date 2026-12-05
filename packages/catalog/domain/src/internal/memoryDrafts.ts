@@ -193,7 +193,7 @@ export const memoryDrafts = ({
   const choices: ImportStoreShape["choices"] = Effect.fnUntraced(function* (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
-    return yield* S.decodeEffect(ChoicesJson)(draft.choicesJson)
+    return yield* ChoicesJson.decodeEffect(draft.choicesJson)
   }, ownValue("ImportStore.choices: the draft's choices did not decode"))
   const reopen: ImportStoreShape["reopen"] = dual(
     3,

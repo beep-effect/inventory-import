@@ -1,10 +1,8 @@
+import { describe, expect, it } from "@effect/vitest"
 /**
  * Policy fixtures for the pure guard. Requests are data and never leave this test.
  * @packageDocumentation
  */
-
-import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -12,12 +10,14 @@ import * as Struct from "effect/Struct"
 
 import { buildSchema } from "graphql"
 
+import { JsonValue } from "@beep/schema/Wire"
+
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 
-const json = (input: S.Json) => Result.getOrThrow(S.encodeResult(S.fromJsonString(S.Json))(input))
+const json = (input: S.Json) => Result.getOrThrow(JsonValue.FromJson.encodeResult(input))
 
 const schema = buildSchema(`
   input Link { owner: ID! }
@@ -100,11 +100,11 @@ const run = ({
 }): Decision.Encoded =>
   guard({ target: policy, records: list, req: GuardRequest.make({ ...base, ...changes }), schema })
 const document = (query: string) => ({ body: json({ query }) })
-const encoded = Result.getOrThrow(S.encodeResult(Target)(target))
+const encoded = Result.getOrThrow(Target.encodeResult(target))
 // The auth host is also one of the target's hosts, so after sign-in it keeps reads and its one call rule.
 const signIn = Target.make(
   Struct.assign(target, {
-    hosts: A.append(target.hosts, "auth.fixture.test"),
+    hosts: [...target.hosts, "auth.fixture.test"],
     capture: {
       ...target.capture,
       recordHosts: ["fixture.test"],
@@ -281,7 +281,7 @@ describe("request policy", () => {
   })
   it("admits the target's own request headers and refuses routing, override and framing names", () => {
     const accepts = (name: string) =>
-      Result.isSuccess(S.decodeResult(Target)({ ...encoded, capture: { ...encoded.capture, requestHeaders: [name] } }))
+      Result.isSuccess(Target.decodeResult({ ...encoded, capture: { ...encoded.capture, requestHeaders: [name] } }))
     for (const name of ["x-reader-time-zone", "apollographql-client-name", "x-client-version"])
       expect(accepts(name)).toBe(true)
     for (const name of [
@@ -301,7 +301,7 @@ describe("request policy", () => {
       expect(accepts(name)).toBe(false)
   })
   it("holds only the named API paths when the API host also serves assets", () => {
-    const scoped = Target.make(Struct.assign(target, { apiPaths: ["/graphql"] } as const))
+    const scoped = Target.make(Struct.assign(target, { apiPaths: ["/graphql"] }))
     const script = { url: "https://fixture.test/assets/index.js", method: "GET", apiRequestsLastMinute: 2 }
     expect(Decision.guards.Pass(run({ changes: script, policy: scoped }))).toBe(true)
     expect(Decision.guards.Hold(run({ changes: script }))).toBe(true)
@@ -369,9 +369,9 @@ describe("request policy", () => {
     )
   })
   it("refuses a sign-in host that is recorded and a rule on a host outside the target", () => {
-    const signInEncoded = Result.getOrThrow(S.encodeResult(Target)(signIn))
+    const signInEncoded = Result.getOrThrow(Target.encodeResult(signIn))
     const decodes = (changes: Partial<Target.Encoded>) =>
-      Result.isSuccess(S.decodeResult(Target)({ ...signInEncoded, ...changes }))
+      Result.isSuccess(Target.decodeResult({ ...signInEncoded, ...changes }))
     expect(decodes({})).toBe(true)
     expect(
       decodes({ capture: { ...signInEncoded.capture, recordHosts: ["fixture.test", "login.fixture.test"] } })

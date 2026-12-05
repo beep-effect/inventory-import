@@ -22,7 +22,6 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import * as English from "@beep/locale/English"
@@ -48,7 +47,7 @@ import type { ReviewActionNotice } from "./values/ReviewActionNotice.value.ts"
 import { ReviewDecision } from "./values/ReviewDecision.value.ts"
 import type { ReviewState } from "./values/ReviewState.value.ts"
 import { isLeftOut, kept, putBack } from "./values/RowPlace.value.ts"
-import { RowView, openProblem } from "./values/RowView.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 import type { Step } from "./values/Step.value.ts"
 import type { UndoStep } from "./values/UndoStep.value.ts"
 import { undoStepsKept } from "./values/UndoStep.value.ts"
@@ -463,7 +462,7 @@ export function act(input: ActInput): Outcome {
           except,
           write: ({ view, group }) => {
             // Each row's own proposal: under a label the rows of one group can end in different values.
-            const proposed = O.flatMap(openProblem(view), Problem.fixOf)
+            const proposed = O.flatMap(RowView.openProblem(view), Problem.fixOf)
             if (O.exists(proposed, (fix) => value === fix.to)) return d.accept(view)
             const column = O.match(proposed, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
             return O.some(editWrite({ deciding: d, rowId: view.row.id, column, value }))
@@ -606,18 +605,17 @@ export const isGroupAct: {
  * @category getters
  */
 export const partsOf = (written: ReadonlyArray<Pick<Written, "row" | "patch">>): ReadonlyArray<ActPart> => {
-  const samePatch = S.toEquivalence(Patch)
   // The distinct patches in the order the press first wrote each: few, however many rows the press wrote.
   const patches = A.dedupeWith(
     A.map(written, (one) => one.patch),
-    samePatch
+    Patch.equivalence
   )
   // Checked: each patch was first written to some row, so every part has a row, as `ActPart` asks.
   return A.map(patches, (patch) =>
     ActPart.make({
       patch,
       rows: A.map(
-        A.filter(written, (one) => samePatch(one.patch, patch)),
+        A.filter(written, (one) => Patch.equivalence(one.patch, patch)),
         (one) => one.row
       )
     })

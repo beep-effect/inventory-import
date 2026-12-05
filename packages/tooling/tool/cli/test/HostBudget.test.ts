@@ -52,7 +52,6 @@ import {
   sharedWidths,
   turboWidthArgs,
   vitestWidthEnv,
-  widthText,
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
@@ -254,7 +253,7 @@ describe("the widths of a check run", () => {
         run: HostRun.make({ runs: input.runs, file: O.none() }),
         lanes: input.lanes
       })
-      return [widthText(widths.turbo), widthText(widths.vitest)]
+      return [Width.widthText(widths.turbo), Width.widthText(widths.vitest)]
     }
     // A step that asks for little keeps it at 1, 2 and 4 runs: its ceiling is under its part.
     expect(A.map([1, 2, 4], (runs) => capped({ turbo: "2", vitest: "1", runs, lanes: 1 }))).toEqual([
@@ -272,14 +271,14 @@ describe("the widths of a check run", () => {
     const alone = checkWidths({ args: ["run", "check"], host: twelve })
     const lanes = sharedWidths({ widths: alone, runs: 1, lanes: 2 })
     const before = sharedWidths({ widths: alone, runs: 2 })
-    expect([widthText(lanes.turbo), widthText(lanes.vitest)]).toEqual([
-      widthText(before.turbo),
-      widthText(before.vitest)
+    expect([Width.widthText(lanes.turbo), Width.widthText(lanes.vitest)]).toEqual([
+      Width.widthText(before.turbo),
+      Width.widthText(before.vitest)
     ])
     expect(lanes.turbo).toEqual(Width.cases.Shared.make({ count: 2, runs: 1, lanes: 2 }))
     // Nine CPUs' part between three runs of two lanes: one each, and turbo still starts two tasks.
     const three = sharedWidths({ widths: alone, runs: 3, lanes: 2 })
-    expect([widthText(three.turbo), widthText(three.vitest)]).toEqual(["2", "1"])
+    expect([Width.widthText(three.turbo), Width.widthText(three.vitest)]).toEqual(["2", "1"])
   })
 
   it("compares a percentage with a ceiling on this host's CPUs", () => {

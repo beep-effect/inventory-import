@@ -104,8 +104,8 @@ it.effect(
     const codec = new TestSchema.Asserts(ConfirmPictureRow).decoding()
     const readyPicture = A.findFirst(plan, ConfirmPictureRow.guards.Ready).pipe(O.getOrThrow)
     const cannotPicture = A.findFirst(plan, ConfirmPictureRow.guards.Cannot).pipe(O.getOrThrow)
-    const wire = yield* S.encodeEffect(ConfirmPictureRow)(readyPicture)
-    const cannot = yield* S.encodeEffect(ConfirmPictureRow)(cannotPicture)
+    const wire = yield* ConfirmPictureRow.encodeEffect(readyPicture)
+    const cannot = yield* ConfirmPictureRow.encodeEffect(cannotPicture)
     for (const input of [
       { ...wire, item: null },
       { ...cannot, update: true }

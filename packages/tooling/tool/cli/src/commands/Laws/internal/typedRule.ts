@@ -13,6 +13,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../../Cli.errors.ts"
 import { Repo } from "../../../Repo.service.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
@@ -40,9 +42,13 @@ class OneRuleProfile extends S.Opaque<OneRuleProfile, { readonly brand: unique s
     // literal-case: oxlint configuration value
     rules: S.Record(S.String, S.Literal("error")).pipe(S.annotateKey({ description: "The rules, each an error" }))
   }).pipe($I.annotate("OneRuleProfile", { description: "A typed law's profile: one rule, an error, no exception" }))
-) {}
-
-const readProfile = S.decodeEffect(S.fromJsonString(OneRuleProfile), { onExcessProperty: "error", errors: "all" })
+) {
+  static readonly FromJson = S.fromJsonString(OneRuleProfile).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /**
  * Where a profile is not the one rule as an error and nothing else, in words, or none when it is: a profile that leaves
@@ -58,7 +64,7 @@ export const loosenedProfile = Effect.fn("TypedRule.loosenedProfile")(function* 
 }): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
   const repo = yield* Repo
   const written = yield* repo.text(repo.join(repo.root, input.profile))
-  return yield* readProfile(written).pipe(
+  return yield* OneRuleProfile.FromJson.decodeEffect(written, { onExcessProperty: "error", errors: "all" }).pipe(
     Effect.map(({ rules }) =>
       A.length(R.keys(rules)) === 1 && R.has(rules, input.rule)
         ? O.none<string>()

@@ -37,7 +37,9 @@ export class Event extends Domain.Event(
     by: S.String.annotateKey({ description: "The member who took the import back, as whom the walk acted" })
   },
   $I.named("ItemsTakenBack", { description: "A take-back's items were walked: what was removed, put back and kept" })
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 export declare namespace Event {
   /**

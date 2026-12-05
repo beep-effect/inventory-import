@@ -243,10 +243,6 @@ export const toStored: {
   )
 )
 
-const asText = S.fromJsonString(StoredWaiting)
-const decodeText = S.decodeUnknownOption(asText)
-const encodeText = S.encodeOption(asText)
-
 /**
  * Waiting rows read from the text this browser keeps under their key: none where there is none or it cannot be read.
  * For a read that must see the browser's storage as it is now (another tab may have changed it since this page read).
@@ -261,7 +257,7 @@ export const waitingFromText = (text: O.Option<string>): O.Option<Waiting> => te
  * @category converting
  */
 export const storedFromText = (text: O.Option<string>): StoredWaiting =>
-  O.flatMap(text, (text) => O.flatten(decodeText(text)))
+  O.flatMap(text, (text) => O.flatten(StoredWaiting.FromJson.decodeUnknownOption(text)))
 
 /**
  * The waiting rows as they come back after a reload: written as this browser keeps them, and read again.
@@ -282,6 +278,6 @@ export const storedFromText = (text: O.Option<string>): StoredWaiting =>
 export const keptForm = (waits: O.Option<Waiting>): O.Option<Waiting> =>
   waits.pipe(
     toStored(O.none()),
-    encodeText,
+    StoredWaiting.FromJson.encodeOption,
     O.flatMap((text) => waitingFromText(O.some(text)))
   )

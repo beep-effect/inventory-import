@@ -4,7 +4,10 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../../../internal/identity.ts"
 
@@ -29,7 +32,10 @@ export const GalleryState = LiteralKit([
   "parent",
   "months",
   "weak"
-]).pipe($I.annotate("GalleryState", { description: "A case of the review gallery" }))
+]).pipe(
+  $I.annotate("GalleryState", { description: "A case of the review gallery" }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 export type GalleryState = typeof GalleryState.Type
 

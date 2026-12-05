@@ -20,12 +20,12 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { deprecatedApis, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
+import { DeprecatedApisFinding, deprecatedApis } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 import { committedRepository, off, project } from "./support/typedLaw.ts"
 
-const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
+const clean = "out: deprecated:check OK  no deprecated API is used (.agents/ is not read)"
 const refused = "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
 const profile = ".oxlintrc.deprecated-apis.jsonc"
 
@@ -66,7 +66,7 @@ const packages: Tree = {
 const inRepository = Effect.fn("inRepository")(function* (untracked: Tree): Effect.fn.Return<Report, RepoError, Repo> {
   yield* committedRepository({ profile, links: { "packages/use/node_modules/@x/lib": "packages/lib" }, untracked })
   const found = yield* deprecatedApis()
-  return render(deprecatedApisSentence)(found)
+  return render(DeprecatedApisFinding.deprecatedApisSentence)(found)
 })
 
 type SaidOptions = { readonly untracked?: Tree }
@@ -265,8 +265,8 @@ export const framed = <iframe title="Frame" frameBorder={0} />
           "tools/seed.ts": node,
           "packages/use/dist/built.js": use,
           ".agents/skills/one/skill.ts": use,
-          // An experiment, in no project and using what is deprecated: left out, so neither is said.
-          "scratchpad/experiments/idea/Idea.ts": use,
+          "scratchpad/tsconfig.json": project(["."], { types: ["node"] }),
+          "scratchpad/experiments/idea/Idea.ts": node,
           "scratchpad/vite.config.ts": node
         },
         { untracked: { "packages/use/src/New.ts": use } }
@@ -280,6 +280,8 @@ export const framed = <iframe title="Frame" frameBorder={0} />
         "err: packages/use/src/Usé.ts:2:22  `old` is deprecated. use next",
         "err: packages/use/test/Use.test.ts:2:22  `old` is deprecated. use next",
         "err: packages/use/test/Use.test.ts:4:26  `parse` is deprecated. Use the WHATWG URL API instead.",
+        "err: scratchpad/experiments/idea/Idea.ts:2:26  `parse` is deprecated. Use the WHATWG URL API instead.",
+        "err: scratchpad/vite.config.ts:2:26  `parse` is deprecated. Use the WHATWG URL API instead.",
         "err: tools/seed.ts:2:26  `parse` is deprecated. Use the WHATWG URL API instead."
       ])
     }),

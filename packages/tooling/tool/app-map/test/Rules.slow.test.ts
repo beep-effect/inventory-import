@@ -26,6 +26,8 @@ import type * as HttpMethod from "effect/http/HttpMethod"
 import type * as HttpServerError from "effect/http/HttpServerError"
 import * as Socket from "effect/socket/Socket"
 
+import { JsonValue } from "@beep/schema/Wire"
+
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
@@ -42,8 +44,6 @@ type Failure =
 type Needs = Scope.Scope | HttpClient.HttpClient | Socket.WebSocketConstructor
 
 const prefix = "Fixture1-"
-const encode = S.encodeEffect(S.fromJsonString(S.Json))
-const decodeJson = S.decodeUnknownOption(S.fromJsonString(S.Json))
 
 const rule = ({
   address,
@@ -152,7 +152,7 @@ const guardedClient = Effect.fnUntraced(function* (origin: string): Effect.fn.Re
     readonly path: string
     readonly body: O.Option<S.Json>
   }): Effect.fn.Return<Sent, Failure> {
-    const text = yield* body.pipe(O.map(encode), Effect.transposeOption)
+    const text = yield* body.pipe(O.map(JsonValue.FromJson.encodeEffect), Effect.transposeOption)
     const req = GuardRequest.make({
       url: origin + path,
       method,
@@ -174,7 +174,7 @@ const guardedClient = Effect.fnUntraced(function* (origin: string): Effect.fn.Re
       ...all,
       { transport: "Http" as const, method, path, body: O.getOrElse(text, () => "") }
     ])
-    return { decision, reply: decodeJson(answer) }
+    return { decision, reply: JsonValue.FromJson.decodeOption(answer) }
   })
   const own = ({ id, operation }: { readonly id: string; readonly operation: string }) =>
     Ref.update(list, (records) =>
@@ -335,7 +335,7 @@ layer(services)("the five kinds of rule on the records fixture", (it) => {
         readonly id: string
         readonly document: string
       }): Effect.fn.Return<Decision, Failure> {
-        const frame = yield* encode({ id, type: "subscribe", payload: { query: document } })
+        const frame = yield* JsonValue.FromJson.encodeEffect({ id, type: "subscribe", payload: { query: document } })
         const decision = yield* judge(
           GuardRequest.make({ url, method: "GET", headers: {}, body: frame, socket: true, apiRequestsLastMinute: 0 })
         )

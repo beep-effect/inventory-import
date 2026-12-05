@@ -88,7 +88,7 @@ export const checkHistory = Effect.fn("Check.history")(function* (flags: {
   const label = yield* O.match(flags.label, {
     onNone: () => Effect.succeed(O.none<RunLabel>()),
     onSome: (text) =>
-      S.decodeEffect(RunLabel)(text).pipe(
+      RunLabel.decodeEffect(text).pipe(
         Effect.mapBoth({
           onSuccess: O.some,
           onFailure: () =>
@@ -115,7 +115,7 @@ export const checkHistory = Effect.fn("Check.history")(function* (flags: {
   })
   const shown = selectRuns(runs, filter)
   if (flags.json) {
-    const lines = yield* Effect.forEach(shown, (run) => S.encodeEffect(S.fromJsonString(HistoryRun))(run), {
+    const lines = yield* Effect.forEach(shown, (run) => HistoryRun.FromJson.encodeEffect(run), {
       concurrency: 1
     })
     yield* Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true })

@@ -58,10 +58,11 @@ function AccountChoices() {
       </div>
     )
   if (!AsyncResult.isSuccess(result)) return <p role="status">Loading accounts…</p>
-  return <AvailableAccounts {...result.value} />
+  return <AvailableAccounts shown={result.value} />
 }
 
-function AvailableAccounts({ accounts, current }: Atom.Success<typeof browserAccounts>) {
+function AvailableAccounts({ shown }: { readonly shown: Atom.Success<typeof browserAccounts> }) {
+  const { accounts, current } = shown
   const changing = useAtomValue(changeBrowserAccount)
   const remember = useAtomSet(rememberAccount)
   const adding = useAtomValue(rememberAccount)

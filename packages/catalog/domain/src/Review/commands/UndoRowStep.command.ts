@@ -12,6 +12,8 @@ import * as Str from "effect/String"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Import } from "../../Import/Import.aggregate.ts"
@@ -56,7 +58,9 @@ export class NotWhatWasUnder extends Domain.Rejection(
   $I.named("NotWhatWasUnder", {
     description: "The level brought to go under the decision put back is not the one recorded"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The decisions below this one are no longer kept
@@ -72,7 +76,9 @@ export class HistoryEnds extends Domain.Rejection(
   "HistoryEnds",
   {},
   $I.named("HistoryEnds", { description: "The decisions below this one are no longer kept" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * Take back the sender's own decision on one row, bringing the level it uncovers
@@ -128,7 +134,12 @@ export class Command extends Domain.Command(
   $I.named("UndoRowStep", {
     description: "Take back the sender's own decision on one row, bringing the level it uncovers"
   })
-) {}
+) {
+  /** The rejection schemas this command declares, checked together at its caller. */
+  static readonly Rejection = S.Union(this.rejects).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+
+  static readonly is = S.is(this)
+}
 
 export declare namespace Command {
   /**

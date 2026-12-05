@@ -12,6 +12,8 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ModelId } from "./OpenRouter.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -20,10 +22,14 @@ const providerTextDefault = Effect.succeed(false)
 const fallbackModelsDefault = Effect.succeed<ReadonlyArray<ModelId>>([])
 
 /** A key's text: at least one character that is not a space. */
-const KeyText = S.String.check(S.isPattern(/\S/))
+const KeyText = S.String.check(S.isPattern(/\S/)).pipe(
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 /** Whether a given key holds a key: one that is blank holds none. */
-const holdsKey = (key: Redacted.Redacted<string>): boolean => key.pipe(Redacted.value, S.is(KeyText))
+const holdsKey = (key: Redacted.Redacted<string>): boolean => key.pipe(Redacted.value, KeyText.is)
 
 /**
  * The model settings: key, model, fallbacks, on or off
@@ -69,7 +75,10 @@ export class OpenRouterSettings extends S.Opaque<OpenRouterSettings, { readonly 
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("OpenRouterSettings", { description: "The model settings: key, model, fallbacks, on or off" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeOption = S.decodeOption(this)
+}
 
 export declare namespace OpenRouterSettings {
   /**
@@ -141,6 +150,9 @@ export class ModelPolicy extends S.Opaque<ModelPolicy, { readonly brand: unique 
   /** The wait between attempts: exponential from `backoff`, jittered. */
   static readonly schedule = (policy: Pick<ModelPolicy, "backoff">) =>
     Schedule.exponential(policy.backoff).pipe(Schedule.jittered)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeResult = S.decodeResult(this)
 }
 
 export declare namespace ModelPolicy {

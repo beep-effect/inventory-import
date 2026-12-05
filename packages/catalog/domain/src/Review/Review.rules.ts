@@ -30,6 +30,7 @@ import * as Tuple from "effect/Tuple"
 
 import type { Formatters } from "@beep/locale/Formatters"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -38,7 +39,7 @@ import { ComparedValue } from "@inventory/catalog-contract/Import/values/Compare
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
-import { RowDecision, decisionOf, nothingDecided } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import { RowLocation, RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
@@ -72,7 +73,7 @@ import {
   tagsOf,
   wasRead
 } from "./CellReading.rules.ts"
-import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, isSku, sameValues } from "./CellRules.rules.ts"
+import { canonical, cellValue, hasSpacesRound, inCapitals, isBlank, sameValues } from "./CellRules.rules.ts"
 import { keepSome } from "./Mapping.rules.ts"
 import { costText, countText } from "./ValueText.rules.ts"
 import type { Context, FileRow } from "./internal/context.ts"
@@ -208,8 +209,6 @@ export const noHistory: {
   readonly suggestions: ReadonlyArray<Suggestion>
 } = { createdIds: [], itemsOf: itemsOfRow, suggestions: [] }
 
-const isItemName = S.is(ItemFields.fields.name)
-
 const problemFields = {
   field: S.Option(Field),
   reason: RowReason,
@@ -305,7 +304,9 @@ export class StoredDifference extends S.Opaque<StoredDifference, { readonly bran
     stored: S.String,
     file: S.String
   }).pipe($I.annotate("StoredDifference", { description: "The review's StoredDifference record." }))
-) {}
+) {
+  static readonly equivalence = S.toEquivalence(this)
+}
 export declare namespace StoredDifference {
   /**
    * The `StoredDifference` shape as it is encoded.
@@ -521,7 +522,10 @@ export const ReviewedRow = RowOutcome.mapMembers(() =>
   Tuple.make(ReviewedReady, ReviewedDecision, ReviewedCannot, ReviewedOut, ReviewedAlready)
 ).pipe(
   $I.annotate("ReviewedRow", { description: "One item of the file as the review reads it." }),
-  S.toTaggedUnion("outcome")
+  S.toTaggedUnion("outcome"),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type ReviewedRow = typeof ReviewedRow.Type
 export declare namespace ReviewedRow {
@@ -713,9 +717,7 @@ export const maxRowsNamed = 10
  */
 export const unreadReason = RowReason.cases.UnreadableValue.make({})
 
-const sameReason = S.toEquivalence(RowReason)
-
-const emptyDecision: RowDecision = nothingDecided
+const emptyDecision: RowDecision = RowDecision.empty
 
 /** What the person decided on a row: nothing, for a row they have not touched. */
 const decidedFor: {
@@ -775,10 +777,10 @@ export declare namespace RivalStanding {
  * **Example** (Accept a fix without deciding to keep the row)
  *
  * ```ts
- * import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+ * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
  * import { standingOf } from "@inventory/catalog-domain/Review/Review.rules"
  *
- * standingOf(decisionFromFlags({ accepted: ["uom"] })) // => "Undecided"
+ * standingOf(RowDecision.fromFlags({ accepted: ["uom"] })) // => "Undecided"
  * ```
  *
  * @category getters
@@ -1025,8 +1027,8 @@ const readItemDetails = (values: Readonly<Record<Field, string>>) => {
 const hasItemText = (values: Readonly<Record<Field, string>>): boolean => {
   const tags = canonicalTags(values.tags)
   return (
-    isSku(values.sku)
-    && isItemName(values.name)
+    ItemFields.isSku(values.sku)
+    && ItemFields.isName(values.name)
     && !hasSpacesRound(values.name)
     && (tags === values.tags || Str.isEmpty(tags))
   )
@@ -1143,7 +1145,7 @@ const alreadyStored = (input: {
   readonly differs: boolean
   readonly decision: RowDecision
 }): boolean => {
-  if (O.isNone(input.storedItem) || !isSku(input.sku)) return false
+  if (O.isNone(input.storedItem) || !ItemFields.isSku(input.sku)) return false
   if (O.isNone(input.item)) return !actedOn(input.decision)
   return !input.differs || StoredChoice.guards.Keep(input.decision.stored)
 }
@@ -1184,7 +1186,7 @@ export const review = (input: {
 }): Review => {
   const ctx = makeContext(input)
   const created = HashSet.fromIterable(input.createdIds)
-  const decisionOf = (row: FileRow): RowDecision => decidedFor(input.decisions, row.id)
+  const decisionForRow = (row: FileRow): RowDecision => decidedFor(input.decisions, row.id)
 
   const storedFor = ({
     mine,
@@ -1238,7 +1240,7 @@ export const review = (input: {
   }
 
   const first = A.map(ctx.rows, (row) => {
-    const decision = decisionOf(row)
+    const decision = decisionForRow(row)
     const proposals = keepSome(fields, (field) => proposeFor(ctx, row, field))
     const resolved = ofEachField((field): { readonly value: string; readonly change: O.Option<Change> } => {
       const typed = typedValue(decision, field)
@@ -1374,7 +1376,7 @@ export const review = (input: {
         waits && A.isReadonlyArrayNonEmpty(problems)
           ? A.dedupeWith(
               A.map(problems, (problem) => problem.reason),
-              sameReason
+              RowReason.equivalence
             )
           : A.fromOption(reason)
     }
@@ -1577,7 +1579,9 @@ export const firstDecisions = (input: {
         A.filter(row.proposals, (proposal) => proposalTraits(proposal.reading).lossless),
         (proposal) => proposal.field
       )
-      return A.isReadonlyArrayEmpty(safe) ? O.none() : O.some([row.id, decisionOf({ reverted: safe })] as const)
+      return A.isReadonlyArrayEmpty(safe)
+        ? O.none()
+        : O.some([row.id, RowDecision.fromParts({ reverted: safe })] as const)
     })
   )
 }

@@ -100,8 +100,8 @@ layer(stores)("D1 staged uploads", (it) => {
       expect(other.success).not.toBe(original.success)
       const stored = yield* sql`SELECT id, headJson, rowCount, chunkCount FROM importUpload
         WHERE organizationId = ${editor.organizationId} AND requestKey = ${key} ORDER BY actorId DESC`
-      const originalJson = yield* S.encodeEffect(StagedHeadJson)(head)
-      const differentJson = yield* S.encodeEffect(StagedHeadJson)(different)
+      const originalJson = yield* StagedHeadJson.encodeEffect(head)
+      const differentJson = yield* StagedHeadJson.encodeEffect(different)
       expect(stored).toEqual([
         { id: original.success, headJson: originalJson, rowCount: 1, chunkCount: 1 },
         { id: other.success, headJson: differentJson, rowCount: 2, chunkCount: 2 }
@@ -143,11 +143,11 @@ layer(stores)("D1 staged uploads", (it) => {
     > {
       const store = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
-      const empty = yield* S.encodeEffect(StagedHeadJson)(headAt(""))
+      const empty = yield* StagedHeadJson.encodeEffect(headAt(""))
       const filler = Str.repeat(maxChunkChars - empty.length)("a")
       const exact = headAt(filler)
       const over = headAt(`${filler}a`)
-      const encoded = yield* S.encodeEffect(StagedHeadJson)(exact)
+      const encoded = yield* StagedHeadJson.encodeEffect(exact)
       expect(encoded.length).toBe(maxChunkChars)
       const accepted = yield* store.beginUpload(exact, editor, UploadKey.make("10000000-0000-4000-8000-000000000001"), {
         rowCount: 1,
@@ -240,9 +240,9 @@ layer(stores)("D1 staged uploads", (it) => {
     > {
       const store = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
-      const empty = yield* S.encodeEffect(StagedHeadJson)(euroHead(""))
+      const empty = yield* StagedHeadJson.encodeEffect(euroHead(""))
       const exact = euroHead(euroFiller(utf8Bytes(empty)))
-      const encoded = yield* S.encodeEffect(StagedHeadJson)(exact)
+      const encoded = yield* StagedHeadJson.encodeEffect(exact)
       expect(utf8Bytes(encoded)).toBe(valueBytes)
       expect(encoded.length).toBeLessThan(maxChunkChars)
       const accepted = yield* store.beginUpload(exact, editor, UploadKey.make("10000000-0000-4000-8000-000000000012"), {

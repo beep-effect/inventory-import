@@ -35,6 +35,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { KindEnding } from "./KindEnding.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -138,7 +139,24 @@ export const DocForm = LiteralKit([
 ]).pipe(
   $I.annotate("DocForm", {
     description: "The syntax of a declaration: class, function, dual, type, interface, namespace, schema or constant"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The word a refusal prints for a form, as it read before the members were PascalCase.
+     *
+     * @category models
+     */
+    docFormWords: schema.match({
+      Class: () => "class",
+      Function: () => "function",
+      Dual: () => "dual",
+      Type: () => "type",
+      Interface: () => "interface",
+      Namespace: () => "namespace",
+      Schema: () => "schema",
+      Constant: () => "constant"
+    })
+  }))
 )
 
 export type DocForm = typeof DocForm.Type
@@ -153,27 +171,7 @@ export declare namespace DocForm {
 }
 
 /**
- * The word a refusal prints for a form, as it read before the members were PascalCase.
- *
- * @category formatting
- */
-export const docFormWords: (form: DocForm) => string = DocForm.match({
-  Class: () => "class",
-  Function: () => "function",
-  Dual: () => "dual",
-  Type: () => "type",
-  Interface: () => "interface",
-  Namespace: () => "namespace",
-  Schema: () => "schema",
-  Constant: () => "constant"
-})
-
-/**
  * The kind of a file: an ending the registry of kinds knows, or module for a library file
- *
- * **Details**
- *
- * A library file named for its module receives the fallback kind `module`.
  *
  * @category models
  */
@@ -181,7 +179,10 @@ export const docFormWords: (form: DocForm) => string = DocForm.match({
 export const DocModuleKind = LiteralKit([...KindEnding.literals, "module"]).pipe(
   $I.annotate("DocModuleKind", {
     description: "The kind of a file: an ending the registry of kinds knows, or module for a library file"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type DocModuleKind = typeof DocModuleKind.Type
@@ -360,11 +361,17 @@ export declare namespace DocUnresolvedReason {
 const OrderedOffsets = S.Tuple([
   S.Natural.pipe(S.annotateKey({ description: "Where the stretch starts, as a character offset" })),
   S.Natural.pipe(S.annotateKey({ description: "The offset after its last character" }))
-]).check(
-  S.makeFilter((range: readonly [number, number]) => range[0] <= range[1], {
-    expected: "a stretch that starts at or before it ends"
-  })
-)
+])
+  .check(
+    S.makeFilter((range: readonly [number, number]) => range[0] <= range[1], {
+      expected: "a stretch that starts at or before it ends"
+    })
+  )
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
 
 class DrawnRange extends S.Opaque<DrawnRange, { readonly brand: unique symbol }>()(
   S.Struct({ start: S.Natural, length: S.Natural }).pipe(
@@ -381,7 +388,7 @@ class DrawnRange extends S.Opaque<DrawnRange, { readonly brand: unique symbol }>
  *
  * @category models
  */
-export const DocRange = S.declare(S.is(OrderedOffsets), {
+export const DocRange = S.declare(OrderedOffsets.is, {
   expected: "a stretch that starts at or before it ends",
   toCodecArbitrary: () =>
     S.link<readonly [number, number]>()(DrawnRange, {
@@ -1065,8 +1072,8 @@ const twinsRule = S.makeFilter(
 const annotationsRule = S.makeFilter(
   (api: DocApiFields) =>
     O.isNone(api.annotations) ||
-    !O.exists(api.form, S.is(Unannotated)) ||
-    `${api.apiFqn} is a ${O.match(api.form, { onNone: () => "member", onSome: docFormWords })} and carries a schema's annotation`,
+    !O.exists(api.form, Unannotated.is) ||
+    `${api.apiFqn} is a ${O.match(api.form, { onNone: () => "member", onSome: DocForm.docFormWords })} and carries a schema's annotation`,
   { expected: "a schema's annotation only on a declaration that can be a schema" }
 )
 
@@ -1095,7 +1102,7 @@ const keepApiRules = (api: DocApiFields): DocApiFields => {
           })
         )
       : [],
-    annotations: O.exists(form, S.is(Unannotated)) ? O.none() : api.annotations
+    annotations: O.exists(form, Unannotated.is) ? O.none() : api.annotations
   }
 }
 
@@ -1506,7 +1513,19 @@ export class DocModel extends S.Opaque<DocModel, { readonly brand: unique symbol
         description: "The documentation model: a record for each module and each export, with what wrote it and when"
       })
     )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(DocModel)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(DocModel)
+  static readonly encodeEffect = S.encodeEffect(DocModel)
+  /** The documentation file uses two-space indentation for line-by-line review. */
+  static readonly FromJson = S.fromJsonString(DocModel, { space: 2 }).pipe(
+    $I.annotate("DocModelJson", { description: "The documentation model as the JSON text of its file" }),
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
 
 export declare namespace DocModel {
   /**
@@ -1533,9 +1552,7 @@ export declare namespace DocModel {
  *
  * @category models
  */
-export const DocModelJson = S.fromJsonString(DocModel, { space: 2 }).pipe(
-  $I.annotate("DocModelJson", { description: "The documentation model as the JSON text of its file" })
-)
+export const DocModelJson = DocModel.FromJson
 
 export type DocModelJson = typeof DocModelJson.Type
 

@@ -22,6 +22,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Decision, pass, refuse } from "../src/Guard.rules.ts"
 import { recordHar } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
@@ -30,10 +32,12 @@ import { Target } from "../src/Target.schema.ts"
 import { withVerifiedSession } from "../src/VerifiedSession.task.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 
-const receiptSchema = S.fromJsonString(S.Struct({ checkedAt: S.String, signedIn: S.Boolean, landingSurface: S.String }))
-const archive = S.fromJsonString(
+const SessionReceiptFromJson = S.fromJsonString(
+  S.Struct({ checkedAt: S.String, signedIn: S.Boolean, landingSurface: S.String })
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+const ArchiveFromJson = S.fromJsonString(
   S.Struct({ log: S.Struct({ entries: S.Array(S.Struct({ request: S.Struct({ url: S.String }) })) }) })
-)
+).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 const sessionCookie = "demo_session=local-session-marker"
 
 layer(NodeServices.layer)("recording handoff", (it) => {
@@ -172,7 +176,7 @@ layer(NodeServices.layer)("recording handoff", (it) => {
         assertTrue(run !== undefined)
         const runFolder = paths.join(target.folders.raw, run)
         const contents = yield* fs.readFileString(paths.join(runFolder, "session-check.json"))
-        const receipt = yield* S.decodeEffect(receiptSchema)(contents, { onExcessProperty: "error" })
+        const receipt = yield* SessionReceiptFromJson.decodeEffect(contents, { onExcessProperty: "error" })
         expect(receipt.checkedAt).toMatch(/^\d{4}-\d\d-\d\dT/)
         expect(receipt.signedIn).toBe(outcome === "retained")
         expect(receipt.landingSurface).toBe(outcome === "retained" ? "Fixture home" : "Sign in again")
@@ -180,7 +184,7 @@ layer(NodeServices.layer)("recording handoff", (it) => {
           expect(phases).toEqual(["guard", "sign in", "guard", "check", "record"])
           const { result } = yield* Effect.fromResult(outcomeResult)
           const har = yield* fs.readFileString(result)
-          const saved = yield* S.decodeEffect(archive)(har)
+          const saved = yield* ArchiveFromJson.decodeEffect(har)
           const urls = A.map(saved.log.entries, (item) => item.request.url)
           expect(urls).toContain(origin + "/catalog")
           expect(urls).not.toContain(origin + "/landing")

@@ -4,18 +4,24 @@
  * calendar filters on the columns that take them, placed after the quick filters (today's Items shows neither: they
  * are additions, after today's controls). The screen loads this module lazily, behind stand-ins of the same size, as
  * today's toolbar loads its menus.
+ *
+ * @packageDocumentation
  */
+
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Struct from "effect/Struct"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type { MenuBinding, MenuColumn } from "./DerivedTable.binding.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import type { ScalarValue } from "./core/Value/Value.model.ts"
 import { DataTableDateFilter } from "./primitives/DataTableDateFilter.component.tsx"
 import type { FilterMenuColumn } from "./primitives/DataTableFilterMenu.component.tsx"
@@ -30,14 +36,10 @@ import { relativeWords } from "./primitives/RelativeWords.data.ts"
 import { ConditionKind } from "./table/Condition.ts"
 import { holdsInstants } from "./table/DayOnInstant.rules.ts"
 import { Facet } from "./table/Facet.ts"
-import { FilterMenuRow } from "./table/FilterMenu.ts"
-import type { RowDraft } from "./table/FilterMenu.ts"
 import { menuFields, replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
+import type { RowDraft } from "./table/FilterMenu.ts"
+import { FilterMenuRow } from "./table/FilterMenu.ts"
 import { groups } from "./table/Group.rules.ts"
-import type { ResolvedColumn } from "./table/Resolve.ts"
-import { groupRowsBy } from "./table/TableView.rules.ts"
-import type { TableView } from "./table/TableView.ts"
-import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import {
   chooseOrder,
   conditionKindOf,
@@ -48,53 +50,88 @@ import {
   rangeChosen,
   setDays,
   setInstantDays,
-  setWithin,
   setOrderBy,
   setRangeOf,
+  setWithin,
   withinChosen
 } from "./table/QueryEdit.rules.ts"
 import { RelativeRange } from "./table/RelativeRange.ts"
+import type { ResolvedColumn } from "./table/Resolve.ts"
+import { saidOf } from "./table/Said.ts"
+import { groupRowsBy } from "./table/TableView.rules.ts"
+import type { TableView } from "./table/TableView.ts"
 
 const isRange = S.is(RelativeRange)
 
-const columnNamed = (table: MenuBinding, name: string): O.Option<MenuColumn> =>
+const columnNamed: {
+  (name: string): (table: MenuBinding) => O.Option<MenuColumn>
+  (table: MenuBinding, name: string): O.Option<MenuColumn>
+} = dual(2, (table: MenuBinding, name: string): O.Option<MenuColumn> =>
   A.findFirst(table.columns, (column) => column.property.name === name)
+)
 
-// The facets the screen counted, or none yet.
-const useFacets = (table: MenuBinding): ReadonlyArray<Facet> =>
-  AsyncResult.getOrElse(useAtomValue(table.facets), () => [])
+// The facets the screen counted: none until they are counted.
+const useFacets = (table: MenuBinding): O.Option<ReadonlyArray<Facet>> => AsyncResult.value(useAtomValue(table.facets))
 
-const valuesOf = (facets: ReadonlyArray<Facet>, property: string) =>
-  A.findFirst(A.filter(facets, Facet.guards.Values), (facet) => facet.property === property)
+type Counted = O.Option<ReadonlyArray<Facet>>
 
-const boundsOf = (facets: ReadonlyArray<Facet>, property: string) =>
-  A.findFirst(A.filter(facets, Facet.guards.Bounds), (facet) => facet.property === property)
+const valuesOf: {
+  (property: string): (facets: Counted) => O.Option<Extract<Facet, { readonly _tag: "Values" }>>
+  (facets: Counted, property: string): O.Option<Extract<Facet, { readonly _tag: "Values" }>>
+} = dual(2, (facets: Counted, property: string): O.Option<Extract<Facet, { readonly _tag: "Values" }>> =>
+  O.flatMap(facets, (counted) =>
+    A.findFirst(A.filter(counted, Facet.guards.Values), (facet) => facet.property === property)
+  )
+)
 
-// A column's words for a value it holds, or the value as written.
-const wordsFor = (column: MenuColumn, value: unknown): string =>
-  column.words.pipe(O.flatMap(say => say(value)), O.getOrElse(() => String(value)))
+const boundsOf: {
+  (property: string): (facets: Counted) => O.Option<Extract<Facet, { readonly _tag: "Bounds" }>>
+  (facets: Counted, property: string): O.Option<Extract<Facet, { readonly _tag: "Bounds" }>>
+} = dual(2, (facets: Counted, property: string): O.Option<Extract<Facet, { readonly _tag: "Bounds" }>> =>
+  O.flatMap(facets, (counted) =>
+    A.findFirst(A.filter(counted, Facet.guards.Bounds), (facet) => facet.property === property)
+  )
+)
 
-// The kind a column is read as: today's Items reads some as a list of values (`variant: "select"`).
-const kindOf = (table: MenuBinding, column: MenuColumn): ConditionKind =>
-  table.filterKinds[column.property.name] ?? conditionKindOf(column.property.definition)
+// The kind the definition chooses for a column's filter: today's Items reads some as a list of values
+// (`variant: "select"`); none reads it as its type does (`conditionKindOf`).
+const kindChosen: {
+  (column: MenuColumn): (table: MenuBinding) => O.Option<ConditionKind>
+  (table: MenuBinding, column: MenuColumn): O.Option<ConditionKind>
+} = dual(2, (table: MenuBinding, column: MenuColumn): O.Option<ConditionKind> =>
+  R.get(table.filterKinds, column.property.name)
+)
+
+// Whether a column's filter reads days: its chosen kind, else its type's.
+const readsDays: {
+  (column: MenuColumn): (table: MenuBinding) => boolean
+  (table: MenuBinding, column: MenuColumn): boolean
+} = dual(2, (table: MenuBinding, column: MenuColumn): boolean =>
+  O.match(kindChosen(table, column), {
+    onNone: () => ConditionKind.is.Date(conditionKindOf(column.property.definition)),
+    onSome: ConditionKind.is.Date
+  })
+)
 
 // -----------------------------------------------------------------------------
 // The sort menu
 // -----------------------------------------------------------------------------
 
+type DataTableMenusSortProps = { readonly table: MenuBinding }
+
 /**
  * Today's Sort menu over the query's sort keys.
  */
-export const SortMenu = (props: { readonly table: MenuBinding }) => {
+export const DataTableMenusSort = (props: DataTableMenusSortProps) => {
   const query = useAtomValue(props.table.query)
   const setQuery = useAtomSet(props.table.query)
   const columns = A.filterMap(props.table.columns, (column) =>
     column.sortable ? Result.succeed({ id: column.property.name, label: column.label }) : Result.failVoid
   )
-  const keys = A.map(
-    orderShown(query, props.table.defaultOrder),
-    (ordering): SortMenuKey => ({ id: ordering.property, direction: O.getOrElse(ordering.direction, () => "Asc") })
-  )
+  const keys = A.map(orderShown(query, props.table.defaultOrder), (ordering): SortMenuKey => ({
+    id: ordering.property,
+    direction: PropertyOrdering.directionOf(ordering)
+  }))
   return (
     <DataTableSortMenu
       columns={columns}
@@ -121,14 +158,16 @@ export const SortMenu = (props: { readonly table: MenuBinding }) => {
 // The group menu
 // -----------------------------------------------------------------------------
 
+type DataTableMenusGroupProps = {
+  readonly columns: ReadonlyArray<Pick<ResolvedColumn<never>, "property" | "label" | "groupings">>
+  readonly view: Atom.Writable<TableView>
+}
+
 /**
  * The Group menu over the view's grouping: the columns that may group rows (never a list nor a group of fields), in
  * the table's order.
  */
-export const GroupMenu = (props: {
-  readonly columns: ReadonlyArray<Pick<ResolvedColumn<never>, "property" | "label" | "groupings">>
-  readonly view: Atom.Writable<TableView>
-}) => {
+export const DataTableMenusGroup = (props: DataTableMenusGroupProps) => {
   const view = useAtomValue(props.view)
   const setView = useAtomSet(props.view)
   return (
@@ -138,7 +177,14 @@ export const GroupMenu = (props: {
       )}
       keys={view.groupBy}
       align="end"
-      onChange={(keys) => setView(groupRowsBy(view, A.map(keys, (key) => PropertyApiName.make(key))))}
+      onChange={(keys) =>
+        setView(
+          groupRowsBy(
+            view,
+            A.map(keys, (key) => PropertyApiName.make(key))
+          )
+        )
+      }
     />
   )
 }
@@ -148,23 +194,41 @@ export const GroupMenu = (props: {
 // -----------------------------------------------------------------------------
 
 // The fields the menu offers, in the table's column order (`menuFields`), each comparison in today's words.
-const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): ReadonlyArray<FilterMenuColumn> =>
-  A.filterMap(menuFields(table.columns, (column) => kindOf(table, column)), ({ column, kind, operators: offered }) => {
-    const operators = A.filterMap(offered, (operator) =>
-      operatorWord(kind, operator).pipe(O.map(label => ({ value: operator, label })), Result.fromOption(() => undefined))
-    )
-    if (!A.isReadonlyArrayNonEmpty(operators)) return Result.failVoid
-    const options = O.match(valuesOf(facets, column.property.name), {
-      onNone: () => [],
-      onSome: (facet) =>
-        A.map(facet.values, (entry) => ({
-          value: String(entry.value),
-          label: wordsFor(column, entry.value),
-          count: entry.count
-        }))
-    })
-    return Result.succeed({ id: column.property.name, label: column.label, kind, operators, options })
-  })
+const filterColumns: {
+  (facets: Counted): (table: MenuBinding) => ReadonlyArray<FilterMenuColumn>
+  (table: MenuBinding, facets: Counted): ReadonlyArray<FilterMenuColumn>
+} = dual(2, (table: MenuBinding, facets: Counted): ReadonlyArray<FilterMenuColumn> =>
+  A.filterMap(
+    menuFields(table.columns, (column) => kindChosen(table, column)),
+    ({ column, kind, operators: offered }) => {
+      const operators = A.filterMap(offered, (operator) =>
+        operatorWord(kind, operator).pipe(
+          O.map((label) => ({ value: operator, label })),
+          Result.fromOption(() => undefined)
+        )
+      )
+      if (!A.isReadonlyArrayNonEmpty(operators)) return Result.failVoid
+      const options = valuesOf(facets, column.property.name).pipe(
+        O.match({
+          onNone: () => [],
+          onSome: (facet) =>
+            A.map(facet.values, (entry) => ({
+              value: String(entry.value),
+              label: saidOf(column, entry.value).text,
+              count: entry.count
+            }))
+        })
+      )
+      return Result.succeed({
+        id: PropertyApiName.make(column.property.name),
+        label: column.label,
+        kind,
+        operators,
+        options
+      })
+    }
+  )
+)
 
 /**
  * Today's Filter menu over the query's conditions.
@@ -172,11 +236,15 @@ const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): Readon
 const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
   const [state, setState] = useAtom(FilterMenuScope.use())
   const columns = filterColumns(props.table, useFacets(props.table))
-  const rowOf = (key: string, draft: RowDraft): FilterMenuRow =>
+  const rowOf: {
+    (draft: RowDraft): (key: string) => FilterMenuRow
+    (key: string, draft: RowDraft): FilterMenuRow
+  } = dual(2, (key: string, draft: RowDraft): FilterMenuRow =>
     O.match(columnNamed(props.table, draft.property), {
       onNone: () => FilterMenuRow.cases.Pending.make({ key, ...draft }),
       onSome: (column) => rowFrom(column, key, draft)
     })
+  )
   return (
     <DataTableFilterMenu
       columns={columns}
@@ -200,7 +268,7 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
             }))
         })
       }
-      onChange={(key, draft) => setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))}
+      onChange={({ key, draft }) => setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))}
       onRemove={(key) => setState((now) => Struct.assign(now, { rows: A.filter(now.rows, (row) => row.key !== key) }))}
       onReorder={(rows) => setState((now) => Struct.assign(now, { rows }))}
       onJoin={(join) => setState((now) => Struct.assign(now, { join }))}
@@ -209,10 +277,12 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
   )
 }
 
+type DataTableMenusFilterProps = { readonly table: MenuBinding }
+
 /**
  * Today's Filter menu, scoped to the table's query.
  */
-export const FilterMenu = (props: { readonly table: MenuBinding }) => (
+export const DataTableMenusFilter = (props: DataTableMenusFilterProps) => (
   // Keyed by the table: another table's menu is a new scope over that table's query, never the first one's.
   <FilterMenuScope.Provider key={props.table.id} value={props.table.query}>
     <FilterMenuRows table={props.table} />
@@ -224,15 +294,19 @@ export const FilterMenu = (props: { readonly table: MenuBinding }) => (
 // -----------------------------------------------------------------------------
 
 // A value of the column read from what the slider or calendar gives, as the query holds it.
-const operand = (column: MenuColumn, value: number | string): O.Option<ScalarValue> =>
+const operand: {
+  (value: number | string): (column: MenuColumn) => O.Option<ScalarValue>
+  (column: MenuColumn, value: number | string): O.Option<ScalarValue>
+} = dual(2, (column: MenuColumn, value: number | string): O.Option<ScalarValue> =>
   Result.getSuccess(operandOf(column, String(value)))
+)
 
 const RangeSlider = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
   const query = useAtomValue(props.table.query)
   const setQuery = useAtomSet(props.table.query)
   const property = PropertyApiName.make(props.column.property.name)
-  const bounds = O.flatMap(boundsOf(useFacets(props.table), property), (facet) =>
-    O.flatMap(facet.min, (min) => O.map(facet.max, (max) => [Number(min), Number(max)] as const))
+  const bounds = boundsOf(useFacets(props.table), property).pipe(
+    O.flatMap((facet) => O.flatMap(facet.min, (min) => O.map(facet.max, (max) => [Number(min), Number(max)] as const)))
   )
   return (
     <DataTableSliderFilter
@@ -291,14 +365,25 @@ const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: Me
   )
 }
 
+type DataTableMenusRangeStripProps = { readonly table: MenuBinding }
+
 /**
  * Today's slider on each number column and today's calendar on each day column that take one, in the toolbar's group
  * after the quick filters.
  */
-export const RangeStrip = (props: { readonly table: MenuBinding }) => (
+export const DataTableMenusRangeStrip = (props: DataTableMenusRangeStripProps) => (
   <>
     {A.filterMap(props.table.rangeFilters, (name) =>
-      columnNamed(props.table, name).pipe(O.map(column => ConditionKind.is.Date(kindOf(props.table, column)) ? (<RangeCalendar key={name} table={props.table} column={column}/>) : (<RangeSlider key={name} table={props.table} column={column}/>)), Result.fromOption(() => undefined))
+      columnNamed(props.table, name).pipe(
+        O.map((column) =>
+          readsDays(props.table, column) ? (
+            <RangeCalendar key={name} table={props.table} column={column} />
+          ) : (
+            <RangeSlider key={name} table={props.table} column={column} />
+          )
+        ),
+        Result.fromOption(() => undefined)
+      )
     )}
   </>
 )

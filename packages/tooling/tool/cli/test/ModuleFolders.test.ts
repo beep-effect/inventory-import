@@ -18,7 +18,7 @@ import * as Struct from "effect/Struct"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { moduleFolders, moduleFoldersLedger, moduleFoldersSentence } from "../src/commands/Laws/ModuleFolders.check.ts"
+import { ModuleFoldersFinding, moduleFolders, moduleFoldersLedger } from "../src/commands/Laws/ModuleFolders.check.ts"
 import {
   ModulePackage,
   contextStem,
@@ -253,7 +253,7 @@ const inRepository = Effect.fn("inRepository")(function* (
     discard: true
   })
   const found = yield* moduleFolders()
-  return printed(render(moduleFoldersSentence)(found))
+  return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
 })
 
 const notRead = `the packages with module folders are read (a slice's web package, the review region, the app's src/web/ and test/web/), from their paths and package.json alone; internal/ folders are block-files', a file under test/ that is no *.test.ts(x) is no test, nor is the drift test encoded:write writes, and a flat package (the client, the kit, the form package) is not read; the files in ${moduleFoldersLedger} are listed`
@@ -357,7 +357,7 @@ describe("laws module-folders, over a repository", () => {
           yield* onMain()
           yield* repo.run("git", ["rm", "-q", file])
           const found = yield* moduleFolders()
-          return printed(render(moduleFoldersSentence)(found))
+          return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
         })
       )
       expect(gone).toContain(
@@ -383,7 +383,7 @@ describe("laws module-folders, over a repository", () => {
             yield* repo.run("git", ["mv", file, to])
             yield* repo.write(repo.join(repo.root, ledgerPart), json(ledger))
             const found = yield* moduleFolders()
-            return printed(render(moduleFoldersSentence)(found))
+            return printed(render(ModuleFoldersFinding.moduleFoldersSentence)(found))
           })
         )
       )

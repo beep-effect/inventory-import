@@ -26,7 +26,7 @@ import { Outcome, act, actsOf, changedOf, labelOf, writtenOf } from "@inventory/
 import { OtherAnswer, RowAnswer, answerOf, otherAnswers } from "@inventory/review/Draft/Answers.rules"
 import { Primary, confirmLine, heldLine, primary, result } from "@inventory/review/Draft/Confirm.rules"
 import { appliedGroups, count } from "@inventory/review/Draft/Counts.rules"
-import { emptyState, fromDraft, proposing, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
+import { fromDraft, proposing, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
 import {
   choiceText,
   choicesOf,
@@ -56,9 +56,9 @@ import { GroupPatches } from "@inventory/review/Draft/values/GroupPatches.value"
 import { GroupRows } from "@inventory/review/Draft/values/GroupRows.value"
 import { Patch } from "@inventory/review/Draft/values/Patch.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
-import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
-import { RowView, decidedOf, leftOutReasonOf, openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
 import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
@@ -103,7 +103,7 @@ const run: {
   act({ columns, fixable: fixableBy([]), rejects: false, rows, state, action, recheck: O.some(recheck) })
 )
 const after = (...actions: ReadonlyArray<Action>): ReviewState =>
-  A.reduce(actions, emptyState, (state, action) => run(state, action).state)
+  A.reduce(actions, ReviewState.empty, (state, action) => run(state, action).state)
 const firstOf = (kind: string): ReviewRow => {
   const row = A.findFirst(rows, (candidate) =>
     O.exists(ReviewRow.problemOf(candidate), (problem) => problem.kind === kind)
@@ -122,7 +122,7 @@ const viewOf: {
 
 describe("counts", () => {
   it("opens with 42 needing the person, 136 ready and 17 rule fixes in force", () => {
-    const counts = count(views(emptyState))
+    const counts = count(views(ReviewState.empty))
     expect([counts.total, counts.needs, counts.ready, counts.out, counts.applied]).toEqual([178, 42, 136, 0, 17])
   })
 
@@ -131,7 +131,7 @@ describe("counts", () => {
     const copy = firstOf("copy")
     const cost = firstOf("cost")
     const states = [
-      emptyState,
+      ReviewState.empty,
       after(Action.cases.Accept.make({ rowIds: [unit.id] })),
       after(
         Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [] }),
@@ -172,7 +172,7 @@ describe("counts", () => {
       fixable: fixableBy([]),
       rejects: false,
       rows: makeRows({ size: 178, clean: true }),
-      state: emptyState
+      state: ReviewState.empty
     })
     expect(heldLine(count(clean), defaultReviewWords)).toBe("All 178 ready")
     expect(
@@ -191,7 +191,7 @@ describe("counts", () => {
 it("keeps first-write order and undo focus when a bulk action touches a row twice", () => {
   const first = firstOf("unit")
   const second = firstOf("cost")
-  const outcome = run(emptyState, Action.cases.LeaveOut.make({ rowIds: [first.id, second.id, first.id] }))
+  const outcome = run(ReviewState.empty, Action.cases.LeaveOut.make({ rowIds: [first.id, second.id, first.id] }))
   expect(changedOf(outcome)).toEqual([first.id, second.id])
   expect(A.map(writtenOf(outcome), ({ row, patch }) => [row, patch])).toEqual([
     [first.id, Patch.cases.LeaveOut.make({})],
@@ -203,7 +203,7 @@ it("keeps first-write order and undo focus when a bulk action touches a row twic
 describe("a proposal never overwrites the person's decision", () => {
   it("a group accept skips a row the person typed a value into, and a row they left out", () => {
     const group = A.findFirst(
-      waitingGroups({ kind: O.none(), views: views(emptyState) }),
+      waitingGroups({ kind: O.none(), views: views(ReviewState.empty) }),
       (candidate) => candidate.id === "unit:each"
     )
     assertTrue(O.isSome(group), "no group")
@@ -237,7 +237,7 @@ describe("a proposal never overwrites the person's decision", () => {
     const hasRival = O.isSome(rival)
     assertTrue(hasRival)
     const twin = rival.value
-    const pressed = run(emptyState, Action.cases.Keep.make({ rowId: copy.id }))
+    const pressed = run(ReviewState.empty, Action.cases.Keep.make({ rowId: copy.id }))
     const kept = pressed.state
     expect(viewOf(kept, copy.id).status).toBe("Ready")
     // The keep is the kept row's decision alone: nothing is written on the twin, which the rule leaves out.
@@ -247,9 +247,9 @@ describe("a proposal never overwrites the person's decision", () => {
     expect(viewOf(kept, twin).status).toBe("Out")
     // Its reason names the kept row, and the toast counts the rows shown left out for it.
     const reason = `Row ${copy.line} was kept, so this row is left out.`
-    expect(leftOutReasonOf(viewOf(kept, twin))).toEqual(O.some(reason))
+    expect(RowView.leftOutReasonOf(viewOf(kept, twin))).toEqual(O.some(reason))
     expect(reasonOf({ view: viewOf(kept, twin), kinds: HashMap.empty(), words: defaultReviewWords })).toBe(reason)
-    const leftOutFor = A.filter(views(kept), (view) => O.isSome(leftOutReasonOf(view)))
+    const leftOutFor = A.filter(views(kept), (view) => O.isSome(RowView.leftOutReasonOf(view)))
     expect(labelOf(pressed)).toBe("Row kept, 1 other row left out")
     const spanish = wordsFor(
       Formatters.make(Reader.make({ tag: readerTags.spanish, zone: DateTime.zoneMakeNamedUnsafe("Europe/Madrid") }))
@@ -282,7 +282,7 @@ describe("a proposal never overwrites the person's decision", () => {
     }
     const manual = act({
       ...manualInput,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.LeaveOut.make({ rowIds: [manuallyHeld.id] })
     })
     const [omitted] = viewRows({ ...manualInput, state: manual.state })
@@ -304,25 +304,28 @@ describe("a proposal never overwrites the person's decision", () => {
     expect(labelOf(run(kept, Action.cases.PutBack.make({ rowId: twin })))).toBe("")
     // It still offers what the same question offered while it asked: the kept row side by side, and a new value
     // for the column the two share, in the question's own words. It is not asked: the row holds no problem.
-    const offer = rivalOf(viewOf(kept, twin))
-    expect(openProblem(viewOf(kept, twin))).toEqual(O.none())
+    const offer = RowView.rivalOf(viewOf(kept, twin))
+    expect(RowView.openProblem(viewOf(kept, twin))).toEqual(O.none())
     expect(O.map(offer, (offer) => [offer.rivals, Problem.columnOf(offer), offer.ask])).toEqual(
       O.map(ReviewRow.problemOf(copy), (problem) => [O.some([copy.id]), Problem.columnOf(problem), problem.ask])
     )
-    expect(A.filter(views(kept), (view) => O.isSome(rivalOf(view))).length).toBe(1)
+    expect(A.filter(views(kept), (view) => O.isSome(RowView.rivalOf(view))).length).toBe(1)
     // A new value typed there makes it its own row again: both rows go in, and undo leaves it out as before.
     const typed = run(kept, Action.cases.Edit.make({ rowId: twin, column: "sku", value: "NEW-2" }))
     expect(labelOf(typed)).toBe("Value changed")
     expect(changedOf(typed)).toEqual([twin])
     expect([viewOf(typed.state, copy.id).status, viewOf(typed.state, twin).status]).toEqual(["Ready", "Ready"])
-    expect([leftOutReasonOf(viewOf(typed.state, twin)), rivalOf(viewOf(typed.state, twin))]).toEqual([
+    expect([RowView.leftOutReasonOf(viewOf(typed.state, twin)), RowView.rivalOf(viewOf(typed.state, twin))]).toEqual([
       O.none(),
       O.none()
     ])
     expect(viewOf(typed.state, twin).cells.sku).toBe("NEW-2")
     expect(count(views(typed.state)).out).toBe(0)
     const untyped = run(typed.state, Action.cases.Undo.make({})).state
-    expect([viewOf(untyped, twin).status, leftOutReasonOf(viewOf(untyped, twin))]).toEqual(["Out", O.some(reason)])
+    expect([viewOf(untyped, twin).status, RowView.leftOutReasonOf(viewOf(untyped, twin))]).toEqual([
+      "Out",
+      O.some(reason)
+    ])
 
     const renamed = after(
       Action.cases.Edit.make({ rowId: twin, column: "sku", value: "NEW-1" }),
@@ -357,11 +360,11 @@ describe("a proposal never overwrites the person's decision", () => {
       [copy.id, ReviewDecision.make({ place: keptPlace })],
       [twin, ReviewDecision.make({ place: keptPlace })]
     ])
-    const clash = { ...emptyState, decisions: both }
+    const clash = { ...ReviewState.empty, decisions: both }
     expect([viewOf(clash, copy.id).status, viewOf(clash, twin).status]).toEqual(["Needs", "Needs"])
     // An accepted fix is no decision on the row, whenever it was accepted: the twin stays out.
     const accepted = {
-      ...emptyState,
+      ...ReviewState.empty,
       decisions: HashMap.fromIterable([
         [copy.id, ReviewDecision.make({ place: keptPlace })],
         [twin, ReviewDecision.make({ accepted: ["unit"] })]
@@ -388,16 +391,16 @@ describe("a proposal never overwrites the person's decision", () => {
         fixable: fixableBy([]),
         rejects: false,
         rows: told,
-        state: emptyState,
+        state: ReviewState.empty,
         recheck: O.some(recheck)
       }),
       (candidate) => candidate.row.id === ready.id
     )
     assertTrue(O.isSome(foundView), "Expected the expected row view")
     const view = foundView.value
-    expect([view.status, leftOutReasonOf(view)]).toEqual(["Out", O.some(sentence)])
+    expect([view.status, RowView.leftOutReasonOf(view)]).toEqual(["Out", O.some(sentence)])
     // With no rival named, it has nothing to offer but its sentence.
-    expect(rivalOf(view)).toEqual(O.none())
+    expect(RowView.rivalOf(view)).toEqual(O.none())
   })
 
   it("a row the caller's rule leaves out offers the kept row the caller names and a new value, and asks nothing", () => {
@@ -429,9 +432,13 @@ describe("a proposal never overwrites the person's decision", () => {
       assertTrue(O.isSome(found), "Expected the left-out fixture row view")
       return found.value
     }
-    const view = seen(emptyState)
-    expect([view.status, leftOutReasonOf(view), openProblem(view)]).toEqual(["Out", O.some(sentence), O.none()])
-    expect(O.map(rivalOf(view), (rival) => [rival.rivals, Problem.columnOf(rival), rival.ask])).toEqual(
+    const view = seen(ReviewState.empty)
+    expect([view.status, RowView.leftOutReasonOf(view), RowView.openProblem(view)]).toEqual([
+      "Out",
+      O.some(sentence),
+      O.none()
+    ])
+    expect(O.map(RowView.rivalOf(view), (rival) => [rival.rivals, Problem.columnOf(rival), rival.ask])).toEqual(
       O.some([O.some([keptRow.id]), O.some("sku"), O.some("Type another SKU")])
     )
     // The typed value is the row's own decision; whether it is still left out is the caller's to say next.
@@ -440,7 +447,7 @@ describe("a proposal never overwrites the person's decision", () => {
       fixable: fixableBy([]),
       rejects: false,
       rows: told,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.Edit.make({ rowId: ready.id, column: "sku", value: "NEW-3" }),
       recheck: O.none()
     })
@@ -475,7 +482,7 @@ describe("a proposal never overwrites the person's decision", () => {
       fixable: fixableBy([]),
       rejects: false,
       rows: told,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.Keep.make({ rowId: keptRow.id }),
       recheck: O.none()
     })
@@ -491,7 +498,10 @@ describe("a proposal never overwrites the person's decision", () => {
     const foundRival = A.findFirst(seen, (view) => view.row.id === other.id)
     assertTrue(O.isSome(foundRival), "Expected the rival row view")
     const rival = foundRival.value
-    expect([rival.status, leftOutReasonOf(rival)]).toEqual(["Out", O.some(leftOutForKept(String(keptRow.line)))])
+    expect([rival.status, RowView.leftOutReasonOf(rival)]).toEqual([
+      "Out",
+      O.some(leftOutForKept(String(keptRow.line)))
+    ])
     const foundKept = A.findFirst(seen, (view) => view.row.id === keptRow.id)
     assertTrue(O.isSome(foundKept), "Expected the kept fixture row view")
     expect(foundKept.value.status).toBe("Ready")
@@ -505,11 +515,11 @@ describe("a proposal never overwrites the person's decision", () => {
     )
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
-    const kept = run(emptyState, Action.cases.Keep.make({ rowId: copy.id })).state
-    expect([viewOf(kept, copy.id).status, decidedOf(viewOf(kept, copy.id))]).toEqual(["Ready", O.some("Kept")])
+    const kept = run(ReviewState.empty, Action.cases.Keep.make({ rowId: copy.id })).state
+    expect([viewOf(kept, copy.id).status, RowView.decidedOf(viewOf(kept, copy.id))]).toEqual(["Ready", O.some("Kept")])
     const typed = run(kept, Action.cases.Edit.make({ rowId: twin, column: "sku", value: "NEW-77" })).state
     expect(viewOf(typed, twin).status).not.toBe("Out")
-    expect([viewOf(typed, copy.id).status, decidedOf(viewOf(typed, copy.id))]).toEqual(["Ready", O.none()])
+    expect([viewOf(typed, copy.id).status, RowView.decidedOf(viewOf(typed, copy.id))]).toEqual(["Ready", O.none()])
   })
 
   it("a kept row still waiting names only the rival that still contends", () => {
@@ -529,7 +539,7 @@ describe("a proposal never overwrites the person's decision", () => {
             : row
     )
     const state = {
-      ...emptyState,
+      ...ReviewState.empty,
       decisions: HashMap.make(
         [keptRow.id, ReviewDecision.make({ place: keptPlace })],
         [decided.id, ReviewDecision.make({ place: keptPlace })]
@@ -539,7 +549,7 @@ describe("a proposal never overwrites the person's decision", () => {
     const foundView = A.findFirst(seen, (candidate) => candidate.row.id === keptRow.id)
     assertTrue(O.isSome(foundView), "Expected the expected row view")
     const view = foundView.value
-    expect([view.status, O.flatMap(openProblem(view), (problem) => problem.rivals)]).toEqual([
+    expect([view.status, O.flatMap(RowView.openProblem(view), (problem) => problem.rivals)]).toEqual([
       "Needs",
       O.some([decided.id])
     ])
@@ -571,7 +581,7 @@ describe("a proposal never overwrites the person's decision", () => {
 
 describe("one undo step per accept", () => {
   it("a group accept is one step, and undo restores every row it touched", () => {
-    const accepted = run(emptyState, Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [] }))
+    const accepted = run(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [] }))
     expect(labelOf(accepted)).toBe("9 fixes accepted")
     expect(accepted.state.undo).toHaveLength(1)
     expect(count(views(accepted.state)).needs).toBe(33)
@@ -595,7 +605,7 @@ describe("one undo step per accept", () => {
     // The keep was one row's decision, so taking it back changes that row alone: the twin reads from its own again.
     expect(changedOf(undone)).toEqual([copy.id])
     expect(HashMap.size(state.decisions)).toBe(0)
-    expect([viewOf(state, twin).status, leftOutReasonOf(viewOf(state, twin))]).toEqual(["Needs", O.none()])
+    expect([viewOf(state, twin).status, RowView.leftOutReasonOf(viewOf(state, twin))]).toEqual(["Needs", O.none()])
     expect(count(views(state)).needs).toBe(42)
     expect(count(views(state)).out).toBe(0)
   })
@@ -613,7 +623,10 @@ describe("one undo step per accept", () => {
       // Leaving the kept row out settles its twin, which goes in.
       expect([viewOf(out, copy.id).status, viewOf(out, twin).status]).toEqual(["Out", "Ready"])
       const back = run(out, Action.cases.PutBack.make({ rowId: copy.id })).state
-      expect([viewOf(back, copy.id).status, decidedOf(viewOf(back, copy.id))]).toEqual(["Ready", O.some("Kept")])
+      expect([viewOf(back, copy.id).status, RowView.decidedOf(viewOf(back, copy.id))]).toEqual([
+        "Ready",
+        O.some("Kept")
+      ])
       expect(viewOf(back, twin).status).toBe("Out")
     })
   )
@@ -621,8 +634,8 @@ describe("one undo step per accept", () => {
   it("an action that fits no row adds no step", () => {
     const ready = A.findFirst(rows, (row) => O.isNone(ReviewRow.problemOf(row)))
     assertTrue(O.isSome(ready), "no ready row")
-    expect(run(emptyState, Action.cases.Accept.make({ rowIds: [ready.value.id] })).state).toBe(emptyState)
-    expect(labelOf(run(emptyState, Action.cases.Undo.make({})))).toBe("")
+    expect(run(ReviewState.empty, Action.cases.Accept.make({ rowIds: [ready.value.id] })).state).toBe(ReviewState.empty)
+    expect(labelOf(run(ReviewState.empty, Action.cases.Undo.make({})))).toBe("")
   })
 })
 
@@ -646,7 +659,7 @@ describe("a press as the act it hands on", () => {
   })
 
   it("says for every row it wrote what it did to it and the row's whole decision after it", () => {
-    const outcome = run(emptyState, Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [] }))
+    const outcome = run(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [] }))
     expect(
       A.sort(
         A.map(writtenOf(outcome), (one) => one.row),
@@ -659,7 +672,7 @@ describe("a press as the act it hands on", () => {
 
   it("a keep is one row act, the kept row's, whatever copies the rule then leaves out", () => {
     const copy = firstOf("copy")
-    const act = only(emptyState, Action.cases.Keep.make({ rowId: copy.id }))
+    const act = only(ReviewState.empty, Action.cases.Keep.make({ rowId: copy.id }))
     assertTrue(Act.guards.Row(act))
     expect(act.step).toBe(step)
     expect(act.row).toBe(copy.id)
@@ -669,17 +682,17 @@ describe("a press as the act it hands on", () => {
 
   it("a group typed to a new value has one edit patch and group accept respects exclusions", () => {
     const foundGroup = A.findFirst(
-      waitingGroups({ views: views(emptyState), kind: O.none() }),
+      waitingGroups({ views: views(ReviewState.empty), kind: O.none() }),
       (candidate) => candidate.id === "unit:each"
     )
     assertTrue(O.isSome(foundGroup), "Expected the unit:each waiting group")
     const group = foundGroup.value
-    const typed = only(emptyState, Action.cases.ChooseGroup.make({ groupId: group.id, value: "kg", except: [] }))
+    const typed = only(ReviewState.empty, Action.cases.ChooseGroup.make({ groupId: group.id, value: "kg", except: [] }))
     assertTrue(Act.guards.Group(typed))
     expect(typed.parts).toEqual([{ patch: { kind: "Edit", column: "unit", value: "kg" }, rows: group.rowIds }])
     const [left, ...taken] = group.rowIds
     assertDefined(left)
-    const without = only(emptyState, Action.cases.AcceptGroup.make({ groupId: group.id, except: [left] }))
+    const without = only(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: group.id, except: [left] }))
     assertTrue(Act.guards.Group(without))
     expect(without.count).toBe(taken.length)
     expect(A.flatMap(without.parts, (part) => part.rows)).toEqual(taken)
@@ -687,14 +700,14 @@ describe("a press as the act it hands on", () => {
 
   it("a group choice preserves an unticked row and records only the selected rows", () => {
     const group = A.findFirst(
-      waitingGroups({ views: views(emptyState), kind: O.none() }),
+      waitingGroups({ views: views(ReviewState.empty), kind: O.none() }),
       (group) => group.id === "unit:each"
     )
     assertTrue(O.isSome(group))
     const [excluded, ...selected] = group.value.rowIds
     assertDefined(excluded)
     const action = Action.cases.ChooseGroup.make({ groupId: group.value.id, value: "kg", except: [excluded] })
-    const outcome = run(emptyState, action)
+    const outcome = run(ReviewState.empty, action)
     const excludedView = viewOf(outcome.state, excluded)
     expect(HashMap.get(outcome.state.decisions, excluded)).toEqual(O.none())
     expect(excludedView.cells.unit).toBe(excludedView.original.unit)
@@ -710,18 +723,18 @@ describe("a press as the act it hands on", () => {
 
   it("a press on one row is one row act, and on several rows one group act", () => {
     const [first, second] = A.map(
-      A.filter(views(emptyState), (view) => view.status === "Ready"),
+      A.filter(views(ReviewState.empty), (view) => view.status === "Ready"),
       (view) => view.row.id
     )
     assertDefined(first)
     assertDefined(second)
-    const one = only(emptyState, Action.cases.LeaveOut.make({ rowIds: [first] }))
+    const one = only(ReviewState.empty, Action.cases.LeaveOut.make({ rowIds: [first] }))
     assertTrue(Act.guards.Row(one))
     expect(one.row).toBe(first)
     expect(HashMap.get(after(Action.cases.LeaveOut.make({ rowIds: [first] })).decisions, first)).toEqual(
       O.some(one.decision)
     )
-    const both = only(emptyState, Action.cases.LeaveOut.make({ rowIds: [first, second] }))
+    const both = only(ReviewState.empty, Action.cases.LeaveOut.make({ rowIds: [first, second] }))
     assertTrue(Act.guards.Group(both))
     expect(both.parts).toEqual([{ patch: { kind: "LeaveOut" }, rows: [first, second] }])
 
@@ -745,7 +758,7 @@ describe("a press as the act it hands on", () => {
     const row = ReviewRow.make({ id: "one", line: 2, cells: { unit: "ea" }, applied: [fix] })
     const input = { columns, fixable: fixableBy([]), rejects: false, rows: [row], recheck: O.none() }
     const action = Action.cases.RevertGroup.make({ groupId })
-    const reverted = act({ ...input, state: emptyState, action })
+    const reverted = act({ ...input, state: ReviewState.empty, action })
     const made = actsOf({ action, outcome: reverted, step })
     expect(made).toEqual([
       {
@@ -765,36 +778,36 @@ describe("a press as the act it hands on", () => {
     const decided = after(Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [] }))
     expect(acts(decided, Action.cases.Undo.make({}))).toEqual([])
     expect(acts(run(decided, Action.cases.Undo.make({})).state, Action.cases.Redo.make({}))).toEqual([])
-    expect(acts(emptyState, Action.cases.AcceptGroup.make({ groupId: "no such group", except: [] }))).toEqual([])
-    expect(acts(emptyState, Action.cases.PutBack.make({ rowId: firstOf("copy").id }))).toEqual([])
+    expect(acts(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "no such group", except: [] }))).toEqual([])
+    expect(acts(ReviewState.empty, Action.cases.PutBack.make({ rowId: firstOf("copy").id }))).toEqual([])
   })
 
   it.effect(
     "a group's two texts read back as its patches and the rows that got each",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const foundGroup = A.findFirst(
-        waitingGroups({ views: views(emptyState), kind: O.none() }),
+        waitingGroups({ views: views(ReviewState.empty), kind: O.none() }),
         (candidate) => candidate.id === "unit:each"
       )
       assertTrue(O.isSome(foundGroup), "Expected the unit:each waiting group")
       const group = foundGroup.value
-      const act = only(emptyState, Action.cases.ChooseGroup.make({ groupId: group.id, value: "kg", except: [] }))
+      const act = only(ReviewState.empty, Action.cases.ChooseGroup.make({ groupId: group.id, value: "kg", except: [] }))
       assertTrue(Act.guards.Group(act))
-      const patch = yield* S.encodeEffect(GroupPatches)(A.map(act.parts, (part) => part.patch))
-      const named = yield* S.encodeEffect(GroupRows)(A.map(act.parts, (part) => part.rows))
+      const patch = yield* GroupPatches.encodeEffect(A.map(act.parts, (part) => part.patch))
+      const named = yield* GroupRows.encodeEffect(A.map(act.parts, (part) => part.rows))
       expect(patch).toBe('[{"kind":"Edit","column":"unit","value":"kg"}]')
-      const patches = yield* S.decodeEffect(GroupPatches)(patch)
-      const rowsOfEach = yield* S.decodeEffect(GroupRows)(named)
+      const patches = yield* GroupPatches.decodeEffect(patch)
+      const rowsOfEach = yield* GroupRows.decodeEffect(named)
       expect(patches).toEqual(A.map(act.parts, (part) => part.patch))
       expect(rowsOfEach).toEqual(A.map(act.parts, (part) => part.rows))
-      expect(S.is(Patch)({ kind: "Accept", column: "unit" })).toBe(false)
+      expect(Patch.is({ kind: "Accept", column: "unit" })).toBe(false)
     })
   )
 })
 
 describe("groups", () => {
   it("a group holds one change only, with a count per spelling", () => {
-    const groups = waitingGroups({ views: views(emptyState), kind: O.some("unit") })
+    const groups = waitingGroups({ views: views(ReviewState.empty), kind: O.some("unit") })
     expect(A.map(groups, (group) => [group.id, group.rowIds.length, group.by])).toEqual([
       ["unit:each", 9, O.some("Rule")],
       ["unit:length", 3, O.some("Model")]
@@ -808,8 +821,8 @@ describe("groups", () => {
   })
 
   it("accepting a group touches only its rows", () => {
-    const before = views(emptyState)
-    const outcome = run(emptyState, Action.cases.AcceptGroup.make({ groupId: "unit:length", except: [] }))
+    const before = views(ReviewState.empty)
+    const outcome = run(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "unit:length", except: [] }))
     const now = views(outcome.state)
     const moved = A.filter(now, (view, index) => {
       const previous = before[index]
@@ -828,14 +841,14 @@ describe("groups", () => {
   })
 
   it("undoing a group of rule fixes turns its rows back into proposals, and accepting restores them", () => {
-    const reverted = run(emptyState, Action.cases.RevertGroup.make({ groupId: "unit:case:kg" }))
+    const reverted = run(ReviewState.empty, Action.cases.RevertGroup.make({ groupId: "unit:case:kg" }))
     expect(labelOf(reverted)).toBe("8 fixes undone")
     const counts = count(views(reverted.state))
     expect([counts.needs, counts.ready, counts.applied]).toEqual([50, 128, 9])
     const again = run(reverted.state, Action.cases.AcceptGroup.make({ groupId: "unit:case:kg", except: [] }))
     // Taken back by the person, they count as the person's decisions, not as the rule's.
     expect(count(views(again.state)).applied).toBe(9)
-    expect(A.filter(views(again.state), (view) => O.contains(decidedOf(view), "Accepted"))).toHaveLength(8)
+    expect(A.filter(views(again.state), (view) => O.contains(RowView.decidedOf(view), "Accepted"))).toHaveLength(8)
     expect(count(views(again.state)).ready).toBe(136)
     expect(appliedGroups(views(again.state))).toHaveLength(2)
   })
@@ -850,7 +863,7 @@ describe("the import button and the queue", () => {
         fixable: fixableBy([]),
         rejects: false,
         rows: makeRows({ size: 178, withoutUnit: true }),
-        state: emptyState
+        state: ReviewState.empty
       })
     )
     expect(
@@ -866,19 +879,19 @@ describe("the import button and the queue", () => {
   })
 
   it("moves to the next undecided row and wraps round", () => {
-    const list = visible({ kind: O.none(), views: views(emptyState), filter: "All" })
+    const list = visible({ kind: O.none(), views: views(ReviewState.empty), filter: "All" })
     const first = nextProblem({ afterId: O.none(), back: false, list })
     const second = nextProblem({ back: false, list, afterId: first })
     expect(first).not.toEqual(second)
     expect(nextProblem({ list, afterId: second, back: true })).toEqual(first)
-    const needs = visible({ kind: O.none(), views: views(emptyState), filter: "Needs" })
+    const needs = visible({ kind: O.none(), views: views(ReviewState.empty), filter: "Needs" })
     expect(nextProblem({ back: false, list: needs, afterId: O.map(A.last(needs), (view) => view.row.id) })).toEqual(
       O.map(A.head(needs), (view) => view.row.id)
     )
   })
 
   it("a problem kind narrows Needs you only", () => {
-    const all = views(emptyState)
+    const all = views(ReviewState.empty)
     expect(visible({ views: all, filter: "Needs", kind: O.some("cost") })).toHaveLength(9)
     expect(visible({ views: all, filter: "Ready", kind: O.some("cost") })).toHaveLength(136)
   })
@@ -905,7 +918,7 @@ describe("the import button and the queue", () => {
         fixable: fixableBy([]),
         rejects: false,
         rows: makeRows({ size: 5000 }),
-        state: emptyState
+        state: ReviewState.empty
       })
     )
     expect(counts.needs + counts.ready).toBe(5000)
@@ -923,15 +936,15 @@ describe("what the table and the phone show", () => {
       Action.cases.Keep.make({ rowId: copy.id }),
       Action.cases.Edit.make({ rowId: cost.id, column: "cost", value: "$4.10" })
     )
-    expect(decidedOf(viewOf(state, unit.id))).toEqual(O.some("Accepted"))
-    expect(decidedOf(viewOf(state, copy.id))).toEqual(O.some("Kept"))
-    expect(decidedOf(viewOf(state, cost.id))).toEqual(O.some("Edited"))
-    expect(A.filter(views(state), (view) => O.contains(decidedOf(view), "Auto"))).toHaveLength(17)
+    expect(RowView.decidedOf(viewOf(state, unit.id))).toEqual(O.some("Accepted"))
+    expect(RowView.decidedOf(viewOf(state, copy.id))).toEqual(O.some("Kept"))
+    expect(RowView.decidedOf(viewOf(state, cost.id))).toEqual(O.some("Edited"))
+    expect(A.filter(views(state), (view) => O.contains(RowView.decidedOf(view), "Auto"))).toHaveLength(17)
     expect(visible({ kind: O.none(), views: views(state), filter: "Auto" })).toHaveLength(17)
   })
 
   it("puts each group's heading directly above its rows, and only its rows", () => {
-    const all = views(emptyState)
+    const all = views(ReviewState.empty)
     const list = visible({ views: all, filter: "Needs", kind: O.some("unit") })
     const lines = entries({ applied: false, list, groups: waitingGroups({ views: all, kind: O.some("unit") }) })
     expect(
@@ -944,7 +957,7 @@ describe("what the table and the phone show", () => {
   })
 
   it("keeps group order and puts an overlapping row under its last group", () => {
-    const all = views(emptyState)
+    const all = views(ReviewState.empty)
     const list = visible({ views: all, filter: "Needs", kind: O.some("unit") })
     const [first, second, overlap, unowned] = list
     const [group] = waitingGroups({ views: all, kind: O.some("unit") })
@@ -977,32 +990,38 @@ describe("what the table and the phone show", () => {
 
   it("a low-confidence guess is a question with choices, and choosing for a group is one undo step", () => {
     const group = A.findFirst(
-      waitingGroups({ kind: O.none(), views: views(emptyState) }),
+      waitingGroups({ kind: O.none(), views: views(ReviewState.empty) }),
       (candidate) => candidate.id === "unit:length"
     )
     assertTrue(O.isSome(group), "no group")
     expect(choicesOf(group.value)).toEqual(O.some(["m", "pcs"]))
     expect(group.value.why.basis).toMatch(/^\d+ other Bar rows in this file use m; 0 use pcs\.$/)
     const each = A.findFirst(
-      waitingGroups({ kind: O.none(), views: views(emptyState) }),
+      waitingGroups({ kind: O.none(), views: views(ReviewState.empty) }),
       (candidate) => candidate.id === "unit:each"
     )
     assertTrue(O.isSome(each), "expected a present test value")
     expect(choicesOf(each.value)).toEqual(O.none())
 
-    const chosen = run(emptyState, Action.cases.ChooseGroup.make({ groupId: "unit:length", value: "pcs", except: [] }))
+    const chosen = run(
+      ReviewState.empty,
+      Action.cases.ChooseGroup.make({ groupId: "unit:length", value: "pcs", except: [] })
+    )
     expect(labelOf(chosen)).toBe("3 rows set to pcs")
     expect(chosen.state.undo).toHaveLength(1)
     const firstRow = group.value.rowIds[0]
     assertDefined(firstRow)
     const row = viewOf(chosen.state, firstRow)
-    expect([row.status, row.cells.unit, decidedOf(row)]).toEqual(["Ready", "pcs", O.some("Edited")])
-    const proposed = run(emptyState, Action.cases.ChooseGroup.make({ groupId: "unit:length", value: "m", except: [] }))
-    expect(decidedOf(viewOf(proposed.state, firstRow))).toEqual(O.some("Accepted"))
+    expect([row.status, row.cells.unit, RowView.decidedOf(row)]).toEqual(["Ready", "pcs", O.some("Edited")])
+    const proposed = run(
+      ReviewState.empty,
+      Action.cases.ChooseGroup.make({ groupId: "unit:length", value: "m", except: [] })
+    )
+    expect(RowView.decidedOf(viewOf(proposed.state, firstRow))).toEqual(O.some("Accepted"))
   })
 
   it("the phone asks each thing once: a group is one decision until the person splits it", () => {
-    const all = views(emptyState)
+    const all = views(ReviewState.empty)
     const decisions = queue({ blocked: false, views: all, split: HashSet.empty() })
     expect(decisions).toHaveLength(2 + 30)
     expect(A.map(A.take(decisions, 2), (entry) => entry.type)).toEqual(["Group", "Group"])
@@ -1041,7 +1060,7 @@ it("names the explicit reason, fix evidence, kind help and kind label in that or
     const [view] = viewRows({
       columns,
       rows: [row],
-      state: emptyState,
+      state: ReviewState.empty,
       recheck: O.none(),
       fixable: fixableBy([currentKind]),
       rejects: false
@@ -1071,7 +1090,7 @@ describe("blocked rows", () => {
   const input = { rows: fixture, columns, fixable: fixableBy([hard]), rejects: false, recheck: O.some(() => O.none()) }
 
   it("counts both blockers under Cannot import while only the fixable one takes an answer", () => {
-    const all = viewRows({ ...input, state: emptyState })
+    const all = viewRows({ ...input, state: ReviewState.empty })
     expect(count(all)).toMatchObject({ total: 4, ready: 1, needs: 1, cannot: 2, blocked: 1, out: 0, stored: 0 })
     expect(A.map(visible({ views: all, kind: O.none(), filter: "Cannot" }), (view) => view.row.id)).toEqual([
       "block",
@@ -1086,7 +1105,7 @@ describe("blocked rows", () => {
     ).toEqual(["block"])
     const fixed = act({
       ...input,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.Edit.make({ rowId: "block", column: "name", value: "Valid" })
     })
     expect(count(viewRows({ ...input, state: fixed.state }))).toMatchObject({ ready: 2, cannot: 1, blocked: 0 })
@@ -1094,8 +1113,8 @@ describe("blocked rows", () => {
       Action.cases.Edit.make({ rowId: "hard", column: "name", value: "Valid" }),
       Action.cases.LeaveOut.make({ rowIds: ["hard"] })
     ]) {
-      const outcome = act({ ...input, state: emptyState, action })
-      expect(outcome.state.decisions).toEqual(emptyState.decisions)
+      const outcome = act({ ...input, state: ReviewState.empty, action })
+      expect(outcome.state.decisions).toEqual(ReviewState.empty.decisions)
       expect(actsOf({ action, outcome, step: "hard-blocker" })).toEqual([])
     }
   })
@@ -1127,7 +1146,7 @@ describe("blocked rows", () => {
         )
       })
     ]
-    const review = { ...input, rows, state: emptyState }
+    const review = { ...input, rows, state: ReviewState.empty }
     const views = viewRows(review)
     expect(A.map(views, (view) => [view.status, RowView.guards.Needs(view) && view.blocked])).toEqual([
       ["Needs", true],
@@ -1165,7 +1184,7 @@ describe("blocked rows", () => {
     ]
     for (const { row, closing, expected } of cases) {
       assertDefined(row)
-      const counts = count(viewRows({ ...input, rows: [row], state: emptyState }))
+      const counts = count(viewRows({ ...input, rows: [row], state: ReviewState.empty }))
       expect(primary({ reader: English.words, columns, counts, noun, words: defaultReviewWords, closing })).toEqual(
         expected
       )
@@ -1175,7 +1194,7 @@ describe("blocked rows", () => {
 
 describe("the first screen and the confirm step", () => {
   it("opens grouped by problem kind: kinds with a fix to take are open, the others are one line", () => {
-    const all = views(emptyState)
+    const all = views(ReviewState.empty)
     const lines = sections({
       list: visible({ kind: O.none(), views: all, filter: "Needs" }),
       groups: waitingGroups({ kind: O.none(), views: all }),
@@ -1193,13 +1212,13 @@ describe("the first screen and the confirm step", () => {
 
   it("a group accept leaves out the rows the person unticked", () => {
     const group = A.findFirst(
-      waitingGroups({ kind: O.none(), views: views(emptyState) }),
+      waitingGroups({ kind: O.none(), views: views(ReviewState.empty) }),
       (candidate) => candidate.id === "unit:each"
     )
     assertTrue(O.isSome(group), "no group")
     const unticked = group.value.rowIds[0]
     assertDefined(unticked)
-    const outcome = run(emptyState, Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [unticked] }))
+    const outcome = run(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "unit:each", except: [unticked] }))
     expect(labelOf(outcome)).toBe("8 fixes accepted")
     expect(viewOf(outcome.state, unticked).status).toBe("Needs")
   })
@@ -1239,7 +1258,7 @@ describe("the first screen and the confirm step", () => {
 })
 
 it("assigns each ready row to its exact confirm-summary bucket and excludes held rows", () => {
-  const decided = views(emptyState)
+  const decided = views(ReviewState.empty)
   const ready = A.findFirst(decided, RowView.guards.Ready)
   const held = A.findFirst(decided, RowView.guards.Needs)
   assertTrue(O.isSome(ready))
@@ -1279,7 +1298,7 @@ it("words secondary controls and the confirm summary for the reader without rewr
     expect(say(control)).not.toBe(english(control))
   }
 
-  const decided = views(emptyState)
+  const decided = views(ReviewState.empty)
   const original = importSummary(decided)
   const preview = importSummaryFor(reader)(decided)
   expect(preview.length).toBeGreaterThan(0)
@@ -1324,7 +1343,7 @@ it("exports each held row with its own reason and leaves ready rows out", () => 
   })
   const columns = [ReviewColumn.make({ id: "name", label: "Name", display: identity })]
   const makeViews = (rows: ReadonlyArray<ReviewRow>) =>
-    viewRows({ columns, rows, fixable: fixableBy([]), rejects: false, recheck: O.none(), state: emptyState })
+    viewRows({ columns, rows, fixable: fixableBy([]), rejects: false, recheck: O.none(), state: ReviewState.empty })
   const options = { columns, problemKinds: [], words: defaultReviewWords }
   expect(heldCsv({ ...options, views: makeViews([ready]) })).toBe("\ufeffRow,Reason,Name\r\n")
   expect(heldCsv({ ...options, views: makeViews([held, ready, other]) })).toBe(
@@ -1358,7 +1377,7 @@ it("quotes the held reason in one CSV field and uses the original cell", () => {
   }
   const outcome = act({
     ...input,
-    state: emptyState,
+    state: ReviewState.empty,
     action: Action.cases.Edit.make({ rowId: heldRow.id, column: "name", value: "Edited" })
   })
   expect(
@@ -1407,12 +1426,12 @@ it("undoes an applied rule fix, rejects a proposal in apply mode, and protects a
       recheck: O.none()
     }
     const action = Action.cases.Revert.make({ rowId: scenario.row.id, column: "unit", how: scenario.how })
-    const outcome = act({ ...input, state: emptyState, action })
+    const outcome = act({ ...input, state: ReviewState.empty, action })
     expect(labelOf(outcome)).toBe(scenario.label)
     const [view] = viewRows({ ...input, state: outcome.state })
     assertDefined(view)
     expect(view.cells.unit).toBe("ea")
-    expect(O.flatMap(openProblem(view), Problem.fixOf)).toEqual(scenario.proposal)
+    expect(O.flatMap(RowView.openProblem(view), Problem.fixOf)).toEqual(scenario.proposal)
     expect(actsOf({ action, outcome, step: "revert-one" })).toEqual([
       Act.cases.Row.make({
         step: "revert-one",
@@ -1429,7 +1448,7 @@ it("undoes an applied rule fix, rejects a proposal in apply mode, and protects a
     ])
     const typed = act({
       ...input,
-      state: emptyState,
+      state: ReviewState.empty,
       action: Action.cases.Edit.make({ rowId: scenario.row.id, column: "unit", value: "hand typed" })
     })
     const retry = act({ ...input, state: typed.state, action })
@@ -1491,7 +1510,7 @@ it("routes a group's cross-column choice to the destination in the patch, decisi
     })
   }
   const action = Action.cases.ChooseGroup.make({ groupId: "active-date", value: "", except: [] })
-  const outcome = act({ ...input, state: emptyState, action })
+  const outcome = act({ ...input, state: ReviewState.empty, action })
   expect(A.map(writtenOf(outcome), (write) => write.patch)).toEqual([
     Patch.cases.Edit.make({ column: "discontinuedOn", value: "" })
   ])
@@ -1519,9 +1538,9 @@ describe("the approved standards", () => {
     expect(taken.state.undo).toHaveLength(1)
     const now = count(views(taken.state))
     expect([now.needs, now.ready, now.out, now.applied]).toEqual([42, 136, 0, 0])
-    expect(A.filter(views(taken.state), (view) => O.contains(decidedOf(view), "Accepted"))).toHaveLength(17)
+    expect(A.filter(views(taken.state), (view) => O.contains(RowView.decidedOf(view), "Accepted"))).toHaveLength(17)
     // "apply" mode is the empty state: the same 17 are in force on arrival and marked as the rule's.
-    expect(A.filter(views(emptyState), (view) => O.contains(decidedOf(view), "Auto"))).toHaveLength(17)
+    expect(A.filter(views(ReviewState.empty), (view) => O.contains(RowView.decidedOf(view), "Auto"))).toHaveLength(17)
   })
 
   it("the import result says who decided each change, with the basis and confidence of a fix", () => {
@@ -1605,17 +1624,16 @@ describe("the approved standards", () => {
         proposing(rows),
         (before, action) => run(before, action).state
       )
-      const Json = S.fromJsonString(SavedDecisions)
-      const text = yield* S.encodeEffect(Json)(saved(state))
+      const text = yield* SavedDecisions.FromJson.encodeEffect(saved(state))
       expect(typeof text).toBe("string")
-      const decoded = yield* S.decodeEffect(Json)(text)
+      const decoded = yield* SavedDecisions.FromJson.decodeEffect(text)
       const back = restored(decoded)
       const shape = (given: ReviewState) =>
         A.map(views(given), (view) => [
           view.row.id,
           view.status,
-          decidedOf(view),
-          O.map(openProblem(view), (problem) => problem.kind),
+          RowView.decidedOf(view),
+          O.map(RowView.openProblem(view), (problem) => problem.kind),
           view.cells
         ])
       expect(shape(back)).toEqual(shape(state))
@@ -1682,7 +1700,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
 
   it("label: a group whose rows end in different values is named by its label, and each row takes its own value", () => {
     const group = A.findFirst(
-      waitingGroups({ kind: O.none(), views: lineViews(emptyState) }),
+      waitingGroups({ kind: O.none(), views: lineViews(ReviewState.empty) }),
       (found) => found.id === "qty:comma"
     )
     assertTrue(O.isSome(group), "no comma group")
@@ -1694,13 +1712,13 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     // Where each row keeps its own answers (`rowAction`) there is no tick: the button acts on all of them.
     expect(groupUse({ group: group.value, n: 3, ticks: false })).toBe("Use a decimal point for all 3")
     const unit = A.findFirst(
-      waitingGroups({ kind: O.none(), views: views(emptyState) }),
+      waitingGroups({ kind: O.none(), views: views(ReviewState.empty) }),
       (found) => found.id === "unit:each"
     )
     assertTrue(O.isSome(unit), "no unit group")
     expect(groupUse({ group: unit.value, n: 9, ticks: true })).toBe("Use pcs for the 9 ticked")
 
-    const taken = lineRun(emptyState, Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] }))
+    const taken = lineRun(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] }))
     expect(taken.state.undo).toHaveLength(1)
     expect(A.map(group.value.rowIds, (rowId) => lineView(taken.state, rowId).cells.qty)).toEqual([
       "1.5",
@@ -1709,13 +1727,13 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     ])
     // One value typed for the whole group is that value on every row: accepted where it is the row's own proposal.
     const chosen = lineRun(
-      emptyState,
+      ReviewState.empty,
       Action.cases.ChooseGroup.make({ groupId: "qty:comma", value: "1.5", except: [] })
     )
     expect(
       A.map(group.value.rowIds, (rowId) => {
         const view = lineView(chosen.state, rowId)
-        const decided = decidedOf(view)
+        const decided = RowView.decidedOf(view)
         assertTrue(O.isSome(decided), "a chosen value has a decision")
         return `${view.cells.qty} ${decided.value}`
       })
@@ -1726,7 +1744,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     "hands on separate accept and edit patches for a mixed decimal-comma group",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const action = Action.cases.ChooseGroup.make({ groupId: "qty:comma", value: "1.5", except: [] })
-      const outcome = lineRun(emptyState, action)
+      const outcome = lineRun(ReviewState.empty, action)
       const [picked, ...edited] = A.map(
         A.filter(lines, (row) => O.exists(ReviewRow.problemOf(row), (problem) => problem.kind === "comma")),
         (row) => row.id
@@ -1738,13 +1756,13 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       const group = acts[0]
       assertTrue(Act.guards.Group(group), "Expected one group act")
       expect(group.count).toBe(3)
-      const encoded = yield* S.encodeEffect(Act)(group)
-      const decoded = yield* S.decodeEffect(Act)(encoded)
+      const encoded = yield* Act.encodeEffect(group)
+      const decoded = yield* Act.decodeEffect(encoded)
       expect(decoded).toEqual(group)
-      const patchText = yield* S.encodeEffect(GroupPatches)(A.map(group.parts, (part) => part.patch))
-      const rowText = yield* S.encodeEffect(GroupRows)(A.map(group.parts, (part) => part.rows))
-      const patches = yield* S.decodeEffect(GroupPatches)(patchText)
-      const rowIds = yield* S.decodeEffect(GroupRows)(rowText)
+      const patchText = yield* GroupPatches.encodeEffect(A.map(group.parts, (part) => part.patch))
+      const rowText = yield* GroupRows.encodeEffect(A.map(group.parts, (part) => part.rows))
+      const patches = yield* GroupPatches.decodeEffect(patchText)
+      const rowIds = yield* GroupRows.decodeEffect(rowText)
       expect(patches).toEqual([
         Patch.cases.Accept.make({ column: "qty", lift: false }),
         Patch.cases.Edit.make({ column: "qty", value: "1.5" })
@@ -1755,21 +1773,21 @@ describe("records with a parent: label, choices, rowAction, and undo across view
 
   it("choices: nothing is proposed or picked for the person, and a pick is the person's own value", () => {
     const unit = lineOf("unit")
-    const before = lineView(emptyState, unit.id)
+    const before = lineView(ReviewState.empty, unit.id)
     expect([before.status, before.cells.unit, before.marks.unit]).toEqual(["Needs", "length", undefined])
     expect(HashMap.size(proposing(lines).decisions)).toBe(0)
     // A pick is never one of the group decisions, so it is never the screen's one filled button.
     expect(
-      A.some(waitingGroups({ kind: O.none(), views: lineViews(emptyState) }), (group) =>
+      A.some(waitingGroups({ kind: O.none(), views: lineViews(ReviewState.empty) }), (group) =>
         A.contains(group.rowIds, unit.id)
       )
     ).toBe(false)
-    const picked = lineRun(emptyState, Action.cases.Edit.make({ rowId: unit.id, column: "unit", value: "pcs" }))
+    const picked = lineRun(ReviewState.empty, Action.cases.Edit.make({ rowId: unit.id, column: "unit", value: "pcs" }))
     const after = lineView(picked.state, unit.id)
     expect([
       after.status,
       after.cells.unit,
-      decidedOf(after),
+      RowView.decidedOf(after),
       O.map(pickedChoice(after), (choice) => choice.value)
     ]).toEqual(["Ready", "pcs", O.some("Edited"), O.some("pcs")])
     const change = A.findFirst(
@@ -1790,7 +1808,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       }
     ])
     // A typed value that is not one of the choices is an edit, not a pick.
-    const typed = lineRun(emptyState, Action.cases.Edit.make({ rowId: unit.id, column: "unit", value: "kg" }))
+    const typed = lineRun(ReviewState.empty, Action.cases.Edit.make({ rowId: unit.id, column: "unit", value: "kg" }))
     expect(pickedChoice(lineView(typed.state, unit.id))).toEqual(O.none())
   })
 
@@ -1831,7 +1849,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
   })
 
   it("rowAction: a row keeps its own answer, then typing (beside a fix), leaving the row out and the page's answer", () => {
-    const at = (kind: string) => lineView(emptyState, lineOf(kind).id)
+    const at = (kind: string) => lineView(ReviewState.empty, lineOf(kind).id)
     expect(otherAnswers({ view: at("comma"), extra: O.some(extra) })).toEqual(
       O.some([
         OtherAnswer.Type(),
@@ -1854,7 +1872,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     )
     // Without the page's answer, and on a row that is ready, there is nothing more: "Leave out" as before.
     expect(otherAnswers({ view: at("comma"), extra: O.none() })).toEqual(O.none())
-    const done = lineRun(emptyState, Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] })).state
+    const done = lineRun(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] })).state
     expect(otherAnswers({ view: lineView(done, lineOf("comma").id), extra: O.some(extra) })).toEqual(O.none())
   })
 
@@ -1864,7 +1882,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
         Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] }),
         Action.cases.Edit.make({ rowId: lineOf("unit").id, column: "unit", value: "m" })
       ] satisfies ReadonlyArray<Action>,
-      emptyState,
+      ReviewState.empty,
       (before, action) => lineRun(before, action).state
     )
     // The page kept the review as plain data (a refresh, a closed tab) and starts the region from it again.
@@ -1890,10 +1908,10 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       A.filter(list, (status) => status === "Ready").length,
       A.filter(list, (status) => status === "Waiting").length
     ]
-    expect(statuses(tally(emptyState, []))).toEqual([16, 8])
-    const comma = lineRun(emptyState, Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] })).state
+    expect(statuses(tally(ReviewState.empty, []))).toEqual([16, 8])
+    const comma = lineRun(ReviewState.empty, Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] })).state
     expect(statuses(tally(comma, []))).toEqual([19, 5])
-    const out = tally(emptyState, ["J-2045"])
+    const out = tally(ReviewState.empty, ["J-2045"])
     expect([...statuses(out), A.filter(out, (status) => status === "Out").length]).toEqual([16, 7, 1])
     expect(questionRows(jobs, ["J-2045"])).toHaveLength(7)
   })

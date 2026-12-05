@@ -10,7 +10,6 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -43,9 +42,7 @@ export type TwinParts = {
  *
  * @category models
  */
-export const ChoicesJson = MappingChoice.pipe(
-  S.Array,
-  S.fromJsonString,
+export const ChoicesJson = MappingChoice.Collection.FromJson.pipe(
   $I.annotate("ChoicesJson", { description: "Saved mapping choices, stored as JSON text." })
 )
 export type ChoicesJson = typeof ChoicesJson.Type

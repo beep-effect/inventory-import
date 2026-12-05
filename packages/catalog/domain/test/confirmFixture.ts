@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
@@ -55,7 +55,7 @@ export const reviewForConfirm = (input: { readonly storedItems: ReadonlyArray<St
     ...noHistory,
     storedItems: A.map(input.storedItems, fieldsOf),
     decisions: {
-      "row-3": decisionFromFlags({ stored: "Replace" }),
-      "row-2": decisionFromFlags({ out: input.out })
+      "row-3": RowDecision.fromFlags({ stored: "Replace" }),
+      "row-2": RowDecision.fromFlags({ out: input.out })
     }
   })

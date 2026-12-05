@@ -3,8 +3,9 @@
  *
  * @packageDocumentation
  */
+
 import * as A from "effect/Array"
-import { dual, pipe } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -16,6 +17,7 @@ import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifie
 import { $I } from "../internal/identity.ts"
 import { ColumnAccess } from "./Edit.ts"
 import type { ColumnName } from "./Metadata.ts"
+import type {} from "./SchemaAnnotations.d.ts"
 import type { TableKeep } from "./TableAddress.ts"
 import { ColumnDefinition, TableDefinition, TableOpening } from "./TableDefinition.ts"
 
@@ -25,29 +27,16 @@ export interface TableAnnotationOf<Row> {
   readonly opening: TableOpening
 }
 
-declare module "effect/Schema" {
-  namespace Annotations {
-    interface Key<T> {
-      readonly dataTableColumn?: ColumnAnnotation | undefined
-      readonly dataTable?: never
-    }
-    interface Bottom<T, TypeParameters extends ReadonlyArray<Constraint>> {
-      readonly dataTable?: { readonly columns: A.NonEmptyReadonlyArray<string>; readonly opening: TableOpening } | undefined
-      readonly dataTableColumn?: never
-    }
-  }
-}
-
 /**
  * Describes an optional column on both sides of the decoding boundary. Effect keeps an annotation attached before
  * OptionFromOptionalKey on the encoded key, while the definition reader uses the decoded field's annotations.
  *
  * @category constructors
  */
-export const annotateOptionalColumn = (
-  annotations: Pick<S.Annotations.Key<unknown>, "title" | "description" | "dataTableColumn">
-) => <Sch extends S.Top>(field: Sch) =>
-  S.OptionFromOptionalKey(field.annotateKey(annotations)).annotateKey(annotations)
+export const annotateOptionalColumn =
+  (annotations: Pick<S.Annotations.Key<unknown>, "title" | "description" | "dataTableColumn">) =>
+  <Sch extends S.Top>(field: Sch) =>
+    S.OptionFromOptionalKey(field.annotateKey(annotations)).annotateKey(annotations)
 
 /**
  * A field's default column settings. The name is the field's and the label is its key title. A column read from an
@@ -56,14 +45,15 @@ export const annotateOptionalColumn = (
  * @category models
  */
 export class ColumnAnnotation extends S.Opaque<ColumnAnnotation, { readonly brand: unique symbol }>()(
-  S.Struct(pipe(ColumnDefinition.fields, Struct.omit(["property", "label", "access"])))
-    .pipe($I.annotate("ColumnAnnotation", { description: "How a row's default table shows one field." }))
+  S.Struct(pipe(ColumnDefinition.fields, Struct.omit(["property", "label", "access"]))).pipe(
+    $I.annotate("ColumnAnnotation", { description: "How a row's default table shows one field." })
+  )
 ) {}
 
 /** Encoded forms of {@link ColumnAnnotation}. */
 export declare namespace ColumnAnnotation {
   /** Column settings with the row-supplied name and title omitted. */
-  export type Encoded = Omit<ColumnDefinition.Encoded, "property" | "label" | "access">
+  export interface Encoded extends Omit<ColumnDefinition.Encoded, "property" | "label" | "access"> {}
 }
 
 /**
@@ -73,8 +63,9 @@ export declare namespace ColumnAnnotation {
  */
 export class TableAnnotation extends S.Opaque<TableAnnotation, { readonly brand: unique symbol }>()(
   S.Struct({
-    columns: S.NonEmptyArray(PropertyApiName.annotateKey({ description: "A field shown by this table." }))
-      .pipe(S.annotateKey({ description: "The fields shown, in column order." })),
+    columns: S.NonEmptyArray(PropertyApiName.annotateKey({ description: "A field shown by this table." })).pipe(
+      S.annotateKey({ description: "The fields shown, in column order." })
+    ),
     opening: TableOpening.pipe(S.annotateKey({ description: "How the default table opens." }))
   }).pipe($I.annotate("TableAnnotation", { description: "A row's default table." }))
 ) {}
@@ -126,8 +117,12 @@ type AnnotatedRow = S.Top & { readonly fields: S.Struct.Fields }
  *
  * @category constructors
  */
-export const tableAnnotationFor = <Sch extends AnnotatedRow>(_row: Sch) =>
-  (annotation: TableAnnotationOf<Sch["Type"]>): TableAnnotationOf<Sch["Type"]> => annotation
+export const tableAnnotationFor: {
+  <Sch extends AnnotatedRow>(_row: Sch): (annotation: TableAnnotationOf<Sch["Type"]>) => TableAnnotationOf<Sch["Type"]>
+  <Fields extends S.Struct.Fields>(
+    _fields: Fields
+  ): (annotation: TableAnnotationOf<S.Struct<Fields>["Type"]>) => TableAnnotationOf<S.Struct<Fields>["Type"]>
+} = () => identity
 
 type AnnotationResult = Result.Result<TableDefinition, A.NonEmptyReadonlyArray<AnnotationProblem>>
 
@@ -137,16 +132,22 @@ const isTableAnnotation = S.is(TableAnnotation)
 const readDefinition = S.decodeUnknownResult(S.toType(TableDefinition), { errors: "all", onExcessProperty: "error" })
 const readObjectName = S.decodeUnknownOption(ObjectTypeApiName)
 
-const readColumn = (fields: S.Struct.Fields, name: PropertyApiName): Result.Result<ColumnDefinition, AnnotationProblem> =>
+const readColumn: {
+  (name: PropertyApiName): (fields: S.Struct.Fields) => Result.Result<ColumnDefinition, AnnotationProblem>
+  (fields: S.Struct.Fields, name: PropertyApiName): Result.Result<ColumnDefinition, AnnotationProblem>
+} = dual(2, (fields: S.Struct.Fields, name: PropertyApiName): Result.Result<ColumnDefinition, AnnotationProblem> =>
   O.match(R.get(fields, name), {
     onNone: () => Result.fail(problem.ListedFieldMissing.make({ field: name })),
-    onSome: (field) => {
-      const annotation = S.resolveAnnotationsKey(field)?.dataTableColumn
-      return annotation === undefined || isColumnAnnotation(annotation)
-        ? Result.succeed(ColumnDefinition.make(Struct.assign(annotation ?? {}, { property: name, access: ColumnAccess.Enum.Reads })))
-        : Result.fail(problem.AnnotationNotRead.make({ field: name }))
-    }
+    onSome: (field) =>
+      O.match(O.fromUndefinedOr(S.resolveAnnotationsKey(field)?.dataTableColumn), {
+        onNone: () => Result.succeed(ColumnDefinition.make({ property: name, access: ColumnAccess.Enum.Reads })),
+        onSome: (annotation) =>
+          isColumnAnnotation(annotation)
+            ? Result.succeed(ColumnDefinition.make(Struct.assign(annotation, { property: name, access: ColumnAccess.Enum.Reads })))
+            : Result.fail(problem.AnnotationNotRead.make({ field: name }))
+      })
   })
+)
 
 /**
  * Reads the row's own default table, using the caller's choice of where to keep its state.
@@ -159,12 +160,17 @@ export const definitionFromAnnotations: {
   (keep: TableKeep): (row: AnnotatedRow) => AnnotationResult
   (row: AnnotatedRow, keep: TableKeep): AnnotationResult
 } = dual(2, (row: AnnotatedRow, keep: TableKeep): AnnotationResult => {
-  const annotation = S.resolveAnnotations(row)?.dataTable
-  if (annotation === undefined) {
-    return Result.fail(A.of(row.ast.annotations?.dataTable === undefined
-      ? problem.TableAnnotationMissing.make({})
-      : problem.TableAnnotationHidden.make({})))
+  const resolved = O.fromUndefinedOr(S.resolveAnnotations(row)?.dataTable)
+  if (O.isNone(resolved)) {
+    return Result.fail(
+      A.of(
+        O.isNone(O.fromUndefinedOr(row.ast.annotations?.dataTable))
+          ? problem.TableAnnotationMissing.make({})
+          : problem.TableAnnotationHidden.make({})
+      )
+    )
   }
+  const annotation = resolved.value
   if (!isTableAnnotation(annotation)) {
     return Result.fail(A.of(problem.TableAnnotationNotRead.make({})))
   }
@@ -172,23 +178,26 @@ export const definitionFromAnnotations: {
   const fields: S.Struct.Fields = row.fields
   const columns = A.map(annotation.columns, (name) => readColumn(fields, name))
   const notListed = A.flatMap(R.toEntries(fields), ([name, field]) => {
-    const annotated = S.resolveAnnotationsKey(field)?.dataTableColumn !== undefined
+    const annotated = O.isSome(O.fromUndefinedOr(S.resolveAnnotationsKey(field)?.dataTableColumn))
     return annotated && !A.some(annotation.columns, (column) => column === name)
       ? [problem.AnnotatedNotListed.make({ field: name })]
       : []
   })
   const problems = A.appendAll(A.getFailures(columns), notListed)
-  return A.match(problems, {
-    onNonEmpty: (all) => Result.fail(all),
-    onEmpty: () => readDefinition({
-      objectType: O.getOrElse(
-        readObjectName(SchemaAST.resolveIdentifier(SchemaAST.toType(row.ast))),
-        () => ObjectTypeApiName.make("Row")
-      ),
+  const build = (objectType: ObjectTypeApiName): AnnotationResult =>
+    readDefinition({
+      objectType,
       keep,
       derived: [],
       columns: A.getSuccesses(columns),
       opening: annotation.opening
     }).pipe(Result.mapError((error) => A.of(problem.DefinitionNotRead.make({ issue: error.message }))))
+  return A.match(problems, {
+    onNonEmpty: (all) => Result.fail(all),
+    onEmpty: () =>
+      O.match(readObjectName(SchemaAST.resolveIdentifier(SchemaAST.toType(row.ast))), {
+        onNone: () => build(ObjectTypeApiName.make("Row")),
+        onSome: build
+      })
   })
 })

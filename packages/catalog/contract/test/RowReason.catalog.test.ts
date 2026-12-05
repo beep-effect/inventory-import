@@ -18,6 +18,7 @@ import * as Formatters from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { wordsFor } from "@beep/locale/Words"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { englishReason } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { CellExcerpt } from "@inventory/catalog-contract/Import/values/CellExcerpt.value"
@@ -25,8 +26,11 @@ import { ComparedValue } from "@inventory/catalog-contract/Import/values/Compare
 import { OutcomeReason, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowLocation, RowReason, recordedRowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 
-const ReasonJson = S.fromJsonString(RowReason)
-const decode = S.decodeUnknownEffect(ReasonJson)
+const ReasonJson = S.fromJsonString(RowReason).pipe(
+  withStatics((schema) => ({
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
+)
 
 describe("a row reason in English", () => {
   it.each([readerTags.english, readerTags.spanish, readerTags.mexicanSpanish, readerTags.preview])(
@@ -55,7 +59,9 @@ describe("a row reason in English", () => {
     '{"_tag":"VendorNameMissing","position":0}',
     '{"_tag":"PreferredVendors","names":["Acme"]}',
     '{"_tag":"KeptCopy","kept":"1200 · Feb"}'
-  ])("rejects incomplete or preformatted evidence %s", (reason) => decode(reason).pipe(Effect.flip, Effect.asVoid))
+  ])("rejects incomplete or preformatted evidence %s", (reason) =>
+    ReasonJson.decodeUnknownEffect(reason).pipe(Effect.flip, Effect.asVoid)
+  )
 
   it.effect("decodes an optional row label separately from the spreadsheet row number", () =>
     new TestSchema.Asserts(ReasonJson)

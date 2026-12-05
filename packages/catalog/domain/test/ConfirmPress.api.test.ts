@@ -76,7 +76,7 @@ const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000017")
 const earlierImport = ImportId.make("00000000-0000-4000-8000-000000000019")
 const boltId = ItemId.make("00000000-0000-4000-8000-000000000003")
 const ana = Actor.make({ organizationId: "org_prairie", memberId: "ana", name: "Ana", role: "editor", agent: O.none() })
-const isGroupRows = (input: DraftRowsInput) => S.is(GroupDecided.Event)(input.event)
+const isGroupRows = (input: DraftRowsInput) => GroupDecided.Event.is(input.event)
 
 type Hosted = {
   readonly drafts: DraftStoreShape
@@ -164,7 +164,7 @@ const hosted = Effect.fnUntraced(function* (holdGroup: boolean): Effect.fn.Retur
     return yield* Ref.get(Context.get(rows, ItemRowsMemory).ref)
   })
   const imports = Context.get(model, Import)
-  const columns = yield* S.encodeEffect(ColumnsText)(fieldColumnsOf(unstocked.mapping))
+  const columns = yield* ColumnsText.encodeEffect(fieldColumnsOf(unstocked.mapping))
   yield* server.StageImport({ importId, fileName: confirmTable.fileName, rows: 4, columns }).pipe(Effect.orDie)
   yield* memory.control.drain
   yield* member
@@ -288,7 +288,7 @@ describe("preparing a confirm press on the memory host", () => {
       const history = yield* host.member.ImportStatus.list(importId)
       expect(
         A.map(
-          A.filter(history.entries, (entry) => S.is(ImportConfirmed.Event)(entry.event)),
+          A.filter(history.entries, (entry) => ImportConfirmed.Event.is(entry.event)),
           (entry) => entry.event
         )
       ).toEqual([ImportConfirmed.Event.make(confirmed)])

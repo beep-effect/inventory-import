@@ -39,7 +39,7 @@ import { noticesOf } from "./Notices.atoms.ts"
 import { keptFor } from "./Notices.data.ts"
 import { keyOf, newest, withNotice } from "./Notices.rules.ts"
 import { Notice } from "./values/Notice.value.ts"
-import { noticesFromText, noticesText } from "./values/NoticesKept.value.ts"
+import { NoticesKept } from "./values/NoticesKept.value.ts"
 
 /**
  * Records of tabs that did not come back: the member's older than 30 days before `now` go, and all but the newest 20.
@@ -58,7 +58,7 @@ const bounding: {
         O.filter(Str.startsWith(prefix)),
         O.map((key) => ({
           key,
-          at: storageText(key)(storage).pipe(noticesFromText, newest)
+          at: storageText(key)(storage).pipe(NoticesKept.FromJson.readStored, newest)
         }))
       )
     )
@@ -94,7 +94,12 @@ const leave = (input: {
   // Storage refused (full, or turned off): the decisions are with the tab that took them up, and only this is not said.
   noticeStorage.attempt((storage) => {
     if (!here) {
-      const text = pipe(storageText(key)(storage), noticesFromText, withNotice(notice), noticesText)
+      const text = pipe(
+        storageText(key)(storage),
+        NoticesKept.FromJson.readStored,
+        withNotice(notice),
+        NoticesKept.FromJson.encodeOption
+      )
       O.map(text, (kept) => storage.setItem(key, kept))
     }
     bounding(storage, { of, now })

@@ -29,7 +29,7 @@ import {
 } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -58,13 +58,14 @@ import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
 import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
-import { emptyState, restored } from "@inventory/review/Draft/DraftStart.rules"
+import { restored } from "@inventory/review/Draft/DraftStart.rules"
 import { kindsOf, reasonOf } from "@inventory/review/Draft/DraftWords.rules"
 import { visible } from "@inventory/review/Draft/Groups.rules"
 import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
-import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { saveHeldRows } from "@inventory/review/Region/HeldDownload.browser"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
@@ -188,7 +189,7 @@ describe("a second load after a confirm that took accepted proposals", () => {
           "row-186": { accepted: ["quantityOnHand"] },
           "row-191": { accepted: ["unitCost"] }
         },
-        decisionFromFlags
+        RowDecision.fromFlags
       )
       const first = review({
         formatters: englishReviewFormatters,
@@ -230,7 +231,7 @@ describe("a second load after a confirm that took accepted proposals", () => {
           fixable: fixableBy([]),
           rejects: false,
           rows: toRegionRows(current, {}),
-          state: emptyState
+          state: ReviewState.empty
         })
       )
       expect([counts.stored, counts.needs, counts.cannot, counts.ready, counts.out, counts.total]).toEqual([
@@ -274,7 +275,7 @@ describe("every row says why", () => {
       expect(open.length).toBe(current.counts.needs)
       // A row with an empty SKU has no fix, only a refusal: it still says why, in the domain's own sentence.
       const noFix = A.filter(open, (view) =>
-        openProblem(view).pipe(
+        RowView.openProblem(view).pipe(
           O.flatMap((problem) => Problem.fixOf(problem)),
           O.isNone
         )
@@ -329,7 +330,7 @@ describe("rows that cannot be fixed here", () => {
     })
   ]
   const fixable = fixableBy(kinds)
-  const views = viewRows({ columns, recheck: O.none(), rejects: false, rows, state: emptyState, fixable })
+  const views = viewRows({ columns, recheck: O.none(), rejects: false, rows, state: ReviewState.empty, fixable })
 
   it("are counted apart from the decisions, with their reason, and never offer an answer", () => {
     const counts = count(views)
@@ -349,7 +350,7 @@ describe("rows that cannot be fixed here", () => {
           recheck: O.none(),
           rejects: false,
           rows,
-          state: emptyState,
+          state: ReviewState.empty,
           action: { type: "LeaveOut" as const, rowIds: ["row-3"] },
           fixable
         })
@@ -389,7 +390,7 @@ describe("a button that could do nothing is never offered", () => {
             )
           })
         ],
-        state: emptyState
+        state: ReviewState.empty
       })
     )
     expect(
@@ -404,7 +405,7 @@ describe("a button that could do nothing is never offered", () => {
         recheck: O.none(),
         rejects: false,
         rows: [unknownItem(2)],
-        state: emptyState,
+        state: ReviewState.empty,
         fixable: fixableBy(kinds)
       })
     )
@@ -425,7 +426,7 @@ describe("a button that could do nothing is never offered", () => {
       expect(items.length).toBe(25)
       const { rows } = yield* sampleRows("items_clean.csv", items)
       const counts = count(
-        viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: emptyState })
+        viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: ReviewState.empty })
       )
       expect(counts.stored).toBe(25)
       expect(
@@ -451,7 +452,7 @@ describe("status words", () => {
       fixable: fixableBy([]),
       rejects: false,
       rows,
-      state: emptyState,
+      state: ReviewState.empty,
       action: { type: "LeaveOut" as const, rowIds: ["row-3"] }
     }).state
     const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state: left })
@@ -472,7 +473,7 @@ describe("status words", () => {
         fixable: fixableBy([]),
         rejects: false,
         rows,
-        state: emptyState,
+        state: ReviewState.empty,
         action: { type: "LeaveOut", rowIds: ["row-3"] }
       }).state
       const views = viewRows({ columns, recheck: O.none(), fixable: fixableBy([]), rejects: false, rows, state })

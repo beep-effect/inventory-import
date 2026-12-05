@@ -14,7 +14,6 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
@@ -147,7 +146,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
           payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
         })
         .pipe(marcus, Effect.flip)
-      assertTrue(S.is(DraftMoved)(refused), "expected the confirm refused as DraftMoved")
+      assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")
       assertFalse(MutableRef.get(movedOnce), "expected the store's confirm write to have run")
       // Nothing was written: the import is open, at the revision it was staged at.
       const after = yield* client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(marcus)
@@ -195,7 +194,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       MutableRef.set(itemsKeepChanging, true)
       const payload = ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
       const refused = yield* client.imports.commit({ params: { id: view.id }, payload }).pipe(marcus, Effect.flip)
-      assertTrue(S.is(DraftBusy)(refused), "expected the confirm refused as DraftBusy")
+      assertTrue(DraftBusy.is(refused), "expected the confirm refused as DraftBusy")
       MutableRef.set(itemsKeepChanging, false)
       const after = yield* client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(marcus)
       expect([after.status, after.revision]).toEqual(["Open", view.revision])

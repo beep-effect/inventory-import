@@ -12,14 +12,13 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 
-import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
 import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
 import { Side } from "./values/Side.value.ts"
-import type { RowDecision } from "./values/State.value.ts"
 import { State } from "./values/State.value.ts"
 
 // -- The parts of a decision a match takes back, and when each was made ----------------------------------------------
@@ -57,10 +56,10 @@ export const withParts: {
    *
    * ```ts
    * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    *
    * const kept = withParts(decision, (part) => part === "accept:uom")
    * partsOf(kept) // => ["accept:uom"]
@@ -74,10 +73,10 @@ export const withParts: {
    *
    * ```ts
    * import { withParts, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    *
    * const kept = withParts((part) => part !== "accept:uom")(decision)
    * partsOf(kept) // => ["accept:unitCost"]
@@ -86,7 +85,7 @@ export const withParts: {
   (stays: (part: string) => boolean): (change: O.Option<RowDecision>) => O.Option<RowDecision>
 } = dual(2, (change: O.Option<RowDecision>, stays: (part: string) => boolean): O.Option<RowDecision> =>
   O.map(change, (decision) =>
-    decisionOf(
+    RowDecision.fromParts(
       Struct.assign(decision, {
         accepted: A.filter(decision.accepted, (field) => stays(`accept:${field}`)),
         reverted: A.filter(decision.reverted, (field) => stays(`undo:${field}`)),
@@ -140,11 +139,11 @@ export const dateOf: {
    *
    * ```ts
    * import { dateOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
    * dateOf(side, "accept:uom") // => 2
@@ -158,11 +157,11 @@ export const dateOf: {
    *
    * ```ts
    * import { dateOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
    * dateOf("accept:unitCost")(side) // => 5
@@ -202,11 +201,11 @@ export const matchWithin: {
    * ```ts
    * import { matchWithin } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
    * matchWithin(State.make({ matches: [4, 3] }), side) // => O.some(3)
@@ -221,11 +220,11 @@ export const matchWithin: {
    * ```ts
    * import { matchWithin } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
    * O.isNone(matchWithin(side)(State.make({ matches: [7] }))) // => true
@@ -255,11 +254,11 @@ export const firstSent: {
    * ```ts
    * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
    * partsOf(firstSent(State.make({ matches: [3] }), side).decision) // => ["accept:uom"]
@@ -274,11 +273,11 @@ export const firstSent: {
    * ```ts
    * import { firstSent, partsOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
    * import { State } from "@inventory/catalog-web/Draft/values/State.value"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
    * partsOf(firstSent(side)(State.make({})).decision) // => ["accept:uom", "accept:unitCost"]
@@ -306,11 +305,11 @@ export const datesOf: {
    *
    * ```ts
    * import { datesOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
    * datesOf(O.some(side), decision, 9)["accept:uom"] // => 2
@@ -324,14 +323,14 @@ export const datesOf: {
    *
    * ```ts
    * import { datesOf } from "@inventory/catalog-web/Draft/DraftParts.rules"
-   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
    * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
    * import * as O from "effect/Option"
    *
-   * const decision = O.some(decisionOf({ accepted: ["uom", "unitCost"] }))
+   * const decision = O.some(RowDecision.fromParts({ accepted: ["uom", "unitCost"] }))
    * const side = Side.make({ decision, madeOn: 5, dates: { "accept:uom": 2 }, here: true, refused: O.none(), overtaken: false })
    *
-   * const next = O.some(decisionOf({ reverted: ["unitCost"] }))
+   * const next = O.some(RowDecision.fromParts({ reverted: ["unitCost"] }))
    * datesOf(next, 9)(O.some(side))["undo:unitCost"] // => 9
    * ```
    */

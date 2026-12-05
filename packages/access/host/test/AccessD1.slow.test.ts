@@ -12,7 +12,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Headers from "effect/http/Headers"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -64,7 +63,7 @@ const dana = MemberId.make("mem_dana")
 const marcus = MemberId.make("mem_marcus")
 const danaUser = UserId.make("usr_dana")
 const marcusUser = UserId.make("usr_marcus")
-const danaEmail = Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example-works.test"))
+const danaEmail = Result.getOrThrow(AccountEmail.decodeResult("dana@example-works.test"))
 const seededDana = Person.make({
   memberId: dana,
   name: "Dana Whitfield",
@@ -75,7 +74,7 @@ const seededDana = Person.make({
 const seededMarcus = Person.make({
   memberId: marcus,
   name: "Marcus Oyelaran",
-  email: S.decodeOption(AccountEmail)("marcus@example-works.test"),
+  email: AccountEmail.decodeOption("marcus@example-works.test"),
   role: "editor",
   joinedAt: Instant.makeOption(DateTime.makeUnsafe("2026-11-01T00:00:00.001Z"))
 })
@@ -194,7 +193,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const unlinked = yield* directory.byId(unlinkedId)
       assertSome(
         unlinked,
-        Member.make(Struct.assign(prairieDana, { id: unlinkedId, name: "Unlinked member", role: "viewer" } as const))
+        Member.make(Struct.assign(prairieDana, { id: unlinkedId, name: "Unlinked member", role: "viewer" }))
       )
     })
   )
@@ -264,7 +263,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         Person.make(
           Struct.assign(danaWon ? seededDana : seededMarcus, {
             role: "editor"
-          } as const)
+          })
         )
       )
       const countAfter = yield* activity.count(prairie)
@@ -305,7 +304,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
-      const marcusAdmin = Person.make(Struct.assign(seededMarcus, { role: "admin" } as const))
+      const marcusAdmin = Person.make(Struct.assign(seededMarcus, { role: "admin" }))
       const promoted = yield* people.setRole(
         SetRoleWrite.make({
           member: marcus,
@@ -471,7 +470,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
       )
       const viewer = RoleWrite.cases.Changed.make({
-        person: Person.make(Struct.assign(seededMarcus, { role: "viewer" } as const))
+        person: Person.make(Struct.assign(seededMarcus, { role: "viewer" }))
       })
       expect([first, second]).toEqual([viewer, viewer])
       const countAfter = yield* activity.count(prairie)

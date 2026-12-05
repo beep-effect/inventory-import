@@ -21,6 +21,8 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 import * as Retire from "retire"
 import { getEntity, getRootDomain } from "third-party-web"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type {
   CaptureEntry,
   SavedCapture,
@@ -482,7 +484,8 @@ const TokenClaims = S.StringFromBase64Url.pipe(
         )
       })
     )
-  )
+  ),
+  withStatics((claims) => ({ decodeOption: S.decodeOption(claims) }))
 )
 
 interface KeyRule {
@@ -510,7 +513,7 @@ const keyRules: ReadonlyArray<KeyRule> = [
       O.some(match).pipe(
         group,
         O.flatMap((claims) =>
-          S.decodeOption(TokenClaims)(claims).pipe(
+          TokenClaims.decodeOption(claims).pipe(
             O.filter((decoded) => O.isNone(decoded.sub)),
             O.flatMap((decoded) => hostOf(decoded.iss))
           )

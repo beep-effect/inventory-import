@@ -24,7 +24,7 @@ import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnM
 import { ProposalReading, proposalTraits } from "@inventory/catalog-contract/Import/values/Proposal.value"
 import { proposalGroupKey } from "@inventory/catalog-contract/Import/values/ProposalGroup.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
@@ -37,7 +37,7 @@ import messy from "../fixtures/samples/items_messy.csv?raw"
 import { cost, digits } from "../support/cost.ts"
 import { stage } from "../support/files.ts"
 
-// Decisions are written here as the flags a draft stores, and read through `decisionFromFlags`.
+// Decisions are written here as the flags a draft stores, and read through `RowDecision.fromFlags`.
 const reviewOf: {
   (
     decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
@@ -60,7 +60,7 @@ const reviewOf: {
       ...noHistory,
       table,
       choices: [],
-      decisions: R.map(decisions, decisionFromFlags),
+      decisions: R.map(decisions, RowDecision.fromFlags),
       storedItems
     })
 )

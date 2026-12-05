@@ -12,7 +12,6 @@ import type * as Equivalence from "effect/Equivalence"
 import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { MarkdownTableRow } from "../../Text.schema.ts"
@@ -21,12 +20,11 @@ import { CutPlan, MergedRows } from "./Conflicts.schema.ts"
 import { tableMarker } from "./Driver.data.ts"
 
 /** The cells of a table's row; nothing when the line is not a row. */
-const cellsOf = S.decodeOption(MarkdownTableRow)
 
 /** A row's first cell, by which the same row is found on each side. */
 const keyOf = (line: string): string =>
   pipe(
-    cellsOf(line),
+    MarkdownTableRow.decodeOption(line),
     O.flatMap(A.head),
     O.map(Str.trim),
     O.getOrElse(() => line)
@@ -53,7 +51,7 @@ const rowOf = ({ rows, key }: { readonly rows: ReadonlyArray<string>; readonly k
 const opensTable = ({ lines, at }: { readonly lines: ReadonlyArray<string>; readonly at: number }): boolean =>
   pipe(
     A.get(lines, at),
-    O.exists((line) => O.isSome(cellsOf(line)))
+    O.exists((line) => O.isSome(MarkdownTableRow.decodeOption(line)))
   ) && pipe(A.get(lines, at + 1), O.exists(isRule))
 
 /**
@@ -100,7 +98,7 @@ export const cutPlan = ({ text, headings }: { readonly text: string; readonly he
       const rule = O.getOrElse(A.get(lines, at + 1), () => "")
       const rows = A.unfold(at + 2, (row) =>
         A.get(lines, row).pipe(
-          O.filter((line) => O.isSome(cellsOf(line))),
+          O.filter((line) => O.isSome(MarkdownTableRow.decodeOption(line))),
           O.map((line) => [line, row + 1] as const)
         )
       )
@@ -154,7 +152,11 @@ const sameRow: Equivalence.Equivalence<O.Option<string>> = O.makeEquivalence(Str
 
 /** Two rows both sides changed, merged cell by cell when they have the same columns and no cell changed twice. */
 const cellMerge = ({ base, ours, theirs }: Sides<string>): O.Option<string> => {
-  const cells = { base: cellsOf(base), ours: cellsOf(ours), theirs: cellsOf(theirs) }
+  const cells = {
+    base: MarkdownTableRow.decodeOption(base),
+    ours: MarkdownTableRow.decodeOption(ours),
+    theirs: MarkdownTableRow.decodeOption(theirs)
+  }
   if (O.isNone(cells.base) || O.isNone(cells.ours) || O.isNone(cells.theirs)) return O.none()
   const [b, o, t] = [cells.base.value, cells.ours.value, cells.theirs.value]
   if (A.length(o) !== A.length(b) || A.length(t) !== A.length(b)) return O.none()

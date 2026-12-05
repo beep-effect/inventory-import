@@ -54,7 +54,6 @@ import { acceptsSentenceFor } from "./ReviewDraft.rules.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
 
 /** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
-const confirmOnTheWire = S.encodeOption(S.fromJsonString(S.toCodecJson(ConfirmRequest)))
 
 /** Where each import's confirm stands in this tab: kept while a confirm is out, whatever screen is drawn. */
 const holdOf = perKey((_id: ImportId) => Atom.make(ConfirmHold.make({})).pipe(Atom.keepAlive))
@@ -138,7 +137,7 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
         if (result.waiting) return
         if (AsyncResult.isSuccess(result)) return registry.set(askedWhere(id), O.none())
         if (!AsyncResult.isFailure(result)) return
-        const gone = result.cause.pipe(Cause.findErrorOption, O.filter(S.is(ImportNotFound)))
+        const gone = result.cause.pipe(Cause.findErrorOption, O.filter(ImportNotFound.is))
         if (O.isNone(gone)) return
         const where = gone.value.organizationId
         const of = O.orElse(registry.get(holdOf(id)).owner, () => signedIn(registry))
@@ -229,7 +228,7 @@ const send = Effect.fnUntraced(function* (input: {
     Effect.mapError((issue) => new S.SchemaError(issue)),
     Effect.flatMap((payload) => {
       // A small request can still finish after the person leaves the page.
-      const kept = O.exists(confirmOnTheWire(payload), fitsPastThePage)
+      const kept = O.exists(ConfirmRequest.FromJson.encodeOption(payload), fitsPastThePage)
       return call((api) => {
         const commit = api.imports.commit({ params: { id }, payload })
         return kept ? outlivesThePage(commit) : commit
@@ -251,7 +250,7 @@ const send = Effect.fnUntraced(function* (input: {
               // Cut off (the page's runtime let go): nothing is said, and the import's picture says what was written.
               onNone: failed,
               onSome: (error) => {
-                if (S.is(DraftMoved)(error)) {
+                if (DraftMoved.is(error)) {
                   // The import, or a stored item the confirm compares with, changed since this screen read it: both
                   // reads are taken anew. Past the revision the confirm named, the newer picture is one after it at
                   // least; still at it, only a stored item changed, and the server's words name it.
@@ -261,7 +260,7 @@ const send = Effect.fnUntraced(function* (input: {
                     ? heldBackUntil({ registry, id, until: revision + 1, accepts: [], said: O.none() })
                     : heldBackUntil({ registry, id, until: revision, accepts: [], said: O.some(error.reason) })
                 }
-                if (S.is(AcceptsTakenBack)(error)) {
+                if (AcceptsTakenBack.is(error)) {
                   const accepts = error.accepts
                   const sentence = acceptsSentenceFor(registry.get(readerWording))(accepts)
                   void toast.error(

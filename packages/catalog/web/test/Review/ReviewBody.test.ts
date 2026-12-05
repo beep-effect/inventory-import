@@ -71,8 +71,8 @@ it.effect(
 it.effect(
   "reads an import response from before the routing field as not legacy",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const wire = yield* S.encodeEffect(ImportView)(viewAt({ revision: 1, legacyReview: true }))
-    const previous = yield* S.decodeEffect(ImportView)(Struct.omit(wire, ["legacyReview"]))
+    const wire = yield* ImportView.encodeEffect(viewAt({ revision: 1, legacyReview: true }))
+    const previous = yield* ImportView.decodeEffect(Struct.omit(wire, ["legacyReview"]))
     expect(previous.legacyReview).toBe(false)
   })
 )

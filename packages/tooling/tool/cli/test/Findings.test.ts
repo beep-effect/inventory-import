@@ -17,41 +17,34 @@ import * as S from "effect/Schema"
 import { expectTypeOf } from "vitest"
 
 import type { Line } from "../src/Report.schema.ts"
-import { TypeFinding, TypeHeld, typeSentence } from "../src/commands/Docs/DocumentTypes.check.ts"
-import { FolderCount, OkfFinding, okfSentence } from "../src/commands/Docs/Okf.check.ts"
-import { RetypeFinding, retypeSentence } from "../src/commands/Docs/Retype.task.ts"
-import { AtomBuildsFinding, atomBuildsSentence } from "../src/commands/Laws/AtomBuilds.check.ts"
-import { AtomNamesFinding, atomNamesSentence } from "../src/commands/Laws/AtomNames.check.ts"
-import { BlockFilesFinding, blockFilesSentence } from "../src/commands/Laws/BlockFiles.check.ts"
-import { BoundariesFinding, boundariesSentence } from "../src/commands/Laws/Boundaries.check.ts"
-import { ComponentNamesFinding, componentNamesSentence } from "../src/commands/Laws/ComponentNames.check.ts"
-import { DeprecatedApisFinding, deprecatedApisSentence } from "../src/commands/Laws/DeprecatedApis.check.ts"
-import {
-  EffectImportsFinding,
-  ImportFault,
-  RepairLeft,
-  effectImportsSentence,
-  faultSentence,
-  leftSentence
-} from "../src/commands/Laws/EffectImports.schema.ts"
-import { EventPropsFinding, eventPropsSentence } from "../src/commands/Laws/EventProps.check.ts"
-import { ExportsFinding, exportsSentence } from "../src/commands/Laws/Exports.check.ts"
-import { KeysFinding, keysSentence } from "../src/commands/Laws/Keys.check.ts"
-import { MisusedSpreadFinding, misusedSpreadSentence } from "../src/commands/Laws/MisusedSpread.check.ts"
-import { ModuleFoldersFinding, moduleFoldersSentence } from "../src/commands/Laws/ModuleFolders.check.ts"
-import { PatternKeysFinding, patternKeysSentence } from "../src/commands/Laws/PatternKeys.check.ts"
+import { TypeFinding, TypeHeld } from "../src/commands/Docs/DocumentTypes.check.ts"
+import { FolderCount, OkfFinding } from "../src/commands/Docs/Okf.check.ts"
+import { RetypeFinding } from "../src/commands/Docs/Retype.task.ts"
+import { AtomBuildsFinding } from "../src/commands/Laws/AtomBuilds.check.ts"
+import { AtomNamesFinding } from "../src/commands/Laws/AtomNames.check.ts"
+import { BlockFilesFinding } from "../src/commands/Laws/BlockFiles.check.ts"
+import { BoundariesFinding } from "../src/commands/Laws/Boundaries.check.ts"
+import { ComponentNamesFinding } from "../src/commands/Laws/ComponentNames.check.ts"
+import { DeprecatedApisFinding } from "../src/commands/Laws/DeprecatedApis.check.ts"
+import { EffectImportsFinding, ImportFault, RepairLeft } from "../src/commands/Laws/EffectImports.schema.ts"
+import { EventPropsFinding } from "../src/commands/Laws/EventProps.check.ts"
+import { ExportsFinding } from "../src/commands/Laws/Exports.check.ts"
+import { KeysFinding } from "../src/commands/Laws/Keys.check.ts"
+import { MisusedSpreadFinding } from "../src/commands/Laws/MisusedSpread.check.ts"
+import { ModuleFoldersFinding } from "../src/commands/Laws/ModuleFolders.check.ts"
+import { PatternKeysFinding } from "../src/commands/Laws/PatternKeys.check.ts"
 import type { PromiseFinding } from "../src/commands/Laws/Promises.check.ts"
-import { PropsTypesFinding, propsTypesSentence } from "../src/commands/Laws/PropsTypes.check.ts"
-import { ScreensFinding, screensSentence } from "../src/commands/Laws/Screens.check.ts"
+import { PropsTypesFinding } from "../src/commands/Laws/PropsTypes.check.ts"
+import { ScreensFinding } from "../src/commands/Laws/Screens.check.ts"
 import type { TryFinding } from "../src/commands/Laws/Try.check.ts"
-import { WordsFinding, wordsSentence } from "../src/commands/Laws/Words.check.ts"
+import { WordsFinding } from "../src/commands/Laws/Words.check.ts"
 import { Standing } from "../src/commands/Laws/internal/ledger.ts"
 import type { PromiseUse } from "../src/commands/Laws/internal/promiseCode.ts"
 import type { TryForm } from "../src/commands/Laws/internal/tryCode.ts"
-import { CeilingsFinding, ceilingsSentence } from "../src/commands/Quality/Ceilings.check.ts"
-import { StrictFinding, strictSentence } from "../src/commands/Quality/Strict.check.ts"
-import { VendorCheckFinding, vendorCheckSentence } from "../src/commands/Vendor/VendorCheck.check.ts"
-import { VendorSyncFinding, vendorSyncSentence } from "../src/commands/Vendor/VendorSync.task.ts"
+import { CeilingsFinding } from "../src/commands/Quality/Ceilings.check.ts"
+import { StrictFinding } from "../src/commands/Quality/Strict.check.ts"
+import { VendorCheckFinding } from "../src/commands/Vendor/VendorCheck.check.ts"
+import { VendorSyncFinding } from "../src/commands/Vendor/VendorSync.task.ts"
 import { streamWord } from "./support/tree.ts"
 
 type Tagged = { readonly _tag: string }
@@ -97,9 +90,9 @@ const members: {
 
 /** The atom-builds law's words: where an atom may be built, where Atom.family may be called, and what it cannot see. */
 const atomBuildsRead =
-  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ledgers/atom-builds.json are listed"
+  "UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; a builder reached through another file (a re-export, a helper such as perKey, a kit's query or write, a runtime known only by its type) is not seen; the files in ledgers/atom-builds.json are listed"
 
-members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, atomBuildsSentence, {
+members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, AtomBuildsFinding.atomBuildsSentence, {
   Clean: [
     AtomBuildsFinding.cases.Clean.make({ listed: 2, home: "packages/client/" }),
     `out: atom-builds:check OK  no new atom built outside a .atoms.ts or a .runtime.ts, nor Atom.family outside packages/client/, which declares perKey: ledgers/atom-builds.json still lists 2 files that hold one, each at its number (${atomBuildsRead})`
@@ -150,7 +143,7 @@ members<AtomBuildsFinding>("laws atom-builds", AtomBuildsFinding, atomBuildsSent
 describe("laws atom-builds, each fault in words", () => {
   it("says to key an atom with perKey, and to move it as well when it sits outside an atoms file", () => {
     const said = (fault: "Family" | "FamilyOutside") =>
-      atomBuildsSentence(
+      AtomBuildsFinding.atomBuildsSentence(
         AtomBuildsFinding.cases.At.make({ place: "a.ts:3", built: "Atom.family", fault, home: "packages/client/" })
       ).text
     expect(said("Family")).toBe(
@@ -164,9 +157,9 @@ describe("laws atom-builds, each fault in words", () => {
 
 /** The atom-names law's words: every name of a misnamed export, the name to write, and what the law does not read. */
 const atomNamesRead =
-  "the exported names of every .atoms.ts file of the UI packages are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ledgers/atom-names.json are listed"
+  "the exported names of .atoms.ts files in UI packages and scratchpad experiment source are read, not their tests or the kit's vendored folders, and not noun against verb nor a name ending in Of or Scope made otherwise, which review holds; the files in ledgers/atom-names.json are listed"
 
-members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence, {
+members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, AtomNamesFinding.atomNamesSentence, {
   Clean: [
     AtomNamesFinding.cases.Clean.make({ listed: 7 }),
     `out: atom-names:check OK  no new misnamed export in an atoms file: ledgers/atom-names.json still lists 7 files that hold one, each at its number (${atomNamesRead})`
@@ -213,7 +206,7 @@ members<AtomNamesFinding>("laws atom-names", AtomNamesFinding, atomNamesSentence
 describe("laws atom-names, each fault in words", () => {
   it("says what is wrong with a keyed and a scoped name, and the name to write", () => {
     const said = (at: { readonly fault: "Keyed" | "Scoped"; readonly name: string; readonly instead: string }) =>
-      atomNamesSentence(AtomNamesFinding.cases.At.make({ place: "a.atoms.ts:3", ...at })).text
+      AtomNamesFinding.atomNamesSentence(AtomNamesFinding.cases.At.make({ place: "a.atoms.ts:3", ...at })).text
     expect(said({ fault: "Keyed", name: "importView", instead: "importViewOf" })).toBe(
       'a.atoms.ts:3  `importView` is a keyed atom (made by perKey or Atom.family) and does not end in Of: name it `importViewOf`, so a reader sees it takes a key; see docs/ui.md, "State is atoms"'
     )
@@ -223,7 +216,7 @@ describe("laws atom-names, each fault in words", () => {
   })
 })
 
-members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSentence, {
+members<BlockFilesFinding>("laws block-files", BlockFilesFinding, BlockFilesFinding.blockFilesSentence, {
   Held: [
     BlockFilesFinding.cases.Held.make({ files: 1306, packages: 34, listed: 88 }),
     "out: block-files:check OK  1306 files in 34 packages, each ending a kind its layer holds and each block in the file its ending names, but the 88 files ledgers/block-files.json lists, each at its number"
@@ -308,59 +301,64 @@ members<BlockFilesFinding>("laws block-files", BlockFilesFinding, blockFilesSent
 })
 
 const componentNamesRead =
-  "every .screen.tsx and .component.tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/component-names.json are listed"
+  ".screen.tsx and .component.tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/component-names.json are listed"
 
-members<ComponentNamesFinding>("laws component-names", ComponentNamesFinding, componentNamesSentence, {
-  Clean: [
-    ComponentNamesFinding.cases.Clean.make({ listed: 3 }),
-    `out: component-names:check OK  no new component is named against its file: ledgers/component-names.json still lists 3 files that hold one, each at its number (${componentNamesRead})`
-  ],
-  Broken: [
-    ComponentNamesFinding.cases.Broken.make({}),
-    `err: component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${componentNamesRead}):`
-  ],
-  Unheld: [
-    ComponentNamesFinding.cases.Unheld.make({}),
-    `err: component-names:check FAIL  its ledger, or what it reads, does not hold (${componentNamesRead}):`
-  ],
-  Unlisted: [
-    ComponentNamesFinding.cases.Unlisted.make({ why: "not a git repository" }),
-    "err: git could not list the files, so none was checked: not a git repository"
-  ],
-  Ledger: [
-    ComponentNamesFinding.cases.Ledger.make({ said: "ledgers/component-names.json is not a ledger" }),
-    "err: ledgers/component-names.json is not a ledger"
-  ],
-  At: [
-    ComponentNamesFinding.cases.At.make({
-      place: "packages/catalog/web/src/ItemsPage.screen.tsx:86",
-      stem: "ItemsPage",
-      component: "TableMenus",
-      fault: "Second"
-    }),
-    "err: packages/catalog/web/src/ItemsPage.screen.tsx:86  TableMenus is a second component in the screen: a .screen.tsx declares one component, ItemsPage, so move TableMenus to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); see docs/standards/building-screens.md"
-  ],
-  Standing: [
-    ComponentNamesFinding.cases.Standing.make({
-      file: "packages/catalog/web/src/ItemsPage.screen.tsx",
-      standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
-      words: "breaks the rule no more: take its line off"
-    }),
-    "err: packages/catalog/web/src/ItemsPage.screen.tsx  breaks the rule no more: take its line off"
-  ],
-  Unread: [
-    ComponentNamesFinding.cases.Unread.make({
-      place: "packages/catalog/web/src/a.screen.tsx:3",
-      why: "the file could not be parsed"
-    }),
-    "err: packages/catalog/web/src/a.screen.tsx:3  the file could not be parsed"
-  ]
-})
+members<ComponentNamesFinding>(
+  "laws component-names",
+  ComponentNamesFinding,
+  ComponentNamesFinding.componentNamesSentence,
+  {
+    Clean: [
+      ComponentNamesFinding.cases.Clean.make({ listed: 3 }),
+      `out: component-names:check OK  no new component is named against its file: ledgers/component-names.json still lists 3 files that hold one, each at its number (${componentNamesRead})`
+    ],
+    Broken: [
+      ComponentNamesFinding.cases.Broken.make({}),
+      `err: component-names:check FAIL  a screen declares a second component or one not named for its file, or a component file exports a component that does not start with its stem. Write what each line says (${componentNamesRead}):`
+    ],
+    Unheld: [
+      ComponentNamesFinding.cases.Unheld.make({}),
+      `err: component-names:check FAIL  its ledger, or what it reads, does not hold (${componentNamesRead}):`
+    ],
+    Unlisted: [
+      ComponentNamesFinding.cases.Unlisted.make({ why: "not a git repository" }),
+      "err: git could not list the files, so none was checked: not a git repository"
+    ],
+    Ledger: [
+      ComponentNamesFinding.cases.Ledger.make({ said: "ledgers/component-names.json is not a ledger" }),
+      "err: ledgers/component-names.json is not a ledger"
+    ],
+    At: [
+      ComponentNamesFinding.cases.At.make({
+        place: "packages/catalog/web/src/ItemsPage.screen.tsx:86",
+        stem: "ItemsPage",
+        component: "TableMenus",
+        fault: "Second"
+      }),
+      "err: packages/catalog/web/src/ItemsPage.screen.tsx:86  TableMenus is a second component in the screen: a .screen.tsx declares one component, ItemsPage, so move TableMenus to a .component.tsx of its module and name it for that file's stem (a helper that is no component is named in lower case); see docs/standards/building-screens.md"
+    ],
+    Standing: [
+      ComponentNamesFinding.cases.Standing.make({
+        file: "packages/catalog/web/src/ItemsPage.screen.tsx",
+        standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
+        words: "breaks the rule no more: take its line off"
+      }),
+      "err: packages/catalog/web/src/ItemsPage.screen.tsx  breaks the rule no more: take its line off"
+    ],
+    Unread: [
+      ComponentNamesFinding.cases.Unread.make({
+        place: "packages/catalog/web/src/a.screen.tsx:3",
+        why: "the file could not be parsed"
+      }),
+      "err: packages/catalog/web/src/a.screen.tsx:3  the file could not be parsed"
+    ]
+  }
+)
 
 describe("laws component-names, each fault in words", () => {
   it("says a component file's exported component that does not start with its stem, and what to write", () => {
     expect(
-      componentNamesSentence(
+      ComponentNamesFinding.componentNamesSentence(
         ComponentNamesFinding.cases.At.make({
           place: "packages/foundation/ui-system/ui/src/ProposedValue.component.tsx:26",
           stem: "ProposedValue",
@@ -374,42 +372,47 @@ describe("laws component-names, each fault in words", () => {
   })
 })
 
-members<DeprecatedApisFinding>("laws deprecated-apis", DeprecatedApisFinding, deprecatedApisSentence, {
-  Clean: [
-    DeprecatedApisFinding.cases.Clean.make({}),
-    "out: deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"
-  ],
-  Refused: [
-    DeprecatedApisFinding.cases.Refused.make({}),
-    "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
-  ],
-  At: [
-    DeprecatedApisFinding.cases.At.make({ place: "a.ts:1:2", note: "`old` is deprecated. use next" }),
-    "err: a.ts:1:2  `old` is deprecated. use next"
-  ],
-  Unlisted: [
-    DeprecatedApisFinding.cases.Unlisted.make({ why: "not a git repository" }),
-    "err: deprecated:check FAIL  git could not list the files, so none was checked: not a git repository"
-  ],
-  Unread: [
-    DeprecatedApisFinding.cases.Unread.make({ listed: 2, read: 1 }),
-    "err: deprecated:check FAIL  oxlint read 1 of the 2 files it was handed: none may be passed over"
-  ],
-  Unowned: [
-    DeprecatedApisFinding.cases.Unowned.make({ file: "packages/a/test/a.test.ts" }),
-    "err: deprecated:check FAIL  packages/a/test/a.test.ts is in no tsconfig, so it is read without its package's types: include it in one the nearest tsconfig.json above it references, or the root's"
-  ],
-  Loosened: [
-    DeprecatedApisFinding.cases.Loosened.make({ why: 'Unexpected key with value [] at ["overrides"]' }),
-    'err: deprecated:check FAIL  .oxlintrc.deprecated-apis.jsonc must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
-  ],
-  Silenced: [
-    DeprecatedApisFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
-    "err: deprecated:check FAIL  a.ts:3 turns the rule off (oxlint-disable-next-line): no comment does. Move to what the note names"
-  ]
-})
+members<DeprecatedApisFinding>(
+  "laws deprecated-apis",
+  DeprecatedApisFinding,
+  DeprecatedApisFinding.deprecatedApisSentence,
+  {
+    Clean: [
+      DeprecatedApisFinding.cases.Clean.make({}),
+      "out: deprecated:check OK  no deprecated API is used (.agents/ is not read)"
+    ],
+    Refused: [
+      DeprecatedApisFinding.cases.Refused.make({}),
+      "err: deprecated:check FAIL  a deprecated API is used. Move to what its note names:"
+    ],
+    At: [
+      DeprecatedApisFinding.cases.At.make({ place: "a.ts:1:2", note: "`old` is deprecated. use next" }),
+      "err: a.ts:1:2  `old` is deprecated. use next"
+    ],
+    Unlisted: [
+      DeprecatedApisFinding.cases.Unlisted.make({ why: "not a git repository" }),
+      "err: deprecated:check FAIL  git could not list the files, so none was checked: not a git repository"
+    ],
+    Unread: [
+      DeprecatedApisFinding.cases.Unread.make({ listed: 2, read: 1 }),
+      "err: deprecated:check FAIL  oxlint read 1 of the 2 files it was handed: none may be passed over"
+    ],
+    Unowned: [
+      DeprecatedApisFinding.cases.Unowned.make({ file: "packages/a/test/a.test.ts" }),
+      "err: deprecated:check FAIL  packages/a/test/a.test.ts is in no tsconfig, so it is read without its package's types: include it in one the nearest tsconfig.json above it references, or the root's"
+    ],
+    Loosened: [
+      DeprecatedApisFinding.cases.Loosened.make({ why: 'Unexpected key with value [] at ["overrides"]' }),
+      'err: deprecated:check FAIL  .oxlintrc.deprecated-apis.jsonc must be the one rule as an error and nothing else (no overrides, ignorePatterns or extends), so nothing was checked: Unexpected key with value [] at ["overrides"]'
+    ],
+    Silenced: [
+      DeprecatedApisFinding.cases.Silenced.make({ place: "a.ts:3", directive: "oxlint-disable-next-line" }),
+      "err: deprecated:check FAIL  a.ts:3 turns the rule off (oxlint-disable-next-line): no comment does. Move to what the note names"
+    ]
+  }
+)
 
-members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, misusedSpreadSentence, {
+members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, MisusedSpreadFinding.misusedSpreadSentence, {
   Clean: [
     MisusedSpreadFinding.cases.Clean.make({}),
     "out: misused-spread:check OK  no spread loses what it copies (.agents/ is not read)"
@@ -443,7 +446,7 @@ members<MisusedSpreadFinding>("laws misused-spread", MisusedSpreadFinding, misus
   ]
 })
 
-members<CeilingsFinding>("quality ceilings", CeilingsFinding, ceilingsSentence, {
+members<CeilingsFinding>("quality ceilings", CeilingsFinding, CeilingsFinding.ceilingsSentence, {
   Ceiling: [
     CeilingsFinding.cases.Ceiling.make({ where: "packages/foundation/ui-system/ui", ceiling: 52 }),
     "out:   packages/foundation/ui-system/ui: 52"
@@ -455,7 +458,7 @@ members<CeilingsFinding>("quality ceilings", CeilingsFinding, ceilingsSentence, 
   ]
 })
 
-members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
+members<StrictFinding>("quality strict", StrictFinding, StrictFinding.strictSentence, {
   NoPlugin: [
     StrictFinding.cases.NoPlugin.make({}),
     "err: check:strict FAIL  no @effect/language-service plugin in tsconfig.base.json"
@@ -500,9 +503,9 @@ members<StrictFinding>("quality strict", StrictFinding, strictSentence, {
 
 /** The event-props law's words: what it reads, and what each refused prop is. */
 const eventPropsRead =
-  "the source of every UI package is read (a package's src/, an app's src/web/), its tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
+  "UI package source (a package's src/, an app's src/web/) and scratchpad experiment source are read, with tests and the kit's vendored folders left out; the files in ledgers/event-props.json are listed"
 
-members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSentence, {
+members<EventPropsFinding>("laws event-props", EventPropsFinding, EventPropsFinding.eventPropsSentence, {
   Clean: [
     EventPropsFinding.cases.Clean.make({ listed: 0 }),
     `out: event-props:check OK  every prop named on<X> is a function (${eventPropsRead})`
@@ -546,7 +549,7 @@ members<EventPropsFinding>("laws event-props", EventPropsFinding, eventPropsSent
   ]
 })
 
-members<ExportsFinding>("laws exports", ExportsFinding, exportsSentence, {
+members<ExportsFinding>("laws exports", ExportsFinding, ExportsFinding.exportsSentence, {
   Exact: [
     ExportsFinding.cases.Exact.make({ name: "@inventory/ui", entries: 135 }),
     "out: check-exports OK  @inventory/ui: 135 exact entries"
@@ -560,13 +563,13 @@ members<ExportsFinding>("laws exports", ExportsFinding, exportsSentence, {
   ]
 })
 
-members<KeysFinding>("laws keys", KeysFinding, keysSentence, {
+members<KeysFinding>("laws keys", KeysFinding, KeysFinding.keysSentence, {
   Clean: [KeysFinding.cases.Clean.make({}), "out: keys:check OK  no key-shaped string in any file git would commit"],
   Refused: [KeysFinding.cases.Refused.make({}), "err: keys:check FAIL  a key-shaped string is in:"],
   At: [KeysFinding.cases.At.make({ place: "src/a.ts:2" }), "err: src/a.ts:2"]
 })
 
-members<BoundariesFinding>("laws boundaries", BoundariesFinding, boundariesSentence, {
+members<BoundariesFinding>("laws boundaries", BoundariesFinding, BoundariesFinding.boundariesSentence, {
   Held: [BoundariesFinding.cases.Held.make({ workspaces: 23 }), "out: check-boundaries OK  23 workspaces"],
   UnknownFamily: [
     BoundariesFinding.cases.UnknownFamily.make({
@@ -752,7 +755,7 @@ const moduleFoldersRead =
 
 const moduleFoldersStandard = 'docs/architecture.md, "Folders, and one to a file"'
 
-members<ModuleFoldersFinding>("laws module-folders", ModuleFoldersFinding, moduleFoldersSentence, {
+members<ModuleFoldersFinding>("laws module-folders", ModuleFoldersFinding, ModuleFoldersFinding.moduleFoldersSentence, {
   Clean: [
     ModuleFoldersFinding.cases.Clean.make({ listed: 1 }),
     `out: module-folders:check OK  no new file out of its module: ledgers/module-folders.json still lists 1 file out of place (${moduleFoldersRead})`
@@ -831,7 +834,7 @@ describe("laws module-folders, each fault in words", () => {
     ]
   ] as const)("says what is wrong with a %s file and where it goes", (fault, goes, words) => {
     expect(
-      moduleFoldersSentence(
+      ModuleFoldersFinding.moduleFoldersSentence(
         ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest, listsNone: false })
       ).text
     ).toBe(`a.ts  ${words}`)
@@ -846,7 +849,7 @@ describe("laws module-folders, each fault in words", () => {
     } = dual(
       2,
       (fault: "Root" | "Test", goes: string) =>
-        moduleFoldersSentence(
+        ModuleFoldersFinding.moduleFoldersSentence(
           ModuleFoldersFinding.cases.At.make({ file: "a.ts", fault, goes, manifest: review, listsNone: true })
         ).text
     )
@@ -859,7 +862,7 @@ describe("laws module-folders, each fault in words", () => {
   })
 })
 
-members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeysSentence, {
+members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, PatternKeysFinding.patternKeysSentence, {
   Clean: [
     PatternKeysFinding.cases.Clean.make({ packages: 6, listed: 83 }),
     "out: pattern-keys:check OK  every export key of the 6 UI packages is a pattern key of a kind its layer opens or a named exception, but the files the 83 lines of ledgers/pattern-keys.json list"
@@ -920,9 +923,9 @@ members<PatternKeysFinding>("laws pattern-keys", PatternKeysFinding, patternKeys
 })
 
 const propsTypesRead =
-  "every .tsx of a UI package's src/ and an app's src/web/ is read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
+  ".tsx files in UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/props-types.json are listed"
 
-members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSentence, {
+members<PropsTypesFinding>("laws props-types", PropsTypesFinding, PropsTypesFinding.propsTypesSentence, {
   Clean: [
     PropsTypesFinding.cases.Clean.make({ listed: 36 }),
     `out: props-types:check OK  no new exported component takes props of another type: ledgers/props-types.json still lists 36 files that hold one, each at its number (${propsTypesRead})`
@@ -966,7 +969,7 @@ members<PropsTypesFinding>("laws props-types", PropsTypesFinding, propsTypesSent
   ]
 })
 
-members<ScreensFinding>("laws screens", ScreensFinding, screensSentence, {
+members<ScreensFinding>("laws screens", ScreensFinding, ScreensFinding.screensSentence, {
   Listed: [
     ScreensFinding.cases.Listed.make({ names: ["@inventory/ui", "@inventory/review"] }),
     "out: check-screens OK  2 packages with screens, each in both lists: @inventory/ui, @inventory/review"
@@ -999,7 +1002,7 @@ members<ScreensFinding>("laws screens", ScreensFinding, screensSentence, {
 })
 
 const kitFile = "packages/foundation/modeling/utils/src/Array.ts"
-members<VendorCheckFinding>("vendor check", VendorCheckFinding, vendorCheckSentence, {
+members<VendorCheckFinding>("vendor check", VendorCheckFinding, VendorCheckFinding.vendorCheckSentence, {
   Matched: [
     VendorCheckFinding.cases.Matched.make({ files: 90, packages: 4, againstSource: true }),
     "out: vendor:check: 90 vendored files in 4 packages match their recorded hashes and beep-effect"
@@ -1051,7 +1054,7 @@ members<VendorCheckFinding>("vendor check", VendorCheckFinding, vendorCheckSente
   Failed: [VendorCheckFinding.cases.Failed.make({ problems: 1 }), "err: vendor:check failed: 1 problem"]
 })
 
-members<VendorSyncFinding>("vendor sync", VendorSyncFinding, vendorSyncSentence, {
+members<VendorSyncFinding>("vendor sync", VendorSyncFinding, VendorSyncFinding.vendorSyncSentence, {
   Vendored: [
     VendorSyncFinding.cases.Vendored.make({ name: "@beep/utils", sources: 27, tests: 15 }),
     "out: @beep/utils: 27 source files, 15 tests"
@@ -1059,7 +1062,7 @@ members<VendorSyncFinding>("vendor sync", VendorSyncFinding, vendorSyncSentence,
   From: [VendorSyncFinding.cases.From.make({ commit: "c5cebd5c9de7" }), "out: from beep-effect c5cebd5c9de7"]
 })
 
-members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
+members<OkfFinding>("docs check, OKF 0.3", OkfFinding, OkfFinding.okfSentence, {
   NoFrontmatter: [
     OkfFinding.cases.NoFrontmatter.make({ file: "docs/a.md" }),
     "err: docs:check FAIL  docs/a.md:1 has no frontmatter. Every document opens with a --- line, `type: <its kind>` and the rest of its\n    frontmatter, and a --- line; only an index.md or a log.md may go without (OKF 0.3, §3.2, §4.1; docs/laws.md)."
@@ -1121,7 +1124,7 @@ members<OkfFinding>("docs check, OKF 0.3", OkfFinding, okfSentence, {
   ]
 })
 
-members<TypeFinding>("docs check, the schemas of the document types", TypeFinding, typeSentence, {
+members<TypeFinding>("docs check, the schemas of the document types", TypeFinding, TypeFinding.typeSentence, {
   TermDefinition: [
     TypeFinding.cases.TermDefinition.make({ file: "docs/terms/task.md", line: 2 }),
     "err: docs:check FAIL  docs/terms/task.md:2 must carry exactly one of `description` and `vocabulary`."
@@ -1190,7 +1193,7 @@ members<TypeFinding>("docs check, the schemas of the document types", TypeFindin
   ]
 })
 
-members<RetypeFinding>("docs retype", RetypeFinding, retypeSentence, {
+members<RetypeFinding>("docs retype", RetypeFinding, RetypeFinding.retypeSentence, {
   Retyped: [
     RetypeFinding.cases.Retyped.make({ file: "docs/kit.md", line: 2, from: "Component Guide", to: "Guide" }),
     "out: docs retype  docs/kit.md:2  Component Guide -> Guide"
@@ -1208,7 +1211,7 @@ const line: {
 } = dual(2, (clause: string, source: string): string => `import ${clause} from "${source}"`)
 const optionLine = line("* as O", "effect/Option")
 
-members<ImportFault>("laws imports, one import", ImportFault, faultSentence, {
+members<ImportFault>("laws imports, one import", ImportFault, ImportFault.faultSentence, {
   UnknownPath: [
     ImportFault.cases.UnknownPath.make({ source: "effect/Strings", package: "effect" }),
     'unknown-path: "effect/Strings" is not a path of the installed effect'
@@ -1282,7 +1285,7 @@ members<ImportFault>("laws imports, one import", ImportFault, faultSentence, {
   ]
 })
 
-members<RepairLeft>("laws imports, what a repair leaves", RepairLeft, leftSentence, {
+members<RepairLeft>("laws imports, what a repair leaves", RepairLeft, RepairLeft.leftSentence, {
   SharedName: [RepairLeft.cases.SharedName.make({}), "two modules would share one name: repair this file by hand"],
   Overlap: [RepairLeft.cases.Overlap.make({}), "overlapping edits: repair this file by hand"],
   Commented: [
@@ -1295,7 +1298,7 @@ members<RepairLeft>("laws imports, what a repair leaves", RepairLeft, leftSenten
   ]
 })
 
-members<EffectImportsFinding>("laws imports", EffectImportsFinding, effectImportsSentence, {
+members<EffectImportsFinding>("laws imports", EffectImportsFinding, EffectImportsFinding.effectImportsSentence, {
   Wrote: [
     EffectImportsFinding.cases.Wrote.make({ changed: 211, files: 595 }),
     "out: check-imports wrote 211 of 595 files"
@@ -1324,9 +1327,9 @@ members<EffectImportsFinding>("laws imports", EffectImportsFinding, effectImport
 })
 
 const wordsRead =
-  "the UI packages' src/ and the app's src/web/ are read but tests and the kit's vendored folders; the files in ledgers/words.json are listed"
+  "UI package source and scratchpad experiment source are read but tests and the kit's vendored folders; the files in ledgers/words.json are listed"
 
-members<WordsFinding>("laws words", WordsFinding, wordsSentence, {
+members<WordsFinding>("laws words", WordsFinding, WordsFinding.wordsSentence, {
   Clean: [
     WordsFinding.cases.Clean.make({ listed: 27 }),
     `out: words:check OK  no new ...Words value outside a table in a .data.ts and no new ...Sentence function outside a .rules.ts: ledgers/words.json still lists 27 files that hold one, each at its number (${wordsRead})`

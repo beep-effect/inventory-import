@@ -13,8 +13,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Struct from "effect/Struct"
 
-import type { SQL } from "drizzle-orm"
-import { sql } from "drizzle-orm"
+import { type SQL, sql } from "drizzle-orm"
 
 import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
@@ -123,12 +122,20 @@ export declare namespace ActivityLine {
   export type Encoded = Line.Encoded
 }
 
-/** The operator's name while this session is signed in as the person, or null when the person signed in. */
+/**
+ * The operator's name while this session is signed in as the person, or null when the person signed in.
+ *
+ * @category programs
+ */
 export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOption(ActingOperator).pipe(
   Effect.map(O.match({ onNone: () => null, onSome: (acting) => acting.name }))
 )
 
-/** The activity columns every catalog insert shares: who, the operator beside them, and what happened. */
+/**
+ * The activity columns every catalog insert shares: who, the operator beside them, and what happened.
+ *
+ * @category constructors
+ */
 export const activityColumns = (
   line: {
     readonly activity: string
@@ -138,7 +145,7 @@ export const activityColumns = (
     readonly operator: string | null
     readonly at: string
   },
-  rest: { readonly action: SQL; readonly detail: SQL; readonly fact: SQL }
+  rest: { readonly action: SQL | SQL.Aliased; readonly detail: SQL | SQL.Aliased; readonly fact: SQL | SQL.Aliased }
 ) => ({
   id: sql`${line.activity}`.as("id"),
   organizationId: sql`${line.org}`.as("organizationId"),

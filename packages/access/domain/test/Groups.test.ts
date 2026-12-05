@@ -10,7 +10,6 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -79,12 +78,12 @@ layer(App)("teams and defined roles", (it) => {
         id: team.id,
         command: AddTeamMember.make({ memberId: elena.member.id })
       }).pipe(as(dana), Effect.flip)
-      assertTrue(S.is(GroupNotFound)(otherOrganization))
+      assertTrue(GroupNotFound.is(otherOrganization))
       const noAccount = yield* addTeamMember({
         id: team.id,
         command: AddTeamMember.make({ memberId: priya.member.id })
       }).pipe(as(dana), Effect.flip)
-      assertTrue(S.is(TeamMemberRefused)(noAccount))
+      assertTrue(TeamMemberRefused.is(noAccount))
     })
   )
 
@@ -95,7 +94,7 @@ layer(App)("teams and defined roles", (it) => {
         as(marcus),
         Effect.flip
       )
-      assertTrue(S.is(Forbidden)(failure))
+      assertTrue(Forbidden.is(failure))
     })
   )
 
@@ -109,13 +108,13 @@ layer(App)("teams and defined roles", (it) => {
           permissions: adminPluginPermissions
         })
       ).pipe(as(dana), Effect.flip)
-      assertTrue(S.is(DefinedRoleRefused)(beyond))
+      assertTrue(DefinedRoleRefused.is(beyond))
       yield* as(dana)(
         defineRole(
           DefineRole.make({
             name: "floor-lead",
             base: "admin",
-            permissions: Struct.assign(adminPluginPermissions, { team: ["create", "update"] } as const)
+            permissions: Struct.assign(adminPluginPermissions, { team: ["create", "update"] })
           })
         )
       )

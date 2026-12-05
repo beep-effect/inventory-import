@@ -32,6 +32,8 @@ import * as TestClock from "effect/testing/TestClock"
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -96,7 +98,11 @@ const plan = confirmPlan({
   review: reviewForConfirm({ storedItems: confirmStock, out: false }),
   authors: {}
 })
-const itemText = S.fromJsonString(ItemFields)
+const itemText = S.fromJsonString(ItemFields).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 const walkKey = `takeback:${importId}:2`
 
 /** What a run leaves to look at, read once the walk has run. */
@@ -150,7 +156,7 @@ const walkedAfter = Effect.fnUntraced(function* (
   const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
   const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
   const bolt = yield* A.findFirst(confirmStock, (item) => item.sku === update.sku).pipe(Effect.fromOption, Effect.orDie)
-  const original = yield* S.encodeEffect(itemText)(fieldsOf(bolt)).pipe(Effect.orDie)
+  const original = yield* itemText.encodeEffect(fieldsOf(bolt)).pipe(Effect.orDie)
   yield* items
     .send(
       CreateItem.Command.make({
@@ -224,9 +230,11 @@ const walkedAfter = Effect.fnUntraced(function* (
     const sku = edit === "Created" ? created : replaced
     const stored = yield* items.get(Item.ref(`${organizationId}/${sku}`))
     const version = stored.status === "Stored" ? stored.version : ""
-    const fields = yield* S.encodeEffect(itemText)(
-      ItemFields.make(Struct.assign(edit === "Created" ? ready.item : fieldsOf(bolt), { name: "Edited by Dana" }))
-    ).pipe(Effect.orDie)
+    const fields = yield* itemText
+      .encodeEffect(
+        ItemFields.make(Struct.assign(edit === "Created" ? ready.item : fieldsOf(bolt), { name: "Edited by Dana" }))
+      )
+      .pipe(Effect.orDie)
     yield* items
       .send(
         ReplaceItem.Command.make({

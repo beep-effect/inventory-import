@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ItemChanged } from "@inventory/catalog-contract/Catalog.contract"
@@ -150,19 +149,17 @@ export const putItem: {
   })
 )
 
-const isItemChanged = S.is(ItemChanged)
-
 /**
  * `ItemChanged`: someone saved this item between the person opening it and saving it.
  *
- * @category predicates
+ * @category getters
  */
 export const changedMeanwhile = (error: unknown): O.Option<StoredItem> =>
-  O.map(O.liftPredicate(isItemChanged)(error), (changed) => changed.item)
+  O.map(O.liftPredicate(ItemChanged.is)(error), (changed) => changed.item)
 /**
  * The newer of the item an editor was opened on and the server's answer to its last save: the base of the next.
  *
- * @category combinators
+ * @category getters
  */
 export const newerOf: {
   /**

@@ -18,6 +18,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -59,7 +60,20 @@ export declare namespace SetupSize {
 export const Role = LiteralKit(["Preview", "Production"]).pipe(
   $I.annotate("Role", {
     description: "The account that holds previews and test stages, or the one that holds production"
-  })
+  }),
+  withStatics((schema) => ({
+    /** What a line says for an account's role. */
+    roleWords: schema.match({
+      Preview: () => "preview",
+      Production: () => "production"
+    })
+  })),
+  withStatics((schema) => ({
+    whoseAccount: schema.match({
+      Preview: () => "the previews'",
+      Production: () => "production's"
+    })
+  }))
 )
 export type Role = typeof Role.Type
 export declare namespace Role {
@@ -70,16 +84,6 @@ export declare namespace Role {
    */
   export type Encoded = "Preview" | "Production"
 }
-
-/**
- * What a line says for an account's role.
- *
- * @category formatting
- */
-export const roleWords: (role: Role) => string = Role.match({
-  Preview: () => "preview",
-  Production: () => "production"
-})
 
 /**
  * The owner's test stage, the repository's settings on GitHub, or the production stage
@@ -272,7 +276,21 @@ export const TakenLine = S.TaggedUnion({
   Missing: {},
   Reference: { file: takenFrom },
   NotAReference: { file: takenFrom }
-}).pipe($I.annotate("TakenLine", { description: "The line a stack takes for a variable, and its file" }))
+}).pipe(
+  $I.annotate("TakenLine", { description: "The line a stack takes for a variable, and its file" }),
+  withStatics((schema) => ({
+    /**
+     * What a taken line says of its variable, as `ReferenceState` words it.
+     *
+     * @category models
+     */
+    takenState: schema.match({
+      Missing: (): ReferenceState => "Missing",
+      Reference: (): ReferenceState => "Reference",
+      NotAReference: (): ReferenceState => "NotAReference"
+    })
+  }))
+)
 
 export type TakenLine = typeof TakenLine.Type
 
@@ -395,7 +413,12 @@ export declare namespace BunEnv {
  * @category models
  */
 // literal-case: Node's NODE_ENV value
-export const TestMode = S.Literal("test").pipe($I.annotate("TestMode", { description: "NODE_ENV=test" }))
+export const TestMode = S.Literal("test").pipe(
+  $I.annotate("TestMode", { description: "NODE_ENV=test" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
+)
 
 export type TestMode = typeof TestMode.Type
 
@@ -428,7 +451,12 @@ export const EnvLine = S.TaggedUnion({
     text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" }))
   },
   Other: { text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" })) }
-}).pipe($I.annotate("EnvLine", { description: "One line of an env file" }))
+}).pipe(
+  $I.annotate("EnvLine", { description: "One line of an env file" }),
+  withStatics((schema) => ({
+    Collection: S.Array(schema).pipe(withStatics((collection) => ({ encodeOption: S.encodeOption(collection) })))
+  }))
+)
 
 export type EnvLine = typeof EnvLine.Type
 
@@ -597,24 +625,11 @@ export declare namespace EnvFile {
 }
 
 /**
- * What a taken line says of its variable, as `ReferenceState` words it.
- *
- * @category models
- */
-export const takenState: (line: TakenLine) => ReferenceState = TakenLine.match({
-  Missing: (): ReferenceState => "Missing",
-  Reference: (): ReferenceState => "Reference",
-  NotAReference: (): ReferenceState => "NotAReference"
-})
-
-/**
  * A Cloudflare account's or token's id: 32 lower-case hex digits
  *
  * **Details**
  *
- * An id Cloudflare gives an account or a token: 32 lower-case hexadecimal digits. Read from cf's answers and written
- * into `op.env` lines and GitHub variables, so nothing but those digits may pass: a newline, a `/` or a quote in one
- * would add a line or redirect a reference.
+ * Read from Cloudflare CLI answers and written to `op.env` and GitHub variables. The check excludes characters that could add a line or redirect a reference.
  *
  * @category models
  */
@@ -642,7 +657,10 @@ export declare namespace CloudflareId {
  * @category models
  */
 export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pipe(
-  $I.annotate("StageName", { description: "A stage's name, as the stack takes it" })
+  $I.annotate("StageName", { description: "A stage's name, as the stack takes it" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type StageName = typeof StageName.Type
 export declare namespace StageName {
@@ -765,7 +783,23 @@ export const PreviewAccount = S.TaggedUnion({
     account: Account.pipe(S.annotateKey({ description: "The chosen preview account" }))
   },
   Unchosen: {}
-}).pipe($I.annotate("PreviewAccount", { description: "How the previews' account is known, if it is" }))
+}).pipe(
+  $I.annotate("PreviewAccount", { description: "How the previews' account is known, if it is" }),
+  withStatics((schema) => ({
+    /** The previews' account when one was chosen; one named by a token is not among cf's, so it is none here. */
+    previewChosen: schema.match({
+      ByToken: () => O.none(),
+      Chosen: ({ account }) => O.some(account),
+      Unchosen: () => O.none()
+    }),
+    /** The previews' workers.dev subdomain, when cf said it for an account named by a token. */
+    previewSubdomain: schema.match({
+      ByToken: ({ subdomain }) => subdomain,
+      Chosen: () => O.none(),
+      Unchosen: () => O.none()
+    })
+  }))
+)
 
 export type PreviewAccount = typeof PreviewAccount.Type
 
@@ -844,28 +878,15 @@ export declare namespace PreviewAccount {
 }
 
 /**
- * The previews' account when one was chosen; one named by a token is not among cf's, so it is none here.
+ * The state discovered by the setup steps
  *
- * @category getters
- */
-export const previewChosen: (preview: PreviewAccount) => O.Option<Account> = PreviewAccount.match({
-  ByToken: () => O.none(),
-  Chosen: ({ account }) => O.some(account),
-  Unchosen: () => O.none()
-})
-
-/**
- * The previews' workers.dev subdomain, when cf said it for an account named by a token.
+ * **Details**
  *
- * @category getters
+ * A selected preview account can come from a Cloudflare login or a token. The state also records the accounts and options confirmed by earlier steps.
+ *
+ * @category models
  */
-export const previewSubdomain: (preview: PreviewAccount) => O.Option<string> = PreviewAccount.match({
-  ByToken: ({ subdomain }) => subdomain,
-  Chosen: () => O.none(),
-  Unchosen: () => O.none()
-})
-
-class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
+export class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({
     preview: PreviewAccount.pipe(
       S.annotateKey({ description: "How the previews' account is known, if it is" }),
@@ -888,7 +909,63 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(Effect.sync(() => HeldAccounts.make({})))
     )
   }).pipe($I.annotate("SetupFound", { description: "The state discovered by the setup steps" }))
-) {}
+) {
+  /** The state before the first step, including an account already read using a token. */
+  static readonly initial = (input: Pick<Found, "preview">): Found => Found.make(input)
+
+  /**
+   * Reconstructs the discovered state after one setup step.
+   *
+   * @category combinators
+   */
+  static readonly update: {
+    /**
+     * Data-last applies changes to a state supplied later.
+     *
+     * **Example** (Applying one set of changes to a state)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { Found } from "./InfraSetup.schema.ts"
+     *
+     * const withApprover = Found.update({ approver: O.some("operator") })
+     * withApprover(Found.make({}))
+     * ```
+     */
+    (changes: Partial<Found>): (found: Found) => Found
+    /**
+     * Data-first applies changes to the given state.
+     *
+     * **Example** (Adding the approving login)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import { Found } from "./InfraSetup.schema.ts"
+     *
+     * Found.update(Found.make({}), { approver: O.some("operator") })
+     * ```
+     */
+    (found: Found, changes: Partial<Found>): Found
+  } = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make(Struct.assign(found, changes)))
+}
+
+export declare namespace Found {
+  /**
+   * The encoded setup state and the accounts already held by each profile.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly preview: PreviewAccount.Encoded
+    readonly production: O.Option<Account.Encoded>
+    readonly approver: O.Option<string>
+    readonly zoneHolder: O.Option<Account.Encoded>
+    readonly held: {
+      readonly preview: O.Option<string>
+      readonly production: O.Option<string>
+    }
+  }
+}
 
 /**
  * One tool and its arguments
@@ -896,13 +973,6 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
  * @category models
  */
 export type { Call }
-
-/**
- * The state discovered by the setup steps
- *
- * @category models
- */
-export type { Found }
 
 /**
  * The owner’s command-line options for infrastructure setup
@@ -925,51 +995,3 @@ export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOption
  * @category constructors
  */
 export const toolCall = (input: Pick<Call, "command" | "args">) => Call.make(input)
-
-/**
- * The state before the first step, including any account already read using a token.
- *
- * @category constructors
- */
-export const initialFound = (input: Pick<Found, "preview">) => Found.make(input)
-
-/**
- * Reconstructs the discovered state after one setup step.
- *
- * @category combinators
- */
-export const updateFound: {
-  /**
-   * Data-last. Leaving the original discovery state untouched.
-   *
-   * **Example** (Leaving the original discovery state untouched)
-   *
-   * ```ts
-   * import { updateFound } from "./InfraSetup.schema.ts"
-   * import * as O from "effect/Option"
-   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
-   *
-   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
-   *
-   * const revised = updateFound({ approver: O.some("sam") })(found)
-   * Array.of(O.getOrNull(found.approver), O.getOrNull(revised.approver)) // => [null, "sam"]
-   * ```
-   */
-  (changes: Partial<Found>): (found: Found) => Found
-  /**
-   * Data-first. Keeping the chosen approver in discovery state.
-   *
-   * **Example** (Keeping the chosen approver in discovery state)
-   *
-   * ```ts
-   * import { updateFound } from "./InfraSetup.schema.ts"
-   * import * as O from "effect/Option"
-   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
-   *
-   * const found = initialFound({ preview: PreviewAccount.cases.Unchosen.make({}) })
-   *
-   * O.getOrNull(updateFound(found, { approver: O.some("alex") }).approver) // => "alex"
-   * ```
-   */
-  (found: Found, changes: Partial<Found>): Found
-} = dual(2, (found: Found, changes: Partial<Found>): Found => Found.make(Struct.assign(found, changes)))

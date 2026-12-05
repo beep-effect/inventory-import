@@ -17,26 +17,25 @@ it.effect(
     const at = "2026-12-03T10:00:00.000Z"
     const repository = "example/widgets"
     const subject = { kind: "Package", name: "@example/widgets" } as const
-    const decodeCandidate = S.decodeUnknownEffect(BriefingCandidate)
-    const stated = yield* decodeCandidate({
+    const stated = yield* BriefingCandidate.decodeUnknownEffect({
       repository,
       subject,
       link: "Stated",
       event: { kind: "Revert", at, reference: "commit-1" }
     })
-    const inferred = yield* decodeCandidate({
+    const inferred = yield* BriefingCandidate.decodeUnknownEffect({
       repository,
       subject,
       link: "Inferred",
       event: { kind: "Revert", at, reference: "commit-2" }
     })
-    const foreign = yield* decodeCandidate({
+    const foreign = yield* BriefingCandidate.decodeUnknownEffect({
       repository: "example/other",
       subject,
       link: "Stated",
       event: { kind: "QualityHold", at, reference: "receipt-1" }
     })
-    const unrelated = yield* decodeCandidate({
+    const unrelated = yield* BriefingCandidate.decodeUnknownEffect({
       repository,
       subject: { kind: "Skill", name: "@example/widgets" },
       link: "Stated",
@@ -49,10 +48,10 @@ it.effect(
       builtAt: "2026-12-04T09:00:00.000Z",
       coverage: { unreadSessions: 2, unlinkedMerges: 3 }
     }
-    const briefing = yield* S.decodeEffect(Briefing)({ ...stamp, events: [], eventCount: 0 })
+    const briefing = yield* Briefing.decodeEffect({ ...stamp, events: [], eventCount: 0 })
     const built = buildBriefing(Struct.assign(briefing, { candidates: [stated, inferred, foreign, unrelated] }))
 
-    const encoded = yield* S.encodeEffect(Briefing)(built)
+    const encoded = yield* Briefing.encodeEffect(built)
     expect(encoded).toEqual({ ...stamp, eventCount: 1, events: [{ kind: "Revert", at, reference: "commit-1" }] })
   })
 )

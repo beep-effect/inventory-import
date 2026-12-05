@@ -53,7 +53,13 @@ const trustedFor = Duration.minutes(1)
  * })
  * const at = DateTime.makeUnsafe("2026-11-27T09:00:00.000Z")
  *
- * const verdict = SessionVerdict.judged({ member: dana, at, sessionEnds: O.none() })
+ * const verdict = SessionVerdict.judged({
+ *   member: dana,
+ *   at,
+ *   sessionEnds: O.none(),
+ *   operator: false,
+ *   impersonator: O.none()
+ * })
  * DateTime.formatIso(verdict.until) // => "2026-11-27T09:01:00.000Z"
  * ```
  *
@@ -95,14 +101,14 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
     readonly member: Member
     readonly at: DateTime.Utc
     readonly sessionEnds: O.Option<DateTime.Utc>
-    readonly operator?: boolean
-    readonly impersonator?: O.Option<DisplayName>
+    readonly operator: boolean
+    readonly impersonator: O.Option<DisplayName>
   }): SessionVerdict => {
     const atMost = DateTime.addDuration(made.at, trustedFor)
     return SessionVerdict.make({
       member: made.member,
-      operator: made.operator ?? false,
-      impersonator: made.impersonator ?? O.none(),
+      operator: made.operator,
+      impersonator: made.impersonator,
       until: O.match(made.sessionEnds, { onNone: () => atMost, onSome: (end) => DateTime.min(end, atMost) })
     })
   }
@@ -112,6 +118,9 @@ export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: u
    * email.
    */
   static readonly annotations = (verdict: SessionVerdict) => Member.annotations(verdict.member)
+
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 export declare namespace SessionVerdict {
