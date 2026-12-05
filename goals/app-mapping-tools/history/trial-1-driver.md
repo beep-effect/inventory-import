@@ -130,6 +130,17 @@ person's own Chrome, which `map capture` does not own, so nothing in this walk w
   then left.
 - **States 9 and 10** opened and closed with Escape; nothing was typed, switched or signed out.
 
+### A second sample, on an unmerged build
+
+On December 5 another session walked the app twice on an unmerged build that adds a foreign-context stop (commit
+46480b66b, saved on `app-mapping-tools/driver-attach-local-46480b6`; it has not been through CI). Two staged
+`InventoryMap-` drafts put a "Remove <draft>" row action on the Import page, so the row action can be reached at any
+window size. With the Playwright CLI attached, the walk exited 0 with 55 HAR entries, no refusals and no stop. With
+Claude Code and agent-browser, the walk took 10 tool calls for the ten states, two of them retries (a stale ref after a
+snapshot, and a click before People had rendered), and exited 0 with 52 entries, no writes and no refusals. That
+session already knew the UI, so its counts are biased low. These walks do not replace the table's rows. Their
+receipts stay in the workstation's external data folder.
+
 ## Decision by the brief's rule
 
 1. Acts inside the guarded browser: both do.
