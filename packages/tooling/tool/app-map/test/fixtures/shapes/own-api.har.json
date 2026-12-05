@@ -1,0 +1,233 @@
+{
+  "log": {
+    "version": "1.2",
+    "creator": { "name": "hand-written fixture", "version": "1" },
+    "pages": [],
+    "entries": [
+      {
+        "startedDateTime": "2026-12-05T10:00:00.000Z",
+        "time": 4,
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:5173/assets/index.js",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Accept", "value": "*/*" }],
+          "queryString": [],
+          "headersSize": -1,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "text/javascript" }],
+          "content": { "size": 16, "mimeType": "text/javascript", "text": "export default 1" },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": 16
+        },
+        "cache": {},
+        "timings": { "send": 0, "wait": 4, "receive": 0 }
+      },
+      {
+        "startedDateTime": "2026-12-05T10:00:01.000Z",
+        "time": 6,
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/system/status",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Accept", "value": "application/json" }],
+          "queryString": [],
+          "headersSize": -1,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "content": {
+            "size": 0,
+            "mimeType": "application/json",
+            "text": "{\"database\":{\"ok\":true,\"activityCount\":12},\"ai\":{\"available\":false,\"provider\":\"None\",\"model\":\"fixture/model-a\",\"routes\":[],\"reason\":\"AI is off for this fixture.\"}}"
+          },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "cache": {},
+        "timings": { "send": 0, "wait": 6, "receive": 0 }
+      },
+      {
+        "startedDateTime": "2026-12-05T10:00:02.000Z",
+        "time": 5,
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/identity/me",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Accept", "value": "application/json" }],
+          "queryString": [],
+          "headersSize": -1,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "content": {
+            "size": 0,
+            "mimeType": "application/json",
+            "text": "{\"id\":\"member-0001\",\"name\":\"Fixture Admin\",\"role\":\"admin\",\"organizationId\":\"org-0001\",\"organizationName\":\"Fixture Org\"}"
+          },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "cache": {},
+        "timings": { "send": 0, "wait": 5, "receive": 0 }
+      },
+      {
+        "startedDateTime": "2026-12-05T10:00:03.000Z",
+        "time": 7,
+        "request": {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/identity/members",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Accept", "value": "application/json" }],
+          "queryString": [],
+          "headersSize": -1,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "content": {
+            "size": 0,
+            "mimeType": "application/json",
+            "text": "[{\"id\":\"member-0001\",\"name\":\"Fixture Admin\",\"role\":\"admin\",\"organizationId\":\"org-0001\",\"organizationName\":\"Fixture Org\"},{\"id\":\"member-0002\",\"name\":\"Fixture Editor\",\"role\":\"editor\",\"organizationId\":\"org-0001\",\"organizationName\":\"Fixture Org\"}]"
+          },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "cache": {},
+        "timings": { "send": 0, "wait": 7, "receive": 0 }
+      },
+      {
+        "startedDateTime": "2026-12-05T10:00:04.000Z",
+        "time": 9,
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:5173/api/v1/people",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "Content-Type", "value": "application/json" }
+          ],
+          "queryString": [],
+          "postData": {
+            "mimeType": "application/json",
+            "text": "{\"email\":\"editor@example.test\",\"role\":\"editor\"}"
+          },
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "content": {
+            "size": 0,
+            "mimeType": "application/json",
+            "text": "{\"_tag\":\"Success\",\"success\":{\"memberId\":\"member-0003\",\"name\":\"Fixture Editor Two\",\"email\":\"editor@example.test\",\"role\":\"editor\",\"joinedAt\":null}}"
+          },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "cache": {},
+        "timings": { "send": 0, "wait": 9, "receive": 0 }
+      },
+      {
+        "startedDateTime": "2026-12-05T10:00:05.000Z",
+        "time": 8,
+        "request": {
+          "method": "POST",
+          "url": "http://localhost:5173/api/v1/people",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "Content-Type", "value": "application/json" }
+          ],
+          "queryString": [],
+          "postData": {
+            "mimeType": "application/json",
+            "text": "{\"email\":\"nobody@example.test\",\"role\":\"viewer\"}"
+          },
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "content": {
+            "size": 0,
+            "mimeType": "application/json",
+            "text": "{\"_tag\":\"Failure\",\"failure\":{\"_tag\":\"AddPersonProblem\",\"kind\":\"NoAccount\",\"problem\":\"No account uses that address.\",\"todo\":\"Ask them to sign up first.\"}}"
+          },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "cache": {},
+        "timings": { "send": 0, "wait": 8, "receive": 0 }
+      },
+      {
+        "startedDateTime": "2026-12-05T10:00:06.000Z",
+        "time": 3,
+        "request": {
+          "method": "PUT",
+          "url": "http://localhost:5173/api/v1/identity/language",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "queryString": [],
+          "postData": { "mimeType": "application/json", "text": "\"es\"" },
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "response": {
+          "status": 204,
+          "statusText": "No Content",
+          "httpVersion": "HTTP/1.1",
+          "cookies": [],
+          "headers": [],
+          "content": { "size": 0, "mimeType": "x-unknown" },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": 0
+        },
+        "cache": {},
+        "timings": { "send": 0, "wait": 3, "receive": 0 }
+      }
+    ]
+  }
+}

@@ -3,6 +3,8 @@ type: Decision
 title: "change classification, round four: where the profile is asked, when it cannot be decided, and the local commands"
 date: 2026-11-29
 state: answered
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-05-a-run-starts-with-one-cheap-job#each job asks for itself, after its install"
 ---
 
 Question: where in a run is the profile computed (the classifier is a `beep` command and needs an install, about

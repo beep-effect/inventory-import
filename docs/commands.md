@@ -624,6 +624,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | --- | --- |
 | `bun run beep app db` | The local database |
 | `bun run beep app auth` | Sign-in's tables |
+| `bun run beep app api` | The versioned HTTP API's own document |
 | `bun run beep app dev` | The dev server |
 | `bun run beep app telemetry` | The optional telemetry stack, in Docker |
 | `bun run beep app build` | What runs after the build |
@@ -659,6 +660,14 @@ Sign-in's tables
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 | `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |
+
+### `bun run beep app api`
+
+The versioned HTTP API's own document
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep app api document` | Print the API's OpenAPI document, made from the contract with no server running |
 
 ### `bun run beep app dev`
 
@@ -728,16 +737,17 @@ Guard application mapping requests and scrub captures
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep map capture` | Own the mapping browser and its target lock |
+| `bun run beep map capture` | Verify the signed-in landing after restart and record the guarded browser until Enter or EOF |
 | `bun run beep map cleanup` | Reconcile records from the target's exclusive capture session |
 | `bun run beep map introspect` | Send at most one GraphQL introspection request to the target, keep its dated answer or refusal in the raw folder, and refuse every later run. |
 | `bun run beep map operations` | Read a saved capture and bundles, group GraphQL operations by root fields and document hash, type them against the kept schema, and list rejected operations and unused root fields. Sends no request. |
 | `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
+| `bun run beep map shapes` | Write a JSON Schema and an Effect v4 Schema module for each route's JSON bodies on the API host, and an OpenAPI document for its HTTP routes, to the target's map folder. |
 | `bun run beep map stack` | Name a target app's stack from a saved capture and bundles, each finding with its evidence. Sends no request to the target: the only requests are the pinned rules, fetched once into the cache, and one DNS query per apex host. |
 
 ### `bun run beep map capture`
 
-Own the mapping browser and its target lock
+Verify the signed-in landing after restart and record the guarded browser until Enter or EOF
 
 | Command | What it does |
 | --- | --- |
