@@ -239,9 +239,9 @@ const definitionBuilder: {
                   })
               }),
               // Each parameter left out takes its schema's starting value.
-              parameters: FormatParameters.make(Struct.assign(options.parameters, {})),
-              without: Struct.assign(defaultRemovals, options.without),
-              opening: Struct.assign(defaultOpening, options.opening)
+              parameters: FormatParameters.make(Struct.assign(options.parameters ?? {}, {})),
+              without: Struct.assign(defaultRemovals, options.without ?? {}),
+              opening: Struct.assign(defaultOpening, options.opening ?? {})
             }
           }
           // A column the options do not name is drawn as one given no options.

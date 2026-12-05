@@ -197,10 +197,13 @@ layer(services)("Codex capture", (it) => {
       expect(sessions).toHaveLength(1)
       expect(sessions[0]?.evidence).toHaveLength(4)
       const old = WitnessSession.make(
-        Struct.assign(O.getOrThrow(A.head(sessions)), {
-          session: SessionKey.make({ harness: "Codex", sessionId: "old" }),
-          briefingReads: O.none()
-        })
+        A.head(sessions).pipe(
+          O.getOrThrow,
+          Struct.assign({
+            session: SessionKey.make({ harness: "Codex", sessionId: "old" }),
+            briefingReads: O.none()
+          })
+        )
       )
       const json = yield* WitnessSession.Collection.FromJson.encodeEffect([old])
       const connection = yield* openParquet()

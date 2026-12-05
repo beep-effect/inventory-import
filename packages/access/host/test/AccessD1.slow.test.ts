@@ -193,7 +193,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const unlinked = yield* directory.byId(unlinkedId)
       assertSome(
         unlinked,
-        Member.make(Struct.assign(prairieDana, { id: unlinkedId, name: "Unlinked member", role: "viewer" }))
+        Member.make(Struct.assign(prairieDana, { id: unlinkedId, name: "Unlinked member", role: "viewer" } as const))
       )
     })
   )
@@ -263,7 +263,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         Person.make(
           Struct.assign(danaWon ? seededDana : seededMarcus, {
             role: "editor"
-          })
+          } as const)
         )
       )
       const countAfter = yield* activity.count(prairie)
@@ -304,7 +304,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
-      const marcusAdmin = Person.make(Struct.assign(seededMarcus, { role: "admin" }))
+      const marcusAdmin = Person.make(Struct.assign(seededMarcus, { role: "admin" } as const))
       const promoted = yield* people.setRole(
         SetRoleWrite.make({
           member: marcus,
@@ -470,7 +470,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
       )
       const viewer = RoleWrite.cases.Changed.make({
-        person: Person.make(Struct.assign(seededMarcus, { role: "viewer" }))
+        person: Person.make(Struct.assign(seededMarcus, { role: "viewer" } as const))
       })
       expect([first, second]).toEqual([viewer, viewer])
       const countAfter = yield* activity.count(prairie)

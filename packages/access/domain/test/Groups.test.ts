@@ -114,7 +114,7 @@ layer(App)("teams and defined roles", (it) => {
           DefineRole.make({
             name: "floor-lead",
             base: "admin",
-            permissions: Struct.assign(adminPluginPermissions, { team: ["create", "update"] })
+            permissions: Struct.assign(adminPluginPermissions, { team: ["create", "update"] as const })
           })
         )
       )

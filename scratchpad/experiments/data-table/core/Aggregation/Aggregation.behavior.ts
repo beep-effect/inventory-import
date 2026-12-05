@@ -199,16 +199,18 @@ const placeMetric: {
     onSome: MetricKey.match({
       Count: () => MetricLookup.make(Struct.assign(lookup, { count: O.some(value) })),
       Property: ({ property, metric }) =>
-        MetricLookup.make(Struct.assign(lookup, {
-          properties: R.set(
-            lookup.properties,
-            property,
-            O.match(R.get(lookup.properties, property), {
-              onNone: () => PropertyMetricValues.make({ [metric]: O.some(value) }),
-              onSome: (found) => PropertyMetricValues.make(Struct.assign(found, { [metric]: O.some(value) }))
-            })
-          )
-        }))
+        MetricLookup.make(
+          Struct.assign(lookup, {
+            properties: R.set(
+              lookup.properties,
+              property,
+              O.match(R.get(lookup.properties, property), {
+                onNone: () => PropertyMetricValues.make({ [metric]: O.some(value) }),
+                onSome: (found) => PropertyMetricValues.make(Struct.assign(found, { [metric]: O.some(value) }))
+              })
+            )
+          })
+        )
     })
   })
 )
@@ -330,9 +332,10 @@ const toSelector = (property: PropertySelector | PropertyApiName): PropertySelec
 
 // Every constructor names its metric by the convention when the convention has a spelling for it, which is
 // what makes the response's flat list regroup into a lookup without the caller keeping a side table.
-const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): Metric => Struct.assign(aggregation, {
-  name: O.map(metricKeyOf(aggregation), conventionalName)
-})
+const conventionallyNamed = <Metric extends Aggregation>(aggregation: Metric): Metric =>
+  Object.assign({}, aggregation, {
+    name: O.map(metricKeyOf(aggregation), conventionalName)
+  })
 
 /**
  * Counts the objects in each group, named `count`.
@@ -481,9 +484,11 @@ export const median = (property: PropertySelector | PropertyApiName): Percentile
 export const named: {
   (name: MetricName): <Metric extends Aggregation>(aggregation: Metric) => Metric
   <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric
-} = dual(2, <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric => Struct.assign(aggregation, {
-  name: O.some(name)
-}))
+} = dual(2, <Metric extends Aggregation>(aggregation: Metric, name: MetricName): Metric =>
+  Object.assign({}, aggregation, {
+    name: O.some(name)
+  })
+)
 
 /**
  * Makes a metric sort the result groups, smallest first or largest first.
@@ -500,9 +505,11 @@ export const named: {
 export const ordered: {
   (direction: OrderDirection): <Metric extends Aggregation>(aggregation: Metric) => Metric
   <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric
-} = dual(2, <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric => Struct.assign(aggregation, {
-  direction: O.some(direction)
-}))
+} = dual(2, <Metric extends Aggregation>(aggregation: Metric, direction: OrderDirection): Metric =>
+  Object.assign({}, aggregation, {
+    direction: O.some(direction)
+  })
+)
 
 /**
  * Groups objects by the exact value of a property.

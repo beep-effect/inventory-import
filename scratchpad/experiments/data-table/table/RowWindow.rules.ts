@@ -11,9 +11,6 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as Struct from "effect/Struct"
-
-import { getSomesStruct } from "@beep/utils/Option"
 
 import type { BodyLineKind, WindowInput } from "./RowWindow.ts"
 import { LinePitch, RowSegment, RowWindow, ScrollBand } from "./RowWindow.ts"
@@ -189,7 +186,10 @@ export const measuredPitch: {
           (sample) => sample.pitch
         )
       )
-    return LinePitch.make(Struct.assign(now, getSomesStruct({ item: of("Item"), group: of("Group") })))
+    return LinePitch.make({
+      item: O.getOrElse(of("Item"), () => now.item),
+      group: O.getOrElse(of("Group"), () => now.group)
+    })
   }
 )
 

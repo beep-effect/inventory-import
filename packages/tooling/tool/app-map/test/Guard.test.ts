@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
  * Policy fixtures for the pure guard. Requests are data and never leave this test.
  * @packageDocumentation
  */
+import * as A from "effect/Array"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -104,7 +105,7 @@ const encoded = Result.getOrThrow(Target.encodeResult(target))
 // The auth host is also one of the target's hosts, so after sign-in it keeps reads and its one call rule.
 const signIn = Target.make(
   Struct.assign(target, {
-    hosts: [...target.hosts, "auth.fixture.test"],
+    hosts: A.append(target.hosts, "auth.fixture.test"),
     capture: {
       ...target.capture,
       recordHosts: ["fixture.test"],
@@ -301,7 +302,7 @@ describe("request policy", () => {
       expect(accepts(name)).toBe(false)
   })
   it("holds only the named API paths when the API host also serves assets", () => {
-    const scoped = Target.make(Struct.assign(target, { apiPaths: ["/graphql"] }))
+    const scoped = Target.make(Struct.assign(target, { apiPaths: ["/graphql"] } as const))
     const script = { url: "https://fixture.test/assets/index.js", method: "GET", apiRequestsLastMinute: 2 }
     expect(Decision.guards.Pass(run({ changes: script, policy: scoped }))).toBe(true)
     expect(Decision.guards.Hold(run({ changes: script }))).toBe(true)

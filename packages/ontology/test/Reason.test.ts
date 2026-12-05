@@ -460,7 +460,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
         yield* asserts.encoding().succeedEffect(decoded, encoded)
       }
       const empty = JarNotPinned.make({ ...diagnostic, bytes: ByteSize.bytes(0) })
-      const failure = yield* JarNotPinned.decodeEffect(Struct.assign(empty, { bytes: -1 })).pipe(Effect.flip)
+      const failure = yield* JarNotPinned.decodeEffect(empty.pipe(Struct.assign({ bytes: -1 }))).pipe(Effect.flip)
       expect(failure).toBeInstanceOf(S.SchemaError)
     })
   )
@@ -896,14 +896,16 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
     // Planted: the near miss with another fixture in CQ-P01's place no longer differs from the refusal by one file.
     expect(
       pairedWithNearMiss(
-        withRun(runs, nearMissName, (run) => Run.make(Struct.assign(run, { files: [ontology, roleless.fixture] })))
+        withRun(runs, nearMissName, (run) =>
+          Run.make(Struct.assign(run, { files: [ontology, roleless.fixture] } as const))
+        )
       )
     ).toBe(false)
     // Planted: the refused run with another file after CQ-P01's fixture is not decision 34's refusal.
     expect(
       pairedWithNearMiss(
         withRun(runs, refusedName, (run) =>
-          Run.make(Struct.assign(run, { files: [ontology, trading.fixture, roleless.fixture] }))
+          Run.make(Struct.assign(run, { files: [ontology, trading.fixture, roleless.fixture] } as const))
         )
       )
     ).toBe(false)
@@ -951,7 +953,7 @@ layer(fakeMachine)("gate 9, the reasoner's checks", (it) => {
       expect(unrun(without(inPacket("CQ-P04.fixture.ttl")))).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P04.fixture.ttl"])
       // Planted: CQ-P01's own run made one that must be inconsistent holds it consistent no more.
       expect(
-        unrun(withRun(runs, nearMissName, (run) => Run.make(Struct.assign(run, { must: "Inconsistent" }))))
+        unrun(withRun(runs, nearMissName, (run) => Run.make(Struct.assign(run, { must: "Inconsistent" } as const))))
       ).toStrictEqual(["CQ-P06.fixture.ttl", "CQ-P01.fixture.ttl"])
     })
   )

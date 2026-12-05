@@ -159,7 +159,7 @@ describe("a request's earlier tries, held", () => {
           Struct.assign(question, {
             fields: [{ field: "unitCost", made: asked.made }],
             decided: { decided: question.decided, ...asked }.decided
-          })
+          } as const)
         )
       ],
       changed: [ComparisonChanged.make({ rowId: "row-3", field: "unitCost" })]

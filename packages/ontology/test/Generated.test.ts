@@ -636,10 +636,10 @@ describe("the writer", () => {
       const projection = owlProjection(context, source)
       const stated = "<https://example.org/s> <https://example.org/p> <https://example.org/o> ."
       const feed = yield* Effect.flip(
-        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\n${stated}`] })))
+        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\n${stated}`] } as const)))
       )
       const carriage = yield* Effect.flip(
-        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\r${stated}`] })))
+        writeTurtle(Projection.make(Struct.assign(projection, { header: ["GENERATED", `x\r${stated}`] } as const)))
       )
       expect([feed.reason, carriage.reason]).toStrictEqual([
         "a header line holds a line break",
@@ -1167,7 +1167,9 @@ describe("the projector, for the party slice's constructs", () => {
       const prefixes = { ...projection.prefixes, _: context.vocabulary.namespace, "Z-": context.vocabulary.namespace }
       const refuse = (input: Projection) => Effect.flip(writeTurtle(input)).pipe(Effect.orDie)
 
-      const header = yield* refuse(Projection.make(Struct.assign(projection, { header: ["one\n", "two\r"], prefixes })))
+      const header = yield* refuse(
+        Projection.make(Struct.assign(projection, { header: ["one\n", "two\r"], prefixes } as const))
+      )
       expect(header.reason).toBe("a header line holds a line break")
       const prefix = yield* refuse(Projection.make(Struct.assign(projection, { prefixes })))
       expect(prefix.reason).toBe("_ is no prefix Turtle reads: a letter, then letters and digits")

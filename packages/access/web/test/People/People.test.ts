@@ -69,7 +69,7 @@ const sam = Person.make({
   joinedAt: O.none()
 })
 const reconciledSam = Person.make(Struct.assign(sam, { name: "Samuel Okafor" }))
-const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" }))
+const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" } as const))
 const admin = Member.make({
   id: dana.memberId,
   name: DisplayName.make(dana.name),

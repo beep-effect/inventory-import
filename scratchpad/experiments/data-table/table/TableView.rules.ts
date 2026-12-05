@@ -98,9 +98,11 @@ const changeColumn: {
   (property: PropertyApiName, change: (column: ColumnView) => ColumnView): (view: TableView) => TableView
   (view: TableView, property: PropertyApiName, change: (column: ColumnView) => ColumnView): TableView
 } = dual(3, (view: TableView, property: PropertyApiName, change: (column: ColumnView) => ColumnView): TableView =>
-  TableView.make(Struct.assign(view, {
-    columns: A.map(view.columns, (column) => (column.property === property ? change(column) : column))
-  }))
+  TableView.make(
+    Struct.assign(view, {
+      columns: A.map(view.columns, (column) => (column.property === property ? change(column) : column))
+    })
+  )
 )
 
 /**
@@ -144,7 +146,8 @@ export const chooseTotal: {
  *
  * @category rules
  */
-export const switchCoverage = (view: TableView): TableView => TableView.make(Struct.assign(view, { coverage: !view.coverage }))
+export const switchCoverage = (view: TableView): TableView =>
+  TableView.make(Struct.assign(view, { coverage: !view.coverage }))
 
 /**
  * Switches the headings' type icons on or off, as the View list's "Type icons" does (decision
@@ -152,7 +155,8 @@ export const switchCoverage = (view: TableView): TableView => TableView.make(Str
  *
  * @category rules
  */
-export const switchTypeIcons = (view: TableView): TableView => TableView.make(Struct.assign(view, { typeIcons: !view.typeIcons }))
+export const switchTypeIcons = (view: TableView): TableView =>
+  TableView.make(Struct.assign(view, { typeIcons: !view.typeIcons }))
 
 /**
  * Groups the rows by these columns, outermost first, as the Group menu sets them; every group opens again, since a path
@@ -212,11 +216,13 @@ export const toggleGroup: {
   (path: GroupPath): (view: TableView) => TableView
   (view: TableView, path: GroupPath): TableView
 } = dual(2, (view: TableView, path: GroupPath): TableView =>
-  TableView.make(Struct.assign(view, {
-    closed: isClosed(view, path)
-      ? A.filter(view.closed, (closed) => !samePath(closed, path))
-      : A.append(view.closed, path)
-  }))
+  TableView.make(
+    Struct.assign(view, {
+      closed: isClosed(view, path)
+        ? A.filter(view.closed, (closed) => !samePath(closed, path))
+        : A.append(view.closed, path)
+    })
+  )
 )
 
 /**
@@ -647,7 +653,7 @@ export const heldInRoom: {
       const next = withColumns(
         drawn,
         A.map(drawn.columns, (column) =>
-          column.property === property ? ColumnView.make(Struct.assign(column, { pin: "None" })) : column
+          column.property === property ? ColumnView.make(Struct.assign(column, { pin: "None" } as const)) : column
         )
       )
       return [{ view: next, property }, next] as const
@@ -679,7 +685,7 @@ export const pinColumn: {
       const rest = A.filter(others, (other) => !ColumnPin.is.Start(other.pin))
       const pinned = withColumns(
         view,
-        A.appendAll(A.append(starts, ColumnView.make(Struct.assign(column, { pin: "Start" }))), rest)
+        A.appendAll(A.append(starts, ColumnView.make(Struct.assign(column, { pin: "Start" } as const))), rest)
       )
       return leavesRoom(pinned, room) ? O.some(pinned) : O.none()
     })
@@ -715,7 +721,7 @@ export const unpinColumn: {
       const before = O.orElse(A.findFirstIndex(others, comesLater), () =>
         A.findFirstIndex(others, (other) => ColumnPin.is.End(other.pin))
       )
-      const unpinned = ColumnView.make(Struct.assign(column, { pin: "None" }))
+      const unpinned = ColumnView.make(Struct.assign(column, { pin: "None" } as const))
       return before.pipe(
         O.flatMap((position) => A.insertAt(others, position, unpinned)),
         O.match({
@@ -818,12 +824,14 @@ export const resetWidth: {
   (view: TableView, base: TableView, property: PropertyApiName): TableView
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): TableView =>
   changeColumn(view, property, (column) =>
-    ColumnView.make(Struct.assign(column, {
-      width: O.flatMap(
-        A.findFirst(base.columns, (found) => found.property === property),
-        (found) => found.width
-      )
-    }))
+    ColumnView.make(
+      Struct.assign(column, {
+        width: O.flatMap(
+          A.findFirst(base.columns, (found) => found.property === property),
+          (found) => found.width
+        )
+      })
+    )
   )
 )
 
@@ -862,20 +870,22 @@ export const resetColumns: {
   (base: TableView): (view: TableView) => TableView
   (view: TableView, base: TableView): TableView
 } = dual(2, (view: TableView, base: TableView): TableView =>
-  TableView.make(Struct.assign(view, {
-    columns: A.appendAll(
-      A.map(base.columns, (defined) =>
-        O.match(
-          A.findFirst(view.columns, (column) => column.property === defined.property),
-          {
-            onNone: () => defined,
-            onSome: (column) => ColumnView.make(Struct.assign(column, { pin: defined.pin, width: defined.width }))
-          }
-        )
-      ),
-      A.filter(view.columns, (column) => !A.some(base.columns, (defined) => defined.property === column.property))
-    )
-  }))
+  TableView.make(
+    Struct.assign(view, {
+      columns: A.appendAll(
+        A.map(base.columns, (defined) =>
+          O.match(
+            A.findFirst(view.columns, (column) => column.property === defined.property),
+            {
+              onNone: () => defined,
+              onSome: (column) => ColumnView.make(Struct.assign(column, { pin: defined.pin, width: defined.width }))
+            }
+          )
+        ),
+        A.filter(view.columns, (column) => !A.some(base.columns, (defined) => defined.property === column.property))
+      )
+    })
+  )
 )
 
 /**
