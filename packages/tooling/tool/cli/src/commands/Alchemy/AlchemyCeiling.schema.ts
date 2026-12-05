@@ -176,7 +176,6 @@ export const BlockMissing = LiteralKit(["NoModule", "NoName"]).pipe(
   $I.annotate("BlockMissing", { description: "Why a release does not hold a block the code imports" })
 )
 
-/** The decoded value of `BlockMissing`. */
 export type BlockMissing = typeof BlockMissing.Type
 
 export declare namespace BlockMissing {

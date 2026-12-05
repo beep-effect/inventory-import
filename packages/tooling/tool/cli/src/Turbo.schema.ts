@@ -102,7 +102,6 @@ export const TurboTaskKey = S.String.pipe(
   $I.annotate("TurboTaskKey", { description: "A turbo.json task key, read into the task it names" })
 )
 
-/** The decoded value of `TurboTaskKey`. */
 export type TurboTaskKey = typeof TurboTaskKey.Type
 
 export declare namespace TurboTaskKey {
@@ -241,7 +240,6 @@ export const TurboInputText = S.String.pipe(
   $I.annotate("TurboInputText", { description: "An input of a turbo task, read into what it does" })
 )
 
-/** The decoded value of `TurboInputText`. */
 export type TurboInputText = typeof TurboInputText.Type
 
 export declare namespace TurboInputText {

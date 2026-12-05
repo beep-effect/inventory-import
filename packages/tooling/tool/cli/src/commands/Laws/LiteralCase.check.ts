@@ -111,7 +111,7 @@ const notRead = `${A.join(literalCaseRead, " and ")} are read, tests included, b
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const literalCaseSentence: (finding: LiteralCaseFinding) => Line = LiteralCaseFinding.match({
   Clean: () => out(`literal-case:check OK  every literal member and tag is PascalCase or marked with why (${notRead})`),
@@ -179,7 +179,7 @@ const placesIn = Effect.fn("LiteralCase.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/`, tests included, from the repository's root,
  * but the vendored ui components and hooks, a package with a `vendor.json` and the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const literalCase = Effect.fn("LiteralCase.literalCase")(function* (): Effect.fn.Return<
   ReadonlyArray<LiteralCaseFinding>,

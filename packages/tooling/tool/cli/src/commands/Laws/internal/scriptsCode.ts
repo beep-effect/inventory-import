@@ -103,7 +103,6 @@ export const ScriptFile = S.String.check(
   S.isPattern(/\.(mjs|cjs|js|sh|bash|zsh|py)$|\.d\.(mts|cts)$/, { expected: "a script file, by its ending" })
 ).pipe($I.annotate("ScriptFile", { description: "A program for an interpreter, or a type file written for one" }))
 
-/** The decoded value of `ScriptFile`. */
 export type ScriptFile = typeof ScriptFile.Type
 
 export declare namespace ScriptFile {

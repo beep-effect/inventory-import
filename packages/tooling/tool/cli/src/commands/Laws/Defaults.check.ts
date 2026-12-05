@@ -532,7 +532,6 @@ export const DefaultsFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `DefaultsFinding`. */
 export type DefaultsFinding = typeof DefaultsFinding.Type
 
 /** The encoded value of `DefaultsFinding`, written out, and each of its cases. */

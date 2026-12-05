@@ -70,7 +70,6 @@ export const Property = PropertyKind.mapMembers(() =>
       schema.guards.Object(property) && RangeTarget.guards.Class(property.range) && property.range.key === key
   }))
 )
-/** Runtime type of {@link Property}. */
 export type Property = typeof Property.Type
 export declare namespace Property {
   /**
@@ -141,7 +140,6 @@ export const Curie = S.String.check(S.isPattern(/:/, { expected: "a CURIE, prefi
   ),
   $I.annotate("Curie", { description: "A qualified name decoded as its prefix and local name" })
 )
-/** Runtime type of {@link Curie}. */
 export type Curie = typeof Curie.Type
 export declare namespace Curie {
   /**

@@ -34,7 +34,6 @@ export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).pipe(
   })
 )
 
-/** The decoded value of `OtlpSignal`. */
 export type OtlpSignal = typeof OtlpSignal.Type
 
 /** The encoded value of `OtlpSignal`, written out. */

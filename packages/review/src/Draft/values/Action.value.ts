@@ -59,7 +59,6 @@ export const ActionType = LiteralKit([
   "Redo"
 ]).pipe($I.annotate("ActionType", { description: "What a person can do on the review" }))
 
-/** The decoded value of `ActionType`. */
 export type ActionType = typeof ActionType.Type
 export declare namespace ActionType {
   /**
@@ -112,7 +111,6 @@ export const Action = ActionType.toTaggedUnion("type")({
   Redo: {}
 }).pipe($I.annotate("Action", { description: "One thing the person did on the review" }))
 
-/** The decoded value of `Action`. */
 export type Action = typeof Action.Type
 /** Each case of `Action`, and `Action` as it is encoded. */
 export declare namespace Action {

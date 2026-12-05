@@ -22,7 +22,6 @@ export const ProblemTone = LiteralKit(["Decision", "Blocker"]).pipe(
   })
 )
 
-/** The decoded value of `ProblemTone`. */
 export type ProblemTone = typeof ProblemTone.Type
 export declare namespace ProblemTone {
   /**

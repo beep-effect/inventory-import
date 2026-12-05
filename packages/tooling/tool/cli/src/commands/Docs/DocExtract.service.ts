@@ -53,6 +53,10 @@ import type { FingerprintSource, ModuleParts, SourceContext } from "./DocSource.
 import { moduleOf, readSource } from "./DocSource.rules.ts"
 
 /**
+ * One package the documentation extractor reads
+ *
+ * **Details**
+ *
  * One package the extractor reads: its folder from the root, its name, its `exports` and its own source files.
  *
  * @category models

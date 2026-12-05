@@ -71,7 +71,6 @@ export const FixGroup = FixGroupData.pipe(
   withStatics(() => ({ fromFix: groupFromFix }))
 )
 
-/** The decoded value of `FixGroup`. */
 export type FixGroup = typeof FixGroup.Type
 
 /** The value a group's heading names: its label, or the value its rows become; none when each row ends in its own. */

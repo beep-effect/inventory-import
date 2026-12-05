@@ -103,9 +103,13 @@ export declare namespace CsvDelimiterFallback {
 }
 
 /**
+ * How the delimiter was found
+ *
+ * **Details**
+ *
  * How the delimiter was found.
  *
- * @category schemas
+ * @category models
  */
 export const CsvDelimiterFound = LiteralKit(["Given", "Detected", "SepLine", "Fallback"])
   .mapMembers(() => Tuple.make(CsvDelimiterGiven, CsvDelimiterDetected, CsvDelimiterFromSepLine, CsvDelimiterFallback))
@@ -227,9 +231,13 @@ export declare namespace CsvEncodingGiven {
 }
 
 /**
+ * How the encoding was found
+ *
+ * **Details**
+ *
  * How the encoding of bytes was found.
  *
- * @category schemas
+ * @category models
  */
 export const CsvEncodingFound = LiteralKit(["Bom", "Valid", "Fallback", "Given"])
   .mapMembers(() => Tuple.make(CsvEncodingFromBom, CsvEncodingValidUtf8, CsvEncodingFallback, CsvEncodingGiven))
@@ -298,9 +306,13 @@ export declare namespace CsvFromBytes {
 }
 
 /**
+ * What the input was
+ *
+ * **Details**
+ *
  * Whether the input was text or bytes, and what was learned from the bytes.
  *
- * @category schemas
+ * @category models
  */
 export const CsvSource = LiteralKit(["Text", "Bytes"])
   .mapMembers(() => Tuple.make(CsvFromText, CsvFromBytes))
@@ -361,9 +373,13 @@ export declare namespace CsvNoted {
 }
 
 /**
+ * Whether the read found oddities
+ *
+ * **Details**
+ *
  * Whether the read found oddities.
  *
- * @category schemas
+ * @category models
  */
 export const CsvOutcome = LiteralKit(["Clean", "Noted"])
   .mapMembers(() => Tuple.make(CsvClean, CsvNoted))
@@ -386,6 +402,10 @@ export declare namespace CsvOutcome {
 }
 
 /**
+ * What a CSV read returns
+ *
+ * **Details**
+ *
  * What a read returns: the table, how its delimiter was found, what the input was, and what was read past.
  *
  * @category models

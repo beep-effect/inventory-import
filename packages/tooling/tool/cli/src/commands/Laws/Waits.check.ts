@@ -164,7 +164,7 @@ const notRead = (exceptions: ReadonlyArray<WaitsException>) =>
 /**
  * The line each finding prints, for a law with `exceptions`.
  *
- * @category rendering
+ * @category formatting
  */
 export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((finding: WaitsFinding) => Line) =>
   WaitsFinding.match({
@@ -240,7 +240,7 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/`, from the repository's root, but the kit's
  * hashed files and what `exceptions` names: the command passes `waitsExceptions`, a test the ones its tree holds.
  *
- * @category rules
+ * @category programs
  */
 export const waits = Effect.fn("Waits.waits")(function* (
   exceptions: ReadonlyArray<WaitsException>

@@ -745,7 +745,6 @@ export const MutantKeys = S.String.pipe(
   $I.annotate("MutantKeys", { description: "Mutant keys as a flag writes them, comma-separated" })
 )
 
-/** The decoded value of `MutantKeys`. */
 export type MutantKeys = typeof MutantKeys.Type
 
 export declare namespace MutantKeys {

@@ -399,7 +399,7 @@ const inSeconds: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const mutantsSentence: (finding: MutantsFinding) => Line = MutantsFinding.match({
   Listed: (m) =>
@@ -877,7 +877,7 @@ const loadAverage = Effect.fnUntraced(function* (): Effect.fn.Return<string, nev
  * Where a package's copies are made: under the root's `.scratch`, exactly as deep as the package, so every relative
  * path that leaves the package reaches the same file from a copy.
  *
- * @category rules
+ * @category programs
  */
 export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
   packageFolder: string

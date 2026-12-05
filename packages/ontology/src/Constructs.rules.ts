@@ -46,7 +46,6 @@ import { $I } from "./internal/identity.ts"
 export const FileKind = LiteralKit(["Owl", "Skos", "Graph"]).pipe(
   $I.annotate("FileKind", { description: "Which generated file a text is" })
 )
-/** Runtime type of {@link FileKind}. */
 export type FileKind = typeof FileKind.Type
 export declare namespace FileKind {
   /**
@@ -235,7 +234,6 @@ export const reparse: {
 export const ConstructRule = LiteralKit(["Predicate", "Type", "Namespace", "Blank"]).pipe(
   $I.annotate("ConstructRule", { description: "The list or guard of gate 3 a statement is outside" })
 )
-/** Runtime type of {@link ConstructRule}. */
 export type ConstructRule = typeof ConstructRule.Type
 export declare namespace ConstructRule {
   /**

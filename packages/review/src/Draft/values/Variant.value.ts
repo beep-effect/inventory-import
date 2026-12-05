@@ -19,7 +19,6 @@ export const Variant = S.Struct({
   count: Count.pipe(S.annotateKey({ description: "How many rows of the group have it" }))
 }).pipe($I.annotate("Variant", { description: "A file's spelling of a value and how many rows have it" }))
 
-/** The decoded value of `Variant`. */
 export type Variant = typeof Variant.Type
 export declare namespace Variant {
   /**

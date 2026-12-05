@@ -16,7 +16,7 @@ import { LegacyValue } from "./Decisions.schema.ts"
 /**
  * The values written before the freeze, kept as they were.
  *
- * @category data
+ * @category constants
  */
 export const legacyValues: ReadonlyArray<LegacyValue> = [
   LegacyValue.make({

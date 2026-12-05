@@ -218,7 +218,6 @@ export const ViewChangeKind = LiteralKit(["Sort", "Filter", "Search", "Show", "H
     description: "What a change to a view does: sort, filter, search, show a column, hide a column, or clear"
   })
 )
-/** The decoded value of `ViewChangeKind`. */
 export type ViewChangeKind = typeof ViewChangeKind.Type
 export declare namespace ViewChangeKind {
   /**
@@ -247,7 +246,6 @@ export const ViewChange = ViewChangeKind.mapMembers(() =>
   }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `ViewChange`. */
 export type ViewChange = typeof ViewChange.Type
 export declare namespace ViewChange {
   /**

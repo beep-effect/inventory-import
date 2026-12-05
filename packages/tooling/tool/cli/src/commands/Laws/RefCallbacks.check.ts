@@ -137,7 +137,7 @@ export declare namespace RefCallbacksFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const refCallbacksSentence: (finding: RefCallbacksFinding) => Line = RefCallbacksFinding.match({
   Clean: () => out("refs:check OK  every ref is a DOM ref or a callback that stays the same across draws"),
@@ -183,7 +183,7 @@ export const hookModulesOf = (workspaces: ReadonlyArray<Pick<Workspace, "manifes
 /**
  * Reads every screen of our own from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const refCallbacks = Effect.fn("RefCallbacks.refCallbacks")(function* (): Effect.fn.Return<
   ReadonlyArray<RefCallbacksFinding>,

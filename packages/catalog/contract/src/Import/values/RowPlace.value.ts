@@ -26,7 +26,6 @@ export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
     description: "open: nothing said. Kept: kept over the rows that share its SKU. LeftOut: left out"
   })
 )
-/** The decoded value of `RowPlaceKind`. */
 export type RowPlaceKind = typeof RowPlaceKind.Type
 export declare namespace RowPlaceKind {
   /**
@@ -77,7 +76,6 @@ export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, Plac
   $I.annotate("RowPlace", { description: "Where a row stands by the person's own word" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `RowPlace`. */
 export type RowPlace = typeof RowPlace.Type
 export declare namespace RowPlace {
   /**

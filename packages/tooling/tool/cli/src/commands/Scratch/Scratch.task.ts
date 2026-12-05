@@ -106,7 +106,6 @@ export const GraduationPath = S.String.check(
   )
 ).pipe($I.annotate("GraduationPath", { description: "Where an experiment may graduate to, from the root" }))
 
-/** The decoded value of `GraduationPath`. */
 export type GraduationPath = typeof GraduationPath.Type
 
 export declare namespace GraduationPath {
@@ -585,7 +584,6 @@ export const EndedLogLine = S.String.pipe(
   $I.annotate("EndedLogLine", { description: "An ended experiment as its line of the log" })
 )
 
-/** The decoded value of `EndedLogLine`. */
 export type EndedLogLine = typeof EndedLogLine.Type
 
 export declare namespace EndedLogLine {
@@ -612,7 +610,7 @@ const plural: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding.match({
   Created: ({ name: slug, template, files }) =>
@@ -916,7 +914,7 @@ const withBlock: {
 /**
  * `scratch new`: a folder for one experiment, from a template whose test already passes.
  *
- * @category rules
+ * @category programs
  */
 export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
   readonly name: string
@@ -998,7 +996,7 @@ export const scratchNew = Effect.fn("Scratch.scratchNew")(function* (options: {
 /**
  * `scratch list`: what is open, how old and how large, what is past a limit, and what the ended ones taught.
  *
- * @category rules
+ * @category programs
  */
 export const scratchList = Effect.fn("Scratch.scratchList")(function* (): Effect.fn.Return<
   ReadonlyArray<ScratchFinding>,

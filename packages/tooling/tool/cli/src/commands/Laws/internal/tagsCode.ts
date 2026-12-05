@@ -896,7 +896,6 @@ export const TagsRead = S.TaggedUnion({
   Stopped: { ...scanStopped, ...scanSpent }
 }).pipe($I.annotate("TagsRead", { description: "A file’s tag findings and budget evidence" }))
 
-/** The decoded value of `TagsRead`. */
 export type TagsRead = typeof TagsRead.Type
 
 /** The encoded value of `TagsRead`, written out, and each of its cases. */

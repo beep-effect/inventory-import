@@ -382,7 +382,7 @@ const base = "tsconfig.base.json"
 /**
  * Compares every derived list and path with what the workspaces say, and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo

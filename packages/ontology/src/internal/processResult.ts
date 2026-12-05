@@ -39,7 +39,6 @@ export const ProcessResult = S.Union([
   $I.annotate("ProcessResult", { description: "The subprocess output or the reason it stopped" })
 )
 
-/** Runtime type of {@link ProcessResult}. */
 export type ProcessResult = typeof ProcessResult.Type
 
 export declare namespace ProcessResult {

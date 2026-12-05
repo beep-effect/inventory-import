@@ -105,7 +105,7 @@ export declare namespace VendorSyncFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const vendorSyncSentence: (finding: VendorSyncFinding) => Line = VendorSyncFinding.match({
   Vendored: ({ name, sources, tests: copied }) => out(`${name}: ${sources} source files, ${copied} tests`),

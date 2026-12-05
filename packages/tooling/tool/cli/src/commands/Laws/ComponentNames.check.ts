@@ -192,7 +192,7 @@ const notRead = `every .screen.tsx and .component.tsx of a UI package's src/ and
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const componentNamesSentence: (finding: ComponentNamesFinding) => Line = ComponentNamesFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -287,7 +287,7 @@ const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
  * Reads every `.screen.tsx` and `.component.tsx` of the UI packages' source git would commit, from the repository's
  * root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const componentNames = Effect.fn("ComponentNames.componentNames")(function* (): Effect.fn.Return<
   ReadonlyArray<ComponentNamesFinding>,

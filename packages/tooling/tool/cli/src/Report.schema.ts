@@ -29,7 +29,6 @@ export const Stream = LiteralKit(["Out", "Err"]).pipe(
   $I.annotate("Stream", { description: "Standard output or standard error" })
 )
 
-/** The decoded value of `Stream`. */
 export type Stream = typeof Stream.Type
 
 export declare namespace Stream {
@@ -109,7 +108,7 @@ export const err = (text: string): Line => Line.make({ to: "Err", text })
  * The one renderer: a rule's findings as the lines they print, each by the rule's own `sentence`. A rule failed when
  * any of its findings goes to standard error.
  *
- * @category rendering
+ * @category formatting
  */
 export const render =
   <Finding>(sentence: (finding: Finding) => Line) =>
@@ -121,7 +120,7 @@ export const render =
 /**
  * Prints a rule's findings as the script it replaces did, and fails with `CheckFailed` when the rule failed.
  *
- * @category commands
+ * @category programs
  */
 export const emit = <Finding>(sentence: (finding: Finding) => Line) => {
   const toReport = render(sentence)

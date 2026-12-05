@@ -54,7 +54,6 @@ export const ToolLine = S.Trim.pipe(
   $I.annotate("ToolLine", { description: "One line a tool printed, without the white space around it" })
 )
 
-/** The decoded value of `ToolLine`. */
 export type ToolLine = typeof ToolLine.Type
 
 export declare namespace ToolLine {
@@ -84,7 +83,6 @@ export const NulEntries = S.String.pipe(
   $I.annotate("NulEntries", { description: "The entries of a tool's answer, each ended by a NUL" })
 )
 
-/** The decoded value of `NulEntries`. */
 export type NulEntries = typeof NulEntries.Type
 
 export declare namespace NulEntries {
@@ -114,7 +112,6 @@ export const ToolLines = S.String.pipe(
   $I.annotate("ToolLines", { description: "The lines of a tool's answer that hold something" })
 )
 
-/** The decoded value of `ToolLines`. */
 export type ToolLines = typeof ToolLines.Type
 
 export declare namespace ToolLines {
@@ -147,7 +144,7 @@ export const readerOf = <A>(reader: {
 /**
  * A tool's answer written with `-z`, read through `NulEntries`: its entries, the empty ones dropped.
  *
- * @category readers
+ * @category programs
  */
 export const readEntries = Effect.fn("Text.readEntries")(function* (text: string): Effect.fn.Return<NulEntries> {
   return yield* S.decodeEffect(NulEntries)(text).pipe(Effect.catchTag("SchemaError", unread("NulEntries")))
@@ -156,7 +153,7 @@ export const readEntries = Effect.fn("Text.readEntries")(function* (text: string
 /**
  * A tool's answer read through `ToolLines`: its lines that hold something.
  *
- * @category readers
+ * @category programs
  */
 export const readLines = Effect.fn("Text.readLines")(function* (text: string): Effect.fn.Return<ToolLines> {
   return yield* S.decodeEffect(ToolLines)(text).pipe(Effect.catchTag("SchemaError", unread("ToolLines")))
@@ -165,7 +162,7 @@ export const readLines = Effect.fn("Text.readLines")(function* (text: string): E
 /**
  * One line a tool printed, or the reason it gave on standard error, read through `ToolLine`: trimmed at both ends.
  *
- * @category readers
+ * @category programs
  */
 export const readLine = Effect.fn("Text.readLine")(function* (text: string): Effect.fn.Return<ToolLine> {
   return yield* S.decodeEffect(ToolLine)(text).pipe(Effect.catchTag("SchemaError", unread("ToolLine")))
@@ -205,7 +202,6 @@ export const CollapsedLine = S.String.pipe(
   $I.annotate("CollapsedLine", { description: "A text on one line, each run of white space one space" })
 )
 
-/** The decoded value of `CollapsedLine`. */
 export type CollapsedLine = typeof CollapsedLine.Type
 
 export declare namespace CollapsedLine {
@@ -231,7 +227,6 @@ export const CodeExtension = LiteralKit(["ts", "tsx", "mts", "cts", "js", "jsx",
   $I.annotate("CodeExtension", { description: "The extension of a TypeScript or JavaScript file" })
 )
 
-/** The decoded value of `CodeExtension`. */
 export type CodeExtension = typeof CodeExtension.Type
 
 /** The encoded value of `CodeExtension`, written out. */
@@ -332,7 +327,6 @@ export const RepoPath = S.String.pipe(
   $I.annotate("RepoPath", { description: "A path from the repository's root, taken apart" })
 )
 
-/** The decoded value of `RepoPath`. */
 export type RepoPath = typeof RepoPath.Type
 
 export declare namespace RepoPath {
@@ -347,7 +341,7 @@ export declare namespace RepoPath {
 /**
  * Reads a path through `RepoPath`, into its parts.
  *
- * @category readers
+ * @category converting
  */
 export const readRepoPath = readerOf({ codec: RepoPath, name: "RepoPath" })
 
@@ -369,7 +363,6 @@ export const FolderPath = S.String.pipe(
   $I.annotate("FolderPath", { description: "A folder from the repository's root, with its closing slash" })
 )
 
-/** The decoded value of `FolderPath`. */
 export type FolderPath = typeof FolderPath.Type
 
 export declare namespace FolderPath {
@@ -384,7 +377,7 @@ export declare namespace FolderPath {
 /**
  * Reads a folder through `FolderPath`, with its closing slash.
  *
- * @category readers
+ * @category converting
  */
 export const readFolderPath = readerOf({ codec: FolderPath, name: "FolderPath" })
 
@@ -402,7 +395,6 @@ export const CodeFile = S.String.check(
   S.isPattern(/\.[cm]?[jt]sx?$/, { expected: "a TypeScript or JavaScript file" })
 ).pipe($I.annotate("CodeFile", { description: "A TypeScript or JavaScript file, by its name" }))
 
-/** The decoded value of `CodeFile`. */
 export type CodeFile = typeof CodeFile.Type
 
 export declare namespace CodeFile {
@@ -427,7 +419,6 @@ export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expec
   $I.annotate("TypeScriptFile", { description: "A TypeScript file, by its name" })
 )
 
-/** The decoded value of `TypeScriptFile`. */
 export type TypeScriptFile = typeof TypeScriptFile.Type
 
 export declare namespace TypeScriptFile {
@@ -454,7 +445,6 @@ export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test
   $I.annotate("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" })
 )
 
-/** The decoded value of `TestFile`. */
 export type TestFile = typeof TestFile.Type
 
 export declare namespace TestFile {
@@ -479,7 +469,6 @@ export const ConfigFile = S.String.check(
   S.isPattern(/(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/, { expected: "a tool's configuration file" })
 ).pipe($I.annotate("ConfigFile", { description: "A tool's configuration file, by its name" }))
 
-/** The decoded value of `ConfigFile`. */
 export type ConfigFile = typeof ConfigFile.Type
 
 export declare namespace ConfigFile {
@@ -516,7 +505,6 @@ export const InsideCheckout = S.String.check(
   })
 ).pipe($I.annotate("InsideCheckout", { description: "A path relative to a checkout that stays inside it" }))
 
-/** The decoded value of `InsideCheckout`. */
 export type InsideCheckout = typeof InsideCheckout.Type
 
 export declare namespace InsideCheckout {
@@ -547,7 +535,6 @@ export const PathCover = S.TaggedUnion({
   }
 }).pipe($I.annotate("PathCover", { description: "A folder with every file under it, or one file" }))
 
-/** The decoded value of `PathCover`. */
 export type PathCover = typeof PathCover.Type
 
 /** The encoded value of `PathCover` and of each member, written out. */
@@ -601,7 +588,6 @@ export const CoverPath = S.String.pipe(
   $I.annotate("CoverPath", { description: "A written path, read for the folder or file it covers" })
 )
 
-/** The decoded value of `CoverPath`. */
 export type CoverPath = typeof CoverPath.Type
 
 export declare namespace CoverPath {
@@ -639,7 +625,7 @@ export const isCoveredBy =
  * each comment blanked and each trailing comma dropped (`Sync.rules.ts`), then parsed and decoded through the
  * schema. Plain JSON is JSON with comments, so encoding writes JSON.
  *
- * @category schemas
+ * @category converting
  */
 export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
   S.String.pipe(
@@ -667,7 +653,7 @@ export const JsoncText = jsoncOf(S.Unknown).pipe(
  * Decodes JSON, or JSON with comments and trailing commas, through a schema. What does not decode is a sentence
  * naming the file.
  *
- * @category schemas
+ * @category converting
  */
 export const decodeJsonc =
   <Sch extends S.Constraint>(schema: Sch) =>
@@ -678,7 +664,6 @@ export const decodeJsonc =
       )
     )
 
-/** The decoded value of `JsoncText`. */
 export type JsoncText = typeof JsoncText.Type
 
 export declare namespace JsoncText {
@@ -746,7 +731,6 @@ export const Frontmatter = S.String.pipe(
   $I.annotate("Frontmatter", { description: "The fields of a Markdown file's frontmatter" })
 )
 
-/** The decoded value of `Frontmatter`. */
 export type Frontmatter = typeof Frontmatter.Type
 
 export declare namespace Frontmatter {
@@ -785,7 +769,6 @@ export const MarkdownTableRow = S.String.check(
   $I.annotate("MarkdownTableRow", { description: "The cells of one row of a Markdown table" })
 )
 
-/** The decoded value of `MarkdownTableRow`. */
 export type MarkdownTableRow = typeof MarkdownTableRow.Type
 
 export declare namespace MarkdownTableRow {

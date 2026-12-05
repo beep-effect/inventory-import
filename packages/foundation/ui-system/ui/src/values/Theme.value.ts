@@ -24,7 +24,6 @@ export const Theme = LiteralKit(["Light", "Dark", "System"]).pipe(
   })
 )
 
-/** The decoded value of `Theme`. */
 export type Theme = typeof Theme.Type
 
 export declare namespace Theme {

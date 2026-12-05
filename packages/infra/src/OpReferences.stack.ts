@@ -175,7 +175,7 @@ const loadReferences = Effect.fn("OpReferences.opEnvReferences")(function* (
 /**
  * The entry for a stack: `names` says which variables a stage reads as secrets.
  *
- * @category secrets
+ * @category constructors
  */
 export const opEnvReferences = (names: (stage: string) => ReadonlyArray<string>): OpEnvReferences =>
   new OpEnvReferences({ layer: Layer.unwrap(loadReferences(names)) })

@@ -212,7 +212,6 @@ export const ProxyVerdict = LiteralKit(["Reached", "Refused", "RefusedPlainHttp"
   $I.annotate("ProxyVerdict", { description: "What the refusing proxy did with one request" })
 )
 
-/** The decoded value of `ProxyVerdict`. */
 export type ProxyVerdict = typeof ProxyVerdict.Type
 
 export declare namespace ProxyVerdict {
@@ -356,7 +355,6 @@ export const RegistryAddress = S.String.pipe(
   $I.annotate("RegistryAddress", { description: "An address of the registry, read into its package and SHA-256" })
 )
 
-/** The decoded value of `RegistryAddress`. */
 export type RegistryAddress = typeof RegistryAddress.Type
 
 export declare namespace RegistryAddress {
@@ -381,7 +379,6 @@ export const PinnedSpec = S.String.check(
   S.isPattern(/^.+-[0-9a-f]{7}$/, { expected: "a version of the form <version>-<seven hex>" })
 ).pipe($I.annotate("PinnedSpec", { description: "A pinned version asked for, <version>-<seven hex>" }))
 
-/** The decoded value of `PinnedSpec`. */
 export type PinnedSpec = typeof PinnedSpec.Type
 
 export declare namespace PinnedSpec {
@@ -406,7 +403,6 @@ export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{7,40}$/, { expected: "seven to forty lowercase hex characters" })
 ).pipe($I.annotate("CommitSha", { description: "A commit of the library, seven to forty hex characters" }))
 
-/** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
 
 export declare namespace CommitSha {

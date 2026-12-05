@@ -107,7 +107,6 @@ export const children = (node: Node): ReadonlyArray<Node> =>
 export const TryForm = LiteralKit(["Catch", "Finally", "Both"]).pipe(
   $I.annotate("TryForm", { description: "Which clauses appear beside the try block" })
 )
-/** The decoded value of `TryForm`. */
 export type TryForm = typeof TryForm.Type
 export declare namespace TryForm {
   /**

@@ -22,7 +22,6 @@ export const HeldBy = LiteralKit(["Person", "Nobody", "Stored"]).pipe(
   })
 )
 
-/** The decoded value of `HeldBy`. */
 export type HeldBy = typeof HeldBy.Type
 export declare namespace HeldBy {
   /**

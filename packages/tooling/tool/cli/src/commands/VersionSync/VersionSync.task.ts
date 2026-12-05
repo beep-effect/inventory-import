@@ -111,7 +111,6 @@ export const VersionSpec = S.String.pipe(
   $I.annotate("WrittenVersionSpec", { description: "A version as written, read into its lead and version" })
 )
 
-/** The decoded value of `VersionSpec`. */
 export type VersionSpec = typeof VersionSpec.Type
 
 export declare namespace VersionSpec {
@@ -373,7 +372,7 @@ export const asWritten =
 /**
  * Compares every place a version or date is repeated with its source, and writes nothing.
  *
- * @category rules
+ * @category programs
  */
 export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effect.fn.Return<Plan, RepoError, Repo> {
   const repo = yield* Repo
@@ -875,7 +874,7 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
 /**
  * `version-sync`: plans, then names, writes or lists what differs, as the mode asks.
  *
- * @category rules
+ * @category programs
  */
 export const versionSync = Effect.fn("VersionSync.versionSync")(function* (
   mode: Mode

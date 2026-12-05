@@ -173,6 +173,10 @@ export declare namespace CollectionEntry {
 }
 
 /**
+ * An enrolled export that stands for no term, and says why
+ *
+ * **Details**
+ *
  * An enrolled export that stands for no term (decision 21): its own annotations carry `noTerm` with a closed reason,
  * such as the sign-in page's `Membership`, which holds no member id and so names no membership. Enrolled, a mark on
  * it is read by a gate; none of its fields carries one (P15).
@@ -217,7 +221,6 @@ export const EnrolmentEntry = EntryKind.mapMembers(() =>
     keyOf: (entry: RecordEntry | SchemeEntry | CollectionEntry | NoTermEntry): string => `${entry.file}#${entry.export}`
   }))
 )
-/** Runtime type of {@link EnrolmentEntry}. */
 export type EnrolmentEntry = typeof EnrolmentEntry.Type
 export declare namespace EnrolmentEntry {
   /**
@@ -232,7 +235,6 @@ export declare namespace EnrolmentEntry {
 export const Enrolment = S.Array(EnrolmentEntry.annotateKey({ description: "One enrolled export" })).pipe(
   $I.annotate("Enrolment", { description: "Every export gate 5 reads, and what each is enrolled as" })
 )
-/** Runtime type of {@link Enrolment}. */
 export type Enrolment = typeof Enrolment.Type
 export declare namespace Enrolment {
   /**
@@ -248,6 +250,10 @@ export declare namespace Enrolment {
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * A rule of gate 5
+ *
+ * **Details**
+ *
  * The rules gate 5 runs, by their names in report 14 section 6.5, P14 for report 05's V14 (party slice, step 3) and P15
  * for an export enrolled as standing for no term (step 7).
  */
@@ -268,7 +274,6 @@ export const PointerRule = LiteralKit([
   "P14",
   "P15"
 ]).pipe($I.annotate("PointerRule", { description: "A rule of gate 5" }))
-/** Runtime type of {@link PointerRule}. */
 export type PointerRule = typeof PointerRule.Type
 export declare namespace PointerRule {
   /**
@@ -339,6 +344,10 @@ export declare namespace Placement {
 }
 
 /**
+ * The vocabulary and metadata inspected by gate 5
+ *
+ * **Details**
+ *
  * What gate 5 reads: the decoded vocabulary and the prefix its CURIEs carry, the class whose instances are tenants
  * (P6), the slices a position may be deferred to (P9), the enrolment list, the schemas `Enrolled.data.ts` maps it to, the
  * variants of each enrolled `Model.Class`, and P13's table.
@@ -456,7 +465,6 @@ export const ConceptLocal = S.String.check(
   ),
   $I.annotate("ConceptLocal", { description: "A concept's local name decoded as its scheme key and notation" })
 )
-/** Runtime type of {@link ConceptLocal}. */
 export type ConceptLocal = typeof ConceptLocal.Type
 export declare namespace ConceptLocal {
   /**

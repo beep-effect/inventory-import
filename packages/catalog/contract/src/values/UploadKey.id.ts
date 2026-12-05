@@ -24,7 +24,6 @@ export const UploadKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pip
     description: "Chosen by the browser for one file: a begin sent again with the same key is the same upload"
   })
 )
-/** The decoded value of `UploadKey`. */
 export type UploadKey = typeof UploadKey.Type
 export declare namespace UploadKey {
   /**

@@ -106,7 +106,7 @@ const instead =
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const silencedSentence: (finding: SilencedFinding) => Line = SilencedFinding.match({
   Clean: ({ read }) =>
@@ -161,7 +161,7 @@ const placesIn = Effect.fn("Silenced.placesIn")(function* (
 /**
  * Reads every code file git would commit under `apps/` and `packages/`, tests included, but the copied components.
  *
- * @category rules
+ * @category programs
  */
 export const silenced = Effect.fn("Silenced.silenced")(function* (): Effect.fn.Return<
   ReadonlyArray<SilencedFinding>,

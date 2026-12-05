@@ -37,7 +37,7 @@ import { KindRow, MapFinding } from "./Map.schema.ts"
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const mapSentence: (finding: MapFinding) => Line = MapFinding.match({
   CopyMissing: ({ kind, file }) =>
@@ -147,7 +147,7 @@ const kindRows: ReadonlyArray<KindRow> = A.map(R.toEntries(kinds), ([ending, kin
  * Returns the findings: each wrong guide, each law and standard with no reach, then the page stale, written or   current.
  *
  *
- * @category rules
+ * @category programs
  */
 export const docsMap = Effect.fn("Map.check")(function* (input: {
   readonly laws: ReadonlyArray<LawRow>

@@ -36,7 +36,7 @@ const pathsOf = (stdout: string): ReadonlyArray<string> => A.filter(Str.split("\
 /**
  * Where this branch left `main`, and every file changed since.
  *
- * @category tasks
+ * @category programs
  */
 export const againstMain = Effect.fn("AgainstMain.base")(function* (): Effect.fn.Return<MainBase, RepoError, Repo> {
   const repo = yield* Repo

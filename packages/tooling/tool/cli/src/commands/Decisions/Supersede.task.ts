@@ -29,7 +29,7 @@ import { decisionFileOf, markedText, wantedMarks } from "./Supersession.rules.ts
 /**
  * The line each finding of `decisions supersede` prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const supersedeSentence: (finding: SupersedeFinding) => Line = SupersedeFinding.match({
   Marked: ({ file, entry, state }) => out(`decisions supersede  ${file}: superseded_by: ${entry}; state: ${state}`),
@@ -52,7 +52,7 @@ export const supersedeSentence: (finding: SupersedeFinding) => Line = SupersedeF
 /**
  * Marks each old decision the new decisions named (every decision when none is) supersede.
  *
- * @category tasks
+ * @category programs
  */
 export const supersedeDecisions = Effect.fn("Decisions.supersede")(function* (
   named: ReadonlyArray<string>

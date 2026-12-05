@@ -196,7 +196,7 @@ const notRead = (exceptions: ReadonlyArray<ScriptsException>) =>
 /**
  * The line each finding prints, for a law with `exceptions`.
  *
- * @category rendering
+ * @category formatting
  */
 export const scriptsSentence = (exceptions: ReadonlyArray<ScriptsException>): ((finding: ScriptsFinding) => Line) =>
   ScriptsFinding.match({
@@ -277,7 +277,7 @@ const answered = (problems: ReadonlyArray<ScriptsFinding>): ReadonlyArray<Script
  * Reads every file git would commit, from the repository's root, but what `exceptions` names: the command passes
  * `scriptsExceptions`, a test the ones its tree holds.
  *
- * @category rules
+ * @category programs
  */
 export const scripts = Effect.fn("Scripts.scripts")(function* (
   exceptions: ReadonlyArray<ScriptsException>
@@ -364,7 +364,7 @@ export const checkoutOf = Effect.fn("Scripts.checkoutOf")(function* (
  * nothing for a payload it cannot read, a file outside a checkout or that git ignores, or an exception; and nothing
  * when anything fails: the hook never stops a write it cannot judge.
  *
- * @category rules
+ * @category programs
  */
 export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
   function* (input: {
@@ -394,7 +394,7 @@ export const scriptsHook = Effect.fn("Scripts.scriptsHook")(
  * The hook's program: read the payload from standard input, and when the file is refused print why on standard error
  * and fail with `HookRefused`, whose exit code 2 tells Claude Code not to write it. Otherwise it prints nothing.
  *
- * @category use-cases
+ * @category programs
  */
 export const scriptsHookMain = Effect.fn("Scripts.scriptsHookMain")(function* (
   exceptions: ReadonlyArray<ScriptsException>

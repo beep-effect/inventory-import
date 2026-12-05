@@ -167,7 +167,7 @@ const formWords: (form: TryForm) => string = TryForm.match({
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const trySentence: (finding: TryFinding) => Line = TryFinding.match({
   Clean: () => out(`try:check OK  no try statement is written (${notRead})`),

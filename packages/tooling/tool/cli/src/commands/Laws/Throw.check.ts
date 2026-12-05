@@ -129,7 +129,7 @@ const instead =
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const throwSentence: (finding: ThrowFinding) => Line = ThrowFinding.match({
   Clean: () => out(`throw:check OK  no throw statement is written (${notRead})`),

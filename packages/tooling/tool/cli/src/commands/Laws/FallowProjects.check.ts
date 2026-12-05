@@ -163,7 +163,7 @@ export declare namespace FallowProjectsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const fallowProjectsSentence: (finding: FallowProjectsFinding) => Line = FallowProjectsFinding.match({
   Named: ({ count }) =>
@@ -199,7 +199,7 @@ const ignoredFolders = (patterns: ReadonlyArray<string>) =>
 /**
  * Compares the projects git would commit that compile files with the list the type-aware pass reads.
  *
- * @category rules
+ * @category programs
  */
 export const fallowProjects = Effect.fn("FallowProjects.fallowProjects")(function* (): Effect.fn.Return<
   ReadonlyArray<FallowProjectsFinding>,

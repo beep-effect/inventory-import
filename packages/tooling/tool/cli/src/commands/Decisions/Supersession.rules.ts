@@ -74,7 +74,7 @@ export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">)
 /**
  * Whether a value of a key of a file is one written before the freeze and kept (`Decisions.data.ts`).
  *
- * @category rules
+ * @category predicates
  */
 export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey; readonly value: unknown }): boolean =>
   A.some(legacyValues, (kept) => kept.file === input.file && kept.key === input.key && kept.value === input.value)

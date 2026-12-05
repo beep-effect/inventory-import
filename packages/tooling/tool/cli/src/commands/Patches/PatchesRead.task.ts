@@ -53,7 +53,7 @@ const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) =
  * Reads the patches workspace. A folder with no patch in it is no package's patches, so a package whose last patch
  * was dropped leaves nothing behind but its folder.
  *
- * @category rules
+ * @category programs
  */
 export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect.fn.Return<Patches, RepoError, Repo> {
   const repo = yield* Repo
@@ -141,7 +141,7 @@ export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
  * Whether a resolution names a file kept in the repository (`vendor/alchemy/alchemy.run-domain-734c27a.tgz`), and
  * not a version of a registry.
  *
- * @category rules
+ * @category predicates
  */
 export const isKeptFile = (appliesTo: string): boolean => Str.endsWith(".tgz")(appliesTo)
 
@@ -208,7 +208,7 @@ const failed: {
 /**
  * Runs `use` with a new empty folder outside the repository, and removes the folder afterwards whatever happened.
  *
- * @category rules
+ * @category programs
  */
 export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, E, R>(
   use: (dir: string) => Effect.Effect<Value, E, R>

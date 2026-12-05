@@ -29,7 +29,6 @@ export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).p
     description: "In use, not in use, or no longer stocked since a day"
   })
 )
-/** The decoded value of `StockingKind`. */
 export type StockingKind = typeof StockingKind.Type
 export declare namespace StockingKind {
   /**
@@ -86,7 +85,6 @@ export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactiv
     }
   })
 )
-/** The decoded value of `Stocking`. */
 export type Stocking = typeof Stocking.Type
 export declare namespace Stocking {
   /**

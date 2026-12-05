@@ -23,7 +23,6 @@ export const SuggestionId = Uuid.pipe(
   S.brand("SuggestionId"),
   $I.annotate("SuggestionId", { description: "A stored suggestion's id" })
 )
-/** The decoded value of `SuggestionId`. */
 export type SuggestionId = typeof SuggestionId.Type
 export declare namespace SuggestionId {
   /**

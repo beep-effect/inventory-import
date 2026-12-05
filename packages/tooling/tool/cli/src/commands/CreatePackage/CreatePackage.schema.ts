@@ -24,15 +24,18 @@ import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
 export { ContextLayer, Family, FamilyName, UiSystemLayer }
 
 /**
+ * A layer of a context or of a ui-system package
+ *
+ * **Details**
+ *
  * Every value `--layer` takes: a context's four and a ui-system package's two.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`create-package --layer`) and written to package.json beep.layer
 export const LayerName = LiteralKit(["contract", "domain", "host", "web", "review", "library"]).pipe(
   $I.annotate("LayerName", { description: "A layer of a context or of a ui-system package" })
 )
-/** The decoded value of `LayerName`. */
 export type LayerName = typeof LayerName.Type
 /** The encoded value of `LayerName`, written out. */
 export declare namespace LayerName {
@@ -40,11 +43,15 @@ export declare namespace LayerName {
 }
 
 /**
+ * What a foundation package is: browser, modeling, primitive, testing or typing
+ *
+ * **Details**
+ *
  * The kinds of a foundation package, as the folders under `packages/foundation` name them. `browser` is code that
  * runs in the browser and no other kind does (explorations/ideal-architecture/decisions/
  * 2026-11-29-create-package-offers-a-foundation-kind-browser.md).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`create-package --kind`), written to package.json beep.kind and a folder name
 export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "testing", "typing"]).pipe(
@@ -52,7 +59,6 @@ export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "t
     description: "What a foundation package is: browser, modeling, primitive, testing or typing"
   })
 )
-/** The decoded value of `FoundationKind`. */
 export type FoundationKind = typeof FoundationKind.Type
 /** The encoded value of `FoundationKind`, written out. */
 export declare namespace FoundationKind {
@@ -60,18 +66,21 @@ export declare namespace FoundationKind {
 }
 
 /**
+ * Where a package's code runs: node, browser (no screens) or screens
+ *
+ * **Details**
+ *
  * Where a new package's code runs, which sets its TypeScript project and its lint: on Node (a tool, a driver, a
  * model), in the browser with no screens (a foundation package of the kind `browser`), or in the browser with screens
  * (a context's web layer and a ui-system package).
  *
- * @category schemas
+ * @category models
  */
 export const PackageRuns = LiteralKit(["Node", "Browser", "Screens"]).pipe(
   $I.annotate("PackageRuns", {
     description: "Where a package's code runs: node, browser (no screens) or screens"
   })
 )
-/** The decoded value of `PackageRuns`. */
 export type PackageRuns = typeof PackageRuns.Type
 export declare namespace PackageRuns {
   /**
@@ -83,15 +92,18 @@ export declare namespace PackageRuns {
 }
 
 /**
+ * A package's or a context's name: pricing, stock-count
+ *
+ * **Details**
+ *
  * A package's own name, or a context's: small letters and digits in words joined by single hyphens,
  * starting with a letter, at most 40 characters.
  *
- * @category schemas
+ * @category models
  */
 export const PackageName = S.String.check(S.isPattern(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/), S.isMaxLength(40)).pipe(
   $I.annotate("PackageName", { description: "A package's or a context's name: pricing, stock-count" })
 )
-/** The decoded value of `PackageName`. */
 export type PackageName = typeof PackageName.Type
 export declare namespace PackageName {
   /**
@@ -103,9 +115,13 @@ export declare namespace PackageName {
 }
 
 /**
+ * The flags of one create-package run
+ *
+ * **Details**
+ *
  * What the command is asked: its flags, each from its closed list, before anything is checked against the family.
  *
- * @category schemas
+ * @category models
  */
 export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -164,9 +180,13 @@ const firstModule = ModuleName.pipe(
 )
 
 /**
+ * One layer of a context
+ *
+ * **Details**
+ *
  * A layer of a context: `@inventory/<context>-<layer>` at `packages/<context>/<layer>`.
  *
- * @category schemas
+ * @category models
  */
 export class ContextPackage extends S.Opaque<ContextPackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -192,9 +212,13 @@ export declare namespace ContextPackage {
 }
 
 /**
+ * A driver of an outside service
+ *
+ * **Details**
+ *
  * A driver: `@beep/<name>` at `packages/drivers/<name>`.
  *
- * @category schemas
+ * @category models
  */
 export class DriversPackage extends S.Opaque<DriversPackage, { readonly brand: unique symbol }>()(
   // literal-case: the beep.family words people write in each package.json
@@ -215,9 +239,13 @@ export declare namespace DriversPackage {
 }
 
 /**
+ * A product-neutral library
+ *
+ * **Details**
+ *
  * A foundation library: `@beep/<name>` at `packages/foundation/<kind>/<name>`.
  *
- * @category schemas
+ * @category models
  */
 export class FoundationPackage extends S.Opaque<FoundationPackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -241,9 +269,13 @@ export declare namespace FoundationPackage {
 }
 
 /**
+ * A tool of the repository
+ *
+ * **Details**
+ *
  * A tool of the repository: `@beep/<name>` at `packages/tooling/tool/<name>`, beside the repository's CLI.
  *
- * @category schemas
+ * @category models
  */
 export class ToolingPackage extends S.Opaque<ToolingPackage, { readonly brand: unique symbol }>()(
   // literal-case: the beep.family words people write in each package.json
@@ -264,9 +296,13 @@ export declare namespace ToolingPackage {
 }
 
 /**
+ * A package of the design system
+ *
+ * **Details**
+ *
  * A package of the design system: `@inventory/<name>` at `packages/foundation/ui-system/<name>`.
  *
- * @category schemas
+ * @category models
  */
 export class UiSystemPackage extends S.Opaque<UiSystemPackage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -292,9 +328,13 @@ export declare namespace UiSystemPackage {
 }
 
 /**
+ * The package a run makes, by its family
+ *
+ * **Details**
+ *
  * The one package a run makes, a case for each family.
  *
- * @category schemas
+ * @category models
  */
 export const PackageTarget = Family.mapMembers(() =>
   Tuple.make(ContextPackage, DriversPackage, FoundationPackage, ToolingPackage, UiSystemPackage)
@@ -302,7 +342,6 @@ export const PackageTarget = Family.mapMembers(() =>
   S.toTaggedUnion("family"),
   $I.annotate("PackageTarget", { description: "The package a run makes, by its family" })
 )
-/** The decoded value of `PackageTarget`. */
 export type PackageTarget = typeof PackageTarget.Type
 export declare namespace PackageTarget {
   /**
@@ -335,10 +374,14 @@ export const isDomain: (target: PackageTarget) => boolean = PackageTarget.match(
 const names = S.Record(S.String, S.String)
 
 /**
+ * What kind of package this is, for the laws
+ *
+ * **Details**
+ *
  * The `beep` block of a new package's `package.json`: its family, its context, layer or kind where the family has
  * one, and the modules of a package with module folders, its first one listed.
  *
- * @category schemas
+ * @category models
  */
 export class BeepMeta extends S.Opaque<BeepMeta, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -381,9 +424,13 @@ export declare namespace BeepMeta {
 }
 
 /**
+ * A new package's package.json
+ *
+ * **Details**
+ *
  * A new package's `package.json`, its keys in the order its siblings write them.
  *
- * @category schemas
+ * @category models
  */
 export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -431,14 +478,17 @@ export declare namespace PackageJson {
 }
 
 /**
+ * A new package's package.json as its text
+ *
+ * **Details**
+ *
  * `PackageJson` as the file's text: two spaces a level, as the formatter leaves a `package.json`.
  *
- * @category schemas
+ * @category models
  */
 export const PackageJsonText = S.fromJsonString(PackageJson, { space: 2 }).pipe(
   $I.annotate("PackageJsonText", { description: "A new package's package.json as its text" })
 )
-/** The decoded value of `PackageJsonText`. */
 export type PackageJsonText = typeof PackageJsonText.Type
 export declare namespace PackageJsonText {
   /**
@@ -453,10 +503,14 @@ const dryRun = S.Boolean.pipe(S.annotateKey({ description: "Whether the run writ
 const text = S.String.pipe(S.annotateKey({ description: "What to do, and where" }))
 
 /**
+ * What create-package made or would make, what it registered, and what is left to a person
+ *
+ * **Details**
+ *
  * What `create-package` says: the package, each file and root edit, what config-sync and the install did, and the
  * next steps a person takes.
  *
- * @category schemas
+ * @category models
  */
 export const CreatePackageFinding = S.TaggedUnion({
   Planned: {
@@ -482,7 +536,6 @@ export const CreatePackageFinding = S.TaggedUnion({
     description: "What create-package made or would make, what it registered, and what is left to a person"
   })
 )
-/** The decoded value of `CreatePackageFinding`. */
 export type CreatePackageFinding = typeof CreatePackageFinding.Type
 /** The encoded value of `CreatePackageFinding`, written out, and each of its cases. */
 export declare namespace CreatePackageFinding {

@@ -48,7 +48,6 @@ export const OlderHold = S.Union([
   $I.annotate("OlderHold", { description: "Why one of the person's rows was held, as an older page kept it" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `OlderHold`. */
 export type OlderHold = typeof OlderHold.Type
 export declare namespace OlderHold {
   export type Encoded =

@@ -22,7 +22,6 @@ export const MatchHow = LiteralKit(["Heading", "Person", "None"]).pipe(
     description: "Matched by its heading, chosen by a person, or not matched"
   })
 )
-/** The decoded value of `MatchHow`. */
 export type MatchHow = typeof MatchHow.Type
 export declare namespace MatchHow {
   /**

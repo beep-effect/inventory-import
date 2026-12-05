@@ -11,7 +11,7 @@ import { ForwardTarget } from "./Forward.schema.ts"
 /**
  * Each forwarded CLI's folder, entry and the line `beep --help` gives its group.
  *
- * @category data
+ * @category constants
  */
 export const forwardTargets: { readonly [Cli in Forwarded]: ForwardTarget } = {
   agents: ForwardTarget.make({

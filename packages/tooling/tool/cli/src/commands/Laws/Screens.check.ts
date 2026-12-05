@@ -129,7 +129,7 @@ export declare namespace ScreensFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const screensSentence: (finding: ScreensFinding) => Line = ScreensFinding.match({
   Listed: ({ names }) =>
@@ -151,7 +151,7 @@ export const screensSentence: (finding: ScreensFinding) => Line = ScreensFinding
 /**
  * Compares the packages with screens against both lists.
  *
- * @category rules
+ * @category programs
  */
 export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Return<
   ReadonlyArray<ScreensFinding>,

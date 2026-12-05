@@ -427,7 +427,6 @@ export const ExportPattern = S.String.check(
   $I.annotate("ExportPattern", { description: "An exports-map pattern key, read for its base and trailer" })
 )
 
-/** The decoded value of `ExportPattern`. */
 export type ExportPattern = typeof ExportPattern.Type
 
 export declare namespace ExportPattern {
@@ -458,7 +457,6 @@ export const TableProblem = S.TaggedUnion({
   StaleOverlay: { specifier: tableSpecifier }
 }).pipe($I.annotate("TableProblem", { description: "One way the curated tables disagree with what is installed" }))
 
-/** The decoded value of `TableProblem`. */
 export type TableProblem = typeof TableProblem.Type
 
 /** The encoded value of `TableProblem`, written out, and each of its cases. */

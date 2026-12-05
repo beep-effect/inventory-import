@@ -26,7 +26,6 @@ export const Step = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   })
 )
 
-/** The decoded value of `Step`. */
 export type Step = typeof Step.Type
 export declare namespace Step {
   /**

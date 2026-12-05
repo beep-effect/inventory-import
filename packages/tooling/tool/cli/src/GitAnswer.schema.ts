@@ -91,7 +91,6 @@ export const GrepHits = S.String.pipe(
   $I.annotate("GrepHits", { description: "The hits of git grep -n, each its file and its line" })
 )
 
-/** The decoded value of `GrepHits`. */
 export type GrepHits = typeof GrepHits.Type
 
 export declare namespace GrepHits {
@@ -106,7 +105,7 @@ export declare namespace GrepHits {
 /**
  * Reads `git grep -n`'s answer through `GrepHits`.
  *
- * @category readers
+ * @category converting
  */
 export const readGrepHits = readerOf({ codec: GrepHits, name: "GrepHits" })
 
@@ -170,7 +169,6 @@ export const PullMerges = S.String.pipe(
   $I.annotate("PullMerges", { description: "The merges of pull requests in a first-parent log" })
 )
 
-/** The decoded value of `PullMerges`. */
 export type PullMerges = typeof PullMerges.Type
 
 export declare namespace PullMerges {
@@ -185,7 +183,7 @@ export declare namespace PullMerges {
 /**
  * Reads a `--format=%H %P %s` log through `PullMerges`.
  *
- * @category readers
+ * @category converting
  */
 export const readPullMerges = readerOf({ codec: PullMerges, name: "PullMerges" })
 
@@ -255,7 +253,6 @@ export const MergeLines = S.String.pipe(
   $I.annotate("MergeLines", { description: "The merges of a log, each with its day and two parents" })
 )
 
-/** The decoded value of `MergeLines`. */
 export type MergeLines = typeof MergeLines.Type
 
 export declare namespace MergeLines {
@@ -270,7 +267,7 @@ export declare namespace MergeLines {
 /**
  * Reads a `--format=%H%x09%cs%x09%P` log through `MergeLines`.
  *
- * @category readers
+ * @category converting
  */
 export const readMergeLines = readerOf({ codec: MergeLines, name: "MergeLines" })
 
@@ -326,7 +323,6 @@ export const CommitSubjects = S.String.pipe(
   $I.annotate("CommitSubjects", { description: "The commits of a log, each with its subject" })
 )
 
-/** The decoded value of `CommitSubjects`. */
 export type CommitSubjects = typeof CommitSubjects.Type
 
 export declare namespace CommitSubjects {
@@ -341,7 +337,7 @@ export declare namespace CommitSubjects {
 /**
  * Reads a `--format=%H%x09%s` log through `CommitSubjects`.
  *
- * @category readers
+ * @category converting
  */
 export const readCommitSubjects = readerOf({ codec: CommitSubjects, name: "CommitSubjects" })
 
@@ -395,7 +391,6 @@ export const RemoteRefs = S.String.pipe(
   $I.annotate("RemoteRefs", { description: "The refs git ls-remote names" })
 )
 
-/** The decoded value of `RemoteRefs`. */
 export type RemoteRefs = typeof RemoteRefs.Type
 
 export declare namespace RemoteRefs {
@@ -410,7 +405,7 @@ export declare namespace RemoteRefs {
 /**
  * Reads `git ls-remote`'s answer through `RemoteRefs`.
  *
- * @category readers
+ * @category converting
  */
 export const readRemoteRefs = readerOf({ codec: RemoteRefs, name: "RemoteRefs" })
 
@@ -488,7 +483,6 @@ export const StatusEntries = S.String.pipe(
   $I.annotate("StatusEntries", { description: "The entries of git status --porcelain -z" })
 )
 
-/** The decoded value of `StatusEntries`. */
 export type StatusEntries = typeof StatusEntries.Type
 
 export declare namespace StatusEntries {
@@ -503,7 +497,7 @@ export declare namespace StatusEntries {
 /**
  * Reads `git status --porcelain -z`'s answer through `StatusEntries`.
  *
- * @category readers
+ * @category converting
  */
 export const readStatusEntries = readerOf({ codec: StatusEntries, name: "StatusEntries" })
 
@@ -525,7 +519,6 @@ export const StatusPaths = S.String.pipe(
   $I.annotate("StatusPaths", { description: "The paths git status --porcelain lists" })
 )
 
-/** The decoded value of `StatusPaths`. */
 export type StatusPaths = typeof StatusPaths.Type
 
 export declare namespace StatusPaths {
@@ -540,7 +533,7 @@ export declare namespace StatusPaths {
 /**
  * Reads `git status --porcelain`'s answer through `StatusPaths`.
  *
- * @category readers
+ * @category converting
  */
 export const readStatusPaths = readerOf({ codec: StatusPaths, name: "StatusPaths" })
 
@@ -607,7 +600,6 @@ export const Renames = S.String.pipe(
   $I.annotate("Renames", { description: "The renames git diff --name-status -M -z found" })
 )
 
-/** The decoded value of `Renames`. */
 export type Renames = typeof Renames.Type
 
 export declare namespace Renames {
@@ -622,7 +614,7 @@ export declare namespace Renames {
 /**
  * Reads `git diff --name-status -M -z`'s answer through `Renames`.
  *
- * @category readers
+ * @category converting
  */
 export const readRenames = readerOf({ codec: Renames, name: "Renames" })
 
@@ -695,7 +687,6 @@ export const RawChanges = S.String.pipe(
   $I.annotate("RawChanges", { description: "The changes git diff --raw -z lists" })
 )
 
-/** The decoded value of `RawChanges`. */
 export type RawChanges = typeof RawChanges.Type
 
 export declare namespace RawChanges {
@@ -732,7 +723,6 @@ export const CherryPickedFrom = S.String.pipe(
   $I.annotate("CherryPickedFrom", { description: "The commit a cherry-picked commit's message names" })
 )
 
-/** The decoded value of `CherryPickedFrom`. */
 export type CherryPickedFrom = typeof CherryPickedFrom.Type
 
 export declare namespace CherryPickedFrom {
@@ -747,7 +737,7 @@ export declare namespace CherryPickedFrom {
 /**
  * Reads a commit's message through `CherryPickedFrom`.
  *
- * @category readers
+ * @category converting
  */
 export const readCherryPickedFrom = readerOf({ codec: CherryPickedFrom, name: "CherryPickedFrom" })
 
@@ -775,7 +765,6 @@ export const BlobLines = S.String.pipe(
   $I.annotate("BlobLines", { description: "The blobs git cat-file --batch-check names, one a spec" })
 )
 
-/** The decoded value of `BlobLines`. */
 export type BlobLines = typeof BlobLines.Type
 
 export declare namespace BlobLines {

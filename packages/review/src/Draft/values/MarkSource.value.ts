@@ -20,7 +20,6 @@ export const MarkSource = LiteralKit([...FixSource.literals, "Unknown"]).pipe(
   })
 )
 
-/** The decoded value of `MarkSource`. */
 export type MarkSource = typeof MarkSource.Type
 export declare namespace MarkSource {
   /**

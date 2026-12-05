@@ -721,7 +721,7 @@ export declare namespace AssertionsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const assertionsSentence: (finding: AssertionsFinding) => Line = AssertionsFinding.match({
   Clean: ({ listed }) =>
@@ -749,7 +749,7 @@ export const assertionsLedger = ledgerShard("assertions")
  * Reads the configuration's lists and every code file git would commit, holding each listed file to the ledger at
  * `ledgerPath` (`assertionsLedger`; a test hands its own).
  *
- * @category rules
+ * @category programs
  */
 export const assertions = Effect.fn("Assertions.assertions")(function* (
   ledgerPath: string

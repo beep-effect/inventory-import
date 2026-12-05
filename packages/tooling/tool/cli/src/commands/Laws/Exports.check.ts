@@ -100,7 +100,7 @@ export declare namespace ExportsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const exportsSentence: (finding: ExportsFinding) => Line = ExportsFinding.match({
   Exact: ({ name, entries }) => out(`check-exports OK  ${name}: ${entries} exact entries`),
@@ -117,7 +117,7 @@ const intoVendored = (target: string): boolean =>
 /**
  * Checks the `package.json` of the folder the command was started in.
  *
- * @category rules
+ * @category programs
  */
 export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effect.fn.Return<
   ReadonlyArray<ExportsFinding>,

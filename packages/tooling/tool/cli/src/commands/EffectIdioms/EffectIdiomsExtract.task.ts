@@ -281,7 +281,7 @@ const readPackageEntry: {
  * Returns the installed modules and the effect version.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const extractEffectModules = Effect.fn("EffectIdioms.extractEffectModules")(function* (
   repoRoot: string

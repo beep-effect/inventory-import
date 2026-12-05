@@ -263,7 +263,6 @@ export const StatePath = S.String.pipe(
   $I.annotate("StatePath", { description: "The state file's path from the environment; none when it is empty" })
 )
 
-/** The decoded value of `StatePath`. */
 export type StatePath = typeof StatePath.Type
 
 export declare namespace StatePath {

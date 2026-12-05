@@ -204,7 +204,7 @@ export declare namespace VendorCheckFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const vendorCheckSentence: (finding: VendorCheckFinding) => Line = VendorCheckFinding.match({
   Matched: ({ files, packages, againstSource }) =>
@@ -303,7 +303,7 @@ const merge = (all: ReadonlyArray<Checked>): Checked => ({
 /**
  * Checks every vendored package; `source` is a beep-effect checkout to prove the recorded source hashes against.
  *
- * @category rules
+ * @category programs
  */
 export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
   source: O.Option<string>

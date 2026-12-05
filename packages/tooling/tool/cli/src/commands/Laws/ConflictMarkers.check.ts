@@ -123,7 +123,7 @@ export declare namespace ConflictMarkersFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const conflictMarkersSentence: (finding: ConflictMarkersFinding) => Line = ConflictMarkersFinding.match({
   Clean: () =>
@@ -141,7 +141,7 @@ export const conflictMarkersSentence: (finding: ConflictMarkersFinding) => Line 
  * Searches every file git would commit, tracked or new, and reads each Markdown file git names again for its code
  * blocks.
  *
- * @category rules
+ * @category programs
  */
 export const conflictMarkers = Effect.fn("ConflictMarkers.conflictMarkers")(function* (): Effect.fn.Return<
   ReadonlyArray<ConflictMarkersFinding>,

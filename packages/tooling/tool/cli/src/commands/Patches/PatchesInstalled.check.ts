@@ -91,7 +91,7 @@ export declare namespace PatchesInstalledFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Line = PatchesInstalledFinding.match({
   Held: ({ packages }) =>
@@ -129,7 +129,7 @@ export const packageOf = (key: string): string =>
 /**
  * Reads every package the root's `patchedDependencies` names as it is installed.
  *
- * @category rules
+ * @category programs
  */
 export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesInstalledFinding>,

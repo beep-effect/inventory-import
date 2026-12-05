@@ -65,7 +65,7 @@ export const decisionsFolderOf = (packet: string): string => (packet === "decisi
  * The decisions of the packets named (all of them when none is), a folder at a time: each with its date, its state
  * and its title, oldest first.
  *
- * @category tasks
+ * @category programs
  */
 export const listDecisions = Effect.fn("Decisions.list")(function* (
   packets: ReadonlyArray<string>
@@ -234,7 +234,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
  * many it cannot tell, each file listed (a decision without the fields, as every one written before them is); then how
  * many agree. An open decision has no answer yet and is only counted. Agreement is `agreementOf`'s.
  *
- * @category tasks
+ * @category programs
  */
 export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
   packets: ReadonlyArray<string>
@@ -291,7 +291,7 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
 /**
  * The line each finding of a move prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const moveSentence: (finding: MoveFinding) => Line = MoveFinding.match({
   Moved: ({ from, to }) => out(`decisions move  ${from}: an entry is now ${to}`),
@@ -327,7 +327,7 @@ const freeName = Effect.fn("Decisions.freeName")(function* (wanted: {
  * Moves what this branch added to each frozen log into files of the folder beside it, word for word, and puts the log
  * back as `base` has it. A log this branch changed in any other way is left alone and named.
  *
- * @category tasks
+ * @category programs
  */
 export const moveDecisions = Effect.fn("Decisions.move")(function* (
   base: string

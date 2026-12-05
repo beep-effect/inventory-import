@@ -203,7 +203,7 @@ export const planFinding = (printed: string): PlanFinding => {
 /**
  * What each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
   Keeps: ({ resources }) =>
@@ -225,7 +225,7 @@ export const planSentence: (finding: PlanFinding) => Line = PlanFinding.match({
 /**
  * Reads the file a workflow step wrote the plan to.
  *
- * @category rules
+ * @category programs
  */
 export const planCheck = Effect.fn("Infra.planCheck")(function* (
   file: string

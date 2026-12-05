@@ -81,7 +81,7 @@ const elsewhere = /(^|[\s;&|(])(cd|pushd)\s|--cwd|--filter/
  * of the folder the command starts in, and answers only there, at the root (the one `package.json` with a `beep`
  * script): a package's own scripts keep their names, and a command that changes its folder is let through.
  *
- * @category use-cases
+ * @category programs
  */
 export const scriptHookOutput = Effect.fn("Pr.scriptHookOutput")(function* (
   stdin: string
@@ -102,7 +102,7 @@ export const scriptHookOutput = Effect.fn("Pr.scriptHookOutput")(function* (
  * What the hook says of one payload: the refusal of its pull request body, of its push, or of a root script that has
  * left `package.json`, or nothing. It never fails.
  *
- * @category use-cases
+ * @category programs
  */
 export const prHookSays = Effect.fn("Pr.prHookSays")(
   function* (

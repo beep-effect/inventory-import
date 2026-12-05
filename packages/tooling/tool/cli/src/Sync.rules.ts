@@ -372,7 +372,6 @@ export const LocalPath = S.String.check(
   )
 ).pipe($I.annotate("LocalPath", { description: "A value that is a path on this disk, not an address or a name" }))
 
-/** The decoded value of `LocalPath`. */
 export type LocalPath = typeof LocalPath.Type
 
 export declare namespace LocalPath {

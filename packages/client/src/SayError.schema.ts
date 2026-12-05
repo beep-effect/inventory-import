@@ -26,7 +26,6 @@ export const HttpStatusKind = LiteralKit(["TooMany", "ServerFailed", "Other"]).p
     description: "What an HTTP status says: too many requests, a server's failure, or any other status"
   })
 )
-/** The decoded value of `HttpStatusKind`. */
 export type HttpStatusKind = typeof HttpStatusKind.Type
 export declare namespace HttpStatusKind {
   /**
@@ -51,7 +50,6 @@ export const TooManyStatus = S.Literal(429).pipe(
     description: "The status of an answer that says too many requests."
   })
 )
-/** The decoded value of `TooManyStatus`. */
 export type TooManyStatus = typeof TooManyStatus.Type
 export declare namespace TooManyStatus {
   /**
@@ -76,7 +74,6 @@ export const ServerStatus = S.Int.check(S.isGreaterThanOrEqualTo(500)).pipe(
     description: "The status of an answer that says the server failed."
   })
 )
-/** The decoded value of `ServerStatus`. */
 export type ServerStatus = typeof ServerStatus.Type
 export declare namespace ServerStatus {
   /**
@@ -101,7 +98,6 @@ export const StatusMayPass = S.Union([TooManyStatus, ServerStatus]).pipe(
     description: "An HTTP status that may pass on a later attempt."
   })
 )
-/** The decoded value of `StatusMayPass`. */
 export type StatusMayPass = typeof StatusMayPass.Type
 export declare namespace StatusMayPass {
   /**

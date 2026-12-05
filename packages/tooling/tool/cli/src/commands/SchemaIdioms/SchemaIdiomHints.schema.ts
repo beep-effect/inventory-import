@@ -39,7 +39,6 @@ export const HintablePath = S.String.check(
   )
 ).pipe($I.annotate("HintablePath", { description: "A TypeScript source file the schema idiom hint reads" }))
 
-/** The decoded value of `HintablePath`. */
 export type HintablePath = typeof HintablePath.Type
 
 export declare namespace HintablePath {

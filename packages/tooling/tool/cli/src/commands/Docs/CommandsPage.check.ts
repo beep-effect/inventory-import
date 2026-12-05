@@ -40,7 +40,7 @@ const page = "docs/commands.md"
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const commandsPageSentence: (finding: CommandsPageFinding) => Line = CommandsPageFinding.match({
   LawUnresolved: ({ task, line }) =>
@@ -85,7 +85,7 @@ const manifestsOf = Effect.fn("CommandsPage.manifests")(function* (): Effect.fn.
  * Returns the findings: each law whose line runs no command, then the page stale, written or current.
  *
  *
- * @category rules
+ * @category programs
  */
 export const commandsPage = Effect.fn("CommandsPage.check")(function* (input: {
   readonly targets: ReadonlyArray<LineTarget>

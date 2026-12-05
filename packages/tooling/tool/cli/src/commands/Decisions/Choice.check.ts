@@ -39,7 +39,7 @@ const decided =
 /**
  * The five fields as an answered decision writes them, under `state:`.
  *
- * @category rendering
+ * @category constants
  */
 export const answeredExample: string = A.join(
   [
@@ -57,7 +57,7 @@ export const answeredExample: string = A.join(
 /**
  * The two fields as an open decision writes them, under `state: open`.
  *
- * @category rendering
+ * @category constants
  */
 export const openExample: string = A.join(
   [
@@ -90,7 +90,7 @@ const listed = (keys: ReadonlyArray<ChoiceKey>): string => {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const choiceSentence: (finding: ChoiceFinding) => Line = ChoiceFinding.match({
   Missing: ({ file, line, state, keys }) =>
@@ -145,7 +145,7 @@ export const choiceSentence: (finding: ChoiceFinding) => Line = ChoiceFinding.ma
 /**
  * Every decision file's who-chose fields: each new one complete, every one in shape.
  *
- * @category rules
+ * @category programs
  */
 export const choices = Effect.fn("Decisions.choices")(function* (
   comparison?: DecisionComparison

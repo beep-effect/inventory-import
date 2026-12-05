@@ -17,7 +17,6 @@ export const FixSource = LiteralKit(["Rule", "Model"]).pipe(
   $I.annotate("FixSource", { description: "Who prepared a fix: a fixed rule or a model." })
 )
 
-/** The decoded value of `FixSource`. */
 export type FixSource = typeof FixSource.Type
 export declare namespace FixSource {
   /**

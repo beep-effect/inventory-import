@@ -34,7 +34,7 @@ import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
  * Environment variable naming the file that remembers which hints a session has already seen;
  * `beep hook schema-idiom` reads it, and names one per checkout when it is not set (`commands/Hook/EditHook.task.ts`).
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_IDIOM_STATE_ENV = "BEEP_SCHEMA_IDIOM_STATE"
 
@@ -42,7 +42,7 @@ export const SCHEMA_IDIOM_STATE_ENV = "BEEP_SCHEMA_IDIOM_STATE"
  * The schema idiom scanner of the idiom hook: name-tell hints of a schema field, keyed by `(field, kind)` and
  * rendered as one advisory message.
  *
- * @category configuration
+ * @category constants
  */
 export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
   id: "schema-idiom",

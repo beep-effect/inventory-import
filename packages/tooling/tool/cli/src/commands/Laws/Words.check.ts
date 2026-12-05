@@ -150,7 +150,7 @@ const notRead = `the UI packages' src/ and the app's src/web/ are read but tests
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const wordsSentence: (finding: WordsFinding) => Line = WordsFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -257,7 +257,7 @@ const placesIn = Effect.fn("Words.placesIn")(function* (at: {
  * Reads the house source of every UI package git would commit, from the repository's root, and holds what it finds to
  * the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const words = Effect.fn("Words.words")(function* (): Effect.fn.Return<
   ReadonlyArray<WordsFinding>,

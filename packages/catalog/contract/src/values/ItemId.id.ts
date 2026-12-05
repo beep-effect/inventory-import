@@ -23,7 +23,6 @@ export const ItemId = Uuid.pipe(
   S.brand("ItemId"),
   $I.annotate("ItemId", { description: "A stored item's id, given when an import created it" })
 )
-/** The decoded value of `ItemId`. */
 export type ItemId = typeof ItemId.Type
 export declare namespace ItemId {
   /**

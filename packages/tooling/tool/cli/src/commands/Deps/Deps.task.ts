@@ -806,7 +806,7 @@ const plural: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const depsSentence: (finding: DepsFinding) => Line = DepsFinding.match({
   Summary: ({ packages, dependencies, moving, held, skipped, written }) =>

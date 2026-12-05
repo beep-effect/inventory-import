@@ -21,7 +21,6 @@ export const ActivitySource = LiteralKit(["Read", ...FixSource.literals]).pipe(
   $I.annotate("ActivitySource", { description: "Who took a step of the run: the reader, a rule or a model" })
 )
 
-/** The decoded value of `ActivitySource`. */
 export type ActivitySource = typeof ActivitySource.Type
 export declare namespace ActivitySource {
   /**

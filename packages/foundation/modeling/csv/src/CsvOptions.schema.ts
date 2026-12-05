@@ -23,9 +23,13 @@ import { formulaSchemas } from "./internal/formula.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A field separator the reader knows
+ *
+ * **Details**
+ *
  * A field separator the reader knows: comma, semicolon, tab or vertical bar.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the delimiter characters themselves, written into and read from the file
 export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
@@ -60,6 +64,10 @@ export const delimiterName = CsvDelimiter.match({
 const defaultCandidates: readonly [CsvDelimiter, ...Array<CsvDelimiter>] = [",", "\t", "|", ";"]
 
 /**
+ * Find the delimiter from the first records
+ *
+ * **Details**
+ *
  * Find the delimiter from the first records, trying the candidates in order (papaparse's order by default).
  *
  * @category models
@@ -88,6 +96,10 @@ export declare namespace CsvDetectDelimiter {
 }
 
 /**
+ * Use one delimiter
+ *
+ * **Details**
+ *
  * Use one delimiter.
  *
  * @category models
@@ -112,9 +124,13 @@ export declare namespace CsvFixedDelimiter {
 }
 
 /**
+ * How the delimiter is chosen
+ *
+ * **Details**
+ *
  * How the delimiter is chosen.
  *
- * @category schemas
+ * @category models
  */
 export const CsvDelimiterChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectDelimiter, CsvFixedDelimiter))
@@ -137,9 +153,13 @@ export declare namespace CsvDelimiterChoice {
 }
 
 /**
+ * A text encoding the reader knows
+ *
+ * **Details**
+ *
  * The text encodings the reader knows. `effect/Schema` has no text-encoding schema, so they are named here.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
 export const CsvEncodingName = LiteralKit(["utf-8", "utf-16le", "utf-16be", "windows-1252"]).pipe(
@@ -160,6 +180,10 @@ export declare namespace CsvEncodingName {
 }
 
 /**
+ * Decide the encoding from the bytes
+ *
+ * **Details**
+ *
  * Decide the encoding from a byte-order mark, then from whether the bytes are valid UTF-8.
  *
  * @category models
@@ -182,6 +206,10 @@ export declare namespace CsvDetectEncoding {
 }
 
 /**
+ * Read the bytes in one encoding
+ *
+ * **Details**
+ *
  * Read the bytes in one encoding.
  *
  * @category models
@@ -206,9 +234,13 @@ export declare namespace CsvFixedEncoding {
 }
 
 /**
+ * How the encoding is chosen
+ *
+ * **Details**
+ *
  * How the encoding of bytes is chosen.
  *
- * @category schemas
+ * @category models
  */
 export const CsvEncodingChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectEncoding, CsvFixedEncoding))
@@ -231,10 +263,14 @@ export declare namespace CsvEncodingChoice {
 }
 
 /**
+ * Whether a misplaced quote is read past or stops the read
+ *
+ * **Details**
+ *
  * Whether a misplaced quote is read past (`Lenient`, the default) or stops the read (`Strict`, RFC 4180 as Effect's
  * `Csv` reads it).
  *
- * @category schemas
+ * @category models
  */
 export const CsvQuoteRule = LiteralKit(["Lenient", "Strict"]).pipe(
   $I.annotate("CsvQuoteRule", { description: "Whether a misplaced quote is read past or stops the read" })
@@ -272,10 +308,14 @@ export const judgeQuote: {
 )
 
 /**
+ * What happens to a record wider or narrower than the first
+ *
+ * **Details**
+ *
  * What happens to a record with more or fewer cells than the first: kept as written, padded with empty cells, or
  * refused. Kept and padded records are reported as warnings.
  *
- * @category schemas
+ * @category models
  */
 export const CsvRaggedRule = LiteralKit(["Keep", "Pad", "Reject"]).pipe(
   $I.annotate("CsvRaggedRule", { description: "What happens to a record wider or narrower than the first" })
@@ -314,9 +354,13 @@ export const judgeRagged: {
 )
 
 /**
+ * Whether a blank line is kept or skipped
+ *
+ * **Details**
+ *
  * Whether a blank line is kept as a record of one empty cell or skipped. A quoted empty cell (`""`) is never skipped.
  *
- * @category schemas
+ * @category models
  */
 export const CsvBlankLineRule = LiteralKit(["Keep", "Skip"]).pipe(
   $I.annotate("CsvBlankLineRule", { description: "Whether a blank line is kept or skipped" })
@@ -339,9 +383,13 @@ export declare namespace CsvBlankLineRule {
 }
 
 /**
+ * Which cells lose surrounding spaces
+ *
+ * **Details**
+ *
  * Which cells lose surrounding spaces: none, only unquoted ones, or all.
  *
- * @category schemas
+ * @category models
  */
 export const CsvTrimRule = LiteralKit(["None", "Unquoted", "All"]).pipe(
   $I.annotate("CsvTrimRule", { description: "Which cells lose surrounding spaces" })
@@ -404,6 +452,10 @@ const count: {
 )
 
 /**
+ * Caps that keep a hostile file in the typed channel
+ *
+ * **Details**
+ *
  * Caps that keep a hostile file in the typed channel. Text caps count UTF-16 units; the byte cap is a `ByteSize`.
  *
  * @category models
@@ -438,6 +490,10 @@ export declare namespace CsvLimits {
 }
 
 /**
+ * How a CSV is read
+ *
+ * **Details**
+ *
  * How a CSV is read. `CsvReadOptions.default` (every default) reads leniently and detects the delimiter and the
  * encoding.
  *
@@ -519,9 +575,13 @@ export declare namespace CsvReadOptions {
 }
 
 /**
+ * The line break written after each record
+ *
+ * **Details**
+ *
  * The line break written after each record.
  *
- * @category schemas
+ * @category models
  */
 export const CsvTerminator = CsvRecordEnd.pick(["Crlf", "Lf"]).pipe(
   $I.annotate("CsvTerminator", { description: "The line break written after each record" })
@@ -544,9 +604,13 @@ export declare namespace CsvTerminator {
 }
 
 /**
+ * Which cells are quoted when written
+ *
+ * **Details**
+ *
  * Which cells are quoted when written: only those that need it, or all.
  *
- * @category schemas
+ * @category models
  */
 export const CsvQuoteStyle = LiteralKit(["Minimal", "Always"]).pipe(
   $I.annotate("CsvQuoteStyle", { description: "Which cells are quoted when written" })
@@ -569,9 +633,13 @@ export declare namespace CsvQuoteStyle {
 }
 
 /**
+ * Whether a cell a spreadsheet would run as a formula is defused
+ *
+ * **Details**
+ *
  * Whether a written cell that a spreadsheet would run as a formula is defused with a leading apostrophe.
  *
- * @category schemas
+ * @category models
  */
 export const CsvFormulaGuard = LiteralKit(["None", "Apostrophe"]).pipe(
   $I.annotate("CsvFormulaGuard", { description: "Whether a cell a spreadsheet would run as a formula is defused" })
@@ -612,6 +680,10 @@ export const applyFormulaGuard: {
 )
 
 /**
+ * How a CSV is written
+ *
+ * **Details**
+ *
  * How a CSV is written. `CsvWriteOptions.default` writes commas, CRLF after every record, minimal quoting, no BOM
  * and no formula guard.
  *
@@ -672,6 +744,10 @@ export declare namespace CsvWriteOptions {
 }
 
 /**
+ * How a CSV codec reads and writes
+ *
+ * **Details**
+ *
  * The options of a CSV codec: how it reads and how it writes.
  *
  * @category models

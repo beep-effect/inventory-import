@@ -34,7 +34,6 @@ export const UploadDiscardKind = LiteralKit(["Discarded", "NothingToDiscard"]).p
     description: "An unfinished upload was deleted, or there was none (it had finished, or was already gone)"
   })
 )
-/** The decoded value of `UploadDiscardKind`. */
 export type UploadDiscardKind = typeof UploadDiscardKind.Type
 export declare namespace UploadDiscardKind {
   /**
@@ -74,7 +73,6 @@ export const UploadDiscard = UploadDiscardKind.mapMembers(() => Tuple.make(Uploa
   $I.annotate("UploadDiscard", { description: "Whether an unfinished upload was deleted" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `UploadDiscard`. */
 export type UploadDiscard = typeof UploadDiscard.Type
 export declare namespace UploadDiscard {
   /**

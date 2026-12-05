@@ -39,7 +39,6 @@ export const Family = LiteralKit(["context", "drivers", "foundation", "tooling",
     description: "A family the command makes packages of: a context's layer, a driver, a foundation library, a tool"
   })
 )
-/** The decoded value of `Family`. */
 export type Family = typeof Family.Type
 /** The encoded value of `Family`, written out. */
 export declare namespace Family {
@@ -60,7 +59,6 @@ export declare namespace Family {
 export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).pipe(
   $I.annotate("Singleton", { description: "A family with one package, which the command makes none of" })
 )
-/** The decoded value of `Singleton`. */
 export type Singleton = typeof Singleton.Type
 /** The encoded value of `Singleton`, written out. */
 export declare namespace Singleton {
@@ -90,7 +88,6 @@ export const FamilyName = LiteralKit([
   "web-kit",
   "app"
 ]).pipe($I.annotate("FamilyName", { description: "A family the repository knows, offered or refused" }))
-/** The decoded value of `FamilyName`. */
 export type FamilyName = typeof FamilyName.Type
 /** The encoded value of `FamilyName`, written out. */
 export declare namespace FamilyName {
@@ -110,7 +107,6 @@ export declare namespace FamilyName {
 export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pipe(
   $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
 )
-/** The decoded value of `ContextLayer`. */
 export type ContextLayer = typeof ContextLayer.Type
 /** The encoded value of `ContextLayer`, written out. */
 export declare namespace ContextLayer {
@@ -131,7 +127,6 @@ export declare namespace ContextLayer {
 export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
   $I.annotate("UiSystemLayer", { description: "A layer of a ui-system package: review or library" })
 )
-/** The decoded value of `UiSystemLayer`. */
 export type UiSystemLayer = typeof UiSystemLayer.Type
 /** The encoded value of `UiSystemLayer`, written out. */
 export declare namespace UiSystemLayer {

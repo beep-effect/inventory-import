@@ -24,7 +24,6 @@ export const NoticesKept = Notice.pipe(
     description: "One tab's notices as this browser keeps them; none is no entry"
   })
 )
-/** The decoded value of `NoticesKept`. */
 export type NoticesKept = typeof NoticesKept.Type
 export declare namespace NoticesKept {
   export type Encoded = ReadonlyArray<Notice.Encoded> | null

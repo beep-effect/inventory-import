@@ -328,7 +328,7 @@ const insteadOf: (use: PromiseUse) => string = PromiseUse.match({
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const promiseSentence: (finding: PromiseFinding) => Line = PromiseFinding.match({
   Clean: () => out(`promises:check OK  no Promise is written (${notRead})`),
@@ -424,7 +424,7 @@ const typedUses = Effect.fn("Promises.typedUses")(function* (
 /**
  * Reads every code file git would commit, from the repository's root, but what `promisesLeftOut` names.
  *
- * @category rules
+ * @category programs
  */
 export const promises = Effect.fn("Promises.promises")(function* (): Effect.fn.Return<
   ReadonlyArray<PromiseFinding>,

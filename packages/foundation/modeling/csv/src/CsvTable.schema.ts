@@ -22,9 +22,13 @@ import { $I } from "./internal/identity.ts"
 export const MAX_FIELDS = 1_000_000
 
 /**
+ * One cell's text, as written, never coerced
+ *
+ * **Details**
+ *
  * One cell's text as written in the file, never coerced: what "12" or "03/04/2026" means is the reader's business.
  *
- * @category schemas
+ * @category models
  */
 export const CsvCell = S.String.check(S.isMaxLength(MAX_TEXT_UNITS)).pipe(
   $I.annotate("CsvCell", { description: "One cell's text, as written, never coerced" })
@@ -75,9 +79,13 @@ export const needsQuotes: {
 )
 
 /**
+ * One record's cells; a blank line is one empty cell
+ *
+ * **Details**
+ *
  * One record's cells, never empty: a blank line reads as one empty cell.
  *
- * @category schemas
+ * @category models
  */
 export const CsvRecord = S.NonEmptyArray(CsvCell.annotateKey({ description: "One cell" }))
   .check(S.isMaxLength(MAX_FIELDS))
@@ -107,10 +115,14 @@ export declare namespace CsvRecord {
 export const isBlankRecord = (record: CsvRecord): boolean => record.length === 1 && Str.isEmpty(record[0])
 
 /**
+ * One row keyed by the first record's headings
+ *
+ * **Details**
+ *
  * One row of the header view: the first record's headings as keys, each mapped to that row's cell text, own
  * properties only (a heading named `__proto__` is data). The decoded side of `Csv.recordsFromString`.
  *
- * @category schemas
+ * @category models
  */
 export const CsvHeaderRow = S.Record(S.String, S.String).pipe(
   $I.annotate("CsvHeaderRow", { description: "One row keyed by the first record's headings" })
@@ -133,6 +145,10 @@ export declare namespace CsvHeaderRow {
 }
 
 /**
+ * The canonical decoded side of every CSV codec
+ *
+ * **Details**
+ *
  * The records of a CSV file in file order: the canonical decoded side of every codec.
  *
  * **Example** (A table and its width)

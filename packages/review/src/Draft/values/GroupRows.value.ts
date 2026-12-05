@@ -24,7 +24,6 @@ export const GroupRows = RowKey.pipe(
   })
 )
 
-/** The decoded value of `GroupRows`. */
 export type GroupRows = typeof GroupRows.Type
 export declare namespace GroupRows {
   /**

@@ -122,7 +122,7 @@ const notRead = `${A.join(orDieRead, " and ")} are read but tests and the kit's 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const orDieSentence: (finding: OrDieFinding) => Line = OrDieFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -195,7 +195,7 @@ const placesIn = Effect.fn("OrDie.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const orDie = Effect.fn("OrDie.orDie")(function* (): Effect.fn.Return<
   ReadonlyArray<OrDieFinding>,

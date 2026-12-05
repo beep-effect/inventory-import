@@ -33,7 +33,6 @@ export const RootPath = S.NonEmptyString.pipe(
   $I.annotate("RootPath", { description: "A path from the repository's root, the root itself written ." })
 )
 
-/** The decoded value of `RootPath`. */
 export type RootPath = typeof RootPath.Type
 
 export declare namespace RootPath {
@@ -54,7 +53,6 @@ export const FileLine = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
   $I.annotate("FileLine", { description: "A line of a file, counted from 1 at its top" })
 )
 
-/** The decoded value of `FileLine`. */
 export type FileLine = typeof FileLine.Type
 
 export declare namespace FileLine {
@@ -87,7 +85,6 @@ export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisi
   $I.annotate("CorpusFolder", { description: "A folder whose Markdown files are documents of the corpus" })
 )
 
-/** The decoded value of `CorpusFolder`. */
 export type CorpusFolder = typeof CorpusFolder.Type
 
 /** The encoded value of `CorpusFolder`, written out. */
@@ -108,7 +105,6 @@ export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
   $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" })
 )
 
-/** The decoded value of `FrontmatterHolds`. */
 export type FrontmatterHolds = typeof FrontmatterHolds.Type
 
 export declare namespace FrontmatterHolds {
@@ -156,7 +152,6 @@ export const Frontmatter = S.TaggedUnion({
   }
 }).pipe($I.annotate("CorpusFrontmatter", { description: "A document's frontmatter as YAML reads it" }))
 
-/** The decoded value of `Frontmatter`. */
 export type Frontmatter = typeof Frontmatter.Type
 
 /** `Frontmatter` and each case, written out. */
@@ -382,7 +377,6 @@ export const LinkTarget = S.TaggedUnion({
   }
 }).pipe($I.annotate("LinkTarget", { description: "What a link points at, resolved" }))
 
-/** The decoded value of `LinkTarget`. */
 export type LinkTarget = typeof LinkTarget.Type
 
 /** `LinkTarget` and each case, written out. */
@@ -521,7 +515,6 @@ export const FieldTarget = S.TaggedUnion({
   Legacy: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the frozen value stays a finding" })) }
 }).pipe($I.annotate("FieldTarget", { description: "The target of a link field or its refusal" }))
 
-/** The decoded value of `FieldTarget`. */
 export type FieldTarget = typeof FieldTarget.Type
 
 /** Each outcome as written. */
@@ -591,7 +584,6 @@ export const Edge = S.TaggedUnion({
   }
 }).pipe($I.annotate("Edge", { description: "One document pointing at another" }))
 
-/** The decoded value of `Edge`. */
 export type Edge = typeof Edge.Type
 
 /** `Edge` and each case, written out. */

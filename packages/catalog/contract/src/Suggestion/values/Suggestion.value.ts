@@ -102,7 +102,6 @@ export const Suggestion = SuggestionKind.mapMembers(() =>
   }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `Suggestion`. */
 export type Suggestion = typeof Suggestion.Type
 export declare namespace Suggestion {
   /**
@@ -172,7 +171,6 @@ export const NewSuggestion = SuggestionKind.mapMembers(() =>
   $I.annotate("NewSuggestion", { description: "A suggestion before it is stored: everything but its id" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `NewSuggestion`. */
 export type NewSuggestion = typeof NewSuggestion.Type
 export declare namespace NewSuggestion {
   /**

@@ -31,7 +31,6 @@ export const QueuedCommand = S.Union([
   $I.annotate("QueuedCommand", { description: "The model command carried by a queued review press" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `QueuedCommand`. */
 export type QueuedCommand = typeof QueuedCommand.Type
 export declare namespace QueuedCommand {
   export type Encoded =

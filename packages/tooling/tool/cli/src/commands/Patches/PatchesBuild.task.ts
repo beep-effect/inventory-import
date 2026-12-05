@@ -63,7 +63,7 @@ export declare namespace PatchesBuildFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patchesBuildSentence: (finding: PatchesBuildFinding) => Line = PatchesBuildFinding.match({
   Built: ({ built, patches }) =>
@@ -75,7 +75,7 @@ export const patchesBuildSentence: (finding: PatchesBuildFinding) => Line = Patc
 /**
  * Writes each package's file from its patches, and says which it wrote.
  *
- * @category rules
+ * @category programs
  */
 export const patchesBuild = Effect.fn("PatchesBuild.patchesBuild")(function* (): Effect.fn.Return<
   ReadonlyArray<PatchesBuildFinding>,

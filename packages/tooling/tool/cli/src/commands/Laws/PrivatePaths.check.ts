@@ -109,7 +109,7 @@ export declare namespace PrivatePathsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = PrivatePathsFinding.match({
   Clean: () =>
@@ -124,7 +124,7 @@ export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = Priv
 /**
  * Searches every text file git would commit.
  *
- * @category rules
+ * @category programs
  */
 export const privatePaths = Effect.fn("PrivatePaths.privatePaths")(function* (): Effect.fn.Return<
   ReadonlyArray<PrivatePathsFinding>,

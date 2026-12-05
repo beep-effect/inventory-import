@@ -78,7 +78,7 @@ export declare namespace TrackedIgnoredFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const trackedIgnoredSentence: (finding: TrackedIgnoredFinding) => Line = TrackedIgnoredFinding.match({
   Clean: () => out("tracked-ignored:check OK  no tracked file is one .gitignore names"),
@@ -94,7 +94,7 @@ export const trackedIgnoredSentence: (finding: TrackedIgnoredFinding) => Line = 
 /**
  * Asks git for every tracked file that `.gitignore` names.
  *
- * @category rules
+ * @category programs
  */
 export const trackedIgnored = Effect.fn("TrackedIgnored.trackedIgnored")(function* (): Effect.fn.Return<
   ReadonlyArray<TrackedIgnoredFinding>,

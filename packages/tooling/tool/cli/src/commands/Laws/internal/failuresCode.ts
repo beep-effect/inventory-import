@@ -122,7 +122,6 @@ export const BrowserCode = S.String.check(
   })
 ).pipe($I.annotate("BrowserCode", { description: "A file whose code runs in the browser, by its folder" }))
 
-/** The decoded value of `BrowserCode`. */
 export type BrowserCode = typeof BrowserCode.Type
 
 export declare namespace BrowserCode {

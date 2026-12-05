@@ -68,7 +68,6 @@ export const CorpusFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `CorpusFinding`. */
 export type CorpusFinding = typeof CorpusFinding.Type
 
 /** `CorpusFinding` and each case, written out. */
@@ -115,7 +114,7 @@ const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
 /**
  * The line each finding prints: a refusal to standard error, the rest to standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const corpusSentence: (finding: CorpusFinding) => Line = CorpusFinding.match({
   NoMapping: ({ file, line, reason }) =>
@@ -174,7 +173,7 @@ export const corpusFindings = (graph: DocumentGraph): ReadonlyArray<CorpusFindin
 /**
  * Reads the corpus and holds it.
  *
- * @category rules
+ * @category programs
  */
 export const corpusCheck = Effect.fn("Corpus.check")(function* (): Effect.fn.Return<
   ReadonlyArray<CorpusFinding>,

@@ -303,7 +303,7 @@ const plural: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patchesCheckSentence: (finding: PatchesCheckFinding) => Line = PatchesCheckFinding.match({
   Held: ({ patches, packages }) =>
@@ -525,7 +525,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
  * Checks every patch under the patches workspace against the root's `package.json`, `bun.lock`, the kept files and
  * what is installed.
  *
- * @category rules
+ * @category programs
  */
 export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesCheckFinding>,

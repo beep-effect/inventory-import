@@ -192,7 +192,7 @@ const read = `${A.join(screenFolders, ", ")} are read but ${A.join(fastRefreshLe
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const fastRefreshSentence: (finding: FastRefreshFinding) => Line = FastRefreshFinding.match({
   Clean: () => out(`fast-refresh:check OK  every file of screens exports components only (${read})`),
@@ -253,7 +253,7 @@ const placesIn = Effect.fn("FastRefresh.placesIn")(function* (
 /**
  * Runs the rule over the screen folders, from the repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const fastRefresh = Effect.fn("FastRefresh.fastRefresh")(function* (): Effect.fn.Return<
   ReadonlyArray<FastRefreshFinding>,

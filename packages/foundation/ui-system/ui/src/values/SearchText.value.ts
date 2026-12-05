@@ -35,7 +35,6 @@ export const SearchText = S.Union([
   $I.annotate("SearchText", { description: "A cell or search value read as search text, none as no text." })
 )
 
-/** The decoded value of `SearchText`. */
 export type SearchText = typeof SearchText.Type
 
 export declare namespace SearchText {

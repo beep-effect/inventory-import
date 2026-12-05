@@ -134,7 +134,7 @@ export const classifyEffectModules: {
  * Returns the twenty-two need slices and the README.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const generateEffectModuleIndexFiles = Effect.fn("EffectIdioms.generateEffectModuleIndexFiles")(function* (
   repoRoot: string

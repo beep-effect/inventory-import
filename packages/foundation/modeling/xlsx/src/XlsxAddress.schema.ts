@@ -32,9 +32,13 @@ export const MAX_COLUMN = 16_383
 export const MAX_ROW = 1_048_576
 
 /**
+ * A 0-based worksheet column, A being 0 and XFD 16,383
+ *
+ * **Details**
+ *
  * A 0-based column of a worksheet, `A` being 0 and `XFD` 16,383.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COLUMN })).pipe(
   $I.annotate("XlsxColumn", { description: "A 0-based worksheet column, A being 0 and XFD 16,383" })
@@ -57,9 +61,13 @@ export declare namespace XlsxColumn {
 }
 
 /**
+ * A worksheet row as Excel numbers it, from 1 to 1,048,576
+ *
+ * **Details**
+ *
  * A row of a worksheet as Excel numbers it, from 1.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxRowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_ROW })).pipe(
   $I.annotate("XlsxRowNumber", { description: "A worksheet row as Excel numbers it, from 1 to 1,048,576" })
@@ -146,10 +154,14 @@ const columnOfLetters = SchemaGetter.transformEffect<number, string>((uppercase)
 })
 
 /**
+ * A 0-based worksheet column from its letters
+ *
+ * **Details**
+ *
  * A column from the letters Excel shows for it, such as `AB`; lower case is accepted, and it encodes back to its
  * uppercase letters.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxColumnFromLetters = ColumnLetters.pipe(
   S.decodeTo(XlsxColumn, { decode: columnOfLetters, encode: SchemaGetter.transform(columnLetters) }),
@@ -175,6 +187,10 @@ const addressPattern = /^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$/
 const rangePattern = /^([^:]+)(?::([^:]+))?$/
 
 /**
+ * One cell's place on a sheet
+ *
+ * **Details**
+ *
  * One cell's place: its column and its row.
  *
  * **Example** (Parse and format)
@@ -228,9 +244,13 @@ const addressOfReference = SchemaGetter.transformEffect<XlsxAddress.Encoded, str
 )
 
 /**
+ * A cell's address from its reference, such as B7
+ *
+ * **Details**
+ *
  * A cell's address from the reference Excel writes, such as `B7` or `$B$7`; it encodes back to `B7`.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxAddressFromReference = S.String.pipe(
   S.decodeTo(XlsxAddress, { decode: addressOfReference, encode: SchemaGetter.transform(XlsxAddress.format) }),
@@ -254,6 +274,10 @@ export declare namespace XlsxAddressFromReference {
 }
 
 /**
+ * A rectangle of cells, by two opposite corners
+ *
+ * **Details**
+ *
  * A rectangle of cells, named by two opposite corners. A range read from a file or parsed from a reference has its
  * top-left corner first; one built by hand may have its corners either way round, and `ordered` puts them right.
  *
@@ -337,10 +361,14 @@ const rangeOfReference = SchemaGetter.transformEffect<XlsxRange.Encoded, string>
 )
 
 /**
+ * A range from its reference, such as A1:C3
+ *
+ * **Details**
+ *
  * A range from the reference Excel writes, such as `A1:C3` or `B2`, ordered; it encodes back to `A1:C3`, top-left
  * corner first.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxRangeFromReference = S.String.pipe(
   S.decodeTo(XlsxRange, { decode: rangeOfReference, encode: SchemaGetter.transform(XlsxRange.format) }),

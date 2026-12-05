@@ -51,7 +51,6 @@ import { $I } from "./internal/identity.ts"
 export const ClassKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
   $I.annotate("ClassKey", { description: "The local name of a class IRI, UpperCamelCase" })
 )
-/** Runtime type of {@link ClassKey}. */
 export type ClassKey = typeof ClassKey.Type
 
 export declare namespace ClassKey {
@@ -88,7 +87,6 @@ export declare namespace ClassKey {
 export const GistName = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,63}$/)).pipe(
   $I.annotate("GistName", { description: "The local name of a gist class" })
 )
-/** Runtime type of {@link GistName}. */
 export type GistName = typeof GistName.Type
 
 export declare namespace GistName {
@@ -125,7 +123,6 @@ export declare namespace GistName {
 export const GistPropertyName = S.String.check(S.isPattern(/^[a-z][A-Za-z0-9]{0,63}$/)).pipe(
   $I.annotate("GistPropertyName", { description: "The local name of a gist property" })
 )
-/** Runtime type of {@link GistPropertyName}. */
 export type GistPropertyName = typeof GistPropertyName.Type
 
 export declare namespace GistPropertyName {
@@ -162,7 +159,6 @@ export declare namespace GistPropertyName {
 export const SchemeKey = S.String.check(S.isPattern(/^[A-Z][A-Za-z0-9]{0,57}Scheme$/)).pipe(
   $I.annotate("SchemeKey", { description: "The local name of a concept scheme IRI, ending in Scheme" })
 )
-/** Runtime type of {@link SchemeKey}. */
 export type SchemeKey = typeof SchemeKey.Type
 
 export declare namespace SchemeKey {
@@ -212,7 +208,6 @@ export const PropertyKey = S.String.check(
     })
   )
 ).pipe($I.annotate("PropertyKey", { description: "The local name of a property IRI, lowerCamelCase" }))
-/** Runtime type of {@link PropertyKey}. */
 export type PropertyKey = typeof PropertyKey.Type
 
 export declare namespace PropertyKey {
@@ -249,7 +244,6 @@ export declare namespace PropertyKey {
 export const Notation = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/)).pipe(
   $I.annotate("Notation", { description: "The code a record stores for one concept" })
 )
-/** Runtime type of {@link Notation}. */
 export type Notation = typeof Notation.Type
 
 export declare namespace Notation {
@@ -287,7 +281,6 @@ export declare namespace Notation {
 export const TermKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)).pipe(
   $I.annotate("TermKey", { description: "The key a term has in its own table, or a concept's notation" })
 )
-/** Runtime type of {@link TermKey}. */
 export type TermKey = typeof TermKey.Type
 
 export declare namespace TermKey {
@@ -311,7 +304,6 @@ export declare namespace TermKey {
 export const Label = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(80)).pipe(
   $I.annotate("Label", { description: "A name for people, in English" })
 )
-/** Runtime type of {@link Label}. */
 export type Label = typeof Label.Type
 
 export declare namespace Label {
@@ -336,7 +328,6 @@ export declare namespace Label {
 export const Definition = S.Trimmed.check(S.isMinLength(12), S.isMaxLength(400)).pipe(
   $I.annotate("Definition", { description: "One sentence: the genus, then the difference" })
 )
-/** Runtime type of {@link Definition}. */
 export type Definition = typeof Definition.Type
 
 export declare namespace Definition {
@@ -370,7 +361,6 @@ export const KindTag = LiteralKit([
   "Category",
   "Value"
 ]).pipe($I.annotate("KindTag", { description: "The ontological category a class's instances fall under" }))
-/** Runtime type of {@link KindTag}. */
 export type KindTag = typeof KindTag.Type
 
 export declare namespace KindTag {
@@ -418,7 +408,6 @@ export declare namespace KindTag {
 export const XsdDatatype = S.TemplateLiteral(["xsd:", S.Literals(RdfVocab.xsd.terms)]).pipe(
   $I.annotate("XsdDatatype", { description: "A literal datatype the RDF registry holds, as an xsd CURIE" })
 )
-/** Runtime type of {@link XsdDatatype}. */
 export type XsdDatatype = typeof XsdDatatype.Type
 
 /** `XsdDatatype` on the wire. */
@@ -553,7 +542,6 @@ export const Deprecation = DeprecationKind.mapMembers(() => Tuple.make(ReplacedT
   S.toTaggedUnion("kind"),
   $I.annotate("Deprecation", { description: "A term's retirement: its successor, or why it has none" })
 )
-/** Runtime type of {@link Deprecation}. */
 export type Deprecation = typeof Deprecation.Type
 
 export declare namespace Deprecation {
@@ -669,7 +657,6 @@ export const ParentLink = ParentKind.mapMembers(() => Tuple.make(GistParent, Loc
   S.toTaggedUnion("kind"),
   $I.annotate("ParentLink", { description: "A class's one parent, or the stated reason it has none" })
 )
-/** Runtime type of {@link ParentLink}. */
 export type ParentLink = typeof ParentLink.Type
 
 export declare namespace ParentLink {
@@ -761,7 +748,6 @@ export const IdentityCriterion = IdentityKind.mapMembers(() => Tuple.make(Stated
   S.toTaggedUnion("kind"),
   $I.annotate("IdentityCriterion", { description: "What makes two instances of a class the same one" })
 )
-/** Runtime type of {@link IdentityCriterion}. */
 export type IdentityCriterion = typeof IdentityCriterion.Type
 
 export declare namespace IdentityCriterion {
@@ -848,7 +834,6 @@ export const RangeTarget = RangeKind.mapMembers(() => Tuple.make(ClassRange, Sch
   S.toTaggedUnion("kind"),
   $I.annotate("RangeTarget", { description: "The class or the scheme an object property's values come from" })
 )
-/** Runtime type of {@link RangeTarget}. */
 export type RangeTarget = typeof RangeTarget.Type
 
 export declare namespace RangeTarget {
@@ -902,7 +887,6 @@ export declare namespace GistPropertyParent {
 export const Evidence = LiteralKit(["Fixture"]).pipe(
   $I.annotate("Evidence", { description: "Where a property no record fills is shown in use" })
 )
-/** Runtime type of {@link Evidence}. */
 export type Evidence = typeof Evidence.Type
 
 export declare namespace Evidence {
@@ -929,7 +913,6 @@ export declare namespace Evidence {
 export const Designation = LiteralKit(["Name", "Email"]).pipe(
   $I.annotate("Designation", { description: "A label no identity criterion may rest on: a name or an email" })
 )
-/** Runtime type of {@link Designation}. */
 export type Designation = typeof Designation.Type
 
 export declare namespace Designation {
@@ -1241,7 +1224,6 @@ export const Namespace = S.String.check(
   S.isMaxLength(200),
   parsesAsHttpsUrl
 ).pipe($I.annotate("Namespace", { description: "The IRI every local key is appended to" }))
-/** Runtime type of {@link Namespace}. */
 export type Namespace = typeof Namespace.Type
 
 export declare namespace Namespace {
@@ -1280,7 +1262,6 @@ export const BaseIri = S.String.check(
   S.isMaxLength(200),
   parsesAsHttpsUrl
 ).pipe($I.annotate("BaseIri", { description: "The one IRI every other IRI of the vocabulary is derived from" }))
-/** Runtime type of {@link BaseIri}. */
 export type BaseIri = typeof BaseIri.Type
 
 export declare namespace BaseIri {
@@ -1415,7 +1396,6 @@ export const GistProperty = GistPropertyKind.mapMembers(() =>
   S.toTaggedUnion("kind"),
   $I.annotate("GistProperty", { description: "One admitted gist property, with gist's domain and range" })
 )
-/** Runtime type of {@link GistProperty}. */
 export type GistProperty = typeof GistProperty.Type
 
 export declare namespace GistProperty {

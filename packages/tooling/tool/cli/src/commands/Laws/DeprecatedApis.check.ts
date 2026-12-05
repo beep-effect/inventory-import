@@ -241,7 +241,7 @@ const fail = (message: string): Line => err(`deprecated:check FAIL  ${message}`)
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const deprecatedApisSentence: (finding: DeprecatedApisFinding) => Line = DeprecatedApisFinding.match({
   Clean: () => out("deprecated:check OK  no deprecated API is used (.agents/ and scratchpad/ are not read)"),
@@ -281,7 +281,7 @@ const oneLine = collapsedLine
 /**
  * Reads every code file git would commit, from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(function* (): Effect.fn.Return<
   ReadonlyArray<DeprecatedApisFinding>,

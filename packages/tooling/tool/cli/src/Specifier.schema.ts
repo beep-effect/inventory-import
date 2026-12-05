@@ -40,7 +40,6 @@ export const ModuleSpecifierKind = LiteralKit(["Relative", "Builtin", "Alias", "
   $I.annotate("ModuleSpecifierKind", { description: "What a module specifier names" })
 )
 
-/** The decoded value of `ModuleSpecifierKind`. */
 export type ModuleSpecifierKind = typeof ModuleSpecifierKind.Type
 
 export declare namespace ModuleSpecifierKind {
@@ -66,7 +65,6 @@ export const BuiltinScheme = LiteralKit(["node", "bun", "virtual", "cloudflare"]
   $I.annotate("BuiltinScheme", { description: "The scheme of a runtime's built-in module" })
 )
 
-/** The decoded value of `BuiltinScheme`. */
 export type BuiltinScheme = typeof BuiltinScheme.Type
 
 /** The encoded value of `BuiltinScheme`, written out. */
@@ -248,7 +246,6 @@ export const ModuleSpecifierParts = ModuleSpecifierKind.mapMembers(() =>
   $I.annotate("ModuleSpecifierParts", { description: "What a module specifier names, with its parts" })
 )
 
-/** The decoded value of `ModuleSpecifierParts`. */
 export type ModuleSpecifierParts = typeof ModuleSpecifierParts.Type
 
 export declare namespace ModuleSpecifierParts {
@@ -315,7 +312,6 @@ export const ModuleSpecifier = S.String.pipe(
   $I.annotate("ModuleSpecifier", { description: "A module specifier, read into what it names" })
 )
 
-/** The decoded value of `ModuleSpecifier`. */
 export type ModuleSpecifier = typeof ModuleSpecifier.Type
 
 export declare namespace ModuleSpecifier {
@@ -395,7 +391,6 @@ export const DependencySpecKind = LiteralKit(["Workspace", "Catalog", "Version",
   $I.annotate("DependencySpecKind", { description: "What a package.json dependency is written as" })
 )
 
-/** The decoded value of `DependencySpecKind`. */
 export type DependencySpecKind = typeof DependencySpecKind.Type
 
 export declare namespace DependencySpecKind {
@@ -421,7 +416,6 @@ export const VersionLead = LiteralKit(["^", "~"]).pipe(
   $I.annotate("VersionLead", { description: "The range mark before a version" })
 )
 
-/** The decoded value of `VersionLead`. */
 export type VersionLead = typeof VersionLead.Type
 
 /** The encoded value of `VersionLead`, written out. */
@@ -621,7 +615,6 @@ export const DependencySpecParts = DependencySpecKind.mapMembers(() =>
   $I.annotate("DependencySpecParts", { description: "What a dependency spec is, with its parts" })
 )
 
-/** The decoded value of `DependencySpecParts`. */
 export type DependencySpecParts = typeof DependencySpecParts.Type
 
 export declare namespace DependencySpecParts {
@@ -684,7 +677,6 @@ export const DependencySpec = S.String.pipe(
   $I.annotate("DependencySpec", { description: "A package.json dependency spec, read into what it is" })
 )
 
-/** The decoded value of `DependencySpec`. */
 export type DependencySpec = typeof DependencySpec.Type
 
 export declare namespace DependencySpec {

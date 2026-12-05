@@ -26,7 +26,6 @@ export const SuggestionByKind = LiteralKit(["Model", "Rule"]).pipe(
     description: "Who suggested it: a language model, or a rule"
   })
 )
-/** The decoded value of `SuggestionByKind`. */
 export type SuggestionByKind = typeof SuggestionByKind.Type
 export declare namespace SuggestionByKind {
   /**
@@ -70,7 +69,6 @@ export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(Suggest
   $I.annotate("SuggestionBy", { description: "Who suggested it: a model, named, or a rule" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `SuggestionBy`. */
 export type SuggestionBy = typeof SuggestionBy.Type
 export declare namespace SuggestionBy {
   /**

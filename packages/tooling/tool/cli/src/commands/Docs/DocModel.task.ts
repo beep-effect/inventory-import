@@ -67,7 +67,6 @@ export const ModelFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ModelFinding", { description: "What the documentation model's command reports" }))
 
-/** The decoded value of `ModelFinding`. */
 export type ModelFinding = typeof ModelFinding.Type
 
 /** `ModelFinding` and each case, written out. */
@@ -116,7 +115,7 @@ export declare namespace ModelFinding {
  * The line each finding prints, every one to standard output: an unresolved link is reported, not refused, until the
  * documentation check refuses it.
  *
- * @category rendering
+ * @category formatting
  */
 export const modelSentence: (finding: ModelFinding) => Line = ModelFinding.match({
   Inputs: ({ output }) => out(`docs model  wrote compiler input hash to ${output}`),
@@ -157,7 +156,7 @@ const lineAt =
 /**
  * Each link of a model that resolves to no record, with the line it is on, in the order of the records.
  *
- * @category rules
+ * @category programs
  */
 export const unresolvedFindings = Effect.fn("Docs.model.unresolved")(function* (
   model: DocModel.Encoded
@@ -245,7 +244,7 @@ const writeFingerprint = Effect.fn("Docs.writeFingerprint")(function* ({
 /**
  * Reads the packages, and writes their model where it is not current.
  *
- * @category tasks
+ * @category programs
  */
 export const docsModel = Effect.fn("Docs.model")(function* (
   options: ModelOptions

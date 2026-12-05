@@ -29,7 +29,6 @@ export const CellMarkState = LiteralKit(["Proposed", "Applied"]).pipe(
   $I.annotate("CellMarkState", { description: "A change that waits for the person, or one in force" })
 )
 
-/** The decoded value of `CellMarkState`. */
 export type CellMarkState = typeof CellMarkState.Type
 export declare namespace CellMarkState {
   /**
@@ -70,7 +69,6 @@ export const CellMark = CellMarkState.mapMembers(() => Tuple.make(ProposedMark, 
   $I.annotate("CellMark", { description: "How one cell differs from the file" })
 )
 
-/** The decoded value of `CellMark`. */
 export type CellMark = typeof CellMark.Type
 /** The mark a fix leaves when it is in force, retaining the original fix as evidence. */
 export const appliedMark: {

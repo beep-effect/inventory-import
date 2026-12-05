@@ -80,7 +80,6 @@ export const BoundName = S.TaggedUnion({
   Named: { imported: S.String.pipe(S.annotateKey({ description: "The export's own name" })), local, type }
 }).pipe($I.annotate("BoundName", { description: "One name an import statement binds" }))
 
-/** The decoded value of `BoundName`. */
 export type BoundName = typeof BoundName.Type
 
 /** The encoded value of `BoundName`, written out, and each of its cases. */
@@ -138,7 +137,6 @@ export const ModuleShape = LiteralKit(["Barrel", "Leaf", "Missing"]).pipe(
   $I.annotate("ModuleShape", { description: "What a specifier names in its installed package" })
 )
 
-/** The decoded value of `ModuleShape`. */
 export type ModuleShape = typeof ModuleShape.Type
 
 export declare namespace ModuleShape {

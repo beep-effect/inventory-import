@@ -60,7 +60,6 @@ export const Notice = S.TaggedUnion({
 }).pipe(
   $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" })
 )
-/** The decoded value of `Notice`. */
 export type Notice = typeof Notice.Type
 export declare namespace Notice {
   export type TakenUp = Extract<Notice, { readonly _tag: "TakenUp" }>

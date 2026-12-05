@@ -116,7 +116,6 @@ export const ParsedNode = ParsedKind.mapMembers(() =>
   S.toTaggedUnion("kind"),
   $I.annotate("ParsedNode", { description: "A subject or an object as a Turtle text states it" })
 )
-/** Runtime type of {@link ParsedNode}. */
 export type ParsedNode = typeof ParsedNode.Type
 export declare namespace ParsedNode {
   /**

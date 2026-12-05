@@ -138,7 +138,7 @@ export declare namespace SweepFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const sweepSentence: (finding: SweepFinding) => Line = SweepFinding.match({
   Place: ({ check, place }) => out(`${place}  ${check}`),
@@ -180,7 +180,7 @@ const linesOf = Effect.fnUntraced(function* (
 /**
  * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file excepted or not.
  *
- * @category rules
+ * @category programs
  */
 export const sweepPlaces = Effect.fn("Sweep.places")(function* (
   path: string
@@ -205,7 +205,7 @@ export const sweepPlaces = Effect.fn("Sweep.places")(function* (
 /**
  * `laws lower`: each swept ledger lowered to what the tree holds, never raised; a file that rose is named, not written.
  *
- * @category rules
+ * @category programs
  */
 export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Return<
   ReadonlyArray<SweepFinding>,
@@ -262,7 +262,7 @@ const isCode = S.is(CodeFile)
  * in a swept law,
  * with its lines, so an edit is answered while it is fresh. A file at or under its number says nothing.
  *
- * @category rules
+ * @category programs
  */
 export const sweepFiles = Effect.fn("Sweep.files")(function* (
   files: ReadonlyArray<string>

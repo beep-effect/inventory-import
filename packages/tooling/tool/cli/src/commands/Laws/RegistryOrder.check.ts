@@ -87,7 +87,7 @@ export declare namespace RegistryOrderFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const registryOrderSentence: (finding: RegistryOrderFinding) => Line = RegistryOrderFinding.match({
   Clean: () =>
@@ -118,7 +118,7 @@ export const outOfOrder = (input: {
 /**
  * Reads the root's two registries, and the tooling package's two where it has them.
  *
- * @category rules
+ * @category programs
  */
 export const registryOrder = Effect.fn("RegistryOrder.registryOrder")(function* (): Effect.fn.Return<
   ReadonlyArray<RegistryOrderFinding>,

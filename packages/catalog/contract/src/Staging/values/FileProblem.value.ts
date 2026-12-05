@@ -151,7 +151,6 @@ export const LongPart = LiteralKit(["Cells", "Headings"]).pipe(
     description: "cells: a piece of the file's rows. Headings: its column names and notes"
   })
 )
-/** The decoded value of `LongPart`. */
 export type LongPart = typeof LongPart.Type
 export declare namespace LongPart {
   /**
@@ -177,7 +176,6 @@ export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).pipe(
       "missing: a piece did not reach the server. Order: the pieces arrived out of order. Unsent: it could not be sent"
   })
 )
-/** The decoded value of `Incompleteness`. */
 export type Incompleteness = typeof Incompleteness.Type
 export declare namespace Incompleteness {
   /**

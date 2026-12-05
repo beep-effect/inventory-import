@@ -30,7 +30,6 @@ export const AnswerKind = LiteralKit(["Fix", "Pick", "Type", "None"]).pipe(
   })
 )
 
-/** The decoded value of `AnswerKind`. */
 export type AnswerKind = typeof AnswerKind.Type
 export declare namespace AnswerKind {
   /**
@@ -76,7 +75,6 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
   None: {}
 }).pipe($I.annotate("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
 
-/** The decoded value of `ProblemAnswer`. */
 export type ProblemAnswer = typeof ProblemAnswer.Type
 /** Each case of `ProblemAnswer`, and `ProblemAnswer` as it is encoded. */
 export declare namespace ProblemAnswer {

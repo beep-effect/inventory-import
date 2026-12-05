@@ -43,7 +43,7 @@ import {
 /**
  * Values as a sentence says them: `a`, `a or b`, `a, b or c`.
  *
- * @category rendering
+ * @category formatting
  */
 export const sayOr = (values: ReadonlyArray<string>): string =>
   A.match(values, {
@@ -168,7 +168,7 @@ export const beepOf: (target: PackageTarget) => BeepMeta = PackageTarget.match({
  * `src/web/`, which no shell writes: so the law reads such a package as no UI package, and so does the command
  * (`create-package apps --family drivers` takes no `--module`).
  *
- * @category rules
+ * @category predicates
  */
 export const takesModules = (target: PackageTarget): boolean => {
   const beep = beepOf(target)
@@ -320,7 +320,7 @@ export const runsOf: (target: PackageTarget) => PackageRuns = PackageTarget.matc
 /**
  * Whether a package has screens, so the app's two stylesheet lists name it: `runsOf` says `Screens`.
  *
- * @category rules
+ * @category predicates
  */
 export const hasScreens = (target: PackageTarget): boolean => runsOf(target) === "Screens"
 
@@ -447,7 +447,7 @@ const files = (count: number) => `${count} ${count === 1 ? "file" : "files"}`
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const createPackageSentence: (finding: CreatePackageFinding) => Line = CreatePackageFinding.match({
   Planned: ({ name, folder, dryRun }) =>

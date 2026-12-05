@@ -22,7 +22,6 @@ export const ColumnType = LiteralKit(["Text", "Number", "Boolean", "Select"]).pi
     description: "text is searched, number compared, boolean yes or no, select one of a fixed list of values"
   })
 )
-/** The decoded value of `ColumnType`. */
 export type ColumnType = typeof ColumnType.Type
 export declare namespace ColumnType {
   /**

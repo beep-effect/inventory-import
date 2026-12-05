@@ -169,7 +169,7 @@ const notRead = `the source of every UI package is read (a package's src/, an ap
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const atomBuildsSentence: (finding: AtomBuildsFinding) => Line = AtomBuildsFinding.match({
   // While the ledger lists a file, its builds are still there: the sentence says how many files hold them.
@@ -255,7 +255,7 @@ const longestFirst: Order.Order<string> = Order.flip(Order.mapInput(Order.Number
  * not one. git finds the files that write `const perKey` or `function perKey`; each in a workspace's `src/` (not a test,
  * not a declaration) is parsed, and kept when it exports a value named `perKey`.
  *
- * @category rules
+ * @category programs
  */
 export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effect.fn.Return<
   Result.Result<string, AtomBuildsFinding>,
@@ -311,7 +311,7 @@ export const perKeyHome = Effect.fn("AtomBuilds.perKeyHome")(function* (): Effec
  * Reads every source file git would commit in a UI package, not a test and not in the kit's vendored folders, from the
  * repository's root, and holds the builds it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const atomBuilds = Effect.fn("AtomBuilds.atomBuilds")(function* (): Effect.fn.Return<
   ReadonlyArray<AtomBuildsFinding>,

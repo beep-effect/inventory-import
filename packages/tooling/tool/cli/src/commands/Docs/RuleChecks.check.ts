@@ -36,7 +36,7 @@ export const standardsFolder = "docs/standards"
  * Returns the findings.
  *
  *
- * @category rules
+ * @category programs
  */
 export const ruleChecks = Effect.fn("RuleChecks.check")(function* (options: {
   readonly tree: HelpTree

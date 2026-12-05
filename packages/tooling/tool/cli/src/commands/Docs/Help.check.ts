@@ -32,7 +32,7 @@ const json = S.fromJsonString(HelpTree)
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const helpSentence: (finding: HelpFinding) => Line = HelpFinding.match({
   Lacks: ({ gap }) => err(`docs:check FAIL  ${gapSentence(gap)}`),
@@ -97,7 +97,7 @@ const forwardedTree = Effect.fn("Help.forwardedTree")(function* (
  * Returns the CLIs.
  *
  *
- * @category rules
+ * @category programs
  */
 export const helpTargets = Effect.fn("Help.targets")(function* (
   root: Command.Command.Any

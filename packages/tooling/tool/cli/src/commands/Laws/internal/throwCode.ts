@@ -33,7 +33,6 @@ export const throwHelper = "@beep/test-throw"
 export const ThrowForm = LiteralKit(["Throw", "Helper"]).pipe(
   $I.annotate("ThrowForm", { description: "The statement or helper reference found by the throw scanner" })
 )
-/** The decoded value of `ThrowForm`. */
 export type ThrowForm = typeof ThrowForm.Type
 export declare namespace ThrowForm {
   /**

@@ -47,7 +47,6 @@ export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
     description: "One item of a file: its row's number, and its part when the row holds several"
   })
 )
-/** The decoded value of `RowId`. */
 export type RowId = typeof RowId.Type
 export declare namespace RowId {
   /**

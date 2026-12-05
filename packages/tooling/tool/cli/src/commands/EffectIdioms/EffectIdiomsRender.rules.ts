@@ -20,14 +20,14 @@ import { EFFECT_NEED_TITLES } from "./EffectModuleNeeds.data.ts"
  * Directory, relative to the repository root, that holds the generated
  * module index.
  *
- * @category configuration
+ * @category constants
  */
 export const EFFECT_MODULE_INDEX_DIRECTORY = ".agents/skills/effect-first-development/references/module-index"
 
 /**
  * Text a row shows when the module ships no summary sentence.
  *
- * @category configuration
+ * @category constants
  */
 export const NO_SUMMARY = "(no summary shipped)"
 

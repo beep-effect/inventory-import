@@ -170,7 +170,7 @@ export declare namespace DiagnosticsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = DiagnosticsFinding.match({
   Clean: () => out(`diagnostics:check OK  no ${diagnosticDirective} directive is written (${notRead})`),
@@ -190,7 +190,7 @@ export const diagnosticsSentence: (finding: DiagnosticsFinding) => Line = Diagno
 /**
  * Reads every code file git would commit, from the repository's root, but what `diagnosticsLeftOut` names.
  *
- * @category rules
+ * @category programs
  */
 export const diagnostics = Effect.fn("Diagnostics.diagnostics")(function* (): Effect.fn.Return<
   ReadonlyArray<DiagnosticsFinding>,

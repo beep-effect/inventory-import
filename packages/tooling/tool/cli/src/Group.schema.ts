@@ -54,7 +54,6 @@ export const Group = LiteralKit([
     description: "A group of the repository's command line, named by the first word of a call"
   })
 )
-/** The decoded value of `Group`. */
 export type Group = typeof Group.Type
 /** The encoded value of `Group`, written out. */
 export declare namespace Group {

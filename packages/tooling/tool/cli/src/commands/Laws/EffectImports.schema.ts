@@ -28,7 +28,6 @@ export const BarrelKind = LiteralKit(["RootBarrel", "NestedBarrel"]).pipe(
   $I.annotate("BarrelKind", { description: "The root barrel, or a folder of modules" })
 )
 
-/** The decoded value of `BarrelKind`. */
 export type BarrelKind = typeof BarrelKind.Type
 
 export declare namespace BarrelKind {
@@ -256,7 +255,7 @@ export declare namespace ImportFault {
 /**
  * The sentence for one fault, ending with the line to write.
  *
- * @category rendering
+ * @category formatting
  */
 export const faultSentence: (fault: ImportFault) => string = ImportFault.match({
   UnknownPath: (fault) => `unknown-path: "${fault.source}" is not a path of the installed ${fault.package}`,
@@ -350,7 +349,7 @@ export declare namespace RepairLeft {
 /**
  * The sentence for what a repair left.
  *
- * @category rendering
+ * @category formatting
  */
 export const leftSentence: (left: RepairLeft) => string = RepairLeft.match({
   SharedName: () => "two modules would share one name: repair this file by hand",
@@ -449,7 +448,7 @@ export declare namespace EffectImportsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const effectImportsSentence: (finding: EffectImportsFinding) => Line = EffectImportsFinding.match({
   Wrote: ({ changed, files: read }) => out(`check-imports wrote ${changed} of ${read} files`),

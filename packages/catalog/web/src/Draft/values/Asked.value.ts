@@ -23,7 +23,6 @@ export const Asked = LiteralKit(["Since", "Saved", "Tabs", "Refused"]).pipe(
     description: "The question a group of decision lines asks"
   })
 )
-/** The decoded value of `Asked`. */
 export type Asked = typeof Asked.Type
 export declare namespace Asked {
   export type Encoded = "Since" | "Saved" | "Tabs" | "Refused"

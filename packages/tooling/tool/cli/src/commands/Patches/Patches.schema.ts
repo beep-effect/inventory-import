@@ -290,7 +290,6 @@ export const PatchText = S.String.pipe(
   $I.annotate("PatchText", { description: "A patch file's text, read as its header and the paths it touches" })
 )
 
-/** The decoded value of `PatchText`. */
 export type PatchText = typeof PatchText.Type
 
 export declare namespace PatchText {
@@ -421,7 +420,6 @@ export const PatchKey = S.String.pipe(
   $I.annotate("PatchKey", { description: "A patchedDependencies key, read into its package and resolution" })
 )
 
-/** The decoded value of `PatchKey`. */
 export type PatchKey = typeof PatchKey.Type
 
 export declare namespace PatchKey {
@@ -451,7 +449,6 @@ export const FileSpec = S.String.check(S.isPattern(/^file:/, { expected: "a spec
   $I.annotate("FileSpec", { description: "An override to a kept file, file:<path>, read for its path" })
 )
 
-/** The decoded value of `FileSpec`. */
 export type FileSpec = typeof FileSpec.Type
 
 export declare namespace FileSpec {

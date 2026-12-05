@@ -247,7 +247,6 @@ export const JavaVersionFromProbe = S.String.pipe(
   }),
   $I.annotate("JavaVersionFromProbe", { description: "The version text java -version names, if it names one" })
 )
-/** Runtime type of {@link JavaVersionFromProbe}. */
 export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
 export declare namespace JavaVersionFromProbe {
   /**
@@ -348,7 +347,6 @@ export const RobotResult = S.Union([
   S.toTaggedUnion("_tag"),
   $I.annotate("RobotResult", { description: "What one command of ROBOT came to: an exit, or a stop" })
 )
-/** Runtime type of {@link RobotResult}. */
 export type RobotResult = typeof RobotResult.Type
 export declare namespace RobotResult {
   /**
@@ -561,7 +559,6 @@ export declare namespace CacheFolderUnset {
 export const WorkStep = LiteralKit(["MakeWorkFolder", "WriteDocument"]).pipe(
   $I.annotate("WorkStep", { description: "A step of a run that writes to the temporary folder" })
 )
-/** Runtime type of {@link WorkStep}. */
 export type WorkStep = typeof WorkStep.Type
 export declare namespace WorkStep {
   /**
@@ -619,7 +616,6 @@ export declare namespace WorkFileNotWritten {
 export const MachineRead = LiteralKit(["ReadJar", "ListJavaInstallations", "ReadProfileReport"]).pipe(
   $I.annotate("MachineRead", { description: "A read of the machine's files the gate makes" })
 )
-/** Runtime type of {@link MachineRead}. */
 export type MachineRead = typeof MachineRead.Type
 export declare namespace MachineRead {
   /**
@@ -678,7 +674,6 @@ export declare namespace MachineNotRead {
 export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annotate("RobotCommand", { description: "The profile validation or reasoning command" })
 )
-/** Runtime type of {@link RobotCommand}. */
 export type RobotCommand = typeof RobotCommand.Type
 /** `RobotCommand` on the wire. */
 export declare namespace RobotCommand {
@@ -752,7 +747,6 @@ export class Machine extends Context.Service<Machine, MachineShape>()($I.id("Mac
 export const Verdict = LiteralKit(["Consistent", "Inconsistent"]).pipe(
   $I.annotate("Verdict", { description: "What the reasoner must find: consistent, or inconsistent" })
 )
-/** Runtime type of {@link Verdict}. */
 export type Verdict = typeof Verdict.Type
 export declare namespace Verdict {
   /**
@@ -775,7 +769,6 @@ export declare namespace Verdict {
 export const ReasonOutcome = LiteralKit(["Consistent", "Inconsistent", "Stopped"]).pipe(
   $I.annotate("ReasonOutcome", { description: "What one run of the reasoner came to" })
 )
-/** Runtime type of {@link ReasonOutcome}. */
 export type ReasonOutcome = typeof ReasonOutcome.Type
 export declare namespace ReasonOutcome {
   /**
@@ -814,7 +807,6 @@ export const ReasonOutcomeFromResult = RobotResult.pipe(
   }),
   $I.annotate("ReasonOutcomeFromResult", { description: "A reasoner's result read as its outcome" })
 )
-/** Runtime type of {@link ReasonOutcomeFromResult}. */
 export type ReasonOutcomeFromResult = typeof ReasonOutcomeFromResult.Type
 export declare namespace ReasonOutcomeFromResult {
   /**

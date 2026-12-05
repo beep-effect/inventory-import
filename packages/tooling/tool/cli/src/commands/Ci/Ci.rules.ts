@@ -97,7 +97,7 @@ export const ledgerBaseOutput: (base: LedgerBase) => ReadonlyArray<RunnerLine> =
 /**
  * What the base step says, on standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const ledgerBaseSentence: (base: LedgerBase) => string = LedgerBase.match({
   Candidate: ({ commit }) => `The bans' ledgers are compared with ${commit}`,
@@ -110,7 +110,7 @@ export const ledgerBaseSentence: (base: LedgerBase) => string = LedgerBase.match
 /**
  * The base step's warning when gh cannot list the branch's passing runs: the runner shows it, and the step goes on.
  *
- * @category rendering
+ * @category constants
  */
 export const ghWarning =
   "::warning::gh could not list this branch's passing runs, so the bans' ledgers fall back to the push's before or the law's own base"
@@ -145,7 +145,7 @@ export const sharedCacheEnv = (settings: CacheSettings): ReadonlyArray<RunnerLin
 /**
  * What the shared cache's step says.
  *
- * @category rendering
+ * @category formatting
  */
 export const sharedCacheSentence = (shared: O.Option<CacheSettings>): string =>
   O.match(shared, {
@@ -201,7 +201,7 @@ export const plainPin = (pin: RobotPin): Result.Result<PlainPin, string> =>
 /**
  * What the pin step says when a value of the pin is not plain, on standard error.
  *
- * @category rendering
+ * @category formatting
  */
 export const pinRefused = (key: string): string => `robot.lock.json has no plain ${key}`
 
@@ -292,7 +292,7 @@ export const stagingTurnOutput: (turn: StagingTurn) => ReadonlyArray<RunnerLine>
 /**
  * What staging's step says, and where: nothing for the newest commit that passed.
  *
- * @category rendering
+ * @category formatting
  */
 export const stagingTurnSaid: (turn: StagingTurn) => O.Option<StagingSaid> = StagingTurn.match({
   Unknown: () =>
@@ -371,7 +371,7 @@ export const referencePush: (move: ReferenceMove) => O.Option<string> = Referenc
 /**
  * What the step says of a move, and where: a refusal goes to standard error and stops the job.
  *
- * @category rendering
+ * @category formatting
  */
 export const referenceSaid: (move: ReferenceMove) => { readonly to: Stream; readonly text: string } =
   ReferenceMove.match({
@@ -437,7 +437,7 @@ export const releaseHead = (input: {
 /**
  * What production's step says on standard error when it refuses; nothing when the release may deploy.
  *
- * @category rendering
+ * @category formatting
  */
 export const releaseHeadRefusal: (head: ReleaseHead) => O.Option<string> = ReleaseHead.match({
   Unknown: ({ branch, tag }) => O.some(`git could not say where ${branch} and ${tag} are, so nothing is deployed.`),
@@ -451,7 +451,7 @@ export const releaseHeadRefusal: (head: ReleaseHead) => O.Option<string> = Relea
 /**
  * The first line of the security comment, by which the step finds its own comment again.
  *
- * @category rules
+ * @category constants
  */
 export const securityMarker = "<!-- fallow-security -->"
 
@@ -461,7 +461,7 @@ const cell = (evidence: string) => pipe(evidence, Str.replaceAll("|", "\\\\|"), 
 /**
  * The security comment's Markdown, as jq wrote it from fallow's report, with its last line break.
  *
- * @category rendering
+ * @category formatting
  */
 export const securityMarkdown = (report: SecurityReport): string => {
   const findings = report.security_findings
@@ -491,7 +491,7 @@ export const stickyComment = (comments: ReadonlyArray<IssueComment>): O.Option<I
 /**
  * The label on the nightly proofs' issue.
  *
- * @category rules
+ * @category constants
  */
 export const nightlyLabel = "proofs-nightly"
 
@@ -524,7 +524,7 @@ export const runAddress = (run: {
 /**
  * The comment or issue body: the job's sentence, then the run's address.
  *
- * @category rendering
+ * @category formatting
  */
 export const nightlyBody: {
   (address: string): (sentence: string) => string

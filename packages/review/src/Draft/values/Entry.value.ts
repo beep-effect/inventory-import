@@ -29,7 +29,6 @@ export const EntryType = LiteralKit(["Kind", "Group", "Rest", "Row"]).pipe(
   $I.annotate("EntryType", { description: "A kind's heading, a group of fixes, the end of the groups, or a row" })
 )
 
-/** The decoded value of `EntryType`. */
 export type EntryType = typeof EntryType.Type
 export declare namespace EntryType {
   /**
@@ -87,7 +86,6 @@ export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry
   $I.annotate("Entry", { description: "One line of the table or the phone queue" })
 )
 
-/** The decoded value of `Entry`. */
 export type Entry = typeof Entry.Type
 /** Each case of `Entry`, and `Entry` as it is encoded. */
 export declare namespace Entry {

@@ -22,7 +22,6 @@ export const ChangeSource = LiteralKit(["Rule", "Model", "Person"]).pipe(
     description: "Where the new value came from: a rule, a model's suggestion the person accepted, or the person"
   })
 )
-/** The decoded value of `ChangeSource`. */
 export type ChangeSource = typeof ChangeSource.Type
 export declare namespace ChangeSource {
   /**

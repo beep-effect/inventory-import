@@ -27,7 +27,6 @@ export const StoredChoiceKind = LiteralKit(["Undecided", "Keep", "Replace"]).pip
       "undecided: the person has not said. Keep: the stored item stays and the row is skipped. Replace: the file's row replaces it"
   })
 )
-/** The decoded value of `StoredChoiceKind`. */
 export type StoredChoiceKind = typeof StoredChoiceKind.Type
 export declare namespace StoredChoiceKind {
   /**
@@ -79,7 +78,6 @@ export const StoredChoice = StoredChoiceKind.mapMembers(() =>
   }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `StoredChoice`. */
 export type StoredChoice = typeof StoredChoice.Type
 export declare namespace StoredChoice {
   /**

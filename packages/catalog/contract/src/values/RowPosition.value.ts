@@ -30,7 +30,6 @@ export const RowPart = S.Int.check(S.isBetween({ minimum: 1, maximum: 9999 })).p
     examples: [2]
   })
 )
-/** The decoded value of `RowPart`. */
 export type RowPart = typeof RowPart.Type
 export declare namespace RowPart {
   /**
@@ -69,7 +68,6 @@ export const RowIdParts = S.Union([
     description: "A row id read into its row's number and, for one item of several, its part"
   })
 )
-/** The decoded value of `RowIdParts`. */
 export type RowIdParts = typeof RowIdParts.Type
 export declare namespace RowIdParts {
   /**
@@ -138,7 +136,6 @@ export const RowPositionFromRowId = RowIdParts.pipe(
     description: "A row id's text read as where its item is in the file"
   })
 )
-/** The decoded value of `RowPositionFromRowId`. */
 export type RowPositionFromRowId = typeof RowPositionFromRowId.Type
 export declare namespace RowPositionFromRowId {
   /**

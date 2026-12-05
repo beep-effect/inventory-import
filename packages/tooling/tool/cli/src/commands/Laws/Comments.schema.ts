@@ -85,7 +85,6 @@ export const GovernsLine = S.String.pipe(
   $I.annotate("GovernsLine", { description: "A governs entry as written: a file, maybe with #declaration" })
 )
 
-/** The decoded value of `GovernsLine`. */
 export type GovernsLine = typeof GovernsLine.Type
 
 export declare namespace GovernsLine {

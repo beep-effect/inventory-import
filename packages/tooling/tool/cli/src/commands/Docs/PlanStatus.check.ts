@@ -115,7 +115,7 @@ export declare namespace PlanStatusFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const planStatusSentence: (finding: PlanStatusFinding) => Line = PlanStatusFinding.match({
   NotOneWord: ({ file, line, cell }) =>
@@ -188,7 +188,7 @@ export function* planTables({ text, first }: { readonly text: string; readonly f
 /**
  * Every plan's status cells against the four words.
  *
- * @category rules
+ * @category programs
  */
 export const planStatus = Effect.fn("PlanStatus.check")(function* (): Effect.fn.Return<
   ReadonlyArray<PlanStatusFinding>,

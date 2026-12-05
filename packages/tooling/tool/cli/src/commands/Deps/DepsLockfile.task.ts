@@ -191,7 +191,7 @@ export const changedLines = (diff: string): ReadonlyArray<string> =>
 /**
  * Resolves a copy of the manifests and compares the lockfile bun writes with bun.lock.
  *
- * @category rules
+ * @category programs
  */
 export const depsLockfile = Effect.fn("DepsLockfile.depsLockfile")(function* (): Effect.fn.Return<
   ReadonlyArray<LockfileFinding>,
@@ -260,7 +260,7 @@ export const depsLockfile = Effect.fn("DepsLockfile.depsLockfile")(function* ():
 /**
  * What `deps lockfile` prints for a finding.
  *
- * @category rendering
+ * @category formatting
  */
 export const lockfileSentence: (finding: LockfileFinding) => Line = LockfileFinding.match({
   Current: ({ manifests }) =>

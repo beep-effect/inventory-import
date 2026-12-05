@@ -23,7 +23,6 @@ export const GroupPatches = Patch.pipe(
   })
 )
 
-/** The decoded value of `GroupPatches`. */
 export type GroupPatches = typeof GroupPatches.Type
 export declare namespace GroupPatches {
   /**

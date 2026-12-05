@@ -21,7 +21,6 @@ export const ItemFilterVariant = FilterVariant.pick(["text", "select", "number"]
     description: "How a column of the Items table is compared: searched text, one of a list, or a number"
   })
 )
-/** The decoded value of `ItemFilterVariant`. */
 export type ItemFilterVariant = typeof ItemFilterVariant.Type
 export declare namespace ItemFilterVariant {
   /**

@@ -38,7 +38,6 @@ import { $I } from "./internal/identity.ts"
 export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]+$/), S.isMaxLength(600)).pipe(
   $I.annotate("Iri", { description: "An absolute IRI" })
 )
-/** Runtime type of {@link Iri}. */
 export type Iri = typeof Iri.Type
 export declare namespace Iri {
   /**
@@ -191,7 +190,6 @@ export const ObjectNode = NodeKind.mapMembers(() =>
       })
   }))
 )
-/** Runtime type of {@link ObjectNode}. */
 export type ObjectNode = typeof ObjectNode.Type
 export declare namespace ObjectNode {
   /**

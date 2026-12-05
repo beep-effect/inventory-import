@@ -36,7 +36,6 @@ export const namesEachColumnOnce = S.makeFilter(
 export const ColumnCatalog = S.Array(CatalogColumn)
   .check(S.isMinLength(1), S.isMaxLength(40), namesEachColumnOnce)
   .pipe($I.annotate("ColumnCatalog", { description: "Every column of the table the assistant may use" }))
-/** The decoded value of `ColumnCatalog`. */
 export type ColumnCatalog = typeof ColumnCatalog.Type
 export declare namespace ColumnCatalog {
   /**

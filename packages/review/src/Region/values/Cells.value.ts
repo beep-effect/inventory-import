@@ -19,7 +19,6 @@ export const Cells = S.Record(ColumnKey, S.String).pipe(
   $I.annotate("Cells", { description: "The file's text by column id." })
 )
 
-/** The decoded value of `Cells`. */
 export type Cells = typeof Cells.Type
 export declare namespace Cells {
   /**

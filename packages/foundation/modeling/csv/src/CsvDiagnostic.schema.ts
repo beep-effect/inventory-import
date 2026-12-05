@@ -22,6 +22,10 @@ const record = CsvIndex.pipe(S.annotateKey({ description: "0-based record number
 const field = CsvIndex.pipe(S.annotateKey({ description: "0-based field within the record" }))
 
 /**
+ * A quote opened a field and the input ended
+ *
+ * **Details**
+ *
  * A quote opened a field and the input ended before it closed. Always fatal: the rest of the file would run into one
  * cell.
  *
@@ -48,6 +52,10 @@ export declare namespace UnterminatedQuote {
 }
 
 /**
+ * A quote inside a field that did not start with one
+ *
+ * **Details**
+ *
  * A quote inside a field that did not start with one. Read past as text when quotes are lenient.
  *
  * @category models
@@ -73,6 +81,10 @@ export declare namespace StrayQuote {
 }
 
 /**
+ * A closing quote followed by something other than a delimiter or a line break
+ *
+ * **Details**
+ *
  * A closing quote followed by something other than a delimiter or a line break. When quotes are lenient the quote is
  * kept as text and the field stays quoted, as spreadsheet programs and papaparse read it.
  *
@@ -104,6 +116,10 @@ export declare namespace TextAfterClosingQuote {
 const recordWidth = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_FIELDS }))
 
 /**
+ * A record wider or narrower than the first
+ *
+ * **Details**
+ *
  * A record with more or fewer cells than the first record.
  *
  * @category models
@@ -143,6 +159,10 @@ export declare namespace RaggedRecord {
 const lineBreak = CsvRecordEnd.omit(["EndOfInput"])
 
 /**
+ * Records end in more than one way
+ *
+ * **Details**
+ *
  * The file ends its records in more than one way (say CRLF, then a lone LF). Reported once, at the first change.
  *
  * @category models
@@ -173,6 +193,10 @@ export declare namespace MixedTerminators {
 }
 
 /**
+ * Invalid UTF-8 where UTF-8 was chosen
+ *
+ * **Details**
+ *
  * Bytes that are not UTF-8 where UTF-8 was fixed or already chosen.
  *
  * @category models
@@ -197,6 +221,10 @@ export declare namespace InvalidUtf8 {
 }
 
 /**
+ * A heading with no text
+ *
+ * **Details**
+ *
  * A heading with no text, in the header view.
  *
  * @category models
@@ -220,6 +248,10 @@ export declare namespace EmptyHeader {
 }
 
 /**
+ * A heading used twice
+ *
+ * **Details**
+ *
  * A heading used twice, in the header view.
  *
  * @category models
@@ -254,9 +286,13 @@ export declare namespace DuplicateHeader {
 }
 
 /**
+ * Which text cap a read ran into
+ *
+ * **Details**
+ *
  * Which text cap a read ran into.
  *
- * @category schemas
+ * @category models
  */
 export const CsvTextLimit = LiteralKit(["Records", "FieldsPerRecord", "FieldLength", "RecordLength"]).pipe(
   $I.annotate("CsvTextLimit", { description: "Which text cap a read ran into" })
@@ -291,6 +327,10 @@ export const textLimitName = CsvTextLimit.match({
 })
 
 /**
+ * The text went past one of its caps
+ *
+ * **Details**
+ *
  * The text went past one of its caps. Always fatal: a cap keeps a hostile file in the typed channel.
  *
  * @category models
@@ -319,6 +359,10 @@ export declare namespace LimitExceeded {
 }
 
 /**
+ * The input had more bytes than its cap
+ *
+ * **Details**
+ *
  * The input had more bytes than its cap allows.
  *
  * @category models
@@ -351,9 +395,13 @@ export declare namespace TooManyBytes {
 }
 
 /**
+ * What a read can go past
+ *
+ * **Details**
+ *
  * What a read can go past and still return its table.
  *
- * @category schemas
+ * @category models
  */
 export const CsvWarningFinding = LiteralKit(["StrayQuote", "TextAfterClosingQuote", "RaggedRecord", "MixedTerminators"])
   .mapMembers(() => Tuple.make(StrayQuote, TextAfterClosingQuote, RaggedRecord, MixedTerminators))
@@ -380,9 +428,13 @@ export declare namespace CsvWarningFinding {
 }
 
 /**
+ * What stops a read
+ *
+ * **Details**
+ *
  * What stops a read.
  *
- * @category schemas
+ * @category models
  */
 export const CsvFatalFinding = LiteralKit([
   "UnterminatedQuote",
@@ -436,6 +488,10 @@ export declare namespace CsvFatalFinding {
 }
 
 /**
+ * An oddity the read went past
+ *
+ * **Details**
+ *
  * An oddity the read went past; the person is told.
  *
  * @category models
@@ -460,6 +516,10 @@ export declare namespace CsvWarning {
 }
 
 /**
+ * A problem that stopped the read
+ *
+ * **Details**
+ *
  * A problem that stopped the read.
  *
  * @category models
@@ -484,6 +544,10 @@ export declare namespace CsvFatal {
 }
 
 /**
+ * One finding and how serious
+ *
+ * **Details**
+ *
  * One finding and how serious it is.
  *
  * **Example** (Build and describe a warning)
@@ -497,7 +561,7 @@ export declare namespace CsvFatal {
  * describeFinding(warning.finding) // => 'a quote (") inside a field that did not start with one, at 1:4'
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const CsvDiagnostic = LiteralKit(["Warning", "Fatal"])
   .mapMembers(() => Tuple.make(CsvWarning, CsvFatal))
@@ -520,9 +584,13 @@ export declare namespace CsvDiagnostic {
 }
 
 /**
+ * Any finding a read can make
+ *
+ * **Details**
+ *
  * Any finding a read can make, warning or fatal: the ten kinds in one closed union.
  *
- * @category schemas
+ * @category models
  */
 export const CsvFinding = LiteralKit([
   "UnterminatedQuote",

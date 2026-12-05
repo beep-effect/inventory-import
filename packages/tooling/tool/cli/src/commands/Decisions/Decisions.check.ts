@@ -55,7 +55,7 @@ const listed =
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const decisionsSentence: (finding: DecisionsFinding) => Line = DecisionsFinding.match({
   FrozenChanged: ({ file }) =>
@@ -218,7 +218,7 @@ export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect
 /**
  * The frozen logs against their hashes, new logs, and each decision file's name and frontmatter.
  *
- * @category rules
+ * @category programs
  */
 export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
   readonly members: ReadonlyArray<string>

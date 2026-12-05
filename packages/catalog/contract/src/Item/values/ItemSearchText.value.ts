@@ -53,7 +53,6 @@ export const ItemSearchText = S.String.check(S.isMaxLength(maxSearch)).pipe(
       "Words to find in an item's name, SKU or description, in any order, ignoring case and accents; empty for no search"
   })
 )
-/** The decoded value of `ItemSearchText`. */
 export type ItemSearchText = typeof ItemSearchText.Type
 export declare namespace ItemSearchText {
   /**

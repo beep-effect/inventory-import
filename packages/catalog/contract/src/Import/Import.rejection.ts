@@ -428,7 +428,6 @@ export const UploadRejection = S.Union([Forbidden, UploadNotFound]).pipe(
   $I.annotate("UploadRejection", { description: "Why a piece of an upload, or its finish, is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `UploadRejection`. */
 export type UploadRejection = typeof UploadRejection.Type
 export declare namespace UploadRejection {
   /**
@@ -452,7 +451,6 @@ export const SuggestRejection = S.Union([Forbidden, ImportNotFound, AlreadyImpor
   $I.annotate("SuggestRejection", { description: "Why asking the model for suggestions is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `SuggestRejection`. */
 export type SuggestRejection = typeof SuggestRejection.Type
 export declare namespace SuggestRejection {
   /**
@@ -476,7 +474,6 @@ export const DecideRejection = S.Union([Forbidden, ImportNotFound, AlreadyImport
   $I.annotate("DecideRejection", { description: "Why saving the review's decisions is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `DecideRejection`. */
 export type DecideRejection = typeof DecideRejection.Type
 export declare namespace DecideRejection {
   /**
@@ -510,7 +507,6 @@ export const CommitRejection = S.Union([
   RevisionAhead,
   DraftBusy
 ]).pipe($I.annotate("CommitRejection", { description: "Why a confirm is refused" }), S.toTaggedUnion("_tag"))
-/** The decoded value of `CommitRejection`. */
 export type CommitRejection = typeof CommitRejection.Type
 export declare namespace CommitRejection {
   /**
@@ -541,7 +537,6 @@ export const TakeBackRejection = S.Union([Forbidden, ImportNotFound, DraftMoved,
   $I.annotate("TakeBackRejection", { description: "Why taking a confirmed import back is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `TakeBackRejection`. */
 export type TakeBackRejection = typeof TakeBackRejection.Type
 export declare namespace TakeBackRejection {
   /**
@@ -565,7 +560,6 @@ export const ReopenRejection = S.Union([Forbidden, ImportNotFound, DraftBusy]).p
   $I.annotate("ReopenRejection", { description: "Why reopening a taken-back import is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `ReopenRejection`. */
 export type ReopenRejection = typeof ReopenRejection.Type
 export declare namespace ReopenRejection {
   /**
@@ -589,7 +583,6 @@ export const RemoveRejection = S.Union([Forbidden, ImportNotFound, ImportKept, D
   $I.annotate("RemoveRejection", { description: "Why removing an import is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `RemoveRejection`. */
 export type RemoveRejection = typeof RemoveRejection.Type
 export declare namespace RemoveRejection {
   /**

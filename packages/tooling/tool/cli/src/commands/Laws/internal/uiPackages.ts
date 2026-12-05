@@ -215,7 +215,7 @@ const byFolder: Order.Order<UiPackage> = Order.mapInput(Order.String, (ui: UiPac
  * Every UI package of the repository, in the order of their folders, read from what the workspaces declare. An app
  * with no `src/web/` holds no UI and is left out.
  *
- * @category rules
+ * @category programs
  */
 export const uiPackages = Effect.fn("uiPackages.uiPackages")(function* (): Effect.fn.Return<
   ReadonlyArray<UiPackage>,

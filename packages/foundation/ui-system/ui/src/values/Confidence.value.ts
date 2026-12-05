@@ -23,7 +23,6 @@ export const Confidence = LiteralKit(["High", "Medium", "Low"]).pipe(
   })
 )
 
-/** The decoded value of `Confidence`. */
 export type Confidence = typeof Confidence.Type
 
 export declare namespace Confidence {

@@ -25,7 +25,6 @@ export const ColumnMatchState = LiteralKit(["Matched", "Unmatched"]).pipe(
   $I.annotate("ColumnMatchState", { description: "Whether a column of ours was found in the file" })
 )
 
-/** The decoded value of `ColumnMatchState`. */
 export type ColumnMatchState = typeof ColumnMatchState.Type
 export declare namespace ColumnMatchState {
   /**
@@ -49,7 +48,6 @@ export const ColumnMatchSource = LiteralKit(["Name", "Model"]).pipe(
   $I.annotate("ColumnMatchSource", { description: "What matched a column: the heading's name, or a model" })
 )
 
-/** The decoded value of `ColumnMatchSource`. */
 export type ColumnMatchSource = typeof ColumnMatchSource.Type
 export declare namespace ColumnMatchSource {
   /**
@@ -93,7 +91,6 @@ export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedC
   $I.annotate("ColumnMatch", { description: "How a column of ours was found in the file" })
 )
 
-/** The decoded value of `ColumnMatch`. */
 export type ColumnMatch = typeof ColumnMatch.Type
 /** Each case of `ColumnMatch`, and `ColumnMatch` as it is encoded. */
 export declare namespace ColumnMatch {

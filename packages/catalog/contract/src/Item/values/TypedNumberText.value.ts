@@ -33,7 +33,6 @@ export const TypedNumberText = S.Trim.pipe(
     description: "A number typed into a filter, without the spaces round it"
   })
 )
-/** The decoded value of `TypedNumberText`. */
 export type TypedNumberText = typeof TypedNumberText.Type
 export declare namespace TypedNumberText {
   /**

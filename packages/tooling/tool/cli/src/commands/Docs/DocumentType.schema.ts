@@ -77,7 +77,6 @@ export const DocumentTypeName = LiteralKit([
   "Term"
 ]).pipe($I.annotate("DocumentTypeName", { description: "A document type: the value of a document's `type`" }))
 
-/** The decoded value of `DocumentTypeName`. */
 export type DocumentTypeName = typeof DocumentTypeName.Type
 
 export declare namespace DocumentTypeName {
@@ -191,7 +190,6 @@ export const DocumentIdentifier = S.Union([
   S.toTaggedUnion("_tag")
 )
 
-/** The decoded value of `DocumentIdentifier`. */
 export type DocumentIdentifier = typeof DocumentIdentifier.Type
 
 export declare namespace DocumentIdentifier {
@@ -951,7 +949,6 @@ export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
   $I.annotate("DocumentFrontmatter", { description: "A document's frontmatter, decoded by the schema of its type" })
 )
 
-/** The decoded value of `DocumentFrontmatter`. */
 export type DocumentFrontmatter = typeof DocumentFrontmatter.Type
 
 export declare namespace DocumentFrontmatter {

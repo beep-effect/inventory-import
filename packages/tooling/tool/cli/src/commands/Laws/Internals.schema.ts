@@ -15,9 +15,13 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A rule of the public-surface standard that the law reads
+ *
+ * **Details**
+ *
  * A rule the law reads, named as docs/standards/internals.md names its check, in the order the standard lists them.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed after `laws internals --rule`, each the name of its check in the standard it reads
 export const InternalsRule = LiteralKit([
@@ -66,10 +70,14 @@ export declare namespace InternalsRule {
 }
 
 /**
+ * What a file is to its package's surface
+ *
+ * **Details**
+ *
  * What a file under a workspace's `src/` or `test/` is to its package. A file is one of these, the first that fits:
  * a test, generated, vendored, internal, public.
  *
- * @category schemas
+ * @category models
  */
 export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "Generated"]).pipe(
   $I.annotate("FileClass", { description: "What a file is to its package's surface" })
@@ -101,9 +109,13 @@ const fileClassWords: (is: FileClass) => string = FileClass.match({
 })
 
 /**
+ * One place that breaks one rule of the public-surface standard
+ *
+ * **Details**
+ *
  * One place that breaks one rule.
  *
- * @category schemas
+ * @category models
  */
 export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -144,10 +156,14 @@ const classCounts = {
 }
 
 /**
+ * What the law read, how many places break each rule, and each place
+ *
+ * **Details**
+ *
  * What `laws internals` finds: what it read, how many places break each rule, each place, and on request one line
  * for each workspace and one for each file.
  *
- * @category schemas
+ * @category models
  */
 export const InternalsFinding = S.TaggedUnion({
   Read: {
@@ -245,7 +261,7 @@ const classWords = (counts: ClassCountsEncoded): string =>
 /**
  * The line each finding prints. Owned breaks go to standard error and fail the check. Vendored breaks go to standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const internalsSentence: (finding: InternalsFinding) => Line = InternalsFinding.match({
   Read: (read) => out(`internals:check  read ${read.workspaces} workspaces, ${classWords(read)}`),

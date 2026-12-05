@@ -25,7 +25,6 @@ export const ColumnSize = LiteralKit(["Fit", "Fill"]).pipe(
   })
 )
 
-/** The decoded value of `ColumnSize`. */
 export type ColumnSize = typeof ColumnSize.Type
 export declare namespace ColumnSize {
   /**

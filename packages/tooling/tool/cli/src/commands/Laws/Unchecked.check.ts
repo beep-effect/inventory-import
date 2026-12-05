@@ -122,7 +122,7 @@ const notRead = `${A.join(uncheckedRead, " and ")} are read but tests and the ki
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const uncheckedSentence: (finding: UncheckedFinding) => Line = UncheckedFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -199,7 +199,7 @@ const placesIn = Effect.fn("Unchecked.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const unchecked = Effect.fn("Unchecked.unchecked")(function* (): Effect.fn.Return<
   ReadonlyArray<UncheckedFinding>,

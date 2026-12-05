@@ -106,7 +106,6 @@ export const Retry = RetryKind.mapMembers(() => Tuple.make(RetryHold, RetryDrop,
   $I.annotate("Retry", { description: "What a retry does with a held act" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `Retry`. */
 export type Retry = typeof Retry.Type
 export declare namespace Retry {
   export type Encoded = RetryHold.Encoded | RetryDrop.Encoded | RetrySend.Encoded

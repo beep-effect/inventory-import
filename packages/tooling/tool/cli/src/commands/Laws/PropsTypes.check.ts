@@ -185,7 +185,7 @@ const notRead = `every .tsx of a UI package's src/ and an app's src/web/ is read
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const propsTypesSentence: (finding: PropsTypesFinding) => Line = PropsTypesFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -265,7 +265,7 @@ const placesIn = Effect.fn("PropsTypes.placesIn")(function* (
  * Reads every `.tsx` file of the UI packages' source git would commit, from the repository's root, and holds what it
  * finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const propsTypes = Effect.fn("PropsTypes.propsTypes")(function* (): Effect.fn.Return<
   ReadonlyArray<PropsTypesFinding>,

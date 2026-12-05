@@ -24,7 +24,6 @@ export const EditHook = LiteralKit(["defaults", "shapes", "idioms", "schema-idio
   $I.annotate("EditHook", { description: "A hook Claude Code runs after an edit, by its command's name" })
 )
 
-/** The decoded value of `EditHook`. */
 export type EditHook = typeof EditHook.Type
 
 /** The encoded value of `EditHook`, written out. */
@@ -46,7 +45,6 @@ export const LawHook = LiteralKit(["defaults", "shapes", "idioms"]).pipe(
   $I.annotate("LawHook", { description: "A hook after an edit that runs laws on the file and refuses" })
 )
 
-/** The decoded value of `LawHook`. */
 export type LawHook = typeof LawHook.Type
 
 /** The encoded value of `LawHook`, written out. */

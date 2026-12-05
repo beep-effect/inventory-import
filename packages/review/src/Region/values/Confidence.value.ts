@@ -17,7 +17,6 @@ export const Confidence = LiteralKit(["High", "Medium", "Low"]).pipe(
   $I.annotate("Confidence", { description: "How sure a fix's source is, in a word, never a percentage." })
 )
 
-/** The decoded value of `Confidence`. */
 export type Confidence = typeof Confidence.Type
 export declare namespace Confidence {
   /**

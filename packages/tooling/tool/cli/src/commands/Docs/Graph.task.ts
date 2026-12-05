@@ -100,7 +100,6 @@ export const GraphFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("GraphFinding", { description: "What the corpus reader finds in the documents" }))
 
-/** The decoded value of `GraphFinding`. */
 export type GraphFinding = typeof GraphFinding.Type
 
 /** `GraphFinding` and each case, written out. */
@@ -240,7 +239,7 @@ const counted = (input: { readonly count: number; readonly one: string; readonly
 /**
  * The line each finding prints, every one to standard output: the command fails nothing.
  *
- * @category rendering
+ * @category formatting
  */
 export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match({
   Counted: ({ documents, types, untyped, internal, edges, missing, external, unparsed }) =>
@@ -267,7 +266,7 @@ export const graphSentence: (finding: GraphFinding) => Line = GraphFinding.match
 /**
  * Reads the corpus and reports on it.
  *
- * @category tasks
+ * @category programs
  */
 export const docsGraph = Effect.fn("Docs.graph")(function* (): Effect.fn.Return<
   ReadonlyArray<GraphFinding>,

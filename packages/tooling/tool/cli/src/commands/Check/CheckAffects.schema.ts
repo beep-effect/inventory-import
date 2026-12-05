@@ -114,7 +114,6 @@ export const AffectsVerdict = S.TaggedUnion({
   }
 }).pipe($I.annotate("AffectsVerdict", { description: "Whether a change selects a job" }))
 
-/** The decoded value of `AffectsVerdict`. */
 export type AffectsVerdict = typeof AffectsVerdict.Type
 
 /** The encoded value of `AffectsVerdict` and of each member, written out. */

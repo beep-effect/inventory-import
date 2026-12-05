@@ -165,7 +165,7 @@ export declare namespace EncodedFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const encodedSentence: (finding: EncodedFinding) => Line = EncodedFinding.match({
   Clean: ({ packages, schemas }) =>
@@ -281,7 +281,7 @@ const isSource = (file: string): boolean => O.isSome(Str.match(/\.tsx?$/)(file))
  * Runs the law over every package git would commit, or over the one `only` names: `write` writes each drift test that
  * is missing or stale and removes one no longer needed.
  *
- * @category rules
+ * @category programs
  */
 export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   run: EncodedRun

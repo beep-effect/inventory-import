@@ -82,7 +82,6 @@ export const UnitCost = CostDigits.pipe(
     })
   )
 )
-/** The decoded value of `UnitCost`. */
 export type UnitCost = typeof UnitCost.Type
 export declare namespace UnitCost {
   /**

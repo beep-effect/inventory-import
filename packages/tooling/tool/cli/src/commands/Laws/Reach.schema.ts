@@ -31,7 +31,6 @@ export const Reach = LiteralKit(["kit", "offered to the kit", "offered to beep-e
   $I.annotate("Reach", { description: "What another project can take of a law or a standard" })
 )
 
-/** The decoded value of `Reach`. */
 export type Reach = typeof Reach.Type
 
 /** The encoded value of `Reach`, written out. */

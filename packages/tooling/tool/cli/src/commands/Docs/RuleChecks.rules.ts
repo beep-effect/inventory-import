@@ -194,7 +194,7 @@ export const knownCommandsOf = (options: {
  * Returns whether it is one there is.
  *
  *
- * @category rules
+ * @category predicates
  */
 export const isKnownCommand = (options: { readonly command: string; readonly known: KnownCommands }): boolean => {
   const words = A.filter(Str.split(" ")(Str.trim(options.command)), Str.isNonEmpty)
@@ -307,7 +307,7 @@ export const ruleChecksOf = (options: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const ruleChecksSentence: (finding: RuleChecksFinding) => Line = RuleChecksFinding.match({
   Missing: ({ file, line, rule }) =>

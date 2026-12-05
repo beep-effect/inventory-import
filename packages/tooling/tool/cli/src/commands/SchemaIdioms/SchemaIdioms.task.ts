@@ -44,7 +44,7 @@ const schemaIndexDirectory = (repoRoot: string): IdiomIndexDirectory =>
  * Returns the eight slices and the README.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const generateSchemaIndexFiles = Effect.fn("SchemaIdioms.generateSchemaIndexFiles")(function* (
   repoRoot: string
@@ -183,7 +183,7 @@ export const readSchemaIndexSlice: {
  * Returns the message, or none when the file has no hints.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const hintSchemaIdiomsFile = Effect.fn("SchemaIdioms.hintSchemaIdiomsFile")(function* (
   file: string

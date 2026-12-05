@@ -76,7 +76,7 @@ const historyOf = Effect.fn("Reverts.historyOf")(function* (input: {
 /**
  * The files the branch at HEAD puts back to a copy `base` had before a change it already has.
  *
- * @category tasks
+ * @category programs
  */
 export const revertedOnto = Effect.fn("Reverts.revertedOnto")(function* (
   base: string

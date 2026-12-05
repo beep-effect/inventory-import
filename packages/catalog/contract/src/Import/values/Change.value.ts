@@ -38,7 +38,6 @@ export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed
       "appliedByRule: a form-only rule wrote it and nobody undid it. AcceptedProposal: the person accepted a rule's or a model's proposal. Typed: the person typed or chose it"
   })
 )
-/** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
 export declare namespace ChangeHow {
   /**

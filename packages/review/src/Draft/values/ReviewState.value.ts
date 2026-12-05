@@ -38,7 +38,6 @@ export const ReviewState = S.Struct({
   )
 }).pipe($I.annotate("ReviewState", { description: "The person's decisions and the history behind them" }))
 
-/** The decoded value of `ReviewState`. */
 export type ReviewState = typeof ReviewState.Type
 export declare namespace ReviewState {
   /**

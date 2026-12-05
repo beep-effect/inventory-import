@@ -67,7 +67,6 @@ export const ReservedName = LiteralKit(["index.md", "log.md"]).pipe(
   $I.annotate("ReservedName", { description: "A file name OKF 0.3 reserves at every level of a bundle" })
 )
 
-/** The decoded value of `ReservedName`. */
 export type ReservedName = typeof ReservedName.Type
 
 /** The encoded value of `ReservedName`, written out. */
@@ -104,7 +103,6 @@ export const ConceptKey = LiteralKit([
   "attester"
 ]).pipe($I.annotate("ConceptKey", { description: "A key OKF 0.3 defines for a concept and not for a bundle" }))
 
-/** The decoded value of `ConceptKey`. */
 export type ConceptKey = typeof ConceptKey.Type
 
 /** The encoded value of `ConceptKey`, written out. */
@@ -141,7 +139,6 @@ export const BundleTextKey = LiteralKit(["title", "description", "license"]).pip
   $I.annotate("BundleTextKey", { description: "A key of a bundle's root index.md whose value is text" })
 )
 
-/** The decoded value of `BundleTextKey`. */
 export type BundleTextKey = typeof BundleTextKey.Type
 
 /** The encoded value of `BundleTextKey`, written out. */
@@ -163,7 +160,6 @@ export const TypeFault = LiteralKit(["Absent", "Empty", "NotText"]).pipe(
   $I.annotate("TypeFault", { description: "Why a document's frontmatter names no type" })
 )
 
-/** The decoded value of `TypeFault`. */
 export type TypeFault = typeof TypeFault.Type
 
 export declare namespace TypeFault {
@@ -265,7 +261,6 @@ export const OkfFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `OkfFinding`. */
 export type OkfFinding = typeof OkfFinding.Type
 
 /** `OkfFinding` and each case, written out. */
@@ -403,7 +398,7 @@ const typeFaultSaid: (fault: TypeFault) => string = TypeFault.match({
 /**
  * The line each finding prints: a refusal to standard error, the rest to standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const okfSentence: (finding: OkfFinding) => Line = OkfFinding.match({
   NoFrontmatter: ({ file }) =>
@@ -655,7 +650,7 @@ export const okfFindings = (graph: DocumentGraph): ReadonlyArray<OkfFinding> => 
 /**
  * Reads the corpus and holds it to OKF 0.3.
  *
- * @category rules
+ * @category programs
  */
 export const okfCheck = Effect.fn("Okf.check")(function* (): Effect.fn.Return<
   ReadonlyArray<OkfFinding>,

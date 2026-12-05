@@ -85,7 +85,6 @@ export const RepoFile = S.String.check(
   })
 )
 
-/** The decoded value of `RepoFile`. */
 export type RepoFile = typeof RepoFile.Type
 
 export declare namespace RepoFile {
@@ -425,7 +424,7 @@ const plural: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const syncSentence: (finding: SyncFinding) => Line = SyncFinding.match({
   Agrees: ({ command: name, checked }) =>

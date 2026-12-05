@@ -28,7 +28,6 @@ export const RowStandingKind = LiteralKit(["Open", "Problem", "LeftOut", "Stored
   })
 )
 
-/** The decoded value of `RowStandingKind`. */
 export type RowStandingKind = typeof RowStandingKind.Type
 export declare namespace RowStandingKind {
   /**
@@ -83,7 +82,6 @@ export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
   Stored: {}
 }).pipe($I.annotate("RowStanding", { description: "What the caller says of a row before the person decides" }))
 
-/** The decoded value of `RowStanding`. */
 export type RowStanding = typeof RowStanding.Type
 /** Each case of `RowStanding`, and `RowStanding` as it is encoded. */
 export declare namespace RowStanding {

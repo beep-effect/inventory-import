@@ -23,7 +23,6 @@ export const ProposalSource = LiteralKit(["Rule", "Model", "Person"]).pipe(
   })
 )
 
-/** The decoded value of `ProposalSource`. */
 export type ProposalSource = typeof ProposalSource.Type
 
 export declare namespace ProposalSource {

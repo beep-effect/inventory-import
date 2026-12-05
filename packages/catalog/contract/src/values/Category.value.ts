@@ -43,7 +43,6 @@ export const categoryWords = {
 export const categoryFromWord = (word: string): O.Option<Category> =>
   A.findFirst(categories, (category) => categoryWords[category] === word)
 
-/** The decoded value of `Category`. */
 export type Category = typeof Category.Type
 export declare namespace Category {
   /**

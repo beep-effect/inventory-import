@@ -212,7 +212,7 @@ const fail = (message: string): Line => err(`check:strict FAIL  ${message}`)
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.match({
   NoPlugin: () => fail("no @effect/language-service plugin in tsconfig.base.json"),

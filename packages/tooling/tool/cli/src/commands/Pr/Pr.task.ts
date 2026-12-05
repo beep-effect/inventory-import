@@ -307,7 +307,7 @@ const bodyText = Effect.fn("Pr.bodyText")(function* (file: string): Effect.fn.Re
  * request with the body (labelled `sweep` when it is one) and stamps it `opened`, or, when one is open for the branch,
  * leaves its title, body text and labels alone and stamps it again.
  *
- * @category commands
+ * @category programs
  */
 export const openPr = Effect.fn("Pr.open")(function* (
   request: OpenRequest
@@ -360,7 +360,7 @@ export const openPr = Effect.fn("Pr.open")(function* (
 /**
  * `pr body <n>`: the body's text replaced by the file's, the footer kept and stamped for this session.
  *
- * @category commands
+ * @category programs
  */
 export const replaceBody = Effect.fn("Pr.body")(function* (request: {
   readonly number: PrNumber
@@ -383,7 +383,7 @@ export const replaceBody = Effect.fn("Pr.body")(function* (request: {
  * `pr footer`: the footer this session would write for the branch checked out, as a pull request with no footer
  * yet would get it. Reads git and the session's sources; reaches GitHub not at all.
  *
- * @category commands
+ * @category programs
  */
 export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
   readonly pr: O.Option<PrNumber>

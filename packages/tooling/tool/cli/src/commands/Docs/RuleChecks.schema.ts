@@ -103,7 +103,6 @@ export const RuleClosing = S.TaggedUnion({
   }
 }).pipe($I.annotate("RuleClosing", { description: "A Check: naming its commands, or a Judged: naming who" }))
 
-/** The decoded value of `RuleClosing`. */
 export type RuleClosing = typeof RuleClosing.Type
 
 /** Each case of `RuleClosing`, and the encoded values written out. */
@@ -198,7 +197,6 @@ export const RuleChecksFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `RuleChecksFinding`. */
 export type RuleChecksFinding = typeof RuleChecksFinding.Type
 
 /** Each case of `RuleChecksFinding`, and the encoded values written out. */

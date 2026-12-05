@@ -107,7 +107,6 @@ export const ViewOutcome = S.Result(ViewAnswer, ViewRefusal).pipe(
     description: "The changes to apply to the view, or why none will be applied"
   })
 )
-/** The decoded value of `ViewOutcome`. */
 export type ViewOutcome = typeof ViewOutcome.Type
 export declare namespace ViewOutcome {
   /**

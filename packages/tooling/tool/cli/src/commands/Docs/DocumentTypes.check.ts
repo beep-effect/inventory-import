@@ -67,7 +67,6 @@ export const ReadmeFolder = CorpusFolder.pick(["goals", "explorations"]).pipe(
   $I.annotate("ReadmeFolder", { description: "A folder whose README names the words a key takes" })
 )
 
-/** The decoded value of `ReadmeFolder`. */
 export type ReadmeFolder = typeof ReadmeFolder.Type
 
 export declare namespace ReadmeFolder {
@@ -93,7 +92,6 @@ export const ReadmeKey = LiteralKit(["status", "stage"]).pipe(
   $I.annotate("ReadmeKey", { description: "A key whose words a folder's README names" })
 )
 
-/** The decoded value of `ReadmeKey`. */
 export type ReadmeKey = typeof ReadmeKey.Type
 
 /** The encoded value of `ReadmeKey`, written out. */
@@ -187,7 +185,6 @@ export const TypeFinding = S.TaggedUnion({
   })
 )
 
-/** The decoded value of `TypeFinding`. */
 export type TypeFinding = typeof TypeFinding.Type
 
 /** `TypeFinding` and each case, written out. */
@@ -297,7 +294,7 @@ const ticked = (keys: A.NonEmptyReadonlyArray<string>): A.NonEmptyReadonlyArray<
 /**
  * The line each finding prints: a refusal to standard error, the count to standard output.
  *
- * @category rendering
+ * @category formatting
  */
 export const typeSentence: (finding: TypeFinding) => Line = TypeFinding.match({
   TermDefinition: ({ file, line }) =>
@@ -588,7 +585,7 @@ export const typeFindings = (input: {
  * declares is read from the tree when the graph holds it, since the graph keeps no document's text; one that cannot be
  * read names no word.
  *
- * @category rules
+ * @category programs
  */
 export const typesCheck = Effect.fn("DocumentTypes.check")(function* (exceptions?: {
   readonly origins: HashSet.HashSet<string>

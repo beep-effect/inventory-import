@@ -17,10 +17,14 @@ import { $I } from "./internal/identity.ts"
 import { DAYS_1904, partsOf, serialOf } from "./internal/serial.ts"
 
 /**
+ * The day a workbook's date serials count from
+ *
+ * **Details**
+ *
  * Which day a workbook counts from: 1900 (serial 1 is 1 January 1900, and serial 60 is 29 February 1900, a day that
  * never was) or 1904 (serial 0 is 1 January 1904).
  *
- * @category schemas
+ * @category models
  */
 export const XlsxDateSystem = LiteralKit(["Date1900", "Date1904"]).pipe(
   $I.annotate("XlsxDateSystem", { description: "The day a workbook's date serials count from" })
@@ -68,9 +72,13 @@ export const maxSerialOf = (system: XlsxDateSystem): number =>
   system === "Date1904" ? MAX_SERIAL - DAYS_1904 : MAX_SERIAL
 
 /**
+ * A date or time as a count of days; the fraction is the time of day
+ *
+ * **Details**
+ *
  * A date or time as a count of days, the time of day its fraction.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_SERIAL })).pipe(
   $I.annotate("XlsxSerial", { description: "A date or time as a count of days; the fraction is the time of day" })
@@ -100,6 +108,10 @@ const field: {
 )
 
 /**
+ * The calendar fields a sheet shows for a serial
+ *
+ * **Details**
+ *
  * What a serial means on the sheet's calendar. It is not a `DateTime`: serial 60 in the 1900 system is 29 February
  * 1900 and serial 0 is "January 0", days Excel shows and no calendar has.
  *

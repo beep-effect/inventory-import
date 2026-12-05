@@ -24,7 +24,6 @@ export const ChangeState = LiteralKit(["Proposed", "Applied", "Accepted"]).pipe(
   })
 )
 
-/** The decoded value of `ChangeState`. */
 export type ChangeState = typeof ChangeState.Type
 
 export declare namespace ChangeState {

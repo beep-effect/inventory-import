@@ -67,7 +67,7 @@ const refuse = (message: string) => Console.error(message).pipe(Effect.andThen(C
  * Returns the `write` and `check` flags.
  *
  *
- * @category cli-commands
+ * @category constants
  */
 export const idiomIndexFlags = (
   options: Pick<IdiomIndexCommandOptions<never, never>, "committedIndex" | "directory" | "source">
@@ -117,7 +117,7 @@ const indexModeOf = (flags: { readonly write: boolean; readonly check: boolean }
  * Returns the handler for `Command.make("index", idiomIndexFlags(…), …)`.
  *
  *
- * @category cli-commands
+ * @category programs
  */
 export const idiomIndexHandler = <E, R>(options: IdiomIndexCommandOptions<E, R>) => {
   const driftLine = (drift: IdiomIndexDrift): string =>

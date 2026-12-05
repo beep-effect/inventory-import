@@ -31,9 +31,13 @@ import { $I } from "../../internal/identity.ts"
 export const lawsPage = "docs/laws.md"
 
 /**
+ * An item of a list of docs/laws.md out of name order, or that every list is in order
+ *
+ * **Details**
+ *
  * What `docs check` finds in `docs/laws.md`'s lists.
  *
- * @category schemas
+ * @category models
  */
 export const LawsPageFinding = S.TaggedUnion({
   OutOfOrder: {
@@ -82,7 +86,7 @@ export declare namespace LawsPageFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const lawsPageSentence: (finding: LawsPageFinding) => Line = LawsPageFinding.match({
   OutOfOrder: ({ line, name, before }) =>
@@ -159,7 +163,7 @@ export const outOfOrder = (lists: ReadonlyArray<ReadonlyArray<Item>>): ReadonlyA
 /**
  * `docs/laws.md`'s lists against the order of their names.
  *
- * @category rules
+ * @category programs
  */
 export const lawsPageOrder = Effect.fn("LawsPage.check")(function* (): Effect.fn.Return<
   ReadonlyArray<LawsPageFinding>,

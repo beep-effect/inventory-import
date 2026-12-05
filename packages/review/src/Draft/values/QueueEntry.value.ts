@@ -22,7 +22,6 @@ export const QueueEntry = EntryType.pick(["Group", "Row"])
     $I.annotate("QueueEntry", { description: "A decision on a phone: a group or a row, never a heading." })
   )
 
-/** The decoded value of `QueueEntry`. */
 export type QueueEntry = typeof QueueEntry.Type
 /** Each case of `QueueEntry`, and `QueueEntry` as it is encoded. */
 export declare namespace QueueEntry {

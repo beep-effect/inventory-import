@@ -36,7 +36,7 @@ export const closedFields = <const Fields extends S.Struct.Fields>(struct: S.Str
  * choicesSaid(["active", "done", "dropped"]) // => "active, done or dropped"
  * ```
  *
- * @category rendering
+ * @category formatting
  */
 export const choicesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
   names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} or ${A.lastNonEmpty(names)}`
@@ -54,7 +54,6 @@ export const DocumentText = S.NonEmptyString.pipe(
   $I.annotate("DocumentText", { description: "Words a frontmatter key holds, never empty", expected: "text" })
 )
 
-/** The decoded value of `DocumentText`. */
 export type DocumentText = typeof DocumentText.Type
 
 export declare namespace DocumentText {
@@ -83,7 +82,6 @@ export const DocumentDay = CivilDay.pipe(
   })
 )
 
-/** The decoded value of `DocumentDay`. */
 export type DocumentDay = typeof DocumentDay.Type
 
 export declare namespace DocumentDay {
@@ -111,7 +109,6 @@ export const DocumentPath = S.NonEmptyString.pipe(
   })
 )
 
-/** The decoded value of `DocumentPath`. */
 export type DocumentPath = typeof DocumentPath.Type
 
 export declare namespace DocumentPath {
@@ -136,7 +133,6 @@ export const Tags = S.Array(S.NonEmptyString.pipe(S.annotateKey({ description: "
   $I.annotate("Tags", { description: "Free words that group a document", expected: "a list of words, as [a, b]" })
 )
 
-/** The decoded value of `Tags`. */
 export type Tags = typeof Tags.Type
 
 export declare namespace Tags {
@@ -171,7 +167,6 @@ export const termReferenceFields = {
   )
 }
 
-/** The decoded value of `WordList`. */
 export type WordList = typeof WordList.Type
 
 export declare namespace WordList {
@@ -205,7 +200,6 @@ export const TextOrList = S.Union([
   })
 )
 
-/** The decoded value of `TextOrList`. */
 export type TextOrList = typeof TextOrList.Type
 
 export declare namespace TextOrList {
@@ -232,7 +226,6 @@ export const GoalStatus = LiteralKit(goalStatuses).pipe(
   $I.annotate("GoalStatus", { description: "Where a goal stands", expected: choicesSaid(goalStatuses) })
 )
 
-/** The decoded value of `GoalStatus`. */
 export type GoalStatus = typeof GoalStatus.Type
 
 export declare namespace GoalStatus {
@@ -263,7 +256,6 @@ export const ExplorationStatus = LiteralKit(explorationStatuses).pipe(
   })
 )
 
-/** The decoded value of `ExplorationStatus`. */
 export type ExplorationStatus = typeof ExplorationStatus.Type
 
 export declare namespace ExplorationStatus {
@@ -294,7 +286,6 @@ export const ExplorationStage = LiteralKit(explorationStages).pipe(
   })
 )
 
-/** The decoded value of `ExplorationStage`. */
 export type ExplorationStage = typeof ExplorationStage.Type
 
 export declare namespace ExplorationStage {
@@ -324,7 +315,6 @@ export const PageStatus = LiteralKit(pageStatuses).pipe(
   })
 )
 
-/** The decoded value of `PageStatus`. */
 export type PageStatus = typeof PageStatus.Type
 
 export declare namespace PageStatus {

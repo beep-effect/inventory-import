@@ -111,7 +111,6 @@ export declare namespace ParentException {
 export const ExceptionList = S.Array(
   ParentException.annotateKey({ description: "One class allowed no gist parent" }).pipe(S.Opaque<ParentException>())
 ).pipe($I.annotate("ExceptionList", { description: "The classes allowed no gist parent" }))
-/** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
 
 export declare namespace ExceptionList {
@@ -150,7 +149,6 @@ export const RuleId = LiteralKit([
   "C15",
   "C16"
 ]).pipe($I.annotate("RuleId", { description: "A coherence rule of gate 4" }))
-/** Runtime type of {@link RuleId}. */
 export type RuleId = typeof RuleId.Type
 
 export declare namespace RuleId {
@@ -196,7 +194,6 @@ export const TermKind = LiteralKit([
   "Exception",
   "Vocabulary"
 ]).pipe($I.annotate("RulesTermKind", { description: "The table of the vocabulary a finding's key belongs to" }))
-/** Runtime type of {@link TermKind}. */
 export type TermKind = typeof TermKind.Type
 
 export declare namespace TermKind {

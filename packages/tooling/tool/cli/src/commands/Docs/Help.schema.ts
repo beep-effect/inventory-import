@@ -30,7 +30,6 @@ export const HelpFinding = S.TaggedUnion({
     commands: S.Int.pipe(S.annotateKey({ description: "How many commands they hold, each root among them" }))
   }
 }).pipe($I.annotate("HelpFinding", { description: "What the help law finds in the CLIs' help" }))
-/** The decoded value of `HelpFinding`. */
 export type HelpFinding = typeof HelpFinding.Type
 /** Each case of `HelpFinding`, and the encoded values written out. */
 export declare namespace HelpFinding {

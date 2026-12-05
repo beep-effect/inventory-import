@@ -174,7 +174,7 @@ const linkedWorktree = Effect.gen(function* () {
 /**
  * The local stack for development or for the production preview. The two stack names keep their databases separate.
  *
- * @category stacks
+ * @category constructors
  */
 export const localStack = (name: "inventory" | "inventory-preview") =>
   Alchemy.Stack(

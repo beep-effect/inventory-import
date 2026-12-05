@@ -83,7 +83,7 @@ interface KeyedHint {
  * Returns the digest the state file stores.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const idiomHintDigest = Effect.fn("IdiomHook.idiomHintDigest")(function* (
   key: IdiomHintKey

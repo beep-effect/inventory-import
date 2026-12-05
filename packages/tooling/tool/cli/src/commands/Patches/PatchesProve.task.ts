@@ -145,7 +145,7 @@ const listed = (names: ReadonlyArray<string>) => A.join(names, ", ")
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patchesProveSentence: (finding: PatchesProveFinding) => Line = PatchesProveFinding.match({
   Proved: ({ patch: file, failed, onTop: later }) =>
@@ -293,7 +293,7 @@ export const withoutSome: {
  * Runs every patch's test beside its package with that one patch left out, and says which patches that shows to be
  * needed.
  *
- * @category rules
+ * @category programs
  */
 export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesProveFinding>,

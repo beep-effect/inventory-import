@@ -43,7 +43,6 @@ import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
   $I.annotate("PromiseUse", { description: "What use of a Promise appeared" })
 )
-/** The decoded value of `PromiseUse`. */
 export type PromiseUse = typeof PromiseUse.Type
 export declare namespace PromiseUse {
   /**

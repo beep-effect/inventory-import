@@ -23,7 +23,6 @@ export const FilterRestore = S.TaggedUnion({
   Column: { column: S.String, filters: S.Array(ViewFilter) },
   All: { filters: S.Array(ViewFilter) }
 }).pipe($I.annotate("FilterRestore", { description: "Which filters an undo operation restores" }))
-/** The decoded value of `FilterRestore`. */
 export type FilterRestore = typeof FilterRestore.Type
 export declare namespace FilterRestore {
   export namespace None {

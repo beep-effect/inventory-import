@@ -25,7 +25,6 @@ export const StoredWaiting = WaitingEntry.pipe(
     description: "One import's waiting rows as this browser keeps them; none is no entry"
   })
 )
-/** The decoded value of `StoredWaiting`. */
 export type StoredWaiting = typeof StoredWaiting.Type
 export declare namespace StoredWaiting {
   export type Encoded = WaitingEntry.Encoded | null

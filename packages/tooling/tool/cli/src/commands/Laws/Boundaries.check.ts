@@ -470,7 +470,7 @@ const importerName = (from: Importer): string => (from === "app" ? "the app" : `
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const boundariesSentence: (finding: BoundariesFinding) => Line = BoundariesFinding.match({
   Held: ({ workspaces }) => out(`check-boundaries OK  ${workspaces} workspaces`),
@@ -777,7 +777,7 @@ export const allowed =
  * dependencies, and a file under the app's `test` folder may import that package's `InventoryDev` entry and no other.
  * Its `src` still may not: nothing that is deployed imports what deploys it.
  *
- * @category rules
+ * @category constants
  */
 export const localStackEntry = "InventoryDev"
 
@@ -789,14 +789,14 @@ export const localStackEntry = "InventoryDev"
  * and a file under its `src` may import that app's `Worker` entry and no other: the rest of the app is still not
  * infra's to read, and no other app is infra's at all, the site's included, whose stack test depends on infra.
  *
- * @category rules
+ * @category constants
  */
 export const workerEntry = "Worker"
 
 /**
  * The one app an infra package may declare: the model's Worker (`workerEntry`).
  *
- * @category rules
+ * @category constants
  */
 export const modelApp = "@inventory/model-app"
 
@@ -806,7 +806,7 @@ export const modelApp = "@inventory/model-app"
  * entries whose file is a `.table.ts`, so a foreign key across contexts is typed. Any other entry of that host, a
  * type-only import and a test's included, is refused (`ForeignHostFile`); a `.relations.ts` is not a table.
  *
- * @category rules
+ * @category constants
  */
 export const tablesOnly = "table"
 
@@ -816,7 +816,7 @@ export const tablesOnly = "table"
  * one table imported by a contract would ship sqlite-core to the browser. Better Auth's Drizzle adapter is held with
  * them, since it brings drizzle-orm wherever it is imported.
  *
- * @category rules
+ * @category constants
  */
 export const drizzlePackages: ReadonlyArray<string> = ["drizzle-orm", "drizzle-kit", "@better-auth/drizzle-adapter"]
 
@@ -824,7 +824,7 @@ export const drizzlePackages: ReadonlyArray<string> = ["drizzle-orm", "drizzle-k
  * The two drivers that may import Drizzle: the D1 driver, which holds the Drizzle service and its batch bridge, and the
  * Better Auth driver, which runs Better Auth on its Drizzle adapter.
  *
- * @category rules
+ * @category constants
  */
 export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-auth"]
 
@@ -832,7 +832,7 @@ export const drizzleDrivers: ReadonlyArray<string> = ["@beep/d1", "@beep/better-
  * The entries of other packages that load Drizzle, held as its packages are: Better Auth's own subpath re-exports its
  * Drizzle adapter, and Alchemy's Better Auth layer of that name imports it.
  *
- * @category rules
+ * @category constants
  */
 export const drizzleEntries: ReadonlyArray<string> = [
   "better-auth/adapters/drizzle",
@@ -864,7 +864,7 @@ export const drizzleNamed = (specifier: string): O.Option<string> =>
  * The entries of the two Drizzle drivers a web package may import: the browser half of Better Auth's driver
  * (Benjamin, 2026-11-26). The rest of those drivers is the server's, which runs on Drizzle.
  *
- * @category rules
+ * @category constants
  */
 export const webDriverEntries: ReadonlyArray<string> = ["@beep/better-auth/Client", "@beep/better-auth/ClientSchema"]
 
@@ -1085,7 +1085,7 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
 /**
  * Checks every workspace under `apps` and `packages`.
  *
- * @category rules
+ * @category programs
  */
 export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effect.fn.Return<
   ReadonlyArray<BoundariesFinding>,

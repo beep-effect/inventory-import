@@ -474,7 +474,6 @@ export const EditRejection = S.Union([Forbidden, ItemNotFound, ItemChanged]).pip
   $I.annotate("EditRejection", { description: "Why an edit of an item is refused" }),
   S.toTaggedUnion("_tag")
 )
-/** The decoded value of `EditRejection`. */
 export type EditRejection = typeof EditRejection.Type
 export declare namespace EditRejection {
   /**

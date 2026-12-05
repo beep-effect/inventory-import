@@ -23,7 +23,6 @@ export const SavedDecisions = S.Record(RowKey, ReviewDecision).pipe(
   $I.annotate("SavedDecisions", { description: "The person's decisions by row id, as plain data" })
 )
 
-/** The decoded value of `SavedDecisions`. */
 export type SavedDecisions = typeof SavedDecisions.Type
 export declare namespace SavedDecisions {
   /**

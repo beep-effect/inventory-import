@@ -47,7 +47,6 @@ import { $I } from "./internal/identity.ts"
 export const NoTermReason = LiteralKit(["Transport", "Request", "Screen", "Error", "Bookkeeping"]).pipe(
   $I.annotate("NoTermReason", { description: "Why a position stands for no term, from the closed list" })
 )
-/** Runtime type of {@link NoTermReason}. */
 export type NoTermReason = typeof NoTermReason.Type
 
 export declare namespace NoTermReason {
@@ -268,7 +267,6 @@ declare module "effect/Schema" {
 export const MarkedName = S.String.check(
   S.isPattern(/^[A-Za-z][A-Za-z0-9_-]{0,31}:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/)
 ).pipe($I.annotate("MarkedName", { description: "A CURIE a mark names, prefix:local" }))
-/** Runtime type of {@link MarkedName}. */
 export type MarkedName = typeof MarkedName.Type
 
 export declare namespace MarkedName {
@@ -305,7 +303,6 @@ export declare namespace MarkedName {
 export const SliceName = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("SliceName", { description: "The slice that will place a deferred position" })
 )
-/** Runtime type of {@link SliceName}. */
 export type SliceName = typeof SliceName.Type
 
 export declare namespace SliceName {
@@ -357,7 +354,6 @@ export declare namespace FixedConceptRead {
 export const Direction = LiteralKit(["Forward", "Reverse"]).pipe(
   $I.annotate("Direction", { description: "Whether a node step's new node is the object or the subject" })
 )
-/** Runtime type of {@link Direction}. */
 export type Direction = typeof Direction.Type
 export declare namespace Direction {
   /**
@@ -471,7 +467,6 @@ export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
     S.Opaque<ValueStepRead>()
   )
 ]).pipe($I.annotate("LiftPathRead", { description: "Node steps, then one value step" }))
-/** Runtime type of {@link LiftPathRead}. */
 export type LiftPathRead = typeof LiftPathRead.Type
 
 export declare namespace LiftPathRead {
@@ -549,7 +544,6 @@ export const LiftRouteFromPath = LiftPathRead.pipe(
   ),
   $I.annotate("LiftRouteFromPath", { description: "A lift path read as its node steps and its value step" })
 )
-/** Runtime type of {@link LiftRouteFromPath}. */
 export type LiftRouteFromPath = typeof LiftRouteFromPath.Type
 export declare namespace LiftRouteFromPath {
   /**
@@ -745,7 +739,6 @@ export const NoTermRead = NoTermKind.mapMembers(() =>
     DeferredNoTermRead
   )
 ).pipe(S.toTaggedUnion("reason"), $I.annotate("NoTermRead", { description: "Why a position stands for no term" }))
-/** Runtime type of {@link NoTermRead}. */
 export type NoTermRead = typeof NoTermRead.Type
 
 export declare namespace NoTermRead {
@@ -776,7 +769,6 @@ export declare namespace NoTermRead {
 export const MarkKey = LiteralKit(["term", "path", "noTerm"]).pipe(
   $I.annotate("MarkKey", { description: "The annotation key a mark is written under" })
 )
-/** Runtime type of {@link MarkKey}. */
 export type MarkKey = typeof MarkKey.Type
 
 /** `MarkKey` on the wire. */
@@ -982,7 +974,6 @@ export declare namespace MalformedMark {
 export const MarkReading = ReadingKind.mapMembers(() =>
   Tuple.make(Unmarked, TermReading, PathReading, NoTermReading, SeveralMarks, MalformedMark)
 ).pipe(S.toTaggedUnion("kind"), $I.annotate("MarkReading", { description: "What one position is marked with" }))
-/** Runtime type of {@link MarkReading}. */
 export type MarkReading = typeof MarkReading.Type
 
 export declare namespace MarkReading {

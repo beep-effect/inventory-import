@@ -28,7 +28,6 @@ import { $I } from "../../internal/identity.ts"
 export const Forwarded = LiteralKit(["agents", "app", "ontology"]).pipe(
   $I.annotate("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
 )
-/** The decoded value of `Forwarded`. */
 export type Forwarded = typeof Forwarded.Type
 /** The encoded value of `Forwarded`, written out. */
 export declare namespace Forwarded {

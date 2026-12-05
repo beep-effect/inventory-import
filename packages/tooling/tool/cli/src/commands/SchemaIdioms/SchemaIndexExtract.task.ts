@@ -355,7 +355,7 @@ const readSourceDocs: {
  * Returns the sorted index and the installed effect version.
  *
  *
- * @category use-cases
+ * @category programs
  */
 export const extractSchemaIndex = Effect.fn("SchemaIdioms.extractSchemaIndex")(function* (
   repoRoot: string

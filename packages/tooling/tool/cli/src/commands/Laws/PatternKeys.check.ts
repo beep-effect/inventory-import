@@ -213,7 +213,7 @@ export declare namespace PatternKeysFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patternKeysSentence: (finding: PatternKeysFinding) => Line = PatternKeysFinding.match({
   Clean: ({ listed, packages }) =>
@@ -259,7 +259,7 @@ interface ExactKey {
 /**
  * Reads every UI package's `exports` from the repository's root, and holds its exact keys to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Effect.fn.Return<
   ReadonlyArray<PatternKeysFinding>,

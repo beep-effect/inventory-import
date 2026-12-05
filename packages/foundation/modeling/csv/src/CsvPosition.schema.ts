@@ -36,7 +36,7 @@ export const MAX_TEXT_UNITS = 536_870_888
  * strictEqual(S.is(CsvIndex)(0.5), false)
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_UNITS })).pipe(
   $I.annotate("CsvIndex", {
@@ -61,9 +61,13 @@ export declare namespace CsvIndex {
 }
 
 /**
+ * A 0-based offset into the input bytes
+ *
+ * **Details**
+ *
  * A 0-based offset into the input bytes, for findings about the encoding.
  *
- * @category schemas
+ * @category models
  */
 export const CsvByteOffset = S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })).pipe(
   $I.annotate("CsvByteOffset", { description: "A 0-based offset into the input bytes" })
@@ -86,6 +90,10 @@ export declare namespace CsvByteOffset {
 }
 
 /**
+ * Where something is in the decoded text
+ *
+ * **Details**
+ *
  * A stretch of the decoded text: where it starts, how long it is, and the 0-based line and character of its start.
  *
  * **Example** (Locate an offset)
@@ -137,10 +145,14 @@ export declare namespace CsvTextSpan {
 }
 
 /**
+ * How a record ended in the source
+ *
+ * **Details**
+ *
  * How a record ended in the source: a line feed, a carriage return and line feed, a lone carriage return, or the end
  * of the input with no line break after it.
  *
- * @category schemas
+ * @category models
  */
 export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
   $I.annotate("CsvRecordEnd", { description: "How a record ended in the source" })

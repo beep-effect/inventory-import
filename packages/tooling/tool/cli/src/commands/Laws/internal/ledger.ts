@@ -111,9 +111,13 @@ const FromPaths = S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ descript
 const LedgerLineKind = LiteralKit(["Plain", "Carried"])
 
 /**
+ * A ledger line that is the file's number of places
+ *
+ * **Details**
+ *
  * The line of a file listed as its number of places alone.
  *
- * @category schemas
+ * @category models
  */
 export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -129,10 +133,14 @@ export declare namespace Plain {
 }
 
 /**
+ * A ledger line carried from files main lists, held with them to what main held them at
+ *
+ * **Details**
+ *
  * The line of a file main's ledger does not list, whose places were carried from files it does: a split, or a move git
  * does not see as one. `from` names those files, from the root, as main's ledger names them.
  *
- * @category schemas
+ * @category models
  */
 export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -154,9 +162,13 @@ export declare namespace Carried {
 }
 
 /**
+ * A carried ledger line as its part writes it
+ *
+ * **Details**
+ *
  * A carried line as its part writes it: its places and where they came from, with no kind.
  *
- * @category schemas
+ * @category models
  */
 export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -172,10 +184,14 @@ export declare namespace CarriedWritten {
 }
 
 /**
+ * A file's number of places, or its places with the files they came from
+ *
+ * **Details**
+ *
  * One line of a ledger: written as the file's number alone, or as `{ "places": n, "from": [paths] }`, so every part
  * written before a line could be carried reads as it did; decoded into its kind.
  *
- * @category schemas
+ * @category models
  */
 export const LedgerLine = LedgerLineKind.mapMembers(() =>
   Tuple.make(
@@ -218,10 +234,14 @@ type LedgerLines = Readonly<Record<string, LedgerLine>>
 const placesOf = (line: LedgerLine): number => line.places
 
 /**
+ * Which rules of its law a ledger was written for
+ *
+ * **Details**
+ *
  * Which rules of its law a ledger was written for, as `ledgers/<law>.reads.json` holds it: each rule by the name the
  * law's code gives it, in the law's order, one at least.
  *
- * @category schemas
+ * @category models
  */
 export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -257,10 +277,14 @@ export const ledgerReadsFile = (shard: string): string =>
   `${Str.slice(0, shard.length - ".json".length)(shard)}.reads.json`
 
 /**
+ * Whether a ledger was written for the rules its law reads, may rise for a new one, or is refused
+ *
+ * **Details**
+ *
  * How a ledger stands against the rules its law reads: written for them, rising once because a base was written for
  * fewer, or refused, each refusal one sentence.
  *
- * @category schemas
+ * @category models
  */
 export const ReadsStanding = S.TaggedUnion({
   Holds: {},
@@ -467,9 +491,13 @@ const carriedAgainst = (input: {
 }
 
 /**
+ * How a listed file stands against its number: as it is, gained a place, lost one, or clean
+ *
+ * **Details**
+ *
  * How a listed file stands against its number: as it is, gained a place, lost one, or clean.
  *
- * @category schemas
+ * @category models
  */
 export const Standing = S.TaggedUnion({
   Holds: {},
@@ -604,10 +632,14 @@ export const standingWords: {
 export const ledgerShard = (law: string): string => `ledgers/${law}.json`
 
 /**
+ * A root ledger's path, ledgers/<law>.json, read for its law
+ *
+ * **Details**
+ *
  * A root ledger's path, read for its law: `block-files` of `ledgers/block-files.json`; encoded, `ledgerShard` of the law.
  *
  * @example S.decodeOption(LedgerShard)("ledgers/block-files.json") // Some("block-files")
- * @category schemas
+ * @category models
  */
 export const LedgerShard = S.String.check(
   S.isPattern(/^ledgers\/.+\.json$/, { expected: "a path of the form ledgers/<law>.json" })
@@ -621,7 +653,6 @@ export const LedgerShard = S.String.check(
   $I.annotate("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" })
 )
 
-/** The decoded value of `LedgerShard`. */
 export type LedgerShard = typeof LedgerShard.Type
 
 export declare namespace LedgerShard {
@@ -634,9 +665,13 @@ export declare namespace LedgerShard {
 }
 
 /**
+ * A committed ledger part, taken apart
+ *
+ * **Details**
+ *
  * One committed ledger part, taken apart: the package folder it is kept under (none at the root) and its file's name.
  *
- * @category schemas
+ * @category models
  */
 export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -669,11 +704,15 @@ const ledgerPartOf = (path: string): LedgerPartParts.Encoded => {
 }
 
 /**
+ * A committed ledger part's path, taken apart
+ *
+ * **Details**
+ *
  * A path in a committed tree that is a ledger part, at the root (`ledgers/<name>.json`) or under a folder
  * (`<folder>/ledgers/<name>.json`), decoded into that folder and name; encoded, the path as written.
  *
  * @example S.decodeOption(LedgerPart)("packages/review/ledgers/words.json") // Some({ folder: Some("packages/review"), name: "words.json" })
- * @category schemas
+ * @category models
  */
 export const LedgerPart = S.String.check(
   S.isPattern(/^(?:.+\/)?ledgers\/[^/]+\.json$/, { expected: "a path of the form [<folder>/]ledgers/<name>.json" })
@@ -687,7 +726,6 @@ export const LedgerPart = S.String.check(
   $I.annotate("LedgerPart", { description: "A committed ledger part's path, taken apart" })
 )
 
-/** The decoded value of `LedgerPart`. */
 export type LedgerPart = typeof LedgerPart.Type
 
 export declare namespace LedgerPart {
@@ -751,7 +789,7 @@ export interface LedgerParts {
  * The parts of the ledger `shard` under the checkout at `root`, as git would commit them (tracked or new, not
  * ignored); a sentence when git could not list the files.
  *
- * @category rules
+ * @category programs
  */
 export const ledgerPartsIn = Effect.fn("ledger.ledgerPartsIn")(function* (at: {
   readonly root: string
@@ -931,7 +969,7 @@ const lineText = Effect.fnUntraced(function* (at: {
  * `from` until main lists its file; then the `from` has done its work and the line is written as its number alone. What
  * it says is each part it wrote or removed.
  *
- * @category rules
+ * @category programs
  */
 export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
   readonly shard: string
@@ -993,7 +1031,7 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
  * reads the ledger of the checkout the file is in, which need not be the one the command runs from): the ledger, or a
  * sentence that says why it could not be read. A ledger with no part lists no file.
  *
- * @category rules
+ * @category programs
  */
 export const readLedgerIn = Effect.fn("ledger.readLedgerIn")(function* (at: {
   readonly root: string
@@ -1008,7 +1046,7 @@ export const readLedgerIn = Effect.fn("ledger.readLedgerIn")(function* (at: {
 /**
  * Reads the ledger at `path` (from the root): the ledger, or a sentence that says why it could not be read.
  *
- * @category rules
+ * @category programs
  */
 export const readLedger = Effect.fn("ledger.readLedger")(function* (
   path: string
@@ -1276,7 +1314,7 @@ const linesOnMain = Effect.fn("ledger.linesOnMain")(function* (
  * Whether the current tip of main holds any part of the ledger, including an empty shard.
  * An initial write requires a readable main tip and tree.
  *
- * @category rules
+ * @category programs
  */
 export const ledgerOnMain = Effect.fn("ledger.ledgerOnMain")(function* (
   shard: string
@@ -1355,7 +1393,7 @@ const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
  * held every place they found there and the law refuses a number that is not its file's places.
  * With `keySeparator: "#@"`, Git renames the file part of each key and carries preserve the tag suffix.
  *
- * @category rules
+ * @category programs
  */
 export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input: {
   readonly path: string

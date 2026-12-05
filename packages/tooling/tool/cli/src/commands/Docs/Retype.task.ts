@@ -53,7 +53,6 @@ export const RetypeFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("RetypeFinding", { description: "What docs retype did to the documents" }))
 
-/** The decoded value of `RetypeFinding`. */
 export type RetypeFinding = typeof RetypeFinding.Type
 
 /** `RetypeFinding` and each case, written out. */
@@ -82,7 +81,7 @@ export declare namespace RetypeFinding {
 /**
  * The line printed for a successful edit or a run with no matches.
  *
- * @category rendering
+ * @category formatting
  */
 export const retypeSentence: (finding: RetypeFinding) => Line = RetypeFinding.match({
   Retyped: ({ file, line, from, to }) => out(`docs retype  ${file}:${line}  ${from} -> ${to}`),
@@ -151,7 +150,7 @@ const toRetype = (input: {
  * Rewrites the `type:` line of each document of the corpus whose type is one of `from` to `to`, and says what it
  * changed; with nothing to change, it says so.
  *
- * @category tasks
+ * @category programs
  */
 export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
   readonly from: ReadonlyArray<string>

@@ -29,7 +29,7 @@ type ForwardCall = { readonly cli: Forwarded; readonly args: ReadonlyArray<strin
  *
  * Forwarding the app arguments `db reset` invokes `bun cli/src/bin.main.ts db reset` in the inventory app.
  *
- * @category commands
+ * @category programs
  */
 export const forward = Effect.fn("Forward.run")(function* ({
   cli,

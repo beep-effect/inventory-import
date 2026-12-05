@@ -164,7 +164,7 @@ export const redirectOf = (options: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const rewriteSentence: (finding: RewriteFinding) => Line = RewriteFinding.match({
   Wrote: ({ file, mentions }) => out(`scripts rewrite: ${file}: ${mentions} rewritten`),

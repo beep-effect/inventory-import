@@ -24,7 +24,7 @@ import { ToolFailed } from "./Tool.schema.ts"
  *
  * For the formatting check, this runs `oxfmt --check` from the repository root.
  *
- * @category commands
+ * @category programs
  */
 export const runTool = Effect.fn("Tool.run")(function* (
   run: ToolRun
@@ -67,7 +67,7 @@ export const runTool = Effect.fn("Tool.run")(function* (
  *
  * When fixing imports before formatting, run the import fixer first. A failed fix stops the sequence before formatting.
  *
- * @category commands
+ * @category programs
  */
 export const runTools = Effect.fn("Tool.runAll")(function* (
   runs: ReadonlyArray<ToolRun>

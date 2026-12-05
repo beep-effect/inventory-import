@@ -196,7 +196,7 @@ const workspaceLine = (pkg: PackageRead): InternalsFinding => {
  * Reads every workspace and reports each place that breaks a rule, after what was read and a count for each rule
  * broken.
  *
- * @category rules
+ * @category programs
  */
 export const internals = Effect.fn("Internals.internals")(function* (
   options: InternalsOptions

@@ -184,7 +184,7 @@ const sayHow: (how: HowKind) => string = HowKind.match({
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const tagsSentence: (finding: TagsFinding) => Line = TagsFinding.match({
   Clean: () => out("tags:check OK  no _tag is told apart or built by hand"),
@@ -200,7 +200,7 @@ export const tagsSentence: (finding: TagsFinding) => Line = TagsFinding.match({
 /**
  * Reads every file of our own code and every test from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
   const repo = yield* Repo

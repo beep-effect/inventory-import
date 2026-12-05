@@ -270,7 +270,7 @@ export declare namespace OntologyTermsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const ontologyTermsSentence: (finding: OntologyTermsFinding) => Line = OntologyTermsFinding.match({
   Clean: () =>
@@ -383,7 +383,7 @@ const holds: {
 /**
  * Reads every code file git would commit, from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* (): Effect.fn.Return<
   ReadonlyArray<OntologyTermsFinding>,

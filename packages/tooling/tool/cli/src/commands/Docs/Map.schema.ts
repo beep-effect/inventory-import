@@ -11,10 +11,14 @@ import { $I } from "../../internal/identity.ts"
 import { Reach } from "../Laws/Reach.schema.ts"
 
 /**
+ * One module kind's row of docs/map.md
+ *
+ * **Details**
+ *
  * One kind's row: its ending with its extension, what it declares, the layers that hold it, the file to copy and the
  * laws that hold it.
  *
- * @category schemas
+ * @category models
  */
 export class KindRow extends S.Opaque<KindRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -45,9 +49,13 @@ export declare namespace KindRow {
 }
 
 /**
+ * One law's row of docs/map.md
+ *
+ * **Details**
+ *
  * One law's row: its name, what it checks and its reach, none when its command carries no `LawReach`.
  *
- * @category schemas
+ * @category models
  */
 export class LawRow extends S.Opaque<LawRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -73,9 +81,13 @@ export declare namespace LawRow {
 }
 
 /**
+ * One standard's document on docs/map.md
+ *
+ * **Details**
+ *
  * One document's row: the file, from the repository's root, and its title and description.
  *
- * @category schemas
+ * @category models
  */
 export class DocumentRow extends S.Opaque<DocumentRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -99,10 +111,14 @@ export declare namespace DocumentRow {
 }
 
 /**
+ * One standard on docs/map.md, with its rules counted
+ *
+ * **Details**
+ *
  * One standard's row: its document's row, its reach (none when its frontmatter names none of the four), and how many
  * numbered rules it holds, with how many end with a `Check:` and how many with a `Judged:`.
  *
- * @category schemas
+ * @category models
  */
 export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -130,10 +146,14 @@ export declare namespace StandardRow {
 }
 
 /**
+ * What docs map finds of docs/map.md and the kinds' guides
+ *
+ * **Details**
+ *
  * What `docs map` finds: a kind's file to copy that is not there or is of another kind, a law name `bun run beep laws`
  * does not have, a law or a standard with no reach, then the page stale, written or current.
  *
- * @category schemas
+ * @category models
  */
 export const MapFinding = S.TaggedUnion({
   CopyMissing: {
@@ -169,7 +189,6 @@ export const MapFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("MapFinding", { description: "What docs map finds of docs/map.md and the kinds' guides" }))
 
-/** The decoded value of `MapFinding`. */
 export type MapFinding = typeof MapFinding.Type
 
 /** Each case of `MapFinding`, and the encoded values written out. */

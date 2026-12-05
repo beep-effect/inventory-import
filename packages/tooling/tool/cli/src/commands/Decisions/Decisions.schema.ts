@@ -48,7 +48,6 @@ export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
   $I.annotate("LogName", { description: "The file name of a frozen log: decisions or field verdicts" })
 )
 
-/** The decoded value of `LogName`. */
 export type LogName = typeof LogName.Type
 
 /** The encoded value of `LogName`, written out. */
@@ -74,7 +73,6 @@ export const PacketFolder = S.String.pipe(
   $I.annotate("PacketFolder", { description: "A packet's folder, without a closing slash" })
 )
 
-/** The decoded value of `PacketFolder`. */
 export type PacketFolder = typeof PacketFolder.Type
 
 export declare namespace PacketFolder {
@@ -148,7 +146,6 @@ export const DecisionId = S.String.check(
   })
 ).pipe($I.annotate("DecisionId", { description: "A decision's path from the repository's root, without .md" }))
 
-/** The decoded value of `DecisionId`. */
 export type DecisionId = typeof DecisionId.Type
 
 export declare namespace DecisionId {
@@ -179,7 +176,6 @@ export const ConfirmedDecisions = S.NonEmptyArray(
     })
   )
 
-/** The decoded value of `ConfirmedDecisions`. */
 export type ConfirmedDecisions = typeof ConfirmedDecisions.Type
 
 export declare namespace ConfirmedDecisions {
@@ -215,7 +211,6 @@ export const PartName = S.String.check(
   S.isPattern(/\S/, { expected: "a part named in words, not empty and not only white space" })
 ).pipe($I.annotate("PartName", { description: "The name of one part of a decision, in the writer's words" }))
 
-/** The decoded value of `PartName`. */
 export type PartName = typeof PartName.Type
 
 export declare namespace PartName {
@@ -311,7 +306,6 @@ export const DecisionReferenceFromString = S.String.pipe(
   $I.annotate("DecisionReferenceFromString", { description: "A decision named as <id> or <id>#<part>" })
 )
 
-/** The decoded value of `DecisionReferenceFromString`. */
 export type DecisionReferenceFromString = typeof DecisionReferenceFromString.Type
 
 export declare namespace DecisionReferenceFromString {
@@ -341,7 +335,6 @@ export const DecisionReferences = S.NonEmptyArray(
   })
 )
 
-/** The decoded value of `DecisionReferences`. */
 export type DecisionReferences = typeof DecisionReferences.Type
 
 export declare namespace DecisionReferences {
@@ -369,7 +362,6 @@ export const LinkKey = LiteralKit(["supersedes", "superseded_by"]).pipe(
   $I.annotate("LinkKey", { description: "A decision's link field: supersedes or superseded_by" })
 )
 
-/** The decoded value of `LinkKey`. */
 export type LinkKey = typeof LinkKey.Type
 
 /** The encoded value of `LinkKey`, written out. */
@@ -393,7 +385,6 @@ export const UnfrozenKey = LiteralKit(["governs"]).pipe(
   $I.annotate("UnfrozenKey", { description: "A key of a frozen decision whose value may change: governs" })
 )
 
-/** The decoded value of `UnfrozenKey`. */
 export type UnfrozenKey = typeof UnfrozenKey.Type
 
 /** The encoded value of `UnfrozenKey`, written out. */
@@ -427,7 +418,6 @@ export const WhoChose = LiteralKit(["benjamin", "orchestrator"]).pipe(
   })
 )
 
-/** The decoded value of `WhoChose`. */
 export type WhoChose = typeof WhoChose.Type
 
 /** The encoded value of `WhoChose`, written out. */
@@ -462,7 +452,6 @@ export const HowAsked = LiteralKit(["dialog", "chat", "delegated"]).pipe(
   })
 )
 
-/** The decoded value of `HowAsked`. */
 export type HowAsked = typeof HowAsked.Type
 
 /** The encoded value of `HowAsked`, written out. */
@@ -487,7 +476,6 @@ export const ChoiceKey = LiteralKit(["chose", "asked", "options", "recommended",
   })
 )
 
-/** The decoded value of `ChoiceKey`. */
 export type ChoiceKey = typeof ChoiceKey.Type
 
 /** The encoded value of `ChoiceKey`, written out. */
@@ -527,7 +515,6 @@ export const ChoiceText = S.String.pipe(
     })
   )
 
-/** The decoded value of `ChoiceText`. */
 export type ChoiceText = typeof ChoiceText.Type
 
 export declare namespace ChoiceText {
@@ -574,7 +561,6 @@ export const OfferedOptions = S.NonEmptyArray(
   })
 )
 
-/** The decoded value of `OfferedOptions`. */
 export type OfferedOptions = typeof OfferedOptions.Type
 
 export declare namespace OfferedOptions {
@@ -649,7 +635,7 @@ export const agreementOf = (choice: Pick<Choice, "recommended" | "answer">): Agr
 /**
  * Whether an answer is one of the options offered; false when no options are given.
  *
- * @category rules
+ * @category predicates
  */
 export const isOffered = (input: { readonly options: O.Option<OfferedOptions>; readonly label: string }): boolean =>
   O.exists(input.options, A.contains(input.label))
@@ -981,7 +967,6 @@ export const LegacyKey = LiteralKit(["supersedes"]).pipe(
   $I.annotate("LegacyKey", { description: "A key whose value written before the freeze is kept" })
 )
 
-/** The decoded value of `LegacyKey`. */
 export type LegacyKey = typeof LegacyKey.Type
 
 /** The encoded value of `LegacyKey`, written out. */
@@ -1676,7 +1661,6 @@ export const DecisionFile = S.String.check(
   })
 ).pipe($I.annotate("DecisionFile", { description: "A decision's file of a `decisions/` folder, from the root" }))
 
-/** The decoded value of `DecisionFile`. */
 export type DecisionFile = typeof DecisionFile.Type
 
 export declare namespace DecisionFile {
@@ -1707,7 +1691,6 @@ export const DecisionFileName = S.String.check(
   S.isPattern(/^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*\.md$/, { expected: "a name of the form <date>-<slug>.md" })
 ).pipe($I.annotate("DecisionFileName", { description: "A decision file's name: `<date>-<slug>.md`" }))
 
-/** The decoded value of `DecisionFileName`. */
 export type DecisionFileName = typeof DecisionFileName.Type
 
 export declare namespace DecisionFileName {

@@ -24,7 +24,6 @@ export const TakenBackKind = LiteralKit(["Accept", "Stored", "Twin", "Undo"]).pi
       "accept: an accepted proposal. stored: a Replace or Keep-stored. Twin: a keep-one-of-two. Undo: an undone fix"
   })
 )
-/** The decoded value of `TakenBackKind`. */
 export type TakenBackKind = typeof TakenBackKind.Type
 export declare namespace TakenBackKind {
   /**

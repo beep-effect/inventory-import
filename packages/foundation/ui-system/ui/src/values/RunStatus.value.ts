@@ -23,7 +23,6 @@ export const RunStatus = LiteralKit(["Running", "Done", "Failed"]).pipe(
   })
 )
 
-/** The decoded value of `RunStatus`. */
 export type RunStatus = typeof RunStatus.Type
 
 export declare namespace RunStatus {

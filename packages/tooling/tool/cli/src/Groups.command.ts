@@ -402,7 +402,7 @@ const isGroup = S.is(Group)
 /**
  * Runs a call: the group its first word names, alone, or the whole tree when that word names none.
  *
- * @category commands
+ * @category programs
  */
 export const run = (call: Call) =>
   O.match(O.filter(A.head(call.args), isGroup), {

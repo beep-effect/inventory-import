@@ -22,7 +22,6 @@ export const FilterId = LiteralKit([...RowStatus.literals, "Auto", "All"]).pipe(
   $I.annotate("FilterId", { description: "A view of the rows: a status, the rows the rules fixed, or all" })
 )
 
-/** The decoded value of `FilterId`. */
 export type FilterId = typeof FilterId.Type
 export declare namespace FilterId {
   /**

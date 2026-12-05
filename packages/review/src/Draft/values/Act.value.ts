@@ -37,7 +37,6 @@ export const ActType = LiteralKit(["Row", "Group"]).pipe(
   $I.annotate("ActType", { description: "Whether a press is handed on as one row's decision or as a group's" })
 )
 
-/** The decoded value of `ActType`. */
 export type ActType = typeof ActType.Type
 export declare namespace ActType {
   /**
@@ -152,7 +151,6 @@ export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
   }))
 )
 
-/** The decoded value of `Act`. */
 export type Act = typeof Act.Type
 /** Each case of `Act`, and `Act` as it is encoded. */
 export declare namespace Act {

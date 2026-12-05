@@ -72,7 +72,7 @@ export declare namespace KeysFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const keysSentence: (finding: KeysFinding) => Line = KeysFinding.match({
   Clean: () => out("keys:check OK  no key-shaped string in any file git would commit"),
@@ -83,7 +83,7 @@ export const keysSentence: (finding: KeysFinding) => Line = KeysFinding.match({
 /**
  * Searches the repository from its root.
  *
- * @category rules
+ * @category programs
  */
 export const keys = Effect.fn("Keys.keys")(function* (): Effect.fn.Return<ReadonlyArray<KeysFinding>, RepoError, Repo> {
   const repo = yield* Repo

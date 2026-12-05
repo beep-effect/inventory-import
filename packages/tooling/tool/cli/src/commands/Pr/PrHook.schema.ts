@@ -7,9 +7,13 @@ import * as Str from "effect/String"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A PreToolUse payload for a Bash call: its command and folder
+ *
+ * **Details**
+ *
  * A `PreToolUse` payload for a Bash call, as far as the hook reads it: the command, and the folder it starts in.
  *
- * @category schemas
+ * @category models
  */
 export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -38,10 +42,14 @@ export declare namespace PrHookInput {
 }
 
 /**
+ * A ref kept for Benjamin: main, a release branch or a tag
+ *
+ * **Details**
+ *
  * A ref CLAUDE.md keeps for Benjamin: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
  * Nothing is pushed to one, and no pull request comes from one.
  *
- * @category schemas
+ * @category models
  */
 export const KeptRef = S.TaggedUnion({
   Main: {},
@@ -105,7 +113,7 @@ export const keptRef = (name: string): O.Option<KeptRef> => {
 /**
  * A kept ref, said for a refusal.
  *
- * @category rendering
+ * @category formatting
  */
 export const keptRefWords: (ref: KeptRef) => string = KeptRef.match({
   Main: () => "`main`",

@@ -1,11 +1,6 @@
 {
-  "packages/ontology/src/Constructs.rules.ts": 2,
   "packages/ontology/src/Generated.data.ts": 1,
-  "packages/ontology/src/Graph.schema.ts": 2,
-  "packages/ontology/src/Pointers.rules.ts": 6,
-  "packages/ontology/src/Reason.service.ts": 9,
-  "packages/ontology/src/Turtle.rules.ts": 1,
-  "packages/ontology/src/Write.rules.ts": 5,
-  "packages/ontology/src/internal/processResult.ts": 1,
-  "packages/ontology/src/internal/terms.ts": 2
+  "packages/ontology/src/Pointers.rules.ts": 2,
+  "packages/ontology/src/Reason.service.ts": 1,
+  "packages/ontology/src/Write.rules.ts": 1
 }

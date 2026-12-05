@@ -92,7 +92,7 @@ const secretFrom = settingFrom(secretOf)
  * reads it from the app's git-ignored `.dev.vars`, so a restart of `bun run dev` keeps every person signed in and the
  * secret is never kept in Alchemy's state on disk. None, and on every deployed stage, the stack mints its own.
  *
- * @category references
+ * @category services
  */
 export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<string>>>($I.id("GivenSignInSecret"), {
   defaultValue: O.none
@@ -104,7 +104,7 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
  * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
  * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
  *
- * @category references
+ * @category services
  */
 export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Redacted.Redacted<string>>>(
   $I.id("GivenLocalSettings"),
@@ -118,7 +118,7 @@ export const GivenLocalSettings = Context.Reference<R.ReadonlyRecord<string, Red
  * False, and every start is a new, empty app (`bun run beep infra dev`, which the two-reviewers journey starts). A
  * deployed stage never reads it.
  *
- * @category references
+ * @category services
  */
 export const KeptAcrossRestarts = Context.Reference<boolean>($I.id("KeptAcrossRestarts"), {
   defaultValue: () => false
@@ -127,7 +127,7 @@ export const KeptAcrossRestarts = Context.Reference<boolean>($I.id("KeptAcrossRe
 /**
  * The local preview serves the checked production bundle using the same model and database bindings as the site.
  *
- * @category references
+ * @category services
  */
 export const ServeProductionBuild = Context.Reference<boolean>($I.id("ServeProductionBuild"), {
   defaultValue: () => false
@@ -138,7 +138,7 @@ export const ServeProductionBuild = Context.Reference<boolean>($I.id("ServeProdu
  * for `bun run dev`. None, for the primary clone and for every other stack, and the Workers keep their plain names
  * (`localWorkerName`), so two checkouts of one person never answer to one name in Alchemy's dev registry.
  *
- * @category references
+ * @category services
  */
 export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedWorktree"), {
   defaultValue: () => O.none()
@@ -148,7 +148,7 @@ export const LinkedWorktree = Context.Reference<O.Option<string>>($I.id("LinkedW
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
  *
- * @category stacks
+ * @category programs
  */
 export const inventory = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -431,7 +431,7 @@ export const inventory = Effect.gen(function* () {
  * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`
  * (`@alchemy.run/domain/src/Cloudflare/Providers.ts`).
  *
- * @category stacks
+ * @category layers
  */
 export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
   Layer.provideMerge(
@@ -444,7 +444,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
 /**
  * The app, for one stage: `bunx alchemy deploy --stage <name>` from the repository root.
  *
- * @category stacks
+ * @category programs
  */
 export default Alchemy.Stack(
   "inventory",

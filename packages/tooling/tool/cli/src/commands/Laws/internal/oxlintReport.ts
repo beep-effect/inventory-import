@@ -49,7 +49,7 @@ export const fromRoot = (root: string): ((name: string) => string) =>
 /**
  * oxlint's report in its JSON format, as text, for a repository at `root` (absolute).
  *
- * @category schemas
+ * @category converting
  */
 export const oxlintReport = (root: string) =>
   S.fromJsonString(

@@ -17,7 +17,7 @@ import * as Str from "effect/String"
  * is not `beep` nor a flag, anywhere in its text: only such a payload can hold a command the guard refuses, so any
  * other is let through before the guard is loaded.
  *
- * @category rules
+ * @category predicates
  */
 export const bashMayRefuse = (payload: string): boolean =>
   O.isSome(Str.match(/gh[\s\S]*pr|git[\s\S]*push|bun\s+run\s+(?!beep\b|-)[a-z]/)(payload))

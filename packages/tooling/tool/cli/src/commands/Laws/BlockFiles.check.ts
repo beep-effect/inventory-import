@@ -347,7 +347,7 @@ export declare namespace BlockFilesFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const blockFilesSentence: (finding: BlockFilesFinding) => Line = BlockFilesFinding.match({
   Held: ({ files, packages, listed }) =>
@@ -1422,7 +1422,7 @@ export const heldToLedger: {
 /**
  * Reads every file of the domain and contract packages and holds each block to its file's ending.
  *
- * @category rules
+ * @category programs
  */
 export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effect.fn.Return<
   ReadonlyArray<BlockFilesFinding>,

@@ -23,7 +23,6 @@ export const TabId = S.String.check(S.isUUID(4)).pipe(
     description: "A tab's id, a v4 UUID, the suffix of the browser locks another tab checks"
   })
 )
-/** The decoded value of `TabId`. */
 export type TabId = typeof TabId.Type
 export declare namespace TabId {
   /**

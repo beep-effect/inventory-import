@@ -180,7 +180,6 @@ export const NamedFilePath = S.String.check(
   $I.annotate("NamedFilePath", { description: "A screen or component file, read for its kind and stem" })
 )
 
-/** The decoded value of `NamedFilePath`. */
 export type NamedFilePath = typeof NamedFilePath.Type
 
 export declare namespace NamedFilePath {

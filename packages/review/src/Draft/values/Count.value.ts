@@ -18,7 +18,6 @@ export const Count = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
   $I.annotate("Count", { description: "A count of rows: a whole number, never negative." })
 )
 
-/** The decoded value of `Count`. */
 export type Count = typeof Count.Type
 export declare namespace Count {
   /**

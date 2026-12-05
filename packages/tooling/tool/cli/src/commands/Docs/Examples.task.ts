@@ -56,7 +56,7 @@ export const examplesWriteScript = "beep-cli docs examples --write --package ."
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFinding.match({
   Clean: ({ packages, run, checked, broken }) =>
@@ -134,7 +134,7 @@ const untestedWhy = Effect.fnUntraced(function* (input: {
  * Writes, or checks, the generated examples of every package git would commit, or of the one `run.only` names: each
  * file missing or stale is written, and one no longer needed removed.
  *
- * @category rules
+ * @category programs
  */
 export const docsExamples = Effect.fn("Docs.examples")(function* (
   run: ExamplesRun

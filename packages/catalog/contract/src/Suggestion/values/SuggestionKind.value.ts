@@ -23,7 +23,6 @@ export const SuggestionKind = LiteralKit(["Name", "Category", "Column"]).pipe(
       "A name for a row with none, a category for a row whose category is not listed, or a column for a field"
   })
 )
-/** The decoded value of `SuggestionKind`. */
 export type SuggestionKind = typeof SuggestionKind.Type
 export declare namespace SuggestionKind {
   /**

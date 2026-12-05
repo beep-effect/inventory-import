@@ -193,7 +193,7 @@ const quoted = (text: string): string => (Str.length(text) > 80 ? `${Str.slice(0
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const planChangesSentence: (finding: PlanChangesFinding) => Line = PlanChangesFinding.match({
   RowChanged: ({ file, line, key }) =>
@@ -408,7 +408,7 @@ const isPlan = (path: string): boolean => /^goals\/[^/]+\/PLAN\.md$/.test(path)
 /**
  * Every plan main holds that this branch changes, against main (where the branch left it, `AgainstMain.task.ts`).
  *
- * @category rules
+ * @category programs
  */
 export const planChanges = Effect.fn("PlanChanges.check")(function* (): Effect.fn.Return<
   ReadonlyArray<PlanChangesFinding>,

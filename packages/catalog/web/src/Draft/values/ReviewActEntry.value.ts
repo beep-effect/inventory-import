@@ -145,7 +145,6 @@ export declare namespace ActNotSaved {
 export const ReviewActEntry = ReviewActState.mapMembers(() =>
   Tuple.make(ActWaiting, ActSent, ActHeld, ActNotSaved)
 ).pipe($I.annotate("ReviewActEntry", { description: "One entry of the tab's review queue" }), S.toTaggedUnion("state"))
-/** The decoded value of `ReviewActEntry`. */
 export type ReviewActEntry = typeof ReviewActEntry.Type
 export declare namespace ReviewActEntry {
   export type Encoded = ActWaiting.Encoded | ActSent.Encoded | ActHeld.Encoded | ActNotSaved.Encoded

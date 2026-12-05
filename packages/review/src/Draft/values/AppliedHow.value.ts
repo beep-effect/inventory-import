@@ -29,7 +29,6 @@ export const AppliedHowKind = LiteralKit(["Typed", "Accepted", "Ruled"]).pipe(
   })
 )
 
-/** The decoded value of `AppliedHowKind`. */
 export type AppliedHowKind = typeof AppliedHowKind.Type
 export declare namespace AppliedHowKind {
   /**
@@ -62,7 +61,6 @@ export const AppliedHow = AppliedHowKind.toTaggedUnion("kind")({
   }
 }).pipe($I.annotate("AppliedHow", { description: "How a value in force came there" }))
 
-/** The decoded value of `AppliedHow`. */
 export type AppliedHow = typeof AppliedHow.Type
 /** Each case of `AppliedHow`, and `AppliedHow` as it is encoded. */
 export declare namespace AppliedHow {

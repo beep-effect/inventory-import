@@ -116,7 +116,6 @@ export const NfcText = S.String.check(
     description: "The words must be in Unicode's composed form, NFC."
   })
 ).pipe($I.annotate("NfcText", { description: "Words in Unicode normalization form C" }))
-/** Runtime type of {@link NfcText}. */
 export type NfcText = typeof NfcText.Type
 export declare namespace NfcText {
   /**
@@ -141,7 +140,6 @@ const isNfc = S.is(NfcText)
 export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
   $I.annotate("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
 )
-/** Runtime type of {@link BooleanLexical}. */
 export type BooleanLexical = typeof BooleanLexical.Type
 /** `BooleanLexical` on the wire. */
 export declare namespace BooleanLexical {
@@ -161,7 +159,6 @@ export declare namespace BooleanLexical {
 export const BooleanText = S.Literals([true, false])
   .transform(["true", "false"])
   .pipe($I.annotate("BooleanText", { description: "A boolean read as its Turtle keyword" }))
-/** Runtime type of {@link BooleanText}. */
 export type BooleanText = typeof BooleanText.Type
 export declare namespace BooleanText {
   /**
@@ -224,7 +221,6 @@ export const DateTimeLexical = S.String.check(
     description: "The day must fit the month, including February 29 in leap years."
   })
 ).pipe($I.annotate("DateTimeLexical", { description: "The as-written text of an xsd:dateTime literal" }))
-/** Runtime type of {@link DateTimeLexical}. */
 export type DateTimeLexical = typeof DateTimeLexical.Type
 export declare namespace DateTimeLexical {
   /**

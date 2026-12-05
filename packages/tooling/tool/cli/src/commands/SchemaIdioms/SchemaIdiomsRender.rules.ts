@@ -25,14 +25,14 @@ import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexSlice } from "./S
 /**
  * Directory, relative to the repository root, that holds the generated slices.
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_INDEX_DIRECTORY = ".agents/skills/schema-first-development/references/schema-index"
 
 /**
  * Most hints one message lists before it summarises the rest.
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_IDIOM_HINT_LIMIT = 8
 

@@ -53,9 +53,13 @@ export const MAX_FORMULA_CHARS = 8192
 export const MAX_FORMAT_CHARS = 255
 
 /**
+ * An error a cell holds in place of a value
+ *
+ * **Details**
+ *
  * An error a cell can hold in place of a value.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e), shown to the person as written
 export const XlsxErrorCode = LiteralKit([
@@ -197,9 +201,13 @@ export declare namespace XlsxOtherFormat {
 const otherFormat = (): XlsxFormatKind => XlsxOtherFormat.make({})
 
 /**
+ * What a number format is
+ *
+ * **Details**
+ *
  * What a number format is, as far as displayed text is worked out for it.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"])
   .mapMembers(() =>
@@ -229,6 +237,10 @@ export declare namespace XlsxFormatKind {
 }
 
 /**
+ * How a cell's number is displayed
+ *
+ * **Details**
+ *
  * A number format: its id in the workbook's styles and the code that says how a number is displayed.
  *
  * **Example** (What a code is)
@@ -444,9 +456,13 @@ export declare namespace XlsxUnreadable {
 }
 
 /**
+ * What a cell holds
+ *
+ * **Details**
+ *
  * What a cell holds.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Error", "Date", "Unreadable"])
   .mapMembers(() => Tuple.make(XlsxBlank, XlsxText, XlsxNumber, XlsxBoolean, XlsxError, XlsxDate, XlsxUnreadable))
@@ -510,6 +526,10 @@ const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pi
 )
 
 /**
+ * One cell of a worksheet
+ *
+ * **Details**
+ *
  * One cell: where it is in its row, what it holds, its formula and its number format. A formula is kept without its
  * `=`, and the value beside it is the result the file saved. A cell read from a file holds a date exactly when its
  * number is under a date format and in the range of dates; `canonical` puts a cell built by hand in that form.

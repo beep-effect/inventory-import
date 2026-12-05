@@ -108,7 +108,7 @@ export declare namespace PatchesCarryFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patchesCarrySentence: (finding: PatchesCarryFinding) => Line = PatchesCarryFinding.match({
   Nothing: () => out("patches:carry OK  every patch of a kept package names the file the package is redirected to"),
@@ -144,7 +144,7 @@ interface Judged {
  * Carries the patches of every kept package whose file has changed, or stops on the first patch that does not
  * apply to the new file. Nothing is written unless every package's patches apply.
  *
- * @category rules
+ * @category programs
  */
 export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* (): Effect.fn.Return<
   ReadonlyArray<PatchesCarryFinding>,

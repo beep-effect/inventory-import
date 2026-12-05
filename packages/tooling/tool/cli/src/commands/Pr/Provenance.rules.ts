@@ -176,7 +176,7 @@ export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
  * The whole footer: a rule, the start marker, the visible list, the JSON twin in a comment and the end marker, ending
  * with a line break.
  *
- * @category rendering
+ * @category formatting
  */
 export const renderFooter = Effect.fn("Provenance.renderFooter")(function* (
   footer: Footer
@@ -440,7 +440,7 @@ class Stamped extends S.Opaque<Stamped, { readonly brand: unique symbol }>()(
  * what followed the live footer's end marker is kept). `changed` is false when the result is the live body as it
  * stands.
  *
- * @category rules
+ * @category programs
  */
 export const stamp = Effect.fn("Provenance.stamp")(function* (
   request: Pick<StampInput, "live" | "replacement" | "context">

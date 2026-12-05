@@ -27,7 +27,6 @@ export const GroupHeadingKind = LiteralKit(["Value", "Labelled", "Mixed"]).pipe(
   })
 )
 
-/** The decoded value of `GroupHeadingKind`. */
 export type GroupHeadingKind = typeof GroupHeadingKind.Type
 export declare namespace GroupHeadingKind {
   /**
@@ -58,7 +57,6 @@ export const GroupHeading = GroupHeadingKind.toTaggedUnion("kind")({
   Mixed: {}
 }).pipe($I.annotate("GroupHeading", { description: "How a group of fixes is named in its heading" }))
 
-/** The decoded value of `GroupHeading`. */
 export type GroupHeading = typeof GroupHeading.Type
 /** Each case of `GroupHeading`, and `GroupHeading` as it is encoded. */
 export declare namespace GroupHeading {

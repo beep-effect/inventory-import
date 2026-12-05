@@ -85,7 +85,7 @@ export declare namespace CeilingsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const ceilingsSentence: (finding: CeilingsFinding) => Line = CeilingsFinding.match({
   Ceiling: ({ where, ceiling }) => out(`  ${where}: ${ceiling}`),
@@ -97,7 +97,7 @@ export const ceilingsSentence: (finding: CeilingsFinding) => Line = CeilingsFind
  * Reads every `strict-ceiling.json` under `apps` and `packages` (at most four folders deep) and reports each, their
  * sum, and whether the sum is above the cap.
  *
- * @category rules
+ * @category programs
  */
 export const ceilings = Effect.fn("Ceilings.ceilings")(function* (): Effect.fn.Return<
   ReadonlyArray<CeilingsFinding>,

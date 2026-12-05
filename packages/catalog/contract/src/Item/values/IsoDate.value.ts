@@ -84,7 +84,6 @@ export const IsoDate = DayText.pipe(
       "A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database."
   })
 )
-/** The decoded value of `IsoDate`. */
 export type IsoDate = typeof IsoDate.Type
 export declare namespace IsoDate {
   /**

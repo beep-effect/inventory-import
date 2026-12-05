@@ -118,7 +118,7 @@ export const exceptedIn =
  * The fields of the cases every law with a ledger answers with, whatever it reads: that a place breaks the rule,
  * that only the ledger or what it reads does not hold, that git could not list the files, and what the ledger says. A law's own finding spreads them beside its own cases.
  *
- * @category schemas
+ * @category constants
  */
 export const ledgerLawCases = {
   // A place breaks the rule.
@@ -297,7 +297,7 @@ export const readListed: {
 /**
  * The line each finding of `spec`'s law prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const listedSentence = (spec: ListedSpec): ((finding: ListedFinding) => Line) => {
   const notRead = `${A.join(spec.leftOut, ", ")}${spec.leavesHashedKit ? " and the kit's hashed files" : ""} are not read${O.match(spec.ledger, { onNone: () => "", onSome: (ledger) => `; the files in ${ledger} are listed` })}`
@@ -423,7 +423,7 @@ export const readLedgerScope: {
 /**
  * The code files git would commit that `spec`'s law reads, from the root, or what git said when it could not list them.
  *
- * @category rules
+ * @category programs
  */
 export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   spec: ListedSpec
@@ -443,7 +443,7 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
  * answered at once: it refuses a place in a file its ledger does not name and a listed file that gained one, and
  * leaves a number that fell, and the ledger against main, to the run over the whole tree.
  *
- * @category rules
+ * @category programs
  */
 export const listedLawOf = Effect.fn("listed.listedLawOf")(function* (law: {
   readonly spec: ListedSpec

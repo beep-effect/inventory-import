@@ -24,7 +24,6 @@ export const ReasonForPerson = S.String.pipe(
     description: "What happened and what to do, in words for the person. A screen can show it as it is"
   })
 )
-/** The decoded value of `ReasonForPerson`. */
 export type ReasonForPerson = typeof ReasonForPerson.Type
 export declare namespace ReasonForPerson {
   /**

@@ -391,7 +391,7 @@ export declare namespace MissingSignUpList {
  * reason // => "MissingSignUpList"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List, MissingSignUpList> =>
   Result.fromOption(given, () => MissingSignUpList.make({ variable: signUpVariable }))
@@ -495,7 +495,7 @@ export declare namespace MissingPreviewAccess {
  * missing // => "PREVIEW_ACCESS"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const accessEmailsFor = (input: {
   readonly stage: PreviewSettingStage
@@ -534,7 +534,7 @@ export const accessEmailsFor = (input: {
  * approved === given // => true
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const givenPreviewAccess = (
   given: O.Option<Redacted.Redacted<string>>
@@ -620,7 +620,7 @@ export declare namespace UnreadableCollector {
  * settings.traces // => "https://otel.example.test/v1/traces"
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const telemetryFor = <Secret>(input: {
   readonly stage: StageName
@@ -671,7 +671,7 @@ export const telemetryFor = <Secret>(input: {
  * modelCollectorFor(O.none()) // => O.none()
  * ```
  *
- * @category rules
+ * @category getters
  */
 export const modelCollectorFor = <Secret>(
   sendsTo: O.Option<{ readonly collector: string; readonly authorization: O.Option<Secret> }>

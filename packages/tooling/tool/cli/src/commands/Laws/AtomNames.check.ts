@@ -137,7 +137,7 @@ const notRead = `the exported names of every .atoms.ts file of the UI packages a
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const atomNamesSentence: (finding: AtomNamesFinding) => Line = AtomNamesFinding.match({
   // While the ledger lists a file, its names are still there: the sentence says how many files hold them.
@@ -214,7 +214,7 @@ const namesIn = Effect.fn("AtomNames.namesIn")(function* (
  * Reads the exported names of every `.atoms.ts` file git would commit in a UI package, not a test and not in the kit's
  * vendored folders, from the repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const atomNames = Effect.fn("AtomNames.atomNames")(function* (): Effect.fn.Return<
   ReadonlyArray<AtomNamesFinding>,

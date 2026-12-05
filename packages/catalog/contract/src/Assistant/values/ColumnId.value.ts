@@ -22,7 +22,6 @@ export const ColumnId = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe
     description: "A column's id, exactly as the catalog names it"
   })
 )
-/** The decoded value of `ColumnId`. */
 export type ColumnId = typeof ColumnId.Type
 export declare namespace ColumnId {
   /**

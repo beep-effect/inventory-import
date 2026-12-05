@@ -26,14 +26,14 @@ import { refusalsAsConfig } from "./internal/deployment.ts"
  * app's stack test is given it too (`apps/inventory/test/stack`), so it reads the records the deploy wrote: the
  * stack's own `state` wins over the one a test harness names.
  *
- * @category stacks
+ * @category constants
  */
 export const localStackState = Alchemy.inMemoryState()
 
 /**
  * The app on this machine: `bun run beep infra dev` from the repository root.
  *
- * @category stacks
+ * @category programs
  */
 export default Alchemy.Stack(
   "inventory",

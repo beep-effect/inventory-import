@@ -878,7 +878,6 @@ export const KindKey = S.String.check(
   $I.annotate("KindKey", { description: "A pattern key of the form ./*.<kind>, read for its kind" })
 )
 
-/** The decoded value of `KindKey`. */
 export type KindKey = typeof KindKey.Type
 
 export declare namespace KindKey {
@@ -919,7 +918,6 @@ export const SpecifierKind = S.String.pipe(
   $I.annotate("SpecifierKind", { description: "The registered kind an import specifier names by its ending" })
 )
 
-/** The decoded value of `SpecifierKind`. */
 export type SpecifierKind = typeof SpecifierKind.Type
 
 export declare namespace SpecifierKind {
@@ -976,7 +974,7 @@ export const layerOf = ({
  * The first line of a file vendored from beep-effect, which `vendor check` holds to its upstream name and text. Such
  * a file is not asked (decision 29).
  *
- * @category rules
+ * @category predicates
  */
 export const isVendored = (source: string): boolean => Str.startsWith("// Vendored from beep-effect ")(source)
 
@@ -1086,7 +1084,7 @@ export const endingOf = (file: string): O.Option<string> =>
  * isUiIdentity("packages/review/src/Notices/internal/identity.ts") // => false
  * ```
  *
- * @category rules
+ * @category predicates
  */
 export const isUiIdentity = (file: string): boolean => /(^|\/)src\/internal\/identity\.ts$/.test(file)
 

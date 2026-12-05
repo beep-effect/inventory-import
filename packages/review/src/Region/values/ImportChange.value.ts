@@ -27,7 +27,6 @@ export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(
   $I.annotate("ChangeSource", { description: "Where an imported value came from: a fix's source, or the person" })
 )
 
-/** The decoded value of `ChangeSource`. */
 export type ChangeSource = typeof ChangeSource.Type
 export declare namespace ChangeSource {
   /**
@@ -51,7 +50,6 @@ export const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
   $I.annotate("ChangeDecider", { description: "Who put a changed value in force: the person, or a rule" })
 )
 
-/** The decoded value of `ChangeDecider`. */
 export type ChangeDecider = typeof ChangeDecider.Type
 export declare namespace ChangeDecider {
   /**
@@ -71,7 +69,6 @@ export const ChangeHow = LiteralKit(["AcceptedProposal", "Typed", "AppliedByRule
   $I.annotate("ChangeHow", { description: "How a changed value came into force" })
 )
 
-/** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
 export declare namespace ChangeHow {
   /**
@@ -141,7 +138,6 @@ export const ImportChange = ChangeHow.toTaggedUnion("how")({
   })
 )
 
-/** The decoded value of `ImportChange`. */
 export type ImportChange = typeof ImportChange.Type
 /** Each case of `ImportChange`, and `ImportChange` as it is encoded. */
 export declare namespace ImportChange {

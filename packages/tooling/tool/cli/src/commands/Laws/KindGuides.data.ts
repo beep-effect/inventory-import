@@ -36,7 +36,7 @@ const componentLaws = ["component-names", "props-types", "event-props", "ref-cal
 /**
  * The guide of every kind, by its ending.
  *
- * @category data
+ * @category constants
  */
 export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
   id: KindGuide.make({

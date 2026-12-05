@@ -103,7 +103,6 @@ export const Counts = CountsData.pipe(
 export const notImported = (counts: Pick<Counts, "needs" | "cannot" | "out" | "stored">): number =>
   counts.needs + counts.cannot + counts.out + counts.stored
 
-/** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type
 export declare namespace Counts {
   /**

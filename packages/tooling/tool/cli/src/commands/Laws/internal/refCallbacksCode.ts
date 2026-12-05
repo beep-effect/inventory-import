@@ -345,7 +345,6 @@ export const Verdict = S.Union([
   S.toTaggedUnion("kind"),
   $I.annotate("RefCallbackVerdict", { description: "Whether a handed value is steady, a prop, or refused" })
 )
-/** The decoded value of `Verdict`. */
 export type Verdict = typeof Verdict.Type
 export declare namespace Verdict {
   /**
@@ -991,7 +990,6 @@ export const ScreenRefs = S.TaggedUnion({
   Stopped: { ...scanStopped, ...scanSpent }
 }).pipe($I.annotate("ScreenRefs", { description: "A screen’s ref decisions and budget evidence" }))
 
-/** The decoded value of `ScreenRefs`. */
 export type ScreenRefs = typeof ScreenRefs.Type
 
 /** The encoded value of `ScreenRefs`, written out, and each of its cases. */

@@ -89,7 +89,6 @@ export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
 ).pipe($I.annotate("ReleaseCommitSha", { description: "A commit's full hash" }))
 
-/** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
 
 export declare namespace CommitSha {
@@ -364,7 +363,7 @@ const pickedLines = (changed: ReadonlyArray<string>) =>
 /**
  * What each finding prints: one line, several for a list.
  *
- * @category rendering
+ * @category formatting
  */
 export const releaseSentence: (finding: ReleaseFinding) => Line = ReleaseFinding.match({
   Released: ({ branch, changed, cut, tag }) =>
@@ -786,7 +785,7 @@ const onReleaseBranch: {
  * then writes: the app's version, the lockfile's copy of it and the notes, in one commit that changes nothing else
  * (`release verify` holds that), with an annotated tag on it. Nothing is pushed.
  *
- * @category rules
+ * @category programs
  */
 export const release = Effect.fn("Release.release")(function* (
   kind: ReleaseKind
@@ -1062,7 +1061,7 @@ export declare namespace TagFinding {
 /**
  * What each tag finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const tagSentence: (finding: TagFinding) => Line = TagFinding.match({
   MayDeploy: ({ branch, changed, tag }) =>
@@ -1408,7 +1407,7 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
  *
  * The deploy job runs `main`'s copy of this, never the tagged commit's (`verifyHead` below is what it calls).
  *
- * @category rules
+ * @category programs
  */
 export const verifyTag = Effect.fn("Release.verifyTag")(function* (
   tag: string
@@ -1436,7 +1435,7 @@ export const verifyTag = Effect.fn("Release.verifyTag")(function* (
  *   are pushed to a release branch before they are tagged, and nothing deploys until the tag is on the head;
  * - that tag passes `verifyTag`.
  *
- * @category rules
+ * @category programs
  */
 export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   readonly branch: string

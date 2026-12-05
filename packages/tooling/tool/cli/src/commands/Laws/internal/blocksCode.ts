@@ -72,7 +72,6 @@ export const BlockKind = LiteralKit([
   "relation"
 ]).pipe($I.annotate("BlockKind", { description: "A block or service port the block-files law recognizes." }))
 
-/** The decoded value of `BlockKind`. */
 export type BlockKind = typeof BlockKind.Type
 
 export declare namespace BlockKind {
@@ -151,7 +150,6 @@ export const BlocksRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("BlocksRead", { description: "The block declarations and imports read in one file" }))
 
-/** The decoded value of `BlocksRead`. */
 export type BlocksRead = typeof BlocksRead.Type
 
 /** The encoded value of `BlocksRead`, written out, and each of its cases. */

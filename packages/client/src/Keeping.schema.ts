@@ -24,7 +24,6 @@ export const Keeping = LiteralKit(["Unwatched", "Page"]).pipe(
   })
 )
 
-/** The decoded value of `Keeping`. */
 export type Keeping = typeof Keeping.Type
 
 export declare namespace Keeping {

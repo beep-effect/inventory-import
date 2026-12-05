@@ -332,7 +332,7 @@ const wrangler: {
 /**
  * What `--dry-run` prints: the steps of a dump in order, word for word where the words are known before a run.
  *
- * @category rendering
+ * @category formatting
  */
 export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   "Dry run: nothing is started and nothing is written. A run would do these steps, in this order:",
@@ -358,7 +358,7 @@ const failed: {
 /**
  * Takes the dump, or prints its steps.
  *
- * @category rules
+ * @category programs
  */
 export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   input: DumpOptions

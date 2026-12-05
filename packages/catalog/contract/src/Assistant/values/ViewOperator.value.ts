@@ -35,7 +35,6 @@ export const ViewOperator = FilterOperator.pick([
       "iLike: contains the text. notILike: does not contain it. eq/ne: is or is not. inArray/notInArray: is one of, or none of, the values. lt/lte/gt/gte: below, at most, above, at least. isEmpty/isNotEmpty: has no value, or has one"
   })
 )
-/** The decoded value of `ViewOperator`. */
 export type ViewOperator = typeof ViewOperator.Type
 export declare namespace ViewOperator {
   /**

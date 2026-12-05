@@ -47,7 +47,6 @@ export const UndoStep = S.Struct({
   focus: S.Option(RowKey).pipe(S.annotateKey({ description: "The row to return focus to when the step is undone." }))
 }).pipe($I.annotate("UndoStep", { description: "One step of the undo or redo history, as the region holds it" }))
 
-/** The decoded value of `UndoStep`. */
 export type UndoStep = typeof UndoStep.Type
 export declare namespace UndoStep {
   /**

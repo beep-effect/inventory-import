@@ -64,9 +64,13 @@ export const maxChain = 4000
 export const maxFileSize = 1_000_000
 
 /**
+ * Why a law did not read a file
+ *
+ * **Details**
+ *
  * Why a law did not read a file.
  *
- * @category schemas
+ * @category models
  */
 export const Unread = S.TaggedUnion({
   Names: {},

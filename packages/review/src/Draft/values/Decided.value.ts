@@ -21,7 +21,6 @@ export const Decided = LiteralKit(["Auto", "Accepted", "Kept", "Edited"]).pipe(
   $I.annotate("Decided", { description: "What made a ready row ready: the rules, or the person's own answer" })
 )
 
-/** The decoded value of `Decided`. */
 export type Decided = typeof Decided.Type
 export declare namespace Decided {
   /**

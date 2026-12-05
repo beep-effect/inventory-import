@@ -208,7 +208,6 @@ export const ModuleName = S.String.check(
   })
 ).pipe($I.annotate("ModuleName", { description: "A module's folder name, as laws module-folders reads one: Notices" }))
 
-/** The decoded value of `ModuleName`. */
 export type ModuleName = typeof ModuleName.Type
 
 export declare namespace ModuleName {

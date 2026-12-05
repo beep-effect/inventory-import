@@ -402,7 +402,7 @@ export const github = Effect.gen(function* () {
  * The repository's settings: `bunx alchemy deploy packages/infra/src/GitHub.stack.ts --stage prod`, from a
  * workstation.
  *
- * @category stacks
+ * @category programs
  */
 export default Alchemy.Stack(
   "inventory-github",

@@ -20,7 +20,6 @@ import { $I } from "../../internal/identity.ts"
 export const Density = LiteralKit(["Compact", "Comfortable"]).pipe(
   $I.annotate("Density", { description: "The table's row height: compact (36 px) or comfortable (44 px)" })
 )
-/** The decoded value of `Density`. */
 export type Density = typeof Density.Type
 export declare namespace Density {
   /**

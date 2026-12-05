@@ -39,7 +39,7 @@ const rewriteFile = Effect.fn("RootScripts.rewriteFile")(function* (input: {
  * Returns a finding for each file with a mention, or that none had one.
  *
  *
- * @category rules
+ * @category programs
  */
 export const rewriteScripts = Effect.fn("RootScripts.rewrite")(function* (input: {
   readonly files: ReadonlyArray<string>

@@ -172,7 +172,6 @@ export const PatchMutantsFinding = S.TaggedUnion({
   Summary: { held: count, total: count }
 }).pipe($I.annotate("PatchMutantsFinding", { description: "One line of a run of the patches' mutants" }))
 
-/** The decoded value of `PatchMutantsFinding`. */
 export type PatchMutantsFinding = typeof PatchMutantsFinding.Type
 
 export declare namespace PatchMutantsFinding {

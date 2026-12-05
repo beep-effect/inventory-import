@@ -155,7 +155,6 @@ export const OwnForm = ExportForm.omit(["HandedOn"]).pipe(
   $I.annotate("OwnForm", { description: "What an exported value of a UI file is by its own syntax" })
 )
 
-/** The decoded value of `OwnForm`. */
 export type OwnForm = typeof OwnForm.Type
 
 export declare namespace OwnForm {
@@ -200,7 +199,6 @@ export const UiExport = S.TaggedUnion({
   }
 }).pipe($I.annotate("UiExport", { description: "One value a UI file exports, and what it is" }))
 
-/** The decoded value of `UiExport`. */
 export type UiExport = typeof UiExport.Type
 
 /** The encoded value of `UiExport` and of each member, written out. */

@@ -33,7 +33,6 @@ export const SeenChange = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
     examples: [3]
   })
 )
-/** The decoded value of `SeenChange`. */
 export type SeenChange = typeof SeenChange.Type
 export declare namespace SeenChange {
   /**
@@ -59,7 +58,6 @@ export const ShownDigest = S.String.check(S.isMaxLength(200)).pipe(
     examples: ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]
   })
 )
-/** The decoded value of `ShownDigest`. */
 export type ShownDigest = typeof ShownDigest.Type
 export declare namespace ShownDigest {
   /**

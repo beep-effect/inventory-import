@@ -127,7 +127,7 @@ const notRead = `${A.join(unionsRead, " and ")} are read but tests, the vendored
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const unionsSentence: (finding: UnionsFinding) => Line = UnionsFinding.match({
   // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
@@ -228,7 +228,7 @@ const readByLaw =
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
   ReadonlyArray<UnionsFinding>,
@@ -292,7 +292,7 @@ const isNewBreak = (finding: UnionsFinding): boolean =>
  * not hold, which `laws unions` says. The words every schema declares are read only when a named file compares a word
  * by hand, so an edit without a comparison reads only the edited file.
  *
- * @category rules
+ * @category programs
  */
 export const unionsFiles = Effect.fn("Unions.files")(function* (
   files: ReadonlyArray<string>

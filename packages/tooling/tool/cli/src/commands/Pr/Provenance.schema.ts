@@ -613,7 +613,6 @@ export const PacketFromPath = S.String.check(
   $I.annotate("PacketFromPath", { description: "A changed path, read for the goal or exploration it is in" })
 )
 
-/** The decoded value of `PacketFromPath`. */
 export type PacketFromPath = typeof PacketFromPath.Type
 
 export declare namespace PacketFromPath {

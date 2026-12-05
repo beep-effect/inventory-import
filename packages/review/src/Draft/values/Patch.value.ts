@@ -25,7 +25,6 @@ export const PatchKind = LiteralKit(["Accept", "Edit", "LeaveOut", "Keep", "PutB
   $I.annotate("PatchKind", { description: "What one press can do to one row" })
 )
 
-/** The decoded value of `PatchKind`. */
 export type PatchKind = typeof PatchKind.Type
 export declare namespace PatchKind {
   /**
@@ -61,7 +60,6 @@ export const Patch = PatchKind.toTaggedUnion("kind")({
   Revert: { column: patchColumn }
 }).pipe($I.annotate("Patch", { description: "What one press did to one row" }))
 
-/** The decoded value of `Patch`. */
 export type Patch = typeof Patch.Type
 /** Each case of `Patch`, and `Patch` as it is encoded. */
 export declare namespace Patch {

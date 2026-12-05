@@ -183,7 +183,7 @@ const refspecsOf = (push: GitPush): Words => A.drop(parts(push.args).positionals
 /**
  * Whether the push sends the branch checked out in its folder, so the hook must ask git for that branch's name.
  *
- * @category rules
+ * @category predicates
  */
 export const needsBranch = (push: GitPush): boolean => {
   const refspecs = refspecsOf(push)

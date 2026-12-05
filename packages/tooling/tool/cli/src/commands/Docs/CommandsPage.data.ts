@@ -14,7 +14,7 @@ import { ScriptsSource } from "./CommandsPage.schema.ts"
 /**
  * The page before its first section: its front matter, its heading and the words on where commands run.
  *
- * @category data
+ * @category constants
  */
 export const pageStart: string = A.join(
   [
@@ -51,7 +51,7 @@ export const pageStart: string = A.join(
 /**
  * The page after its last section: hosting, dependencies, a second dev server and running with AI turned off.
  *
- * @category data
+ * @category constants
  */
 export const pageEnd: string = A.join(
   [
@@ -91,14 +91,14 @@ export const pageEnd: string = A.join(
 /**
  * The heading of the laws' section.
  *
- * @category data
+ * @category constants
  */
 export const lawsHeading = "## The laws of `bun run check`"
 
 /**
  * The words before the laws' table.
  *
- * @category data
+ * @category constants
  */
 export const lawsBefore: string = A.join(
   [
@@ -114,7 +114,7 @@ export const lawsBefore: string = A.join(
 /**
  * The root's `package.json`, whose section comes first.
  *
- * @category data
+ * @category constants
  */
 export const rootScripts = ScriptsSource.make({
   folder: "",
@@ -143,7 +143,7 @@ export const rootScripts = ScriptsSource.make({
 /**
  * The app's and the model Worker's `package.json`, whose sections come after the CLIs'.
  *
- * @category data
+ * @category constants
  */
 export const packageScripts: ReadonlyArray<ScriptsSource> = [
   ScriptsSource.make({

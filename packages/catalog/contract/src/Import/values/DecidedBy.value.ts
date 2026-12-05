@@ -28,7 +28,6 @@ export const DecidedByKind = LiteralKit(["Person", "Nobody"]).pipe(
     description: "A person left the row out, or nobody had settled it yet"
   })
 )
-/** The decoded value of `DecidedByKind`. */
 export type DecidedByKind = typeof DecidedByKind.Type
 export declare namespace DecidedByKind {
   /**
@@ -74,7 +73,6 @@ export const DecidedBy = DecidedByKind.mapMembers(() => Tuple.make(DecidedByPers
   $I.annotate("DecidedBy", { description: "Who left a row out, or that nobody had settled it" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `DecidedBy`. */
 export type DecidedBy = typeof DecidedBy.Type
 export declare namespace DecidedBy {
   /**

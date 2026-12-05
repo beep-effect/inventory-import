@@ -309,7 +309,6 @@ export declare namespace BunEnv {
 // literal-case: Node's NODE_ENV value
 export const TestMode = S.Literal("test").pipe($I.annotate("TestMode", { description: "NODE_ENV=test" }))
 
-/** The decoded value of `TestMode`. */
 export type TestMode = typeof TestMode.Type
 
 /** The encoded value of `TestMode`, written out. */
@@ -441,7 +440,6 @@ export const EnvFile = S.String.pipe(
   $I.annotate("EnvFile", { description: "An env file, line by line" })
 )
 
-/** The decoded value of `EnvFile`. */
 export type EnvFile = typeof EnvFile.Type
 
 export declare namespace EnvFile {
@@ -599,7 +597,6 @@ export const PreviewAccount = S.TaggedUnion({
   Unchosen: {}
 }).pipe($I.annotate("PreviewAccount", { description: "How the previews' account is known, if it is" }))
 
-/** The decoded value of `PreviewAccount`. */
 export type PreviewAccount = typeof PreviewAccount.Type
 
 /** The encoded value of `PreviewAccount` and of each member, written out. */

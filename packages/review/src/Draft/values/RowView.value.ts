@@ -37,7 +37,6 @@ export const RowStatus = LiteralKit(["Needs", "Cannot", "Ready", "Out", "Stored"
   })
 )
 
-/** The decoded value of `RowStatus`. */
 export type RowStatus = typeof RowStatus.Type
 export declare namespace RowStatus {
   /**
@@ -130,7 +129,6 @@ export const RowView = RowStatus.toTaggedUnion("status")({
   Stored: { ...viewFields }
 }).pipe($I.annotate("RowView", { description: "A row as it stands after the person's decisions" }))
 
-/** The decoded value of `RowView`. */
 export type RowView = typeof RowView.Type
 /** The proposed mark for the column the caller is showing, if it has one. */
 export const proposedMark: {

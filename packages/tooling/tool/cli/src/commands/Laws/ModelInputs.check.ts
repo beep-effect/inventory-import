@@ -251,7 +251,7 @@ const plural: {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const modelInputsSentence: (finding: ModelInputsFinding) => Line = ModelInputsFinding.match({
   Held: ({ walked, files }) =>
@@ -476,7 +476,7 @@ interface Walk extends Imported {
  * Walks the relative imports of every model, Api, aggregate and decision of every package it holds, and of every code
  * file of the package a task's inputs read, and holds each file reached to the inputs of each task that reads it.
  *
- * @category rules
+ * @category programs
  */
 export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Effect.fn.Return<
   ReadonlyArray<ModelInputsFinding>,
