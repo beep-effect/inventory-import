@@ -540,7 +540,35 @@ export const takeBackSentence = takeBackSentenceFor(englishWords)
  * @category combinators
  */
 export const decidedAgain: {
+  /**
+   * Data-last. Distinguishing acceptance from undo.
+   *
+   * **Example** (Distinguishing acceptance from undo)
+   *
+   * ```ts
+   * import { decidedAgain } from "@inventory/catalog-web/Draft/LeftOver.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   *
+   * decidedAgain({ field: "uom", kind: "Undo" })(decision) // => false
+   * ```
+   */
   (taken: Pick<MatchTakeBack, "field" | "kind">): (decision: RowDecision) => boolean
+  /**
+   * Data-first. Recognizing a fresh acceptance for the same field.
+   *
+   * **Example** (Recognizing a fresh acceptance for the same field)
+   *
+   * ```ts
+   * import { decidedAgain } from "@inventory/catalog-web/Draft/LeftOver.rules"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   *
+   * decidedAgain(decision, { field: "uom", kind: "Accept" }) // => true
+   * ```
+   */
   (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean
 } = dual(2, (decision: RowDecision, taken: Pick<MatchTakeBack, "field" | "kind">): boolean => {
   const again: Record<TakenBackKind, boolean> = {

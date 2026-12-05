@@ -72,7 +72,33 @@ const notConfirmed: {
  * @category combinators
  */
 export const transition: {
+  /**
+   * Data-first. Marking the draft while a match is in progress.
+   *
+   * **Example** (Marking the draft while a match is in progress)
+   *
+   * ```ts
+   * import { transition } from "@inventory/catalog-web/Draft/DraftTransition.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * transition(State.make({}), Message.cases.MatchStarted.make({})).state.matching // => true
+   * ```
+   */
   (draft: State, event: Message): Stepped
+  /**
+   * Data-last. Clearing the matching flag when the match finishes.
+   *
+   * **Example** (Clearing the matching flag when the match finishes)
+   *
+   * ```ts
+   * import { transition } from "@inventory/catalog-web/Draft/DraftTransition.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * transition(Message.cases.MatchEnded.make({}))(State.make({ matching: true })).state.matching // => false
+   * ```
+   */
   (event: Message): (draft: State) => Stepped
 } = dual(2, (draft: State, event: Message): Stepped =>
   Message.match(event, {

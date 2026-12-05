@@ -42,7 +42,37 @@ interface HoldWhy {
  * @category combinators
  */
 export const holdingBack: {
+  /**
+   * Data-first. Waiting for the revision named by the refusal.
+   *
+   * **Example** (Waiting for the revision named by the refusal)
+   *
+   * ```ts
+   * import { holdingBack } from "@inventory/catalog-web/Draft/DraftConfirm.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import * as O from "effect/Option"
+   *
+   * const refusal = { until: 6, accepts: [], said: O.some("The stored item changed") }
+   *
+   * holdingBack(State.make({}), refusal).heldUntil // => 6
+   * ```
+   */
   (draft: State, why: HoldWhy): State
+  /**
+   * Data-last. Returning a refused confirmation to idle.
+   *
+   * **Example** (Returning a refused confirmation to idle)
+   *
+   * ```ts
+   * import { holdingBack } from "@inventory/catalog-web/Draft/DraftConfirm.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import * as O from "effect/Option"
+   *
+   * const refusal = { until: 6, accepts: [], said: O.some("The stored item changed") }
+   *
+   * holdingBack(refusal)(State.make({})).confirm // => "Idle"
+   * ```
+   */
   (why: HoldWhy): (draft: State) => State
 } = dual(2, (draft: State, why: HoldWhy): State => {
   const before = O.match(draft.heldBack, { onNone: () => HeldBack.make({}), onSome: identity })

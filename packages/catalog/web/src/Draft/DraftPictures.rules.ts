@@ -74,7 +74,37 @@ const restarting = (input: { readonly before: State; readonly after: State; read
  * @category combinators
  */
 export const closing: {
+  /**
+   * Data-first. Ending a draft when its import closes.
+   *
+   * **Example** (Ending a draft when its import closes)
+   *
+   * ```ts
+   * import { closing } from "@inventory/catalog-web/Draft/DraftPictures.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
+   *
+   * const picture = Picture.make({ revision: 4, decisions: {} })
+   *
+   * closing(State.make({}), picture).state.ended // => true
+   * ```
+   */
   (draft: State, picture: Picture): Stepped
+  /**
+   * Data-last. Keeping the screen count through closure.
+   *
+   * **Example** (Keeping the screen count through closure)
+   *
+   * ```ts
+   * import { closing } from "@inventory/catalog-web/Draft/DraftPictures.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Picture } from "@inventory/catalog-web/Draft/values/Picture.value"
+   *
+   * const picture = Picture.make({ revision: 4, decisions: {} })
+   *
+   * closing(picture)(State.make({ screens: 2 })).state.screens // => 2
+   * ```
+   */
   (picture: Picture): (draft: State) => Stepped
 } = dual(2, (draft: State, picture: Picture): Stepped => {
   const alive = O.map(waiting(State.make({ ...draft, ended: false })), decisionsIn)
@@ -171,7 +201,40 @@ const following: {
  * @category combinators
  */
 export const arriving: {
+  /**
+   * Data-first. Holding the first open picture at its revision.
+   *
+   * **Example** (Holding the first open picture at its revision)
+   *
+   * ```ts
+   * import { arriving } from "@inventory/catalog-web/Draft/DraftPictures.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * const event = Message.cases.ViewArrived.make({ revision: 4, decisions: {}, open: true, confirms: 0, waiting: false, matches: [], takenBack: [] })
+   * import * as O from "effect/Option"
+   *
+   * O.map(arriving(State.make({}), event).state.held, (picture) => picture.revision) // => O.some(4)
+   * ```
+   */
   (draft: State, event: Message.ViewArrived): Stepped
+  /**
+   * Data-last. Closing a draft when the picture reports a closed import.
+   *
+   * **Example** (Closing a draft when the picture reports a closed import)
+   *
+   * ```ts
+   * import { arriving } from "@inventory/catalog-web/Draft/DraftPictures.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * const event = Message.cases.ViewArrived.make({ revision: 4, decisions: {}, open: true, confirms: 0, waiting: false, matches: [], takenBack: [] })
+   * import * as O from "effect/Option"
+   *
+   * const closed = Message.cases.ViewArrived.make({ ...event, open: false })
+   * arriving(closed)(State.make({})).state.ended // => true
+   * ```
+   */
   (event: Message.ViewArrived): (draft: State) => Stepped
 } = dual(2, (draft: State, event: Message.ViewArrived): Stepped => {
   const { confirms, decisions, revision } = event

@@ -59,7 +59,37 @@ const together: {
  * @category combinators
  */
 export const withSides: {
+  /**
+   * Data-first. Merging equivalent decisions from the same tab.
+   *
+   * **Example** (Merging equivalent decisions from the same tab)
+   *
+   * ```ts
+   * import { withSides } from "@inventory/catalog-web/Draft/DraftLines.rules"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+   *
+   * withSides([side], [side]).length // => 1
+   * ```
+   */
   (sides: ReadonlyArray<Side>, more: ReadonlyArray<Side>): ReadonlyArray<Side>
+  /**
+   * Data-last. Keeping decisions from two tabs distinguishable.
+   *
+   * **Example** (Keeping decisions from two tabs distinguishable)
+   *
+   * ```ts
+   * import { withSides } from "@inventory/catalog-web/Draft/DraftLines.rules"
+   * import { Side } from "@inventory/catalog-web/Draft/values/Side.value"
+   * import * as O from "effect/Option"
+   *
+   * const side = Side.make({ decision: O.none(), madeOn: 0, here: true, overtaken: false, refused: O.none() })
+   *
+   * withSides([Side.make({ ...side, here: false })])([side]).length // => 2
+   * ```
+   */
   (more: ReadonlyArray<Side>): (sides: ReadonlyArray<Side>) => ReadonlyArray<Side>
 } = dual(2, (sides: ReadonlyArray<Side>, more: ReadonlyArray<Side>): ReadonlyArray<Side> =>
   A.reduce(more, sides, (line, one) => {

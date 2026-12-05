@@ -34,7 +34,31 @@ export type OfRow = readonly [rowId: string, decision: O.Option<RowDecision>]
  * @category combinators
  */
 export const naming: {
+  /**
+   * Data-first. Naming a row with a pending take-back.
+   *
+   * **Example** (Naming a row with a pending take-back)
+   *
+   * ```ts
+   * import { naming } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import * as O from "effect/Option"
+   *
+   * Object.keys(naming([["row-1", O.none()]], {}).rows) // => ["row-1"]
+   * ```
+   */
   (decisions: ReadonlyArray<OfRow>, theirs: RowChanges): Named
+  /**
+   * Data-last. Excluding comparisons for rows outside the notice.
+   *
+   * **Example** (Excluding comparisons for rows outside the notice)
+   *
+   * ```ts
+   * import { naming } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import * as O from "effect/Option"
+   *
+   * naming({ "row-2": O.none() })([["row-1", O.none()]]).theirs // => {}
+   * ```
+   */
   (theirs: RowChanges): (decisions: ReadonlyArray<OfRow>) => Named
 } = dual(2, (decisions: ReadonlyArray<OfRow>, theirs: RowChanges): Named => {
   const rows: Record<string, O.Option<RowDecision>> = {}
@@ -64,7 +88,41 @@ export const eachNamed = (named: Named): ReadonlyArray<OfRow> => [
  * @category combinators
  */
 export const againstImport: {
+  /**
+   * Data-first. Leaving out a decision the import already holds.
+   *
+   * **Example** (Leaving out a decision the import already holds)
+   *
+   * ```ts
+   * import { againstImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   * const named = Named.make({ rows: { "row-1": O.some(decision) } })
+   *
+   * O.isNone(againstImport(named, { "row-1": decision })) // => true
+   * ```
+   */
   (named: Named, decisions: SavedDecisions): O.Option<Named>
+  /**
+   * Data-last. Keeping an acceptance absent from the import.
+   *
+   * **Example** (Keeping an acceptance absent from the import)
+   *
+   * ```ts
+   * import { againstImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   * const named = Named.make({ rows: { "row-1": O.some(decision) } })
+   *
+   * O.isSome(againstImport({})(named)) // => true
+   * ```
+   */
   (decisions: SavedDecisions): (named: Named) => O.Option<Named>
 } = dual(2, (named: Named, decisions: SavedDecisions): O.Option<Named> => {
   const left = naming(
@@ -80,7 +138,41 @@ export const againstImport: {
  * @category converting
  */
 export const saidByImport: {
+  /**
+   * Data-first. Recognizing the acceptance stored in the import.
+   *
+   * **Example** (Recognizing the acceptance stored in the import)
+   *
+   * ```ts
+   * import { saidByImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   * const named = Named.make({ rows: { "row-1": O.some(decision) } })
+   *
+   * O.isSome(saidByImport(named, { "row-1": decision })) // => true
+   * ```
+   */
   (named: Named, decisions: SavedDecisions): O.Option<Named>
+  /**
+   * Data-last. Ignoring an acceptance the import never stored.
+   *
+   * **Example** (Ignoring an acceptance the import never stored)
+   *
+   * ```ts
+   * import { saidByImport } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   * const named = Named.make({ rows: { "row-1": O.some(decision) } })
+   *
+   * O.isNone(saidByImport({})(named)) // => true
+   * ```
+   */
   (decisions: SavedDecisions): (named: Named) => O.Option<Named>
 } = dual(2, (named: Named, decisions: SavedDecisions): O.Option<Named> => {
   const said = naming(
@@ -106,7 +198,43 @@ export const joined = (several: ReadonlyArray<O.Option<Named>>): O.Option<Named>
  * @category combinators
  */
 export const leaving: {
+  /**
+   * Data-first. Adding the first unsaved row to the notice.
+   *
+   * **Example** (Adding the first unsaved row to the notice)
+   *
+   * ```ts
+   * import { leaving } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   * const named = Named.make({ rows: { "row-1": O.some(decision) } })
+   *
+   * O.map(leaving(State.make({}), O.some(named)), (notice) => Object.keys(notice.rows)) // => O.some(["row-1"])
+   * ```
+   */
   (draft: State, more: O.Option<Named>): O.Option<Named>
+  /**
+   * Data-last. Keeping previously named rows when no new rows arrive.
+   *
+   * **Example** (Keeping previously named rows when no new rows arrive)
+   *
+   * ```ts
+   * import { leaving } from "@inventory/catalog-web/Draft/DraftNaming.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Named } from "@inventory/catalog-web/Draft/values/Named.value"
+   * import { decisionOf } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+   * import * as O from "effect/Option"
+   *
+   * const decision = decisionOf({ accepted: ["uom"] })
+   * const named = Named.make({ rows: { "row-1": O.some(decision) } })
+   *
+   * O.map(leaving(O.none())(State.make({ leftOver: O.some(named) })), (notice) => Object.keys(notice.rows)) // => O.some(["row-1"])
+   * ```
+   */
   (more: O.Option<Named>): (draft: State) => O.Option<Named>
 } = dual(2, (draft: State, more: O.Option<Named>): O.Option<Named> => {
   const several = A.getSomes([draft.leftOver, more])

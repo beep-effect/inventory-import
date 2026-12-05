@@ -62,7 +62,43 @@ import { Stepped } from "./values/Stepped.value.ts"
  * @category combinators
  */
 export const failing: {
+  /**
+   * Data-first. Releasing the failed request for a later retry.
+   *
+   * **Example** (Releasing the failed request for a later retry)
+   *
+   * ```ts
+   * import { failing } from "@inventory/catalog-web/Draft/DraftSaves.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Flight } from "@inventory/catalog-web/Draft/values/Flight.value"
+   * import { Said } from "@inventory/catalog-web/Draft/values/Said.value"
+   * import * as O from "effect/Option"
+   *
+   * const draft = State.make({ flight: O.some(Flight.make({ id: 6, rows: {} })) })
+   * const reason = Said.cases.NotSaved.make({})
+   *
+   * O.isNone(failing(draft, 6, reason).state.flight) // => true
+   * ```
+   */
   (draft: State, id: number, said: Said): Stepped
+  /**
+   * Data-last. Keeping the active request when an older save fails.
+   *
+   * **Example** (Keeping the active request when an older save fails)
+   *
+   * ```ts
+   * import { failing } from "@inventory/catalog-web/Draft/DraftSaves.rules"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Flight } from "@inventory/catalog-web/Draft/values/Flight.value"
+   * import { Said } from "@inventory/catalog-web/Draft/values/Said.value"
+   * import * as O from "effect/Option"
+   *
+   * const draft = State.make({ flight: O.some(Flight.make({ id: 6, rows: {} })) })
+   * const reason = Said.cases.NotSaved.make({})
+   *
+   * O.map(failing(5, reason)(draft).state.flight, (request) => request.id) // => O.some(6)
+   * ```
+   */
   (id: number, said: Said): (draft: State) => Stepped
 } = dual(3, (draft: State, id: number, said: Said): Stepped =>
   O.match(outWith(draft, id), {
@@ -136,7 +172,42 @@ type Answer = Message.SaveAnswered
  * @category combinators
  */
 export const answeringStray: {
+  /**
+   * Data-first. Clearing the stray after its own reply.
+   *
+   * **Example** (Clearing the stray after its own reply)
+   *
+   * ```ts
+   * import { answeringStray } from "@inventory/catalog-web/Draft/DraftSaves.rules"
+   * import { Stray } from "@inventory/catalog-web/Draft/values/Stray.value"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * const reply = Message.cases.SaveAnswered.make({ id: 3, revision: 5, changed: true, notApplied: [], decidedSince: [] })
+   * const draft = State.make({ strays: { "3": Stray.make({ rows: {} }) } })
+   *
+   * Object.keys(answeringStray(draft, reply).state.strays) // => []
+   * ```
+   */
   (draft: State, event: Answer): Stepped
+  /**
+   * Data-last. Keeping the outstanding stray for a different reply.
+   *
+   * **Example** (Keeping the outstanding stray for a different reply)
+   *
+   * ```ts
+   * import { answeringStray } from "@inventory/catalog-web/Draft/DraftSaves.rules"
+   * import { Stray } from "@inventory/catalog-web/Draft/values/Stray.value"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * const reply = Message.cases.SaveAnswered.make({ id: 3, revision: 5, changed: true, notApplied: [], decidedSince: [] })
+   * const draft = State.make({ strays: { "3": Stray.make({ rows: {} }) } })
+   *
+   * const other = Message.cases.SaveAnswered.make({ ...reply, id: 9 })
+   * Object.keys(answeringStray(other)(draft).state.strays) // => ["3"]
+   * ```
+   */
   (event: Answer): (draft: State) => Stepped
 } = dual(2, (draft: State, event: Answer): Stepped =>
   O.match(R.get(draft.strays, `${event.id}`), {
@@ -240,7 +311,39 @@ export const answeringStray: {
  * @category combinators
  */
 export const answering: {
+  /**
+   * Data-first. Recording the reply revision before the first picture arrives.
+   *
+   * **Example** (Recording the reply revision before the first picture arrives)
+   *
+   * ```ts
+   * import { answering } from "@inventory/catalog-web/Draft/DraftSaves.rules"
+   * import * as O from "effect/Option"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * const reply = Message.cases.SaveAnswered.make({ id: 3, revision: 5, changed: true, notApplied: [], decidedSince: [] })
+   *
+   * O.map(answering(State.make({}), {}, reply).state.landed, (landed) => landed.at) // => O.some(5)
+   * ```
+   */
   (draft: State, sent: Sides, event: Answer): Stepped
+  /**
+   * Data-last. Requesting a picture to accompany the acknowledged save.
+   *
+   * **Example** (Requesting a picture to accompany the acknowledged save)
+   *
+   * ```ts
+   * import { answering } from "@inventory/catalog-web/Draft/DraftSaves.rules"
+   * import * as O from "effect/Option"
+   * import { State } from "@inventory/catalog-web/Draft/values/State.value"
+   * import { Message } from "@inventory/catalog-web/Draft/values/Message.value"
+   *
+   * const reply = Message.cases.SaveAnswered.make({ id: 3, revision: 5, changed: true, notApplied: [], decidedSince: [] })
+   *
+   * answering({}, reply)(State.make({})).intents.some((intent) => intent._tag === "Ask") // => true
+   * ```
+   */
   (sent: Sides, event: Answer): (draft: State) => Stepped
 } = dual(3, (draft: State, sent: Sides, event: Answer): Stepped => {
   const { changed, notApplied, revision } = event
