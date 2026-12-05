@@ -107,8 +107,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, D1 | D1Client.D1Client
         Effect.flatMap((fact) => batch([note({ line: input.line, fact })])),
         writeRefused("GroupStore.activity")
       )
-    const teamWhere = (id: TeamId, organization: OrganizationId) =>
-      and(eq(team.id, id), eq(team.organizationId, organization))
+    const teamWhere = (id: string, organization: string) => and(eq(team.id, id), eq(team.organizationId, organization))
     const TeamNamed = S.Struct({ id: TeamId, organization: OrganizationId, name: DisplayName, at: S.DateTimeUtc })
     const TeamKey = S.Array(S.Struct({ id: TeamId }))
 

@@ -43,7 +43,7 @@ const CreateRoleBody = S.Struct({
 const asPermissions = (value: unknown): O.Option<PluginPermissions> => {
   const record = S.decodeUnknownOption(S.Record(S.String, S.Array(S.String)))(value)
   if (O.isNone(record)) return O.none()
-  const read = (key: string): ReadonlyArray<string> => A.flatten(O.toArray(R.get(record.value, key)))
+  const read = (key: string): ReadonlyArray<string> => R.get(record.value, key).pipe(O.toArray, A.flatten)
   return S.decodeUnknownOption(PluginPermissions)({
     organization: read("organization"),
     member: read("member"),
@@ -74,29 +74,30 @@ const guardCreateRole = (body: unknown): Effect.Effect<void, APIError> => {
 
 interface MemberRow {
   readonly role: string
-  readonly definedRole?: string | null
+  readonly definedRole?: string | null | undefined
 }
 
-interface RoleRow {
-  readonly permission: unknown
+const AuthSession = S.Struct({
+  user: S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The signed-in account" })) }),
+  session: S.Struct({
+    activeOrganizationId: S.String.pipe(
+      S.annotateKey({ description: "The organization the session acts in, when one is chosen" }),
+      S.NullOr,
+      S.optional
+    )
+  })
+}).pipe(S.annotate({ description: "The session a team change is made in" }))
+
+interface MembershipQuery {
+  readonly model: string
+  readonly where: Array<{ field: string; value: string }>
 }
 
-interface AuthSession {
-  readonly user: { readonly id: string }
-  readonly session: { readonly activeOrganizationId?: string | null }
-}
-
-interface TeamChangeContext {
+interface TeamChange {
   readonly body: unknown
-  readonly context: {
-    readonly session?: AuthSession | null
-    readonly adapter: {
-      findOne: <A>(query: {
-        readonly model: string
-        readonly where: ReadonlyArray<{ readonly field: string; readonly value: string }>
-      }) => Promise<A | null>
-    }
-  }
+  readonly session: unknown
+  readonly findOne: (query: MembershipQuery) => Effect.Effect<unknown, APIError>
+  readonly path: string
 }
 
 type TeamAction = "create" | "update" | "delete"
@@ -115,17 +116,22 @@ interface TeamScope {
 }
 
 /** The organization named in the request body, or else the session's active one. */
-const organizationIdOf = (body: unknown, active: string | null | undefined): O.Option<string> =>
+const organizationIdOf = (body: unknown, active: O.Option<string>): O.Option<string> =>
   S.decodeUnknownOption(OrganizationBody)(body).pipe(
     O.map((decoded) => decoded.organizationId),
-    O.orElse(() => O.fromNullishOr(active))
+    O.orElse(() => active)
   )
 
-const scopeOf = (ctx: TeamChangeContext): O.Option<TeamScope> =>
-  O.all({
-    userId: O.fromNullishOr(ctx.context.session?.user.id),
-    organizationId: organizationIdOf(ctx.body, ctx.context.session?.session.activeOrganizationId)
+const scopeOf = (change: TeamChange): O.Option<TeamScope> => {
+  const session = S.decodeUnknownOption(AuthSession)(change.session)
+  return O.all({
+    userId: O.flatMap(session, (signedIn) => O.some(signedIn.user.id)),
+    organizationId: organizationIdOf(
+      change.body,
+      O.flatMap(session, (signedIn) => O.fromNullishOr(signedIn.session.activeOrganizationId))
+    )
   })
+}
 
 const definedRoleName = (member: MemberRow | null): O.Option<string> =>
   O.fromNullishOr(member?.definedRole).pipe(O.filter(Str.isNonEmpty))
@@ -133,30 +139,13 @@ const definedRoleName = (member: MemberRow | null): O.Option<string> =>
 const permissionsOfStored = (permission: unknown): O.Option<PluginPermissions> =>
   O.flatMap(S.decodeUnknownOption(S.fromJsonString(S.Unknown))(permission), asPermissions)
 
-const findMember = (ctx: TeamChangeContext, scope: TeamScope) =>
-  Effect.tryPromise({
-    try: () =>
-      ctx.context.adapter.findOne<MemberRow>({
-        model: "member",
-        where: [
-          { field: "userId", value: scope.userId },
-          { field: "organizationId", value: scope.organizationId }
-        ]
-      }),
-    catch: () => teamRefused
-  })
-
-const findDefinedRole = (ctx: TeamChangeContext, organizationId: string, role: string) =>
-  Effect.tryPromise({
-    try: () =>
-      ctx.context.adapter.findOne<RoleRow>({
-        model: "organizationRole",
-        where: [
-          { field: "organizationId", value: organizationId },
-          { field: "role", value: role }
-        ]
-      }),
-    catch: () => teamRefused
+const findDefinedRole = (change: TeamChange, organizationId: string, role: string) =>
+  change.findOne({
+    model: "organizationRole",
+    where: [
+      { field: "organizationId", value: organizationId },
+      { field: "role", value: role }
+    ]
   })
 
 const allowsTeamChange = (role: Role, permission: unknown, action: TeamAction): boolean => {
@@ -165,16 +154,25 @@ const allowsTeamChange = (role: Role, permission: unknown, action: TeamAction): 
   return teamActionAllowed({ role, defined: permissions, action })
 }
 
-const guardTeamChange = Effect.fnUntraced(function* (ctx: TeamChangeContext, path: string) {
-  const scope = scopeOf(ctx)
+const guardTeamChange = Effect.fnUntraced(function* (change: TeamChange): Effect.fn.Return<void, APIError> {
+  const scope = scopeOf(change)
   if (O.isNone(scope)) return
-  const member = yield* findMember(ctx, scope.value)
-  const definedRole = definedRoleName(member)
+  const found = yield* change.findOne({
+    model: "member",
+    where: [
+      { field: "userId", value: scope.value.userId },
+      { field: "organizationId", value: scope.value.organizationId }
+    ]
+  })
+  const member = S.decodeUnknownOption(S.Struct({ role: S.String, definedRole: S.optional(S.String) }))(found)
+  if (O.isNone(member)) return
+  const definedRole = definedRoleName(member.value)
   if (O.isNone(definedRole)) return
-  const role = S.decodeUnknownOption(Role)(member?.role)
+  const role = S.decodeUnknownOption(Role)(member.value.role)
   if (O.isNone(role)) return yield* Effect.fail(teamRefused)
-  const stored = yield* findDefinedRole(ctx, scope.value.organizationId, definedRole.value)
-  if (!allowsTeamChange(role.value, stored?.permission, teamActionOf(path))) {
+  const stored = yield* findDefinedRole(change, scope.value.organizationId, definedRole.value)
+  const permission = S.decodeUnknownOption(S.Struct({ permission: S.Unknown }))(stored)
+  if (O.isNone(permission) || !allowsTeamChange(role.value, permission.value.permission, teamActionOf(change.path))) {
     return yield* Effect.fail(teamRefused)
   }
 })
@@ -193,7 +191,17 @@ export const definedRoleLimits = {
     },
     ...A.map(["/organization/create-team", "/organization/update-team", "/organization/remove-team"], (path) => ({
       path,
-      middleware: createAuthMiddleware({ use: [sessionMiddleware] }, (ctx) => hook(guardTeamChange(ctx, path)))
+      middleware: createAuthMiddleware({ use: [sessionMiddleware] }, (ctx) =>
+        hook(
+          guardTeamChange({
+            body: ctx.body,
+            session: ctx.context.session,
+            path,
+            findOne: (query) =>
+              Effect.tryPromise({ try: () => ctx.context.adapter.findOne(query), catch: () => teamRefused })
+          })
+        )
+      )
     }))
   ]
 } satisfies BetterAuthPlugin
