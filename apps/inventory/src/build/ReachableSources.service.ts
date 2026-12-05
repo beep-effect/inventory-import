@@ -313,7 +313,7 @@ const make = Effect.gen(function* () {
       })
 
     const seen = yield* visit({ pending: [path.resolve(input.entry)], seen: HashSet.empty<string>() })
-    return A.sort(A.fromIterable(seen), Order.String)
+    return seen.pipe(A.fromIterable, A.sort(Order.String))
   })
 
   return ReachableSources.of({ reachable })

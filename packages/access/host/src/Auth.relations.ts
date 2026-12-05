@@ -16,6 +16,7 @@ import { defineRelations } from "drizzle-orm"
 import { account } from "./Account.table.ts"
 import { invitation } from "./Invitation.table.ts"
 import { member } from "./Member.table.ts"
+import { operatorActivity } from "./OperatorActivity.table.ts"
 import { organization } from "./Organization.table.ts"
 import { organizationRole } from "./OrganizationRole.table.ts"
 import { rateLimit } from "./RateLimit.table.ts"
@@ -42,7 +43,8 @@ export const authTables = {
   team,
   teamMember,
   organizationRole,
-  rateLimit
+  rateLimit,
+  operatorActivity
 }
 
 /**

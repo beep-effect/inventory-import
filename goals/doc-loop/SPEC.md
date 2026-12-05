@@ -23,7 +23,7 @@ A model call in CI; a blocking verdict on prose; the migration sweeps (`doc-migr
 
 ## Constraints
 
-- Commands only. The lens is verified on Opus and fixed on Codex or Junie.
+- Commands only. The lens is verified on Opus and fixed on Opus ([decision](../../explorations/documentation/decisions/2026-12-05-the-loop-fixer-runs-on-opus-on-the-anthropic-subscription.md)).
 - The loop never proposes deleting a `// hazard:` comment or a **Gotchas** section.
 - A block the loop rewrote is not proposed again while its code hash is unchanged.
 - Waits on `doc-standard`: the queue reads its model.

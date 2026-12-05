@@ -209,6 +209,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, D1 | D1Client.D1Clie
               actorName: sql<string>`${line.actorName}`.as("actorName"),
               action: sql<string>`'RoleChanged'`.as("action"),
               detail: sql<string>`''`.as("detail"),
+              operator: sql<string | null>`${line.operator}`.as("operator"),
               createdAt: sql<string>`${line.createdAt}`.as("createdAt"),
               fact: sql<string>`json_object('_tag', 'RoleChanged', 'name', ${member.name}, 'from', ${member.role}, 'to', ${r.role})`.as(
                 "fact"

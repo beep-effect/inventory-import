@@ -31,6 +31,7 @@
     "./Activity.table": "./src/Activity.table.ts",
     "./Invitation.table": "./src/Invitation.table.ts",
     "./Member.table": "./src/Member.table.ts",
+    "./OperatorActivity.table": "./src/OperatorActivity.table.ts",
     "./Organization.table": "./src/Organization.table.ts",
     "./RateLimit.table": "./src/RateLimit.table.ts",
     "./OrganizationRole.table": "./src/OrganizationRole.table.ts",
@@ -46,7 +47,10 @@
     "./TrialPostgres": "./src/TrialPostgres.config.ts",
     "./TrialTurnstile": "./src/TrialTurnstile.config.ts",
     "./TrialSignIn": "./src/TrialSignIn.route.ts",
-    "./Username": "./src/Username.config.ts"
+    "./Username": "./src/Username.config.ts",
+    "./AccountRecovery": "./src/AccountRecovery.config.ts",
+    "./Authenticator": "./src/Authenticator.config.ts",
+    "./Passkey": "./src/Passkey.config.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

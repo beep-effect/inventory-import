@@ -662,7 +662,7 @@ describe("gate 5's negatives, one rule each", () => {
 // Category parents and retired terms
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Step 2's copy with Activity's `action` live again, so the real records find nothing in it and a plant one rule. */
+/** The constructs vocabulary's copy with Activity's `action` live again, so the real records find nothing in it and a plant one rule. */
 const live = {
   ...constructsVocabulary,
   datatypeProperties: { ...constructsVocabulary.datatypeProperties, action: vocabulary.datatypeProperties.action }

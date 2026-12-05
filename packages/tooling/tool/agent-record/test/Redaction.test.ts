@@ -55,9 +55,9 @@ const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 /** The machine's secrets as a run reads them, from an environment set by the test. */
 const secretsFrom = (env: Record<string, string>) =>
-  Effect.map(
-    Effect.provideService(machineSecrets, ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env })),
-    (secrets) => ({ secrets })
+  machineSecrets.pipe(
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env })),
+    Effect.map((secrets) => ({ secrets }))
   )
 
 describe("the redactor", () => {

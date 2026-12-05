@@ -167,11 +167,14 @@ const worldWith = (holdDelete: boolean) =>
       <A>(answer: A): (name: string) => Effect.Effect<Result.Result<A, never>>
       <A>(name: string, answer: A): Effect.Effect<Result.Result<A, never>>
     } = dual(2, <A>(name: string, answer: A): Effect.Effect<Result.Result<A, never>> =>
-      Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (page) => {
-        sent.push(name)
-        named.push(O.isSome(page))
-        return Result.succeed(answer)
-      })
+      AtomRegistry.AtomRegistry.pipe(
+        Effect.serviceOption,
+        Effect.map((page) => {
+          sent.push(name)
+          named.push(O.isSome(page))
+          return Result.succeed(answer)
+        })
+      )
     )
     // The stand-in holds only the endpoints an upload calls: the rest of the client is never reached.
     const client = catalogClientWith({
@@ -187,7 +190,7 @@ const worldWith = (holdDelete: boolean) =>
           Effect.suspend(() => {
             sent.push("discard")
             discarded.push(params.id)
-            return Effect.as(Deferred.await(deleted), uploadDiscard(true))
+            return deleted.pipe(Deferred.await, Effect.as(uploadDiscard(true)))
           })
       }
     })

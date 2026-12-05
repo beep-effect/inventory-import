@@ -146,7 +146,7 @@ export const sameDecision: {
   (one: O.Option<RowDecision>, other: O.Option<RowDecision>): boolean
 } = dual(2, (one: O.Option<RowDecision>, other: O.Option<RowDecision>): boolean => {
   const meaningful = (decision: O.Option<RowDecision>) => O.filter(decision, (said) => !Eq.equals(said, nothingDecided))
-  return Eq.equals(meaningful(one), meaningful(other))
+  return one.pipe(meaningful, Eq.equals(meaningful(other)))
 })
 
 /**

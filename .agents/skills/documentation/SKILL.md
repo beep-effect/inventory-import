@@ -143,10 +143,9 @@ public code comes by its published path (`@inventory/catalog-domain/Words.rules`
 helper, import it relative to the source file, as IM-4 requires for package tests. It holds no `try` or `throw`. Keep an
 example only when it shows what the signature does not; a one-line call that teaches nothing is left out.
 
-The test tier runs the generated `ts` examples. An existing example that fails carries `ts broken` on the fence
-until fixed. The runner skips it. `bun run beep laws unrun-examples` checks `ts broken` and `ts check` separately
-for each file. Fixing a broken fence gives the file no additional service allowance. The migration takes the broken
-count to zero, after which the law refuses the mark.
+The test tier runs the generated `ts` examples. The migration took the `ts broken` mark (a failing fence the runner
+skipped) to zero, so `bun run beep laws unrun-examples` refuses it: fix a failing example instead of marking it. The
+same law holds each file's `ts check` fences to their ledger, which only falls.
 
 A fence whose code needs a service a test cannot give (D1, a signed-in session, a model) opens as `ts check`: it is
 type-checked, not run, and counted. `StageUpload` (`Import/StageUpload.port.ts`) is the hosted catalog's staging

@@ -65,10 +65,13 @@ const endedOnHangup = ["ci", "check", "pr"]
 const hangupIgnored = Effect.flatMap(
   Effect.promise(() => import("./commands/Check/ProcessTable.service.ts")),
   ({ ProcessTable }) =>
-    Effect.flatMap(Layer.build(ProcessTable.layer), (context) =>
-      Effect.provideContext(
-        ProcessTable.use((table) => table.hangupIgnored),
-        context
+    ProcessTable.layer.pipe(
+      Layer.build,
+      Effect.flatMap((context) =>
+        Effect.provideContext(
+          ProcessTable.use((table) => table.hangupIgnored),
+          context
+        )
       )
     )
 )

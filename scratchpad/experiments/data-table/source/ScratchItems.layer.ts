@@ -1,33 +1,27 @@
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { longCopies, repeatSample } from "./LongSample.rules.ts"
+import { HeldItems, heldItemsLayer } from "./HeldItems.service.ts"
 import { sampleItemsLayer } from "./SampleItems.layer.ts"
-import { SampleItems } from "./SampleItems.service.ts"
-import { ItemSample, ScratchItems } from "./ScratchItems.query.ts"
+import { ScratchItems } from "./ScratchItems.query.ts"
 
 const handlers = ScratchItems.toLayer(
   Effect.gen(function* () {
-    const samples = yield* SampleItems
-    // The long sample is made the first time it is read, so the two files' load is what it was.
-    const long = yield* Effect.cached(Effect.sync(() => repeatSample(samples.Messy, longCopies)))
-    const rowsOf = (sample: ItemSample) =>
-      ItemSample.match(sample, {
-        Messy: () => Effect.succeed(samples.Messy),
-        Clean: () => Effect.succeed(samples.Clean),
-        Long: () => long
-      })
+    const store = yield* HeldItems
     return Effect.fn("ScratchItems.read")(function* ({ sample }, { after, take }) {
-      const rows = yield* rowsOf(sample)
+      // Each page reads the store as it is now, so a saved edit is what the next read serves.
+      const rows = (yield* SubscriptionRef.get(store))[sample]
       const start =
         after === undefined
           ? 0
           : A.findFirstIndex(rows, (row) => row.id === after).pipe(
-              O.map((index) => index + 1),
+              O.map(Num.increment),
               O.getOrElse(() => rows.length)
             )
       const entries = A.take(A.drop(rows, start), take)
@@ -51,8 +45,12 @@ export class ScratchItemsApi extends Domain.Api(
   { description: "Reads the scratch model's inventory sample rows" }
 ) {}
 
-/** The scratch model hosted in memory, with the sample rows loaded by the import review. */
+/**
+ * The scratch model hosted in memory over the one store of the samples' items, loaded by the import review. The store
+ * is provided beside the API, so the write service and the query share it for the page's life.
+ */
 export const scratchItemsLayer = ScratchItemsModel.layer(handlers).pipe(
   Layer.provide(Domain.InMemory),
+  Layer.provideMerge(heldItemsLayer),
   Layer.provide(sampleItemsLayer)
 )

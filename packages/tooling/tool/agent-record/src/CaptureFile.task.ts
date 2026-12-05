@@ -51,7 +51,9 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
     })
   }
   const readFrom = (length: number) =>
-    Effect.scoped(Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(length, { position: BigInt(from) }))).pipe(
+    fs.open(file).pipe(
+      Effect.flatMap((handle) => handle.readAlloc(length, { position: BigInt(from) })),
+      Effect.scoped,
       Effect.mapError(unreadable)
     )
   const first = yield* readFrom(Math.min(window, size - from))

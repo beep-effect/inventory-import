@@ -167,20 +167,19 @@ const allowsTeamChange = (role: Role, permission: unknown, action: TeamAction): 
   return teamActionAllowed({ role, defined: permissions, action })
 }
 
-const guardTeamChange = (ctx: TeamChangeContext, path: string) =>
-  Effect.gen(function guardTeamSteps() {
-    const scope = scopeOf(ctx)
-    if (scope === undefined) return
-    const member = yield * findMember(ctx, scope)
-    const definedRole = definedRoleName(member)
-    if (definedRole === undefined) return
-    const role = S.decodeUnknownOption(Role)(member?.role)
-    if (O.isNone(role)) return yield * Effect.fail(teamRefused)
-    const stored = yield * findDefinedRole(ctx, scope.organizationId, definedRole)
-    if (!allowsTeamChange(role.value, stored?.permission, teamActionOf(path))) {
-      return yield * Effect.fail(teamRefused)
-    }
-  })
+const guardTeamChange = Effect.fnUntraced(function* (ctx: TeamChangeContext, path: string) {
+  const scope = scopeOf(ctx)
+  if (scope === undefined) return
+  const member = yield* findMember(ctx, scope)
+  const definedRole = definedRoleName(member)
+  if (definedRole === undefined) return
+  const role = S.decodeUnknownOption(Role)(member?.role)
+  if (O.isNone(role)) return yield* Effect.fail(teamRefused)
+  const stored = yield* findDefinedRole(ctx, scope.organizationId, definedRole)
+  if (!allowsTeamChange(role.value, stored?.permission, teamActionOf(path))) {
+    return yield* Effect.fail(teamRefused)
+  }
+})
 
 /**
  * Before-middleware for defined roles and the team changes they can take away.

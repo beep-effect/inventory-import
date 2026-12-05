@@ -283,7 +283,7 @@ it.effect(
     )
     const acknowledgmentSizes = () =>
       A.flatMap(A.fromIterable(registry.getNodes().values()), (node) =>
-        O.toArray(O.map(O.filter(node.valueOption(), HashSet.isHashSet), HashSet.size))
+        node.valueOption().pipe(O.filter(HashSet.isHashSet), O.map(HashSet.size), O.toArray)
       )
     registry.mount(bump)
     registry.mount(row)

@@ -4,7 +4,7 @@
     "Usage": {
       "Allowance.NeverMoreThanFortyInADay": {
         "kind": "invariant",
-        "source": "(s) =>\n        AllowanceState.guards.Fresh(s) || (s.taken >= 1 && s.taken <= dailyModelCalls)"
+        "source": "(s) =>\n  AllowanceState.guards.Fresh(s) || Num.between(s.taken, { minimum: 1, maximum: dailyModelCalls })"
       },
       "Allowance.WithinADayTheCountRisesByOne": {
         "kind": "transition",

@@ -302,10 +302,10 @@ export class ProcessTable extends Context.Service<ProcessTable, ProcessTableShap
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<ProcessTable, never, FileSystem.FileSystem | Path.Path> = Layer.effect(
-    ProcessTable,
-    Effect.map(tableAt({ procRoot: "/proc", self: Process.pid }), ProcessTable.of)
-  )
+  static readonly layer: Layer.Layer<ProcessTable, never, FileSystem.FileSystem | Path.Path> = tableAt({
+    procRoot: "/proc",
+    self: Process.pid
+  }).pipe(Effect.map(ProcessTable.of), Layer.effect(ProcessTable))
 
   /**
    * A `/proc` at `procRoot` and a pid taken as this process's: for a test, a folder of fixture files.
@@ -316,5 +316,5 @@ export class ProcessTable extends Context.Service<ProcessTable, ProcessTableShap
     readonly procRoot: string
     readonly self: number
   }): Layer.Layer<ProcessTable, never, FileSystem.FileSystem | Path.Path> =>
-    Layer.effect(ProcessTable, Effect.map(tableAt(input), ProcessTable.of))
+    tableAt(input).pipe(Effect.map(ProcessTable.of), Layer.effect(ProcessTable))
 }

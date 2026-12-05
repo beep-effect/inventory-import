@@ -197,7 +197,7 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       const api = yield* ScratchItemsApi.clientInProcess
       const samples = yield* Effect.forEach(
         fileSamples,
-        (sample) => Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), A.map(itemsDerived.row)),
+        (sample) => api.ScratchItems.entries({ sample }).pipe(Stream.runCollect, Effect.map(A.map(itemsDerived.row))),
         { concurrency: 1 }
       )
       const rows = A.flatten(samples)
@@ -220,7 +220,7 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       const api = yield* ScratchItemsApi.clientInProcess
       const samples = yield* Effect.forEach(
         fileSamples,
-        (sample) => Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), A.map(itemsDerived.row)),
+        (sample) => api.ScratchItems.entries({ sample }).pipe(Stream.runCollect, Effect.map(A.map(itemsDerived.row))),
         { concurrency: 1 }
       )
       const rows = A.flatten(samples)

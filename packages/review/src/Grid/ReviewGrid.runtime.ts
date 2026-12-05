@@ -373,13 +373,13 @@ export const makeGrid: {
           )
       )
       // Rows with a detail carry a button before their number: a first column sized to its values makes room for it.
-      return O.match(
-        O.filter(A.head(sized), (head) => detailed && ColumnSize.is.Fit(head.size)),
-        {
+      return A.head(sized).pipe(
+        O.filter((head) => detailed && ColumnSize.is.Fit(head.size)),
+        O.match({
           onNone: () => first,
           onSome: (head) =>
             planColumns({ columns: [{ ...head, need: head.need + expander }, ...A.drop(sized, 1)], fixed, room })
-        }
+        })
       )
     }),
     // A plan is ids and widths: two that read the same are the same plan.

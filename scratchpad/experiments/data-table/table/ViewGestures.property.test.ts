@@ -5,6 +5,7 @@
  * columns" after any of them gives the definition's layout with the columns shown as they were. The View list's "Type
  * icons" is one of the gestures: written only while on, read back, and kept by a reset.
  */
+import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
@@ -87,8 +88,8 @@ const apply = (base: TableView) => (view: TableView, gesture: Gesture): TableVie
 }
 
 const bases = {
-  items: initialView(Result.getOrThrow(itemsLayout), Number.POSITIVE_INFINITY, itemsAround),
-  everyType: initialView(Result.getOrThrow(everyTypeLayout), 1440, everyTypeAround)
+  items: itemsLayout.pipe(Result.getOrThrow, initialView(Number.POSITIVE_INFINITY, itemsAround)),
+  everyType: everyTypeLayout.pipe(Result.getOrThrow, initialView(1440, everyTypeAround))
 } as const
 
 describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
@@ -249,7 +250,7 @@ const Row = S.Struct({
 // in proportion to its set width. Returns each column's drawn trailing edge from the table's start. The browser
 // measure (an edge within 0.2 px of the pointer at 30, 60 and -20 px) is the proof that Chrome draws it so.
 const drawnEdges = (widths: ReadonlyArray<number>, frame: number): ReadonlyArray<number> => {
-  const total = A.reduce(widths, 0, (sum, width) => sum + width)
+  const total = Num.sumAll(widths)
   const scale = total < frame ? frame / total : 1
   return A.map(widths, (_, index) => A.reduce(A.take(widths, index + 1), 0, (sum, width) => sum + width * scale))
 }
@@ -259,7 +260,7 @@ const drawnEdges = (widths: ReadonlyArray<number>, frame: number): ReadonlyArray
 // neighbour in range beats; at an end of the range that also holds when the nearest whole width is the end itself,
 // not only when the pointer is past it.
 const dragSets = (row: typeof Row.Type) => {
-  const sum = (widths: ReadonlyArray<number>) => A.reduce(widths, 0, (total, width) => total + width)
+  const sum = (widths: ReadonlyArray<number>) => Num.sumAll(widths)
   const own = widthForEdge(
     row.pointer,
     { before: sum(row.before), after: sum(row.after) + sum(row.display), frame: row.frame },
@@ -272,10 +273,12 @@ const dragSets = (row: typeof Row.Type) => {
       row.before.length
     ]!
   const missBy = (width: number) => Math.abs(edgeAt(width) - row.pointer)
-  const neighbours = A.filter([own - 1, own + 1], (width) => width >= widthLeast && width <= widthMost)
+  const neighbours = A.filter([own - 1, own + 1], (width) => Num.between(width, { minimum: widthLeast, maximum: widthMost }))
   // A width is whole, so a table spread k times draws its edge in steps of k px: the width is the whole one nearest
   // the pointer, and within a pixel wherever the table is spread by at most twice and the width is not held.
-  expect(missBy(own)).toBeLessThanOrEqual(Math.min(...A.map(neighbours, missBy)) + 0.01)
+  const misses = A.map(neighbours, missBy)
+  const nearest = A.isReadonlyArrayNonEmpty(misses) ? A.min(misses, Num.Order) : Infinity
+  expect(missBy(own)).toBeLessThanOrEqual(nearest + 0.01)
   const total = sum(row.before) + own + sum(row.after) + sum(row.display)
   if (own > widthLeast && own < widthMost && total * 2 >= row.frame) expect(missBy(own)).toBeLessThanOrEqual(1)
   // Held at the least, the pointer is before the edge the next width draws; held at the most, past the one before.

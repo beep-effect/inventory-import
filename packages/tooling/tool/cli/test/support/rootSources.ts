@@ -12,7 +12,7 @@ import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaId
 /** Claude Code's settings, where each hook is registered. */
 export const claudeSettingsSource = ".claude/settings.json"
 
-/** The compiler profile copied by the scratch template integration suite. */
+/** The compiler profile copied by the Effect project and scratch integration suites. */
 export const compilerProfileSource = "tsconfig.base.json"
 
 /** The app's stack: the plan guard's test reads the database's name and the model Worker's place in it. */
@@ -68,6 +68,7 @@ export const vitestConfigGlobs = ["apps/**/vitest*.config.ts", "packages/**/vite
 
 /** Each of them, a file or a folder, as an input of the CLI's test task must cover it. */
 export const rootSources = [
+  { path: compilerProfileSource, folder: false },
   { path: fastRefreshProfileSource, folder: false },
   { path: promisesProfileSource, folder: false },
   { path: sortImportsProfileSource, folder: false },

@@ -52,7 +52,10 @@ const changeText =
       onSome: (decoded) => {
         const canonical = convert(decoded)
         const rewritten = O.filter(writeJson(canonical), (encoded) =>
-          O.isNone(O.filter(writeJson(decoded), (original) => original === encoded))
+          writeJson(decoded).pipe(
+            O.filter((original) => original === encoded),
+            O.isNone
+          )
         )
         return O.isSome(rewritten) ? rewritten.value : text
       }

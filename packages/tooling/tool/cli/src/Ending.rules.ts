@@ -78,4 +78,4 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
  * @category formatting
  */
 export const sayEnding = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
-  O.match(endingText(cause), { onNone: () => Effect.void, onSome: (text) => Console.error(text) })
+  cause.pipe(endingText, O.match({ onNone: () => Effect.void, onSome: (text) => Console.error(text) }))

@@ -13,32 +13,39 @@ import { Decision, refuse } from "./Guard.rules.ts"
 import { RecordJournal, RecordJournalError } from "./RecordJournal.service.ts"
 import { currentRecords, openRequests } from "./RecordList.rules.ts"
 import type { RecordList, Target } from "./Target.schema.ts"
+import { $I } from "./internal/identity.ts"
 
-const liveRecord = S.Struct({
-  id: S.NonEmptyString.pipe(S.annotateKey({ description: "ID returned by the target's record read" })),
-  name: S.NonEmptyString.pipe(S.annotateKey({ description: "Current full name returned by the target" })),
-  version: S.NonEmptyString.pipe(S.annotateKey({ description: "Current concurrency token returned by the target" }))
-})
+class LiveRecord extends S.Opaque<LiveRecord, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.NonEmptyString.pipe(S.annotateKey({ description: "ID returned by the target's record read" })),
+    name: S.NonEmptyString.pipe(S.annotateKey({ description: "Current full name returned by the target" })),
+    version: S.NonEmptyString.pipe(S.annotateKey({ description: "Current concurrency token returned by the target" }))
+  }).pipe($I.annotate("LiveRecord", { description: "The record and version the target holds now" }))
+) {}
+declare namespace LiveRecord {
+  export interface Encoded {
+    readonly id: string
+    readonly name: string
+    readonly version: string
+  }
+}
 
-type Receipt = typeof RecordList.entry.cases.Confirmed.Type
+interface JournaledRecord {
+  readonly records: RecordList
+  readonly record: RecordList.Confirmed
+}
 
 interface CleanupRecord<E, R> {
   readonly target: Target
   readonly id: string
   readonly requestId: string
   readonly operation: string
-  readonly action: typeof Target.action.cases.Delete.Type
-  readonly prepareRead: (
-    records: RecordList,
-    record: Receipt
-  ) => {
+  readonly action: Extract<Target["rules"][number]["action"], { readonly _tag: "Delete" }>
+  readonly prepareRead: (input: JournaledRecord) => {
     readonly decision: Decision
     readonly read: Effect.Effect<unknown, E, R>
   }
-  readonly prepareConditionalDelete: (
-    records: RecordList,
-    record: Receipt
-  ) => {
+  readonly prepareConditionalDelete: (input: JournaledRecord) => {
     readonly decision: Decision
     readonly send: Effect.Effect<void, E, R>
   }
@@ -46,6 +53,8 @@ interface CleanupRecord<E, R> {
 
 /**
  * Clean one listed record within the target's exclusive, paced session.
+ *
+ * **Details**
  *
  * The read adapter checks the target's record type and scope before projecting id, name and version.
  * The delete adapter guards the exact request containing the supplied journal version and must use a server
@@ -61,22 +70,24 @@ export const cleanupRecord = Effect.fn("Map.cleanupRecord")(function* <E, R>(
   const records = yield* journal.read
   const prefix = input.target.prefix
   if (records.target !== input.target.id || prefix === undefined || !HashMap.isEmpty(openRequests(records)))
-    return yield* new RecordJournalError({
+    return yield* RecordJournalError.make({
       message: "Cleanup requires a matching target, prefix and reconciled journal"
     })
   const receipt = HashMap.get(currentRecords(records), input.id)
-  if (O.isNone(receipt)) return yield* new RecordJournalError({ message: "Record has no current journal receipt" })
+  if (O.isNone(receipt)) return yield* RecordJournalError.make({ message: "Record has no current journal receipt" })
   const record = receipt.value
-  const prepared = input.prepareRead(records, record)
+  const prepared = input.prepareRead({ records, record })
   if (!Decision.guards.Pass(prepared.decision))
-    return yield* new RecordJournalError({
+    return yield* RecordJournalError.make({
       message: "The guard withheld the cleanup read",
       decision: prepared.decision
     })
-  const live = yield* S.decodeUnknownEffect(liveRecord)(yield* prepared.read).pipe(
-    Effect.mapError(() => new RecordJournalError({ message: "The read did not establish a live record and version" }))
+  const read = yield* prepared.read
+  const live = yield* S.decodeUnknownEffect(LiveRecord)(read).pipe(
+    Effect.mapError(() => RecordJournalError.make({ message: "The read did not establish a live record and version" }))
   )
-  if (live.id !== record.id) return yield* new RecordJournalError({ message: "The target returned a different record" })
+  if (live.id !== record.id)
+    return yield* RecordJournalError.make({ message: "The target returned a different record" })
   if (!Str.startsWith(live.name, prefix)) return "name-changed"
   if (live.version !== record.version) return "version-changed"
   yield* journal.write({
@@ -89,7 +100,7 @@ export const cleanupRecord = Effect.fn("Map.cleanupRecord")(function* <E, R>(
       const current = HashMap.get(currentRecords(latest), record.id)
       if (O.isNone(current) || current.value.requestId !== record.requestId || !HashMap.isEmpty(openRequests(latest)))
         return { decision: refuse("The journal changed during cleanup"), send: Effect.void }
-      const removal = input.prepareConditionalDelete(latest, record)
+      const removal = input.prepareConditionalDelete({ records: latest, record })
       return { decision: removal.decision, send: removal.send.pipe(Effect.as([{ id: record.id }])) }
     }
   })

@@ -89,12 +89,36 @@ Full record: `goals/agent-sign-in/history/2026-12-05-step-2-witness.md`.
 
 - **Cloudflare.** At `dash.cloudflare.com/login` ("Sign in to Cloudflare"), Email and Password were pasted, then
   submitted. The account home loaded ("Default account", "What are we building today?"). No second factor was asked.
-- **GitHub.** The profile had no session, so `github.com/settings/admin` redirected to `github.com/login`. Username and
-  password were pasted, then submitted. The next page was `github.com/sessions/two-factor/webauthn`, titled
-  "Two-factor authentication": "Authenticate using your passkey.", "This browser or device is reporting partial
+- **GitHub sign-in.** The profile had no session, so `github.com/settings/admin` redirected to `github.com/login`.
+  Username and password were pasted, then submitted. The next page was `github.com/sessions/two-factor/webauthn`,
+  titled "Two-factor authentication": "Authenticate using your passkey.", "This browser or device is reporting partial
   passkey support.", "Use passkey" and "More options". "More options" lists GitHub Mobile, Authenticator app, SMS
-  Code and 2FA recovery code. The owner item holds none of these, so the flow stops there. "Confirm access" was never
-  reached.
+  Code and 2FA recovery code. The owner item holds none of these, so sign-in needs Benjamin: with his yes, GitHub
+  Mobile was chosen, he entered the number from the page in the app, and Account settings loaded as `kriegcloud`.
+  The session then stays in the profile.
+- **GitHub Confirm access.** Once signed in, GitHub asks for sudo mode on sensitive pages, such as
+  `github.com/settings/personal-access-tokens/new`, about two hours after the last authentication. Within those two
+  hours it does not ask: at 13:22 UTC the Webhooks settings and the token forms opened directly. At 15:27 UTC the
+  Webhooks settings still opened directly, but the token form returned "Confirm access" ("Signed in as @kriegcloud")
+  with Use passkey ("Webauthn isn't supported" in this browser), Use GitHub Mobile, Use your authenticator app and
+  Use your password. Follow "Confirm GitHub access" below. Do not choose GitHub Mobile, which sends Benjamin a request.
+
+## Confirm GitHub access
+
+The profile must already be signed in. If the page is `github.com/login` or "Two-factor authentication", that is
+sign-in, not sudo mode: see above.
+
+1. Check that the page is titled "Confirm access" and reads "Signed in as @kriegcloud".
+2. Click **Use your password**, a button in the page. This shows the `sudo_password` field. Focus that field in the
+   page.
+3. Run `OP_CLIP_DISPLAY=:97 OP_CLIP_TIMEOUT=45 op-clip "op://beep-automation-admin/Github krieg.cloud/password"`,
+   wait one to two seconds, paste once and click **Confirm**.
+4. GitHub returns the page that asked, here "New fine-grained personal access token". Record its title. Fill and
+   submit nothing on it unless the task asks for that.
+5. Clear the hidden display's clipboard (`DISPLAY=:97 xclip -selection clipboard -i </dev/null`), close the tabs
+   you opened and stop the service.
+
+If "Use your password" is missing, stop and ask Benjamin. Name the options the page shows.
 
 ## When the browser needs Benjamin
 

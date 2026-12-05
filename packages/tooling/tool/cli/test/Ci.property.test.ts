@@ -58,7 +58,7 @@ prop(
         expect(
           A.some(
             A.filter(candidates, BaseCandidate.guards.Apart),
-            (one) => one.commit === candidate && A.contains(A.fromOption(one.joined), commit)
+            (one) => one.commit === candidate && one.joined.pipe(A.fromOption, A.contains(commit))
           )
         ).toBe(true)
       },

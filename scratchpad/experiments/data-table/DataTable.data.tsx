@@ -59,7 +59,8 @@ export const itemsMetadata = Result.map(
 )
 
 /**
- * The Items table's checked definition and its materialized columns.
+ * The Items table's checked definition and its materialized columns. Eight columns edit in a cell, the eight Items'
+ * form already edits (decision eight-items-columns-edit-in-a-cell); every other reads.
  *
  * @category data
  */
@@ -67,15 +68,19 @@ export const itemsTable = withDefinition(itemsMetadata, experimentKit, (metadata
   Table.of(metadata, experimentKit)
     .columns(...itemsColumnOrder)
     .keep(itemsTableKeep)
-    .column("name", { label: labels.name, opening: laidOut("name") })
+    .column("name", { edit: true, label: labels.name, opening: laidOut("name") })
     .column("sku", { label: labels.sku, cell: "Code", opening: laidOut("sku") })
-    .column("category", { label: labels.category, opening: { ...laidOut("category"), listed: true } })
-    .column("uom", { label: labels.uom, opening: { ...laidOut("uom"), filterKind: O.some("Select"), listed: true } })
-    .column("unitCost", { label: labels.unitCost, parameters: inDollars, opening: laidOut("unitCost") })
+    .column("category", { edit: true, label: labels.category, opening: { ...laidOut("category"), listed: true } })
+    .column("uom", {
+      edit: true, label: labels.uom, opening: { ...laidOut("uom"), filterKind: O.some("Select"), listed: true }
+    })
+    .column("unitCost", { edit: true, label: labels.unitCost, parameters: inDollars, opening: laidOut("unitCost") })
     .column("quantityOnHand", {
+      edit: true,
       label: labels.quantityOnHand, format: inUom, parameters: inItsUnit, opening: laidOut("quantityOnHand")
     })
     .column("reorderPoint", {
+      edit: true,
       label: labels.reorderPoint, format: inUom, parameters: inItsUnit, opening: laidOut("reorderPoint")
     })
     .column("isActive", {
@@ -83,13 +88,14 @@ export const itemsTable = withDefinition(itemsMetadata, experimentKit, (metadata
       opening: { ...laidOut("isActive"), plainHeading: true, filterKind: O.some("Select"), listed: true }
     })
     .column("lotTracked", {
+      edit: true,
       label: labels.lotTracked, parameters: itemsFlagParameters.lotTracked,
       opening: { ...laidOut("lotTracked"), plainHeading: true, filterKind: O.some("Select"), listed: true }
     })
     .column("tags", {
       label: labels.tags, cell: "CommaList", opening: { ...laidOut("tags"), plainHeading: true, listed: true }
     })
-    .column("firstReceivedOn", { label: labels.firstReceivedOn, opening: laidOut("firstReceivedOn") })
+    .column("firstReceivedOn", { edit: true, label: labels.firstReceivedOn, opening: laidOut("firstReceivedOn") })
     .column("discontinuedOn", {
       label: labels.discontinuedOn, opening: { ...laidOut("discontinuedOn"), plainHeading: true }
     })

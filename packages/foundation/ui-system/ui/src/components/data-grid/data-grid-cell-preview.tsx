@@ -175,12 +175,9 @@ function getPreviewContent<TData extends RowData>({
     }),
     Match.when({ variant: "select" }, (meta): CellPreview => {
       const selectedValue = getOptionCellValue(value)
-      const label = O.getOrElse(
-        O.map(
-          A.findFirst(meta.options, (option) => option.value === selectedValue),
-          (option) => option.label
-        ),
-        () => selectedValue
+      const label = A.findFirst(meta.options, (option) => option.value === selectedValue).pipe(
+        O.map((option) => option.label),
+        O.getOrElse(() => selectedValue)
       )
 
       return {
@@ -197,12 +194,9 @@ function getPreviewContent<TData extends RowData>({
       if (A.isReadonlyArrayEmpty(values)) return { content: null }
 
       const labels = A.map(values, (item) =>
-        O.getOrElse(
-          O.map(
-            A.findFirst(meta.options, (option) => option.value === item),
-            (option) => option.label
-          ),
-          () => item
+        A.findFirst(meta.options, (option) => option.value === item).pipe(
+          O.map((option) => option.label),
+          O.getOrElse(() => item)
         )
       )
       const { visibleItems, hiddenCount } = getBadgeOverflow({

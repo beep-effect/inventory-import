@@ -160,21 +160,19 @@ export class RequestTelemetry extends Context.Service<RequestTelemetry, RequestT
         const traced =
           import.meta.env.DEV &&
           O.isSome(devTools) &&
-          !O.exists(devToolsMissedAt, (at) => Duration.isLessThanOrEqualTo(DateTime.distance(at, now), devToolsBackOff))
-            ? yield* Effect.map(
-                Effect.timed(
-                  Layer.buildWithScope(
-                    DevTools.layer(devTools.value.href).pipe(
-                      Layer.provide(Layer.succeed(Tracer.Tracer, exports.tracer))
-                    ),
-                    scope
-                  ).pipe(Effect.provideContext(Context.pick(Metric.MetricRegistry)(exports.context)))
-                ),
-                ([took, context]) => {
+          !O.exists(devToolsMissedAt, (at) =>
+            at.pipe(DateTime.distance(now), Duration.isLessThanOrEqualTo(devToolsBackOff))
+          )
+            ? yield* DevTools.layer(devTools.value.href).pipe(
+                Layer.provide(Layer.succeed(Tracer.Tracer, exports.tracer)),
+                Layer.buildWithScope(scope),
+                Effect.provideContext(Context.pick(Metric.MetricRegistry)(exports.context)),
+                Effect.timed,
+                Effect.map(([took, context]) => {
                   // The build gives up waiting after a second: nothing answered.
                   if (Duration.isGreaterThanOrEqualTo(took, devToolsGaveUp)) devToolsMissedAt = O.some(now)
                   return Context.get(context, Tracer.Tracer)
-                }
+                })
               )
             : exports.tracer
         const counting = countingOpenSpans(traced)

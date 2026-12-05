@@ -224,23 +224,12 @@
       ],
       "outputs": []
     },
-    // The root's own .ts files and each package's vitest.config.ts type-check (tsconfig.config.json). Only the
-    // linter of `deprecated:check` reads that project otherwise, and an import that does not resolve there would
-    // hide a deprecated call.
+    // Type-check the configuration sources and verify every Git-visible TypeScript file has an Effect diagnostics
+    // project. The file inventory depends on Git's index and ignore rules, so a cached pass cannot prove coverage.
     "configs:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["@inventory/patches#patches:installed"],
-      "inputs": [
-        "$TURBO_ROOT$/tsconfig.config.json",
-        "$TURBO_ROOT$/tsconfig.base.json",
-        "$TURBO_ROOT$/*.ts",
-        "$TURBO_ROOT$/packages/**/*.{ts,tsx}",
-        "$TURBO_ROOT$/packages/**/package.json",
-        "!$TURBO_ROOT$/packages/**/{node_modules,dist}/**",
-        "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/bun.lock",
-        "$TURBO_ROOT$/turbo.json"
-      ],
+      "cache": false,
       "outputs": []
     },
     // Scan git-visible text for unresolved conflict markers. Every file is an input.
@@ -293,7 +282,6 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/decision-pointers.json",
         "src/**"
       ],
       "outputs": []
@@ -527,7 +515,6 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/hazards.json",
         "src/**"
       ],
       "outputs": []
@@ -1175,10 +1162,11 @@
       ],
       "outputs": []
     },
-    // This package's fast tests read the lint profiles, manifests and sources below besides its own files.
+    // This package's fast tests read the compiler and lint profiles, manifests and sources below besides its own files.
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
         "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
@@ -1344,8 +1332,8 @@
       ],
       "outputs": []
     },
-    // Every `ts` fence of a doc block runs as a test (`beep laws unrun-examples`): one opened `ts check` or `ts broken`
-    // only in the files its ledger lists.
+    // Every `ts` fence of a doc block runs as a test (`beep laws unrun-examples`): one opened `ts check` only in the
+    // files its ledger lists, and none opened `ts broken`.
     "unrun-examples:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
       "cache": false,
@@ -1358,7 +1346,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session,scratchpad}/**",
-        "$TURBO_ROOT$/**/ledgers/unrun-examples-{check,broken}.json",
+        "$TURBO_ROOT$/**/ledgers/unrun-examples-check.json",
         "src/**"
       ],
       "outputs": []

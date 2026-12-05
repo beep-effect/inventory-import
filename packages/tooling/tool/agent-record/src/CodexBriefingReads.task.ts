@@ -106,9 +106,9 @@ const readRollout = (rollout: ReadonlyArray<TranscriptPart>) => {
   const parsed = A.fromIterable(frames)
   return {
     entries: A.flatMap(parsed, (frame) => frame.entries),
-    complete: O.getOrElse(
-      O.map(A.last(parsed), (frame) => frame.complete),
-      () => true
+    complete: A.last(parsed).pipe(
+      O.map((frame) => frame.complete),
+      O.getOrElse(() => true)
     )
   }
 }
@@ -137,8 +137,9 @@ const responseSubjects = (payloads: ReadonlyArray<unknown>) => {
   const outputs = HashMap.fromIterable(
     A.flatMap(items, (record) =>
       record.type === "function_call_output"
-        ? O.toArray(
-            O.map(O.all({ id: record.call_id, output: record.output }), ({ id, output }) => [id, output] as const)
+        ? O.all({ id: record.call_id, output: record.output }).pipe(
+            O.map(({ id, output }) => [id, output] as const),
+            O.toArray
           )
         : []
     )

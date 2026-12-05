@@ -12,6 +12,7 @@ import { Shipped } from "@beep/locale/LocaleTag"
 
 import { organizationRoleColumns, teamColumns, teamMemberColumns } from "./internal/groupColumns.ts"
 import { groupRelations } from "./internal/groupRelations.ts"
+import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
 
 /**
  * One existing sign-in account and its verification state.
@@ -31,7 +32,11 @@ export const user = pgTable("user", {
     .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
     .notNull(),
   language: text("language", { enum: Shipped.literals }),
-  timeZone: text("timeZone")
+  timeZone: text("timeZone"),
+  role: text("role"),
+  banned: boolean("banned").default(false),
+  banReason: text("banReason"),
+  banExpires: timestamp("banExpires")
 })
 
 /**
@@ -49,6 +54,17 @@ export const accountRecovery = pgTable(
     createdAt: timestamp("createdAt", { withTimezone: true }).notNull()
   },
   (table) => [index("accountRecovery_member_created_idx").on(table.memberId, table.createdAt)]
+)
+
+/**
+ * An account action by a named operator, naming the operator and the person.
+ *
+ * @category constants
+ */
+export const operatorActivity = pgTable(
+  "operatorActivity",
+  operatorActivityFields(text, timestamp("createdAt").notNull()),
+  (table) => [index("operatorActivity_member_created_idx").on(table.memberId, table.createdAt)]
 )
 
 /**
@@ -70,7 +86,9 @@ export const sessionColumns = () => ({
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   activeOrganizationId: text("activeOrganizationId"),
-  activeTeamId: text("activeTeamId")
+  activeTeamId: text("activeTeamId"),
+  impersonatedBy: text("impersonatedBy"),
+  impersonatorName: text("impersonatorName")
 })
 
 /**

@@ -33,10 +33,10 @@ export const accessRegistry = ({
   makeRegistry({
     initialValues: [
       ...initialValues,
-      provideApi(
-        Layer.effect(AccessClient, HttpApiClient.make(accessGroups, { baseUrl: "http://localhost" })).pipe(
-          Layer.provide(Layer.succeed(HttpClient.HttpClient)(network))
-        )
+      HttpApiClient.make(accessGroups, { baseUrl: "http://localhost" }).pipe(
+        Layer.effect(AccessClient),
+        Layer.provide(Layer.succeed(HttpClient.HttpClient)(network)),
+        provideApi
       )
     ]
   })

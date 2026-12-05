@@ -224,13 +224,13 @@ const readOf = (
       )
       return A.isReadonlyArrayNonEmpty(picked)
         ? O.some({ from, typeOnly, read: ModuleRead.cases.Picked.make({ names: picked }) })
-        : O.map(
-            O.flatMap(whole, (one) => writtenAt(one, "local")),
-            (name) => ({
+        : whole.pipe(
+            O.flatMap((one) => writtenAt(one, "local")),
+            O.map((name) => ({
               from,
               typeOnly,
               read: ModuleRead.cases.Whole.make({ name })
-            })
+            }))
           )
     }
     const typeOnly = statement["exportKind"] === "type"
@@ -289,14 +289,9 @@ export const readModuleImports = (input: {
 
 /** A path from the root with each `.` and `..` worked out: `packages/x/src/a/../b.ts` is `packages/x/src/b.ts`. */
 const normalised = (path: string): string =>
-  A.join(
-    Chunk.reverse(
-      A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
-        part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
-      )
-    ),
-    "/"
-  )
+  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (kept, part) =>
+    part === "." || Str.isEmpty(part) ? kept : part === ".." ? Chunk.drop(kept, 1) : Chunk.prepend(kept, part)
+  ).pipe(Chunk.reverse, A.join("/"))
 
 /** The folder of a path from the root: `packages/x/src` of `packages/x/src/a.ts`. */
 const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(path), 1), "/")
@@ -340,15 +335,12 @@ export const resolveModule = (input: {
           (one) => input.specifier === one.name || Str.startsWith(`${one.name}/`)(input.specifier)
         ),
         (one) =>
-          O.map(
-            O.filter(
-              resolveExport({
-                exports: one.exports,
-                subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
-              }),
-              P.isString
-            ),
-            (target) => normalised(`${one.dir}/${target}`)
+          resolveExport({
+            exports: one.exports,
+            subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
+          }).pipe(
+            O.filter(P.isString),
+            O.map((target) => normalised(`${one.dir}/${target}`))
           )
       )
 

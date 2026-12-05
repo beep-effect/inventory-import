@@ -66,7 +66,10 @@ export const trialOutputLines = Effect.fn("auth.trialOutputLines")(function* (in
     `AUTH_INTEGRATION_PARENT_ID=${outputs.authParentBranchId}`,
     `AUTH_INTEGRATION_HYPERDRIVE_ID=${outputs.authHyperdriveId}`,
     `AUTH_INTEGRATION_ROSTER_ID=${outputs.authRosterId}`,
-    ...O.toArray(O.map(authTurnstileSiteKey, (key) => `AUTH_INTEGRATION_TURNSTILE_SITE_KEY=${key}`))
+    ...authTurnstileSiteKey.pipe(
+      O.map((key) => `AUTH_INTEGRATION_TURNSTILE_SITE_KEY=${key}`),
+      O.toArray
+    )
   ]
 })
 

@@ -88,7 +88,7 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
     }
   }),
   col.accessor((row): unknown => A.join(row.tags, ", "), { id: "tags", meta: { label: labels.tags } }),
-  col.accessor((row): unknown => O.getOrUndefined(O.map(row.firstReceivedOn, DateTime.toEpochMillis)), {
+  col.accessor((row): unknown => row.firstReceivedOn.pipe(O.map(DateTime.toEpochMillis), O.getOrUndefined), {
     id: "firstReceivedOn",
     meta: { label: labels.firstReceivedOn }
   }),
@@ -114,15 +114,9 @@ export const TodaysMenus = () => {
   const column = (id: string) => O.fromUndefinedOr(table.getColumn(id))
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 sm:px-9" role="group" aria-label="Today's menus">
-      {O.getOrNull(
-        O.map(column("quantityOnHand"), (found) => <DataTableSliderFilter column={found} title={labels.quantityOnHand} />)
-      )}
-      {O.getOrNull(O.map(column("unitCost"), (found) => <DataTableSliderFilter column={found} title={labels.unitCost} />))}
-      {O.getOrNull(
-        O.map(column("firstReceivedOn"), (found) => (
-          <DataTableDateFilter column={found} title={labels.firstReceivedOn} multiple />
-        ))
-      )}
+      {column("quantityOnHand").pipe(O.map(found => <DataTableSliderFilter column={found} title={labels.quantityOnHand}/>), O.getOrNull)}
+      {column("unitCost").pipe(O.map(found => <DataTableSliderFilter column={found} title={labels.unitCost}/>), O.getOrNull)}
+      {column("firstReceivedOn").pipe(O.map(found => (<DataTableDateFilter column={found} title={labels.firstReceivedOn} multiple/>)), O.getOrNull)}
       <DataTableSortMenu table={table} align="end" />
       <DataTableFilterMenu table={table} align="end" />
     </div>

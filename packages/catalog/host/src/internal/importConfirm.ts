@@ -28,6 +28,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { withActingOperator } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { importBatch } from "../ImportBatch.table.ts"
@@ -37,6 +38,7 @@ import { importDraft } from "../ImportDraft.table.ts"
 import { importOutcome } from "../ImportOutcome.table.ts"
 import { importReplaced } from "../ImportReplaced.table.ts"
 import { item } from "../Item.table.ts"
+import { activityColumns } from "./auditLine.ts"
 import { plannedChanges } from "./changeInsert.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
@@ -499,22 +501,24 @@ export const confirmOf = Effect.fnUntraced(function* (
     }
   })
   const importedLine = yield* Drizzle.statement({
-    Request: S.Struct({ ...CommitScope.fields, activity: S.String, fileName: S.String }),
+    Request: S.Struct({
+      ...CommitScope.fields,
+      activity: S.String,
+      fileName: S.String,
+      operator: S.NullOr(S.String)
+    }),
     Result: NoRows,
     build: ({ request: r, db }) =>
       db.insert(activity).select(
         db
-          .select({
-            id: sql`${r.activity}`.as("id"),
-            organizationId: sql`${r.org}`.as("organizationId"),
-            actorId: sql`${r.actor}`.as("actorId"),
-            actorName: sql`${r.name}`.as("actorName"),
-            action: sql`'Imported'`.as("action"),
-            detail: sql`''`.as("detail"),
-            createdAt: sql`${r.at}`.as("createdAt"),
-            fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
+          .select(
+            activityColumns(r, {
+              action: sql`'Imported'`.as("action"),
+              detail: sql`''`.as("detail"),
+              fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
               'fileName', ${r.fileName})`.as("fact")
-          })
+            })
+          )
           .from(importBatch)
           .where(
             and(
@@ -570,7 +574,7 @@ export const confirmOf = Effect.fnUntraced(function* (
 
   const commit = Effect.fn("Imports.commit")(
     function* (write: ConfirmWrite): Effect.fn.Return<Confirmed, S.SchemaError | D1Error> {
-      const audit = write.audit
+      const audit = yield* withActingOperator(write.audit)
       const scope = CommitScope.make({
         org: audit.organizationId,
         actor: audit.actorId,
@@ -619,7 +623,12 @@ export const confirmOf = Effect.fnUntraced(function* (
         ...A.map(outcomes, (chunk) => insertOutcomes({ ...scope, outcomes: chunk })),
         ...A.map(changes, (chunk) => insertChanges({ ...scope, changes: chunk })),
         countBatch(scope),
-        importedLine({ ...scope, activity: audit.id, fileName: write.fileName }),
+        importedLine({
+          ...scope,
+          activity: audit.id,
+          fileName: write.fileName,
+          operator: O.getOrNull(audit.operator)
+        }),
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.

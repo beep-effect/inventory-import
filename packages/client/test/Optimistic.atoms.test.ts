@@ -169,7 +169,7 @@ const world = Effect.fnUntraced(function* (
     ["org_prairie", Item.make({ name: "Bolt", unit: "each" })],
     ["org_lakeside", Item.make({ name: "Washer", unit: "bag" })]
   ])
-  const stored = (at: string) => assertedValue(MutableHashMap.get(items, at))
+  const stored = (at: string) => items.pipe(MutableHashMap.get(at), assertedValue)
   let dependentAnswer = "before"
   let dependentReads = 0
   let reads = 0

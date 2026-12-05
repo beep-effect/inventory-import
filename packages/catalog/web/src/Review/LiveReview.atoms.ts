@@ -130,9 +130,9 @@ const queueKey = perKey((id: ImportId) =>
 
 const keptQueue = perKey((id: ImportId) =>
   Atom.readable((get) =>
-    O.match(
-      O.flatMap(get(queueKey(id)), (key) => get(tabQueueOf(key))),
-      { onNone: () => empty, onSome: (queue) => queue }
+    get(queueKey(id)).pipe(
+      O.flatMap((key) => get(tabQueueOf(key))),
+      O.match({ onNone: () => empty, onSome: (queue) => queue })
     )
   )
 )
@@ -188,10 +188,10 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
               onNone: () => decisions,
               onSome: ({ patches, rows }) =>
                 A.reduce(patches, decisions, (next, patch, index) =>
-                  A.reduce(
-                    O.match(A.get(rows, index), { onNone: () => [], onSome: (part) => part }),
-                    next,
-                    (all, row) => ({ ...all, [row]: Fold.applyPatch(R.get(all, row), patch) })
+                  A.get(rows, index).pipe(
+                    O.toArray,
+                    A.flatten,
+                    A.reduce(next, (all, row) => ({ ...all, [row]: Fold.applyPatch(R.get(all, row), patch) }))
                   )
                 )
             }
@@ -209,7 +209,10 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
  */
 export const liveReviewDecisionsOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
-    O.map(AsyncResult.value(get(importReviewOf(id))), (read) => shownWith({ read, queue: get(keptQueue(id)) }))
+    get(importReviewOf(id)).pipe(
+      AsyncResult.value,
+      O.map((read) => shownWith({ read, queue: get(keptQueue(id)) }))
+    )
   )
 )
 
@@ -867,10 +870,13 @@ export const liveReviewPressOf = perKey((id: ImportId) =>
  */
 export const liveReviewHistoryOf = perKey((id: ImportId) => ({
   stacks: Atom.map(history(id), (answer) =>
-    O.match(AsyncResult.value(answer), {
-      onNone: () => ReviewHistory.make({ undo: [], redo: [] }),
-      onSome: (read) => read
-    })
+    answer.pipe(
+      AsyncResult.value,
+      O.match({
+        onNone: () => ReviewHistory.make({ undo: [], redo: [] }),
+        onSome: (read) => read
+      })
+    )
   ),
   onPress: Atom.writable(
     () => undefined,

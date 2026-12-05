@@ -135,6 +135,10 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   so the history can be queried, fed to a knowledge base and read by a later change ontology. Opened on 2026-12-04;
   a census of `main`, two divergent runs and four decisions, answered.
 
+- [ci-sharding](ci-sharding/README.md): whether and how the CI check is cut into shards as beep-effect's is, so a
+  run answers sooner without waiting longer for a runner. One report and nine decisions. Graduated to the goal
+  `ci-plan` (2026-12-05), started.
+
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.
 
