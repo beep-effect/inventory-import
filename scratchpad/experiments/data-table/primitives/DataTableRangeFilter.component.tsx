@@ -19,7 +19,7 @@ import * as React from "react"
 import { boundsDraft, oneTimer } from "@inventory/ui/components/data-table/data-table-state"
 import { Input } from "@inventory/ui/components/input"
 
-import { getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
+import { getRangeFilterBounds, getValidRangeFilterBounds, unbounded } from "./RangeFilter.rules.ts"
 
 const INVALID_RING_DELAY_MS = 500
 
@@ -93,7 +93,7 @@ export const DataTableRangeFilter = ({
     const nextDrafts: [string | null, string | null] = index === 0 ? [value, drafts[1]] : [drafts[0], value]
     setDrafts(nextDrafts)
 
-    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), {})
+    const nextBounds = getValidRangeFilterBounds(getInputValues(nextDrafts), unbounded)
     O.match(nextBounds, { onNone: () => undefined, onSome: onBoundsUpdate })
     onInvalidChange(O.isNone(nextBounds))
   })
@@ -101,7 +101,7 @@ export const DataTableRangeFilter = ({
   function onDraftCommit() {
     if (P.isNull(drafts[0]) && P.isNull(drafts[1])) return
 
-    onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
+    onBoundsUpdate(getRangeFilterBounds([startInput, endInput], unbounded))
     setDrafts([null, null])
     onInvalidChange(false)
   }
@@ -130,7 +130,7 @@ export const DataTableRangeFilter = ({
         aria-invalid={(showInvalid && P.isString(drafts[0])) || undefined}
         data-slot="data-table-range-filter-min"
         inputMode="numeric"
-        placeholder={O.isSome(boundsOption) ? boundsOption.value[0].toString() : "Min"}
+        placeholder={O.match(boundsOption, { onNone: () => "Min", onSome: ([low]) => low.toString() })}
         className="w-full min-w-20"
         value={startInput}
         onChange={(event) => onDraftChange(0, event.target.value)}
@@ -146,7 +146,7 @@ export const DataTableRangeFilter = ({
         aria-invalid={(showInvalid && P.isString(drafts[1])) || undefined}
         data-slot="data-table-range-filter-max"
         inputMode="numeric"
-        placeholder={O.isSome(boundsOption) ? boundsOption.value[1].toString() : "Max"}
+        placeholder={O.match(boundsOption, { onNone: () => "Max", onSome: ([, high]) => high.toString() })}
         className="w-full min-w-20"
         value={endInput}
         onChange={(event) => onDraftChange(1, event.target.value)}

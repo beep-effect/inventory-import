@@ -180,26 +180,29 @@ export const undoOf: {
       O.match(log.out.pipe(A.fromIterable, A.head), {
         onSome: (row) => Result.fail(UndoRefused.cases.StillSaving.make({ row })),
         onNone: () => {
-          const lastWrote = HashMap.get(log.wrote, entry.row)
-          const wrote = O.isSome(lastWrote) ? lastWrote.value : entry.saved
-          const changed = rows.pipe(
-            HashMap.get(entry.row),
-            O.match({
-              onNone: () => true,
-              onSome: (held) => held > wrote
-            })
-          )
-          return changed
-            ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
-            : Result.succeed(
-                CellEdit.make({
-                  row: entry.row,
-                  property: entry.property,
-                  before: entry.after,
-                  after: entry.before,
-                  revision: wrote
-                })
-              )
+          // The undo, against the revision this visit last wrote to the row.
+          const undoAt = (wrote: Revision): Result.Result<CellEdit, UndoRefused> => {
+            const changed = rows.pipe(
+              HashMap.get(entry.row),
+              O.match({
+                onNone: () => true,
+                onSome: (held) => held > wrote
+              })
+            )
+            return changed
+              ? Result.fail(UndoRefused.cases.ChangedSince.make({ row: entry.row }))
+              : Result.succeed(
+                  CellEdit.make({
+                    row: entry.row,
+                    property: entry.property,
+                    before: entry.after,
+                    after: entry.before,
+                    revision: wrote
+                  })
+                )
+          }
+          // A row this visit wrote since the entry's save is undone against that write; else against the save.
+          return log.wrote.pipe(HashMap.get(entry.row), O.match({ onNone: () => undoAt(entry.saved), onSome: undoAt }))
         }
       })
   })

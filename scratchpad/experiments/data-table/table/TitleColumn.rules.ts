@@ -22,6 +22,7 @@ export const titleAt: {
   (title: string): (drawn: ReadonlyArray<O.Option<string>>) => number
   (drawn: ReadonlyArray<O.Option<string>>, title: string): number
 } = dual(2, (drawn: ReadonlyArray<O.Option<string>>, title: string): number => {
-  const position = A.findFirstIndex(drawn, (property) => O.exists(property, (name) => name === title))
-  return O.isSome(position) ? position.value : 0
+  // The columns drawn before the title's: all of them when it is not drawn, and the first column then heads.
+  const before = A.takeWhile(drawn, (property) => !O.exists(property, (name) => name === title)).length
+  return before === drawn.length ? 0 : before
 })

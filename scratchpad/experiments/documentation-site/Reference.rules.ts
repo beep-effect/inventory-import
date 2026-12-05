@@ -146,7 +146,12 @@ export const toMarkdown: {
             ...A.flatMap(api.see, (tag) =>
               A.map(tag.links, (link) =>
                 Resolution.match(link.resolution, {
-                  Resolved: () => `- [${link.target}](${link.target}.md): ${link.text.pipe(O.toArray, A.join(""))}`,
+                  // A link written with no words of its own is listed with nothing after its colon.
+                  Resolved: () =>
+                    O.match(link.text, {
+                      onNone: () => `- [${link.target}](${link.target}.md): `,
+                      onSome: (text) => `- [${link.target}](${link.target}.md): ${text}`
+                    }),
                   Unresolved: ({ reason }) => `- ${link.target} (unresolved: ${reasonWord[reason]})`
                 })
               )
