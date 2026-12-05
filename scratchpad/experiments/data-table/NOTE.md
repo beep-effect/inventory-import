@@ -1896,3 +1896,16 @@ of a list element.
 `bun run beep scratch test data-table` passed all 952 tests in 70 files with one worker. `bun run beep scratch check`
 reported no data-table diagnostics and exited 1 on the existing scratchpad configuration differences and
 diagnostics in other experiments.
+
+### Final browser and test checks
+
+The independent recheck after the nested sibling repair passed 952 tests in 70 files with one worker.
+The scratchpad type-check reported zero data-table diagnostics and exited 1 on the existing configuration
+differences and diagnostics in documentation-site and ts-morph-probe.
+
+At 1440 × 900 the eight headings had their opening widths and the grid had one tab stop. The first row was
+Brass Washer M6, SKU AAT-7076, $26.99 and 2,455 BX. The footer counted 155 items. With rows grouped by
+Category, choosing Sum under Unit cost gave $554.7511 for the 29 components and $20,580.0011 overall.
+The browser console recorded zero errors and zero warnings during the final recheck. The wider interaction pass,
+including phone cards, keyboard controls and the long list, is in the
+[parity checklist](../../../explorations/data-table/research/09-parity-checklist.md#checks-after-switching-the-screens-to-table-definitions).
