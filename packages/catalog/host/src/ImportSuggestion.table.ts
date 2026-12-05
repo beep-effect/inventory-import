@@ -11,6 +11,7 @@ import { member } from "@inventory/access-host/Member.table"
 import { organization } from "@inventory/access-host/Organization.table"
 
 import { importDraft } from "./ImportDraft.table.ts"
+import { catalogChecks } from "./internal/catalogChecks.ts"
 
 /**
  * A proposed change to a row or a column, with its source and confidence.
@@ -39,6 +40,7 @@ export const importSuggestion = sqliteTable(
     basisFormat: text("basisFormat")
   },
   (t) => [
+    ...catalogChecks({ table: "importSuggestion", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId, t.askedById], foreignColumns: [member.organizationId, member.id] }),
     foreignKey({
