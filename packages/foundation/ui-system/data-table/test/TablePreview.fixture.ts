@@ -18,7 +18,10 @@ import type { Once, Table } from "@inventory/data-table/Table.rules"
 import { TableProblem, catalogued } from "@inventory/data-table/Table.rules"
 
 interface Preview<Row, Names extends ReadonlyArray<ColumnName<Row>>> extends Table<Row, Names> {
-  readonly column: <K extends Names[number]>(name: K, override: Override<Row, Present<Row[K]>>) => Preview<Row, Names>
+  readonly column: {
+    <K extends Names[number]>(override: Override<Row, Present<Row[K]>>): (name: K) => Preview<Row, Names>
+    <K extends Names[number]>(name: K, override: Override<Row, Present<Row[K]>>): Preview<Row, Names>
+  }
 }
 
 const noParameters = FormatParameters.make({})
@@ -83,7 +86,7 @@ const makeTable: {
     shows: (name) => A.some(named.columns, (column) => column.property.name === name),
     columns: named.columns,
     problems: named.problems,
-    column: (name, override) =>
+    column: dual(2, <K extends Names[number]>(name: K, override: Override<Row, Present<Row[K]>>): Preview<Row, Names> =>
       A.some(named.columns, (column) => column.property.name === name)
         ? makeTable(metadata, kit, {
             columns: A.map(named.columns, (column) =>
@@ -100,6 +103,7 @@ const makeTable: {
             columns: named.columns,
             problems: A.append(named.problems, TableProblem.NotAColumn({ name }))
           })
+    )
   })
 )
 
@@ -133,23 +137,39 @@ const resolveNamed: {
   )
 )
 
-/** The raw resolver path exercised by the before/after and malformed-row fixtures. */
-export const TablePreview = {
-  of: <Row>(metadata: Metadata<Row>, kit: Kit) => ({
-    columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
-      ...names: Once<Names>
-    ): Preview<Row, Names> => makeTable(metadata, kit, resolveNamed(metadata, kit, names))
-  }),
-  fromMetadata: (objectType: ObjectType, kit: Kit): Preview<DynamicRow, ReadonlyArray<string>> => {
-    const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
-    return makeTable(
+// What `TablePreview.of` gives: the columns to preview are named next.
+interface PreviewBuilder<Row> {
+  readonly columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
+    ...names: Once<Names>
+  ) => Preview<Row, Names>
+}
+
+const previewOf: {
+  (kit: Kit): <Row>(metadata: Metadata<Row>) => PreviewBuilder<Row>
+  <Row>(metadata: Metadata<Row>, kit: Kit): PreviewBuilder<Row>
+} = dual(2, <Row>(metadata: Metadata<Row>, kit: Kit): PreviewBuilder<Row> => ({
+  columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(...names: Once<Names>): Preview<Row, Names> =>
+    makeTable(metadata, kit, resolveNamed(metadata, kit, names))
+}))
+
+const previewFromMetadata: {
+  (kit: Kit): (objectType: ObjectType) => Preview<DynamicRow, ReadonlyArray<string>>
+  (objectType: ObjectType, kit: Kit): Preview<DynamicRow, ReadonlyArray<string>>
+} = dual(2, (objectType: ObjectType, kit: Kit): Preview<DynamicRow, ReadonlyArray<string>> => {
+  const metadata = Metadata.fromObjectType(objectType, kit.valueTypes)
+  return makeTable(
+    metadata,
+    kit,
+    resolveNamed(
       metadata,
       kit,
-      resolveNamed(
-        metadata,
-        kit,
-        A.map(metadata.ordered, (reader) => reader.name)
-      )
+      A.map(metadata.ordered, (reader) => reader.name)
     )
-  }
+  )
+})
+
+/** The raw resolver path exercised by the before/after and malformed-row fixtures. */
+export const TablePreview = {
+  of: previewOf,
+  fromMetadata: previewFromMetadata
 }

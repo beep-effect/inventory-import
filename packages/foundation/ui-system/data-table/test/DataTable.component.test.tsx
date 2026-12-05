@@ -17,13 +17,17 @@ import { scrollPadding } from "@inventory/data-table/DataTable.rules"
 import { DataTableColumnHeader } from "@inventory/data-table/DataTableColumnHeader.component"
 import { marksAnEdit } from "@inventory/data-table/Definition.rules"
 
-const header = (sorted: "Asc" | "Desc" | "None", canSort = true, canHide = true) =>
+const header = (shown: {
+  readonly sorted: "Asc" | "Desc" | "None"
+  readonly canSort: boolean
+  readonly canHide: boolean
+}) =>
   ReactDOMServer.renderToStaticMarkup(
     <DataTableColumnHeader
       label="Qty on hand"
-      sorted={sorted}
-      canSort={canSort}
-      canHide={canHide}
+      sorted={shown.sorted}
+      canSort={shown.canSort}
+      canHide={shown.canHide}
       onSort={() => undefined}
       onHide={() => undefined}
       className="justify-end"
@@ -151,13 +155,15 @@ describe("today's frame, carried", () => {
 
 describe("today's heading, carried", () => {
   it("marks the column's direction, or both when it is not sorted", () => {
-    expect(header("Asc")).toContain("lucide-chevron-up")
-    expect(header("Desc")).toContain("lucide-chevron-down")
-    expect(header("None")).toContain("lucide-chevrons-up-down")
+    expect(header({ sorted: "Asc", canSort: true, canHide: true })).toContain("lucide-chevron-up")
+    expect(header({ sorted: "Desc", canSort: true, canHide: true })).toContain("lucide-chevron-down")
+    expect(header({ sorted: "None", canSort: true, canHide: true })).toContain("lucide-chevrons-up-down")
   })
 
   it("is its label alone when it can neither sort nor hide", () => {
-    expect(header("None", false, false)).toBe('<div class="truncate justify-end">Qty on hand</div>')
+    expect(header({ sorted: "None", canSort: false, canHide: false })).toBe(
+      '<div class="truncate justify-end">Qty on hand</div>'
+    )
   })
 
   it("gains its menu when it can change its format, even if it can neither sort nor hide", () => {

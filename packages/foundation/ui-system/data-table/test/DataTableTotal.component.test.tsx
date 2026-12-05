@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -13,7 +13,10 @@ import { isTagAmong, readTrimmed } from "@inventory/data-table/Text.rules"
 const nameColumn = { id: "name", width: 200, pin: "Start", offset: 0 } as const
 const costColumn = { id: "unitCost", width: 120, pin: "None", offset: 0 } as const
 
-const total = (chosen: O.Option<"Sum">, result: O.Option<string>, twoLines = O.isSome(chosen)) =>
+const total: {
+  (result: O.Option<string>, twoLines: boolean): (chosen: O.Option<"Sum">) => string
+  (chosen: O.Option<"Sum">, result: O.Option<string>, twoLines: boolean): string
+} = dual(3, (chosen: O.Option<"Sum">, result: O.Option<string>, twoLines: boolean): string =>
   ReactDOMServer.renderToStaticMarkup(
     <DataTableTotal
       label="Unit cost"
@@ -25,6 +28,7 @@ const total = (chosen: O.Option<"Sum">, result: O.Option<string>, twoLines = O.i
       onChoose={() => undefined}
     />
   )
+)
 
 // What a person reads in a cell, in the order it is drawn: each element's own text, one entry each, leaving out any
 // element hidden from sight (screen-reader-only, hidden, invisible, fully transparent, or aria-hidden) and all it holds.
@@ -93,14 +97,14 @@ describe("the totals row and the coverage line in the frame", () => {
   })
 
   it("names the calculation on its own line above its result, and offers Calculate only on hover when nothing is chosen", () => {
-    const chosen = total(O.some("Sum"), O.some("$20,580.0011"))
+    const chosen = total(O.some("Sum"), O.some("$20,580.0011"), true)
     expect(chosen).toContain('aria-label="Calculation under Unit cost: Sum"')
     expect(chosen).toContain('title="Sum"')
     // The name always shows, read first and whole, then the number, each its own line of text.
     expect(readText(chosen)).toEqual(["Sum", "$20,580.0011"])
     expect(chosen).toContain('data-lines="two"')
     // With nothing chosen and nothing to say, the cell reads nothing until hovered or focused.
-    const none = total(O.none(), O.none())
+    const none = total(O.none(), O.none(), false)
     expect(readText(none)).toEqual([])
     expect(none).toContain("Calculate")
     expect(none).toContain('data-lines="one"')

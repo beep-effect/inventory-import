@@ -51,27 +51,20 @@ const grouped = GridOutline.make({
   page: 2
 })
 
-const at = (
-  outline: GridOutline,
-  line: string,
-  column: string,
-  ...more: ReadonlyArray<{ readonly control?: boolean; readonly handle?: boolean }>
-) =>
-  GridAt.make(
-    // Focus on the cell itself unless `more` puts it on the control or the handle.
-    A.reduce(
-      more,
-      {
-        focus: settle(outline, O.some(GridFocus.make({ cell: { line, column }, line: 0, column: 0 }))),
-        control: false,
-        handle: false
-      },
-      (held: { readonly focus: GridFocus; readonly control: boolean; readonly handle: boolean }, given) => ({
-        ...held,
-        ...given
-      })
-    )
-  )
+type Where = { readonly control?: boolean; readonly handle?: boolean }
+
+const at: {
+  (line: string, column: string, where: Where): (outline: GridOutline) => GridAt
+  (outline: GridOutline, line: string, column: string, where: Where): GridAt
+} = dual(4, (outline: GridOutline, line: string, column: string, where: Where): GridAt =>
+  // Focus on the cell itself unless `where` puts it on the control or the handle.
+  GridAt.make({
+    focus: settle(outline, O.some(GridFocus.make({ cell: { line, column }, line: 0, column: 0 }))),
+    control: false,
+    handle: false,
+    ...where
+  })
+)
 
 const focus: {
   (column: string): (line: string) => GridIntent
@@ -85,24 +78,37 @@ const press: {
   (outline: GridOutline, from: GridAt, key: GridKey): GridIntent
 } = dual(3, (outline: GridOutline, from: GridAt, key: GridKey): GridIntent => gridIntent(outline, from, key))
 
+type Mods = Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>>
+
+interface KeyPress {
+  readonly key: string
+  readonly ctrlKey: boolean
+  readonly metaKey: boolean
+  readonly altKey: boolean
+  readonly shiftKey: boolean
+}
+
 describe("the keys the grid reads", () => {
   // A key pressed with no modifier, unless `mods` holds some down.
-  const event = (
-    key: string,
-    ...mods: ReadonlyArray<Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>>>
-  ) =>
-    A.reduce(mods, { key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }, (held, given) => ({
-      ...held,
-      ...given
-    }))
+  const event: {
+    (mods: Mods): (key: string) => KeyPress
+    (key: string, mods: Mods): KeyPress
+  } = dual(2, (key: string, mods: Mods): KeyPress => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...mods
+  }))
 
   it("reads the arrows, Home, End, the page keys, Enter, Space and Escape, and Ctrl or Cmd with Home and End", () => {
     expect(
       pipe(
         [
-          event("ArrowDown"),
-          event(" "),
-          event("PageDown"),
+          event("ArrowDown", {}),
+          event(" ", {}),
+          event("PageDown", {}),
           event("Home", { ctrlKey: true }),
           event("End", { metaKey: true })
         ],
@@ -115,16 +121,16 @@ describe("the keys the grid reads", () => {
     expect(
       pipe(
         [
-          event("/"),
+          event("/", {}),
           event("s", { ctrlKey: true, shiftKey: true }),
           event("f", { ctrlKey: true, shiftKey: true }),
-          event("Tab"),
+          event("Tab", {}),
           event("Tab", { shiftKey: true }),
-          event("F2"),
+          event("F2", {}),
           event("ArrowDown", { shiftKey: true }),
           event("ArrowLeft", { altKey: true }),
           event("ArrowDown", { ctrlKey: true }),
-          event("Backspace")
+          event("Backspace", {})
         ],
         A.map(gridKeyOf)
       )
@@ -134,32 +140,32 @@ describe("the keys the grid reads", () => {
 
 describe("a key press in the grid", () => {
   it("Up from the first row lands on its heading; Down from the heading on the first row", () => {
-    expect(press(plain, at(plain, itemLine("a"), "sku"), "Up")).toEqual(focus(headingLine, "sku"))
-    expect(press(plain, at(plain, headingLine, "sku"), "Down")).toEqual(focus(itemLine("a"), "sku"))
+    expect(press(plain, at(plain, itemLine("a"), "sku", {}), "Up")).toEqual(focus(headingLine, "sku"))
+    expect(press(plain, at(plain, headingLine, "sku", {}), "Down")).toEqual(focus(itemLine("a"), "sku"))
   })
 
   it("Down from the last row reaches the totals, and Down on the totals stays", () => {
-    expect(press(plain, at(plain, itemLine("b"), "unitCost"), "Down")).toEqual(focus(totalsLine, "unitCost"))
-    expect(press(plain, at(plain, totalsLine, "unitCost"), "Down")).toEqual(stay)
-    expect(press(plain, at(plain, headingLine, "name"), "Up")).toEqual(stay)
+    expect(press(plain, at(plain, itemLine("b"), "unitCost", {}), "Down")).toEqual(focus(totalsLine, "unitCost"))
+    expect(press(plain, at(plain, totalsLine, "unitCost", {}), "Down")).toEqual(stay)
+    expect(press(plain, at(plain, headingLine, "name", {}), "Up")).toEqual(stay)
   })
 
   it("Left and Right move a cell along the line and stay at its ends", () => {
-    expect(press(plain, at(plain, itemLine("a"), "name"), "Right")).toEqual(focus(itemLine("a"), "sku"))
-    expect(press(plain, at(plain, itemLine("a"), "unitCost"), "Right")).toEqual(stay)
-    expect(press(plain, at(plain, itemLine("a"), "name"), "Left")).toEqual(stay)
+    expect(press(plain, at(plain, itemLine("a"), "name", {}), "Right")).toEqual(focus(itemLine("a"), "sku"))
+    expect(press(plain, at(plain, itemLine("a"), "unitCost", {}), "Right")).toEqual(stay)
+    expect(press(plain, at(plain, itemLine("a"), "name", {}), "Left")).toEqual(stay)
   })
 
   it("Home and End reach the line's first and last cell; Ctrl+Home the heading's first, Ctrl+End the totals' last", () => {
-    expect(press(plain, at(plain, itemLine("b"), "sku"), "Home")).toEqual(focus(itemLine("b"), "name"))
-    expect(press(plain, at(plain, itemLine("b"), "sku"), "End")).toEqual(focus(itemLine("b"), "unitCost"))
-    expect(press(plain, at(plain, itemLine("b"), "sku"), "GridHome")).toEqual(focus(headingLine, "name"))
-    expect(press(plain, at(plain, itemLine("b"), "sku"), "GridEnd")).toEqual(focus(totalsLine, "unitCost"))
+    expect(press(plain, at(plain, itemLine("b"), "sku", {}), "Home")).toEqual(focus(itemLine("b"), "name"))
+    expect(press(plain, at(plain, itemLine("b"), "sku", {}), "End")).toEqual(focus(itemLine("b"), "unitCost"))
+    expect(press(plain, at(plain, itemLine("b"), "sku", {}), "GridHome")).toEqual(focus(headingLine, "name"))
+    expect(press(plain, at(plain, itemLine("b"), "sku", {}), "GridEnd")).toEqual(focus(totalsLine, "unitCost"))
   })
 
   it("a group's row is one stop: Left closes an open one, Right opens a closed one, else they stay", () => {
-    const open = at(grouped, groupLine(["components"]), "sku")
-    const closed = at(grouped, groupLine(["supplies"]), "sku")
+    const open = at(grouped, groupLine(["components"]), "sku", {})
+    const closed = at(grouped, groupLine(["supplies"]), "sku", {})
     expect(press(grouped, open, "Left")).toEqual(GridIntent.cases.Close.make({ line: groupLine(["components"]) }))
     expect(press(grouped, open, "Right")).toEqual(stay)
     expect(press(grouped, closed, "Right")).toEqual(GridIntent.cases.Open.make({ line: groupLine(["supplies"]) }))
@@ -168,33 +174,33 @@ describe("a key press in the grid", () => {
   })
 
   it("a group's row keeps the column it was entered from, so Down goes on in that column", () => {
-    const entered = press(grouped, at(grouped, headingLine, "unitCost"), "Down")
+    const entered = press(grouped, at(grouped, headingLine, "unitCost", {}), "Down")
     expect(entered).toEqual(focus(groupLine(["components"]), "unitCost"))
-    expect(press(grouped, at(grouped, groupLine(["components"]), "unitCost"), "Down")).toEqual(
+    expect(press(grouped, at(grouped, groupLine(["components"]), "unitCost", {}), "Down")).toEqual(
       focus(itemLine("a"), "unitCost")
     )
   })
 
   it("Page Down and Page Up move a screen of lines and never past the first or the last body line", () => {
-    expect(press(grouped, at(grouped, headingLine, "name"), "PageDown")).toEqual(focus(itemLine("a"), "name"))
-    expect(press(grouped, at(grouped, itemLine("a"), "name"), "PageDown")).toEqual(
+    expect(press(grouped, at(grouped, headingLine, "name", {}), "PageDown")).toEqual(focus(itemLine("a"), "name"))
+    expect(press(grouped, at(grouped, itemLine("a"), "name", {}), "PageDown")).toEqual(
       focus(groupLine(["supplies"]), "name")
     )
-    expect(press(grouped, at(grouped, groupLine(["supplies"]), "name"), "PageDown")).toEqual(stay)
-    expect(press(grouped, at(grouped, totalsLine, "name"), "PageDown")).toEqual(stay)
-    expect(press(grouped, at(grouped, totalsLine, "name"), "PageUp")).toEqual(focus(itemLine("b"), "name"))
-    expect(press(grouped, at(grouped, itemLine("a"), "name"), "PageUp")).toEqual(
+    expect(press(grouped, at(grouped, groupLine(["supplies"]), "name", {}), "PageDown")).toEqual(stay)
+    expect(press(grouped, at(grouped, totalsLine, "name", {}), "PageDown")).toEqual(stay)
+    expect(press(grouped, at(grouped, totalsLine, "name", {}), "PageUp")).toEqual(focus(itemLine("b"), "name"))
+    expect(press(grouped, at(grouped, itemLine("a"), "name", {}), "PageUp")).toEqual(
       focus(groupLine(["components"]), "name")
     )
-    expect(press(grouped, at(grouped, headingLine, "name"), "PageUp")).toEqual(stay)
+    expect(press(grouped, at(grouped, headingLine, "name", {}), "PageUp")).toEqual(stay)
   })
 
   it("Enter and Space are a control's own and stay on a cell without one; Escape passes", () => {
     expect(press(plain, at(plain, headingLine, "sku", { control: true }), "Enter")).toEqual(pass)
     expect(press(plain, at(plain, totalsLine, "sku", { control: true }), "Space")).toEqual(pass)
-    expect(press(plain, at(plain, itemLine("a"), "sku"), "Enter")).toEqual(stay)
-    expect(press(plain, at(plain, itemLine("a"), "sku"), "Space")).toEqual(stay)
-    expect(press(plain, at(plain, itemLine("a"), "sku"), "Escape")).toEqual(pass)
+    expect(press(plain, at(plain, itemLine("a"), "sku", {}), "Enter")).toEqual(stay)
+    expect(press(plain, at(plain, itemLine("a"), "sku", {}), "Space")).toEqual(stay)
+    expect(press(plain, at(plain, itemLine("a"), "sku", {}), "Escape")).toEqual(pass)
   })
 
   it("on a resize handle, Left, Right, Enter and Escape are the handle's own and the other keys stay", () => {

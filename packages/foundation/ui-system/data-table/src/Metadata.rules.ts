@@ -518,7 +518,7 @@ export class Metadata<Row> {
       const omitted = (name: string): boolean => O.exists(O.fromUndefinedOr(options.omit), A.contains(name))
       const results = A.flatMap(
         ast.propertySignatures,
-        (signature): Array<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
+        (signature): ReadonlyArray<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
           P.isSymbol(signature.name)
             ? [symbolKey(signature.name, [])]
             : P.isString(signature.name) && !omitted(signature.name)
