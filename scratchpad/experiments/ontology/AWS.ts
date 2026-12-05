@@ -1,9 +1,12 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
+import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
@@ -46,6 +49,7 @@ import { Table as S3Table } from "@alchemy.run/aws/S3Tables/Table"
 import { TableBucket } from "@alchemy.run/aws/S3Tables/TableBucket"
 import type { Input } from "alchemy/Input"
 import * as Output from "alchemy/Output"
+import { isResource } from "alchemy/Resource"
 
 import { termOf } from "./Expression.ts"
 import * as Lake from "./Lake.ts"
@@ -53,13 +57,22 @@ import { describe } from "./Manchester.ts"
 import * as PropertyGraph from "./PropertyGraph.ts"
 import { StoreError } from "./Store.ts"
 import type { Terms } from "./Vocabulary.ts"
+import { $I } from "./internal/identity.ts"
+import { JsonText } from "./internal/text.ts"
+
+/** A Neptune openCypher result document, as the JSON text its endpoint answers with. */
+const NeptuneResults = S.fromJsonString(
+  S.Struct({ results: S.Record(S.String, S.Unknown).pipe(S.Array, S.optionalKey) })
+).pipe($I.annotate("NeptuneResults", { description: "A Neptune openCypher result document, as JSON text." }))
 
 /** The rows of a Neptune openCypher result document. */
-const rowsOf = (query: string, text: string) =>
-  Effect.try({
-    try: () => (JSON.parse(text) as { readonly results?: ReadonlyArray<PropertyGraph.Row> }).results ?? [],
-    catch: (cause) => StoreError.make({ message: `Neptune answered ${query} with what is not JSON.`, cause })
-  })
+const rowsOf = (query: string, text: string): Effect.Effect<ReadonlyArray<PropertyGraph.Row>, StoreError> =>
+  S.decodeEffect(NeptuneResults)(text).pipe(
+    Effect.mapBoth({
+      onSuccess: (document) => document.results ?? [],
+      onFailure: (cause) => StoreError.make({ message: `Neptune answered ${query} with what is not JSON.`, cause })
+    })
+  )
 
 /**
  * A `PropertyGraph.Database` on a Neptune Analytics graph: the store's
@@ -131,26 +144,39 @@ export const Neptune = <E = never, R = never>(
  * @peer @alchemy.run/aws
  * @product Neptune
  */
-export const NeptuneCluster = <E = never, R = never>(
-  cluster: DBCluster | Effect.Effect<DBCluster, E, R>,
-  options: ExecuteOpenCypherQueryOptions = {}
-): Layer.Layer<PropertyGraph.Database, E, ExecuteOpenCypherQuery | R> =>
-  Layer.effect(
-    PropertyGraph.Database,
-    Effect.gen(function* () {
-      const execute = yield* ExecuteOpenCypherQuery(Effect.isEffect(cluster) ? yield* cluster : cluster, options)
-      return {
-        query: Effect.fn("query")(function (query, parameters) {
-          return execute({ openCypherQuery: query, parameters }).pipe(
-            Effect.mapBoth({
-              onFailure: (cause) => StoreError.make({ message: `Neptune refused: ${query}`, cause }),
-              onSuccess: (response) => (response.results ?? []) as ReadonlyArray<PropertyGraph.Row>
-            })
-          )
-        })
-      }
-    })
-  )
+export const NeptuneCluster: {
+  (
+    options?: ExecuteOpenCypherQueryOptions
+  ): <E = never, R = never>(
+    cluster: DBCluster | Effect.Effect<DBCluster, E, R>
+  ) => Layer.Layer<PropertyGraph.Database, E, ExecuteOpenCypherQuery | R>
+  <E = never, R = never>(
+    cluster: DBCluster | Effect.Effect<DBCluster, E, R>,
+    options?: ExecuteOpenCypherQueryOptions
+  ): Layer.Layer<PropertyGraph.Database, E, ExecuteOpenCypherQuery | R>
+} = dual(
+  (args: IArguments) => args.length >= 2 || isResource(args[0]) || Effect.isEffect(args[0]),
+  <E = never, R = never>(
+    cluster: DBCluster | Effect.Effect<DBCluster, E, R>,
+    options: ExecuteOpenCypherQueryOptions = {}
+  ): Layer.Layer<PropertyGraph.Database, E, ExecuteOpenCypherQuery | R> =>
+    Layer.effect(
+      PropertyGraph.Database,
+      Effect.gen(function* () {
+        const execute = yield* ExecuteOpenCypherQuery(Effect.isEffect(cluster) ? yield* cluster : cluster, options)
+        return {
+          query: Effect.fn("query")(function (query, parameters) {
+            return execute({ openCypherQuery: query, ...(P.isUndefined(parameters) ? {} : { parameters }) }).pipe(
+              Effect.mapBoth({
+                onFailure: (cause) => StoreError.make({ message: `Neptune refused: ${query}`, cause }),
+                onSuccess: (response) => (response.results ?? []) as ReadonlyArray<PropertyGraph.Row>
+              })
+            )
+          })
+        }
+      })
+    )
+)
 
 /**
  * The columns of a lake's table, as an S3 table's schema: one per field of
@@ -209,11 +235,9 @@ export const Writer = <E = never, R = never>(
       const encoder = new TextEncoder()
       return {
         write: Effect.fn("Lake.Writer.write")(function (rows) {
-          return putRows({
-            payloadFormat: "JSON",
+          return Effect.forEach(rows, (row) => S.encodeUnknownEffect(JsonText)(row), { concurrency: 1 }).pipe(
             // One row to a line.
-            payload: encoder.encode(rows.map((row) => JSON.stringify(row)).join("\n"))
-          }).pipe(
+            Effect.flatMap((lines) => putRows({ payloadFormat: "JSON", payload: encoder.encode(A.join(lines, "\n")) })),
             Effect.asVoid,
             Effect.mapError((cause) => Lake.WriteError.make({ message: `S3 Tables refused the rows.`, cause }))
           )
@@ -254,15 +278,16 @@ export const Glossary = Effect.fn(function* (
   const { name, classes, properties } = termOf(ontology)
   const glossary = yield* GlueGlossary(`${name}Glossary`, {
     name: props.name ?? name,
-    description: props.description
+    ...(P.isUndefined(props.description) ? {} : { description: props.description })
   })
   for (const term of [...classes.values(), ...properties.values()]) {
+    const short = term.annotations.description
     yield* GlossaryTerm(`${name}-${term.name}`, {
       glossary: glossary.glossaryId,
       name: term.name,
-      shortDescription: term.annotations.description?.slice(0, 1024),
+      ...(P.isUndefined(short) ? {} : { shortDescription: Str.slice(short, 0, 1024) }),
       // Glue keeps 4096 characters of a definition.
-      longDescription: describe(term).slice(0, 4096)
+      longDescription: term.pipe(describe, Str.slice(0, 4096))
     })
   }
   return glossary
@@ -311,16 +336,17 @@ export const DataZoneGlossary = Effect.fn(function* (
     domainId: props.domainId,
     projectId: props.projectId,
     name: props.name ?? name,
-    description: props.description
+    ...(P.isUndefined(props.description) ? {} : { description: props.description })
   })
   for (const term of [...classes.values(), ...properties.values()]) {
+    const short = term.annotations.description
     yield* ZoneGlossaryTerm(`${name}-DataZone-${term.name}`, {
       domainId: props.domainId,
       glossaryId: glossary.glossaryId,
       name: term.name,
-      shortDescription: term.annotations.description?.slice(0, 1024),
+      ...(P.isUndefined(short) ? {} : { shortDescription: Str.slice(short, 0, 1024) }),
       // DataZone keeps 4096 characters of a definition.
-      longDescription: describe(term).slice(0, 4096)
+      longDescription: term.pipe(describe, Str.slice(0, 4096))
     })
   }
   return glossary
@@ -440,7 +466,7 @@ export const Athena = (options: {
       if (P.isUndefined(globalThis.__ALCHEMY_RUNTIME__)) {
         const bind = yield* AWSBindings.Bind
         // arn:aws:glue:<region>:<account>:database/<name>
-        const glue = options.views.databaseArn.pipe(Output.map((arn) => arn.slice(0, arn.indexOf(":database/"))))
+        const glue = options.views.databaseArn.pipe(Output.map((arn) => A.headNonEmpty(Str.split(":database/")(arn))))
         yield* bind`Ontology.Athena(${table}, ${link}, ${options.views})`({
           policyStatements: [
             {
@@ -485,7 +511,9 @@ export const Athena = (options: {
       }
       return {
         dialect: "trino" as const,
-        table: Effect.all([linkName, tableName]).pipe(Effect.map(([database, name]) => `"${database}"."${name}"`)),
+        table: Effect.all([linkName, tableName], { concurrency: 1 }).pipe(
+          Effect.map(([database, name]) => `"${database}"."${name}"`)
+        ),
         query: Effect.fn(function* (sql: string) {
           const result = yield* runQuery({
             QueryString: sql,
@@ -493,14 +521,18 @@ export const Athena = (options: {
           }).pipe(
             Effect.mapError((cause) =>
               StoreError.make({
-                message: `Athena refused${cause._tag === "AthenaQueryFailed" && cause.reason ? ` (${cause.reason})` : ""}: ${sql}`,
+                message: `Athena refused${cause._tag === "AthenaQueryFailed" && P.isNotUndefined(cause.reason) && Str.isNonEmpty(cause.reason) ? ` (${cause.reason})` : ""}: ${sql}`,
                 cause
               })
             )
           )
           const { columns } = result
           // A SELECT's first row repeats its column names.
-          const rows = result.rows[0]?.every((cell, i) => cell === columns[i]) ? result.rows.slice(1) : result.rows
+          const header = A.head(result.rows)
+          const rows =
+            O.isSome(header) && A.every(header.value, (cell, i) => cell === columns[i])
+              ? A.drop(result.rows, 1)
+              : result.rows
           return A.map(rows, (row) => R.fromEntries(A.map(columns, (column, i) => [column, row[i]])))
         })
       }
@@ -518,6 +550,15 @@ const cellOf = (field: {
   field.isNull === true
     ? null
     : (field.booleanValue ?? field.longValue ?? field.doubleValue ?? field.stringValue ?? null)
+
+/** The Redshift engine's options. */
+interface RedshiftOptions {
+  /**
+   * The database the table and views are in.
+   * @default "dev", or the cluster's own database
+   */
+  readonly database?: string
+}
 
 /**
  * A `Lake.Engine` on Redshift, over the Redshift Data API, for a Serverless
@@ -562,52 +603,49 @@ const cellOf = (field: {
  * @peer @alchemy.run/aws
  * @product Redshift
  */
-export const Redshift = (
-  workgroup: Workgroup | Cluster,
-  options: {
-    /**
-     * The database the table and views are in.
-     * @default "dev", or the cluster's own database
-     */
-    readonly database?: string
-  } = {}
-): Layer.Layer<Lake.Engine, never, Statements> =>
-  Layer.effect(
-    Lake.Engine,
-    Effect.gen(function* () {
-      const statements = yield* Statements(workgroup, { database: options.database })
-      return {
-        dialect: "redshift" as const,
-        query: Effect.fn(function* (sql: string) {
-          const refused = (cause: unknown, detail?: string) =>
-            StoreError.make({
-              message: `Redshift refused${P.isNotUndefined(detail) ? ` (${detail})` : ""}: ${sql}`,
-              cause
-            })
-          const { Id } = yield* statements.execute({ Sql: sql }).pipe(Effect.mapError((cause) => refused(cause)))
-          const done = yield* statements.describe(Id!).pipe(
-            Effect.mapError((cause) => refused(cause)),
-            Effect.repeat({
-              schedule: Schedule.spaced("300 millis"),
-              until: (described) =>
-                described.Status === "FINISHED" || described.Status === "FAILED" || described.Status === "ABORTED",
-              times: 400
-            })
-          )
-          if (done.Status !== "FINISHED") return yield* refused(done, done.Error ?? done.Status)
-          if (done.HasResultSet !== true) return []
-          const rows: Array<Record<string, unknown>> = []
-          let token: string | undefined
-          do {
-            const page = yield* statements.getResult(Id!, token).pipe(Effect.mapError((cause) => refused(cause)))
-            const names = A.map(page.ColumnMetadata ?? [], (column) => column.name ?? "")
-            for (const record of page.Records) {
-              rows.push(R.fromEntries(A.map(record, (field, i) => [names[i]!, cellOf(field)])))
-            }
-            token = page.NextToken
-          } while (token !== undefined)
-          return rows
-        })
-      }
-    })
-  )
+export const Redshift: {
+  (options?: RedshiftOptions): (workgroup: Workgroup | Cluster) => Layer.Layer<Lake.Engine, never, Statements>
+  (workgroup: Workgroup | Cluster, options?: RedshiftOptions): Layer.Layer<Lake.Engine, never, Statements>
+} = dual(
+  (args: IArguments) => args.length >= 2 || isResource(args[0]),
+  (workgroup: Workgroup | Cluster, options: RedshiftOptions = {}): Layer.Layer<Lake.Engine, never, Statements> =>
+    Layer.effect(
+      Lake.Engine,
+      Effect.gen(function* () {
+        const statements = yield* Statements(workgroup, options)
+        return {
+          dialect: "redshift" as const,
+          query: Effect.fn(function* (sql: string) {
+            const refused = (cause: unknown, detail?: string) =>
+              StoreError.make({
+                message: `Redshift refused${P.isNotUndefined(detail) ? ` (${detail})` : ""}: ${sql}`,
+                cause
+              })
+            const { Id } = yield* statements.execute({ Sql: sql }).pipe(Effect.mapError((cause) => refused(cause)))
+            const done = yield* statements.describe(Id!).pipe(
+              Effect.mapError((cause) => refused(cause)),
+              Effect.repeat({
+                schedule: Schedule.spaced("300 millis"),
+                until: (described) =>
+                  described.Status === "FINISHED" || described.Status === "FAILED" || described.Status === "ABORTED",
+                times: 400
+              })
+            )
+            if (done.Status !== "FINISHED") return yield* refused(done, done.Error ?? done.Status)
+            if (done.HasResultSet !== true) return []
+            const rows: Array<Record<string, unknown>> = []
+            let token: string | undefined
+            do {
+              const page = yield* statements.getResult(Id!, token).pipe(Effect.mapError((cause) => refused(cause)))
+              const names = A.map(page.ColumnMetadata ?? [], (column) => column.name ?? "")
+              for (const record of page.Records) {
+                rows.push(R.fromEntries(A.map(record, (field, i) => [names[i]!, cellOf(field)])))
+              }
+              token = page.NextToken
+            } while (token !== undefined)
+            return rows
+          })
+        }
+      })
+    )
+)
