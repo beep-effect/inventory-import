@@ -1,23 +1,17 @@
-name: Compare XLSX date format classification and section scanning
+name: Regenerate and compile identity chain examples
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
 permissions:
   contents: read
-env:
-  FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measure:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        source: [79a3fcb696fdbd098af70c6d769fdbdb395a8239, ebaa75018d5db189f91e8a45132d8dea90a50444]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.source }}
+          ref: 045a3a578abefe6aff1a6a4364c856dc6f1b0c93
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -26,15 +20,25 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow --version
-      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/foundation/modeling/xlsx
-        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/internal/numberFormat.ts --coverage.reportsDirectory="$RUNNER_TEMP/date-formats"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/date-formats" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/tooling/tool/cli
+        run: bun run examples:write
+      - name: Confirm every corrected import was regenerated
+        working-directory: packages/tooling/tool/cli
+        run: |
+          for n in {7..16}; do
+            file="test/doc-examples/commands/Laws/internal/identityChains.$n.ts"
+            grep -F 'import { child }' "$file" | grep -F '/tryCode.ts"'
+          done
+      - name: Type-check all generated identityChains examples with the package compiler options
+        working-directory: packages/tooling/tool/cli
+        run: |
+          echo '{"extends":"./tsconfig.test.json","include":["test/doc-examples/commands/Laws/internal/identityChains.*.ts"]}' > tsconfig.identity-examples.json
+          bunx --no-install tsrs -p tsconfig.identity-examples.json
+      - name: Run the generated examples
+        working-directory: packages/tooling/tool/cli
+        run: bun run test test/doc-examples/commands/Laws/internal/identityChains.test.ts
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: date-formats-${{ matrix.source }}
-          path: |
-            ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/date-formats/coverage-final.json
+          name: generated-identity-chain-examples
+          path: packages/tooling/tool/cli/test/doc-examples/commands/Laws/internal/identityChains.*.ts
