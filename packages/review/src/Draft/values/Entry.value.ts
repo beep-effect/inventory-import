@@ -16,15 +16,26 @@ import { FixGroup } from "./FixGroup.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 import { RowView } from "./RowView.value.ts"
 
-/** The four lines a table or a phone queue is made of. */
+/**
+ * A kind's heading, a group of fixes, the end of the groups, or a row
+ *
+ * **Details**
+ *
+ * The four lines a table or a phone queue is made of.
+ *
+ * @category models
+ */
 export const EntryType = LiteralKit(["Kind", "Group", "Rest", "Row"]).pipe(
   $I.annotate("EntryType", { description: "A kind's heading, a group of fixes, the end of the groups, or a row" })
 )
 
-/** The decoded value of `EntryType`. */
 export type EntryType = typeof EntryType.Type
-/** The encoded value of `EntryType`, written out. */
 export declare namespace EntryType {
+  /**
+   * The encoded value of `EntryType`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Kind" | "Group" | "Rest" | "Row"
 }
 
@@ -61,28 +72,63 @@ const RowEntry = S.Struct({
 }).pipe($I.annotate("RowEntry", { description: "One row" }))
 
 /**
+ * One line of the table or the phone queue
+ *
+ * **Details**
+ *
  * One line of the table or the phone queue: a heading for a problem kind, a group of identical fixes, the end of a
  * kind's groups, or a row. Branch with `Entry.match`, test with `Entry.guards`.
+ *
+ * @category models
  */
 export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry, RestEntry, RowEntry)).pipe(
   S.toTaggedUnion("type"),
   $I.annotate("Entry", { description: "One line of the table or the phone queue" })
 )
 
-/** The decoded value of `Entry`. */
 export type Entry = typeof Entry.Type
-/** Each case of `Entry`, and `Entry` as it is encoded. */
 export declare namespace Entry {
-  /** A heading for a problem kind. */
+  /**
+   * A heading for a problem kind.
+   *
+   * @category models
+   */
   export type Kind = Extract<Entry, { readonly type: "Kind" }>
-  /** A group of identical fixes. */
+  /**
+   * A group of identical fixes.
+   *
+   * @category models
+   */
   export type Group = Extract<Entry, { readonly type: "Group" }>
-  /** Where a kind's groups end. */
+  /**
+   * Where a kind's groups end.
+   *
+   * @category models
+   */
   export type Rest = Extract<Entry, { readonly type: "Rest" }>
-  /** One row. */
+  /**
+   * One row.
+   *
+   * @category models
+   */
   export type Row = Extract<Entry, { readonly type: "Row" }>
+  /**
+   * The encoded form accepted by the `Entry` schema.
+   *
+   * @category models
+   */
   export type Encoded = Kind.Encoded | Group.Encoded | Rest.Encoded | Row.Encoded
+  /**
+   * The serialized Kind case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Kind {
+    /**
+     * The `Kind` case of `Entry` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Kind"
       readonly kind: ProblemKind.Encoded
@@ -91,20 +137,50 @@ export declare namespace Entry {
       readonly collapsed: boolean
     }
   }
+  /**
+   * The serialized Group case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Group {
+    /**
+     * The `Group` case of `Entry` in its serialized form, with `type`, `group`, `applied`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Group"
       readonly group: FixGroup.Encoded
       readonly applied: boolean
     }
   }
+  /**
+   * The serialized Rest case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rest {
+    /**
+     * The `Rest` case of `Entry` in its serialized form, with `type`, `count`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Rest"
       readonly count: number
     }
   }
+  /**
+   * The serialized Row case of Entry, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Row {
+    /**
+     * The `Row` case of `Entry` in its serialized form, with `type`, `view`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly type: "Row"
       readonly view: RowView.Encoded

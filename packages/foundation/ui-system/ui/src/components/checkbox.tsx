@@ -24,4 +24,11 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
   )
 }
 
-export { Checkbox }
+export {
+  /**
+   * Check or clear an option and see its selected state.
+   *
+   * @category constructors
+   */
+  Checkbox
+}

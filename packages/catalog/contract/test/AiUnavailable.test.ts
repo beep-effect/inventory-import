@@ -1,7 +1,10 @@
 /**
- * What `AiUnavailable.retryable` promises in the published document agrees with what the server sends: a bad answer may
- * be retried (decision 2026-12-01, when AI cannot answer the person is told at once). The domain builds a bad answer
- * with `retryable: true`, and its sentence says "try again".
+ * Checks that the published AI failure describes retry behavior consistently with a malformed answer from the server.
+ * The failure permits retry and its message tells the reader to try again.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-when-ai-cannot-answer-the-person-is-told-at-once
  *
  * @packageDocumentation
  */

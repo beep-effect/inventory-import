@@ -1,7 +1,9 @@
 /**
- * The part of `docs check` that holds `docs/laws.md`'s lists in order: in every list of the page, each item, a line
+ * The part of `docs check` that holds the lists on the laws page in order: in every list of the page, each item, a line
  * that starts `- **name**` with the lines under it, comes in the order of its name, compared in lower case with its
  * backticks left out.
+ *
+ * **Details**
  *
  * Each new law adds its item to one of these lists. Added at the end, or after the last law someone wrote, two lanes
  * that each add one meet on the same lines; in name order, two new laws land in two places unless their names sit
@@ -27,13 +29,21 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
-/** The page, from the repository's root. */
+/**
+ * The page, from the repository's root.
+ *
+ * @category constants
+ */
 export const lawsPage = "docs/laws.md"
 
 /**
- * What `docs check` finds in `docs/laws.md`'s lists.
+ * The result of checking the laws page for alphabetical order
  *
- * @category schemas
+ * **Details**
+ *
+ * What `docs check` finds in the lists on the laws page.
+ *
+ * @category models
  */
 export const LawsPageFinding = S.TaggedUnion({
   OutOfOrder: {
@@ -47,20 +57,29 @@ export const LawsPageFinding = S.TaggedUnion({
   }
 }).pipe(
   $I.annotate("LawsPageFinding", {
-    description: "An item of a list of docs/laws.md out of name order, or that every list is in order"
+    description: "The result of checking the laws page for alphabetical order"
   })
 )
 
-/**
- * The decoded value of `LawsPageFinding`.
- *
- * @category models
- */
 export type LawsPageFinding = typeof LawsPageFinding.Type
-/** `LawsPageFinding` on the wire. */
 export declare namespace LawsPageFinding {
+  /**
+   * Narrows `LawsPageFinding` to records whose `_tag` is `"OutOfOrder"`.
+   *
+   * @category models
+   */
   export type OutOfOrder = Extract<LawsPageFinding, { readonly _tag: "OutOfOrder" }>
+  /**
+   * The wire representation of the `OutOfOrder` case of `LawsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OutOfOrder {
+    /**
+     * The `OutOfOrder` case of `LawsPageFinding` in its serialized form, with `line`, `name`, `before`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OutOfOrder"
       readonly line: number
@@ -68,21 +87,41 @@ export declare namespace LawsPageFinding {
       readonly before: string
     }
   }
+  /**
+   * Narrows `LawsPageFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<LawsPageFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `LawsPageFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `LawsPageFinding` in its serialized form, with `lists`, `items`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly lists: number
       readonly items: number
     }
   }
+  /**
+   * The encoded form accepted by the `LawsPageFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = OutOfOrder.Encoded | Held.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const lawsPageSentence: (finding: LawsPageFinding) => Line = LawsPageFinding.match({
   OutOfOrder: ({ line, name, before }) =>
@@ -122,7 +161,7 @@ const sortKey = (name: string): string => Str.toLowerCase(Str.replaceAll("`", ""
 /**
  * The page's lists, each the items in it, in the page's order.
  *
- * @category rules
+ * @category getters
  */
 export const listsOf = (text: string): ReadonlyArray<ReadonlyArray<Item>> => {
   const read = A.reduce(
@@ -145,7 +184,7 @@ export const listsOf = (text: string): ReadonlyArray<ReadonlyArray<Item>> => {
 /**
  * Each item of a list that sorts before the item above it.
  *
- * @category rules
+ * @category getters
  */
 export const outOfOrder = (lists: ReadonlyArray<ReadonlyArray<Item>>): ReadonlyArray<LawsPageFinding> =>
   A.flatMap(lists, (items) =>
@@ -157,9 +196,9 @@ export const outOfOrder = (lists: ReadonlyArray<ReadonlyArray<Item>>): ReadonlyA
   )
 
 /**
- * `docs/laws.md`'s lists against the order of their names.
+ * Check the lists on the laws page for alphabetical order.
  *
- * @category rules
+ * @category programs
  */
 export const lawsPageOrder = Effect.fn("LawsPage.check")(function* (): Effect.fn.Return<
   ReadonlyArray<LawsPageFinding>,

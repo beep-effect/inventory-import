@@ -5,6 +5,8 @@
  * them, and it is read whole, as `<Stem>State` (`import * as DraftState from "./Draft.state.ts"`, then
  * `DraftState.State`), the way the domain reads `ImportState`.
  *
+ * **Details**
+ *
  * From one file's syntax tree alone, every module it reads at its top and how: whole under one name
  * (`import * as X`, `import type * as X`, `export * as X from`), by its names (`import { A }`, `import type { A }`, a
  * default import, read as the name `default`), handed on by its names (`export { A } from`, `export type { A }
@@ -41,11 +43,15 @@ import { child, isNode, nodes } from "./tryCode.ts"
 export const machineNames: A.NonEmptyReadonlyArray<string> = ["State", "Message", "Intent", "initial", "update"]
 
 /**
+ * How one import or re-export reads a module
+ *
+ * **Details**
+ *
  * How one statement reads a module: whole under one name, by its names, handing its names on, or handing every name
  * on flat (`export * from`), which lets a reader of the barrel pick them by name. Rule `state` counts both hand-ons as
  * it counts a pick (the decision of 2026-11-30, "a hand-on of a web state file counts as a named pick").
  *
- * @category schemas
+ * @category models
  */
 export const ModuleRead = S.TaggedUnion({
   Whole: { name: S.String.pipe(S.annotateKey({ description: "The name the module is read under" })) },
@@ -58,50 +64,113 @@ export const ModuleRead = S.TaggedUnion({
   Spread: {}
 }).pipe($I.annotate("ModuleRead", { description: "How one import or re-export reads a module" }))
 
-/**
- * The decoded value of `ModuleRead`.
- *
- * @category models
- */
 export type ModuleRead = typeof ModuleRead.Type
 
-/** The encoded value of `ModuleRead`, written out, and each of its cases. */
 export declare namespace ModuleRead {
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Whole"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Whole = Extract<ModuleRead, { readonly _tag: "Whole" }>
+  /**
+   * The wire representation of the `Whole` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Whole {
+    /**
+     * The `Whole` case of `ModuleRead` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Whole"
       readonly name: string
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Picked"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type Picked = Extract<ModuleRead, { readonly _tag: "Picked" }>
+  /**
+   * The wire representation of the `Picked` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Picked {
+    /**
+     * The `Picked` case of `ModuleRead` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Picked"
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"HandedOn"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type HandedOn = Extract<ModuleRead, { readonly _tag: "HandedOn" }>
+  /**
+   * The wire representation of the `HandedOn` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HandedOn {
+    /**
+     * The `HandedOn` case of `ModuleRead` in its serialized form, with `names`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HandedOn"
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Spread"`.
+   *
+   * @category models
+   */
   export type Spread = Extract<ModuleRead, { readonly _tag: "Spread" }>
+  /**
+   * The wire representation of the `Spread` case of `ModuleRead` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Spread {
+    /**
+     * The `Spread` case of `ModuleRead` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Spread"
     }
   }
+  /**
+   * The encoded form accepted by the `ModuleRead` schema.
+   *
+   * @category models
+   */
   export type Encoded = Whole.Encoded | Picked.Encoded | HandedOn.Encoded | Spread.Encoded
 }
 
 /**
+ * One module a file reads, and how
+ *
+ * **Details**
+ *
  * One module a file reads at its top: the specifier as written, the statement's line, whether it is types only, and
  * how it reads the module.
  *
- * @category schemas
+ * @category models
  */
 export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -112,8 +181,12 @@ export class ModuleImport extends S.Opaque<ModuleImport, { readonly brand: uniqu
   }).pipe($I.annotate("ModuleImport", { description: "One module a file reads, and how" }))
 ) {}
 
-/** The encoded value of `ModuleImport`, written out. */
 export declare namespace ModuleImport {
+  /**
+   * The encoded value of `ModuleImport`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly from: string
     readonly line: number
@@ -182,8 +255,19 @@ const readOf = (
 /**
  * Every module `source` reads at its top by a name, in the order written; none when the parser could not read it.
  *
- * @example readModuleImports({ file: "a.ts", source: 'import * as DraftState from "./Draft.state.ts"\n' }) // O.some([{ from: "./Draft.state.ts", line: 1, typeOnly: false, read: Whole("DraftState") }])
- * @category rules
+ * **Example** (Reading a state module as a whole namespace)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as A from "effect/Array"
+ * import { readModuleImports, ModuleRead } from "./stateFilesCode.ts"
+ *
+ * const source = 'import * as DraftState from "./Draft.state.ts"'
+ * const entries = O.getOrThrow(readModuleImports({ file: "a.ts", source }))
+ * A.map(entries, (entry) => [entry.from, entry.line, entry.typeOnly, entry.read]) // => [["./Draft.state.ts", 1, false, ModuleRead.cases.Whole.make({ name: "DraftState" })]]
+ * ```
+ *
+ * @category getters
  */
 export const readModuleImports = (input: {
   readonly file: string
@@ -229,8 +313,16 @@ export interface NamedPackage {
  * The file, from the root, that `specifier` written in `importer` opens, as written (no extension is tried): a
  * relative one from the importer's folder, a package's name through its `exports`; none for any other.
  *
- * @example resolveModule({ importer: "packages/x/src/a/b.ts", specifier: "../Draft.state.ts", packages: [] }) // O.some("packages/x/src/Draft.state.ts")
- * @category rules
+ * **Example** (Resolving a relative import across source folders)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { resolveModule } from "./stateFilesCode.ts"
+ *
+ * resolveModule({ importer: "packages/x/src/a/b.ts", specifier: "../Draft.state.ts", packages: [] }) // => O.some("packages/x/src/Draft.state.ts")
+ * ```
+ *
+ * @category getters
  */
 export const resolveModule = (input: {
   readonly importer: string
@@ -261,7 +353,7 @@ export const resolveModule = (input: {
  * The web state file `specifier` opens from `importer`, among `states` (paths from the root): the file as resolved,
  * or with `.ts` or `.tsx` after it.
  *
- * @category rules
+ * @category getters
  */
 export const stateFileOf = (input: {
   readonly importer: string
@@ -276,8 +368,15 @@ export const stateFileOf = (input: {
 /**
  * The name a web state file is read whole under: its stem and `State`, `DraftState` for `Draft.state.ts`.
  *
- * @example wholeNameOf("packages/x/src/Draft.state.ts") // "DraftState"
- * @category rules
+ * **Example** (Naming the whole-module import for a state file)
+ *
+ * ```ts
+ * import { wholeNameOf } from "./stateFilesCode.ts"
+ *
+ * wholeNameOf("packages/x/src/Draft.state.ts") // => "DraftState"
+ * ```
+ *
+ * @category converting
  */
 export const wholeNameOf = (stateFile: string): string =>
   `${A.headNonEmpty(Str.split(".")(A.lastNonEmpty(Str.split("/")(stateFile))))}State`
@@ -285,8 +384,15 @@ export const wholeNameOf = (stateFile: string): string =>
 /**
  * The names of the machine a web state file does not export, in the decision's order.
  *
- * @example missingNames(["State", "update", "Draft"]) // ["Message", "Intent", "initial"]
- * @category rules
+ * **Example** (The names of the machine a web state file does not export, in the decision's order)
+ *
+ * ```ts
+ * import { missingNames } from "./stateFilesCode.ts"
+ *
+ * missingNames(["State", "update", "Draft"]) // => ["Message", "Intent", "initial"]
+ * ```
+ *
+ * @category getters
  */
 export const missingNames = (exported: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.filter(machineNames, (name) => !A.contains(exported, name))

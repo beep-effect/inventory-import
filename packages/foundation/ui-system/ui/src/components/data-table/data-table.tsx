@@ -30,6 +30,11 @@ interface DataTableProps<TData extends RowData> extends React.ComponentProps<"di
   withPagination?: boolean
 }
 
+/**
+ * Browse rows with their column headings, sorting and selection state.
+ *
+ * @category constructors
+ */
 export function DataTable<TData extends RowData>({
   table,
   actionBar,

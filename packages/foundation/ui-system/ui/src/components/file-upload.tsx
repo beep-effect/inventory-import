@@ -1,19 +1,9 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 4), and its native Map of
- * files to an ordered list (collections:check, 2026-11-29); no longer as its registry has it.
- * One `FileUpload` on screen is one instance, made for its `useId` (`fileUploadInstance`) and let go a second after
- * nothing reads it: its store (the files with their progress and status, the drag-over and invalid flags) is an atom
- * the instance holds mounted, and its handlers are made once with it and read, when they run, the props of the latest
- * draw (`drawn`), as upstream's refs did. What upstream's effect did with `value` and `defaultValue` after a commit,
- * and its store's remaking on a new `invalid`, is worked out from the props of the draw that reads the store
- * (`settled`), and written into the store with the next change: so the parts show the same files upstream's did after
- * its effect, a draw sooner. The object URLs the previews make, the invalid flag's timers and a progress frame are let
- * go by the instance's finalizer when the component leaves the screen.
+ * An upload control tracks selected files, validation, previews and progress.
  *
- * The rule this file protects: nothing is written into an atom while a component draws, and every part reads what the
- * root was drawn with in the same draw. `FileUploadContext` stays React context, read with one `useContext`: it carries
- * what the root and an item were drawn with (`disabled`, `dir`, `value`) down to their parts, which an atom could hold
- * only if written during that draw or after it (batch 1, `faceted.tsx`).
+ * **Details**
+ *
+ * The parts read the current render’s controlled values through context. Progress updates are collected per file until the next animation frame. The instance finalizer releases preview URLs, invalid-state timers and the pending frame.
  *
  * @packageDocumentation
  */
@@ -50,7 +40,6 @@ import { Direction as DirectionPrimitive, Slot as SlotPrimitive } from "radix-ui
 import * as React from "react"
 
 // Local change: run uploads on the page runtime when the file is accepted.
-// Local change: the page's one runtime is @beep/browser's (goals/ui-grammar, step 7), no longer the kit's own.
 import { pageRuntime } from "@beep/browser/PageRuntime"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -1486,16 +1475,76 @@ function FileUploadClear(props: FileUploadClearProps) {
 }
 
 export {
+  /**
+   * Choose files for upload and follow each file’s progress.
+   *
+   * @category constructors
+   */
   FileUpload,
+  /**
+   * Remove all files from the upload list.
+   *
+   * @category constructors
+   */
   FileUploadClear,
+  /**
+   * Add files by dropping them onto the target area.
+   *
+   * @category constructors
+   */
   FileUploadDropzone,
+  /**
+   * Follow the state and available actions for a single queued file.
+   *
+   * @category constructors
+   */
   FileUploadItem,
+  /**
+   * Remove the associated file from the list.
+   *
+   * @category constructors
+   */
   FileUploadItemDelete,
+  /**
+   * Read the selected file’s name and size.
+   *
+   * @category constructors
+   */
   FileUploadItemMetadata,
+  /**
+   * Recognize a queued file from its thumbnail or fallback.
+   *
+   * @category constructors
+   */
   FileUploadItemPreview,
+  /**
+   * See how much of an individual file has uploaded.
+   *
+   * @category constructors
+   */
   FileUploadItemProgress,
+  /**
+   * Review the files currently selected for upload.
+   *
+   * @category constructors
+   */
   FileUploadList,
+  /**
+   * Configures file selection, validation and the callbacks that handle uploads.
+   *
+   * @category models
+   */
   type FileUploadProps,
+  /**
+   * Open the file chooser from a button.
+   *
+   * @category constructors
+   */
   FileUploadTrigger,
+  /**
+   * Subscribe to the selected part of the surrounding file upload’s state.
+   *
+   * @category getters
+   */
   useStore as useFileUpload
 }

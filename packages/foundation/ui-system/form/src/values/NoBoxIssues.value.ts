@@ -11,9 +11,15 @@ import { $I } from "../internal/identity.ts"
 import { ErrorMessage } from "./ErrorMessage.value.ts"
 
 /**
+ * A form-level validator's issues, grouped by path
+ *
+ * **Details**
+ *
  * A form-level validator's issues as TanStack groups them: a record of issues by path, those of no box under the empty
  * path. Only that path is read: the first issue there is what the validator said of the whole form, and the issues of
  * a box stay on the box.
+ *
+ * @category models
  */
 export class NoBoxIssues extends S.Opaque<NoBoxIssues, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -23,8 +29,12 @@ export class NoBoxIssues extends S.Opaque<NoBoxIssues, { readonly brand: unique 
   }).pipe($I.annotate("NoBoxIssues", { description: "A form-level validator's issues, grouped by path" }))
 ) {}
 
-/** `NoBoxIssues` as it is encoded. */
 export declare namespace NoBoxIssues {
+  /**
+   * Validator issues that have no path to an individual field.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly "": A.NonEmptyReadonlyArray<ErrorMessage.Encoded>
   }

@@ -25,7 +25,11 @@ import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
 import { Person } from "./People/values/Person.value.ts"
 import { SessionState } from "./Session/SessionState.read.ts"
 
-/** The request header the test identity reads. The Worker ignores it: the session cookie alone names the actor. */
+/**
+ * The request header the test identity reads. The Worker ignores it: the session cookie alone names the actor.
+ *
+ * @category constants
+ */
 export const actingAsHeader = "x-acting-as"
 
 /**
@@ -35,10 +39,16 @@ export const actingAsHeader = "x-acting-as"
  * the one named here, the request is refused with `NotSignedIn` before anything is read or written: nothing a page
  * pressed is done as somebody else, and no page is answered with somebody else's data. A request without it is served
  * as the session's member, as before.
+ *
+ * @category constants
  */
 export const pageMemberHeader = "x-page-member"
 
-/** Who the caller is, and the people in their organization. */
+/**
+ * Who the caller is, and the people in their organization.
+ *
+ * @category models
+ */
 // literal-case: HttpApi accessor name
 export class IdentityApi extends HttpApiGroup.make("identity")
   .add(
@@ -88,6 +98,8 @@ const memberId = {
 /**
  * Who is in the organization. Every member can read the list; adding a person, changing a role and removing a
  * member need the admin role. A person is added by the email they signed up with: no email is sent.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class PeopleApi extends HttpApiGroup.make("people")
@@ -151,6 +163,8 @@ export class PeopleApi extends HttpApiGroup.make("people")
  * The audit trail of the current member's organization: who did what, newest first. It is written only by the
  * things it records (an upload, an import, a take-back, a change of role), in the same batch, never by a request of
  * its own.
+ *
+ * @category models
  */
 // literal-case: HttpApi accessor name
 export class ActivityApi extends HttpApiGroup.make("activity")

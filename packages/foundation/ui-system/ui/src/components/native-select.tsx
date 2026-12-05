@@ -47,4 +47,23 @@ function NativeSelectOptGroup({ className, ...props }: React.ComponentProps<"opt
   )
 }
 
-export { NativeSelect, NativeSelectOptGroup, NativeSelectOption }
+export {
+  /**
+   * Choose an option using the browser’s native selection control.
+   *
+   * @category constructors
+   */
+  NativeSelect,
+  /**
+   * Browse a labeled group of options in the native selector.
+   *
+   * @category constructors
+   */
+  NativeSelectOptGroup,
+  /**
+   * Choose the value represented by a native option.
+   *
+   * @category constructors
+   */
+  NativeSelectOption
+}

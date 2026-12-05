@@ -12,9 +12,10 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
-import { readScopedBlock } from "../Docs/DocBlock.rules.ts"
+import type { DocApi, DocDiagnostic, DocExample, DocModel, DocOverloadForm } from "@beep/doc-model/DocModel.schema"
+
+import { readBlock, readScopedBlock } from "../Docs/DocBlock.rules.ts"
 import { dualCall, dualForms, importsOf } from "../Docs/DocFacets.rules.ts"
-import type { DocApi, DocDiagnostic, DocExample, DocModel, DocOverloadForm } from "../Docs/DocModel.schema.ts"
 import type { DocPlace } from "./DocLaw.schema.ts"
 
 interface SignatureBlock {
@@ -174,7 +175,11 @@ const checkDual = (input: {
   ]
 }
 
-/** The shared and overload blocks of exported duals as read by the extractor. */
+/**
+ * The shared and overload blocks of exported duals as read by the extractor.
+ *
+ * @category converting
+ */
 export const docOverloads = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> => [
   ...A.flatMap(
     A.filter(model.apis, (api) => api.form === "Dual"),
@@ -280,7 +285,11 @@ const memberBindings = ({
   return bindings
 }
 
-/** The shared and signature blocks of member duals, while their declaring program is open. */
+/**
+ * The shared and signature blocks of member duals, while their declaring program is open.
+ *
+ * @category getters
+ */
 export const memberOverloads = (input: {
   readonly file: string
   readonly source: ts.SourceFile
@@ -340,7 +349,18 @@ export const memberOverloads = (input: {
           ts.isMethodSignature(member) && docs.length === 1 && !/data-(?:first|last)/i.test(docs[0]?.getText() ?? "")
         const shared =
           ts.isMethodSignature(member) && !firstIsShared
-            ? O.map(A.get(docs, docs.length - 2), readDoc)
+            ? O.flatMap(A.last(docs), (signature) => {
+                // TypeScript may expose only the last JSDoc on an overloaded method. The immediately preceding
+                // leading comment is its shared block if that comment is also JSDoc.
+                const preceding = A.filter(
+                  ts.getLeadingCommentRanges(source.text, member.getFullStart()) ?? [],
+                  (range) => range.end <= signature.getStart()
+                )
+                return O.flatMap(A.last(preceding), (range) => {
+                  const raw = Str.slice(range.pos, range.end)(source.text)
+                  return Str.startsWith("/**")(raw) ? O.some(readBlock(raw)) : O.none()
+                })
+              })
             : blockOf(member)
         const formOf = dualForms({ checker, call: dual.value })
         const classified = A.filterMap(

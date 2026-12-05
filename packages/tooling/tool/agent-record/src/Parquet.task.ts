@@ -84,7 +84,11 @@ const columns = {
 const failed = (where: string) => (error: unknown) =>
   RebuildStopped.make({ reason: `Could not write ${where}: ${String(error)}` })
 
-/** Open a private connection for reading or writing local Witness tables. */
+/**
+ * Open a private connection for reading or writing local Witness tables.
+ *
+ * @category programs
+ */
 export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect.fn.Return<
   DuckDBConnection,
   RebuildStopped,
@@ -100,7 +104,11 @@ export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect
     (connection) => Effect.sync(() => connection.closeSync())
   )
 })
-/** Write the encoded rows of one table to the staging file. */
+/**
+ * Write the encoded rows of one table to the staging file.
+ *
+ * @category programs
+ */
 export const writePartition = (args: {
   readonly connection: DuckDBConnection
   readonly table: keyof typeof columns
@@ -202,7 +210,11 @@ export const readWitnessSessions = Effect.fn("Witness.readSessions")(function* (
   )
 })
 
-/** Read the four tables the viewer needs, filtering by exact session ID in DuckDB. */
+/**
+ * Read the four tables the viewer needs, filtering by exact session ID in DuckDB.
+ *
+ * @category programs
+ */
 export const readSessionWitness = Effect.fn("Witness.readSession")(function* (input: {
   readonly tables: string
   readonly sessionId: string

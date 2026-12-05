@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Lets a person select or clear a date filter for a table column using the calendar.
  *
  * @packageDocumentation
  */
@@ -36,6 +36,11 @@ interface DataTableDateFilterProps<TData extends RowData> {
   multiple?: boolean
 }
 
+/**
+ * Restrict a date column to the selected dates.
+ *
+ * @category constructors
+ */
 export function DataTableDateFilter<TData extends RowData>({ column, ...props }: DataTableDateFilterProps<TData>) {
   return (
     <Subscribe source={column.table.atoms.columnFilters} selector={() => column.getFilterValue()}>
@@ -198,4 +203,9 @@ function formatDateRange(range: DateRange) {
   return formatDate(range.from ?? range.to, {})
 }
 // Local change: the toolbar loads this module directly with React.lazy.
+/**
+ * Restrict a date column to the selected dates.
+ *
+ * @category constructors
+ */
 export default DataTableDateFilter

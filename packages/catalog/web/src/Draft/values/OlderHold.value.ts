@@ -28,7 +28,15 @@ const heldKind = <const Current extends string, const Legacy extends string>({
     )
   )
 
-/** Why a row was held, including the vocabulary the older page wrote. */
+/**
+ * Why one of the person's rows was held, as an older page kept it
+ *
+ * **Details**
+ *
+ * Why a row was held, including the vocabulary the older page wrote.
+ *
+ * @category models
+ */
 export const OlderHold = S.Union([
   S.Struct({ kind: heldKind({ current: "Refused", legacy: "refused" }), reason: S.String }),
   S.Struct({ kind: heldKind({ current: "Elsewhere", legacy: "elsewhere" }), theirs: StoredDecision }),
@@ -40,9 +48,13 @@ export const OlderHold = S.Union([
   $I.annotate("OlderHold", { description: "Why one of the person's rows was held, as an older page kept it" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `OlderHold`. */
 export type OlderHold = typeof OlderHold.Type
 export declare namespace OlderHold {
+  /**
+   * The encoded form accepted by the `OlderHold` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly kind: "Refused" | "refused"; readonly reason: string }
     | { readonly kind: "Elsewhere" | "elsewhere"; readonly theirs: StoredDecision.Encoded }

@@ -1,6 +1,0 @@
-{
-  "packages/access/web/src/Session/Session.atoms.ts": 2,
-  "packages/access/web/src/Session/Session.runtime.ts": 1,
-  "packages/access/web/src/Session/SessionDecode.rules.ts": 2,
-  "packages/access/web/src/SignIn/SignIn.rules.ts": 1
-}

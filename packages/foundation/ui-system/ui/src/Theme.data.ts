@@ -6,5 +6,9 @@
 
 import type { Resolved } from "./Theme.atoms.ts"
 
-/** Each theme shown, said as a label reads it ("Switch to dark theme"). */
+/**
+ * Each theme shown, said as a label reads it ("Switch to dark theme").
+ *
+ * @category constants
+ */
 export const themeWords: Readonly<Record<Resolved, string>> = { Light: "light", Dark: "dark" }

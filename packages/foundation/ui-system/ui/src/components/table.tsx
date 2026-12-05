@@ -75,4 +75,53 @@ function TableCaption({ className, ...props }: React.ComponentProps<"caption">) 
   )
 }
 
-export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption }
+export {
+  /**
+   * Read tabular data in a container that scrolls horizontally when needed.
+   *
+   * @category constructors
+   */
+  Table,
+  /**
+   * Find the headings that identify the table columns.
+   *
+   * @category constructors
+   */
+  TableHeader,
+  /**
+   * Read the table’s data rows together.
+   *
+   * @category constructors
+   */
+  TableBody,
+  /**
+   * Find totals or other summary rows after the table body.
+   *
+   * @category constructors
+   */
+  TableFooter,
+  /**
+   * Identify the meaning of cells beneath a column heading.
+   *
+   * @category constructors
+   */
+  TableHead,
+  /**
+   * Read the related cells for one record across the table.
+   *
+   * @category constructors
+   */
+  TableRow,
+  /**
+   * Read one data value at its row and column intersection.
+   *
+   * @category constructors
+   */
+  TableCell,
+  /**
+   * Identify the table from its caption.
+   *
+   * @category constructors
+   */
+  TableCaption
+}

@@ -12,35 +12,82 @@ import { Harness, StoredHarness } from "./Common.schema.ts"
 import { Enrollment, ObjectKey } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The issued credential stays redacted until it crosses the transport or the private token file. */
+/**
+ * An opaque writer credential
+ *
+ * **Details**
+ *
+ * The issued credential stays redacted until it crosses the transport or the private token file.
+ *
+ * @category models
+ */
 export const WriterToken = S.RedactedFromValue(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))).pipe(
   $I.annotate("WriterToken", { description: "An opaque writer credential" })
 )
 export type WriterToken = typeof WriterToken.Type
 export declare namespace WriterToken {
+  /**
+   * The encoded form accepted by the `WriterToken` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The folder name emitted by capture. */
+/**
+ * The name of one capture run
+ *
+ * **Details**
+ *
+ * The folder name emitted by capture.
+ *
+ * @category models
+ */
 export const RunName = S.String.check(S.isPattern(/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[0-9a-f]{6}$/)).pipe(
   S.brand("RunName"),
   $I.annotate("RunName", { description: "The name of one capture run" })
 )
 export type RunName = typeof RunName.Type
 export declare namespace RunName {
+  /**
+   * The encoded form accepted by the `RunName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The complete set of files a writer can append. */
+/**
+ * An evidence file within a run
+ *
+ * **Details**
+ *
+ * The complete set of files a writer can append.
+ *
+ * @category models
+ */
 export const EvidenceFile = S.String.check(
   S.isPattern(/^(?:manifest\.json|receipts\.json|segments\/[a-f0-9]{64}\.seg)$/)
 ).pipe(S.brand("EvidenceFile"), $I.annotate("EvidenceFile", { description: "An evidence file within a run" }))
 export type EvidenceFile = typeof EvidenceFile.Type
 export declare namespace EvidenceFile {
+  /**
+   * The encoded form accepted by the `EvidenceFile` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The credential digest names this record. Its presence authorizes the enrollment. */
+/**
+ * A writer credential's active grant
+ *
+ * **Details**
+ *
+ * The credential digest names this record. Its presence authorizes the enrollment.
+ *
+ * @category models
+ */
 export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique symbol }>()(
   S.Struct({
     enrollment: Enrollment.pipe(S.annotateKey({ description: "The identity and repositories authorized to send" })),
@@ -52,6 +99,11 @@ export class WriterGrant extends S.Opaque<WriterGrant, { readonly brand: unique 
   }).pipe($I.annotate("WriterGrant", { description: "A writer credential's active grant" }))
 ) {}
 export declare namespace WriterGrant {
+  /**
+   * The encoded form accepted by the `WriterGrant` schema, with `enrollment`, `harnesses`, `issuedAt`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly enrollment: Enrollment.Encoded
     readonly harnesses?: A.NonEmptyReadonlyArray<StoredHarness.Encoded>
@@ -59,7 +111,10 @@ export declare namespace WriterGrant {
   }
 }
 
-/** Construct an evidence key from a verified enrollment and the two validated request fields. */
+/** Construct an evidence key from a verified enrollment and the two validated request fields.
+ *
+ * @category constructors
+ */
 export const evidenceKey = (input: {
   readonly sender: Enrollment
   readonly run: RunName

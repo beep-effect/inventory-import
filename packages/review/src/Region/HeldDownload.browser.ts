@@ -24,7 +24,15 @@ import { RowView } from "../Draft/values/RowView.value.ts"
 import { $I } from "../internal/identity.ts"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 
-/** The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter. */
+/**
+ * The chunk of the not-imported rows' writer that the browser could not load
+ *
+ * **Details**
+ *
+ * The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter.
+ *
+ * @category errors
+ */
 export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { readonly brand: unique symbol }>(
   $I.id("HeldWriterNotLoaded")
 )(
@@ -32,18 +40,30 @@ export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { re
   { cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" }) },
   { description: "The chunk of the not-imported rows' writer that the browser could not load" }
 ) {}
-/** `HeldWriterNotLoaded` as it is encoded. */
 export declare namespace HeldWriterNotLoaded {
+  /**
+   * `HeldWriterNotLoaded` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HeldWriterNotLoaded"
     readonly cause: S.Json
   }
 }
 
-/** What the writer is given: the rows as they stand at the press, with the words their reasons are said in. */
+/**
+ * What the writer is given: the rows as they stand at the press, with the words their reasons are said in.
+ *
+ * @category models
+ */
 export type HeldInput = Parameters<typeof HeldCsv.heldCsv>[0]
 
-/** The writer's one function the download calls. */
+/**
+ * The writer's one function the download calls.
+ *
+ * @category models
+ */
 export type HeldWriter = Pick<typeof HeldCsv, "heldCsv">
 
 /**
@@ -57,19 +77,29 @@ export type DeliverHeldCsv = (file: {
   readonly rows: number
 }) => Effect.Effect<void>
 
-/** What fetches the writer's chunk: the platform's `() => import("../Draft/HeldCsv.rules.ts")`. */
+/**
+ * What fetches the writer's chunk: the platform's `() => import("../Draft/HeldCsv.rules.ts")`.
+ *
+ * @category models
+ */
 export type HeldWriterLoad = Extract<
   Parameters<typeof Effect.tryPromise<HeldWriter, HeldWriterNotLoaded>>[0],
   { readonly try: unknown }
 >["try"]
 
-/** Fetches the writer's chunk: the writer, or `HeldWriterNotLoaded` where the browser could not fetch or run it. */
+/**
+ * Fetches the writer's chunk: the writer, or `HeldWriterNotLoaded` where the browser could not fetch or run it.
+ *
+ * @category programs
+ */
 export const loadHeldWriter = (load: HeldWriterLoad): Effect.Effect<HeldWriter, HeldWriterNotLoaded> =>
   Effect.tryPromise({ try: load, catch: (cause) => HeldWriterNotLoaded.make({ cause }) })
 
 /**
  * Fetches the writer, writes the rows not imported to `fileName` and hands the file to the browser. Never fails: a
  * missing chunk and a defect are each said in a toast, and the defect's whole cause is logged once.
+ *
+ * @category programs
  */
 export const saveHeldRows = Effect.fn("review.saveHeldRows")(function* (input: {
   readonly fileName: string

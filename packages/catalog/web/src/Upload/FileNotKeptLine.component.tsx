@@ -6,7 +6,11 @@
 
 import { fileNotKept } from "@inventory/client/SayError.rules"
 
-/** The line for a chosen file the browser would not keep: `sayError`'s own words for it, not an error's colour. */
+/**
+ * The line for a chosen file the browser would not keep: `sayError`'s own words for it, not an error's colour.
+ *
+ * @category constructors
+ */
 export function FileNotKeptLine() {
   return (
     <p className="text-sm text-muted-foreground" aria-live="polite">

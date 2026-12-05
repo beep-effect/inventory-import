@@ -34,6 +34,8 @@ const fetchRuntime = ManagedRuntime.make(FetchHttpClient.layer)
  * deploy's 503, a 502, a rate limit's 429), and here it fails as that status. Without this it fails as "Received
  * empty HTTP response from RPC server", which `isTransient` cannot ask again and `sayError` says as an unreadable
  * answer.
+ *
+ * @category layers
  */
 export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   HttpClient.HttpClient,
@@ -97,9 +99,41 @@ const abortedByCaller = (native: Request): Effect.Effect<never, HttpClientError.
  * passed on, and its status tells the connection's atoms the server answered. Nothing is sent until it runs;
  * interrupting it, or aborting the caller's own signal, aborts the request. A failure is the transport's error itself,
  * as fetch's rejection was, or a request the browser could not make from what it was given.
+ *
+ * @category programs
  */
 export const request: {
+  /**
+   * Data-first. Reading the response body.
+   *
+   * **Example** (Reading the response body)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { request } from "@inventory/client/Http.browser"
+   *
+   * const address = new URL("data:text/plain,receipt")
+   *
+   * const response = await Effect.runPromise(request(address, {}))
+   * await response.text() // => "receipt"
+   * ```
+   */
   (input: RequestInfo | URL, init?: RequestInit): Effect.Effect<Response, HttpClientError.HttpClientError>
+  /**
+   * Data-last. Reusing GET options on a request.
+   *
+   * **Example** (Reusing GET options on a request)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { request } from "@inventory/client/Http.browser"
+   *
+   * const address = new URL("data:text/plain,receipt")
+   *
+   * const response = await Effect.runPromise(request({ method: "GET" })(address))
+   * response.status // => 200
+   * ```
+   */
   (init?: RequestInit): (input: RequestInfo | URL) => Effect.Effect<Response, HttpClientError.HttpClientError>
 } = dual(
   // Request and URL can come from another window, so distinguish them from RequestInit by their URL property.

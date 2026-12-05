@@ -13,7 +13,7 @@ import { authChecks } from "./internal/authChecks.ts"
 /**
  * `verification`: one value waiting to be proved.
  *
- * @category tables
+ * @category models
  */
 export const verification = sqliteTable(
   "verification",

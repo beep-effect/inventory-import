@@ -3,6 +3,8 @@
  * OWL file and of the SKOS file, and a graph becomes those of a fixture file, each with the header, the prefixes and
  * the order the writer needs to turn it into bytes.
  *
+ * **Details**
+ *
  * Do not break: the projector states only what the vocabulary holds. A class is a name, its labels, its definition,
  * its one parent and its category parents (decision 12); a property its domain, where it ranges over a class or a
  * datatype its range, and the gist property it sits under (decision 16); a gist class a name, a link and the pairs
@@ -32,7 +34,11 @@ import { RdfVocab } from "@beep/vocabulary/Rdf"
 import { Iri, Triple, byCodePoint, link, literal, text } from "./Graph.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry. */
+/**
+ * The namespaces of the W3C vocabularies a generated file may name, by prefix, from the one registry.
+ *
+ * @category constants
+ */
 export const w3 = {
   rdf: RdfVocab.rdf.iri,
   rdfs: RdfVocab.rdfs.iri,
@@ -45,19 +51,50 @@ export const w3 = {
 /**
  * The IRI of a W3C term the registry holds. A name the registry lacks does not compile.
  *
- * @example term("owl", "Class") // "http://www.w3.org/2002/07/owl#Class"
+ * @category getters
  */
 export const term: {
+  /**
+   * Data-last. The IRI of a W3C term the registry holds.
+   *
+   * **Example** (The IRI of a W3C term the registry holds)
+   *
+   * ```ts
+   * import { term } from "./Project.rules.ts"
+   *
+   * term("Class")("owl") // => "http://www.w3.org/2002/07/owl#Class"
+   * ```
+   */
   <P extends keyof typeof w3>(local: RdfVocab[P]["terms"][number]): (prefix: P) => Iri
+  /**
+   * Data-first. The IRI of a W3C term the registry holds.
+   *
+   * **Example** (The IRI of a W3C term the registry holds)
+   *
+   * ```ts
+   * import { term } from "./Project.rules.ts"
+   *
+   * term("owl", "Class") // => "http://www.w3.org/2002/07/owl#Class"
+   * ```
+   */
   <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri
 } = dual(2, <P extends keyof typeof w3>(prefix: P, local: RdfVocab[P]["terms"][number]): Iri => `${w3[prefix]}${local}`)
 
-/** Expand an XSD datatype CURIE through the RDF registry. */
+/** Expand an XSD datatype CURIE through the RDF registry.
+ *
+ * @category converting
+ */
 export const datatypeIri = (datatype: XsdDatatype): Iri => `${w3.xsd}${Str.slice(Str.length("xsd:"))(datatype)}`
 
 /**
+ * The ordered statements and declarations of a Turtle file
+ *
+ * **Details**
+ *
  * What the writer turns into one file: its two comment lines, every prefix it may use, its subjects in sections, and
  * the order a subject's predicates are written in. A predicate outside that order is refused by the writer.
+ *
+ * @category models
  */
 export class Projection extends S.Opaque<Projection, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -82,8 +119,12 @@ export class Projection extends S.Opaque<Projection, { readonly brand: unique sy
   /** Every triple of a projection, section after section. */
   static readonly triplesOf = (projection: Projection): ReadonlyArray<Triple> => A.flatten(projection.sections)
 }
-/** `Projection` on the wire. */
 export declare namespace Projection {
+  /**
+   * `Projection` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly header: readonly [string, string]
     readonly prefixes: Readonly<Record<string, Iri.Encoded>>
@@ -92,14 +133,23 @@ export declare namespace Projection {
   }
 }
 
-/** Vocabulary and CURIE prefix on the wire. */
 export declare namespace ProjectContext {
+  /**
+   * The vocabulary and CURIE prefix used to identify terms on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly vocabulary: Vocabulary.Encoded
     readonly prefix: string
   }
 }
 
+/**
+ * Vocabulary and prefix for a projection
+ *
+ * @category models
+ */
 export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: unique symbol }>()(
   S.Struct({
     vocabulary: Vocabulary.annotateKey({ description: "The vocabulary whose terms are projected or lifted" }).pipe(
@@ -116,7 +166,11 @@ export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: u
   })
 }
 
-/** The vocabulary and prefix fields shared by projections and the record lift. */
+/**
+ * The vocabulary and prefix fields shared by projections and the record lift.
+ *
+ * @category constants
+ */
 export const projectFields = ProjectContext.fields
 
 /** The language every label and definition is written in (decision 11). */
@@ -138,14 +192,36 @@ const headerOf: {
 /**
  * The IRI of the OWL document: the namespace without its final slash, so its version IRI begins with the namespace.
  *
- * @example ontologyIri(vocabulary) // the base, then "/ontology"
+ * **Example** (Getting the OWL document IRI)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { ontologyIri } from "./Project.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * ontologyIri(vocabulary) // => `${vocabulary.base}/ontology`
+ * ```
+ *
+ * @category getters
  */
 export const ontologyIri = (vocabulary: Vocabulary): Iri => Str.slice(0, -1)(vocabulary.namespace)
 
 /**
  * The IRI of the SKOS document.
  *
- * @example taxonomyIri(vocabulary) // the base, then "/taxonomy"
+ * **Example** (Getting the SKOS document IRI)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { taxonomyIri } from "./Project.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * taxonomyIri(vocabulary) // => `${vocabulary.base}/taxonomy`
+ * ```
+ *
+ * @category getters
  */
 export const taxonomyIri = (vocabulary: Vocabulary): Iri => `${vocabulary.base}/taxonomy`
 
@@ -246,10 +322,38 @@ const owlDeprecationsOf = (vocabulary: Vocabulary): ReadonlyArray<Deprecation> =
 /**
  * A concept's IRI: the namespace, its scheme's key and its notation (decision 10).
  *
- * @example conceptIri(vocabulary, "MemberRoleScheme", "admin") // "…/ontology/MemberRoleScheme-admin"
+ * @category constructors
  */
 export const conceptIri: {
+  /**
+   * Data-last. Building the IRI for the admin role concept.
+   *
+   * **Example** (Building the IRI for the admin role concept)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { conceptIri } from "./Project.rules.ts"
+   *
+   * const { vocabulary } = await Effect.runPromise(threadContext)
+   * conceptIri("MemberRoleScheme", "admin")(vocabulary) // => `${vocabulary.namespace}MemberRoleScheme-admin`
+   * ```
+   */
   (scheme: string, notation: string): (vocabulary: Vocabulary) => Iri
+  /**
+   * Data-first. Building the IRI for the admin role concept.
+   *
+   * **Example** (Building the IRI for the admin role concept)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { conceptIri } from "./Project.rules.ts"
+   *
+   * const { vocabulary } = await Effect.runPromise(threadContext)
+   * conceptIri(vocabulary, "MemberRoleScheme", "admin") // => `${vocabulary.namespace}MemberRoleScheme-admin`
+   * ```
+   */
   (vocabulary: Vocabulary, scheme: string, notation: string): Iri
 } = dual(
   3,
@@ -321,10 +425,38 @@ const skosPredicates: ReadonlyArray<Iri> = [
  * property among those of its kind, and every concept as a named individual, typed by its class where it is also an
  * instance of one and is live.
  *
- * @example owlProjection(context, "packages/kernel/src/Terms.vocab.ts") // seven sections
+ * @category converting
  */
 export const owlProjection: {
+  /**
+   * Data-last. Projecting the vocabulary as OWL.
+   *
+   * **Example** (Projecting the vocabulary as OWL)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * owlProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 7
+   * ```
+   */
   (source: string): (context: ProjectContext) => Projection
+  /**
+   * Data-first. Projecting the vocabulary as OWL.
+   *
+   * **Example** (Projecting the vocabulary as OWL)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, owlProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * owlProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 7
+   * ```
+   */
   (context: ProjectContext, source: string): Projection
 } = dual(2, (context: ProjectContext, source: string): Projection => {
   const { vocabulary } = context
@@ -467,10 +599,38 @@ export const owlProjection: {
  * The SKOS file (section 8): the document, the schemes, and each concept with its notation, its scheme and its words.
  * Every concept is a top concept of its scheme: the vocabulary states no broader one.
  *
- * @example skosProjection(context, "packages/kernel/src/Terms.vocab.ts") // three sections
+ * @category converting
  */
 export const skosProjection: {
+  /**
+   * Data-last. Projecting the vocabulary as SKOS.
+   *
+   * **Example** (Projecting the vocabulary as SKOS)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, skosProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * skosProjection("packages/kernel/src/Terms.vocab.ts")(context).sections.length // => 3
+   * ```
+   */
   (source: string): (context: ProjectContext) => Projection
+  /**
+   * Data-first. Projecting the vocabulary as SKOS.
+   *
+   * **Example** (Projecting the vocabulary as SKOS)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, skosProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * skosProjection(context, "packages/kernel/src/Terms.vocab.ts").sections.length // => 3
+   * ```
+   */
   (context: ProjectContext, source: string): Projection
 } = dual(2, (context: ProjectContext, source: string): Projection => {
   const { vocabulary } = context
@@ -507,10 +667,38 @@ export const skosProjection: {
 /**
  * A graph as a file: one section, its predicates `rdf:type` and then the vocabulary's own properties by IRI.
  *
- * @example graphProjection(context, "…/CQ-P06.fixture.ttl and …/CQ-P06.members.json", graph)
+ * @category converting
  */
 export const graphProjection: {
+  /**
+   * Data-last. Projecting a graph from fixture and member sources.
+   *
+   * **Example** (Projecting a graph from fixture and member sources)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, graphProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * graphProjection("fixture.ttl", [])(context).sections.length // => 1
+   * ```
+   */
   (sources: string, graph: ReadonlyArray<Triple>): (context: ProjectContext) => Projection
+  /**
+   * Data-first. Projecting a graph from fixture and member sources.
+   *
+   * **Example** (Projecting a graph from fixture and member sources)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { threadContext } from "./Thread.rules.ts"
+   * import { ProjectContext, graphProjection } from "./Project.rules.ts"
+   *
+   * const context = ProjectContext.make(await Effect.runPromise(threadContext))
+   * graphProjection(context, "fixture.ttl", []).sections.length // => 1
+   * ```
+   */
   (context: ProjectContext, sources: string, graph: ReadonlyArray<Triple>): Projection
 } = dual(3, (context: ProjectContext, sources: string, graph: ReadonlyArray<Triple>): Projection => {
   const { vocabulary } = context

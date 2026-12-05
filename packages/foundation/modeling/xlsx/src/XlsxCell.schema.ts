@@ -53,9 +53,13 @@ export const MAX_FORMULA_CHARS = 8192
 export const MAX_FORMAT_CHARS = 255
 
 /**
+ * An error a cell holds in place of a value
+ *
+ * **Details**
+ *
  * An error a cell can hold in place of a value.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e), shown to the person as written
 export const XlsxErrorCode = LiteralKit([
@@ -69,15 +73,14 @@ export const XlsxErrorCode = LiteralKit([
   "#GETTING_DATA"
 ]).pipe($I.annotate("XlsxErrorCode", { description: "An error a cell holds in place of a value" }))
 
-/**
- * Runtime type of {@link XlsxErrorCode}.
- *
- * @category models
- */
 export type XlsxErrorCode = typeof XlsxErrorCode.Type
 
-/** `XlsxErrorCode` on the wire. */
 export declare namespace XlsxErrorCode {
+  /**
+   * The error token stored in an Excel error cell, including its leading number sign.
+   *
+   * @category models
+   */
   // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e)
   export type Encoded = "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#GETTING_DATA"
 }
@@ -88,35 +91,59 @@ const xmlSafe = S.makeFilter(isXmlSafe, {
   expected: "text without control characters or lone surrogates"
 })
 
-/** A format whose number is shown by Excel's default rule. */
+/**
+ * The default format: as many digits as fit
+ *
+ * @category models
+ */
 export class XlsxGeneralFormat extends S.Opaque<XlsxGeneralFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("General") }).pipe(
     $I.annotate("XlsxGeneralFormat", { description: "The default format: as many digits as fit" })
   )
 ) {}
 
-/** `XlsxGeneralFormat` on the wire. */
 export declare namespace XlsxGeneralFormat {
+  /**
+   * `XlsxGeneralFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "General"
   }
 }
 
-/** A format that shows its number as a date or a time. */
+/**
+ * A format that shows a date or a time
+ *
+ * @category models
+ */
 export class XlsxDateFormat extends S.Opaque<XlsxDateFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Date") }).pipe(
     $I.annotate("XlsxDateFormat", { description: "A format that shows a date or a time" })
   )
 ) {}
 
-/** `XlsxDateFormat` on the wire. */
 export declare namespace XlsxDateFormat {
+  /**
+   * `XlsxDateFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Date"
   }
 }
 
-/** A format of zeros only: the number padded to that many digits, as a code such as 00123 is kept. */
+/**
+ * A format of zeros: the number padded with zeros
+ *
+ * **Details**
+ *
+ * A format of zeros only: the number padded to that many digits, as a code such as 00123 is kept.
+ *
+ * @category models
+ */
 export class XlsxZeroPaddedFormat extends S.Opaque<XlsxZeroPaddedFormat, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("ZeroPadded"),
@@ -126,15 +153,27 @@ export class XlsxZeroPaddedFormat extends S.Opaque<XlsxZeroPaddedFormat, { reado
   }).pipe($I.annotate("XlsxZeroPaddedFormat", { description: "A format of zeros: the number padded with zeros" }))
 ) {}
 
-/** `XlsxZeroPaddedFormat` on the wire. */
 export declare namespace XlsxZeroPaddedFormat {
+  /**
+   * `XlsxZeroPaddedFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "ZeroPadded"
     readonly width: number
   }
 }
 
-/** A plain number pattern: fixed decimals, optional thousands separators and percent sign, literal text around. */
+/**
+ * A plain number pattern with fixed decimals
+ *
+ * **Details**
+ *
+ * A plain number pattern: fixed decimals, optional thousands separators and percent sign, literal text around.
+ *
+ * @category models
+ */
 export class XlsxFixedFormat extends S.Opaque<XlsxFixedFormat, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Fixed"),
@@ -148,8 +187,12 @@ export class XlsxFixedFormat extends S.Opaque<XlsxFixedFormat, { readonly brand:
   }).pipe($I.annotate("XlsxFixedFormat", { description: "A plain number pattern with fixed decimals" }))
 ) {}
 
-/** `XlsxFixedFormat` on the wire. */
 export declare namespace XlsxFixedFormat {
+  /**
+   * `XlsxFixedFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Fixed"
     readonly decimals: number
@@ -160,15 +203,27 @@ export declare namespace XlsxFixedFormat {
   }
 }
 
-/** A format this package does not render: fractions, exponents, sections, colours, conditions. */
+/**
+ * A format whose displayed text is not worked out
+ *
+ * **Details**
+ *
+ * A format this package does not render: fractions, exponents, sections, colours, conditions.
+ *
+ * @category models
+ */
 export class XlsxOtherFormat extends S.Opaque<XlsxOtherFormat, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Other") }).pipe(
     $I.annotate("XlsxOtherFormat", { description: "A format whose displayed text is not worked out" })
   )
 ) {}
 
-/** `XlsxOtherFormat` on the wire. */
 export declare namespace XlsxOtherFormat {
+  /**
+   * `XlsxOtherFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Other"
   }
@@ -177,9 +232,13 @@ export declare namespace XlsxOtherFormat {
 const otherFormat = (): XlsxFormatKind => XlsxOtherFormat.make({})
 
 /**
+ * What a number format is
+ *
+ * **Details**
+ *
  * What a number format is, as far as displayed text is worked out for it.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixed", "Other"])
   .mapMembers(() =>
@@ -187,15 +246,14 @@ export const XlsxFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixe
   )
   .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxFormatKind", { description: "What a number format is" }))
 
-/**
- * Runtime type of {@link XlsxFormatKind}.
- *
- * @category models
- */
 export type XlsxFormatKind = typeof XlsxFormatKind.Type
 
-/** `XlsxFormatKind` on the wire. */
 export declare namespace XlsxFormatKind {
+  /**
+   * `XlsxFormatKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | XlsxGeneralFormat.Encoded
     | XlsxDateFormat.Encoded
@@ -205,14 +263,18 @@ export declare namespace XlsxFormatKind {
 }
 
 /**
+ * How a cell's number is displayed
+ *
+ * **Details**
+ *
  * A number format: its id in the workbook's styles and the code that says how a number is displayed.
  *
  * **Example** (What a code is)
  *
- * ```ts broken
- * import { XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
+ * ```ts
+ * import { XlsxNumberFormat, XlsxZeroPaddedFormat } from "@beep/xlsx/XlsxCell"
  *
- * XlsxNumberFormat.kind({ code: "00000" }) // => { kind: "ZeroPadded", width: 5 }
+ * XlsxNumberFormat.kind({ code: "00000" }) // => XlsxZeroPaddedFormat.make({ width: 5 })
  * XlsxNumberFormat.kind({ code: "yyyy-mm-dd" }).kind // => "Date"
  * ```
  *
@@ -261,8 +323,12 @@ export class XlsxNumberFormat extends S.Opaque<XlsxNumberFormat, { readonly bran
     })
 }
 
-/** `XlsxNumberFormat` on the wire. */
 export declare namespace XlsxNumberFormat {
+  /**
+   * `XlsxNumberFormat` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id?: number
     readonly code?: string
@@ -271,19 +337,39 @@ export declare namespace XlsxNumberFormat {
 
 const cellText = S.String.check(S.isMaxLength(MAX_CELL_CHARS))
 
-/** A cell that holds nothing: only a formula with no saved result has one. */
+/**
+ * No value
+ *
+ * **Details**
+ *
+ * A cell that holds nothing: only a formula with no saved result has one.
+ *
+ * @category models
+ */
 export class XlsxBlank extends S.Opaque<XlsxBlank, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("Blank") }).pipe($I.annotate("XlsxBlank", { description: "No value" }))
 ) {}
 
-/** `XlsxBlank` on the wire. */
 export declare namespace XlsxBlank {
+  /**
+   * `XlsxBlank` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Blank"
   }
 }
 
-/** Text, as written. */
+/**
+ * Text
+ *
+ * **Details**
+ *
+ * Text, as written.
+ *
+ * @category models
+ */
 export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Text"),
@@ -291,15 +377,27 @@ export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol
   }).pipe($I.annotate("XlsxText", { description: "Text" }))
 ) {}
 
-/** `XlsxText` on the wire. */
 export declare namespace XlsxText {
+  /**
+   * `XlsxText` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Text"
     readonly text: string
   }
 }
 
-/** A number that is not shown as a date. */
+/**
+ * A number
+ *
+ * **Details**
+ *
+ * A number that is not shown as a date.
+ *
+ * @category models
+ */
 export class XlsxNumber extends S.Opaque<XlsxNumber, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Number"),
@@ -307,15 +405,23 @@ export class XlsxNumber extends S.Opaque<XlsxNumber, { readonly brand: unique sy
   }).pipe($I.annotate("XlsxNumber", { description: "A number" }))
 ) {}
 
-/** `XlsxNumber` on the wire. */
 export declare namespace XlsxNumber {
+  /**
+   * `XlsxNumber` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Number"
     readonly value: number
   }
 }
 
-/** TRUE or FALSE. */
+/**
+ * TRUE or FALSE
+ *
+ * @category models
+ */
 export class XlsxBoolean extends S.Opaque<XlsxBoolean, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Boolean"),
@@ -323,15 +429,23 @@ export class XlsxBoolean extends S.Opaque<XlsxBoolean, { readonly brand: unique 
   }).pipe($I.annotate("XlsxBoolean", { description: "TRUE or FALSE" }))
 ) {}
 
-/** `XlsxBoolean` on the wire. */
 export declare namespace XlsxBoolean {
+  /**
+   * `XlsxBoolean` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Boolean"
     readonly value: boolean
   }
 }
 
-/** An error in place of a value. */
+/**
+ * A spreadsheet error such as #N/A
+ *
+ * @category models
+ */
 export class XlsxError extends S.Opaque<XlsxError, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Error"),
@@ -339,15 +453,27 @@ export class XlsxError extends S.Opaque<XlsxError, { readonly brand: unique symb
   }).pipe($I.annotate("XlsxError", { description: "A spreadsheet error such as #N/A" }))
 ) {}
 
-/** `XlsxError` on the wire. */
 export declare namespace XlsxError {
+  /**
+   * `XlsxError` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Error"
     readonly code: XlsxErrorCode.Encoded
   }
 }
 
-/** A number whose format shows a date or a time. */
+/**
+ * A date or a time, as its serial
+ *
+ * **Details**
+ *
+ * A number whose format shows a date or a time.
+ *
+ * @category models
+ */
 export class XlsxDate extends S.Opaque<XlsxDate, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Date"),
@@ -355,15 +481,27 @@ export class XlsxDate extends S.Opaque<XlsxDate, { readonly brand: unique symbol
   }).pipe($I.annotate("XlsxDate", { description: "A date or a time, as its serial" }))
 ) {}
 
-/** `XlsxDate` on the wire. */
 export declare namespace XlsxDate {
+  /**
+   * `XlsxDate` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Date"
     readonly serial: XlsxSerial.Encoded
   }
 }
 
-/** What a file wrote where no value can be read: a text index that points nowhere, text where a number belongs. */
+/**
+ * A cell the file itself got wrong
+ *
+ * **Details**
+ *
+ * What a file wrote where no value can be read: a text index that points nowhere, text where a number belongs.
+ *
+ * @category models
+ */
 export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Unreadable"),
@@ -379,8 +517,12 @@ export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: u
   }).pipe($I.annotate("XlsxUnreadable", { description: "A cell the file itself got wrong" }))
 ) {}
 
-/** `XlsxUnreadable` on the wire. */
 export declare namespace XlsxUnreadable {
+  /**
+   * `XlsxUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unreadable"
     readonly raw: string
@@ -388,23 +530,26 @@ export declare namespace XlsxUnreadable {
 }
 
 /**
+ * What a cell holds
+ *
+ * **Details**
+ *
  * What a cell holds.
  *
- * @category schemas
+ * @category models
  */
 export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Error", "Date", "Unreadable"])
   .mapMembers(() => Tuple.make(XlsxBlank, XlsxText, XlsxNumber, XlsxBoolean, XlsxError, XlsxDate, XlsxUnreadable))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxValue", { description: "What a cell holds" }))
 
-/**
- * Runtime type of {@link XlsxValue}.
- *
- * @category models
- */
 export type XlsxValue = typeof XlsxValue.Type
 
-/** `XlsxValue` on the wire. */
 export declare namespace XlsxValue {
+  /**
+   * `XlsxValue` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | XlsxBlank.Encoded
     | XlsxText.Encoded
@@ -418,7 +563,7 @@ export declare namespace XlsxValue {
 /**
  * Whether a value is something a person would count as data: not blank, not empty text, not unreadable.
  *
- * @category utilities
+ * @category predicates
  */
 export const holdsSomething = (value: XlsxValue): boolean =>
   XlsxValue.matchOrElse(
@@ -431,7 +576,10 @@ export const holdsSomething = (value: XlsxValue): boolean =>
     () => true
   )
 
-/** The heading contributed by a value in the first row of a record sheet. */
+/** The heading contributed by a value in the first row of a record sheet.
+ *
+ * @category formatting
+ */
 export const recordHeading = (value: XlsxValue): O.Option<string> =>
   XlsxValue.matchOrElse(
     value,
@@ -447,13 +595,18 @@ const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pi
 )
 
 /**
+ * One cell of a worksheet
+ *
+ * **Details**
+ *
  * One cell: where it is in its row, what it holds, its formula and its number format. A formula is kept without its
  * `=`, and the value beside it is the result the file saved. A cell read from a file holds a date exactly when its
  * number is under a date format and in the range of dates; `canonical` puts a cell built by hand in that form.
  *
  * **Example** (Displayed text)
  *
- * ```ts broken
+ * ```ts
+ * import * as O from "effect/Option"
  * import { XlsxCell, XlsxNumber, XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
  *
  * const sku = XlsxCell.make({
@@ -461,7 +614,7 @@ const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pi
  *   value: XlsxNumber.make({ value: 123 }),
  *   format: XlsxNumberFormat.make({ id: 164, code: "00000" })
  * })
- * XlsxCell.shown(sku, "Date1900") // => Option.some("00123")
+ * XlsxCell.shown(sku, "Date1900") // => O.some("00123")
  * ```
  *
  * @category models
@@ -510,7 +663,33 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
    * format, dates and times, zero-padding and plain number patterns. None for any other value or format.
    */
   static readonly shown: {
+    /**
+     * Data-first. Padding an identifier to five digits.
+     *
+     * **Example** (Padding an identifier to five digits)
+     *
+     * ```ts
+     * import { XlsxCell, XlsxNumber, XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
+     * import * as O from "effect/Option"
+     *
+     * const cell = { value: XlsxNumber.make({ value: 123 }), format: XlsxNumberFormat.make({ id: 164, code: "00000" }) }
+     * O.getOrThrow(XlsxCell.shown(cell, "Date1900")) // => "00123"
+     * ```
+     */
     (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string>
+    /**
+     * Data-last. Suppressing floating-point noise in General format.
+     *
+     * **Example** (Suppressing floating-point noise in General format)
+     *
+     * ```ts
+     * import { XlsxCell, XlsxNumber, XlsxNumberFormat } from "@beep/xlsx/XlsxCell"
+     * import * as O from "effect/Option"
+     *
+     * const cell = { value: XlsxNumber.make({ value: 0.1 + 0.2 }), format: XlsxNumberFormat.general }
+     * O.getOrThrow(XlsxCell.shown("Date1904")(cell)) // => "0.3"
+     * ```
+     */
     (system: XlsxDateSystem): (cell: Pick<XlsxCell, "value" | "format">) => O.Option<string>
   } = dual(2, (cell: Pick<XlsxCell, "value" | "format">, system: XlsxDateSystem): O.Option<string> => {
     const code = cell.format.code
@@ -534,8 +713,12 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
   })
 }
 
-/** `XlsxCell` on the wire. */
 export declare namespace XlsxCell {
+  /**
+   * `XlsxCell` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly column: XlsxColumn.Encoded
     readonly value: XlsxValue.Encoded

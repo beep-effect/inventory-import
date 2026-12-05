@@ -3,6 +3,8 @@
  * top, exported or not, that end `Words` or `Sentence` (explorations/module-taxonomy, 2026-11-29 "four smaller
  * conventions" and 2026-11-30 "the words law reads values only"). Each name is one place, at the line of its name:
  *
+ * **Details**
+ *
  * - A value named `...Words` is a table of constants, and sits in a `.data.ts` file. A table is an object literal or an
  *   array literal with no function in it, at any depth, through `as const`, `satisfies` or a type written on its name,
  *   or a schema's `make` given one object literal (`ReviewWords.make({})`, `defaultReviewWords`). A namespace's `make`
@@ -47,45 +49,60 @@ import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * What a name ending Words or Sentence breaks
+ *
+ * **Details**
+ *
  * The kinds of place the law refuses: a function named `...Words`, a value named `...Words` that is no table, a table
  * named `...Words` outside a `.data.ts`, and a function named `...Sentence` outside a `.rules.ts`.
  *
- * @category schemas
+ * @category models
  */
 export const WordsKind = LiteralKit(["FunctionWords", "ValueWords", "TableOutsideData", "SentenceOutsideRules"]).pipe(
   $I.annotate("WordsKind", { description: "What a name ending Words or Sentence breaks" })
 )
 
-/**
- * The decoded value of `WordsKind`.
- *
- * @category models
- */
 export type WordsKind = typeof WordsKind.Type
 
-/**
- * `WordsKind` as it is written.
- *
- * @category models
- */
 export declare namespace WordsKind {
+  /**
+   * `WordsKind` encodes as `"FunctionWords"`, `"ValueWords"`, `"TableOutsideData"`, or `"SentenceOutsideRules"`.
+   *
+   * @category models
+   */
   export type Encoded = "FunctionWords" | "ValueWords" | "TableOutsideData" | "SentenceOutsideRules"
 }
 
-/** One place: its line, from 1, the name declared there, and its kind. */
+/**
+ * One place: its line, from 1, the name declared there, and its kind.
+ *
+ * @category models
+ */
 export interface WordsAt {
   readonly line: number
   readonly name: string
   readonly kind: WordsKind
 }
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type WordsRead = LawRead<WordsAt>
 
-/** Whether a file is a `.data.ts`: where a table of words sits. */
+/**
+ * Whether a file is a `.data.ts`: where a table of words sits.
+ *
+ * @category predicates
+ */
 export const isDataFile = (file: string): boolean => Str.endsWith(".data.ts")(file)
 
-/** Whether a file is a `.rules.ts`: where a sentence builder sits. */
+/**
+ * Whether a file is a `.rules.ts`: where a sentence builder sits.
+ *
+ * @category predicates
+ */
 export const isRulesFile = (file: string): boolean => Str.endsWith(".rules.ts")(file)
 
 /** A member's name after a dot, or "" for a computed member. */
@@ -117,7 +134,16 @@ const callsEffectFn = (call: Node): boolean => {
  * Whether a value is a function by its syntax: an arrow, a function expression, `dual(…)`, or `Effect.fn(…)` and
  * `Effect.fnUntraced(…)`.
  *
- * @example isFunctionValue(arrow) // true
+ * **Example** (Recognizing an arrow and rejecting a number literal)
+ *
+ * ```ts
+ * import { isFunctionValue } from "./wordsCode.ts"
+ *
+ * isFunctionValue({ type: "ArrowFunctionExpression", start: 0, end: 7 }) // => true
+ * isFunctionValue({ type: "Literal", value: 1, start: 0, end: 1 }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const isFunctionValue = (value: unknown): boolean => {
   const node = bare(value)
@@ -276,7 +302,21 @@ const byLine: Order.Order<WordsAt> = Order.mapInput(Order.Number, (found: WordsA
  * Every place in a module's tree: each name it declares at the top that ends `Words` or `Sentence` and breaks the
  * rule, in the order of their lines.
  *
- * @example wordsOf({ file: "a.screen.tsx", program, source: "const aWords = { a: 'A' }" }) // [{ line: 1, name: "aWords", kind: "TableOutsideData" }]
+ * **Example** (Finding a word table declared in a screen)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { wordsOf } from "./wordsCode.ts"
+ *
+ * const file = "sample.ts"
+ * const source = "const aWords = { a: 'A' }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * wordsOf({ file: "a.screen.tsx", program, source }) // => [{ line: 1, name: "aWords", kind: "TableOutsideData" }]
+ * ```
+ *
+ * @category getters
  */
 export const wordsOf = (input: {
   readonly file: string
@@ -298,7 +338,18 @@ export const wordsOf = (input: {
 /**
  * Every place in `source` that breaks the words rule, or where and why it was not read.
  *
- * @example readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" }).found // [{ line: 1, name: "aWords", kind: "FunctionWords" }]
+ * **Example** (Every place in source that breaks the words rule, or where and why it was not read)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { readWords } from "./wordsCode.ts"
+ *
+ * const report = readWords({ file: "a.rules.ts", source: "export const aWords = (n: number) => `${n}`" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ line: 1, name: "aWords", kind: "FunctionWords" }]
+ * ```
+ *
+ * @category converting
  */
 export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead => {
   const { file, source } = input

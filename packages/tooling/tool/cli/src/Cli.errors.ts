@@ -13,6 +13,10 @@ import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A rule found problems and printed them: exit with 1
+ *
+ * **Details**
+ *
  * A rule found problems. Its sentences are already printed; this only makes the process exit with 1, and is never
  * reported again.
  *
@@ -24,14 +28,22 @@ export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: un
   { description: "A rule found problems and printed them: exit with 1" }
 ) {}
 
-/** The encoded value of `CheckFailed`, written out. */
 export declare namespace CheckFailed {
+  /**
+   * The encoded value of `CheckFailed`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CheckFailed"
   }
 }
 
 /**
+ * A value the CLI made did not encode: a broken invariant, a defect
+ *
+ * **Details**
+ *
  * A value the CLI made itself did not encode: a broken invariant, so a defect, never a refusal the person reads
  * (`docs/standards/errors.md`, "A failure is a defect only where right code or a good deploy rules it out"). Where
  * the kernel's `Invariant` is out of reach, the CLI names the defect with its own tag. `message` says which value,
@@ -47,8 +59,12 @@ export class Unencodable extends S.TaggedError<Unencodable, { readonly brand: un
   { description: "A value the CLI made did not encode: a broken invariant, a defect" }
 ) {}
 
-/** The encoded value of `Unencodable`, written out. */
 export declare namespace Unencodable {
+  /**
+   * The encoded value of `Unencodable`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Unencodable"
     readonly message: string
@@ -56,6 +72,10 @@ export declare namespace Unencodable {
 }
 
 /**
+ * A text the CLI's own total codec did not read: a broken invariant, a defect
+ *
+ * **Details**
+ *
  * A text did not read through one of the CLI's own total codecs (a tool's NUL-ended entries, its lines, one trimmed
  * line): those codecs accept every string, so this is a broken invariant, a defect. `message` names the codec, never
  * the text.
@@ -72,8 +92,12 @@ export class Undecodable extends S.TaggedError<Undecodable, { readonly brand: un
   }
 ) {}
 
-/** The encoded value of `Undecodable`, written out. */
 export declare namespace Undecodable {
+  /**
+   * The encoded value of `Undecodable`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "Undecodable"
     readonly message: string
@@ -81,6 +105,10 @@ export declare namespace Undecodable {
 }
 
 /**
+ * A rule could not judge and printed why: exit with 2
+ *
+ * **Details**
+ *
  * A rule stopped before it could judge anything, and said why: its sentence is already printed; this only makes the
  * process exit with 2 (`mutants patches` when an unchanged copy does not pass, as the script it replaces did).
  *
@@ -94,14 +122,22 @@ export class CheckStopped extends S.TaggedError<CheckStopped, { readonly brand: 
   override readonly [Runtime.errorExitCode] = 2
 }
 
-/** The encoded value of `CheckStopped`, written out. */
 export declare namespace CheckStopped {
+  /**
+   * The encoded value of `CheckStopped`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "CheckStopped"
   }
 }
 
 /**
+ * A file or tool the command needs could not be used
+ *
+ * **Details**
+ *
  * The command could not do its work: a file it needs cannot be read or does not decode, or a tool it runs is not
  * installed. `message` is the whole sentence for the person, naming the path.
  *
@@ -132,8 +168,12 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
   }
 }
 
-/** The encoded value of `RepoError`, written out. */
 export declare namespace RepoError {
+  /**
+   * The encoded value of `RepoError`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RepoError"
     readonly path: string
@@ -142,6 +182,10 @@ export declare namespace RepoError {
 }
 
 /**
+ * An edit hook refused the call and printed why: exit with 2
+ *
+ * **Details**
+ *
  * An edit hook refused the tool call. Its words are already printed on standard error; this only makes the process
  * exit with 2, which Claude Code reads as "do not make this call" and hands the words back to the agent.
  *
@@ -155,12 +199,12 @@ export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: un
   override readonly [Runtime.errorExitCode] = 2
 }
 
-/**
- * `HookRefused` as it is written.
- *
- * @category models
- */
 export declare namespace HookRefused {
+  /**
+   * The encoded form accepted by the `HookRefused` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "HookRefused"
   }

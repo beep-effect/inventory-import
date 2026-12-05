@@ -13,7 +13,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * An event already applied by a projection, retained so redelivery can find its organization.
  *
- * @category tables
+ * @category models
  */
 export const projectionMarker = sqliteTable(
   "projectionMarker",

@@ -15,9 +15,9 @@ import { EmailToFind, emailDescription } from "./values/EmailToFind.value.ts"
 import { Person } from "./values/Person.value.ts"
 
 /**
- * Add the person who signed up with this email, with this role.
+ * Add the person who signed up with this email, with this role
  *
- * @category schemas
+ * @category models
  */
 export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -32,8 +32,12 @@ export class AddPerson extends S.Opaque<AddPerson, { readonly brand: unique symb
     )
   }).pipe($I.annotate("AddPerson", { description: "Add the person who signed up with this email, with this role" }))
 ) {}
-/** The encoded value of `AddPerson`, written out. */
 export declare namespace AddPerson {
+  /**
+   * The email and role an administrator submits when adding a person.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: EmailToFind.Encoded
     readonly role: Role.Encoded
@@ -41,9 +45,9 @@ export declare namespace AddPerson {
 }
 
 /**
- * Give a member this role.
+ * Give a member this role
  *
- * @category schemas
+ * @category models
  */
 export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -55,19 +59,27 @@ export class ChangeRole extends S.Opaque<ChangeRole, { readonly brand: unique sy
     )
   }).pipe($I.annotate("ChangeRole", { description: "Give a member this role" }))
 ) {}
-/** The encoded value of `ChangeRole`, written out. */
 export declare namespace ChangeRole {
+  /**
+   * The member's replacement role sent by an administrator.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly role: Role.Encoded
   }
 }
 
 /**
+ * The person added, or why they could not be (an AddPersonProblem)
+ *
+ * **Details**
+ *
  * What adding a person comes to: the person added (or already there with that role), or why not
  * (`AddPersonProblem`), answered with 200 either way: an email nobody signed up with is a problem with what the admin
  * typed, not a request error.
  *
- * @category schemas
+ * @category models
  */
 export const AddPersonOutcome = S.Result(
   S.suspend(() => Person).annotate({
@@ -82,13 +94,12 @@ export const AddPersonOutcome = S.Result(
   })
 )
 
-/**
- * The decoded value of `AddPersonOutcome`: the person added, or why not.
- *
- * @category models
- */
 export type AddPersonOutcome = typeof AddPersonOutcome.Type
-/** The encoded value of `AddPersonOutcome`, written out. */
 export declare namespace AddPersonOutcome {
+  /**
+   * The person added or the problem the form should show beside the email.
+   *
+   * @category models
+   */
   export type Encoded = Result.Result<Person.Encoded, AddPersonProblem.Encoded>
 }

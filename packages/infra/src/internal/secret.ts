@@ -9,15 +9,28 @@ import * as S from "effect/Schema"
 
 import { $I } from "./identity.ts"
 
-/** Secret text with at least one non-whitespace character; its bytes are never trimmed. */
+/**
+ * Secret text that is not blank, kept byte for byte
+ *
+ * **Details**
+ *
+ * Secret text with at least one non-whitespace character; its bytes are never trimmed.
+ *
+ * The text of a nonblank secret.
+ *
+ * @category models
+ */
 export const NonBlankSecret = S.String.check(S.isPattern(/\S/)).pipe(
   $I.annotate("NonBlankSecret", { description: "Secret text that is not blank, kept byte for byte" })
 )
 
-/** The text of a nonblank secret. */
 export type NonBlankSecret = typeof NonBlankSecret.Type
 
-/** `NonBlankSecret` on the wire. */
 export declare namespace NonBlankSecret {
+  /**
+   * `NonBlankSecret` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

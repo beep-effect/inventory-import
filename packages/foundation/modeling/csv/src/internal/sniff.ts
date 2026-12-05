@@ -16,7 +16,11 @@ import * as Str from "effect/String"
 import type { CsvDelimiter, CsvReadOptions } from "../CsvOptions.schema.ts"
 import { MachineConfig, MachineState, end, push } from "./machine.ts"
 
-/** Characters of text the delimiter is detected from, as the app's old reader's first piece. */
+/**
+ * Characters of text the delimiter is detected from, as the app's old reader's first piece.
+ *
+ * @category constants
+ */
 export const SNIFF_WINDOW = 256 * 1024
 
 const PREVIEW = 10
@@ -54,6 +58,8 @@ const widthsWith: {
 
 /**
  * The detected delimiter, or none when no candidate splits the first records consistently into two or more cells.
+ *
+ * @category getters
  */
 export const sniffDelimiter = (input: {
   readonly sample: string

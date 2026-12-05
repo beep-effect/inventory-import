@@ -16,7 +16,7 @@ import { Drizzle } from "@beep/d1/Drizzle"
  * The read runner of the `Drizzle` in context: a select built from the read builders, run as an Effect, for
  * `SqlSchema`'s `execute`.
  *
- * @category services
+ * @category constructors
  */
 export const drizzleReads = Effect.gen(function* () {
   const drizzle = yield* Drizzle

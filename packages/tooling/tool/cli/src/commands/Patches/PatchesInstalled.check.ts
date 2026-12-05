@@ -1,6 +1,8 @@
 /**
  * `patches installed`: what is in `node_modules` holds what every registered patch writes (docs/patches.md).
  *
+ * **Details**
+ *
  * This is the one question a run of code has to have answered first. turbo takes the patch files into every task's
  * hash, and reads nothing of `node_modules`: a test run after a patch changed and before `bun install` would run on
  * the package as it was, pass, and be stored under the new patch's hash, then replayed after the install as if it
@@ -28,9 +30,13 @@ import { holdsPatches } from "./PatchesRead.task.ts"
 const built = S.String.pipe(S.annotateKey({ description: "The file bun applies, from the root" }))
 
 /**
+ * A patched package, as it is installed
+ *
+ * **Details**
+ *
  * What `patches installed` finds: every patched package installed patched, or each that is not.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesInstalledFinding = S.TaggedUnion({
   Held: { packages: S.Int.pipe(S.annotateKey({ description: "How many patched packages were read" })) },
@@ -42,52 +48,111 @@ export const PatchesInstalledFinding = S.TaggedUnion({
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many packages are not installed patched" })) }
 }).pipe($I.annotate("PatchesInstalledFinding", { description: "A patched package, as it is installed" }))
 
-/**
- * The decoded value of `PatchesInstalledFinding`.
- *
- * @category models
- */
 export type PatchesInstalledFinding = typeof PatchesInstalledFinding.Type
 
-/** `PatchesInstalledFinding` as it is written, and each of its cases. */
 export declare namespace PatchesInstalledFinding {
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `packages`.
+   *
+   * @category models
+   */
   export type Held = Extract<PatchesInstalledFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PatchesInstalledFinding` in its serialized form, with `packages`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly packages: number
     }
   }
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"NoFile"`.
+   *
+   * @category models
+   */
   export type NoFile = Extract<PatchesInstalledFinding, { readonly _tag: "NoFile" }>
+  /**
+   * The wire representation of the `NoFile` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoFile {
+    /**
+     * The `NoFile` case of `PatchesInstalledFinding` in its serialized form, with `key`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoFile"
       readonly key: string
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"NotInPlace"`.
+   *
+   * @category models
+   */
   export type NotInPlace = Extract<PatchesInstalledFinding, { readonly _tag: "NotInPlace" }>
+  /**
+   * The wire representation of the `NotInPlace` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotInPlace {
+    /**
+     * The `NotInPlace` case of `PatchesInstalledFinding` in its serialized form, with `name`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotInPlace"
       readonly name: string
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<PatchesInstalledFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `PatchesInstalledFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `PatchesInstalledFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesInstalledFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Held.Encoded | NoFile.Encoded | NotInPlace.Encoded | Failed.Encoded
 }
 
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Line = PatchesInstalledFinding.match({
   Held: ({ packages }) =>
@@ -109,10 +174,15 @@ export const patchesInstalledSentence: (finding: PatchesInstalledFinding) => Lin
 /**
  * The package a key of `patchedDependencies` names: what is before the `@` that starts its resolution.
  *
- * @example
- * packageOf("@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-734c27a.tgz") // "@alchemy.run/domain"
+ * **Example** (Extracting a package name from its vendored archive)
  *
- * @category rules
+ * ```ts
+ * import { packageOf } from "./PatchesInstalled.check.ts"
+ *
+ * packageOf("@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-734c27a.tgz") // => "@alchemy.run/domain"
+ * ```
+ *
+ * @category getters
  */
 export const packageOf = (key: string): string =>
   O.match(S.decodeOption(PatchKey)(key), { onNone: () => key, onSome: (target) => target.package })
@@ -120,7 +190,7 @@ export const packageOf = (key: string): string =>
 /**
  * Reads every package the root's `patchedDependencies` names as it is installed.
  *
- * @category rules
+ * @category programs
  */
 export const patchesInstalled = Effect.fn("PatchesInstalled.patchesInstalled")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesInstalledFinding>,

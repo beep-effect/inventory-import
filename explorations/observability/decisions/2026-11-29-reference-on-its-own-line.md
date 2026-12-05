@@ -3,6 +3,8 @@ type: Decision
 title: "The reference is a line of its own under the sentence, the whole trace id"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/foundation/ui-system/ui/src/ReferenceLine.component.tsx#ReferenceLine
 reversal: "Print the first 8 characters only, or move the id into the sentence."
 ---
 
