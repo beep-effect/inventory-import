@@ -15,3 +15,13 @@ The first two origins used different ports on the same site. A second run used l
 The [HAR fixture](../../../packages/tooling/tool/app-map/test/Har.slow.test.ts) used a synthetic sign-in host and an app on two loopback ports. Chromium visited the app before recording began. While the recorder was active, the fixture submitted a form on the sign-in host, visited an excluded app route, then loaded an ordinary app response. The saved HAR contained the ordinary URL and response body. It omitted the earlier visit, the sign-in host, the excluded route, and all four private markers. The returned manifest contained one path and its SHA-256 matched an independent digest of the saved file. A second recording stopped partway and left only an explicitly incomplete HAR in its own directory.
 
 The fixture placed the dedicated profile and browser artifacts under the user's external data folder and removed its own test directory on exit. The HAR uses Playwright's minimal mode with embedded content and an explicit list of recording hosts. An older target without that list can still be decoded. Recording requires at least one approved host. The full session's sign-in handoff, WebSocket evidence from the frame and both workers, journal reconciliation, and by-value scrub remain open.
+
+## Saved HTTP and stream evidence
+
+The [recorded-stream fixture](../../../packages/tooling/tool/app-map/test/RecordedStreams.slow.test.ts) runs one observation against two loopback origins. The cross-site frame first receives an event on an excluded path, then reads two permitted events and opens a WebSocket. The fixture server received one subscription and sent a JSON reply. The raw JSONL contained the two permitted events in order, the sent subscription and the received reply. The excluded marker and its path were absent.
+
+The HTTP archive contained the frame's event-stream URL. The recorder wrote both artifacts in one external run directory, then published their paths and SHA-256 values in a manifest. The test read back the manifest and independently hashed both files. An interrupted second run retained only the incomplete HAR and JSONL.
+
+Playwright also placed a copy of the received socket frame inside the HAR. Initially the scrubber removed a nested credential from JSONL but left that second copy. The rerun fed the complete HAR and JSONL file to the scrubber and checked the resulting bundle for the synthetic credential and a signed socket URL value. Neither remained, and the ordinary reply was still readable.
+
+The app-map typecheck and all four slow cases on this recording branch passed locally. This covers the cross-site frame. Dedicated and shared worker handling, and a guard-sent write compared with its server ledger, remain open for trial 4.
