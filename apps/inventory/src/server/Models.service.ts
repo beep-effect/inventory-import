@@ -27,7 +27,6 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -105,8 +104,8 @@ import type { StorageStep } from "@inventory/kernel/Storage"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import type { HostedModel } from "@inventory/model-app/HostedModel"
-import { memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
-import { HostedModels, modelsOn } from "@inventory/model-app/Models"
+import { addressedMemberHeader, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModels, modelsOn, serveMemberRequest } from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import {
   ModelAllowanceGateway,
@@ -126,7 +125,7 @@ import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middle
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { modelRoutePrefix } from "../api/Model.contract.ts"
+import { modelLiveMemberParam } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
 
 /** The client of the usage model's server Api (`TakeCall`), which only the site's own code holds. */
@@ -163,13 +162,25 @@ export interface ModelBinding {
 }
 
 /**
- * A request for a hosted model's member Api: which model its address named, the request as it came, and the page's
- * member header the route sets, if any.
+ * A request for a hosted model's member Api: which model its address named, the request as it came, and the addressed
+ * member of a live read.
  */
 export interface MemberCall {
   readonly model: HostedModel
   readonly request: HttpServerRequest.HttpServerRequest
-  readonly pageMember: O.Option<MemberId>
+  readonly addressedMember: O.Option<MemberId>
+}
+
+/** The model needs the read, with the gateway's assertion supplied only in its internal header. */
+const memberForwardPath = ({ model, request }: Pick<MemberCall, "model" | "request">): string => {
+  const path = memberPathOf(model)
+  return O.match(HttpServerRequest.toURL(request), {
+    onNone: () => path,
+    onSome: (url) => {
+      url.searchParams.delete(modelLiveMemberParam)
+      return `${path}${url.search}`
+    }
+  })
 }
 
 /** The model's Worker did not answer over the binding: a fault of the platform, said as a 502. */
@@ -199,7 +210,7 @@ export interface ModelsShape {
   readonly catalogMember: Effect.Effect<ClientOf<typeof CatalogMemberApi>, never, Scope.Scope>
   /**
    * A page's call (a POST) or live read (a WebSocket upgrade) to the member Api of the model it names, as it came,
-   * with the member header `pageMember` when the route set one: answered by the Api itself, its refusals typed in
+   * with the member id the route read from the upgrade address: answered by the Api itself, its refusals typed in
    * the answer. A 101 comes back with its socket, and the copy the API's security headers are set on keeps it (seen
    * under `alchemy dev` by the harness test beside the stack test).
    */
@@ -241,7 +252,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
-          pageMember
+          addressedMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
           // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
           const source = yield* HttpServerRequest.toWeb(request).pipe(
@@ -251,14 +262,11 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
               )
             )
           )
-          // The path past the route's prefix is the model Worker's own: `/usage/member`, or `/usage/member/<id>` for a
-          // live read.
-          const path = O.match(HttpServerRequest.toURL(request), {
-            onNone: () => memberPathOf(model),
-            onSome: (at) => `${Str.slice(modelRoutePrefix.length)(at.pathname)}${at.search}`
-          })
+          const path = memberForwardPath({ model, request })
           const forwarded = new Request(`${bound}${path}`, source)
-          if (O.isSome(pageMember)) forwarded.headers.set(pageMemberHeader, pageMember.value)
+          // Only the site's route may assert the member in an upgrade's address.
+          forwarded.headers.delete(addressedMemberHeader)
+          if (O.isSome(addressedMember)) forwarded.headers.set(addressedMemberHeader, addressedMember.value)
           return yield* Effect.tryPromise({
             try: () => binding.fetch(forwarded),
             catch: (cause) => ModelsUnreachable.make({ cause })
@@ -339,14 +347,17 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
-          pageMember
+          addressedMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
-          const named = O.match(pageMember, {
-            onNone: () => request,
-            onSome: (key) => request.modify({ headers: Headers.set(request.headers, pageMemberHeader, key) })
+          const headers = O.match(addressedMember, {
+            onNone: () => Headers.remove(request.headers, addressedMemberHeader),
+            onSome: (id) => Headers.set(request.headers, addressedMemberHeader, id)
           })
-          return yield* members[model].fetch.pipe(
-            Effect.provideService(HttpServerRequest.HttpServerRequest, named),
+          return yield* serveMemberRequest({ model, fetch: members[model].fetch }).pipe(
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              request.modify({ headers, url: memberForwardPath({ model, request }) })
+            ),
             Effect.scoped,
             Effect.catch(() =>
               Effect.as(
