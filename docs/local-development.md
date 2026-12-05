@@ -68,7 +68,9 @@ if they are running. The next `bun run dev` also reads the binding. [Follow an i
 
 Run `bun run beep app telemetry down` to release the route, remove the binding and discard the checkout's telemetry
 data. Inventory keeps its database. Rerun `up` to finish an interrupted start or `down` to clean up. A lock
-serializes these operations within the checkout.
+serializes these operations within the checkout. Use these commands when a running Inventory stack exports to the
+collector. They let the Workers release the old endpoint before Docker can reassign its port. If the container was
+removed directly through Docker, rerun `up` to rediscover its ports.
 
 ## Add another Docker service
 
