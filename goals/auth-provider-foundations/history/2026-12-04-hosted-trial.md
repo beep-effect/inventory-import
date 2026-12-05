@@ -6,7 +6,7 @@ description: "Operator steps and the observations needed for the storage adoptio
 
 # Run the hosted authentication trial
 
-The agent runs the access trial in the preview account after hosted CI and Preview pass on the same commit in #1042. Benjamin authorized one metered access trial on the existing subscription. The separate inbox trial still has a zero incremental spend ceiling. Confirm the preview account, free Neon organization and applicable entitlements before provisioning. [Trial authorization](../../../explorations/better-auth/decisions/2026-12-04-run-dedicated-trial-after-ci.md) · [Operating authority](../../../docs/operations.md) · [Inbox and cleanup scope](../../../explorations/better-auth/decisions/2026-12-04-free-capacity-hosted-trial.md)
+The agent runs the access trial in the preview account after hosted CI and Preview pass on the same commit in #1042. Benjamin authorized one metered access trial on the existing subscription. Benjamin subsequently authorized [one metered inbox trial](../../../explorations/better-auth/decisions/2026-12-04-allow-metered-inbox-trial.md) on the same subscription. Confirm the preview account, free Neon organization and applicable entitlements before provisioning. [Trial authorization](../../../explorations/better-auth/decisions/2026-12-04-run-dedicated-trial-after-ci.md) · [Operating authority](../../../docs/operations.md) · [Inbox and cleanup scope](../../../explorations/better-auth/decisions/2026-12-04-free-capacity-hosted-trial.md)
 
 The [hosted access receipt](2026-12-05-access-trial-receipt.md) records the two applies, independent sessions, revocation, saved decision and provider readbacks.
 
@@ -18,7 +18,7 @@ Benjamin chose [access before email](../../../explorations/better-auth/decisions
 2. Plan and apply `--stage auth-access --profile inventory-preview`. Record the deployed commit and IDs, then repeat the apply. Retain the stack’s `authSiteWorker` as `AUTH_INTEGRATION_SITE_WORKER`; copy the project, branch, parent, roster and Hyperdrive IDs using the table below. Record the stage URL.
 3. Run `bun run beep app auth trial --access-only` to verify the public Worker route, its access-only marker, the private model binding and the two database bindings. For fixture preparation, load `AUTH_INTEGRATION_DANA_PASSWORD` and `AUTH_INTEGRATION_REVIEWER_PASSWORD`, each at least twenty characters. Run `bun run beep app auth trial --access-only --prepare`. Both accounts are synthetic. Preparation preserves previously removed memberships.
 4. Sign Dana in by password as `dana@inventory-trial.invalid` in two browser profiles. Use Prairie in one and Northline in the other. Sign in the reviewer as `reviewer@inventory-trial.invalid` in a third. Exercise the directory, both open sessions, the draft and the live update using the procedure below, substituting the observed Worker origin for the custom hostname. Record all outcomes, timings and actual resource disposition.
-5. Keep inbox delivery pending. The custom-domain and sender checks below apply to the separate `auth-integration` stage. Review the two stages’ receipts together before the broader adoption decision.
+5. Run inbox delivery on the separate `auth-integration` stage using the selected sender procedure below. Review the two stages’ receipts together before the broader adoption decision.
 
 ## Run the inbox trial with the existing Resend domain
 
@@ -30,7 +30,7 @@ Plan and deploy the stage with Alchemy. In this mode the site uses its public `w
 
 Destroy the dedicated stage after collecting the observations and revoke the trial's scoped Resend key. Check that the shared verified Resend domain still has sending and receiving enabled. Native Cloudflare Email has its own procedure below.
 
-## Deploy and verify
+## Deploy and verify native Cloudflare Email
 
 The [state-store upgrade](https://github.com/beep-effect/inventory-import/pull/1046) landed on main as `8e1fb7b0b`. The trial branch integrated it in `ecb32cd3a`. Use the commit whose own hosted Preview succeeds in [the trial PR](https://github.com/beep-effect/inventory-import/pull/1042).
 
@@ -83,6 +83,6 @@ scim_request PATCH "Users/$trial_user" "$removal" | jq '{id,active}'
 
 ## Close and decide
 
-Benjamin destroys only the named integration stage using `bunx alchemy destroy --stage auth-integration --profile inventory-preview` after comparing its resource list with the two readbacks. Verify that the two Workers, custom domain, D1, Hyperdrive, sending subdomain and dedicated Neon project and branches are gone. Confirm the operator’s pre-existing mailbox, zone and accounts still exist. Retire the trial credential and reviewer password. Record the measured spend or pending billing, and the time and outcome of each teardown check.
+The operator destroys the named integration stage using `bunx alchemy destroy --stage auth-integration --profile inventory-preview` after comparing its resource list with the two readbacks. Verify that the two Workers, custom domain, D1, Hyperdrive, sending subdomain and dedicated Neon project and branches are gone. Confirm the operator’s pre-existing mailbox, zone and accounts still exist. Retire the trial credential and reviewer password. Record the measured spend or pending billing, and the time and outcome of each teardown check.
 
 Record the nonsecret evidence for deployment, repeat apply, inbox arrival and redemption, the two sessions, review and audit history, latency, costs and teardown. State each outcome explicitly. Benjamin then chooses adopt, revise or stop. Production changes and additional plugins have separate decisions. [Goal acceptance](../SPEC.md)
