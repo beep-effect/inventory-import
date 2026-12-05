@@ -40,6 +40,7 @@ import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
@@ -191,6 +192,31 @@ const fromCliCommand = (head: Head): boolean => Str.endsWith("cli/Command")(head
 
 const errorClasses: ReadonlyArray<string> = ["TaggedErrorClass", "ErrorClass", "TaggedError", "Error"]
 
+// What a class's base says it is, the first rule that matches its head deciding.
+const domainKitRoles: Readonly<Record<string, DocCategory.Encoded>> = {
+  Rejection: "errors",
+  RequestContext: "services"
+}
+const headRoles: ReadonlyArray<{
+  readonly matches: (head: Head) => boolean
+  readonly role: (head: Head) => DocCategory.Encoded
+}> = [
+  {
+    matches: fromDomainKit,
+    role: (head) => O.getOrElse(R.get(domainKitRoles, head.name), (): DocCategory.Encoded => "models")
+  },
+  {
+    matches: (head) => isModule("effect/Context")(head) && (head.name === "Service" || head.name === "Reference"),
+    role: () => "services"
+  },
+  { matches: (head) => Str.endsWith("RpcMiddleware")(head.module) && head.name === "Service", role: () => "services" },
+  {
+    matches: isModule("effect/Schema"),
+    role: (head) => (A.contains(errorClasses, head.name) ? "errors" : "models")
+  },
+  { matches: (head) => isModule("effect/Data")(head) && A.contains(errorClasses, head.name), role: () => "errors" }
+]
+
 const propertyTypes: ReadonlyArray<string> = ["Rule", "Asked", "Sometimes", "Invariant"]
 
 // The role a class's heritage decides.
@@ -199,20 +225,7 @@ const classRole =
   (heritage: O.Option<ts.Expression>): O.Option<DocCategory.Encoded> =>
     heritage.pipe(
       O.flatMap(chainHead(imports)),
-      O.flatMap((head): O.Option<DocCategory.Encoded> => {
-        if (fromDomainKit(head)) {
-          if (head.name === "Rejection") return O.some("errors")
-          if (head.name === "RequestContext") return O.some("services")
-          return O.some("models")
-        }
-        if (isModule("effect/Context")(head) && (head.name === "Service" || head.name === "Reference")) {
-          return O.some("services")
-        }
-        if (Str.endsWith("RpcMiddleware")(head.module) && head.name === "Service") return O.some("services")
-        if (isModule("effect/Schema")(head)) return O.some(A.contains(errorClasses, head.name) ? "errors" : "models")
-        if (isModule("effect/Data")(head) && A.contains(errorClasses, head.name)) return O.some("errors")
-        return O.none()
-      })
+      O.flatMap((head) => A.findFirst(headRoles, (rule) => rule.matches(head)).pipe(O.map((rule) => rule.role(head))))
     )
 
 // The last name of a type reference: `Layer` of `Layer.Layer<A>`, `Rule` of `Rule`.

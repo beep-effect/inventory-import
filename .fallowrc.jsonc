@@ -24,6 +24,8 @@
   "supportEntry": [
     "alchemy.run.ts",
     "traits.ts",
+    // `lint:fix` hands this to oxfmt by path (`-c`) for the scratchpad's files.
+    "oxfmt.scratchpad.config.ts",
     // Wrangler loads these four files by path only for the isolated-staging rehearsal.
     "apps/model/src/internal/rehearsalSource.ts",
     "apps/model/src/internal/rehearsalDestination.ts",
