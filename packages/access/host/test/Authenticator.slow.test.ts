@@ -21,6 +21,7 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonTextStatics } from "@beep/schema/Wire"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
@@ -38,11 +39,7 @@ const verify = "/two-factor/verify-totp"
 const recovery = "/two-factor/verify-backup-code"
 const enrollment = { "x-inventory-authenticator": "enroll" }
 
-const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
-  }))
-)
+const AuthenticatorFields = S.Record(S.String, S.Union([S.String, S.Boolean])).pipe(withStatics(jsonTextStatics))
 
 const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   let jar = Cookies.empty

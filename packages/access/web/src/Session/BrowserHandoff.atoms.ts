@@ -9,12 +9,9 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { UnknownValue } from "@beep/schema/Wire"
 
-import { request } from "@inventory/client/Http.browser"
-
+import { authAnswer } from "../internal/authAnswer.ts"
 import { $I } from "../internal/identity.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
@@ -39,24 +36,7 @@ class HandoffAccepted extends S.Opaque<HandoffAccepted, { readonly brand: unique
 }
 
 const post = ({ path, body }: { readonly path: string; readonly body: string }) =>
-  request(path, {
-    method: "POST",
-    body,
-    headers: { "content-type": "application/json" },
-    credentials: "same-origin",
-    cache: "no-store",
-    redirect: "error",
-    referrerPolicy: "same-origin"
-  }).pipe(
-    Effect.mapError(BetterAuthRefused.unanswered),
-    Effect.flatMap((response) =>
-      response.ok
-        ? Effect.tryPromise({ try: () => response.text(), catch: BetterAuthRefused.unanswered }).pipe(
-            Effect.flatMap(UnknownValue.FromJson.decodeUnknownEffect)
-          )
-        : Effect.fail(BetterAuthRefused.unanswered())
-    )
-  )
+  authAnswer({ path, init: { method: "POST", body, headers: { "content-type": "application/json" } } })
 
 /**
  * Whether the signed-in browser is showing the handoff dialog.

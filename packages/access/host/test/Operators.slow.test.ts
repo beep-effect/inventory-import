@@ -22,7 +22,7 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { UnknownValue } from "@beep/schema/Wire"
+import { UnknownValue, jsonTextStatics } from "@beep/schema/Wire"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
@@ -74,11 +74,7 @@ interface Store {
   readonly operatorActivity?: ReadonlyArray<ActivityRow>
 }
 
-const RequestBody = S.Record(S.String, S.String).pipe(
-  withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) })))
-  }))
-)
+const RequestBody = S.Record(S.String, S.String).pipe(withStatics(jsonTextStatics))
 
 const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
