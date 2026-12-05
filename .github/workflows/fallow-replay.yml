@@ -1,4 +1,4 @@
-name: Measure review table options with the no-canvas rendering fixture
+name: Compare review summaries and next-decision controls with matched rendering cases
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -16,8 +16,11 @@ jobs:
       matrix:
         include:
           - owner: packages/review
-            name: review-options
-            source: 0702d40914ad55b29d38ee3c32b577e2ea42a819
+            name: review-heading-before
+            source: cdc0b3af900dd0e7a4bc6425e0f1d2a713763326
+          - owner: packages/review
+            name: review-heading-after
+            source: f7623c704cca165f15581ed7bef0fec32d9f9d93
     steps:
       - uses: actions/checkout@v4
         with:
