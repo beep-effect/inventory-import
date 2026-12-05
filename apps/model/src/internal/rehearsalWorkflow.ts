@@ -21,6 +21,13 @@ interface ObjectRequest {
   readonly logicalName: string
 }
 
+interface IdentifyRequest {
+  readonly operation: "identify"
+  readonly runId: string
+  readonly model: Model
+  readonly names: ReadonlyArray<string>
+}
+
 interface CaptureRequest extends ObjectRequest {
   readonly sourceObjectId: string
 }
@@ -90,11 +97,25 @@ const address = (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"]
 }
 
 /** Reads one inventoried, named source object. Only its ciphertext and verification metadata leave the object. */
-export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, CaptureRequest> {
-  override async run(
-    event: Readonly<WorkflowEvent<CaptureRequest>>,
-    step: WorkflowStep
-  ): Promise<Omit<RehearsalCaptureReceipt, "envelope"> & { capsuleSha256: string; parts: number }> {
+export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, CaptureRequest | IdentifyRequest> {
+  override async run(event: Readonly<WorkflowEvent<CaptureRequest | IdentifyRequest>>, step: WorkflowStep) {
+    // idFromName derives the provider ID without opening, creating, or waking the object.
+    // Resolve candidates privately, then reconcile them against the paginated source inventory.
+    if ("operation" in event.payload) {
+      const { operation, model, names, runId } = event.payload
+      if (operation !== "identify" || !Array.isArray(names) || names.length === 0 || names.length > 128) {
+        return refused("Name resolution accepts between one and 128 candidates.")
+      }
+      const ids: Array<string> = []
+      for (const logicalName of names) {
+        const candidate = address(this.env, "source", { runId, model, logicalName })
+        if (!candidate || !Number.isSafeInteger(candidate.run.expiresAt) || Date.now() >= candidate.run.expiresAt) {
+          return refused("Name resolution requires the active source run.")
+        }
+        ids.push(candidate.binding.objectId)
+      }
+      return { ids }
+    }
     const request = event.payload
     const target = address(this.env, "source", request)
     if (!target || target.binding.objectId !== request.sourceObjectId) {
