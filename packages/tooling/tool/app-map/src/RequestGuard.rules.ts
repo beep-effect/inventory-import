@@ -74,12 +74,30 @@ const allowedTransport = ({ req, url }: RequestContext): boolean => {
   return A.contains(["http:", "ws:"], url.protocol) && A.contains(["localhost", "127.0.0.1", "[::1]"], url.hostname)
 }
 
-const allowedOrigin = (ctx: RequestContext): boolean =>
+const reachable = (ctx: RequestContext): boolean =>
   allowedTransport(ctx) &&
   Str.isEmpty(ctx.url.username) &&
   Str.isEmpty(ctx.url.password) &&
-  A.contains(ctx.target.hosts, ctx.url.host) &&
   !/(?:^|[.-])(?:staging|support)(?:[.-]|$)/i.test(ctx.url.hostname)
+
+const allowedOrigin = (ctx: RequestContext): boolean => reachable(ctx) && A.contains(ctx.target.hosts, ctx.url.host)
+
+/**
+ * Whether a request reaches one of the target's sign-in hosts while the person is still signing in. Such a request
+ * passes by any method; once the landing check succeeds the host keeps only what its other entries allow.
+ *
+ * @category predicates
+ */
+export const signingInAt: {
+  /** Data-last. Whether this request is a sign-in step of the target it is given. */
+  (req: Pick<GuardRequest, "signingIn">, url: URL): (target: Pick<Target, "capture">) => boolean
+  /** Data-first. Whether this request is a sign-in step of the target. */
+  (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean
+} = dual(
+  3,
+  (target: Pick<Target, "capture">, req: Pick<GuardRequest, "signingIn">, url: URL): boolean =>
+    req.signingIn === true && A.contains(target.capture.session?.signInHosts ?? [], url.host)
+)
 
 const deniedPath = ({ target, url }: RequestContext): boolean =>
   /[%;\\]|\/\/|\.map(?:$|\/)/i.test(url.pathname) ||
@@ -120,14 +138,21 @@ const ambiguousEndpoint = ({ target, url }: RequestContext): boolean =>
 export const matchHttpRule = ({
   target,
   method,
+  host,
   pathname
 }: {
   readonly target: Target
   readonly method: string
+  readonly host: string
   readonly pathname: string
 }) => {
   const matches = A.flatMap(target.rules, (rule) => {
-    if (!Target.address.guards.Http(rule.address) || rule.address.method !== method) return []
+    if (
+      !Target.address.guards.Http(rule.address) ||
+      rule.address.method !== method ||
+      (rule.address.host ?? target.apiHost) !== host
+    )
+      return []
     const route = bindings({ template: rule.address.route, path: pathname })
     return route === undefined ? [] : [{ rule, route }]
   })
@@ -135,7 +160,7 @@ export const matchHttpRule = ({
 }
 
 const httpWrite = ({ target, records, req, url, allowRecordWrite }: RequestContext): Decision => {
-  const match = matchHttpRule({ target, method: req.method, pathname: url.pathname })
+  const match = matchHttpRule({ target, method: req.method, host: url.host, pathname: url.pathname })
   if (match === undefined) return refuse("Unlisted HTTP request")
   const body = req.body === undefined ? {} : readJson(req.body)
   return P.isObject(body) && !A.isArray(body)
@@ -150,8 +175,10 @@ const httpWrite = ({ target, records, req, url, allowRecordWrite }: RequestConte
     : refuse("Invalid HTTP body")
 }
 
+// Writes reach the API host, or another host only where a rule names it.
 const supportedWrite = ({ ctx, type }: { readonly ctx: RequestContext; readonly type: string }) =>
-  ctx.url.host === ctx.target.apiHost &&
+  (ctx.url.host === ctx.target.apiHost ||
+    A.some(ctx.target.rules, ({ address }) => Target.address.guards.Http(address) && address.host === ctx.url.host)) &&
   Str.isEmpty(ctx.url.search) &&
   (ctx.req.body === undefined || type === "application/json")
 
@@ -173,6 +200,7 @@ const requestMediaType = ({ req, url }: RequestContext): string | undefined => {
 }
 
 const decide = (ctx: RequestContext): Decision => {
+  if (signingInAt(ctx.target, ctx.req, ctx.url)) return reachable(ctx) ? pass : refuse("Origin is outside the target")
   if (!allowedOrigin(ctx)) return refuse("Origin is outside the target")
   if (deniedPath(ctx)) return refuse("Denied path")
   const { req, url, target, schema, records, allowRecordWrite } = ctx

@@ -33,8 +33,18 @@ each reason string in the source against the receipt.
   completed.
 - The refusals receipt was empty and the session was not stopped.
 
-## Open
+## Sign-in across hosts
 
-A real target's sign-in may answer with a redirect, or call hosts and paths the target denies. The transport refuses
-both while the person signs in. The first real session will show whether the sign-in host needs call rules of its
-own (the brief, step 5) or a sign-in phase with the transport detached.
+A real target's sign-in may answer with a redirect or move through a separate sign-in host. The transport refused
+both. Benjamin chose to let the guard allow sign-in redirects, so a target now names them:
+
+- `capture.session.signInHosts`: hosts the sign-in may reach, by any method and redirect, only on the first launch
+  and only until the landing check succeeds. The schema refuses a sign-in host that is also a record host, so nothing
+  on it is recorded. A sign-in host may also be one of `hosts`; after landing it keeps only what that allows.
+- While the person signs in, a redirect passes when its location is a sign-in host or one of the target's hosts.
+  After landing, every redirect is refused again.
+- An HTTP rule's address may name a `host`, one of the target's hosts, so a call rule admits a token refresh on the
+  sign-in host after landing and nothing else there.
+
+`test/SignInHosts.slow.test.ts` signs in through a second loopback host by redirects, then shows the refresh passing,
+another POST and a redirect refused, and no entry for the sign-in host in the HTTP archive.

@@ -43,6 +43,7 @@ interface CapturePolicy {
   readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
   readonly mayWrite: () => boolean
+  readonly signingIn: () => boolean
 }
 
 type Session = NonNullable<Target["capture"]["session"]>
@@ -181,11 +182,15 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   const filter = harUrlFilter(target)
   if (O.isNone(filter) || !filter.value.test(session.landingUrl))
     return yield* Effect.fail("The signed-in landing URL must be eligible for recording.")
-  for (const url of [session.startUrl, session.landingUrl]) {
+  // The sign-in may start on a sign-in host; the landing is always on the target's own hosts.
+  for (const [url, signingIn] of [
+    [session.startUrl, true],
+    [session.landingUrl, false]
+  ] as const) {
     const decision = guard({
       target,
       records: RecordList.make({ target: target.id, entries: [] }),
-      req: GuardRequest.make({ url, method: "GET", headers: {}, apiRequestsLastMinute: 0, socket: false })
+      req: GuardRequest.make({ url, method: "GET", headers: {}, apiRequestsLastMinute: 0, socket: false, signingIn })
     })
     if (!Decision.guards.Pass(decision))
       return yield* Effect.fail("A configured session URL is outside the target policy.")
@@ -196,6 +201,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
       : yield* readCaptureSchema({ directory: targetDirectory, file: session.schemaFile })
   const control = yield* captureRefusals()
   let recording = false
+  // Sign-in hosts and sign-in redirects pass only on the first launch, until the landing check succeeds.
+  let signingIn = false
   let run: string | undefined
   return yield* withVerifiedSession({
     target,
@@ -213,7 +220,8 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
         ...(schema === undefined ? {} : { schema }),
         stop: control.stop,
         onRefusal: control.onRefusal,
-        mayWrite: () => recording && !control.isStopped()
+        mayWrite: () => recording && !control.isStopped(),
+        signingIn: () => signingIn && !control.isStopped()
       }),
     signIn: (context, pace) =>
       control.untilStopped(
@@ -222,10 +230,18 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
           yield* Console.error(
             "Sign in in the opened browser. It will reopen when the configured landing surface appears."
           )
+          signingIn = true
           yield* navigate({ page, url: session.startUrl, pace })
-          if (!(yield* landing({ page, session, timeout: input.headless ? 30000 : 0 })))
-            return yield* Effect.fail("The signed-in page changed during verification.")
-        })
+          const landed = yield* landing({ page, session, timeout: input.headless ? 30000 : 0 })
+          signingIn = false
+          if (!landed) return yield* Effect.fail("The signed-in page changed during verification.")
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              signingIn = false
+            })
+          )
+        )
       ),
     inspect: (context, pace) =>
       control.untilStopped(

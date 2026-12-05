@@ -23,7 +23,7 @@ import { Decision, refuse } from "./Guard.rules.ts"
 import { GuardRequest } from "./Guard.schema.ts"
 import type { RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournalError } from "./RecordJournal.service.ts"
-import { guard } from "./RequestGuard.rules.ts"
+import { guard, signingInAt } from "./RequestGuard.rules.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 import { RecordList } from "./Target.schema.ts"
@@ -93,6 +93,8 @@ interface Owner {
   readonly onRefusal: Refusal
   readonly stop: (reason: string) => void
   readonly mayWrite: () => boolean
+  // True only while the person signs in on the first launch.
+  readonly signingIn?: (() => boolean) | undefined
 }
 
 const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly url: URL | null }) =>
@@ -101,11 +103,13 @@ const graphQlEndpoint = ({ target, url }: { readonly target: Target; readonly ur
 const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   request,
   graphql,
-  targetHeaders
+  target,
+  signingIn
 }: {
   readonly request: Request
   readonly graphql: boolean
-  readonly targetHeaders: ReadonlyArray<string>
+  readonly target: Target
+  readonly signingIn: boolean
 }): Effect.fn.Return<GuardRequest, string> {
   const url = URL.parse(request.url())
   const method = request.method()
@@ -114,7 +118,8 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
     url.href !== request.url() ||
     Str.isNonEmpty(url.hash) ||
     !A.contains(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"], method) ||
-    request.redirectedFrom() !== null
+    // A hop the transport answered with a redirect, which it does only while the person signs in.
+    (request.redirectedFrom() !== null && !signingIn)
   )
     return yield* Effect.fail("Unsupported HTTP routing")
   const pairs = yield* Effect.tryPromise({
@@ -125,7 +130,9 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   for (const { name, value } of pairs) {
     const key = Str.toLowerCase(name)
     if (
-      (!HashSet.has(requestHeaders, key) && !clientHint.test(key) && !A.contains(targetHeaders, key)) ||
+      (!HashSet.has(requestHeaders, key) &&
+        !clientHint.test(key) &&
+        !A.contains(target.capture.requestHeaders ?? [], key)) ||
       R.has(headers, key) ||
       /[\r\n\0]/u.test(value) ||
       (key === "host" && value !== url.host) ||
@@ -149,14 +156,18 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   delete headers.host
   headers.cookie ??= ""
 
-  const body = yield* decodeBody({ raw, method, type, graphql })
+  // A sign-in form is sent as written; it is never recorded.
+  const body = signingInAt(target, { signingIn }, url)
+    ? yield* signInBody({ raw, method })
+    : yield* decodeBody({ raw, method, type, graphql })
   return GuardRequest.make({
     url: url.href,
     method,
     headers,
     ...(body === undefined ? {} : { body }),
     socket: false,
-    apiRequestsLastMinute: 0
+    apiRequestsLastMinute: 0,
+    ...(signingIn ? { signingIn } : {})
   })
 })
 
@@ -177,7 +188,39 @@ const decodeBody = Effect.fn("Map.decodeCaptureHttpBody")(function* (input: {
   return O.isSome(canonical) ? canonical.value : yield* Effect.fail("Invalid HTTP JSON body")
 })
 
+const signInBody = Effect.fn("Map.decodeSignInHttpBody")(function* (input: {
+  readonly raw: Buffer | null
+  readonly method: string
+}): Effect.fn.Return<string | undefined, string> {
+  const { raw, method } = input
+  if (raw === null) return undefined
+  if (readMethod(method) || raw.length > bodyLimit) return yield* Effect.fail("Unsupported HTTP body")
+  return yield* Effect.try({ try: () => utf8.decode(raw), catch: () => "Invalid UTF-8 HTTP body" })
+})
+
 const redirect = (status: number) => status >= 300 && status < 400 && status !== 304
+// While the person signs in, a redirect may move the browser to a sign-in host or one of the target's hosts.
+const signInRedirect = ({
+  target,
+  from,
+  response
+}: {
+  readonly target: Target
+  readonly from: string
+  readonly response: APIResponse
+}): boolean => {
+  const location = response.headers()["location"]
+  const to = location === undefined ? null : URL.parse(location, from)
+  return (
+    to !== null &&
+    Str.isEmpty(to.username) &&
+    Str.isEmpty(to.password) &&
+    (to.protocol === "https:" ||
+      (to.protocol === "http:" && A.contains(["localhost", "127.0.0.1", "[::1]"], to.hostname))) &&
+    (A.contains(target.hosts, to.host) || A.contains(target.capture.session?.signInHosts ?? [], to.host))
+  )
+}
+
 const streaming = (headers: Record<string, string>) =>
   /^(?:text\/event-stream|multipart\/|application\/(?:json-seq|x-ndjson|stream\+json))/i.test(
     headers["content-type"] ?? ""
@@ -282,12 +325,12 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
           })
 
     if (stopped) return yield* withheld("Capture session stopped")
-    const captured = yield* Effect.result(
-      captureRequest({ request, graphql, targetHeaders: target.capture.requestHeaders ?? [] })
-    )
+    const signingIn = owner.signingIn?.() === true
+    const captured = yield* Effect.result(captureRequest({ request, graphql, target, signingIn }))
     if (Result.isFailure(captured)) return yield* withheld(captured.failure)
     const req = captured.success
-    const matched = businessRoute({ target, req })
+    const at = URL.parse(req.url)
+    const matched = at !== null && signingInAt(target, req, at) ? undefined : businessRoute({ target, req })
     if (matched !== undefined) {
       if (journal === undefined || !owner.mayWrite())
         return yield* withheld("Business writes require verified recording")
@@ -386,7 +429,8 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
       context,
       req,
       use: (response) =>
-        redirect(response.status()) || streaming(response.headers())
+        (redirect(response.status()) && !(signingIn && signInRedirect({ target, from: req.url, response }))) ||
+        streaming(response.headers())
           ? withheld("Unsupported HTTP response routing or stream")
           : replyBytes(response).pipe(
               Effect.flatMap((body) => fulfill({ route, reply: browserReply({ response, body }) }))
