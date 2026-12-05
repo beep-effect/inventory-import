@@ -1,9 +1,12 @@
 /**
- * What gate 8 reads besides the lift: every hand-written fixture text, each by its file's name, the party slice's
- * questions, and the committed OWL file every question walks over (decision 27). The party slice's fixtures and
- * queries live in the packet (`explorations/erp-ontology/assets/requirements/cq/`, decision 36 and PLAN "Choices
- * made"); the thread's stay in the package. A hand-written fixture is added here when it is committed, or guard 3 does
- * not read it.
+ * Collects hand-written fixture graphs, competency queries and the ontology used by their type paths. The coverage
+ * guard reads this collection, so every fixture contributing evidence must be registered here.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-party-questions-use-named-test-fixtures
+ *
+ * decision: 2026-11-26-queries-walk-the-class-hierarchy
  *
  * @packageDocumentation
  */
