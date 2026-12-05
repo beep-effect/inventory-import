@@ -75,14 +75,13 @@ export const VendorSyncFinding = S.TaggedUnion({
   From: { commit: S.String.pipe(S.annotateKey({ description: "The beep-effect commit the files were copied at" })) }
 }).pipe($I.annotate("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" }))
 
-/**
- * The decoded value of `VendorSyncFinding`.
- *
- * @category models
- */
 export type VendorSyncFinding = typeof VendorSyncFinding.Type
-/** `VendorSyncFinding` on the wire. */
 export declare namespace VendorSyncFinding {
+  /**
+   * Narrows `VendorSyncFinding` to records whose `_tag` is `"Vendored"`.
+   *
+   * @category models
+   */
   export type Vendored = Extract<VendorSyncFinding, { readonly _tag: "Vendored" }>
   /**
    * The wire representation of the `Vendored` case of `VendorSyncFinding` is available as `Encoded`.
@@ -102,6 +101,11 @@ export declare namespace VendorSyncFinding {
       readonly tests: number
     }
   }
+  /**
+   * Narrows `VendorSyncFinding` to records whose `_tag` is `"From"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type From = Extract<VendorSyncFinding, { readonly _tag: "From" }>
   /**
    * The wire representation of the `From` case of `VendorSyncFinding` is available as `Encoded`.

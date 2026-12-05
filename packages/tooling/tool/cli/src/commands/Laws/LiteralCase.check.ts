@@ -82,18 +82,8 @@ export const LiteralCaseFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `LiteralCaseFinding`.
- *
- * @category models
- */
 export type LiteralCaseFinding = typeof LiteralCaseFinding.Type
 
-/**
- * The encoded value of `LiteralCaseFinding`, written out.
- *
- * @category models
- */
 export declare namespace LiteralCaseFinding {
   /**
    * The encoded form accepted by the `LiteralCaseFinding` schema.

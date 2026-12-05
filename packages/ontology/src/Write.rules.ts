@@ -141,7 +141,6 @@ export const BooleanLexical = LiteralKit(["true", "false"]).pipe(
   $I.annotate("BooleanLexical", { description: "The two Boolean spellings written as Turtle keywords" })
 )
 export type BooleanLexical = typeof BooleanLexical.Type
-/** `BooleanLexical` on the wire. */
 export declare namespace BooleanLexical {
   // literal-case: XML Schema lexical forms for xsd:boolean, written as Turtle
   export type Encoded = "true" | "false"

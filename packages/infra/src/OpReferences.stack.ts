@@ -54,11 +54,6 @@ export class SecretReferencesError extends S.TaggedError<SecretReferencesError, 
   }
 }
 
-/**
- * `SecretReferencesError` on the wire.
- *
- * @category errors
- */
 export declare namespace SecretReferencesError {
   /**
    * The encoded form accepted by the `SecretReferencesError` schema, with `cause`.
@@ -99,11 +94,6 @@ export class ReferenceFileUnreadable extends S.TaggedError<ReferenceFileUnreadab
   }
 }
 
-/**
- * `ReferenceFileUnreadable` on the wire.
- *
- * @category errors
- */
 export declare namespace ReferenceFileUnreadable {
   /**
    * The encoded form accepted by the `ReferenceFileUnreadable` schema, with `file`, `cause`.

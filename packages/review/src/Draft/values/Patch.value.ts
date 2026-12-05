@@ -61,7 +61,6 @@ export const Patch = PatchKind.toTaggedUnion("kind")({
 }).pipe($I.annotate("Patch", { description: "What one press did to one row" }))
 
 export type Patch = typeof Patch.Type
-/** Each case of `Patch`, and `Patch` as it is encoded. */
 export declare namespace Patch {
   /** The proposed fix taken, and whether an undone rule fix was put back in force with it. */
   export type Accept = Extract<Patch, { readonly kind: "Accept" }>

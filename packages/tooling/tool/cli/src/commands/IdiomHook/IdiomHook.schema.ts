@@ -44,11 +44,6 @@ export class IdiomEditHookInput extends S.Opaque<IdiomEditHookInput, { readonly 
   )
 ) {}
 
-/**
- * `IdiomEditHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomEditHookInput {
   /**
    * The encoded form accepted by the `IdiomEditHookInput` schema.
@@ -86,11 +81,6 @@ export class IdiomWriteHookInput extends S.Opaque<IdiomWriteHookInput, { readonl
   )
 ) {}
 
-/**
- * `IdiomWriteHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomWriteHookInput {
   /**
    * The encoded form accepted by the `IdiomWriteHookInput` schema.
@@ -160,11 +150,6 @@ export class IdiomHookOutput extends S.Opaque<IdiomHookOutput, { readonly brand:
   )
 ) {}
 
-/**
- * `IdiomHookOutput` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomHookOutput {
   /**
    * The encoded form accepted by the `IdiomHookOutput` schema, with `hookSpecificOutput`, `hookEventName`, `additionalContext`.
@@ -203,11 +188,6 @@ export class IdiomScanSource extends S.Opaque<IdiomScanSource, { readonly brand:
   )
 ) {}
 
-/**
- * `IdiomScanSource` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomScanSource {
   /**
    * The encoded form accepted by the `IdiomScanSource` schema, with `file`, `text`, `written`.

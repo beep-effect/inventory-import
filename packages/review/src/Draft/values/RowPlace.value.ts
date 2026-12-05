@@ -26,11 +26,6 @@ export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
   $I.annotate("RowPlaceKind", { description: "open, kept over its rivals, or left out" })
 )
 
-/**
- * The decoded value of `RowPlaceKind`.
- *
- * @category models
- */
 export type RowPlaceKind = typeof RowPlaceKind.Type
 /**
  * `RowPlaceKind` as it is stored.
@@ -79,11 +74,6 @@ export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(Open, Kept, Lef
   $I.annotate("RowPlace", { description: "Where a row stands by the person's own word" })
 )
 
-/**
- * The decoded value of `RowPlace`.
- *
- * @category models
- */
 export type RowPlace = typeof RowPlace.Type
 /**
  * Each case of `RowPlace`, and `RowPlace` as it is stored.

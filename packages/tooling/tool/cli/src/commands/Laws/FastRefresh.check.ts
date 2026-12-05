@@ -117,15 +117,14 @@ export const FastRefreshFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `FastRefreshFinding`.
- *
- * @category models
- */
 export type FastRefreshFinding = typeof FastRefreshFinding.Type
 
-/** The encoded value of `FastRefreshFinding`, written out, and each of its cases. */
 export declare namespace FastRefreshFinding {
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<FastRefreshFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `FastRefreshFinding` is available as `Encoded`.
@@ -142,6 +141,11 @@ export declare namespace FastRefreshFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `broken`.
+   *
+   * @category models
+   */
   export type Refused = Extract<FastRefreshFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `FastRefreshFinding` is available as `Encoded`.
@@ -159,6 +163,11 @@ export declare namespace FastRefreshFinding {
       readonly broken: boolean
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<FastRefreshFinding, { readonly _tag: "Unreadable" }>
   /**
    * The wire representation of the `Unreadable` case of `FastRefreshFinding` is available as `Encoded`.
@@ -176,6 +185,11 @@ export declare namespace FastRefreshFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<FastRefreshFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `FastRefreshFinding` is available as `Encoded`.
@@ -193,6 +207,11 @@ export declare namespace FastRefreshFinding {
       readonly place: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<FastRefreshFinding, { readonly _tag: "Standing" }>
   /**
    * The wire representation of the `Standing` case of `FastRefreshFinding` is available as `Encoded`.
@@ -212,6 +231,11 @@ export declare namespace FastRefreshFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<FastRefreshFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `FastRefreshFinding` is available as `Encoded`.
@@ -229,6 +253,11 @@ export declare namespace FastRefreshFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `FastRefreshFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<FastRefreshFinding, { readonly _tag: "Silenced" }>
   /**
    * The wire representation of the `Silenced` case of `FastRefreshFinding` is available as `Encoded`.

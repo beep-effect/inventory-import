@@ -200,15 +200,14 @@ export const PromiseFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PromiseFinding`.
- *
- * @category models
- */
 export type PromiseFinding = typeof PromiseFinding.Type
 
-/** The encoded value of `PromiseFinding`, written out, and each of its cases. */
 export declare namespace PromiseFinding {
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<PromiseFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `PromiseFinding` is available as `Encoded`.
@@ -225,6 +224,11 @@ export declare namespace PromiseFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Broken"`.
+   *
+   * @category models
+   */
   export type Broken = Extract<PromiseFinding, { readonly _tag: "Broken" }>
   /**
    * The wire representation of the `Broken` case of `PromiseFinding` is available as `Encoded`.
@@ -241,6 +245,11 @@ export declare namespace PromiseFinding {
       readonly _tag: "Broken"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unfinished"`.
+   *
+   * @category models
+   */
   export type Unfinished = Extract<PromiseFinding, { readonly _tag: "Unfinished" }>
   /**
    * The wire representation of the `Unfinished` case of `PromiseFinding` is available as `Encoded`.
@@ -257,6 +266,11 @@ export declare namespace PromiseFinding {
       readonly _tag: "Unfinished"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<PromiseFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `PromiseFinding` is available as `Encoded`.
@@ -274,6 +288,11 @@ export declare namespace PromiseFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<PromiseFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `PromiseFinding` is available as `Encoded`.
@@ -292,6 +311,11 @@ export declare namespace PromiseFinding {
       readonly use: "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Typed"`.
+   *
+   * @category models
+   */
   export type Typed = Extract<PromiseFinding, { readonly _tag: "Typed" }>
   /**
    * The wire representation of the `Typed` case of `PromiseFinding` is available as `Encoded`.
@@ -310,6 +334,11 @@ export declare namespace PromiseFinding {
       readonly note: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Checked"`.
+   *
+   * @category models
+   */
   export type Checked = Extract<PromiseFinding, { readonly _tag: "Checked" }>
   /**
    * The wire representation of the `Checked` case of `PromiseFinding` is available as `Encoded`.
@@ -328,6 +357,11 @@ export declare namespace PromiseFinding {
       readonly code: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unchecked"`.
+   *
+   * @category models
+   */
   export type Unchecked = Extract<PromiseFinding, { readonly _tag: "Unchecked" }>
   /**
    * The wire representation of the `Unchecked` case of `PromiseFinding` is available as `Encoded`.
@@ -346,6 +380,11 @@ export declare namespace PromiseFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<PromiseFinding, { readonly _tag: "Silenced" }>
   /**
    * The wire representation of the `Silenced` case of `PromiseFinding` is available as `Encoded`.
@@ -364,6 +403,11 @@ export declare namespace PromiseFinding {
       readonly directive: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Loosened"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Loosened = Extract<PromiseFinding, { readonly _tag: "Loosened" }>
   /**
    * The wire representation of the `Loosened` case of `PromiseFinding` is available as `Encoded`.
@@ -381,6 +425,11 @@ export declare namespace PromiseFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Skipped"`.
+   *
+   * @category models
+   */
   export type Skipped = Extract<PromiseFinding, { readonly _tag: "Skipped" }>
   /**
    * The wire representation of the `Skipped` case of `PromiseFinding` is available as `Encoded`.
@@ -399,6 +448,11 @@ export declare namespace PromiseFinding {
       readonly read: number
     }
   }
+  /**
+   * Narrows `PromiseFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<PromiseFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `PromiseFinding` is available as `Encoded`.

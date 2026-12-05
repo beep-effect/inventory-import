@@ -118,13 +118,7 @@ export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
   $I.annotate("ReleaseKind", { description: "Which part of the version a release moves" })
 )
 
-/**
- * The decoded value of `ReleaseKind`.
- *
- * @category models
- */
 export type ReleaseKind = typeof ReleaseKind.Type
-/** `ReleaseKind` on the wire. */
 export declare namespace ReleaseKind {
   /**
    * The encoded form accepted by the `ReleaseKind` schema, with `from`.
@@ -224,14 +218,13 @@ export const ReleaseFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ReleaseFinding", { description: "The release made, or why none was" }))
 
-/**
- * The decoded value of `ReleaseFinding`.
- *
- * @category models
- */
 export type ReleaseFinding = typeof ReleaseFinding.Type
-/** `ReleaseFinding` on the wire. */
 export declare namespace ReleaseFinding {
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Released"`.
+   *
+   * @category models
+   */
   export type Released = Extract<ReleaseFinding, { readonly _tag: "Released" }>
   /**
    * The wire representation of the `Released` case of `ReleaseFinding` is available as `Encoded`.
@@ -252,6 +245,11 @@ export declare namespace ReleaseFinding {
       readonly changed: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Dirty"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Dirty = Extract<ReleaseFinding, { readonly _tag: "Dirty" }>
   /**
    * The wire representation of the `Dirty` case of `ReleaseFinding` is available as `Encoded`.
@@ -269,6 +267,11 @@ export declare namespace ReleaseFinding {
       readonly files: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"WrongBranch"`.
+   *
+   * @category models
+   */
   export type WrongBranch = Extract<ReleaseFinding, { readonly _tag: "WrongBranch" }>
   /**
    * The wire representation of the `WrongBranch` case of `ReleaseFinding` is available as `Encoded`.
@@ -287,6 +290,11 @@ export declare namespace ReleaseFinding {
       readonly kind: ReleaseKind.Encoded
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotHigher"`.
+   *
+   * @category models
+   */
   export type NotHigher = Extract<ReleaseFinding, { readonly _tag: "NotHigher" }>
   /**
    * The wire representation of the `NotHigher` case of `ReleaseFinding` is available as `Encoded`.
@@ -305,6 +313,11 @@ export declare namespace ReleaseFinding {
       readonly highest: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NoPatchBase"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type NoPatchBase = Extract<ReleaseFinding, { readonly _tag: "NoPatchBase" }>
   /**
    * The wire representation of the `NoPatchBase` case of `ReleaseFinding` is available as `Encoded`.
@@ -322,6 +335,11 @@ export declare namespace ReleaseFinding {
       readonly branch: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NothingNew"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NothingNew = Extract<ReleaseFinding, { readonly _tag: "NothingNew" }>
   /**
    * The wire representation of the `NothingNew` case of `ReleaseFinding` is available as `Encoded`.
@@ -339,6 +357,11 @@ export declare namespace ReleaseFinding {
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotOnMain"`. Read the decoded payload from `commits`.
+   *
+   * @category models
+   */
   export type NotOnMain = Extract<ReleaseFinding, { readonly _tag: "NotOnMain" }>
   /**
    * The wire representation of the `NotOnMain` case of `ReleaseFinding` is available as `Encoded`.
@@ -356,6 +379,11 @@ export declare namespace ReleaseFinding {
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Merged"`. Read the decoded payload from `commits`.
+   *
+   * @category models
+   */
   export type Merged = Extract<ReleaseFinding, { readonly _tag: "Merged" }>
   /**
    * The wire representation of the `Merged` case of `ReleaseFinding` is available as `Encoded`.
@@ -373,6 +401,11 @@ export declare namespace ReleaseFinding {
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotOriginMain"`.
+   *
+   * @category models
+   */
   export type NotOriginMain = Extract<ReleaseFinding, { readonly _tag: "NotOriginMain" }>
   /**
    * The wire representation of the `NotOriginMain` case of `ReleaseFinding` is available as `Encoded`.
@@ -391,6 +424,11 @@ export declare namespace ReleaseFinding {
       readonly there: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Behind"`.
+   *
+   * @category models
+   */
   export type Behind = Extract<ReleaseFinding, { readonly _tag: "Behind" }>
   /**
    * The wire representation of the `Behind` case of `ReleaseFinding` is available as `Encoded`.
@@ -409,6 +447,11 @@ export declare namespace ReleaseFinding {
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"CheckFailed"`. Read the decoded payload from `code`.
+   *
+   * @category models
+   */
   export type CheckFailed = Extract<ReleaseFinding, { readonly _tag: "CheckFailed" }>
   /**
    * The wire representation of the `CheckFailed` case of `ReleaseFinding` is available as `Encoded`.
@@ -426,6 +469,11 @@ export declare namespace ReleaseFinding {
       readonly code: number
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"BaseRefused"`.
+   *
+   * @category models
+   */
   export type BaseRefused = Extract<ReleaseFinding, { readonly _tag: "BaseRefused" }>
   /**
    * The wire representation of the `BaseRefused` case of `ReleaseFinding` is available as `Encoded`.
@@ -444,6 +492,11 @@ export declare namespace ReleaseFinding {
       readonly why: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"GitFailed"`.
+   *
+   * @category models
+   */
   export type GitFailed = Extract<ReleaseFinding, { readonly _tag: "GitFailed" }>
   /**
    * The wire representation of the `GitFailed` case of `ReleaseFinding` is available as `Encoded`.
@@ -1064,14 +1117,13 @@ export const TagFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("TagFinding", { description: "Whether a tag may deploy production" }))
 
-/**
- * The decoded value of `TagFinding`.
- *
- * @category models
- */
 export type TagFinding = typeof TagFinding.Type
-/** `TagFinding` on the wire. */
 export declare namespace TagFinding {
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"MayDeploy"`.
+   *
+   * @category models
+   */
   export type MayDeploy = Extract<TagFinding, { readonly _tag: "MayDeploy" }>
   /**
    * The wire representation of the `MayDeploy` case of `TagFinding` is available as `Encoded`.
@@ -1091,6 +1143,11 @@ export declare namespace TagFinding {
       readonly changed: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NoTag"`.
+   *
+   * @category models
+   */
   export type NoTag = Extract<TagFinding, { readonly _tag: "NoTag" }>
   /**
    * The wire representation of the `NoTag` case of `TagFinding` is available as `Encoded`.
@@ -1109,6 +1166,11 @@ export declare namespace TagFinding {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"Moved"`.
+   *
+   * @category models
+   */
   export type Moved = Extract<TagFinding, { readonly _tag: "Moved" }>
   /**
    * The wire representation of the `Moved` case of `TagFinding` is available as `Encoded`.
@@ -1127,6 +1189,11 @@ export declare namespace TagFinding {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAReleaseBranch"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type NotAReleaseBranch = Extract<TagFinding, { readonly _tag: "NotAReleaseBranch" }>
   /**
    * The wire representation of the `NotAReleaseBranch` case of `TagFinding` is available as `Encoded`.
@@ -1144,6 +1211,11 @@ export declare namespace TagFinding {
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"SeveralTags"`.
+   *
+   * @category models
+   */
   export type SeveralTags = Extract<TagFinding, { readonly _tag: "SeveralTags" }>
   /**
    * The wire representation of the `SeveralTags` case of `TagFinding` is available as `Encoded`.
@@ -1162,6 +1234,11 @@ export declare namespace TagFinding {
       readonly tags: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAVersion"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NotAVersion = Extract<TagFinding, { readonly _tag: "NotAVersion" }>
   /**
    * The wire representation of the `NotAVersion` case of `TagFinding` is available as `Encoded`.
@@ -1179,6 +1256,11 @@ export declare namespace TagFinding {
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAnnotated"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NotAnnotated = Extract<TagFinding, { readonly _tag: "NotAnnotated" }>
   /**
    * The wire representation of the `NotAnnotated` case of `TagFinding` is available as `Encoded`.
@@ -1196,6 +1278,11 @@ export declare namespace TagFinding {
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotOnBranch"`.
+   *
+   * @category models
+   */
   export type NotOnBranch = Extract<TagFinding, { readonly _tag: "NotOnBranch" }>
   /**
    * The wire representation of the `NotOnBranch` case of `TagFinding` is available as `Encoded`.
@@ -1214,6 +1301,11 @@ export declare namespace TagFinding {
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"OnMain"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type OnMain = Extract<TagFinding, { readonly _tag: "OnMain" }>
   /**
    * The wire representation of the `OnMain` case of `TagFinding` is available as `Encoded`.
@@ -1231,6 +1323,11 @@ export declare namespace TagFinding {
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAReleaseCommit"`.
+   *
+   * @category models
+   */
   export type NotAReleaseCommit = Extract<TagFinding, { readonly _tag: "NotAReleaseCommit" }>
   /**
    * The wire representation of the `NotAReleaseCommit` case of `TagFinding` is available as `Encoded`.
@@ -1249,6 +1346,11 @@ export declare namespace TagFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"OtherLine"`.
+   *
+   * @category models
+   */
   export type OtherLine = Extract<TagFinding, { readonly _tag: "OtherLine" }>
   /**
    * The wire representation of the `OtherLine` case of `TagFinding` is available as `Encoded`.
@@ -1267,6 +1369,11 @@ export declare namespace TagFinding {
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"CarriesMore"`.
+   *
+   * @category models
+   */
   export type CarriesMore = Extract<TagFinding, { readonly _tag: "CarriesMore" }>
   /**
    * The wire representation of the `CarriesMore` case of `TagFinding` is available as `Encoded`.
@@ -1285,6 +1392,11 @@ export declare namespace TagFinding {
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"UnderRefused"`.
+   *
+   * @category models
+   */
   export type UnderRefused = Extract<TagFinding, { readonly _tag: "UnderRefused" }>
   /**
    * The wire representation of the `UnderRefused` case of `TagFinding` is available as `Encoded`.
@@ -1303,6 +1415,11 @@ export declare namespace TagFinding {
       readonly before: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"CannotTell"`.
+   *
+   * @category models
+   */
   export type CannotTell = Extract<TagFinding, { readonly _tag: "CannotTell" }>
   /**
    * The wire representation of the `CannotTell` case of `TagFinding` is available as `Encoded`.

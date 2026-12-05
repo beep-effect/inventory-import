@@ -78,14 +78,8 @@ export const NamedFileKind = LiteralKit(["screen", "component"]).pipe(
   $I.annotate("NamedFileKind", { description: "The ending of a file the component-names law reads" })
 )
 
-/**
- * The decoded value of `NamedFileKind`.
- *
- * @category models
- */
 export type NamedFileKind = typeof NamedFileKind.Type
 
-/** The encoded value of `NamedFileKind`, written out. */
 export declare namespace NamedFileKind {
   /**
    * The encoded form accepted by the `NamedFileKind` schema.
@@ -111,11 +105,6 @@ export const NameFault = LiteralKit(["Second", "Constant", "Nested", "Unnamed", 
   $I.annotate("NameFault", { description: "What is wrong with a component's name, for its file" })
 )
 
-/**
- * The decoded value of `NameFault`.
- *
- * @category models
- */
 export type NameFault = typeof NameFault.Type
 
 export declare namespace NameFault {

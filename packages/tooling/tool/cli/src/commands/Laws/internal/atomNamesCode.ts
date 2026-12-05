@@ -76,11 +76,6 @@ export const AtomNameFault = LiteralKit(["Keyed", "Scoped", "Suffix"]).pipe(
   $I.annotate("AtomNameFault", { description: "What is wrong with an exported name of an atoms file" })
 )
 
-/**
- * The decoded value of `AtomNameFault`.
- *
- * @category models
- */
 export type AtomNameFault = typeof AtomNameFault.Type
 
 export declare namespace AtomNameFault {
@@ -163,11 +158,6 @@ export const Maker = LiteralKit(["Keyed", "Scoped", "Other"]).pipe(
   $I.annotate("Maker", { description: "How an exported value of an atoms file is made, as the law reads it" })
 )
 
-/**
- * The decoded value of `Maker`.
- *
- * @category models
- */
 export type Maker = typeof Maker.Type
 
 export declare namespace Maker {

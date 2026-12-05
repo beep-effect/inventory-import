@@ -62,18 +62,8 @@ export const UnionsForm = LiteralKit(["Compare", "Union"]).pipe(
   })
 )
 
-/**
- * The decoded value of `UnionsForm`.
- *
- * @category models
- */
 export type UnionsForm = typeof UnionsForm.Type
 
-/**
- * The encoded value of `UnionsForm`, written out.
- *
- * @category models
- */
 export declare namespace UnionsForm {
   /**
    * The encoded form accepted by the `UnionsForm` schema, with `line`, `form`.

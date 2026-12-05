@@ -132,7 +132,6 @@ export const Status = LiteralKit(["open", "graduated", "dropped"]).pipe(
   $I.annotate("Status", { description: "Open, graduated into a package, or dropped" })
 )
 export type Status = typeof Status.Type
-/** `Status` on the wire. */
 export declare namespace Status {
   /**
    * The encoded form accepted by the `Status` schema, with `brand`.
@@ -219,14 +218,13 @@ export const Ending = S.TaggedUnion({
   Dropped: {}
 }).pipe($I.annotate("Ending", { description: "Graduated to a place in the repository, or dropped" }))
 
-/**
- * The decoded value of `Ending`.
- *
- * @category models
- */
 export type Ending = typeof Ending.Type
-/** `Ending` on the wire. */
 export declare namespace Ending {
+  /**
+   * Narrows `Ending` to records whose `_tag` is `"Graduated"`. Read the decoded payload from `to`.
+   *
+   * @category models
+   */
   export type Graduated = Extract<Ending, { readonly _tag: "Graduated" }>
   /**
    * The wire representation of the `Graduated` case of `Ending` is available as `Encoded`.
@@ -244,6 +242,11 @@ export declare namespace Ending {
       readonly to: string
     }
   }
+  /**
+   * Narrows `Ending` to records whose `_tag` is `"Dropped"`.
+   *
+   * @category models
+   */
   export type Dropped = Extract<Ending, { readonly _tag: "Dropped" }>
   /**
    * The wire representation of the `Dropped` case of `Ending` is available as `Encoded`.
@@ -404,14 +407,13 @@ export const ScratchFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ScratchFinding", { description: "What a scratch command made, found, listed or ended" }))
 
-/**
- * The decoded value of `ScratchFinding`.
- *
- * @category models
- */
 export type ScratchFinding = typeof ScratchFinding.Type
-/** `ScratchFinding` on the wire. */
 export declare namespace ScratchFinding {
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Created"`.
+   *
+   * @category models
+   */
   export type Created = Extract<ScratchFinding, { readonly _tag: "Created" }>
   /**
    * The wire representation of the `Created` case of `ScratchFinding` is available as `Encoded`.
@@ -431,6 +433,11 @@ export declare namespace ScratchFinding {
       readonly files: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Next"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Next = Extract<ScratchFinding, { readonly _tag: "Next" }>
   /**
    * The wire representation of the `Next` case of `ScratchFinding` is available as `Encoded`.
@@ -448,6 +455,11 @@ export declare namespace ScratchFinding {
       readonly text: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"None"`.
+   *
+   * @category models
+   */
   export type None = Extract<ScratchFinding, { readonly _tag: "None" }>
   /**
    * The wire representation of the `None` case of `ScratchFinding` is available as `Encoded`.
@@ -464,6 +476,11 @@ export declare namespace ScratchFinding {
       readonly _tag: "None"
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Listed"`. Read the decoded payload from `open`.
+   *
+   * @category models
+   */
   export type Listed = Extract<ScratchFinding, { readonly _tag: "Listed" }>
   /**
    * The wire representation of the `Listed` case of `ScratchFinding` is available as `Encoded`.
@@ -481,6 +498,11 @@ export declare namespace ScratchFinding {
       readonly open: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Open"`.
+   *
+   * @category models
+   */
   export type Open = Extract<ScratchFinding, { readonly _tag: "Open" }>
   /**
    * The wire representation of the `Open` case of `ScratchFinding` is available as `Encoded`.
@@ -502,6 +524,11 @@ export declare namespace ScratchFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Warned"`.
+   *
+   * @category models
+   */
   export type Warned = Extract<ScratchFinding, { readonly _tag: "Warned" }>
   /**
    * The wire representation of the `Warned` case of `ScratchFinding` is available as `Encoded`.
@@ -520,6 +547,11 @@ export declare namespace ScratchFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Learned"`. Read the decoded payload from `ended`.
+   *
+   * @category models
+   */
   export type Learned = Extract<ScratchFinding, { readonly _tag: "Learned" }>
   /**
    * The wire representation of the `Learned` case of `ScratchFinding` is available as `Encoded`.
@@ -537,6 +569,11 @@ export declare namespace ScratchFinding {
       readonly ended: Ended.Encoded
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Kept"`.
+   *
+   * @category models
+   */
   export type Kept = Extract<ScratchFinding, { readonly _tag: "Kept" }>
   /**
    * The wire representation of the `Kept` case of `ScratchFinding` is available as `Encoded`.
@@ -555,6 +592,11 @@ export declare namespace ScratchFinding {
       readonly dependencies: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ScratchFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `ScratchFinding` is available as `Encoded`.
@@ -572,6 +614,11 @@ export declare namespace ScratchFinding {
       readonly problems: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Problem"`.
+   *
+   * @category models
+   */
   export type Problem = Extract<ScratchFinding, { readonly _tag: "Problem" }>
   /**
    * The wire representation of the `Problem` case of `ScratchFinding` is available as `Encoded`.
@@ -590,6 +637,11 @@ export declare namespace ScratchFinding {
       readonly message: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Typed"`. Read the decoded payload from `experiments`.
+   *
+   * @category models
+   */
   export type Typed = Extract<ScratchFinding, { readonly _tag: "Typed" }>
   /**
    * The wire representation of the `Typed` case of `ScratchFinding` is available as `Encoded`.
@@ -607,6 +659,11 @@ export declare namespace ScratchFinding {
       readonly experiments: number
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"TestsPassed"`.
+   *
+   * @category models
+   */
   export type TestsPassed = Extract<ScratchFinding, { readonly _tag: "TestsPassed" }>
   /**
    * The wire representation of the `TestsPassed` case of `ScratchFinding` is available as `Encoded`.
@@ -625,6 +682,11 @@ export declare namespace ScratchFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"TestsFailed"`.
+   *
+   * @category models
+   */
   export type TestsFailed = Extract<ScratchFinding, { readonly _tag: "TestsFailed" }>
   /**
    * The wire representation of the `TestsFailed` case of `ScratchFinding` is available as `Encoded`.
@@ -643,6 +705,11 @@ export declare namespace ScratchFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"NoTests"`.
+   *
+   * @category models
+   */
   export type NoTests = Extract<ScratchFinding, { readonly _tag: "NoTests" }>
   /**
    * The wire representation of the `NoTests` case of `ScratchFinding` is available as `Encoded`.
@@ -662,6 +729,11 @@ export declare namespace ScratchFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"TypeErrors"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type TypeErrors = Extract<ScratchFinding, { readonly _tag: "TypeErrors" }>
   /**
    * The wire representation of the `TypeErrors` case of `ScratchFinding` is available as `Encoded`.
@@ -679,6 +751,11 @@ export declare namespace ScratchFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `ScratchFinding` to records whose `_tag` is `"Over"`.
+   *
+   * @category models
+   */
   export type Over = Extract<ScratchFinding, { readonly _tag: "Over" }>
   /**
    * The wire representation of the `Over` case of `ScratchFinding` is available as `Encoded`.

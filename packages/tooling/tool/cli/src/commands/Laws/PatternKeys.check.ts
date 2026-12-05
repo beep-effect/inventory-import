@@ -110,18 +110,17 @@ export const PatternKeysFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PatternKeysFinding`.
- *
- * @category models
- */
 export type PatternKeysFinding = typeof PatternKeysFinding.Type
 
 /** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
 type LedgerStandingEncoded = Standing.Encoded
 
-/** The encoded value of `PatternKeysFinding`, written out, and each of its cases. */
 export declare namespace PatternKeysFinding {
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<PatternKeysFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `PatternKeysFinding` is available as `Encoded`.
@@ -140,6 +139,11 @@ export declare namespace PatternKeysFinding {
       readonly listed: number
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Broken"`.
+   *
+   * @category models
+   */
   export type Broken = Extract<PatternKeysFinding, { readonly _tag: "Broken" }>
   /**
    * The wire representation of the `Broken` case of `PatternKeysFinding` is available as `Encoded`.
@@ -156,6 +160,11 @@ export declare namespace PatternKeysFinding {
       readonly _tag: "Broken"
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Unheld"`.
+   *
+   * @category models
+   */
   export type Unheld = Extract<PatternKeysFinding, { readonly _tag: "Unheld" }>
   /**
    * The wire representation of the `Unheld` case of `PatternKeysFinding` is available as `Encoded`.
@@ -172,6 +181,11 @@ export declare namespace PatternKeysFinding {
       readonly _tag: "Unheld"
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"OneFileKey"`.
+   *
+   * @category models
+   */
   export type OneFileKey = Extract<PatternKeysFinding, { readonly _tag: "OneFileKey" }>
   /**
    * The wire representation of the `OneFileKey` case of `PatternKeysFinding` is available as `Encoded`.
@@ -192,6 +206,11 @@ export declare namespace PatternKeysFinding {
       readonly advice: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"WrongTarget"`.
+   *
+   * @category models
+   */
   export type WrongTarget = Extract<PatternKeysFinding, { readonly _tag: "WrongTarget" }>
   /**
    * The wire representation of the `WrongTarget` case of `PatternKeysFinding` is available as `Encoded`.
@@ -212,6 +231,11 @@ export declare namespace PatternKeysFinding {
       readonly wanted: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"NotOpened"`.
+   *
+   * @category models
+   */
   export type NotOpened = Extract<PatternKeysFinding, { readonly _tag: "NotOpened" }>
   /**
    * The wire representation of the `NotOpened` case of `PatternKeysFinding` is available as `Encoded`.
@@ -234,6 +258,11 @@ export declare namespace PatternKeysFinding {
       readonly source: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"NotAPath"`.
+   *
+   * @category models
+   */
   export type NotAPath = Extract<PatternKeysFinding, { readonly _tag: "NotAPath" }>
   /**
    * The wire representation of the `NotAPath` case of `PatternKeysFinding` is available as `Encoded`.
@@ -252,6 +281,11 @@ export declare namespace PatternKeysFinding {
       readonly key: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<PatternKeysFinding, { readonly _tag: "Standing" }>
   /**
    * The wire representation of the `Standing` case of `PatternKeysFinding` is available as `Encoded`.
@@ -271,6 +305,11 @@ export declare namespace PatternKeysFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `PatternKeysFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<PatternKeysFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `PatternKeysFinding` is available as `Encoded`.

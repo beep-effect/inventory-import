@@ -79,14 +79,13 @@ export const VendorCheckFinding = S.TaggedUnion({
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
 }).pipe($I.annotate("VendorCheckFinding", { description: "The kit matching its record, or each way a file does not" }))
 
-/**
- * The decoded value of `VendorCheckFinding`.
- *
- * @category models
- */
 export type VendorCheckFinding = typeof VendorCheckFinding.Type
-/** `VendorCheckFinding` on the wire. */
 export declare namespace VendorCheckFinding {
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Matched"`.
+   *
+   * @category models
+   */
   export type Matched = Extract<VendorCheckFinding, { readonly _tag: "Matched" }>
   /**
    * The wire representation of the `Matched` case of `VendorCheckFinding` is available as `Encoded`.
@@ -106,6 +105,11 @@ export declare namespace VendorCheckFinding {
       readonly againstSource: boolean
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Patched"`.
+   *
+   * @category models
+   */
   export type Patched = Extract<VendorCheckFinding, { readonly _tag: "Patched" }>
   /**
    * The wire representation of the `Patched` case of `VendorCheckFinding` is available as `Encoded`.
@@ -125,6 +129,11 @@ export declare namespace VendorCheckFinding {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Missing"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Missing = Extract<VendorCheckFinding, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `VendorCheckFinding` is available as `Encoded`.
@@ -142,6 +151,11 @@ export declare namespace VendorCheckFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"NoProvenance"`.
+   *
+   * @category models
+   */
   export type NoProvenance = Extract<VendorCheckFinding, { readonly _tag: "NoProvenance" }>
   /**
    * The wire representation of the `NoProvenance` case of `VendorCheckFinding` is available as `Encoded`.
@@ -160,6 +174,11 @@ export declare namespace VendorCheckFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Changed"`.
+   *
+   * @category models
+   */
   export type Changed = Extract<VendorCheckFinding, { readonly _tag: "Changed" }>
   /**
    * The wire representation of the `Changed` case of `VendorCheckFinding` is available as `Encoded`.
@@ -178,6 +197,11 @@ export declare namespace VendorCheckFinding {
       readonly sha256: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"HashDiffers"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type HashDiffers = Extract<VendorCheckFinding, { readonly _tag: "HashDiffers" }>
   /**
    * The wire representation of the `HashDiffers` case of `VendorCheckFinding` is available as `Encoded`.
@@ -195,6 +219,11 @@ export declare namespace VendorCheckFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"PatchEqualsUpstream"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type PatchEqualsUpstream = Extract<VendorCheckFinding, { readonly _tag: "PatchEqualsUpstream" }>
   /**
    * The wire representation of the `PatchEqualsUpstream` case of `VendorCheckFinding` is available as `Encoded`.
@@ -212,6 +241,11 @@ export declare namespace VendorCheckFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"PatchWithoutReason"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type PatchWithoutReason = Extract<VendorCheckFinding, { readonly _tag: "PatchWithoutReason" }>
   /**
    * The wire representation of the `PatchWithoutReason` case of `VendorCheckFinding` is available as `Encoded`.
@@ -229,6 +263,11 @@ export declare namespace VendorCheckFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"PatchUnsaid"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type PatchUnsaid = Extract<VendorCheckFinding, { readonly _tag: "PatchUnsaid" }>
   /**
    * The wire representation of the `PatchUnsaid` case of `VendorCheckFinding` is available as `Encoded`.
@@ -246,6 +285,11 @@ export declare namespace VendorCheckFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"SourceHashWrong"`.
+   *
+   * @category models
+   */
   export type SourceHashWrong = Extract<VendorCheckFinding, { readonly _tag: "SourceHashWrong" }>
   /**
    * The wire representation of the `SourceHashWrong` case of `VendorCheckFinding` is available as `Encoded`.
@@ -264,6 +308,11 @@ export declare namespace VendorCheckFinding {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Stray"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Stray = Extract<VendorCheckFinding, { readonly _tag: "Stray" }>
   /**
    * The wire representation of the `Stray` case of `VendorCheckFinding` is available as `Encoded`.
@@ -281,6 +330,11 @@ export declare namespace VendorCheckFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"ExportsDiffer"`. Read the decoded payload from `where`.
+   *
+   * @category models
+   */
   export type ExportsDiffer = Extract<VendorCheckFinding, { readonly _tag: "ExportsDiffer" }>
   /**
    * The wire representation of the `ExportsDiffer` case of `VendorCheckFinding` is available as `Encoded`.
@@ -298,6 +352,11 @@ export declare namespace VendorCheckFinding {
       readonly where: string
     }
   }
+  /**
+   * Narrows `VendorCheckFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<VendorCheckFinding, { readonly _tag: "Failed" }>
   /**
    * The wire representation of the `Failed` case of `VendorCheckFinding` is available as `Encoded`.

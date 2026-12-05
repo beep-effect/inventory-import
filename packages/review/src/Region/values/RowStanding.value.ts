@@ -83,7 +83,6 @@ export const RowStanding = RowStandingKind.toTaggedUnion("kind")({
 }).pipe($I.annotate("RowStanding", { description: "What the caller says of a row before the person decides" }))
 
 export type RowStanding = typeof RowStanding.Type
-/** Each case of `RowStanding`, and `RowStanding` as it is encoded. */
 export declare namespace RowStanding {
   /** Nothing is wrong. */
   export type Open = Extract<RowStanding, { readonly kind: "Open" }>

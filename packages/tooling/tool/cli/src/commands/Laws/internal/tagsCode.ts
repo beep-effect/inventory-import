@@ -83,11 +83,6 @@ export const HowKind = LiteralKit([
   "IsTagged"
 ]).pipe($I.annotate("HowKind", { description: "How a _tag is told apart or built by hand" }))
 
-/**
- * The decoded value of `HowKind`.
- *
- * @category models
- */
 export type HowKind = typeof HowKind.Type
 
 export declare namespace HowKind {
@@ -898,8 +893,12 @@ export const TagsRead = S.TaggedUnion({
 
 export type TagsRead = typeof TagsRead.Type
 
-/** The encoded value of `TagsRead`, written out, and each of its cases. */
 export declare namespace TagsRead {
+  /**
+   * Narrows `TagsRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<TagsRead, { readonly _tag: "Read" }>
   /**
    * The wire representation of the `Read` case of `TagsRead` is available as `Encoded`.
@@ -920,6 +919,11 @@ export declare namespace TagsRead {
       readonly nestedMost: number
     }
   }
+  /**
+   * Narrows `TagsRead` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<TagsRead, { readonly _tag: "Stopped" }>
   /**
    * The wire representation of the `Stopped` case of `TagsRead` is available as `Encoded`.

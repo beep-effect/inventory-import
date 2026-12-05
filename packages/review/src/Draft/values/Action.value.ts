@@ -112,7 +112,6 @@ export const Action = ActionType.toTaggedUnion("type")({
 }).pipe($I.annotate("Action", { description: "One thing the person did on the review" }))
 
 export type Action = typeof Action.Type
-/** Each case of `Action`, and `Action` as it is encoded. */
 export declare namespace Action {
   /** Accept the proposed fix on these rows. */
   export type Accept = Extract<Action, { readonly type: "Accept" }>

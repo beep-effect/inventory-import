@@ -38,11 +38,6 @@ export class EnvAssignment extends S.Opaque<EnvAssignment, { readonly brand: uni
   }).pipe($I.annotate("EnvAssignment", { description: "An env-file line's name and value" }))
 ) {}
 
-/**
- * `EnvAssignment` on the wire.
- *
- * @category models
- */
 export declare namespace EnvAssignment {
   /**
    * The encoded form accepted by the `EnvAssignment` schema, with `name`, `value`.
@@ -77,18 +72,8 @@ export const EnvLine = S.Trim.pipe(
   $I.annotate("EnvLine", { description: "An env-file line read as its name and value" })
 )
 
-/**
- * The decoded value of `EnvLine`.
- *
- * @category models
- */
 export type EnvLine = typeof EnvLine.Type
 
-/**
- * `EnvLine` on the wire.
- *
- * @category models
- */
 export declare namespace EnvLine {
   /**
    * The encoded form accepted by the `EnvLine` schema.
@@ -137,18 +122,8 @@ export const ReferenceValue = S.Union([BareReference, QuotedReference]).pipe(
   $I.annotate("ReferenceValue", { description: "A bare or quoted 1Password reference from an env file" })
 )
 
-/**
- * The decoded value of `ReferenceValue`.
- *
- * @category models
- */
 export type ReferenceValue = typeof ReferenceValue.Type
 
-/**
- * `ReferenceValue` on the wire.
- *
- * @category models
- */
 export declare namespace ReferenceValue {
   /**
    * The encoded form accepted by the `ReferenceValue` schema, with `text`, `names`.

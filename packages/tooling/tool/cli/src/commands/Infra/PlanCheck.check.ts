@@ -59,14 +59,8 @@ export const PlanAction = LiteralKit(["create", "update", "adopted", "replace", 
   $I.annotate("PlanAction", { description: "What a plan does to one resource, in Alchemy's words" })
 )
 
-/**
- * The decoded value of `PlanAction`.
- *
- * @category models
- */
 export type PlanAction = typeof PlanAction.Type
 
-/** `PlanAction` as it is written. */
 export declare namespace PlanAction {
   /**
    * The encoded form accepted by the `PlanAction` schema.
@@ -112,15 +106,14 @@ export const PlanFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PlanFinding`.
- *
- * @category models
- */
 export type PlanFinding = typeof PlanFinding.Type
 
-/** `PlanFinding` as it is written, and each of its cases. */
 export declare namespace PlanFinding {
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"Keeps"`. Read the decoded payload from `resources`.
+   *
+   * @category models
+   */
   export type Keeps = Extract<PlanFinding, { readonly _tag: "Keeps" }>
   /**
    * The wire representation of the `Keeps` case of `PlanFinding` is available as `Encoded`.
@@ -138,6 +131,11 @@ export declare namespace PlanFinding {
       readonly resources: number
     }
   }
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"LosesDatabase"`. Read the decoded payload from `action`.
+   *
+   * @category models
+   */
   export type LosesDatabase = Extract<PlanFinding, { readonly _tag: "LosesDatabase" }>
   /**
    * The wire representation of the `LosesDatabase` case of `PlanFinding` is available as `Encoded`.
@@ -155,6 +153,11 @@ export declare namespace PlanFinding {
       readonly action: PlanAction.Encoded
     }
   }
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"LosesModels"`. Read the decoded payload from `action`.
+   *
+   * @category models
+   */
   export type LosesModels = Extract<PlanFinding, { readonly _tag: "LosesModels" }>
   /**
    * The wire representation of the `LosesModels` case of `PlanFinding` is available as `Encoded`.
@@ -172,6 +175,11 @@ export declare namespace PlanFinding {
       readonly action: PlanAction.Encoded
     }
   }
+  /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<PlanFinding, { readonly _tag: "Unreadable" }>
   /**
    * The wire representation of the `Unreadable` case of `PlanFinding` is available as `Encoded`.

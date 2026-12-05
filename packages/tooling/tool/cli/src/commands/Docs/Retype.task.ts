@@ -55,8 +55,12 @@ export const RetypeFinding = S.TaggedUnion({
 
 export type RetypeFinding = typeof RetypeFinding.Type
 
-/** `RetypeFinding` and each case, written out. */
 export declare namespace RetypeFinding {
+  /**
+   * Narrows `RetypeFinding` to records whose `_tag` is `"Retyped"`.
+   *
+   * @category models
+   */
   export type Retyped = Extract<RetypeFinding, { readonly _tag: "Retyped" }>
   /**
    * The wire representation of the `Retyped` case of `RetypeFinding` is available as `Encoded`.
@@ -77,6 +81,11 @@ export declare namespace RetypeFinding {
       readonly to: DocumentTypeName.Encoded
     }
   }
+  /**
+   * Narrows `RetypeFinding` to records whose `_tag` is `"Unchanged"`.
+   *
+   * @category models
+   */
   export type Unchanged = Extract<RetypeFinding, { readonly _tag: "Unchanged" }>
   /**
    * The wire representation of the `Unchanged` case of `RetypeFinding` is available as `Encoded`.

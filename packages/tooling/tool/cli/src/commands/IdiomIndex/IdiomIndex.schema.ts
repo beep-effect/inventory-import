@@ -34,11 +34,6 @@ export class IdiomIndexDirectory extends S.Opaque<IdiomIndexDirectory, { readonl
   )
 ) {}
 
-/**
- * `IdiomIndexDirectory` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomIndexDirectory {
   /**
    * The encoded form accepted by the `IdiomIndexDirectory` schema, with `repoRoot`, `directory`.
@@ -73,11 +68,6 @@ export class IdiomIndexFile extends S.Opaque<IdiomIndexFile, { readonly brand: u
   )
 ) {}
 
-/**
- * `IdiomIndexFile` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomIndexFile {
   /**
    * The encoded form accepted by the `IdiomIndexFile` schema, with `file`, `entries`, `content`.
@@ -145,11 +135,6 @@ export class IdiomIndexDrift extends S.Opaque<IdiomIndexDrift, { readonly brand:
   )
 ) {}
 
-/**
- * `IdiomIndexDrift` as it is written.
- *
- * @category models
- */
 export declare namespace IdiomIndexDrift {
   /**
    * The encoded form accepted by the `IdiomIndexDrift` schema, with `file`, `change`.

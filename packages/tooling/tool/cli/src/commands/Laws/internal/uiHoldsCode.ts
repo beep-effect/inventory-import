@@ -116,11 +116,6 @@ export const ExportForm = LiteralKit([
   "Value"
 ]).pipe($I.annotate("ExportForm", { description: "What one exported value of a UI file is, by its syntax" }))
 
-/**
- * The decoded value of `ExportForm`.
- *
- * @category models
- */
 export type ExportForm = typeof ExportForm.Type
 
 export declare namespace ExportForm {
@@ -201,8 +196,12 @@ export const UiExport = S.TaggedUnion({
 
 export type UiExport = typeof UiExport.Type
 
-/** The encoded value of `UiExport` and of each member, written out. */
 export declare namespace UiExport {
+  /**
+   * Narrows `UiExport` to records whose `_tag` is `"Own"`.
+   *
+   * @category models
+   */
   export type Own = Extract<UiExport, { readonly _tag: "Own" }>
   /**
    * The wire representation of the `Own` case of `UiExport` is available as `Encoded`.
@@ -222,6 +221,11 @@ export declare namespace UiExport {
       readonly form: OwnForm.Encoded
     }
   }
+  /**
+   * Narrows `UiExport` to records whose `_tag` is `"HandedOn"`.
+   *
+   * @category models
+   */
   export type HandedOn = Extract<UiExport, { readonly _tag: "HandedOn" }>
   /**
    * The wire representation of the `HandedOn` case of `UiExport` is available as `Encoded`.

@@ -90,18 +90,8 @@ export const AtomNamesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `AtomNamesFinding`.
- *
- * @category models
- */
 export type AtomNamesFinding = typeof AtomNamesFinding.Type
 
-/**
- * The encoded value of `AtomNamesFinding`, written out.
- *
- * @category models
- */
 export declare namespace AtomNamesFinding {
   /**
    * The encoded form accepted by the `AtomNamesFinding` schema.

@@ -89,15 +89,14 @@ export const ConflictMarkersFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ConflictMarkersFinding`.
- *
- * @category models
- */
 export type ConflictMarkersFinding = typeof ConflictMarkersFinding.Type
 
-/** The encoded value of `ConflictMarkersFinding`, written out, and each of its cases. */
 export declare namespace ConflictMarkersFinding {
+  /**
+   * Narrows `ConflictMarkersFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<ConflictMarkersFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `ConflictMarkersFinding` is available as `Encoded`.
@@ -114,6 +113,11 @@ export declare namespace ConflictMarkersFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `ConflictMarkersFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ConflictMarkersFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `ConflictMarkersFinding` is available as `Encoded`.
@@ -130,6 +134,11 @@ export declare namespace ConflictMarkersFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `ConflictMarkersFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<ConflictMarkersFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `ConflictMarkersFinding` is available as `Encoded`.

@@ -33,6 +33,11 @@ export const ComparedValue = S.TaggedUnion({
 )
 export type ComparedValue = typeof ComparedValue.Type
 export declare namespace ComparedValue {
+  /**
+   * Narrows `ComparedValue` to records whose `_tag` is `"Empty"`.
+   *
+   * @category models
+   */
   export type Empty = Extract<ComparedValue, { readonly _tag: "Empty" }>
   /**
    * The wire representation of the `Empty` case of `ComparedValue` is available as `Encoded`.
@@ -47,6 +52,11 @@ export declare namespace ComparedValue {
      */
     export type Encoded = { readonly _tag: "Empty" }
   }
+  /**
+   * Narrows `ComparedValue` to records whose `_tag` is `"Yes"`.
+   *
+   * @category models
+   */
   export type Yes = Extract<ComparedValue, { readonly _tag: "Yes" }>
   /**
    * The wire representation of the `Yes` case of `ComparedValue` is available as `Encoded`.
@@ -61,6 +71,11 @@ export declare namespace ComparedValue {
      */
     export type Encoded = { readonly _tag: "Yes" }
   }
+  /**
+   * Narrows `ComparedValue` to records whose `_tag` is `"No"`.
+   *
+   * @category models
+   */
   export type No = Extract<ComparedValue, { readonly _tag: "No" }>
   /**
    * The wire representation of the `No` case of `ComparedValue` is available as `Encoded`.
@@ -75,6 +90,11 @@ export declare namespace ComparedValue {
      */
     export type Encoded = { readonly _tag: "No" }
   }
+  /**
+   * Narrows `ComparedValue` to records whose `_tag` is `"Text"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Text = Extract<ComparedValue, { readonly _tag: "Text" }>
   /**
    * The wire representation of the `Text` case of `ComparedValue` is available as `Encoded`.
@@ -89,6 +109,11 @@ export declare namespace ComparedValue {
      */
     export type Encoded = { readonly _tag: "Text"; readonly text: CaseText.Encoded }
   }
+  /**
+   * Narrows `ComparedValue` to records whose `_tag` is `"Quantity"`.
+   *
+   * @category models
+   */
   export type Quantity = Extract<ComparedValue, { readonly _tag: "Quantity" }>
   /**
    * The wire representation of the `Quantity` case of `ComparedValue` is available as `Encoded`.
@@ -103,6 +128,11 @@ export declare namespace ComparedValue {
      */
     export type Encoded = { readonly _tag: "Quantity"; readonly count: Count.Encoded; readonly unit: string }
   }
+  /**
+   * Narrows `ComparedValue` to records whose `_tag` is `"Dollars"`. Read the decoded payload from `amount`.
+   *
+   * @category models
+   */
   export type Dollars = Extract<ComparedValue, { readonly _tag: "Dollars" }>
   /**
    * The wire representation of the `Dollars` case of `ComparedValue` is available as `Encoded`.

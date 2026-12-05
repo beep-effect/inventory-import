@@ -48,11 +48,6 @@ export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: 
   { description: "A source of a session's title, name or model could not be read" }
 ) {}
 
-/**
- * `LookupFailed` as it is written.
- *
- * @category models
- */
 export declare namespace LookupFailed {
   /**
    * The encoded form accepted by the `LookupFailed` schema, with `lookup`, `reason`.
@@ -84,11 +79,6 @@ export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol
   }).pipe($I.annotate("T3Thread", { description: "A T3 thread, as far as provenance reads it" }))
 ) {}
 
-/**
- * `T3Thread` as it is written.
- *
- * @category models
- */
 export declare namespace T3Thread {
   /**
    * The encoded form accepted by the `T3Thread` schema.
@@ -119,11 +109,6 @@ export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * `T3ThreadShow` as it is written.
- *
- * @category models
- */
 export declare namespace T3ThreadShow {
   /**
    * The encoded form accepted by the `T3ThreadShow` schema, with `thread`.
@@ -152,11 +137,6 @@ export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique 
   }).pipe($I.annotate("ClaudeIndex", { description: "A live Claude Code session's index file" }))
 ) {}
 
-/**
- * `ClaudeIndex` as it is written.
- *
- * @category models
- */
 export declare namespace ClaudeIndex {
   /**
    * The encoded form accepted by the `ClaudeIndex` schema, with `sessionId`, `name`, `entrypoint`.
@@ -185,11 +165,6 @@ export class ClaudeCustomTitle extends S.Opaque<ClaudeCustomTitle, { readonly br
   )
 ) {}
 
-/**
- * `ClaudeCustomTitle` as it is written.
- *
- * @category models
- */
 export declare namespace ClaudeCustomTitle {
   /**
    * The encoded form accepted by the `ClaudeCustomTitle` schema, with `customTitle`.
@@ -221,11 +196,6 @@ export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { reado
   }).pipe($I.annotate("ClaudeTranscriptLine", { description: "A transcript line's kind and model" }))
 ) {}
 
-/**
- * `ClaudeTranscriptLine` as it is written.
- *
- * @category models
- */
 export declare namespace ClaudeTranscriptLine {
   /**
    * The encoded form accepted by the `ClaudeTranscriptLine` schema, with `type`, `message`, `model`.
@@ -257,11 +227,6 @@ export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: u
   }).pipe($I.annotate("CodexThreadRow", { description: "A Codex thread's row, without its prompt" }))
 ) {}
 
-/**
- * `CodexThreadRow` as it is written.
- *
- * @category models
- */
 export declare namespace CodexThreadRow {
   /**
    * The encoded form accepted by the `CodexThreadRow` schema.
@@ -292,11 +257,6 @@ export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: u
   }).pipe($I.annotate("CodexIndexLine", { description: "A line of Codex's session index" }))
 ) {}
 
-/**
- * `CodexIndexLine` as it is written.
- *
- * @category models
- */
 export declare namespace CodexIndexLine {
   /**
    * The encoded form accepted by the `CodexIndexLine` schema, with `id`, `thread_name`.
@@ -328,11 +288,6 @@ export class PullRequest extends S.Opaque<PullRequest, { readonly brand: unique 
   }).pipe($I.annotate("PullRequest", { description: "A pull request, as far as provenance reads it" }))
 ) {}
 
-/**
- * `PullRequest` as it is written.
- *
- * @category models
- */
 export declare namespace PullRequest {
   /**
    * The encoded form accepted by the `PullRequest` schema.

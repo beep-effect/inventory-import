@@ -69,7 +69,6 @@ export const ReservedName = LiteralKit(["index.md", "log.md"]).pipe(
 
 export type ReservedName = typeof ReservedName.Type
 
-/** The encoded value of `ReservedName`, written out. */
 export declare namespace ReservedName {
   /**
    * The encoded form accepted by the `ReservedName` schema.
@@ -110,7 +109,6 @@ export const ConceptKey = LiteralKit([
 
 export type ConceptKey = typeof ConceptKey.Type
 
-/** The encoded value of `ConceptKey`, written out. */
 export declare namespace ConceptKey {
   /**
    * The encoded form accepted by the `ConceptKey` schema.
@@ -151,7 +149,6 @@ export const BundleTextKey = LiteralKit(["title", "description", "license"]).pip
 
 export type BundleTextKey = typeof BundleTextKey.Type
 
-/** The encoded value of `BundleTextKey`, written out. */
 export declare namespace BundleTextKey {
   /**
    * The encoded form accepted by the `BundleTextKey` schema.
@@ -278,8 +275,12 @@ export const OkfFinding = S.TaggedUnion({
 
 export type OkfFinding = typeof OkfFinding.Type
 
-/** `OkfFinding` and each case, written out. */
 export declare namespace OkfFinding {
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoFrontmatter"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type NoFrontmatter = Extract<OkfFinding, { readonly _tag: "NoFrontmatter" }>
   /**
    * The wire representation of the `NoFrontmatter` case of `OkfFinding` is available as `Encoded`.
@@ -297,6 +298,11 @@ export declare namespace OkfFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoType"`.
+   *
+   * @category models
+   */
   export type NoType = Extract<OkfFinding, { readonly _tag: "NoType" }>
   /**
    * The wire representation of the `NoType` case of `OkfFinding` is available as `Encoded`.
@@ -316,6 +322,11 @@ export declare namespace OkfFinding {
       readonly fault: TypeFault.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"ReservedFrontmatter"`.
+   *
+   * @category models
+   */
   export type ReservedFrontmatter = Extract<OkfFinding, { readonly _tag: "ReservedFrontmatter" }>
   /**
    * The wire representation of the `ReservedFrontmatter` case of `OkfFinding` is available as `Encoded`.
@@ -335,6 +346,11 @@ export declare namespace OkfFinding {
       readonly reserved: ReservedName.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"ConceptKeyInIndex"`.
+   *
+   * @category models
+   */
   export type ConceptKeyInIndex = Extract<OkfFinding, { readonly _tag: "ConceptKeyInIndex" }>
   /**
    * The wire representation of the `ConceptKeyInIndex` case of `OkfFinding` is available as `Encoded`.
@@ -354,6 +370,11 @@ export declare namespace OkfFinding {
       readonly key: ConceptKey.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"WrongVersion"`.
+   *
+   * @category models
+   */
   export type WrongVersion = Extract<OkfFinding, { readonly _tag: "WrongVersion" }>
   /**
    * The wire representation of the `WrongVersion` case of `OkfFinding` is available as `Encoded`.
@@ -373,6 +394,11 @@ export declare namespace OkfFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NotText"`.
+   *
+   * @category models
+   */
   export type NotText = Extract<OkfFinding, { readonly _tag: "NotText" }>
   /**
    * The wire representation of the `NotText` case of `OkfFinding` is available as `Encoded`.
@@ -392,6 +418,11 @@ export declare namespace OkfFinding {
       readonly key: BundleTextKey.Encoded
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoSection"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type NoSection = Extract<OkfFinding, { readonly _tag: "NoSection" }>
   /**
    * The wire representation of the `NoSection` case of `OkfFinding` is available as `Encoded`.
@@ -409,6 +440,11 @@ export declare namespace OkfFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"LogDate"`.
+   *
+   * @category models
+   */
   export type LogDate = Extract<OkfFinding, { readonly _tag: "LogDate" }>
   /**
    * The wire representation of the `LogDate` case of `OkfFinding` is available as `Encoded`.
@@ -428,6 +464,11 @@ export declare namespace OkfFinding {
       readonly heading: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"LogOrder"`.
+   *
+   * @category models
+   */
   export type LogOrder = Extract<OkfFinding, { readonly _tag: "LogOrder" }>
   /**
    * The wire representation of the `LogOrder` case of `OkfFinding` is available as `Encoded`.
@@ -448,6 +489,11 @@ export declare namespace OkfFinding {
       readonly previous: string
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NothingRead"`.
+   *
+   * @category models
+   */
   export type NothingRead = Extract<OkfFinding, { readonly _tag: "NothingRead" }>
   /**
    * The wire representation of the `NothingRead` case of `OkfFinding` is available as `Encoded`.
@@ -464,6 +510,11 @@ export declare namespace OkfFinding {
       readonly _tag: "NothingRead"
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"NoRootIndex"`. Read the decoded payload from `folders`.
+   *
+   * @category models
+   */
   export type NoRootIndex = Extract<OkfFinding, { readonly _tag: "NoRootIndex" }>
   /**
    * The wire representation of the `NoRootIndex` case of `OkfFinding` is available as `Encoded`.
@@ -481,6 +532,11 @@ export declare namespace OkfFinding {
       readonly folders: readonly [CorpusFolder.Encoded, ...ReadonlyArray<CorpusFolder.Encoded>]
     }
   }
+  /**
+   * Narrows `OkfFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<OkfFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `OkfFinding` is available as `Encoded`.

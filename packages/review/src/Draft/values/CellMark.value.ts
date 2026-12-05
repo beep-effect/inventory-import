@@ -123,7 +123,6 @@ export const proposalMark: {
 export const fixSourceOrUnknown = (fix: Fix): MarkSource =>
   O.match(fix.by, { onNone: (): MarkSource => "Unknown", onSome: (by) => by })
 
-/** Each case of `CellMark`, and `CellMark` as it is encoded. */
 export declare namespace CellMark {
   /** A change that waits for the person. */
   export type Proposed = Extract<CellMark, { readonly state: "Proposed" }>

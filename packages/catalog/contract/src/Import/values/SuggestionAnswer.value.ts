@@ -33,6 +33,11 @@ export const SuggestionFallback = S.TaggedUnion({
 export type SuggestionFallback = typeof SuggestionFallback.Type
 
 export declare namespace SuggestionFallback {
+  /**
+   * Narrows `SuggestionFallback` to records whose `_tag` is `"NoQuestions"`.
+   *
+   * @category models
+   */
   export type NoQuestions = Extract<SuggestionFallback, { readonly _tag: "NoQuestions" }>
   /**
    * The wire representation of the `NoQuestions` case of `SuggestionFallback` is available as `Encoded`.
@@ -49,6 +54,11 @@ export declare namespace SuggestionFallback {
       readonly _tag: "NoQuestions"
     }
   }
+  /**
+   * Narrows `SuggestionFallback` to records whose `_tag` is `"AllowanceUsed"`.
+   *
+   * @category models
+   */
   export type AllowanceUsed = Extract<SuggestionFallback, { readonly _tag: "AllowanceUsed" }>
   /**
    * The wire representation of the `AllowanceUsed` case of `SuggestionFallback` is available as `Encoded`.
@@ -65,6 +75,11 @@ export declare namespace SuggestionFallback {
       readonly _tag: "AllowanceUsed"
     }
   }
+  /**
+   * Narrows `SuggestionFallback` to records whose `_tag` is `"CountedAllowanceUsed"`. Read the decoded payload from `count`.
+   *
+   * @category models
+   */
   export type CountedAllowanceUsed = Extract<SuggestionFallback, { readonly _tag: "CountedAllowanceUsed" }>
   /**
    * The wire representation of the `CountedAllowanceUsed` case of `SuggestionFallback` is available as `Encoded`.
@@ -82,6 +97,11 @@ export declare namespace SuggestionFallback {
       readonly count: number
     }
   }
+  /**
+   * Narrows `SuggestionFallback` to records whose `_tag` is `"AllowanceUnavailable"`.
+   *
+   * @category models
+   */
   export type AllowanceUnavailable = Extract<SuggestionFallback, { readonly _tag: "AllowanceUnavailable" }>
   /**
    * The wire representation of the `AllowanceUnavailable` case of `SuggestionFallback` is available as `Encoded`.
@@ -98,6 +118,11 @@ export declare namespace SuggestionFallback {
       readonly _tag: "AllowanceUnavailable"
     }
   }
+  /**
+   * Narrows `SuggestionFallback` to records whose `_tag` is `"ModelFailed"`. Read the decoded payload from `kind`.
+   *
+   * @category models
+   */
   export type ModelFailed = Extract<SuggestionFallback, { readonly _tag: "ModelFailed" }>
   /**
    * The wire representation of the `ModelFailed` case of `SuggestionFallback` is available as `Encoded`.
@@ -149,6 +174,11 @@ export const SuggestionAnswer = S.Union([
 export type SuggestionAnswer = typeof SuggestionAnswer.Type
 
 export declare namespace SuggestionAnswer {
+  /**
+   * Narrows `SuggestionAnswer` to records whose `_tag` is `"Rules"`. Read the decoded payload from `cause`.
+   *
+   * @category models
+   */
   export type Rules = Extract<SuggestionAnswer, { readonly _tag: "Rules" }>
   /**
    * The wire representation of the `Rules` case of `SuggestionAnswer` is available as `Encoded`.

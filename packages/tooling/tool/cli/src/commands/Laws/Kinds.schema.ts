@@ -67,14 +67,8 @@ export const Layer = LiteralKit([
   })
 )
 
-/**
- * The decoded value of `Layer`.
- *
- * @category models
- */
 export type Layer = typeof Layer.Type
 
-/** The encoded value of `Layer`, written out. */
 export declare namespace Layer {
   /**
    * The encoded form accepted by the `Layer` schema.
@@ -132,14 +126,8 @@ export const Importer = LiteralKit(["contract", "domain", "host", "web", "app"])
   $I.annotate("Importer", { description: "A layer of a context, or the app that composes the contexts" })
 )
 
-/**
- * The decoded value of `Importer`.
- *
- * @category models
- */
 export type Importer = typeof Importer.Type
 
-/** The encoded value of `Importer`, written out. */
 export declare namespace Importer {
   /**
    * The encoded form accepted by the `Importer` schema.
@@ -166,14 +154,8 @@ export const Extension = LiteralKit(["ts", "tsx"]).pipe(
   })
 )
 
-/**
- * The decoded value of `Extension`.
- *
- * @category models
- */
 export type Extension = typeof Extension.Type
 
-/** The encoded value of `Extension`, written out. */
 export declare namespace Extension {
   /**
    * The encoded form accepted by the `Extension` schema.
@@ -214,11 +196,6 @@ export const UiHolds = LiteralKit([
   })
 )
 
-/**
- * The decoded value of `UiHolds`.
- *
- * @category models
- */
 export type UiHolds = typeof UiHolds.Type
 
 export declare namespace UiHolds {
@@ -1017,15 +994,14 @@ export const Placement = S.TaggedUnion({
   Internal: {}
 }).pipe($I.annotate("Placement", { description: "Whether a layer holds a file, by the kind its ending names" }))
 
-/**
- * The decoded value of `Placement`.
- *
- * @category models
- */
 export type Placement = typeof Placement.Type
 
-/** The encoded value of `Placement`, written out, and each of its cases. */
 export declare namespace Placement {
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<Placement, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `Placement` is available as `Encoded`.
@@ -1042,6 +1018,11 @@ export declare namespace Placement {
       readonly _tag: "Held"
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"NoEnding"`.
+   *
+   * @category models
+   */
   export type NoEnding = Extract<Placement, { readonly _tag: "NoEnding" }>
   /**
    * The wire representation of the `NoEnding` case of `Placement` is available as `Encoded`.
@@ -1058,6 +1039,11 @@ export declare namespace Placement {
       readonly _tag: "NoEnding"
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Unknown"`. Read the decoded payload from `ending`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<Placement, { readonly _tag: "Unknown" }>
   /**
    * The wire representation of the `Unknown` case of `Placement` is available as `Encoded`.
@@ -1075,6 +1061,11 @@ export declare namespace Placement {
       readonly ending: string
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Renamed"`.
+   *
+   * @category models
+   */
   export type Renamed = Extract<Placement, { readonly _tag: "Renamed" }>
   /**
    * The wire representation of the `Renamed` case of `Placement` is available as `Encoded`.
@@ -1093,6 +1084,11 @@ export declare namespace Placement {
       readonly to: string
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"WrongLayer"`.
+   *
+   * @category models
+   */
   export type WrongLayer = Extract<Placement, { readonly _tag: "WrongLayer" }>
   /**
    * The wire representation of the `WrongLayer` case of `Placement` is available as `Encoded`.
@@ -1111,6 +1107,11 @@ export declare namespace Placement {
       readonly heldBy: ReadonlyArray<Layer.Encoded>
     }
   }
+  /**
+   * Narrows `Placement` to records whose `_tag` is `"Internal"`.
+   *
+   * @category models
+   */
   export type Internal = Extract<Placement, { readonly _tag: "Internal" }>
   /**
    * The wire representation of the `Internal` case of `Placement` is available as `Encoded`.

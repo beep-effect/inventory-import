@@ -51,11 +51,6 @@ export const servesPage: (template: Template) => boolean = TemplateKit.match({
   served: () => false
 })
 
-/**
- * The decoded value of `Template`.
- *
- * @category models
- */
 export type Template = typeof Template.Type
 export declare namespace Template {
   /**

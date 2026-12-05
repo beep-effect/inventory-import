@@ -44,15 +44,14 @@ export const TrackedIgnoredFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `TrackedIgnoredFinding`.
- *
- * @category models
- */
 export type TrackedIgnoredFinding = typeof TrackedIgnoredFinding.Type
 
-/** The encoded value of `TrackedIgnoredFinding`, written out, and each of its cases. */
 export declare namespace TrackedIgnoredFinding {
+  /**
+   * Narrows `TrackedIgnoredFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TrackedIgnoredFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `TrackedIgnoredFinding` is available as `Encoded`.
@@ -69,6 +68,11 @@ export declare namespace TrackedIgnoredFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TrackedIgnoredFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TrackedIgnoredFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `TrackedIgnoredFinding` is available as `Encoded`.
@@ -85,6 +89,11 @@ export declare namespace TrackedIgnoredFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TrackedIgnoredFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type At = Extract<TrackedIgnoredFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `TrackedIgnoredFinding` is available as `Encoded`.

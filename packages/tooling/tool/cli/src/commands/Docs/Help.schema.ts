@@ -31,8 +31,12 @@ export const HelpFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("HelpFinding", { description: "What the help law finds in the CLIs' help" }))
 export type HelpFinding = typeof HelpFinding.Type
-/** Each case of `HelpFinding`, and the encoded values written out. */
 export declare namespace HelpFinding {
+  /**
+   * Narrows `HelpFinding` to records whose `_tag` is `"Lacks"`. Read the decoded payload from `gap`.
+   *
+   * @category models
+   */
   export type Lacks = Extract<HelpFinding, { readonly _tag: "Lacks" }>
   /**
    * The wire representation of the `Lacks` case of `HelpFinding` is available as `Encoded`.
@@ -50,6 +54,11 @@ export declare namespace HelpFinding {
       readonly gap: HelpGap.Encoded
     }
   }
+  /**
+   * Narrows `HelpFinding` to records whose `_tag` is `"Whole"`.
+   *
+   * @category models
+   */
   export type Whole = Extract<HelpFinding, { readonly _tag: "Whole" }>
   /**
    * The wire representation of the `Whole` case of `HelpFinding` is available as `Encoded`.

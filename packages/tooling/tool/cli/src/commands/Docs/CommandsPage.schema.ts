@@ -175,8 +175,12 @@ export const CommandsPageFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("CommandsPageFinding", { description: "What the commands page's check finds" }))
 export type CommandsPageFinding = typeof CommandsPageFinding.Type
-/** Each case of `CommandsPageFinding`, and the encoded values written out. */
 export declare namespace CommandsPageFinding {
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"LawUnresolved"`.
+   *
+   * @category models
+   */
   export type LawUnresolved = Extract<CommandsPageFinding, { readonly _tag: "LawUnresolved" }>
   /**
    * The wire representation of the `LawUnresolved` case of `CommandsPageFinding` is available as `Encoded`.
@@ -195,6 +199,11 @@ export declare namespace CommandsPageFinding {
       readonly line: string
     }
   }
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"Stale"`.
+   *
+   * @category models
+   */
   export type Stale = Extract<CommandsPageFinding, { readonly _tag: "Stale" }>
   /**
    * The wire representation of the `Stale` case of `CommandsPageFinding` is available as `Encoded`.
@@ -213,6 +222,11 @@ export declare namespace CommandsPageFinding {
       readonly line: number
     }
   }
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"Written"`.
+   *
+   * @category models
+   */
   export type Written = Extract<CommandsPageFinding, { readonly _tag: "Written" }>
   /**
    * The wire representation of the `Written` case of `CommandsPageFinding` is available as `Encoded`.
@@ -231,6 +245,11 @@ export declare namespace CommandsPageFinding {
       readonly rows: number
     }
   }
+  /**
+   * Narrows `CommandsPageFinding` to records whose `_tag` is `"Current"`.
+   *
+   * @category models
+   */
   export type Current = Extract<CommandsPageFinding, { readonly _tag: "Current" }>
   /**
    * The wire representation of the `Current` case of `CommandsPageFinding` is available as `Encoded`.

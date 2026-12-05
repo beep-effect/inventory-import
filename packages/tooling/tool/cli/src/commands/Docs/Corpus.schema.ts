@@ -87,7 +87,6 @@ export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisi
 
 export type CorpusFolder = typeof CorpusFolder.Type
 
-/** The encoded value of `CorpusFolder`, written out. */
 export declare namespace CorpusFolder {
   /**
    * The encoded form accepted by the `CorpusFolder` schema.
@@ -159,8 +158,12 @@ export const Frontmatter = S.TaggedUnion({
 
 export type Frontmatter = typeof Frontmatter.Type
 
-/** `Frontmatter` and each case, written out. */
 export declare namespace Frontmatter {
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"Absent"`.
+   *
+   * @category models
+   */
   export type Absent = Extract<Frontmatter, { readonly _tag: "Absent" }>
   /**
    * The wire representation of the `Absent` case of `Frontmatter` is available as `Encoded`.
@@ -177,6 +180,11 @@ export declare namespace Frontmatter {
       readonly _tag: "Absent"
     }
   }
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"Mapping"`.
+   *
+   * @category models
+   */
   export type Mapping = Extract<Frontmatter, { readonly _tag: "Mapping" }>
   /**
    * The wire representation of the `Mapping` case of `Frontmatter` is available as `Encoded`.
@@ -196,6 +204,11 @@ export declare namespace Frontmatter {
       readonly keys: { readonly [key: string]: number }
     }
   }
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"NotMapping"`.
+   *
+   * @category models
+   */
   export type NotMapping = Extract<Frontmatter, { readonly _tag: "NotMapping" }>
   /**
    * The wire representation of the `NotMapping` case of `Frontmatter` is available as `Encoded`.
@@ -214,6 +227,11 @@ export declare namespace Frontmatter {
       readonly holds: FrontmatterHolds.Encoded
     }
   }
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"Unparsed"`.
+   *
+   * @category models
+   */
   export type Unparsed = Extract<Frontmatter, { readonly _tag: "Unparsed" }>
   /**
    * The wire representation of the `Unparsed` case of `Frontmatter` is available as `Encoded`.
@@ -429,8 +447,12 @@ export const LinkTarget = S.TaggedUnion({
 
 export type LinkTarget = typeof LinkTarget.Type
 
-/** `LinkTarget` and each case, written out. */
 export declare namespace LinkTarget {
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"Document"`.
+   *
+   * @category models
+   */
   export type Document = Extract<LinkTarget, { readonly _tag: "Document" }>
   /**
    * The wire representation of the `Document` case of `LinkTarget` is available as `Encoded`.
@@ -449,6 +471,11 @@ export declare namespace LinkTarget {
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<LinkTarget, { readonly _tag: "File" }>
   /**
    * The wire representation of the `File` case of `LinkTarget` is available as `Encoded`.
@@ -467,6 +494,11 @@ export declare namespace LinkTarget {
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<LinkTarget, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `LinkTarget` is available as `Encoded`.
@@ -485,6 +517,11 @@ export declare namespace LinkTarget {
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"External"`. Read the decoded payload from `url`.
+   *
+   * @category models
+   */
   export type External = Extract<LinkTarget, { readonly _tag: "External" }>
   /**
    * The wire representation of the `External` case of `LinkTarget` is available as `Encoded`.
@@ -614,6 +651,11 @@ export type FieldTarget = typeof FieldTarget.Type
 
 /** Each outcome as written. */
 export declare namespace FieldTarget {
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Resolved"`.
+   *
+   * @category models
+   */
   export type Resolved = Extract<FieldTarget, { readonly _tag: "Resolved" }>
   /**
    * The wire representation of the `Resolved` case of `FieldTarget` is available as `Encoded`.
@@ -633,6 +675,11 @@ export declare namespace FieldTarget {
       readonly line: O.Option<number>
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Missing"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Missing = Extract<FieldTarget, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `FieldTarget` is available as `Encoded`.
@@ -650,6 +697,11 @@ export declare namespace FieldTarget {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"WrongKind"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type WrongKind = Extract<FieldTarget, { readonly _tag: "WrongKind" }>
   /**
    * The wire representation of the `WrongKind` case of `FieldTarget` is available as `Encoded`.
@@ -667,6 +719,11 @@ export declare namespace FieldTarget {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Legacy"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Legacy = Extract<FieldTarget, { readonly _tag: "Legacy" }>
   /**
    * The wire representation of the `Legacy` case of `FieldTarget` is available as `Encoded`.
@@ -684,6 +741,11 @@ export declare namespace FieldTarget {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Ambiguous"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Ambiguous = Extract<FieldTarget, { readonly _tag: "Ambiguous" }>
   /**
    * The wire representation of the `Ambiguous` case of `FieldTarget` is available as `Encoded`.
@@ -736,8 +798,12 @@ export const Edge = S.TaggedUnion({
 
 export type Edge = typeof Edge.Type
 
-/** `Edge` and each case, written out. */
 export declare namespace Edge {
+  /**
+   * Narrows `Edge` to records whose `_tag` is `"Body"`.
+   *
+   * @category models
+   */
   export type Body = Extract<Edge, { readonly _tag: "Body" }>
   /**
    * The wire representation of the `Body` case of `Edge` is available as `Encoded`.
@@ -758,6 +824,11 @@ export declare namespace Edge {
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `Edge` to records whose `_tag` is `"Field"`.
+   *
+   * @category models
+   */
   export type Field = Extract<Edge, { readonly _tag: "Field" }>
   /**
    * The wire representation of the `Field` case of `Edge` is available as `Encoded`.

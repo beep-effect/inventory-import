@@ -76,18 +76,8 @@ export const SilencedFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `SilencedFinding`.
- *
- * @category models
- */
 export type SilencedFinding = typeof SilencedFinding.Type
 
-/**
- * The encoded value of `SilencedFinding`, written out.
- *
- * @category models
- */
 export declare namespace SilencedFinding {
   /**
    * The encoded form accepted by the `SilencedFinding` schema.

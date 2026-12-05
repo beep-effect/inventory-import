@@ -41,14 +41,8 @@ export const InternalsRule = LiteralKit([
   "unexported-public"
 ]).pipe($I.annotate("InternalsRule", { description: "A rule of the public API standard that the law reads" }))
 
-/**
- * The decoded value of `InternalsRule`.
- *
- * @category models
- */
 export type InternalsRule = typeof InternalsRule.Type
 
-/** The encoded value of `InternalsRule`, written out. */
 export declare namespace InternalsRule {
   /**
    * The encoded form accepted by the `InternalsRule` schema.
@@ -87,11 +81,6 @@ export const FileClass = LiteralKit(["Public", "Internal", "Test", "Vendored", "
   $I.annotate("FileClass", { description: "What a file is to its package's surface" })
 )
 
-/**
- * The decoded value of `FileClass`.
- *
- * @category models
- */
 export type FileClass = typeof FileClass.Type
 
 export declare namespace FileClass {
@@ -197,11 +186,6 @@ export const InternalsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `InternalsFinding`.
- *
- * @category models
- */
 export type InternalsFinding = typeof InternalsFinding.Type
 
 interface ClassCountsEncoded {
@@ -213,8 +197,12 @@ interface ClassCountsEncoded {
   readonly generated: number
 }
 
-/** The encoded value of `InternalsFinding`, written out, and each of its cases. */
 export declare namespace InternalsFinding {
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Read"`. Read the decoded payload from `workspaces`.
+   *
+   * @category models
+   */
   export type Read = Extract<InternalsFinding, { readonly _tag: "Read" }>
   /**
    * The wire representation of the `Read` case of `InternalsFinding` is available as `Encoded`.
@@ -232,6 +220,11 @@ export declare namespace InternalsFinding {
       readonly workspaces: number
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Tally"`.
+   *
+   * @category models
+   */
   export type Tally = Extract<InternalsFinding, { readonly _tag: "Tally" }>
   /**
    * The wire representation of the `Tally` case of `InternalsFinding` is available as `Encoded`.
@@ -251,6 +244,11 @@ export declare namespace InternalsFinding {
       readonly vendored: number
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Broken"`. Read the decoded payload from `at`.
+   *
+   * @category models
+   */
   export type Broken = Extract<InternalsFinding, { readonly _tag: "Broken" }>
   /**
    * The wire representation of the `Broken` case of `InternalsFinding` is available as `Encoded`.
@@ -268,6 +266,11 @@ export declare namespace InternalsFinding {
       readonly at: Break.Encoded
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"Workspace"`.
+   *
+   * @category models
+   */
   export type Workspace = Extract<InternalsFinding, { readonly _tag: "Workspace" }>
   /**
    * The wire representation of the `Workspace` case of `InternalsFinding` is available as `Encoded`.
@@ -288,6 +291,11 @@ export declare namespace InternalsFinding {
       readonly denied: number
     }
   }
+  /**
+   * Narrows `InternalsFinding` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<InternalsFinding, { readonly _tag: "File" }>
   /**
    * The wire representation of the `File` case of `InternalsFinding` is available as `Encoded`.

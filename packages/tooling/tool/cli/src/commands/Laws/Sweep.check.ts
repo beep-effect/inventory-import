@@ -93,18 +93,8 @@ export const SweepFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("SweepFinding", { description: "What the sweep's tools find" }))
 
-/**
- * The decoded value of `SweepFinding`.
- *
- * @category models
- */
 export type SweepFinding = typeof SweepFinding.Type
 
-/**
- * The encoded value of `SweepFinding`, written out.
- *
- * @category models
- */
 export declare namespace SweepFinding {
   /**
    * The encoded form accepted by the `SweepFinding` schema.

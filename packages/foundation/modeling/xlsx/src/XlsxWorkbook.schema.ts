@@ -41,14 +41,8 @@ export const XlsxSheetState = LiteralKit(["visible", "hidden", "veryHidden"]).pi
   $I.annotate("XlsxSheetState", { description: "Whether a sheet is shown, hidden, or hidden from the menus too" })
 )
 
-/**
- * Runtime type of {@link XlsxSheetState}.
- *
- * @category models
- */
 export type XlsxSheetState = typeof XlsxSheetState.Type
 
-/** `XlsxSheetState` on the wire. */
 export declare namespace XlsxSheetState {
   // literal-case: SpreadsheetML ST_SheetState (the sheet's state attribute)
   export type Encoded = "visible" | "hidden" | "veryHidden"
@@ -204,11 +198,6 @@ export const XlsxExcelSheetName = XlsxSheetName.check(
   })
 ).pipe($I.annotate("XlsxExcelSheetName", { description: "A sheet name Excel itself would take" }))
 
-/**
- * Runtime type of {@link XlsxExcelSheetName}.
- *
- * @category models
- */
 export type XlsxExcelSheetName = typeof XlsxExcelSheetName.Type
 
 export declare namespace XlsxExcelSheetName {
@@ -227,11 +216,6 @@ export declare namespace XlsxExcelSheetName {
  */
 export const fitsExcel = (name: XlsxSheetName): boolean => S.is(XlsxExcelSheetName)(name)
 
-/**
- * Runtime type of {@link XlsxSheetName}.
- *
- * @category models
- */
 export type XlsxSheetName = typeof XlsxSheetName.Type
 
 export declare namespace XlsxSheetName {
@@ -504,11 +488,6 @@ export const XlsxDroppedKind = LiteralKit([
   "Other"
 ]).pipe($I.annotate("XlsxDroppedKind", { description: "What kind of part was read past" }))
 
-/**
- * Runtime type of {@link XlsxDroppedKind}.
- *
- * @category models
- */
 export type XlsxDroppedKind = typeof XlsxDroppedKind.Type
 
 export declare namespace XlsxDroppedKind {

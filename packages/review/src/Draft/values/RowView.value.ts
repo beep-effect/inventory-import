@@ -152,7 +152,6 @@ export const firstCellName: {
   )
 )
 
-/** Each case of `RowView`, and `RowView` as it is encoded. */
 export declare namespace RowView {
   /** The person can settle its problem here. */
   export type Needs = Extract<RowView, { readonly status: "Needs" }>

@@ -22,11 +22,6 @@ export const RowKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("RowKey", { description: "A row's id as the screen gives it", examples: ["row-56"] })
 )
 
-/**
- * The decoded value of `RowKey`.
- *
- * @category models
- */
 export type RowKey = typeof RowKey.Type
 /**
  * `RowKey` as it is stored.

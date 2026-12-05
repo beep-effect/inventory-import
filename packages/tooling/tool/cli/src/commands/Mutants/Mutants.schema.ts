@@ -98,11 +98,6 @@ export const MutantKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$
   $I.annotate("MutantKey", { description: "A mutant's name: letters, digits, - and _, so never a path" })
 )
 
-/**
- * The decoded value of `MutantKey`.
- *
- * @category models
- */
 export type MutantKey = typeof MutantKey.Type
 
 export declare namespace MutantKey {
@@ -130,11 +125,6 @@ export const PackageFile = RepoFile.pipe(
   })
 )
 
-/**
- * The decoded value of `PackageFile`.
- *
- * @category models
- */
 export type PackageFile = typeof PackageFile.Type
 
 export declare namespace PackageFile {
@@ -295,7 +285,6 @@ export const TestStatus = LiteralKit(["passed", "failed", "skipped", "pending", 
 )
 export type TestStatus = typeof TestStatus.Type
 
-/** `TestStatus` as it is written. */
 export declare namespace TestStatus {
   /**
    * The encoded form accepted by the `TestStatus` schema.
@@ -476,15 +465,14 @@ export const Trial = S.TaggedUnion({
   NoResult: { key, took, notes }
 }).pipe($I.annotate("Trial", { description: "What one run of a mutant, or of the unchanged copy, found" }))
 
-/**
- * The decoded value of `Trial`.
- *
- * @category models
- */
 export type Trial = typeof Trial.Type
 
-/** `Trial` as it is written, and each of its cases. */
 export declare namespace Trial {
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Rule"`.
+   *
+   * @category models
+   */
   export type Rule = Extract<Trial, { readonly _tag: "Rule" }>
   /**
    * The wire representation of the `Rule` case of `Trial` is available as `Encoded`.
@@ -507,6 +495,11 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Proof"`.
+   *
+   * @category models
+   */
   export type Proof = Extract<Trial, { readonly _tag: "Proof" }>
   /**
    * The wire representation of the `Proof` case of `Trial` is available as `Encoded`.
@@ -528,6 +521,11 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Story"`.
+   *
+   * @category models
+   */
   export type Story = Extract<Trial, { readonly _tag: "Story" }>
   /**
    * The wire representation of the `Story` case of `Trial` is available as `Encoded`.
@@ -548,6 +546,11 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Neither"`.
+   *
+   * @category models
+   */
   export type Neither = Extract<Trial, { readonly _tag: "Neither" }>
   /**
    * The wire representation of the `Neither` case of `Trial` is available as `Encoded`.
@@ -567,6 +570,11 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"TimedOut"`.
+   *
+   * @category models
+   */
   export type TimedOut = Extract<Trial, { readonly _tag: "TimedOut" }>
   /**
    * The wire representation of the `TimedOut` case of `Trial` is available as `Encoded`.
@@ -586,6 +594,11 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"NotApplied"`.
+   *
+   * @category models
+   */
   export type NotApplied = Extract<Trial, { readonly _tag: "NotApplied" }>
   /**
    * The wire representation of the `NotApplied` case of `Trial` is available as `Encoded`.
@@ -604,6 +617,11 @@ export declare namespace Trial {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"NoResult"`.
+   *
+   * @category models
+   */
   export type NoResult = Extract<Trial, { readonly _tag: "NoResult" }>
   /**
    * The wire representation of the `NoResult` case of `Trial` is available as `Encoded`.

@@ -103,11 +103,6 @@ export const DatabaseRecord = S.fromJsonString(
   })
 ).pipe($I.annotate("DatabaseRecord", { description: "A stage's database as the state store records it" }))
 
-/**
- * The decoded value of `DatabaseRecord`.
- *
- * @category models
- */
 export type DatabaseRecord = typeof DatabaseRecord.Type
 
 /**
@@ -170,11 +165,6 @@ export const TableListing = ListedTables.pipe(
   $I.annotate("TableListing", { description: "The tables of a database as wrangler prints them" })
 )
 
-/**
- * The decoded value of `TableListing`.
- *
- * @category models
- */
 export type TableListing = typeof TableListing.Type
 
 /**

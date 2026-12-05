@@ -140,11 +140,6 @@ export const FallowProjectsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `FallowProjectsFinding`.
- *
- * @category models
- */
 export type FallowProjectsFinding = typeof FallowProjectsFinding.Type
 export declare namespace FallowProjectsFinding {
   /**

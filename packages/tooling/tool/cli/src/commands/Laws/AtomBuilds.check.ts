@@ -121,18 +121,8 @@ export const AtomBuildsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `AtomBuildsFinding`.
- *
- * @category models
- */
 export type AtomBuildsFinding = typeof AtomBuildsFinding.Type
 
-/**
- * The encoded value of `AtomBuildsFinding`, written out.
- *
- * @category models
- */
 export declare namespace AtomBuildsFinding {
   /**
    * The encoded form accepted by the `AtomBuildsFinding` schema.

@@ -2,14 +2,8 @@
   "packages/catalog/contract/src/Answer/values/AiTrouble.value.ts": 1,
   "packages/catalog/contract/src/Import/ReviewNotice.catalog.ts": 1,
   "packages/catalog/contract/src/Import/values/Change.value.ts": 1,
-  "packages/catalog/contract/src/Import/values/ComparedValue.value.ts": 6,
   "packages/catalog/contract/src/Import/values/ImportEvent.value.ts": 2,
-  "packages/catalog/contract/src/Import/values/ProposalEvidence.value.ts": 32,
-  "packages/catalog/contract/src/Import/values/ReviewFailure.value.ts": 27,
   "packages/catalog/contract/src/Import/values/RowOutcome.value.ts": 5,
-  "packages/catalog/contract/src/Import/values/RowReason.value.ts": 44,
-  "packages/catalog/contract/src/Import/values/SuggestionAnswer.value.ts": 6,
-  "packages/catalog/contract/src/Import/values/SuggestionLine.value.ts": 8,
-  "packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts": 3,
-  "packages/catalog/contract/src/values/AnsweredBy.value.ts": 2
+  "packages/catalog/contract/src/Import/values/RowReason.value.ts": 1,
+  "packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts": 3
 }

@@ -105,8 +105,12 @@ export const RuleClosing = S.TaggedUnion({
 
 export type RuleClosing = typeof RuleClosing.Type
 
-/** Each case of `RuleClosing`, and the encoded values written out. */
 export declare namespace RuleClosing {
+  /**
+   * Narrows `RuleClosing` to records whose `_tag` is `"Check"`. Read the decoded payload from `commands`.
+   *
+   * @category models
+   */
   export type Check = Extract<RuleClosing, { readonly _tag: "Check" }>
   /**
    * The wire representation of the `Check` case of `RuleClosing` is available as `Encoded`.
@@ -124,6 +128,11 @@ export declare namespace RuleClosing {
       readonly commands: readonly [string, ...ReadonlyArray<string>]
     }
   }
+  /**
+   * Narrows `RuleClosing` to records whose `_tag` is `"Judged"`. Read the decoded payload from `by`.
+   *
+   * @category models
+   */
   export type Judged = Extract<RuleClosing, { readonly _tag: "Judged" }>
   /**
    * The wire representation of the `Judged` case of `RuleClosing` is available as `Encoded`.
@@ -224,8 +233,12 @@ export const RuleChecksFinding = S.TaggedUnion({
 
 export type RuleChecksFinding = typeof RuleChecksFinding.Type
 
-/** Each case of `RuleChecksFinding`, and the encoded values written out. */
 export declare namespace RuleChecksFinding {
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<RuleChecksFinding, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `RuleChecksFinding` is available as `Encoded`.
@@ -245,6 +258,11 @@ export declare namespace RuleChecksFinding {
       readonly rule: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Several"`.
+   *
+   * @category models
+   */
   export type Several = Extract<RuleChecksFinding, { readonly _tag: "Several" }>
   /**
    * The wire representation of the `Several` case of `RuleChecksFinding` is available as `Encoded`.
@@ -265,6 +283,11 @@ export declare namespace RuleChecksFinding {
       readonly lines: ReadonlyArray<number>
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"NotLast"`.
+   *
+   * @category models
+   */
   export type NotLast = Extract<RuleChecksFinding, { readonly _tag: "NotLast" }>
   /**
    * The wire representation of the `NotLast` case of `RuleChecksFinding` is available as `Encoded`.
@@ -284,6 +307,11 @@ export declare namespace RuleChecksFinding {
       readonly rule: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Malformed"`.
+   *
+   * @category models
+   */
   export type Malformed = Extract<RuleChecksFinding, { readonly _tag: "Malformed" }>
   /**
    * The wire representation of the `Malformed` case of `RuleChecksFinding` is available as `Encoded`.
@@ -304,6 +332,11 @@ export declare namespace RuleChecksFinding {
       readonly text: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"UnknownCommand"`.
+   *
+   * @category models
+   */
   export type UnknownCommand = Extract<RuleChecksFinding, { readonly _tag: "UnknownCommand" }>
   /**
    * The wire representation of the `UnknownCommand` case of `RuleChecksFinding` is available as `Encoded`.
@@ -324,6 +357,11 @@ export declare namespace RuleChecksFinding {
       readonly command: string
     }
   }
+  /**
+   * Narrows `RuleChecksFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<RuleChecksFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `RuleChecksFinding` is available as `Encoded`.

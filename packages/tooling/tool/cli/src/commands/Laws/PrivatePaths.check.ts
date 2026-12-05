@@ -75,15 +75,14 @@ export const PrivatePathsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PrivatePathsFinding`.
- *
- * @category models
- */
 export type PrivatePathsFinding = typeof PrivatePathsFinding.Type
 
-/** The encoded value of `PrivatePathsFinding`, written out, and each of its cases. */
 export declare namespace PrivatePathsFinding {
+  /**
+   * Narrows `PrivatePathsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<PrivatePathsFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `PrivatePathsFinding` is available as `Encoded`.
@@ -100,6 +99,11 @@ export declare namespace PrivatePathsFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `PrivatePathsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<PrivatePathsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `PrivatePathsFinding` is available as `Encoded`.
@@ -116,6 +120,11 @@ export declare namespace PrivatePathsFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `PrivatePathsFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<PrivatePathsFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `PrivatePathsFinding` is available as `Encoded`.

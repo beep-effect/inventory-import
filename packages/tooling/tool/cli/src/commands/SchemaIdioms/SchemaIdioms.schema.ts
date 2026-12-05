@@ -35,7 +35,6 @@ export const SchemaWireType = LiteralKit(["string", "number", "bigint", "date", 
 
 export type SchemaWireType = typeof SchemaWireType.Type
 
-/** `SchemaWireType` as it is written. */
 export declare namespace SchemaWireType {
   /**
    * The encoded form accepted by the `SchemaWireType` schema, with `brand`.
@@ -335,7 +334,6 @@ export const SchemaIndexSlice = LiteralKit([
 
 export type SchemaIndexSlice = typeof SchemaIndexSlice.Type
 
-/** `SchemaIndexSlice` as it is written. */
 export declare namespace SchemaIndexSlice {
   /**
    * The encoded form accepted by the `SchemaIndexSlice` schema.
@@ -377,7 +375,6 @@ export const SchemaIdiomsLookupTopic = LiteralKit([
 
 export type SchemaIdiomsLookupTopic = typeof SchemaIdiomsLookupTopic.Type
 
-/** `SchemaIdiomsLookupTopic` as it is written. */
 export declare namespace SchemaIdiomsLookupTopic {
   /**
    * The encoded form accepted by the `SchemaIdiomsLookupTopic` schema.

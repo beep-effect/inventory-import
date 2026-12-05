@@ -28,11 +28,6 @@ export const CellText = S.String.check(S.isMaxLength(cellTextMax)).pipe(
   $I.annotate("CellText", { description: "A value the person typed, as text" })
 )
 
-/**
- * The decoded value of `CellText`.
- *
- * @category models
- */
 export type CellText = typeof CellText.Type
 /**
  * `CellText` as it is stored.

@@ -78,18 +78,8 @@ export const CacheVariable = LiteralKit([cacheApiVariable, cacheReadTokenVariabl
   $I.annotate("CacheVariable", { description: "A required setting of the shared turbo cache" })
 )
 
-/**
- * The decoded value of `CacheVariable`.
- *
- * @category models
- */
 export type CacheVariable = typeof CacheVariable.Type
 
-/**
- * `CacheVariable` on the wire.
- *
- * @category models
- */
 export declare namespace CacheVariable {
   // literal-case: names of GitHub Actions variables for the Turborepo cache
   export type Encoded = "TURBO_CACHE_API" | "TURBO_CACHE_READ_TOKEN" | "TURBO_CACHE_WRITE_TOKEN"
@@ -133,11 +123,6 @@ export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettin
   }
 }
 
-/**
- * `IncompleteCacheSettings` on the wire.
- *
- * @category errors
- */
 export declare namespace IncompleteCacheSettings {
   /**
    * The encoded form accepted by the `IncompleteCacheSettings` schema, with `missing`.

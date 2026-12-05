@@ -641,15 +641,14 @@ export const AssertionsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `AssertionsFinding`.
- *
- * @category models
- */
 export type AssertionsFinding = typeof AssertionsFinding.Type
 
-/** The encoded value of `AssertionsFinding`, written out, and each of its cases. */
 export declare namespace AssertionsFinding {
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Clean"`. Read the decoded payload from `listed`.
+   *
+   * @category models
+   */
   export type Clean = Extract<AssertionsFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `AssertionsFinding` is available as `Encoded`.
@@ -667,6 +666,11 @@ export declare namespace AssertionsFinding {
       readonly listed: number
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<AssertionsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `AssertionsFinding` is available as `Encoded`.
@@ -683,6 +687,11 @@ export declare namespace AssertionsFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<AssertionsFinding, { readonly _tag: "Unreadable" }>
   /**
    * The wire representation of the `Unreadable` case of `AssertionsFinding` is available as `Encoded`.
@@ -700,6 +709,11 @@ export declare namespace AssertionsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<AssertionsFinding, { readonly _tag: "Standing" }>
   /**
    * The wire representation of the `Standing` case of `AssertionsFinding` is available as `Encoded`.
@@ -718,6 +732,11 @@ export declare namespace AssertionsFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Uncounted"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Uncounted = Extract<AssertionsFinding, { readonly _tag: "Uncounted" }>
   /**
    * The wire representation of the `Uncounted` case of `AssertionsFinding` is available as `Encoded`.
@@ -735,6 +754,11 @@ export declare namespace AssertionsFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<AssertionsFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `AssertionsFinding` is available as `Encoded`.
@@ -752,6 +776,11 @@ export declare namespace AssertionsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<AssertionsFinding, { readonly _tag: "Silenced" }>
   /**
    * The wire representation of the `Silenced` case of `AssertionsFinding` is available as `Encoded`.
@@ -770,6 +799,11 @@ export declare namespace AssertionsFinding {
       readonly directive: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Cast"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type Cast = Extract<AssertionsFinding, { readonly _tag: "Cast" }>
   /**
    * The wire representation of the `Cast` case of `AssertionsFinding` is available as `Encoded`.

@@ -116,18 +116,8 @@ export const WaitsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `WaitsFinding`.
- *
- * @category models
- */
 export type WaitsFinding = typeof WaitsFinding.Type
 
-/**
- * The encoded value of `WaitsFinding`, written out.
- *
- * @category models
- */
 export declare namespace WaitsFinding {
   /**
    * The encoded form accepted by the `WaitsFinding` schema.

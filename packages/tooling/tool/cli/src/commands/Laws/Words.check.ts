@@ -94,18 +94,8 @@ export const WordsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `WordsFinding`.
- *
- * @category models
- */
 export type WordsFinding = typeof WordsFinding.Type
 
-/**
- * The encoded value of `WordsFinding`, written out.
- *
- * @category models
- */
 export declare namespace WordsFinding {
   /**
    * The encoded form accepted by the `WordsFinding` schema.

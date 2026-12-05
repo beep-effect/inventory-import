@@ -43,11 +43,6 @@ export const XlsxContainer = LiteralKit([
   "NotAnArchive"
 ]).pipe($I.annotate("XlsxContainer", { description: "What a file is, from its first bytes and the names inside" }))
 
-/**
- * Runtime type of {@link XlsxContainer}.
- *
- * @category models
- */
 export type XlsxContainer = typeof XlsxContainer.Type
 
 export declare namespace XlsxContainer {
@@ -188,11 +183,6 @@ export const XlsxArchiveDamage = LiteralKit([
   "BodyConsumed"
 ]).pipe($I.annotate("XlsxArchiveDamage", { description: "How the archive is damaged" }))
 
-/**
- * Runtime type of {@link XlsxArchiveDamage}.
- *
- * @category models
- */
 export type XlsxArchiveDamage = typeof XlsxArchiveDamage.Type
 
 export declare namespace XlsxArchiveDamage {
@@ -289,11 +279,6 @@ export const XlsxLimit = LiteralKit([
   "Xml"
 ]).pipe($I.annotate("XlsxLimit", { description: "Which cap a read ran into" }))
 
-/**
- * Runtime type of {@link XlsxLimit}.
- *
- * @category models
- */
 export type XlsxLimit = typeof XlsxLimit.Type
 
 export declare namespace XlsxLimit {
@@ -373,11 +358,6 @@ export const XlsxPartProblem = LiteralKit(["NotAWorksheet", "SharedBySheets"]).p
   $I.annotate("XlsxPartProblem", { description: "How a part is not what the workbook says it is" })
 )
 
-/**
- * Runtime type of {@link XlsxPartProblem}.
- *
- * @category models
- */
 export type XlsxPartProblem = typeof XlsxPartProblem.Type
 
 export declare namespace XlsxPartProblem {
@@ -483,11 +463,6 @@ export const XlsxUnreadableReason = LiteralKit(["SharedString", "Number", "Boole
   $I.annotate("XlsxUnreadableReason", { description: "What kind of value the cell failed to be" })
 )
 
-/**
- * Runtime type of {@link XlsxUnreadableReason}.
- *
- * @category models
- */
 export type XlsxUnreadableReason = typeof XlsxUnreadableReason.Type
 
 export declare namespace XlsxUnreadableReason {
@@ -784,11 +759,6 @@ export const XlsxWarningFinding = LiteralKit([
   )
   .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxWarningFinding", { description: "What a read goes past" }))
 
-/**
- * Runtime type of {@link XlsxWarningFinding}.
- *
- * @category models
- */
 export type XlsxWarningFinding = typeof XlsxWarningFinding.Type
 
 export declare namespace XlsxWarningFinding {
@@ -840,11 +810,6 @@ export const XlsxFatalFinding = XlsxFatalKind.mapMembers(() =>
   )
 ).pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxFatalFinding", { description: "What stops a read" }))
 
-/**
- * Runtime type of {@link XlsxFatalFinding}.
- *
- * @category models
- */
 export type XlsxFatalFinding = typeof XlsxFatalFinding.Type
 
 export declare namespace XlsxFatalFinding {
@@ -926,11 +891,6 @@ export const XlsxDiagnostic = LiteralKit(["Warning", "Fatal"])
   .mapMembers(() => Tuple.make(XlsxWarning, XlsxFatal))
   .pipe(S.toTaggedUnion("severity"), $I.annotate("XlsxDiagnostic", { description: "One finding and how serious" }))
 
-/**
- * Runtime type of {@link XlsxDiagnostic}.
- *
- * @category models
- */
 export type XlsxDiagnostic = typeof XlsxDiagnostic.Type
 
 export declare namespace XlsxDiagnostic {

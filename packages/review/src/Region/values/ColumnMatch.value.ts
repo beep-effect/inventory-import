@@ -92,7 +92,6 @@ export const ColumnMatch = ColumnMatchState.mapMembers(() => Tuple.make(MatchedC
 )
 
 export type ColumnMatch = typeof ColumnMatch.Type
-/** Each case of `ColumnMatch`, and `ColumnMatch` as it is encoded. */
 export declare namespace ColumnMatch {
   /** The column was found in the file. */
   export type Matched = Extract<ColumnMatch, { readonly state: "Matched" }>

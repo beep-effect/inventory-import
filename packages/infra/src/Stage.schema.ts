@@ -33,18 +33,8 @@ export const ProductionStageName = S.Literal("prod").pipe(
   $I.annotate("ProductionStageName", { description: "Production's stage name: prod" })
 )
 
-/**
- * The decoded value of `ProductionStageName`.
- *
- * @category models
- */
 export type ProductionStageName = typeof ProductionStageName.Type
 
-/**
- * `ProductionStageName` on the wire.
- *
- * @category models
- */
 export declare namespace ProductionStageName {
   // literal-case: the stage name people supply to Alchemy's --stage option
   export type Encoded = "prod"
@@ -64,18 +54,8 @@ export const StagingStageName = S.Literal("staging").pipe(
   $I.annotate("StagingStageName", { description: "Staging's stage name: staging" })
 )
 
-/**
- * The decoded value of `StagingStageName`.
- *
- * @category models
- */
 export type StagingStageName = typeof StagingStageName.Type
 
-/**
- * `StagingStageName` on the wire.
- *
- * @category models
- */
 export declare namespace StagingStageName {
   // literal-case: the stage name people supply to Alchemy's --stage option
   export type Encoded = "staging"
@@ -116,18 +96,8 @@ export const PreviewStageName = S.String.check(S.isPattern(/^pr-[1-9][0-9]{0,8}$
   $I.annotate("PreviewStageName", { description: "A preview's stage name: pr- and the pull request's number" })
 )
 
-/**
- * The decoded value of `PreviewStageName`.
- *
- * @category models
- */
 export type PreviewStageName = typeof PreviewStageName.Type
 
-/**
- * `PreviewStageName` on the wire.
- *
- * @category models
- */
 export declare namespace PreviewStageName {
   /**
    * The encoded form accepted by the `PreviewStageName` schema.
@@ -150,18 +120,8 @@ export const TestStageName = S.String.check(S.isPattern(/^test_[a-z0-9][-_a-z0-9
   $I.annotate("TestStageName", { description: "A test stage's name: test_ and its owner's user name" })
 )
 
-/**
- * The decoded value of `TestStageName`.
- *
- * @category models
- */
 export type TestStageName = typeof TestStageName.Type
 
-/**
- * `TestStageName` on the wire.
- *
- * @category models
- */
 export declare namespace TestStageName {
   /**
    * The encoded form accepted by the `TestStageName` schema.
@@ -184,18 +144,8 @@ export const PersonalStageName = S.String.check(S.isPattern(/^dev_[a-z0-9][-_a-z
   $I.annotate("PersonalStageName", { description: "A personal stage's name: dev_ and the user name" })
 )
 
-/**
- * The decoded value of `PersonalStageName`.
- *
- * @category models
- */
 export type PersonalStageName = typeof PersonalStageName.Type
 
-/**
- * `PersonalStageName` on the wire.
- *
- * @category models
- */
 export declare namespace PersonalStageName {
   /**
    * The encoded form accepted by the `PersonalStageName` schema.
@@ -225,18 +175,8 @@ export const StageName = S.Union([
   PersonalStageName
 ]).pipe($I.annotate("StageName", { description: "A stage's name: one of the app's six kinds of stage" }))
 
-/**
- * Runtime type of {@link StageName}.
- *
- * @category models
- */
 export type StageName = typeof StageName.Type
 
-/**
- * `StageName` on the wire.
- *
- * @category models
- */
 export declare namespace StageName {
   /**
    * The encoded form accepted by the `StageName` schema.
@@ -265,18 +205,8 @@ export const Hostname = S.String.check(S.isMaxLength(253), S.isPattern(/^([a-z0-
   $I.annotate("Hostname", { description: "A host name, lower case, without scheme or path" })
 )
 
-/**
- * Runtime type of {@link Hostname}.
- *
- * @category models
- */
 export type Hostname = typeof Hostname.Type
 
-/**
- * `Hostname` on the wire.
- *
- * @category models
- */
 export declare namespace Hostname {
   /**
    * The encoded form accepted by the `Hostname` schema.
@@ -299,18 +229,8 @@ export const VariableName = S.String.check(S.isMaxLength(64), S.isPattern(/^[A-Z
   $I.annotate("VariableName", { description: "An environment variable's name, upper case" })
 )
 
-/**
- * Runtime type of {@link VariableName}.
- *
- * @category models
- */
 export type VariableName = typeof VariableName.Type
 
-/**
- * `VariableName` on the wire.
- *
- * @category models
- */
 export declare namespace VariableName {
   /**
    * The encoded form accepted by the `VariableName` schema.
@@ -335,18 +255,8 @@ export const StageKind = LiteralKit(["Personal", "Test", "Preview", "Staging", "
   $I.annotate("StageKind", { description: "What a stage is for" })
 )
 
-/**
- * Runtime type of {@link StageKind}.
- *
- * @category models
- */
 export type StageKind = typeof StageKind.Type
 
-/**
- * `StageKind` on the wire.
- *
- * @category models
- */
 export declare namespace StageKind {
   /**
    * The encoded form accepted by the `StageKind` schema.
@@ -370,18 +280,8 @@ export const Seed = LiteralKit(["organizations", "accounts"]).pipe(
   $I.annotate("Seed", { description: "A seed file: the two test organizations, or the test accounts" })
 )
 
-/**
- * Runtime type of {@link Seed}.
- *
- * @category models
- */
 export type Seed = typeof Seed.Type
 
-/**
- * `Seed` on the wire.
- *
- * @category models
- */
 export declare namespace Seed {
   // literal-case: these members name SQL files in the seed directory
   export type Encoded = "organizations" | "accounts"
@@ -402,18 +302,8 @@ export const TestPassword = LiteralKit(["None", "Minted", "Given"]).pipe(
   $I.annotate("TestPassword", { description: "Where a stage's test accounts get their password" })
 )
 
-/**
- * The decoded value of `TestPassword`.
- *
- * @category models
- */
 export type TestPassword = typeof TestPassword.Type
 
-/**
- * `TestPassword` on the wire.
- *
- * @category models
- */
 export declare namespace TestPassword {
   /**
    * The encoded form accepted by the `TestPassword` schema, with `brand`.
@@ -438,11 +328,6 @@ export class OnWorkersDev extends S.Opaque<OnWorkersDev, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * `OnWorkersDev` on the wire.
- *
- * @category models
- */
 export declare namespace OnWorkersDev {
   /**
    * The encoded form accepted by the `OnWorkersDev` schema, with `at`.
@@ -471,11 +356,6 @@ export class OnHostname extends S.Opaque<OnHostname, { readonly brand: unique sy
   }).pipe($I.annotate("OnHostname", { description: "A host name on an existing zone" }))
 ) {}
 
-/**
- * `OnHostname` on the wire.
- *
- * @category models
- */
 export declare namespace OnHostname {
   /**
    * The encoded form accepted by the `OnHostname` schema, with `at`, `hostname`, `zone`.
@@ -520,18 +400,8 @@ export const StageAddress = LiteralKit(["WorkersDev", "Hostname", "IntegrationHo
   .mapMembers(() => Tuple.make(OnWorkersDev, OnHostname, IntegrationHostname))
   .pipe(S.toTaggedUnion("at"), $I.annotate("StageAddress", { description: "Where a stage answers" }))
 
-/**
- * Runtime type of {@link StageAddress}.
- *
- * @category models
- */
 export type StageAddress = typeof StageAddress.Type
 
-/**
- * `StageAddress` on the wire.
- *
- * @category models
- */
 export declare namespace StageAddress {
   /**
    * The encoded form accepted by the `StageAddress` schema, with `brand`.
@@ -556,11 +426,6 @@ export class NotGiven extends S.Opaque<NotGiven, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * `NotGiven` on the wire.
- *
- * @category models
- */
 export declare namespace NotGiven {
   /**
    * The encoded form accepted by the `NotGiven` schema, with `from`.
@@ -653,11 +518,6 @@ export class SendsNothing extends S.Opaque<SendsNothing, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * `SendsNothing` on the wire.
- *
- * @category models
- */
 export declare namespace SendsNothing {
   /**
    * The encoded form accepted by the `SendsNothing` schema, with `to`.
@@ -693,11 +553,6 @@ export class ToCollector extends S.Opaque<ToCollector, { readonly brand: unique 
   }).pipe($I.annotate("ToCollector", { description: "A collector named by the deploy's environment" }))
 ) {}
 
-/**
- * `ToCollector` on the wire.
- *
- * @category models
- */
 export declare namespace ToCollector {
   /**
    * The encoded form accepted by the `ToCollector` schema, with `to`, `address`, `authorization`.
@@ -729,18 +584,8 @@ export const TelemetrySource = LiteralKit(["Nowhere", "Collector"])
     $I.annotate("TelemetrySource", { description: "Where Cloudflare's telemetry of a stage is sent" })
   )
 
-/**
- * The decoded value of `TelemetrySource`.
- *
- * @category models
- */
 export type TelemetrySource = typeof TelemetrySource.Type
 
-/**
- * `TelemetrySource` on the wire.
- *
- * @category models
- */
 export declare namespace TelemetrySource {
   /**
    * The encoded form accepted by the `TelemetrySource` schema.
@@ -790,18 +635,8 @@ export const CollectorAddress = S.Trim.pipe(
   $I.annotate("CollectorAddress", { description: "An OTLP collector's https address, without a trailing slash" })
 )
 
-/**
- * The decoded value of `CollectorAddress`.
- *
- * @category models
- */
 export type CollectorAddress = typeof CollectorAddress.Type
 
-/**
- * `CollectorAddress` on the wire.
- *
- * @category models
- */
 export declare namespace CollectorAddress {
   /**
    * The encoded form accepted by the `CollectorAddress` schema, with `traces`, `logs`.
@@ -906,18 +741,8 @@ export const AccessEmails = S.String.check(S.isMaxLength(4000)).pipe(
   $I.annotate("AccessEmails", { description: "The emails that may open a preview, from a comma-separated list" })
 )
 
-/**
- * The decoded value of `AccessEmails`.
- *
- * @category models
- */
 export type AccessEmails = typeof AccessEmails.Type
 
-/**
- * `AccessEmails` on the wire.
- *
- * @category models
- */
 export declare namespace AccessEmails {
   /**
    * The encoded form accepted by the `AccessEmails` schema, with `brand`.
@@ -983,11 +808,6 @@ export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: u
   }).pipe($I.annotate("ProductionPlan", { description: "What production gets" }))
 ) {}
 
-/**
- * `ProductionPlan` on the wire.
- *
- * @category models
- */
 export declare namespace ProductionPlan {
   /**
    * The encoded form accepted by the `ProductionPlan` schema.
@@ -1082,11 +902,6 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
   }).pipe($I.annotate("StagingPlan", { description: "What staging gets" }))
 ) {}
 
-/**
- * `StagingPlan` on the wire.
- *
- * @category models
- */
 export declare namespace StagingPlan {
   /**
    * The encoded form accepted by the `StagingPlan` schema.
@@ -1140,11 +955,6 @@ export class PreviewPlan extends S.Opaque<PreviewPlan, { readonly brand: unique 
   }).pipe($I.annotate("PreviewPlan", { description: "What a preview gets" }))
 ) {}
 
-/**
- * `PreviewPlan` on the wire.
- *
- * @category models
- */
 export declare namespace PreviewPlan {
   /**
    * The encoded form accepted by the `PreviewPlan` schema.
@@ -1183,11 +993,6 @@ export class TestPlan extends S.Opaque<TestPlan, { readonly brand: unique symbol
   }).pipe($I.annotate("TestPlan", { description: "What a test stage gets" }))
 ) {}
 
-/**
- * `TestPlan` on the wire.
- *
- * @category models
- */
 export declare namespace TestPlan {
   /**
    * The encoded form accepted by the `TestPlan` schema.
@@ -1225,11 +1030,6 @@ export class PersonalPlan extends S.Opaque<PersonalPlan, { readonly brand: uniqu
   }).pipe($I.annotate("PersonalPlan", { description: "What a personal stage gets" }))
 ) {}
 
-/**
- * `PersonalPlan` on the wire.
- *
- * @category models
- */
 export declare namespace PersonalPlan {
   /**
    * The encoded form accepted by the `PersonalPlan` schema.
@@ -1263,18 +1063,8 @@ export const StagePlan = StageKind.mapMembers(() =>
   Tuple.make(PersonalPlan, TestPlan, PreviewPlan, StagingPlan, AuthIntegrationPlan, ProductionPlan)
 ).pipe(S.toTaggedUnion("kind"), $I.annotate("StagePlan", { description: "What one stage gets" }))
 
-/**
- * Runtime type of {@link StagePlan}.
- *
- * @category models
- */
 export type StagePlan = typeof StagePlan.Type
 
-/**
- * `StagePlan` on the wire.
- *
- * @category models
- */
 export declare namespace StagePlan {
   /**
    * The encoded form accepted by the `StagePlan` schema.
@@ -1309,18 +1099,8 @@ export const PlanSource = LiteralKit(["Nowhere", "Environment"])
   })
   .pipe($I.annotate("PlanSource", { description: "Where a stage's plan reads one setting from" }))
 
-/**
- * Runtime type of {@link PlanSource}.
- *
- * @category models
- */
 export type PlanSource = typeof PlanSource.Type
 
-/**
- * `PlanSource` on the wire.
- *
- * @category models
- */
 export declare namespace PlanSource {
   /**
    * The encoded form accepted by the `PlanSource` schema, with `from`, `variable`.

@@ -185,15 +185,14 @@ export const MutantsFinding = S.TaggedUnion({
   Usage: { said: S.String.pipe(S.annotateKey({ description: "What is wrong with the flags" })) }
 }).pipe($I.annotate("MutantsFinding", { description: "One line of a run of a package's mutants" }))
 
-/**
- * The decoded value of `MutantsFinding`.
- *
- * @category models
- */
 export type MutantsFinding = typeof MutantsFinding.Type
 
-/** `MutantsFinding` as it is written, and each of its cases. */
 export declare namespace MutantsFinding {
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Listed"`.
+   *
+   * @category models
+   */
   export type Listed = Extract<MutantsFinding, { readonly _tag: "Listed" }>
   /**
    * The wire representation of the `Listed` case of `MutantsFinding` is available as `Encoded`.
@@ -215,6 +214,11 @@ export declare namespace MutantsFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"LeftOut"`. Read the decoded payload from `keys`.
+   *
+   * @category models
+   */
   export type LeftOut = Extract<MutantsFinding, { readonly _tag: "LeftOut" }>
   /**
    * The wire representation of the `LeftOut` case of `MutantsFinding` is available as `Encoded`.
@@ -232,6 +236,11 @@ export declare namespace MutantsFinding {
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NotRun"`.
+   *
+   * @category models
+   */
   export type NotRun = Extract<MutantsFinding, { readonly _tag: "NotRun" }>
   /**
    * The wire representation of the `NotRun` case of `MutantsFinding` is available as `Encoded`.
@@ -250,6 +259,11 @@ export declare namespace MutantsFinding {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Starting"`.
+   *
+   * @category models
+   */
   export type Starting = Extract<MutantsFinding, { readonly _tag: "Starting" }>
   /**
    * The wire representation of the `Starting` case of `MutantsFinding` is available as `Encoded`.
@@ -269,6 +283,11 @@ export declare namespace MutantsFinding {
       readonly load: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"BaselinePasses"`.
+   *
+   * @category models
+   */
   export type BaselinePasses = Extract<MutantsFinding, { readonly _tag: "BaselinePasses" }>
   /**
    * The wire representation of the `BaselinePasses` case of `MutantsFinding` is available as `Encoded`.
@@ -287,6 +306,11 @@ export declare namespace MutantsFinding {
       readonly took: Duration.Duration
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"BaselineFails"`.
+   *
+   * @category models
+   */
   export type BaselineFails = Extract<MutantsFinding, { readonly _tag: "BaselineFails" }>
   /**
    * The wire representation of the `BaselineFails` case of `MutantsFinding` is available as `Encoded`.
@@ -306,6 +330,11 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Ran"`.
+   *
+   * @category models
+   */
   export type Ran = Extract<MutantsFinding, { readonly _tag: "Ran" }>
   /**
    * The wire representation of the `Ran` case of `MutantsFinding` is available as `Encoded`.
@@ -327,6 +356,11 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Counted"`.
+   *
+   * @category models
+   */
   export type Counted = Extract<MutantsFinding, { readonly _tag: "Counted" }>
   /**
    * The wire representation of the `Counted` case of `MutantsFinding` is available as `Encoded`.
@@ -345,6 +379,11 @@ export declare namespace MutantsFinding {
       readonly counts: ReadonlyArray<Count.Encoded>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"TargetCounted"`.
+   *
+   * @category models
+   */
   export type TargetCounted = Extract<MutantsFinding, { readonly _tag: "TargetCounted" }>
   /**
    * The wire representation of the `TargetCounted` case of `MutantsFinding` is available as `Encoded`.
@@ -370,6 +409,11 @@ export declare namespace MutantsFinding {
       readonly longest: Duration.Duration
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Wall"`.
+   *
+   * @category models
+   */
   export type Wall = Extract<MutantsFinding, { readonly _tag: "Wall" }>
   /**
    * The wire representation of the `Wall` case of `MutantsFinding` is available as `Encoded`.
@@ -389,6 +433,11 @@ export declare namespace MutantsFinding {
       readonly after: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Improved"`. Read the decoded payload from `keys`.
+   *
+   * @category models
+   */
   export type Improved = Extract<MutantsFinding, { readonly _tag: "Improved" }>
   /**
    * The wire representation of the `Improved` case of `MutantsFinding` is available as `Encoded`.
@@ -406,6 +455,11 @@ export declare namespace MutantsFinding {
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Failed"`.
+   *
+   * @category models
+   */
   export type Failed = Extract<MutantsFinding, { readonly _tag: "Failed" }>
   /**
    * The wire representation of the `Failed` case of `MutantsFinding` is available as `Encoded`.
@@ -429,6 +483,11 @@ export declare namespace MutantsFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Unknown"`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<MutantsFinding, { readonly _tag: "Unknown" }>
   /**
    * The wire representation of the `Unknown` case of `MutantsFinding` is available as `Encoded`.
@@ -447,6 +506,11 @@ export declare namespace MutantsFinding {
       readonly keys: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Duplicated"`.
+   *
+   * @category models
+   */
   export type Duplicated = Extract<MutantsFinding, { readonly _tag: "Duplicated" }>
   /**
    * The wire representation of the `Duplicated` case of `MutantsFinding` is available as `Encoded`.
@@ -465,6 +529,11 @@ export declare namespace MutantsFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NothingLeft"`.
+   *
+   * @category models
+   */
   export type NothingLeft = Extract<MutantsFinding, { readonly _tag: "NothingLeft" }>
   /**
    * The wire representation of the `NothingLeft` case of `MutantsFinding` is available as `Encoded`.
@@ -481,6 +550,11 @@ export declare namespace MutantsFinding {
       readonly _tag: "NothingLeft"
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"NoVitest"`. Read the decoded payload from `path`.
+   *
+   * @category models
+   */
   export type NoVitest = Extract<MutantsFinding, { readonly _tag: "NoVitest" }>
   /**
    * The wire representation of the `NoVitest` case of `MutantsFinding` is available as `Encoded`.
@@ -498,6 +572,11 @@ export declare namespace MutantsFinding {
       readonly path: string
     }
   }
+  /**
+   * Narrows `MutantsFinding` to records whose `_tag` is `"Usage"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Usage = Extract<MutantsFinding, { readonly _tag: "Usage" }>
   /**
    * The wire representation of the `Usage` case of `MutantsFinding` is available as `Encoded`.

@@ -110,18 +110,8 @@ export const ComponentNamesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ComponentNamesFinding`.
- *
- * @category models
- */
 export type ComponentNamesFinding = typeof ComponentNamesFinding.Type
 
-/**
- * The encoded value of `ComponentNamesFinding`, written out.
- *
- * @category models
- */
 export declare namespace ComponentNamesFinding {
   /**
    * The encoded form accepted by the `ComponentNamesFinding` schema.

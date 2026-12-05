@@ -88,14 +88,13 @@ export const PlanChangesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PlanChangesFinding`.
- *
- * @category models
- */
 export type PlanChangesFinding = typeof PlanChangesFinding.Type
-/** `PlanChangesFinding` on the wire. */
 export declare namespace PlanChangesFinding {
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"RowChanged"`.
+   *
+   * @category models
+   */
   export type RowChanged = Extract<PlanChangesFinding, { readonly _tag: "RowChanged" }>
   /**
    * The wire representation of the `RowChanged` case of `PlanChangesFinding` is available as `Encoded`.
@@ -115,6 +114,11 @@ export declare namespace PlanChangesFinding {
       readonly key: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"RowRemoved"`.
+   *
+   * @category models
+   */
   export type RowRemoved = Extract<PlanChangesFinding, { readonly _tag: "RowRemoved" }>
   /**
    * The wire representation of the `RowRemoved` case of `PlanChangesFinding` is available as `Encoded`.
@@ -133,6 +137,11 @@ export declare namespace PlanChangesFinding {
       readonly key: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"TableRemoved"`.
+   *
+   * @category models
+   */
   export type TableRemoved = Extract<PlanChangesFinding, { readonly _tag: "TableRemoved" }>
   /**
    * The wire representation of the `TableRemoved` case of `PlanChangesFinding` is available as `Encoded`.
@@ -151,6 +160,11 @@ export declare namespace PlanChangesFinding {
       readonly heading: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"TableAdded"`.
+   *
+   * @category models
+   */
   export type TableAdded = Extract<PlanChangesFinding, { readonly _tag: "TableAdded" }>
   /**
    * The wire representation of the `TableAdded` case of `PlanChangesFinding` is available as `Encoded`.
@@ -169,6 +183,11 @@ export declare namespace PlanChangesFinding {
       readonly line: number
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"ProseAdded"`.
+   *
+   * @category models
+   */
   export type ProseAdded = Extract<PlanChangesFinding, { readonly _tag: "ProseAdded" }>
   /**
    * The wire representation of the `ProseAdded` case of `PlanChangesFinding` is available as `Encoded`.
@@ -187,6 +206,11 @@ export declare namespace PlanChangesFinding {
       readonly line: number
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"ProseRemoved"`.
+   *
+   * @category models
+   */
   export type ProseRemoved = Extract<PlanChangesFinding, { readonly _tag: "ProseRemoved" }>
   /**
    * The wire representation of the `ProseRemoved` case of `PlanChangesFinding` is available as `Encoded`.
@@ -205,6 +229,11 @@ export declare namespace PlanChangesFinding {
       readonly text: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"Uncompared"`. Read the decoded payload from `problem`.
+   *
+   * @category models
+   */
   export type Uncompared = Extract<PlanChangesFinding, { readonly _tag: "Uncompared" }>
   /**
    * The wire representation of the `Uncompared` case of `PlanChangesFinding` is available as `Encoded`.
@@ -222,6 +251,11 @@ export declare namespace PlanChangesFinding {
       readonly problem: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"NotCompared"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type NotCompared = Extract<PlanChangesFinding, { readonly _tag: "NotCompared" }>
   /**
    * The wire representation of the `NotCompared` case of `PlanChangesFinding` is available as `Encoded`.
@@ -239,6 +273,11 @@ export declare namespace PlanChangesFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `plans`.
+   *
+   * @category models
+   */
   export type Held = Extract<PlanChangesFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `PlanChangesFinding` is available as `Encoded`.

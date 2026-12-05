@@ -89,18 +89,8 @@ export const UncheckedFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `UncheckedFinding`.
- *
- * @category models
- */
 export type UncheckedFinding = typeof UncheckedFinding.Type
 
-/**
- * The encoded value of `UncheckedFinding`, written out.
- *
- * @category models
- */
 export declare namespace UncheckedFinding {
   /**
    * The encoded form accepted by the `UncheckedFinding` schema.

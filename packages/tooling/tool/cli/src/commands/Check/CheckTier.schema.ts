@@ -26,18 +26,8 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
   $I.annotate("CheckTier", { description: "A tier of the check: loop, ci or full" })
 )
 
-/**
- * The decoded value of `CheckTier`.
- *
- * @category models
- */
 export type CheckTier = typeof CheckTier.Type
 
-/**
- * `CheckTier` as it is written.
- *
- * @category models
- */
 export declare namespace CheckTier {
   /**
    * The encoded form accepted by the `CheckTier` schema.

@@ -26,6 +26,11 @@ export const Keep = S.TaggedUnion({
 }).pipe($I.annotate("Keep", { description: "Which of a row’s competing decisions the person chose" }))
 export type Keep = typeof Keep.Type
 export declare namespace Keep {
+  /**
+   * Narrows `Keep` to records whose `_tag` is `"Theirs"`.
+   *
+   * @category models
+   */
   export type Theirs = Extract<Keep, { readonly _tag: "Theirs" }>
   /**
    * The wire representation of the `Theirs` case of `Keep` is available as `Encoded`.
@@ -42,6 +47,11 @@ export declare namespace Keep {
       readonly _tag: "Theirs"
     }
   }
+  /**
+   * Narrows `Keep` to records whose `_tag` is `"Side"`. Read the decoded payload from `decision`.
+   *
+   * @category models
+   */
   export type Side = Extract<Keep, { readonly _tag: "Side" }>
   /**
    * The wire representation of the `Side` case of `Keep` is available as `Encoded`.

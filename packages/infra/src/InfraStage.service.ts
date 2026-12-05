@@ -44,11 +44,6 @@ export class StageNotDeployed extends S.TaggedError<StageNotDeployed, { readonly
   }
 }
 
-/**
- * `StageNotDeployed` on the wire.
- *
- * @category errors
- */
 export declare namespace StageNotDeployed {
   /**
    * The encoded form accepted by the `StageNotDeployed` schema, with `stage`.
@@ -86,11 +81,6 @@ export class NotOnThisMachine extends S.TaggedError<NotOnThisMachine, { readonly
   }
 }
 
-/**
- * `NotOnThisMachine` on the wire.
- *
- * @category errors
- */
 export declare namespace NotOnThisMachine {
   /**
    * The encoded form accepted by the `NotOnThisMachine` schema, with `stage`.

@@ -65,15 +65,14 @@ export const PatchesProveFinding = S.TaggedUnion({
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many patches are not proved needed" })) }
 }).pipe($I.annotate("PatchesProveFinding", { description: "A patch's test, run without the patch" }))
 
-/**
- * The decoded value of `PatchesProveFinding`.
- *
- * @category models
- */
 export type PatchesProveFinding = typeof PatchesProveFinding.Type
 
-/** `PatchesProveFinding` as it is written, and each of its cases. */
 export declare namespace PatchesProveFinding {
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Proved"`.
+   *
+   * @category models
+   */
   export type Proved = Extract<PatchesProveFinding, { readonly _tag: "Proved" }>
   /**
    * The wire representation of the `Proved` case of `PatchesProveFinding` is available as `Encoded`.
@@ -93,6 +92,11 @@ export declare namespace PatchesProveFinding {
       readonly onTop: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `patches`.
+   *
+   * @category models
+   */
   export type Held = Extract<PatchesProveFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `PatchesProveFinding` is available as `Encoded`.
@@ -110,6 +114,11 @@ export declare namespace PatchesProveFinding {
       readonly patches: number
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"PassesWithout"`.
+   *
+   * @category models
+   */
   export type PassesWithout = Extract<PatchesProveFinding, { readonly _tag: "PassesWithout" }>
   /**
    * The wire representation of the `PassesWithout` case of `PatchesProveFinding` is available as `Encoded`.
@@ -128,6 +137,11 @@ export declare namespace PatchesProveFinding {
       readonly test: string
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"NotItsOwn"`.
+   *
+   * @category models
+   */
   export type NotItsOwn = Extract<PatchesProveFinding, { readonly _tag: "NotItsOwn" }>
   /**
    * The wire representation of the `NotItsOwn` case of `PatchesProveFinding` is available as `Encoded`.
@@ -147,6 +161,11 @@ export declare namespace PatchesProveFinding {
       readonly onTop: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"DidNotRun"`.
+   *
+   * @category models
+   */
   export type DidNotRun = Extract<PatchesProveFinding, { readonly _tag: "DidNotRun" }>
   /**
    * The wire representation of the `DidNotRun` case of `PatchesProveFinding` is available as `Encoded`.
@@ -166,6 +185,11 @@ export declare namespace PatchesProveFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Unread"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type Unread = Extract<PatchesProveFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `PatchesProveFinding` is available as `Encoded`.
@@ -183,6 +207,11 @@ export declare namespace PatchesProveFinding {
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesProveFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<PatchesProveFinding, { readonly _tag: "Failed" }>
   /**
    * The wire representation of the `Failed` case of `PatchesProveFinding` is available as `Encoded`.

@@ -265,15 +265,14 @@ export const TakenLine = S.TaggedUnion({
   NotAReference: { file: takenFrom }
 }).pipe($I.annotate("TakenLine", { description: "The line a stack takes for a variable, and its file" }))
 
-/**
- * The decoded value of `TakenLine`.
- *
- * @category models
- */
 export type TakenLine = typeof TakenLine.Type
 
-/** The cases of `TakenLine` and their encoded values, written out. */
 export declare namespace TakenLine {
+  /**
+   * Narrows `TakenLine` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<TakenLine, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `TakenLine` is available as `Encoded`.
@@ -290,6 +289,11 @@ export declare namespace TakenLine {
       readonly _tag: "Missing"
     }
   }
+  /**
+   * Narrows `TakenLine` to records whose `_tag` is `"Reference"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Reference = Extract<TakenLine, { readonly _tag: "Reference" }>
   /**
    * The wire representation of the `Reference` case of `TakenLine` is available as `Encoded`.
@@ -307,6 +311,11 @@ export declare namespace TakenLine {
       readonly file: string
     }
   }
+  /**
+   * Narrows `TakenLine` to records whose `_tag` is `"NotAReference"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type NotAReference = Extract<TakenLine, { readonly _tag: "NotAReference" }>
   /**
    * The wire representation of the `NotAReference` case of `TakenLine` is available as `Encoded`.
@@ -381,7 +390,6 @@ export const TestMode = S.Literal("test").pipe($I.annotate("TestMode", { descrip
 
 export type TestMode = typeof TestMode.Type
 
-/** The encoded value of `TestMode`, written out. */
 export declare namespace TestMode {
   /**
    * The encoded form accepted by the `TestMode` schema.
@@ -413,15 +421,14 @@ export const EnvLine = S.TaggedUnion({
   Other: { text: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The line as written" })) }
 }).pipe($I.annotate("EnvLine", { description: "One line of an env file" }))
 
-/**
- * The decoded value of `EnvLine`.
- *
- * @category models
- */
 export type EnvLine = typeof EnvLine.Type
 
-/** The cases of `EnvLine` and their encoded values, written out. */
 export declare namespace EnvLine {
+  /**
+   * Narrows `EnvLine` to records whose `_tag` is `"Assignment"`.
+   *
+   * @category models
+   */
   export type Assignment = Extract<EnvLine, { readonly _tag: "Assignment" }>
   /**
    * The wire representation of the `Assignment` case of `EnvLine` is available as `Encoded`.
@@ -440,6 +447,11 @@ export declare namespace EnvLine {
       readonly value: string
     }
   }
+  /**
+   * Narrows `EnvLine` to records whose `_tag` is `"Commented"`.
+   *
+   * @category models
+   */
   export type Commented = Extract<EnvLine, { readonly _tag: "Commented" }>
   /**
    * The wire representation of the `Commented` case of `EnvLine` is available as `Encoded`.
@@ -458,6 +470,11 @@ export declare namespace EnvLine {
       readonly text: string
     }
   }
+  /**
+   * Narrows `EnvLine` to records whose `_tag` is `"Other"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Other = Extract<EnvLine, { readonly _tag: "Other" }>
   /**
    * The wire representation of the `Other` case of `EnvLine` is available as `Encoded`.
@@ -743,8 +760,12 @@ export const PreviewAccount = S.TaggedUnion({
 
 export type PreviewAccount = typeof PreviewAccount.Type
 
-/** The encoded value of `PreviewAccount` and of each member, written out. */
 export declare namespace PreviewAccount {
+  /**
+   * Narrows `PreviewAccount` to records whose `_tag` is `"ByToken"`. Read the decoded payload from `subdomain`.
+   *
+   * @category models
+   */
   export type ByToken = Extract<PreviewAccount, { readonly _tag: "ByToken" }>
   /**
    * The wire representation of the `ByToken` case of `PreviewAccount` is available as `Encoded`.
@@ -762,6 +783,11 @@ export declare namespace PreviewAccount {
       readonly subdomain: O.Option<string>
     }
   }
+  /**
+   * Narrows `PreviewAccount` to records whose `_tag` is `"Chosen"`. Read the decoded payload from `account`.
+   *
+   * @category models
+   */
   export type Chosen = Extract<PreviewAccount, { readonly _tag: "Chosen" }>
   /**
    * The wire representation of the `Chosen` case of `PreviewAccount` is available as `Encoded`.
@@ -779,6 +805,11 @@ export declare namespace PreviewAccount {
       readonly account: Account.Encoded
     }
   }
+  /**
+   * Narrows `PreviewAccount` to records whose `_tag` is `"Unchosen"`.
+   *
+   * @category models
+   */
   export type Unchosen = Extract<PreviewAccount, { readonly _tag: "Unchosen" }>
   /**
    * The wire representation of the `Unchosen` case of `PreviewAccount` is available as `Encoded`.

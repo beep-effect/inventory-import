@@ -106,15 +106,14 @@ export const DiagnosticsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `DiagnosticsFinding`.
- *
- * @category models
- */
 export type DiagnosticsFinding = typeof DiagnosticsFinding.Type
 
-/** The encoded value of `DiagnosticsFinding`, written out, and each of its cases. */
 export declare namespace DiagnosticsFinding {
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DiagnosticsFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `DiagnosticsFinding` is available as `Encoded`.
@@ -131,6 +130,11 @@ export declare namespace DiagnosticsFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `directive`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DiagnosticsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `DiagnosticsFinding` is available as `Encoded`.
@@ -148,6 +152,11 @@ export declare namespace DiagnosticsFinding {
       readonly directive: boolean
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DiagnosticsFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `DiagnosticsFinding` is available as `Encoded`.
@@ -165,6 +174,11 @@ export declare namespace DiagnosticsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<DiagnosticsFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `DiagnosticsFinding` is available as `Encoded`.
@@ -182,6 +196,11 @@ export declare namespace DiagnosticsFinding {
       readonly place: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<DiagnosticsFinding, { readonly _tag: "Standing" }>
   /**
    * The wire representation of the `Standing` case of `DiagnosticsFinding` is available as `Encoded`.
@@ -201,6 +220,11 @@ export declare namespace DiagnosticsFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `DiagnosticsFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<DiagnosticsFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `DiagnosticsFinding` is available as `Encoded`.

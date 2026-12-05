@@ -108,18 +108,8 @@ export const PropsTypesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PropsTypesFinding`.
- *
- * @category models
- */
 export type PropsTypesFinding = typeof PropsTypesFinding.Type
 
-/**
- * The encoded value of `PropsTypesFinding`, written out.
- *
- * @category models
- */
 export declare namespace PropsTypesFinding {
   /**
    * The encoded form accepted by the `PropsTypesFinding` schema.

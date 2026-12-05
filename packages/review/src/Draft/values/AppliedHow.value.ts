@@ -62,7 +62,6 @@ export const AppliedHow = AppliedHowKind.toTaggedUnion("kind")({
 }).pipe($I.annotate("AppliedHow", { description: "How a value in force came there" }))
 
 export type AppliedHow = typeof AppliedHow.Type
-/** Each case of `AppliedHow`, and `AppliedHow` as it is encoded. */
 export declare namespace AppliedHow {
   /** Typed or picked by the person. */
   export type Typed = Extract<AppliedHow, { readonly kind: "Typed" }>

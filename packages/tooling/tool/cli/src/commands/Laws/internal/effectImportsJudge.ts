@@ -82,8 +82,12 @@ export const BoundName = S.TaggedUnion({
 
 export type BoundName = typeof BoundName.Type
 
-/** The encoded value of `BoundName`, written out, and each of its cases. */
 export declare namespace BoundName {
+  /**
+   * Narrows `BoundName` to records whose `_tag` is `"Namespace"`.
+   *
+   * @category models
+   */
   export type Namespace = Extract<BoundName, { readonly _tag: "Namespace" }>
   /**
    * The wire representation of the `Namespace` case of `BoundName` is available as `Encoded`.
@@ -102,6 +106,11 @@ export declare namespace BoundName {
       readonly type: boolean
     }
   }
+  /**
+   * Narrows `BoundName` to records whose `_tag` is `"Default"`.
+   *
+   * @category models
+   */
   export type Default = Extract<BoundName, { readonly _tag: "Default" }>
   /**
    * The wire representation of the `Default` case of `BoundName` is available as `Encoded`.
@@ -120,6 +129,11 @@ export declare namespace BoundName {
       readonly type: boolean
     }
   }
+  /**
+   * Narrows `BoundName` to records whose `_tag` is `"Named"`.
+   *
+   * @category models
+   */
   export type Named = Extract<BoundName, { readonly _tag: "Named" }>
   /**
    * The wire representation of the `Named` case of `BoundName` is available as `Encoded`.

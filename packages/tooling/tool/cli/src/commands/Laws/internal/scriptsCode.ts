@@ -58,18 +58,8 @@ export const ScriptsKind = LiteralKit([
   "RootScript"
 ]).pipe($I.annotate("ScriptsKind", { description: "What kind of place runs a script instead of a command" }))
 
-/**
- * The decoded value of `ScriptsKind`.
- *
- * @category models
- */
 export type ScriptsKind = typeof ScriptsKind.Type
 
-/**
- * `ScriptsKind` as it is written.
- *
- * @category models
- */
 export declare namespace ScriptsKind {
   /**
    * The encoded form accepted by the `ScriptsKind` schema.

@@ -771,7 +771,6 @@ export const MarkKey = LiteralKit(["term", "path", "noTerm"]).pipe(
 )
 export type MarkKey = typeof MarkKey.Type
 
-/** `MarkKey` on the wire. */
 export declare namespace MarkKey {
   // literal-case: the annotation keys a mark is written under, which it must equal
   export type Encoded = "term" | "path" | "noTerm"

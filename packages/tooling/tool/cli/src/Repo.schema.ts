@@ -40,7 +40,6 @@ export const Family = LiteralKit(["context", "drivers", "foundation", "tooling",
   })
 )
 export type Family = typeof Family.Type
-/** The encoded value of `Family`, written out. */
 export declare namespace Family {
   /**
    * The encoded form accepted by the `Family` schema.
@@ -65,7 +64,6 @@ export const Singleton = LiteralKit(["kernel", "infra", "ontology", "web-kit"]).
   $I.annotate("Singleton", { description: "A family with one package, which the command makes none of" })
 )
 export type Singleton = typeof Singleton.Type
-/** The encoded value of `Singleton`, written out. */
 export declare namespace Singleton {
   /**
    * The encoded form accepted by the `Singleton` schema.
@@ -99,7 +97,6 @@ export const FamilyName = LiteralKit([
   "app"
 ]).pipe($I.annotate("FamilyName", { description: "A family the repository knows, offered or refused" }))
 export type FamilyName = typeof FamilyName.Type
-/** The encoded value of `FamilyName`, written out. */
 export declare namespace FamilyName {
   /**
    * The encoded form accepted by the `FamilyName` schema.
@@ -123,7 +120,6 @@ export const ContextLayer = LiteralKit(["contract", "domain", "host", "web"]).pi
   $I.annotate("ContextLayer", { description: "A layer of a context: contract, domain, host or web" })
 )
 export type ContextLayer = typeof ContextLayer.Type
-/** The encoded value of `ContextLayer`, written out. */
 export declare namespace ContextLayer {
   /**
    * The encoded form accepted by the `ContextLayer` schema.
@@ -148,7 +144,6 @@ export const UiSystemLayer = LiteralKit(["review", "library"]).pipe(
   $I.annotate("UiSystemLayer", { description: "A layer of a ui-system package: review or library" })
 )
 export type UiSystemLayer = typeof UiSystemLayer.Type
-/** The encoded value of `UiSystemLayer`, written out. */
 export declare namespace UiSystemLayer {
   /**
    * The encoded form accepted by the `UiSystemLayer` schema, with `brand`.

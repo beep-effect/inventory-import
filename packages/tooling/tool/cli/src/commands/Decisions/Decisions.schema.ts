@@ -50,7 +50,6 @@ export const LogName = LiteralKit(["DECISIONS.md", "VERDICTS.md"]).pipe(
 
 export type LogName = typeof LogName.Type
 
-/** The encoded value of `LogName`, written out. */
 export declare namespace LogName {
   /**
    * The encoded form accepted by the `LogName` schema.
@@ -103,18 +102,8 @@ export const DecisionState = LiteralKit(["open", "answered", "superseded"]).pipe
   $I.annotate("DecisionState", { description: "Open, answered, or superseded by a later decision" })
 )
 
-/**
- * The decoded value of `DecisionState`.
- *
- * @category models
- */
 export type DecisionState = typeof DecisionState.Type
 
-/**
- * `DecisionState` as it is written.
- *
- * @category models
- */
 export declare namespace DecisionState {
   /**
    * The encoded form accepted by the `DecisionState` schema.
@@ -376,7 +365,6 @@ export const LinkKey = LiteralKit(["supersedes", "superseded_by"]).pipe(
 
 export type LinkKey = typeof LinkKey.Type
 
-/** The encoded value of `LinkKey`, written out. */
 export declare namespace LinkKey {
   /**
    * The encoded form accepted by the `LinkKey` schema.
@@ -404,7 +392,6 @@ export const UnfrozenKey = LiteralKit(["governs"]).pipe(
 
 export type UnfrozenKey = typeof UnfrozenKey.Type
 
-/** The encoded value of `UnfrozenKey`, written out. */
 export declare namespace UnfrozenKey {
   /**
    * The encoded form accepted by the `UnfrozenKey` schema.
@@ -442,7 +429,6 @@ export const WhoChose = LiteralKit(["benjamin", "orchestrator"]).pipe(
 
 export type WhoChose = typeof WhoChose.Type
 
-/** The encoded value of `WhoChose`, written out. */
 export declare namespace WhoChose {
   /**
    * The encoded form accepted by the `WhoChose` schema.
@@ -481,7 +467,6 @@ export const HowAsked = LiteralKit(["dialog", "chat", "delegated"]).pipe(
 
 export type HowAsked = typeof HowAsked.Type
 
-/** The encoded value of `HowAsked`, written out. */
 export declare namespace HowAsked {
   /**
    * The encoded form accepted by the `HowAsked` schema.
@@ -510,7 +495,6 @@ export const ChoiceKey = LiteralKit(["chose", "asked", "options", "recommended",
 
 export type ChoiceKey = typeof ChoiceKey.Type
 
-/** The encoded value of `ChoiceKey`, written out. */
 export declare namespace ChoiceKey {
   /**
    * The encoded form accepted by the `ChoiceKey` schema.
@@ -816,11 +800,6 @@ export class Decision extends S.Class<Decision, { readonly brand: unique symbol 
   { description: "One decision file: its title, date and state" }
 ) {}
 
-/**
- * `Decision` as it is written.
- *
- * @category models
- */
 export declare namespace Decision {
   /**
    * The encoded form accepted by the `Decision` schema.
@@ -1011,7 +990,6 @@ export const LegacyKey = LiteralKit(["supersedes"]).pipe(
 
 export type LegacyKey = typeof LegacyKey.Type
 
-/** The encoded value of `LegacyKey`, written out. */
 export declare namespace LegacyKey {
   /**
    * The encoded form accepted by the `LegacyKey` schema, with `brand`.
@@ -1132,19 +1110,14 @@ export const DecisionsFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("DecisionsFinding", { description: "What docs check finds of the decisions and the logs" }))
 
-/**
- * The decoded value of `DecisionsFinding`.
- *
- * @category models
- */
 export type DecisionsFinding = typeof DecisionsFinding.Type
 
-/**
- * `DecisionsFinding` as it is written.
- *
- * @category models
- */
 export declare namespace DecisionsFinding {
+  /**
+   * Narrows `DecisionsFinding` to records whose `_tag` is `"Misplaced"`.
+   *
+   * @category models
+   */
   export type Misplaced = Extract<DecisionsFinding, { readonly _tag: "Misplaced" }>
   /**
    * The wire representation of the `Misplaced` case of `DecisionsFinding` is available as `Encoded`.
@@ -1163,6 +1136,11 @@ export declare namespace DecisionsFinding {
       readonly line: number
     }
   }
+  /**
+   * Narrows `DecisionsFinding` to records whose `_tag` is `"IrregularPath"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type IrregularPath = Extract<DecisionsFinding, { readonly _tag: "IrregularPath" }>
   /**
    * The wire representation of the `IrregularPath` case of `DecisionsFinding` is available as `Encoded`.
@@ -1180,6 +1158,11 @@ export declare namespace DecisionsFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `DecisionsFinding` to records whose `_tag` is `"ConfirmationRefused"`.
+   *
+   * @category models
+   */
   export type ConfirmationRefused = Extract<DecisionsFinding, { readonly _tag: "ConfirmationRefused" }>
   /**
    * The wire representation of the `ConfirmationRefused` case of `DecisionsFinding` is available as `Encoded`.
@@ -1335,19 +1318,14 @@ export const FreezeFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("FreezeFinding", { description: "What the freeze finds of the decisions main holds" }))
 
-/**
- * The decoded value of `FreezeFinding`.
- *
- * @category models
- */
 export type FreezeFinding = typeof FreezeFinding.Type
 
-/**
- * `FreezeFinding` as it is written.
- *
- * @category models
- */
 export declare namespace FreezeFinding {
+  /**
+   * Narrows `FreezeFinding` to records whose `_tag` is `"ChoiceAdded"`.
+   *
+   * @category models
+   */
   export type ChoiceAdded = Extract<FreezeFinding, { readonly _tag: "ChoiceAdded" }>
   /**
    * The wire representation of the `ChoiceAdded` case of `FreezeFinding` is available as `Encoded`.
@@ -1367,6 +1345,11 @@ export declare namespace FreezeFinding {
       readonly key: ChoiceKey.Encoded
     }
   }
+  /**
+   * Narrows `FreezeFinding` to records whose `_tag` is `"ConfirmationAdded"`.
+   *
+   * @category models
+   */
   export type ConfirmationAdded = Extract<FreezeFinding, { readonly _tag: "ConfirmationAdded" }>
   /**
    * The wire representation of the `ConfirmationAdded` case of `FreezeFinding` is available as `Encoded`.
@@ -1485,19 +1468,14 @@ export const ChoiceFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ChoiceFinding", { description: "What docs check finds of the who-chose fields" }))
 
-/**
- * The decoded value of `ChoiceFinding`.
- *
- * @category models
- */
 export type ChoiceFinding = typeof ChoiceFinding.Type
 
-/**
- * `ChoiceFinding` as it is written.
- *
- * @category models
- */
 export declare namespace ChoiceFinding {
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<ChoiceFinding, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `ChoiceFinding` is available as `Encoded`.
@@ -1518,6 +1496,11 @@ export declare namespace ChoiceFinding {
       readonly keys: readonly [ChoiceKey.Encoded, ...ReadonlyArray<ChoiceKey.Encoded>]
     }
   }
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<ChoiceFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `ChoiceFinding` is available as `Encoded`.
@@ -1539,6 +1522,11 @@ export declare namespace ChoiceFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"NotOffered"`.
+   *
+   * @category models
+   */
   export type NotOffered = Extract<ChoiceFinding, { readonly _tag: "NotOffered" }>
   /**
    * The wire representation of the `NotOffered` case of `ChoiceFinding` is available as `Encoded`.
@@ -1560,6 +1548,11 @@ export declare namespace ChoiceFinding {
       readonly value: string
     }
   }
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"OpenCarries"`.
+   *
+   * @category models
+   */
   export type OpenCarries = Extract<ChoiceFinding, { readonly _tag: "OpenCarries" }>
   /**
    * The wire representation of the `OpenCarries` case of `ChoiceFinding` is available as `Encoded`.
@@ -1579,6 +1572,11 @@ export declare namespace ChoiceFinding {
       readonly key: "chose" | "asked" | "answer"
     }
   }
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"Mismatched"`.
+   *
+   * @category models
+   */
   export type Mismatched = Extract<ChoiceFinding, { readonly _tag: "Mismatched" }>
   /**
    * The wire representation of the `Mismatched` case of `ChoiceFinding` is available as `Encoded`.
@@ -1599,6 +1597,11 @@ export declare namespace ChoiceFinding {
       readonly asked: HowAsked.Encoded
     }
   }
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"Uncompared"`. Read the decoded payload from `problem`.
+   *
+   * @category models
+   */
   export type Uncompared = Extract<ChoiceFinding, { readonly _tag: "Uncompared" }>
   /**
    * The wire representation of the `Uncompared` case of `ChoiceFinding` is available as `Encoded`.
@@ -1616,6 +1619,11 @@ export declare namespace ChoiceFinding {
       readonly problem: string
     }
   }
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"NotCompared"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type NotCompared = Extract<ChoiceFinding, { readonly _tag: "NotCompared" }>
   /**
    * The wire representation of the `NotCompared` case of `ChoiceFinding` is available as `Encoded`.
@@ -1633,6 +1641,11 @@ export declare namespace ChoiceFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `ChoiceFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<ChoiceFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `ChoiceFinding` is available as `Encoded`.
@@ -1729,18 +1742,8 @@ export const SupersedeFinding = S.TaggedUnion({
   Nothing: {}
 }).pipe($I.annotate("SupersedeFinding", { description: "What decisions supersede did" }))
 
-/**
- * The decoded value of `SupersedeFinding`.
- *
- * @category models
- */
 export type SupersedeFinding = typeof SupersedeFinding.Type
 
-/**
- * `SupersedeFinding` as it is written.
- *
- * @category models
- */
 export declare namespace SupersedeFinding {
   /**
    * The encoded form accepted by the `SupersedeFinding` schema.
@@ -1783,18 +1786,8 @@ export const MoveFinding = S.TaggedUnion({
   Nothing: {}
 }).pipe($I.annotate("MoveFinding", { description: "What decisions move did with one frozen log" }))
 
-/**
- * The decoded value of `MoveFinding`.
- *
- * @category models
- */
 export type MoveFinding = typeof MoveFinding.Type
 
-/**
- * `MoveFinding` as it is written.
- *
- * @category models
- */
 export declare namespace MoveFinding {
   /**
    * The encoded form accepted by the `MoveFinding` schema.
@@ -1821,18 +1814,8 @@ export const Frozen = S.Record(S.String, S.String).pipe(
   $I.annotate("Frozen", { description: "Each frozen log with the SHA-256 of its bytes" })
 )
 
-/**
- * The decoded value of `Frozen`.
- *
- * @category models
- */
 export type Frozen = typeof Frozen.Type
 
-/**
- * `Frozen` as it is written.
- *
- * @category models
- */
 export declare namespace Frozen {
   /**
    * The encoded form accepted by the `Frozen` schema.

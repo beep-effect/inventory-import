@@ -46,15 +46,14 @@ export const PatchesInstalledFinding = S.TaggedUnion({
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many packages are not installed patched" })) }
 }).pipe($I.annotate("PatchesInstalledFinding", { description: "A patched package, as it is installed" }))
 
-/**
- * The decoded value of `PatchesInstalledFinding`.
- *
- * @category models
- */
 export type PatchesInstalledFinding = typeof PatchesInstalledFinding.Type
 
-/** `PatchesInstalledFinding` as it is written, and each of its cases. */
 export declare namespace PatchesInstalledFinding {
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `packages`.
+   *
+   * @category models
+   */
   export type Held = Extract<PatchesInstalledFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `PatchesInstalledFinding` is available as `Encoded`.
@@ -72,6 +71,11 @@ export declare namespace PatchesInstalledFinding {
       readonly packages: number
     }
   }
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"NoFile"`.
+   *
+   * @category models
+   */
   export type NoFile = Extract<PatchesInstalledFinding, { readonly _tag: "NoFile" }>
   /**
    * The wire representation of the `NoFile` case of `PatchesInstalledFinding` is available as `Encoded`.
@@ -90,6 +94,11 @@ export declare namespace PatchesInstalledFinding {
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"NotInPlace"`.
+   *
+   * @category models
+   */
   export type NotInPlace = Extract<PatchesInstalledFinding, { readonly _tag: "NotInPlace" }>
   /**
    * The wire representation of the `NotInPlace` case of `PatchesInstalledFinding` is available as `Encoded`.
@@ -108,6 +117,11 @@ export declare namespace PatchesInstalledFinding {
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesInstalledFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<PatchesInstalledFinding, { readonly _tag: "Failed" }>
   /**
    * The wire representation of the `Failed` case of `PatchesInstalledFinding` is available as `Encoded`.

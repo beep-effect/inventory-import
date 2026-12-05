@@ -29,7 +29,6 @@ export const Uom = LiteralKit(["EA", "BX", "KG", "M", "L"]).pipe(
 export const uoms = Uom.literals
 
 export type Uom = typeof Uom.Type
-/** The encoded value of `Uom`, written out. */
 export declare namespace Uom {
   /**
    * The encoded form accepted by the `Uom` schema.

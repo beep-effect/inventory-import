@@ -96,15 +96,14 @@ export const RefCallbacksFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `RefCallbacksFinding`.
- *
- * @category models
- */
 export type RefCallbacksFinding = typeof RefCallbacksFinding.Type
 
-/** The encoded value of `RefCallbacksFinding`, written out, and each of its cases. */
 export declare namespace RefCallbacksFinding {
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<RefCallbacksFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `RefCallbacksFinding` is available as `Encoded`.
@@ -121,6 +120,11 @@ export declare namespace RefCallbacksFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<RefCallbacksFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `RefCallbacksFinding` is available as `Encoded`.
@@ -137,6 +141,11 @@ export declare namespace RefCallbacksFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<RefCallbacksFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `RefCallbacksFinding` is available as `Encoded`.
@@ -154,6 +163,11 @@ export declare namespace RefCallbacksFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `RefCallbacksFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<RefCallbacksFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `RefCallbacksFinding` is available as `Encoded`.

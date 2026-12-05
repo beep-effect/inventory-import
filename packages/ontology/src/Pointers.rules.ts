@@ -493,7 +493,6 @@ export class ConceptName extends S.Opaque<ConceptName, { readonly brand: unique 
   }).pipe($I.annotate("ConceptName", { description: "The two parts of a concept's local name" }))
 ) {}
 
-/** `ConceptName` on the wire. */
 export declare namespace ConceptName {
   /**
    * The encoded form accepted by the `ConceptName` schema, with `scheme`, `notation`.

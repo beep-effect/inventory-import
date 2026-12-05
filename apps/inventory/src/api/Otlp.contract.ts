@@ -36,7 +36,6 @@ export const OtlpSignal = LiteralKit(["traces", "logs", "metrics"]).pipe(
 
 export type OtlpSignal = typeof OtlpSignal.Type
 
-/** The encoded value of `OtlpSignal`, written out. */
 export declare namespace OtlpSignal {
   // literal-case: OTLP signal path segments.
   export type Encoded = "traces" | "logs" | "metrics"

@@ -119,18 +119,8 @@ export const ModuleFoldersFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ModuleFoldersFinding`.
- *
- * @category models
- */
 export type ModuleFoldersFinding = typeof ModuleFoldersFinding.Type
 
-/**
- * The encoded value of `ModuleFoldersFinding`, written out.
- *
- * @category models
- */
 export declare namespace ModuleFoldersFinding {
   /**
    * The encoded form accepted by the `ModuleFoldersFinding` schema.

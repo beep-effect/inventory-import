@@ -116,8 +116,12 @@ export const AffectsVerdict = S.TaggedUnion({
 
 export type AffectsVerdict = typeof AffectsVerdict.Type
 
-/** The encoded value of `AffectsVerdict` and of each member, written out. */
 export declare namespace AffectsVerdict {
+  /**
+   * Narrows `AffectsVerdict` to records whose `_tag` is `"UnknownSubjects"`.
+   *
+   * @category models
+   */
   export type UnknownSubjects = Extract<AffectsVerdict, { readonly _tag: "UnknownSubjects" }>
   /**
    * The wire representation of the `UnknownSubjects` case of `AffectsVerdict` is available as `Encoded`.
@@ -136,6 +140,11 @@ export declare namespace AffectsVerdict {
       readonly matches: ReadonlyArray<AffectsMatch.Encoded>
     }
   }
+  /**
+   * Narrows `AffectsVerdict` to records whose `_tag` is `"Reached"`.
+   *
+   * @category models
+   */
   export type Reached = Extract<AffectsVerdict, { readonly _tag: "Reached" }>
   /**
    * The wire representation of the `Reached` case of `AffectsVerdict` is available as `Encoded`.
@@ -156,6 +165,11 @@ export declare namespace AffectsVerdict {
       readonly since: string
     }
   }
+  /**
+   * Narrows `AffectsVerdict` to records whose `_tag` is `"Skips"`.
+   *
+   * @category models
+   */
   export type Skips = Extract<AffectsVerdict, { readonly _tag: "Skips" }>
   /**
    * The wire representation of the `Skips` case of `AffectsVerdict` is available as `Encoded`.

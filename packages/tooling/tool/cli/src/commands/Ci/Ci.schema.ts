@@ -41,14 +41,13 @@ export const RunnerLine = S.TaggedUnion({
   }
 }).pipe($I.annotate("RunnerLine", { description: "A name and a value a step hands the runner" }))
 
-/**
- * The decoded value of `RunnerLine`.
- *
- * @category models
- */
 export type RunnerLine = typeof RunnerLine.Type
-/** `RunnerLine` on the wire. */
 export declare namespace RunnerLine {
+  /**
+   * Narrows `RunnerLine` to records whose `_tag` is `"Plain"`.
+   *
+   * @category models
+   */
   export type Plain = Extract<RunnerLine, { readonly _tag: "Plain" }>
   /**
    * The wire representation of the `Plain` case of `RunnerLine` is available as `Encoded`.
@@ -67,6 +66,11 @@ export declare namespace RunnerLine {
       readonly value: string
     }
   }
+  /**
+   * Narrows `RunnerLine` to records whose `_tag` is `"Secret"`.
+   *
+   * @category models
+   */
   export type Secret = Extract<RunnerLine, { readonly _tag: "Secret" }>
   /**
    * The wire representation of the `Secret` case of `RunnerLine` is available as `Encoded`.
@@ -123,8 +127,12 @@ export const BaseCandidate = S.TaggedUnion({
 /** What git said of one candidate for the ledgers' base. */
 export type BaseCandidate = typeof BaseCandidate.Type
 
-/** `BaseCandidate` on the wire. */
 export declare namespace BaseCandidate {
+  /**
+   * Narrows `BaseCandidate` to records whose `_tag` is `"Missing"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type Missing = Extract<BaseCandidate, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `BaseCandidate` is available as `Encoded`.
@@ -142,6 +150,11 @@ export declare namespace BaseCandidate {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `BaseCandidate` to records whose `_tag` is `"InHistory"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type InHistory = Extract<BaseCandidate, { readonly _tag: "InHistory" }>
   /**
    * The wire representation of the `InHistory` case of `BaseCandidate` is available as `Encoded`.
@@ -159,6 +172,11 @@ export declare namespace BaseCandidate {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `BaseCandidate` to records whose `_tag` is `"Apart"`.
+   *
+   * @category models
+   */
   export type Apart = Extract<BaseCandidate, { readonly _tag: "Apart" }>
   /**
    * The wire representation of the `Apart` case of `BaseCandidate` is available as `Encoded`.
@@ -202,8 +220,12 @@ export const StagingSaid = S.TaggedUnion({
 /** What staging's step says, and whether it stops. */
 export type StagingSaid = typeof StagingSaid.Type
 
-/** `StagingSaid` on the wire. */
 export declare namespace StagingSaid {
+  /**
+   * Narrows `StagingSaid` to records whose `_tag` is `"Says"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Says = Extract<StagingSaid, { readonly _tag: "Says" }>
   /**
    * The wire representation of the `Says` case of `StagingSaid` is available as `Encoded`.
@@ -221,6 +243,11 @@ export declare namespace StagingSaid {
       readonly text: string
     }
   }
+  /**
+   * Narrows `StagingSaid` to records whose `_tag` is `"Stops"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Stops = Extract<StagingSaid, { readonly _tag: "Stops" }>
   /**
    * The wire representation of the `Stops` case of `StagingSaid` is available as `Encoded`.
@@ -267,14 +294,13 @@ export const LedgerBase = S.TaggedUnion({
   LawsOwn: {}
 }).pipe($I.annotate("LedgerBase", { description: "The commit the bans' ledgers are compared with on a push" }))
 
-/**
- * The decoded value of `LedgerBase`.
- *
- * @category models
- */
 export type LedgerBase = typeof LedgerBase.Type
-/** `LedgerBase` on the wire. */
 export declare namespace LedgerBase {
+  /**
+   * Narrows `LedgerBase` to records whose `_tag` is `"Candidate"`. Read the decoded payload from `commit`.
+   *
+   * @category models
+   */
   export type Candidate = Extract<LedgerBase, { readonly _tag: "Candidate" }>
   /**
    * The wire representation of the `Candidate` case of `LedgerBase` is available as `Encoded`.
@@ -292,6 +318,11 @@ export declare namespace LedgerBase {
       readonly commit: string
     }
   }
+  /**
+   * Narrows `LedgerBase` to records whose `_tag` is `"Joined"`.
+   *
+   * @category models
+   */
   export type Joined = Extract<LedgerBase, { readonly _tag: "Joined" }>
   /**
    * The wire representation of the `Joined` case of `LedgerBase` is available as `Encoded`.
@@ -310,6 +341,11 @@ export declare namespace LedgerBase {
       readonly candidate: string
     }
   }
+  /**
+   * Narrows `LedgerBase` to records whose `_tag` is `"LawsOwn"`.
+   *
+   * @category models
+   */
   export type LawsOwn = Extract<LedgerBase, { readonly _tag: "LawsOwn" }>
   /**
    * The wire representation of the `LawsOwn` case of `LedgerBase` is available as `Encoded`.
@@ -504,14 +540,13 @@ export const ReleaseHead = S.TaggedUnion({
   }
 }).pipe($I.annotate("ReleaseHead", { description: "Whether a release is still its branch's head and tag" }))
 
-/**
- * The decoded value of `ReleaseHead`.
- *
- * @category models
- */
 export type ReleaseHead = typeof ReleaseHead.Type
-/** `ReleaseHead` on the wire. */
 export declare namespace ReleaseHead {
+  /**
+   * Narrows `ReleaseHead` to records whose `_tag` is `"Unknown"`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<ReleaseHead, { readonly _tag: "Unknown" }>
   /**
    * The wire representation of the `Unknown` case of `ReleaseHead` is available as `Encoded`.
@@ -530,6 +565,11 @@ export declare namespace ReleaseHead {
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseHead` to records whose `_tag` is `"Current"`.
+   *
+   * @category models
+   */
   export type Current = Extract<ReleaseHead, { readonly _tag: "Current" }>
   /**
    * The wire representation of the `Current` case of `ReleaseHead` is available as `Encoded`.
@@ -546,6 +586,11 @@ export declare namespace ReleaseHead {
       readonly _tag: "Current"
     }
   }
+  /**
+   * Narrows `ReleaseHead` to records whose `_tag` is `"Replaced"`.
+   *
+   * @category models
+   */
   export type Replaced = Extract<ReleaseHead, { readonly _tag: "Replaced" }>
   /**
    * The wire representation of the `Replaced` case of `ReleaseHead` is available as `Encoded`.
@@ -737,14 +782,13 @@ export const StagingTurn = S.TaggedUnion({
   }
 }).pipe($I.annotate("StagingTurn", { description: "Whether the commit CI checked is the newest of main that passed" }))
 
-/**
- * The decoded value of `StagingTurn`.
- *
- * @category models
- */
 export type StagingTurn = typeof StagingTurn.Type
-/** `StagingTurn` on the wire. */
 export declare namespace StagingTurn {
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Unknown"`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<StagingTurn, { readonly _tag: "Unknown" }>
   /**
    * The wire representation of the `Unknown` case of `StagingTurn` is available as `Encoded`.
@@ -761,6 +805,11 @@ export declare namespace StagingTurn {
       readonly _tag: "Unknown"
     }
   }
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Newest"`.
+   *
+   * @category models
+   */
   export type Newest = Extract<StagingTurn, { readonly _tag: "Newest" }>
   /**
    * The wire representation of the `Newest` case of `StagingTurn` is available as `Encoded`.
@@ -777,6 +826,11 @@ export declare namespace StagingTurn {
       readonly _tag: "Newest"
     }
   }
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Passed"`.
+   *
+   * @category models
+   */
   export type Passed = Extract<StagingTurn, { readonly _tag: "Passed" }>
   /**
    * The wire representation of the `Passed` case of `StagingTurn` is available as `Encoded`.
@@ -795,6 +849,11 @@ export declare namespace StagingTurn {
       readonly newer: string
     }
   }
+  /**
+   * Narrows `StagingTurn` to records whose `_tag` is `"Apart"`.
+   *
+   * @category models
+   */
   export type Apart = Extract<StagingTurn, { readonly _tag: "Apart" }>
   /**
    * The wire representation of the `Apart` case of `StagingTurn` is available as `Encoded`.
@@ -857,14 +916,13 @@ export const ReferenceMove = S.TaggedUnion({
   }
 }).pipe($I.annotate("ReferenceMove", { description: "What one passing push run of main does to the reference point" }))
 
-/**
- * The decoded value of `ReferenceMove`.
- *
- * @category models
- */
 export type ReferenceMove = typeof ReferenceMove.Type
-/** `ReferenceMove` on the wire. */
 export declare namespace ReferenceMove {
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Unknown"`. Read the decoded payload from `checked`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<ReferenceMove, { readonly _tag: "Unknown" }>
   /**
    * The wire representation of the `Unknown` case of `ReferenceMove` is available as `Encoded`.
@@ -882,6 +940,11 @@ export declare namespace ReferenceMove {
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"NotOnMain"`.
+   *
+   * @category models
+   */
   export type NotOnMain = Extract<ReferenceMove, { readonly _tag: "NotOnMain" }>
   /**
    * The wire representation of the `NotOnMain` case of `ReferenceMove` is available as `Encoded`.
@@ -900,6 +963,11 @@ export declare namespace ReferenceMove {
       readonly main: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Start"`. Read the decoded payload from `checked`.
+   *
+   * @category models
+   */
   export type Start = Extract<ReferenceMove, { readonly _tag: "Start" }>
   /**
    * The wire representation of the `Start` case of `ReferenceMove` is available as `Encoded`.
@@ -917,6 +985,11 @@ export declare namespace ReferenceMove {
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Forward"`.
+   *
+   * @category models
+   */
   export type Forward = Extract<ReferenceMove, { readonly _tag: "Forward" }>
   /**
    * The wire representation of the `Forward` case of `ReferenceMove` is available as `Encoded`.
@@ -935,6 +1008,11 @@ export declare namespace ReferenceMove {
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Kept"`.
+   *
+   * @category models
+   */
   export type Kept = Extract<ReferenceMove, { readonly _tag: "Kept" }>
   /**
    * The wire representation of the `Kept` case of `ReferenceMove` is available as `Encoded`.
@@ -953,6 +1031,11 @@ export declare namespace ReferenceMove {
       readonly checked: string
     }
   }
+  /**
+   * Narrows `ReferenceMove` to records whose `_tag` is `"Apart"`.
+   *
+   * @category models
+   */
   export type Apart = Extract<ReferenceMove, { readonly _tag: "Apart" }>
   /**
    * The wire representation of the `Apart` case of `ReferenceMove` is available as `Encoded`.

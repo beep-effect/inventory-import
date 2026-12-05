@@ -33,7 +33,6 @@ export const ItemSortColumn = LiteralKit(itemSortColumns).pipe(
 )
 /** The decoded value of `ItemSortColumn`: a column the Items table can be sorted by. */
 export type ItemSortColumn = typeof ItemSortColumn.Type
-/** The encoded value of `ItemSortColumn`, written out. */
 export declare namespace ItemSortColumn {
   /**
    * The encoded form accepted by the `ItemSortColumn` schema.

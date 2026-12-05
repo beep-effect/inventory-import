@@ -29,7 +29,6 @@ export const Forwarded = LiteralKit(["agents", "app", "ontology"]).pipe(
   $I.annotate("Forwarded", { description: "A CLI beep forwards a call to, by the group that names it" })
 )
 export type Forwarded = typeof Forwarded.Type
-/** The encoded value of `Forwarded`, written out. */
 export declare namespace Forwarded {
   /**
    * The encoded form accepted by the `Forwarded` schema, with `brand`.

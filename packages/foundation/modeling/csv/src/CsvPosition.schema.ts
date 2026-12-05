@@ -44,11 +44,6 @@ export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_
   })
 )
 
-/**
- * Runtime type of {@link CsvIndex}.
- *
- * @category models
- */
 export type CsvIndex = typeof CsvIndex.Type
 
 export declare namespace CsvIndex {
@@ -73,11 +68,6 @@ export const CsvByteOffset = S.Int.check(S.isBetween({ minimum: 0, maximum: Numb
   $I.annotate("CsvByteOffset", { description: "A 0-based offset into the input bytes" })
 )
 
-/**
- * Runtime type of {@link CsvByteOffset}.
- *
- * @category models
- */
 export type CsvByteOffset = typeof CsvByteOffset.Type
 
 export declare namespace CsvByteOffset {
@@ -180,11 +170,6 @@ export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
   $I.annotate("CsvRecordEnd", { description: "How a record ended in the source" })
 )
 
-/**
- * Runtime type of {@link CsvRecordEnd}.
- *
- * @category models
- */
 export type CsvRecordEnd = typeof CsvRecordEnd.Type
 
 export declare namespace CsvRecordEnd {

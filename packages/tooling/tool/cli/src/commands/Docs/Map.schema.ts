@@ -191,8 +191,12 @@ export const MapFinding = S.TaggedUnion({
 
 export type MapFinding = typeof MapFinding.Type
 
-/** Each case of `MapFinding`, and the encoded values written out. */
 export declare namespace MapFinding {
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"CopyMissing"`.
+   *
+   * @category models
+   */
   export type CopyMissing = Extract<MapFinding, { readonly _tag: "CopyMissing" }>
   /**
    * The wire representation of the `CopyMissing` case of `MapFinding` is available as `Encoded`.
@@ -211,6 +215,11 @@ export declare namespace MapFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"CopyOtherKind"`.
+   *
+   * @category models
+   */
   export type CopyOtherKind = Extract<MapFinding, { readonly _tag: "CopyOtherKind" }>
   /**
    * The wire representation of the `CopyOtherKind` case of `MapFinding` is available as `Encoded`.
@@ -230,6 +239,11 @@ export declare namespace MapFinding {
       readonly ending: string
     }
   }
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"LawUnknown"`.
+   *
+   * @category models
+   */
   export type LawUnknown = Extract<MapFinding, { readonly _tag: "LawUnknown" }>
   /**
    * The wire representation of the `LawUnknown` case of `MapFinding` is available as `Encoded`.
@@ -248,6 +262,11 @@ export declare namespace MapFinding {
       readonly law: string
     }
   }
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"LawReachMissing"`. Read the decoded payload from `law`.
+   *
+   * @category models
+   */
   export type LawReachMissing = Extract<MapFinding, { readonly _tag: "LawReachMissing" }>
   /**
    * The wire representation of the `LawReachMissing` case of `MapFinding` is available as `Encoded`.
@@ -265,6 +284,11 @@ export declare namespace MapFinding {
       readonly law: string
     }
   }
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"StandardReachMissing"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type StandardReachMissing = Extract<MapFinding, { readonly _tag: "StandardReachMissing" }>
   /**
    * The wire representation of the `StandardReachMissing` case of `MapFinding` is available as `Encoded`.
@@ -282,6 +306,11 @@ export declare namespace MapFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"Stale"`.
+   *
+   * @category models
+   */
   export type Stale = Extract<MapFinding, { readonly _tag: "Stale" }>
   /**
    * The wire representation of the `Stale` case of `MapFinding` is available as `Encoded`.
@@ -300,6 +329,11 @@ export declare namespace MapFinding {
       readonly line: number
     }
   }
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"Written"`.
+   *
+   * @category models
+   */
   export type Written = Extract<MapFinding, { readonly _tag: "Written" }>
   /**
    * The wire representation of the `Written` case of `MapFinding` is available as `Encoded`.
@@ -318,6 +352,11 @@ export declare namespace MapFinding {
       readonly kinds: number
     }
   }
+  /**
+   * Narrows `MapFinding` to records whose `_tag` is `"Current"`.
+   *
+   * @category models
+   */
   export type Current = Extract<MapFinding, { readonly _tag: "Current" }>
   /**
    * The wire representation of the `Current` case of `MapFinding` is available as `Encoded`.

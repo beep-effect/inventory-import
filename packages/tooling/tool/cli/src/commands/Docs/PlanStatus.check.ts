@@ -43,18 +43,8 @@ export const PlanStatus = LiteralKit(words).pipe(
   $I.annotate("PlanStatus", { description: "Not started, under way, finished, or given up or moved elsewhere" })
 )
 
-/**
- * The decoded value of `PlanStatus`.
- *
- * @category models
- */
 export type PlanStatus = typeof PlanStatus.Type
 
-/**
- * `PlanStatus` as it is written.
- *
- * @category models
- */
 export declare namespace PlanStatus {
   /**
    * The encoded form accepted by the `PlanStatus` schema.
@@ -89,14 +79,13 @@ export const PlanStatusFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `PlanStatusFinding`.
- *
- * @category models
- */
 export type PlanStatusFinding = typeof PlanStatusFinding.Type
-/** `PlanStatusFinding` on the wire. */
 export declare namespace PlanStatusFinding {
+  /**
+   * Narrows `PlanStatusFinding` to records whose `_tag` is `"NotOneWord"`.
+   *
+   * @category models
+   */
   export type NotOneWord = Extract<PlanStatusFinding, { readonly _tag: "NotOneWord" }>
   /**
    * The wire representation of the `NotOneWord` case of `PlanStatusFinding` is available as `Encoded`.
@@ -116,6 +105,11 @@ export declare namespace PlanStatusFinding {
       readonly cell: string
     }
   }
+  /**
+   * Narrows `PlanStatusFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<PlanStatusFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `PlanStatusFinding` is available as `Encoded`.

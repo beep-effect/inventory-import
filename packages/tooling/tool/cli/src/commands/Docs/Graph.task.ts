@@ -102,8 +102,12 @@ export const GraphFinding = S.TaggedUnion({
 
 export type GraphFinding = typeof GraphFinding.Type
 
-/** `GraphFinding` and each case, written out. */
 export declare namespace GraphFinding {
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Counted"`.
+   *
+   * @category models
+   */
   export type Counted = Extract<GraphFinding, { readonly _tag: "Counted" }>
   /**
    * The wire representation of the `Counted` case of `GraphFinding` is available as `Encoded`.
@@ -128,6 +132,11 @@ export declare namespace GraphFinding {
       readonly unparsed: number
     }
   }
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Unparsed"`.
+   *
+   * @category models
+   */
   export type Unparsed = Extract<GraphFinding, { readonly _tag: "Unparsed" }>
   /**
    * The wire representation of the `Unparsed` case of `GraphFinding` is available as `Encoded`.
@@ -147,6 +156,11 @@ export declare namespace GraphFinding {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<GraphFinding, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `GraphFinding` is available as `Encoded`.
@@ -166,6 +180,11 @@ export declare namespace GraphFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `GraphFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<GraphFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `GraphFinding` is available as `Encoded`.

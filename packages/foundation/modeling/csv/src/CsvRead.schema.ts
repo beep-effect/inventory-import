@@ -131,11 +131,6 @@ export const CsvDelimiterFound = LiteralKit(["Given", "Detected", "SepLine", "Fa
   .mapMembers(() => Tuple.make(CsvDelimiterGiven, CsvDelimiterDetected, CsvDelimiterFromSepLine, CsvDelimiterFallback))
   .pipe(S.toTaggedUnion("how"), $I.annotate("CsvDelimiterFound", { description: "How the delimiter was found" }))
 
-/**
- * Runtime type of {@link CsvDelimiterFound}.
- *
- * @category models
- */
 export type CsvDelimiterFound = typeof CsvDelimiterFound.Type
 
 export declare namespace CsvDelimiterFound {
@@ -275,11 +270,6 @@ export const CsvEncodingFound = LiteralKit(["Bom", "Valid", "Fallback", "Given"]
   .mapMembers(() => Tuple.make(CsvEncodingFromBom, CsvEncodingValidUtf8, CsvEncodingFallback, CsvEncodingGiven))
   .pipe(S.toTaggedUnion("how"), $I.annotate("CsvEncodingFound", { description: "How the encoding was found" }))
 
-/**
- * Runtime type of {@link CsvEncodingFound}.
- *
- * @category models
- */
 export type CsvEncodingFound = typeof CsvEncodingFound.Type
 
 export declare namespace CsvEncodingFound {
@@ -358,11 +348,6 @@ export const CsvSource = LiteralKit(["Text", "Bytes"])
   .mapMembers(() => Tuple.make(CsvFromText, CsvFromBytes))
   .pipe(S.toTaggedUnion("input"), $I.annotate("CsvSource", { description: "What the input was" }))
 
-/**
- * Runtime type of {@link CsvSource}.
- *
- * @category models
- */
 export type CsvSource = typeof CsvSource.Type
 
 export declare namespace CsvSource {
@@ -433,11 +418,6 @@ export const CsvOutcome = LiteralKit(["Clean", "Noted"])
   .mapMembers(() => Tuple.make(CsvClean, CsvNoted))
   .pipe(S.toTaggedUnion("outcome"), $I.annotate("CsvOutcome", { description: "Whether the read found oddities" }))
 
-/**
- * Runtime type of {@link CsvOutcome}.
- *
- * @category models
- */
 export type CsvOutcome = typeof CsvOutcome.Type
 
 export declare namespace CsvOutcome {

@@ -120,15 +120,14 @@ export const TagsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `TagsFinding`.
- *
- * @category models
- */
 export type TagsFinding = typeof TagsFinding.Type
 
-/** The encoded value of `TagsFinding`, written out, and each of its cases. */
 export declare namespace TagsFinding {
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TagsFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `TagsFinding` is available as `Encoded`.
@@ -145,6 +144,11 @@ export declare namespace TagsFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TagsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `TagsFinding` is available as `Encoded`.
@@ -161,6 +165,11 @@ export declare namespace TagsFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<TagsFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `TagsFinding` is available as `Encoded`.
@@ -178,6 +187,11 @@ export declare namespace TagsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<TagsFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `TagsFinding` is available as `Encoded`.
@@ -196,6 +210,11 @@ export declare namespace TagsFinding {
       readonly how: HowKind.Encoded
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<TagsFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `TagsFinding` is available as `Encoded`.

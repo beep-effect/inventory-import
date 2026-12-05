@@ -85,15 +85,14 @@ export const TryFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `TryFinding`.
- *
- * @category models
- */
 export type TryFinding = typeof TryFinding.Type
 
-/** The encoded value of `TryFinding`, written out, and each of its cases. */
 export declare namespace TryFinding {
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TryFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `TryFinding` is available as `Encoded`.
@@ -110,6 +109,11 @@ export declare namespace TryFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TryFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `TryFinding` is available as `Encoded`.
@@ -126,6 +130,11 @@ export declare namespace TryFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<TryFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `TryFinding` is available as `Encoded`.
@@ -143,6 +152,11 @@ export declare namespace TryFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<TryFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `TryFinding` is available as `Encoded`.
@@ -162,6 +176,11 @@ export declare namespace TryFinding {
       readonly inExample: boolean
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<TryFinding, { readonly _tag: "Silenced" }>
   /**
    * The wire representation of the `Silenced` case of `TryFinding` is available as `Encoded`.
@@ -180,6 +199,11 @@ export declare namespace TryFinding {
       readonly directive: string
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<TryFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `TryFinding` is available as `Encoded`.

@@ -101,18 +101,8 @@ export const EventPropsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `EventPropsFinding`.
- *
- * @category models
- */
 export type EventPropsFinding = typeof EventPropsFinding.Type
 
-/**
- * The encoded value of `EventPropsFinding`, written out.
- *
- * @category models
- */
 export declare namespace EventPropsFinding {
   /**
    * The encoded form accepted by the `EventPropsFinding` schema.

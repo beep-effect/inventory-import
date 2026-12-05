@@ -23,7 +23,6 @@ export const QueueEntry = EntryType.pick(["Group", "Row"])
   )
 
 export type QueueEntry = typeof QueueEntry.Type
-/** Each case of `QueueEntry`, and `QueueEntry` as it is encoded. */
 export declare namespace QueueEntry {
   /** A group of identical fixes. */
   export type Group = Extract<QueueEntry, { readonly type: "Group" }>

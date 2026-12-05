@@ -409,14 +409,13 @@ export const DepsFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("DepsFinding", { description: "A dependency that moves, is held, is skipped, or waits" }))
 
-/**
- * The decoded value of `DepsFinding`.
- *
- * @category models
- */
 export type DepsFinding = typeof DepsFinding.Type
-/** `DepsFinding` on the wire. */
 export declare namespace DepsFinding {
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Summary"`.
+   *
+   * @category models
+   */
   export type Summary = Extract<DepsFinding, { readonly _tag: "Summary" }>
   /**
    * The wire representation of the `Summary` case of `DepsFinding` is available as `Encoded`.
@@ -439,6 +438,11 @@ export declare namespace DepsFinding {
       readonly written: boolean
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<DepsFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `DepsFinding` is available as `Encoded`.
@@ -458,6 +462,11 @@ export declare namespace DepsFinding {
       readonly latest?: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"HeldBecause"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type HeldBecause = Extract<DepsFinding, { readonly _tag: "HeldBecause" }>
   /**
    * The wire representation of the `HeldBecause` case of `DepsFinding` is available as `Encoded`.
@@ -475,6 +484,11 @@ export declare namespace DepsFinding {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"HeldMoves"`. Read the decoded payload from `how`.
+   *
+   * @category models
+   */
   export type HeldMoves = Extract<DepsFinding, { readonly _tag: "HeldMoves" }>
   /**
    * The wire representation of the `HeldMoves` case of `DepsFinding` is available as `Encoded`.
@@ -492,6 +506,11 @@ export declare namespace DepsFinding {
       readonly how: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Skipped"`.
+   *
+   * @category models
+   */
   export type Skipped = Extract<DepsFinding, { readonly _tag: "Skipped" }>
   /**
    * The wire representation of the `Skipped` case of `DepsFinding` is available as `Encoded`.
@@ -511,6 +530,11 @@ export declare namespace DepsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Together"`.
+   *
+   * @category models
+   */
   export type Together = Extract<DepsFinding, { readonly _tag: "Together" }>
   /**
    * The wire representation of the `Together` case of `DepsFinding` is available as `Encoded`.
@@ -529,6 +553,11 @@ export declare namespace DepsFinding {
       readonly versions: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Move"`.
+   *
+   * @category models
+   */
   export type Move = Extract<DepsFinding, { readonly _tag: "Move" }>
   /**
    * The wire representation of the `Move` case of `DepsFinding` is available as `Encoded`.
@@ -550,6 +579,11 @@ export declare namespace DepsFinding {
       readonly written: boolean
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Patched"`.
+   *
+   * @category models
+   */
   export type Patched = Extract<DepsFinding, { readonly _tag: "Patched" }>
   /**
    * The wire representation of the `Patched` case of `DepsFinding` is available as `Encoded`.
@@ -570,6 +604,11 @@ export declare namespace DepsFinding {
       readonly folder: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"PatchesUnread"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type PatchesUnread = Extract<DepsFinding, { readonly _tag: "PatchesUnread" }>
   /**
    * The wire representation of the `PatchesUnread` case of `DepsFinding` is available as `Encoded`.
@@ -587,6 +626,11 @@ export declare namespace DepsFinding {
       readonly folder: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Installed"`.
+   *
+   * @category models
+   */
   export type Installed = Extract<DepsFinding, { readonly _tag: "Installed" }>
   /**
    * The wire representation of the `Installed` case of `DepsFinding` is available as `Encoded`.
@@ -603,6 +647,11 @@ export declare namespace DepsFinding {
       readonly _tag: "Installed"
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"InstallFailed"`.
+   *
+   * @category models
+   */
   export type InstallFailed = Extract<DepsFinding, { readonly _tag: "InstallFailed" }>
   /**
    * The wire representation of the `InstallFailed` case of `DepsFinding` is available as `Encoded`.
@@ -621,6 +670,11 @@ export declare namespace DepsFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Synced"`.
+   *
+   * @category models
+   */
   export type Synced = Extract<DepsFinding, { readonly _tag: "Synced" }>
   /**
    * The wire representation of the `Synced` case of `DepsFinding` is available as `Encoded`.

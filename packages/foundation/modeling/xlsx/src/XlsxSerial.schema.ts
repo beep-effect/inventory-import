@@ -30,11 +30,6 @@ export const XlsxDateSystem = LiteralKit(["Date1900", "Date1904"]).pipe(
   $I.annotate("XlsxDateSystem", { description: "The day a workbook's date serials count from" })
 )
 
-/**
- * Runtime type of {@link XlsxDateSystem}.
- *
- * @category models
- */
 export type XlsxDateSystem = typeof XlsxDateSystem.Type
 
 export declare namespace XlsxDateSystem {
@@ -84,11 +79,6 @@ export const XlsxSerial = S.Finite.check(S.isBetween({ minimum: 0, maximum: MAX_
   $I.annotate("XlsxSerial", { description: "A date or time as a count of days; the fraction is the time of day" })
 )
 
-/**
- * Runtime type of {@link XlsxSerial}.
- *
- * @category models
- */
 export type XlsxSerial = typeof XlsxSerial.Type
 
 export declare namespace XlsxSerial {

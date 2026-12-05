@@ -51,15 +51,14 @@ export const RegistryOrderFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `RegistryOrderFinding`.
- *
- * @category models
- */
 export type RegistryOrderFinding = typeof RegistryOrderFinding.Type
 
-/** The encoded value of `RegistryOrderFinding`, written out, and each of its cases. */
 export declare namespace RegistryOrderFinding {
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<RegistryOrderFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `RegistryOrderFinding` is available as `Encoded`.
@@ -76,6 +75,11 @@ export declare namespace RegistryOrderFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<RegistryOrderFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `RegistryOrderFinding` is available as `Encoded`.
@@ -92,6 +96,11 @@ export declare namespace RegistryOrderFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `RegistryOrderFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<RegistryOrderFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `RegistryOrderFinding` is available as `Encoded`.

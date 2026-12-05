@@ -173,6 +173,11 @@ export type DeprecatedApisFinding = typeof DeprecatedApisFinding.Type
 
 /** The encoded value of `DeprecatedApisFinding`, written out, and each of its cases. */
 export declare namespace DeprecatedApisFinding {
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DeprecatedApisFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `DeprecatedApisFinding` is available as `Encoded`.
@@ -189,6 +194,11 @@ export declare namespace DeprecatedApisFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DeprecatedApisFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `DeprecatedApisFinding` is available as `Encoded`.
@@ -205,6 +215,11 @@ export declare namespace DeprecatedApisFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<DeprecatedApisFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `DeprecatedApisFinding` is available as `Encoded`.
@@ -223,6 +238,11 @@ export declare namespace DeprecatedApisFinding {
       readonly note: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DeprecatedApisFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `DeprecatedApisFinding` is available as `Encoded`.
@@ -240,6 +260,11 @@ export declare namespace DeprecatedApisFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<DeprecatedApisFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `DeprecatedApisFinding` is available as `Encoded`.
@@ -258,6 +283,11 @@ export declare namespace DeprecatedApisFinding {
       readonly read: number
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Unowned"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Unowned = Extract<DeprecatedApisFinding, { readonly _tag: "Unowned" }>
   /**
    * The wire representation of the `Unowned` case of `DeprecatedApisFinding` is available as `Encoded`.
@@ -275,6 +305,11 @@ export declare namespace DeprecatedApisFinding {
       readonly file: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Loosened"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Loosened = Extract<DeprecatedApisFinding, { readonly _tag: "Loosened" }>
   /**
    * The wire representation of the `Loosened` case of `DeprecatedApisFinding` is available as `Encoded`.
@@ -292,6 +327,11 @@ export declare namespace DeprecatedApisFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DeprecatedApisFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<DeprecatedApisFinding, { readonly _tag: "Silenced" }>
   /**
    * The wire representation of the `Silenced` case of `DeprecatedApisFinding` is available as `Encoded`.

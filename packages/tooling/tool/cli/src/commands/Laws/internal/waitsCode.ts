@@ -61,18 +61,8 @@ export const WaitKind = LiteralKit(["Sleep", "Timer", "WallClock"]).pipe(
   $I.annotate("WaitKind", { description: "What kind of place waits in real time, or reads the wall clock" })
 )
 
-/**
- * The decoded value of `WaitKind`.
- *
- * @category models
- */
 export type WaitKind = typeof WaitKind.Type
 
-/**
- * `WaitKind` as it is written.
- *
- * @category models
- */
 export declare namespace WaitKind {
   /**
    * The encoded form accepted by the `WaitKind` schema.

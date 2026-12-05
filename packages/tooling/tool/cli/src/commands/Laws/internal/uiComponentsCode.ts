@@ -66,11 +66,6 @@ export const ComponentDepth = LiteralKit(["Top", "Any"]).pipe(
   $I.annotate("ComponentDepth", { description: "How deep a module is read for components" })
 )
 
-/**
- * The decoded value of `ComponentDepth`.
- *
- * @category models
- */
 export type ComponentDepth = typeof ComponentDepth.Type
 
 export declare namespace ComponentDepth {
@@ -101,11 +96,6 @@ export const ComponentDeclared = LiteralKit([...Wrapper.literals, "Function", "C
   $I.annotate("ComponentDeclared", { description: "How a component is declared" })
 )
 
-/**
- * The decoded value of `ComponentDeclared`.
- *
- * @category models
- */
 export type ComponentDeclared = typeof ComponentDeclared.Type
 
 export declare namespace ComponentDeclared {
@@ -131,14 +121,8 @@ export const ComponentExport = S.TaggedUnion({
   Default: {}
 }).pipe($I.annotate("ComponentExport", { description: "One way a component is exported" }))
 
-/**
- * The decoded value of `ComponentExport`.
- *
- * @category models
- */
 export type ComponentExport = typeof ComponentExport.Type
 
-/** The encoded value of `ComponentExport`, written out, and each of its cases. */
 export declare namespace ComponentExport {
   /** A named export, under the name it is exported as. */
   export type Named = Extract<ComponentExport, { readonly _tag: "Named" }>
@@ -206,14 +190,8 @@ export const PropsType = S.TaggedUnion({
   None: {}
 }).pipe($I.annotate("PropsType", { description: "The type a component's props are given, as written" }))
 
-/**
- * The decoded value of `PropsType`.
- *
- * @category models
- */
 export type PropsType = typeof PropsType.Type
 
-/** The encoded value of `PropsType`, written out, and each of its cases. */
 export declare namespace PropsType {
   /** A named type, a qualified one with its dots. */
   export type Named = Extract<PropsType, { readonly _tag: "Named" }>

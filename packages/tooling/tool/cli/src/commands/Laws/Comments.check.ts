@@ -388,18 +388,8 @@ export const LedgerWritten = S.TaggedUnion({
   }
 }).pipe($I.annotate("LedgerWritten", { description: "What the comment-ledgers command did with a law's ledger." }))
 
-/**
- * The decoded value of `LedgerWritten`.
- *
- * @category models
- */
 export type LedgerWritten = typeof LedgerWritten.Type
 
-/**
- * The encoded value of `LedgerWritten`, written out.
- *
- * @category models
- */
 export declare namespace LedgerWritten {
   /**
    * The encoded form accepted by the `LedgerWritten` schema.

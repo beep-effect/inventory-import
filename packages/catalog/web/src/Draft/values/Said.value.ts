@@ -45,6 +45,11 @@ export const Said = S.TaggedUnion({
 }).pipe($I.annotate("Said", { description: "What a draft transition tells the person" }))
 export type Said = typeof Said.Type
 export declare namespace Said {
+  /**
+   * Narrows `Said` to records whose `_tag` is `"NotSaved"`.
+   *
+   * @category models
+   */
   export type NotSaved = Extract<Said, { readonly _tag: "NotSaved" }>
   /**
    * The wire representation of the `NotSaved` case of `Said` is available as `Encoded`.
@@ -61,6 +66,11 @@ export declare namespace Said {
       readonly _tag: "NotSaved"
     }
   }
+  /**
+   * Narrows `Said` to records whose `_tag` is `"SignedOut"`.
+   *
+   * @category models
+   */
   export type SignedOut = Extract<Said, { readonly _tag: "SignedOut" }>
   /**
    * The wire representation of the `SignedOut` case of `Said` is available as `Encoded`.
@@ -77,6 +87,11 @@ export declare namespace Said {
       readonly _tag: "SignedOut"
     }
   }
+  /**
+   * Narrows `Said` to records whose `_tag` is `"Refused"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Refused = Extract<Said, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `Said` is available as `Encoded`.
@@ -94,6 +109,11 @@ export declare namespace Said {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `Said` to records whose `_tag` is `"AcceptsTakenBack"`. Read the decoded payload from `accepts`.
+   *
+   * @category models
+   */
   export type AcceptsTakenBack = Extract<Said, { readonly _tag: "AcceptsTakenBack" }>
   /**
    * The wire representation of the `AcceptsTakenBack` case of `Said` is available as `Encoded`.
@@ -111,6 +131,11 @@ export declare namespace Said {
       readonly accepts: ReadonlyArray<StaleAccept.Encoded>
     }
   }
+  /**
+   * Narrows `Said` to records whose `_tag` is `"DecidedSince"`. Read the decoded payload from `rows`.
+   *
+   * @category models
+   */
   export type DecidedSince = Extract<Said, { readonly _tag: "DecidedSince" }>
   /**
    * The wire representation of the `DecidedSince` case of `Said` is available as `Encoded`.
@@ -128,6 +153,11 @@ export declare namespace Said {
       readonly rows: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Said` to records whose `_tag` is `"SavedOtherwise"`. Read the decoded payload from `rows`.
+   *
+   * @category models
+   */
   export type SavedOtherwise = Extract<Said, { readonly _tag: "SavedOtherwise" }>
   /**
    * The wire representation of the `SavedOtherwise` case of `Said` is available as `Encoded`.
@@ -145,6 +175,11 @@ export declare namespace Said {
       readonly rows: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Said` to records whose `_tag` is `"Outlived"`.
+   *
+   * @category models
+   */
   export type Outlived = Extract<Said, { readonly _tag: "Outlived" }>
   /**
    * The wire representation of the `Outlived` case of `Said` is available as `Encoded`.

@@ -21,11 +21,6 @@ export const ColumnKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pip
   $I.annotate("ColumnKey", { description: "A column's id as the screen gives it", examples: ["unitCost"] })
 )
 
-/**
- * The decoded value of `ColumnKey`.
- *
- * @category models
- */
 export type ColumnKey = typeof ColumnKey.Type
 /**
  * `ColumnKey` as it is stored.

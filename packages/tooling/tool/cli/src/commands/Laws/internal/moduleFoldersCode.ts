@@ -57,11 +57,6 @@ export const ModuleFault = LiteralKit(["Root", "Stray", "Deep", "LooseValue", "N
   $I.annotate("ModuleFault", { description: "What is wrong with where a file of a module package sits" })
 )
 
-/**
- * The decoded value of `ModuleFault`.
- *
- * @category models
- */
 export type ModuleFault = typeof ModuleFault.Type
 
 export declare namespace ModuleFault {

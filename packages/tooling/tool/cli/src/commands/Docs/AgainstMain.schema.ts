@@ -43,15 +43,14 @@ export const MainBase = S.TaggedUnion({
   }
 }).pipe($I.annotate("MainBase", { description: "Where a branch left main, and what it changed since" }))
 
-/**
- * The decoded value of `MainBase`.
- *
- * @category models
- */
 export type MainBase = typeof MainBase.Type
 
-/** `MainBase` and each case, written out. */
 export declare namespace MainBase {
+  /**
+   * Narrows `MainBase` to records whose `_tag` is `"Found"`.
+   *
+   * @category models
+   */
   export type Found = Extract<MainBase, { readonly _tag: "Found" }>
   /**
    * The wire representation of the `Found` case of `MainBase` is available as `Encoded`.
@@ -70,6 +69,11 @@ export declare namespace MainBase {
       readonly changed: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `MainBase` to records whose `_tag` is `"NotCompared"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type NotCompared = Extract<MainBase, { readonly _tag: "NotCompared" }>
   /**
    * The wire representation of the `NotCompared` case of `MainBase` is available as `Encoded`.
@@ -87,6 +91,11 @@ export declare namespace MainBase {
       readonly why: string
     }
   }
+  /**
+   * Narrows `MainBase` to records whose `_tag` is `"Uncompared"`. Read the decoded payload from `problem`.
+   *
+   * @category models
+   */
   export type Uncompared = Extract<MainBase, { readonly _tag: "Uncompared" }>
   /**
    * The wire representation of the `Uncompared` case of `MainBase` is available as `Encoded`.

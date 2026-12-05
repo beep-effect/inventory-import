@@ -89,11 +89,6 @@ export const StaleReason = LiteralKit(["Missing", "Stale", "Unneeded"]).pipe(
   $I.annotate("StaleReason", { description: "What is wrong with a drift test: missing, stale or not needed" })
 )
 
-/**
- * The decoded value of `StaleReason`.
- *
- * @category models
- */
 export type StaleReason = typeof StaleReason.Type
 
 export declare namespace StaleReason {
@@ -141,18 +136,8 @@ export const EncodedFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("EncodedFinding", { description: "Whether each package's Encoded drift test is current" }))
 
-/**
- * The decoded value of `EncodedFinding`.
- *
- * @category models
- */
 export type EncodedFinding = typeof EncodedFinding.Type
 
-/**
- * The encoded value of `EncodedFinding`, written out.
- *
- * @category models
- */
 export declare namespace EncodedFinding {
   /**
    * The encoded form accepted by the `EncodedFinding` schema.

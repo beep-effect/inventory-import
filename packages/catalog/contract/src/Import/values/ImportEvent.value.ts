@@ -56,7 +56,6 @@ export const ImportEvent = S.TaggedUnion({
 }).pipe($I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }))
 /** The decoded value of `ImportEvent`: one thing that happened to a confirmed import, for its history. */
 export type ImportEvent = typeof ImportEvent.Type
-/** `ImportEvent` on the wire. */
 export declare namespace ImportEvent {
   /** A confirm, with what it did. */
   export type Confirmed = Extract<ImportEvent, { readonly _tag: "Confirmed" }>

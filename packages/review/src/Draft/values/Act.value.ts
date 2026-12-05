@@ -152,7 +152,6 @@ export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
 )
 
 export type Act = typeof Act.Type
-/** Each case of `Act`, and `Act` as it is encoded. */
 export declare namespace Act {
   /** One row's whole decision after the press. */
   export type Row = Extract<Act, { readonly type: "Row" }>

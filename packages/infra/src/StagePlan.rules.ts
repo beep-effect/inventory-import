@@ -66,11 +66,6 @@ export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: 
   }
 }
 
-/**
- * `UnknownStage` on the wire.
- *
- * @category errors
- */
 export declare namespace UnknownStage {
   /**
    * The encoded form accepted by the `UnknownStage` schema, with `stage`.
@@ -163,18 +158,8 @@ export const EveryPreview = S.Literal(anyPreviewStage).pipe(
   })
 )
 
-/**
- * Runtime type of {@link EveryPreview}.
- *
- * @category models
- */
 export type EveryPreview = typeof EveryPreview.Type
 
-/**
- * `EveryPreview` on the wire.
- *
- * @category models
- */
 export declare namespace EveryPreview {
   // literal-case: the shared preview stage name used to report deploy settings
   export type Encoded = "pr-<number>"
@@ -194,18 +179,8 @@ export const PreviewSettingStage = S.Union([StageName, EveryPreview]).pipe(
   $I.annotate("PreviewSettingStage", { description: "One stage, or every preview at once" })
 )
 
-/**
- * Runtime type of {@link PreviewSettingStage}.
- *
- * @category models
- */
 export type PreviewSettingStage = typeof PreviewSettingStage.Type
 
-/**
- * `PreviewSettingStage` on the wire.
- *
- * @category models
- */
 export declare namespace PreviewSettingStage {
   /**
    * The encoded form accepted by the `PreviewSettingStage` schema, with `brand`.
@@ -248,11 +223,6 @@ export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword
   }
 }
 
-/**
- * `MissingPreviewPassword` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingPreviewPassword {
   /**
    * The encoded form accepted by the `MissingPreviewPassword` schema, with `stage`, `variable`.
@@ -379,11 +349,6 @@ export class MissingSignUpList extends S.TaggedError<MissingSignUpList, { readon
   }
 }
 
-/**
- * `MissingSignUpList` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingSignUpList {
   /**
    * The encoded form accepted by the `MissingSignUpList` schema, with `variable`.
@@ -429,18 +394,8 @@ export const AccessRefusal = LiteralKit(["Unset", "Unreadable"]).pipe(
   $I.annotate("AccessRefusal", { description: "Why a preview has no readable list of who may open it" })
 )
 
-/**
- * Runtime type of {@link AccessRefusal}.
- *
- * @category models
- */
 export type AccessRefusal = typeof AccessRefusal.Type
 
-/**
- * `AccessRefusal` on the wire.
- *
- * @category models
- */
 export declare namespace AccessRefusal {
   /**
    * The encoded form accepted by the `AccessRefusal` schema, with `brand`.
@@ -489,11 +444,6 @@ export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { 
   }
 }
 
-/**
- * `MissingPreviewAccess` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingPreviewAccess {
   /**
    * The encoded form accepted by the `MissingPreviewAccess` schema, with `stage`, `variable`, `reason`.
@@ -616,11 +566,6 @@ export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { re
   }
 }
 
-/**
- * `UnreadableCollector` on the wire.
- *
- * @category errors
- */
 export declare namespace UnreadableCollector {
   /**
    * The encoded form accepted by the `UnreadableCollector` schema, with `stage`, `variable`.
@@ -761,11 +706,6 @@ export class MissingPreviewToken extends S.TaggedError<MissingPreviewToken, { re
   }
 }
 
-/**
- * `MissingPreviewToken` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingPreviewToken {
   /**
    * The encoded form accepted by the `MissingPreviewToken` schema, with `variable`.
@@ -836,11 +776,6 @@ export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly b
   }
 }
 
-/**
- * `MissingModelKey` on the wire.
- *
- * @category errors
- */
 export declare namespace MissingModelKey {
   /**
    * The encoded form accepted by the `MissingModelKey` schema, with `stage`, `variable`.

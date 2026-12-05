@@ -76,7 +76,6 @@ export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
 }).pipe($I.annotate("ProblemAnswer", { description: "What would settle a problem, as the caller offers it" }))
 
 export type ProblemAnswer = typeof ProblemAnswer.Type
-/** Each case of `ProblemAnswer`, and `ProblemAnswer` as it is encoded. */
 export declare namespace ProblemAnswer {
   /** A change to accept. */
   export type Proposal = Extract<ProblemAnswer, { readonly kind: "Fix" }>

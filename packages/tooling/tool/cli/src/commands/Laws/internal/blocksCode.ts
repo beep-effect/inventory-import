@@ -152,8 +152,12 @@ export const BlocksRead = S.TaggedUnion({
 
 export type BlocksRead = typeof BlocksRead.Type
 
-/** The encoded value of `BlocksRead`, written out, and each of its cases. */
 export declare namespace BlocksRead {
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<BlocksRead, { readonly _tag: "Read" }>
   /**
    * The wire representation of the `Read` case of `BlocksRead` is available as `Encoded`.
@@ -179,6 +183,11 @@ export declare namespace BlocksRead {
       readonly picked: ReadonlyArray<{ readonly imported: string; readonly from: string; readonly line: number }>
     }
   }
+  /**
+   * Narrows `BlocksRead` to records whose `_tag` is `"Unread"`. Read the decoded payload from `complaint`.
+   *
+   * @category models
+   */
   export type Unread = Extract<BlocksRead, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `BlocksRead` is available as `Encoded`.

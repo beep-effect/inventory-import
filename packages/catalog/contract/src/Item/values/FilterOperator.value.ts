@@ -35,7 +35,6 @@ export const FilterOperator = LiteralKit([
 ]).pipe($I.annotate("FilterOperator", { description: "The comparisons the data table kit can ask for" }))
 /** The decoded value of `FilterOperator`: the comparisons the data table kit can ask for. */
 export type FilterOperator = typeof FilterOperator.Type
-/** The encoded value of `FilterOperator`, written out. */
 export declare namespace FilterOperator {
   /**
    * The encoded form accepted by the `FilterOperator` schema.

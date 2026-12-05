@@ -76,11 +76,6 @@ export const EventPropKind = LiteralKit(["Atom", "NotFunction"]).pipe(
   $I.annotate("EventPropKind", { description: "What a prop named on<X> is, when it is not a function" })
 )
 
-/**
- * The decoded value of `EventPropKind`.
- *
- * @category models
- */
 export type EventPropKind = typeof EventPropKind.Type
 
 export declare namespace EventPropKind {

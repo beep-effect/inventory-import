@@ -199,11 +199,6 @@ export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: un
   override readonly [Runtime.errorExitCode] = 2
 }
 
-/**
- * `HookRefused` as it is written.
- *
- * @category models
- */
 export declare namespace HookRefused {
   /**
    * The encoded form accepted by the `HookRefused` schema.

@@ -19,11 +19,6 @@ export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
   $I.annotate("SaidText", { description: "A caller's text with at least one character that is not a space" })
 )
 
-/**
- * The decoded value of `SaidText`.
- *
- * @category models
- */
 export type SaidText = typeof SaidText.Type
 
 /**

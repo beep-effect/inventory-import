@@ -100,11 +100,6 @@ export const ThrowFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ThrowFinding`.
- *
- * @category models
- */
 export type ThrowFinding = typeof ThrowFinding.Type
 
 /**

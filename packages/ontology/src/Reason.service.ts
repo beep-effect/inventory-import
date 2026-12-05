@@ -676,7 +676,6 @@ export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
   $I.annotate("RobotCommand", { description: "The profile validation or reasoning command" })
 )
 export type RobotCommand = typeof RobotCommand.Type
-/** `RobotCommand` on the wire. */
 export declare namespace RobotCommand {
   // literal-case: ROBOT subcommands passed as command-line arguments
   export type Encoded = "validate-profile" | "reason"

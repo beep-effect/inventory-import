@@ -33,11 +33,6 @@ export const AlwaysRunKind = LiteralKit(["Install", "Rules"]).pipe(
   $I.annotate("AlwaysRunKind", { description: "What every install reads, or what decides a skip" })
 )
 
-/**
- * The decoded value of `AlwaysRunKind`.
- *
- * @category models
- */
 export type AlwaysRunKind = typeof AlwaysRunKind.Type
 
 export declare namespace AlwaysRunKind {
@@ -76,15 +71,14 @@ export const AlwaysRunPath = S.TaggedUnion({
   }
 }).pipe($I.annotate("AlwaysRunPath", { description: "A path whose change runs every job" }))
 
-/**
- * The decoded value of `AlwaysRunPath`.
- *
- * @category models
- */
 export type AlwaysRunPath = typeof AlwaysRunPath.Type
 
-/** The cases of `AlwaysRunPath` and their encoded values, written out. */
 export declare namespace AlwaysRunPath {
+  /**
+   * Narrows `AlwaysRunPath` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<AlwaysRunPath, { readonly _tag: "File" }>
   /**
    * The wire representation of the `File` case of `AlwaysRunPath` is available as `Encoded`.
@@ -103,6 +97,11 @@ export declare namespace AlwaysRunPath {
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * Narrows `AlwaysRunPath` to records whose `_tag` is `"Folder"`.
+   *
+   * @category models
+   */
   export type Folder = Extract<AlwaysRunPath, { readonly _tag: "Folder" }>
   /**
    * The wire representation of the `Folder` case of `AlwaysRunPath` is available as `Encoded`.
@@ -121,6 +120,11 @@ export declare namespace AlwaysRunPath {
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * Narrows `AlwaysRunPath` to records whose `_tag` is `"Named"`.
+   *
+   * @category models
+   */
   export type Named = Extract<AlwaysRunPath, { readonly _tag: "Named" }>
   /**
    * The wire representation of the `Named` case of `AlwaysRunPath` is available as `Encoded`.
@@ -290,14 +294,8 @@ export const ProfileJob = LiteralKit([
   "fallow"
 ]).pipe($I.annotate("ProfileJob", { description: "A job that runs or skips by the change's profile" }))
 
-/**
- * The decoded value of `ProfileJob`.
- *
- * @category models
- */
 export type ProfileJob = typeof ProfileJob.Type
 
-/** The encoded value of `ProfileJob`, written out. */
 export declare namespace ProfileJob {
   /**
    * The encoded form accepted by the `ProfileJob` schema.
@@ -348,15 +346,14 @@ export const ChangeKind = S.TaggedUnion({
   Code: { files }
 }).pipe($I.annotate("ChangeKind", { description: "What a change is, for the checks" }))
 
-/**
- * The decoded value of `ChangeKind`.
- *
- * @category models
- */
 export type ChangeKind = typeof ChangeKind.Type
 
-/** The cases of `ChangeKind` and their encoded values, written out. */
 export declare namespace ChangeKind {
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<ChangeKind, { readonly _tag: "Unreadable" }>
   /**
    * The wire representation of the `Unreadable` case of `ChangeKind` is available as `Encoded`.
@@ -374,6 +371,11 @@ export declare namespace ChangeKind {
       readonly why: string
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Rules"`.
+   *
+   * @category models
+   */
   export type Rules = Extract<ChangeKind, { readonly _tag: "Rules" }>
   /**
    * The wire representation of the `Rules` case of `ChangeKind` is available as `Encoded`.
@@ -393,6 +395,11 @@ export declare namespace ChangeKind {
       readonly kind: AlwaysRunKind.Encoded
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Unknown"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Unknown = Extract<ChangeKind, { readonly _tag: "Unknown" }>
   /**
    * The wire representation of the `Unknown` case of `ChangeKind` is available as `Encoded`.
@@ -410,6 +417,11 @@ export declare namespace ChangeKind {
       readonly file: string
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Documents"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Documents = Extract<ChangeKind, { readonly _tag: "Documents" }>
   /**
    * The wire representation of the `Documents` case of `ChangeKind` is available as `Encoded`.
@@ -427,6 +439,11 @@ export declare namespace ChangeKind {
       readonly files: number
     }
   }
+  /**
+   * Narrows `ChangeKind` to records whose `_tag` is `"Code"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Code = Extract<ChangeKind, { readonly _tag: "Code" }>
   /**
    * The wire representation of the `Code` case of `ChangeKind` is available as `Encoded`.
@@ -551,15 +568,14 @@ export const TaskRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("TaskRead", { description: "An input a task reads from outside its workspace" }))
 
-/**
- * The decoded value of `TaskRead`.
- *
- * @category models
- */
 export type TaskRead = typeof TaskRead.Type
 
-/** The cases of `TaskRead` and their encoded values, written out. */
 export declare namespace TaskRead {
+  /**
+   * Narrows `TaskRead` to records whose `_tag` is `"One"`.
+   *
+   * @category models
+   */
   export type One = Extract<TaskRead, { readonly _tag: "One" }>
   /**
    * The wire representation of the `One` case of `TaskRead` is available as `Encoded`.
@@ -578,6 +594,11 @@ export declare namespace TaskRead {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `TaskRead` to records whose `_tag` is `"Every"`. Read the decoded payload from `glob`.
+   *
+   * @category models
+   */
   export type Every = Extract<TaskRead, { readonly _tag: "Every" }>
   /**
    * The wire representation of the `Every` case of `TaskRead` is available as `Encoded`.
@@ -629,8 +650,12 @@ export const JobRule = S.TaggedUnion({
 /** A job's rule. */
 export type JobRule = typeof JobRule.Type
 
-/** The encoded value of `JobRule`, written out. */
 export declare namespace JobRule {
+  /**
+   * Narrows `JobRule` to records whose `_tag` is `"RootLaws"`.
+   *
+   * @category models
+   */
   export type RootLaws = Extract<JobRule, { readonly _tag: "RootLaws" }>
   /**
    * The wire representation of the `RootLaws` case of `JobRule` is available as `Encoded`.
@@ -647,6 +672,11 @@ export declare namespace JobRule {
       readonly _tag: "RootLaws"
     }
   }
+  /**
+   * Narrows `JobRule` to records whose `_tag` is `"EveryCodeChange"`.
+   *
+   * @category models
+   */
   export type EveryCodeChange = Extract<JobRule, { readonly _tag: "EveryCodeChange" }>
   /**
    * The wire representation of the `EveryCodeChange` case of `JobRule` is available as `Encoded`.
@@ -663,6 +693,11 @@ export declare namespace JobRule {
       readonly _tag: "EveryCodeChange"
     }
   }
+  /**
+   * Narrows `JobRule` to records whose `_tag` is `"Reaches"`.
+   *
+   * @category models
+   */
   export type Reaches = Extract<JobRule, { readonly _tag: "Reaches" }>
   /**
    * The wire representation of the `Reaches` case of `JobRule` is available as `Encoded`.

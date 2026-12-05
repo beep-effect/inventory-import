@@ -87,7 +87,6 @@ export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry
 )
 
 export type Entry = typeof Entry.Type
-/** Each case of `Entry`, and `Entry` as it is encoded. */
 export declare namespace Entry {
   /** A heading for a problem kind. */
   export type Kind = Extract<Entry, { readonly type: "Kind" }>

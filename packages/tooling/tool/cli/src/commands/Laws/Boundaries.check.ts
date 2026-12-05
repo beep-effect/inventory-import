@@ -224,15 +224,14 @@ export const BoundariesFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("BoundariesFinding", { description: "Every workspace within its row, or each import against it" }))
 
-/**
- * The decoded value of `BoundariesFinding`.
- *
- * @category models
- */
 export type BoundariesFinding = typeof BoundariesFinding.Type
 
-/** The encoded value of `BoundariesFinding`, written out, and each of its cases. */
 export declare namespace BoundariesFinding {
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `workspaces`.
+   *
+   * @category models
+   */
   export type Held = Extract<BoundariesFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `BoundariesFinding` is available as `Encoded`.
@@ -250,6 +249,11 @@ export declare namespace BoundariesFinding {
       readonly workspaces: number
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<BoundariesFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `BoundariesFinding` is available as `Encoded`.
@@ -266,6 +270,11 @@ export declare namespace BoundariesFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DeclaredAgainstRow"`.
+   *
+   * @category models
+   */
   export type DeclaredAgainstRow = Extract<BoundariesFinding, { readonly _tag: "DeclaredAgainstRow" }>
   /**
    * The wire representation of the `DeclaredAgainstRow` case of `BoundariesFinding` is available as `Encoded`.
@@ -284,6 +293,11 @@ export declare namespace BoundariesFinding {
       readonly dependency: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"IntoApps"`.
+   *
+   * @category models
+   */
   export type IntoApps = Extract<BoundariesFinding, { readonly _tag: "IntoApps" }>
   /**
    * The wire representation of the `IntoApps` case of `BoundariesFinding` is available as `Encoded`.
@@ -302,6 +316,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"Undeclared"`.
+   *
+   * @category models
+   */
   export type Undeclared = Extract<BoundariesFinding, { readonly _tag: "Undeclared" }>
   /**
    * The wire representation of the `Undeclared` case of `BoundariesFinding` is available as `Encoded`.
@@ -321,6 +340,11 @@ export declare namespace BoundariesFinding {
       readonly name: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"UndeclaredThirdParty"`.
+   *
+   * @category models
+   */
   export type UndeclaredThirdParty = Extract<BoundariesFinding, { readonly _tag: "UndeclaredThirdParty" }>
   /**
    * The wire representation of the `UndeclaredThirdParty` case of `BoundariesFinding` is available as `Encoded`.
@@ -340,6 +364,11 @@ export declare namespace BoundariesFinding {
       readonly name: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"TestOnly"`.
+   *
+   * @category models
+   */
   export type TestOnly = Extract<BoundariesFinding, { readonly _tag: "TestOnly" }>
   /**
    * The wire representation of the `TestOnly` case of `BoundariesFinding` is available as `Encoded`.
@@ -359,6 +388,11 @@ export declare namespace BoundariesFinding {
       readonly name: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"ImportedAgainstRow"`.
+   *
+   * @category models
+   */
   export type ImportedAgainstRow = Extract<BoundariesFinding, { readonly _tag: "ImportedAgainstRow" }>
   /**
    * The wire representation of the `ImportedAgainstRow` case of `BoundariesFinding` is available as `Encoded`.
@@ -377,6 +411,11 @@ export declare namespace BoundariesFinding {
       readonly imported: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"ClosedKind"`.
+   *
+   * @category models
+   */
   export type ClosedKind = Extract<BoundariesFinding, { readonly _tag: "ClosedKind" }>
   /**
    * The wire representation of the `ClosedKind` case of `BoundariesFinding` is available as `Encoded`.
@@ -398,6 +437,11 @@ export declare namespace BoundariesFinding {
       readonly importedBy: ReadonlyArray<Importer.Encoded>
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"ForeignHostFile"`.
+   *
+   * @category models
+   */
   export type ForeignHostFile = Extract<BoundariesFinding, { readonly _tag: "ForeignHostFile" }>
   /**
    * The wire representation of the `ForeignHostFile` case of `BoundariesFinding` is available as `Encoded`.
@@ -416,6 +460,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DrizzleOutside"`.
+   *
+   * @category models
+   */
   export type DrizzleOutside = Extract<BoundariesFinding, { readonly _tag: "DrizzleOutside" }>
   /**
    * The wire representation of the `DrizzleOutside` case of `BoundariesFinding` is available as `Encoded`.
@@ -434,6 +483,11 @@ export declare namespace BoundariesFinding {
       readonly imported: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DeclaresDrizzle"`.
+   *
+   * @category models
+   */
   export type DeclaresDrizzle = Extract<BoundariesFinding, { readonly _tag: "DeclaresDrizzle" }>
   /**
    * The wire representation of the `DeclaresDrizzle` case of `BoundariesFinding` is available as `Encoded`.
@@ -452,6 +506,11 @@ export declare namespace BoundariesFinding {
       readonly dependency: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"TableOutside"`.
+   *
+   * @category models
+   */
   export type TableOutside = Extract<BoundariesFinding, { readonly _tag: "TableOutside" }>
   /**
    * The wire representation of the `TableOutside` case of `BoundariesFinding` is available as `Encoded`.
@@ -471,6 +530,11 @@ export declare namespace BoundariesFinding {
       readonly ending: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"TableReexport"`.
+   *
+   * @category models
+   */
   export type TableReexport = Extract<BoundariesFinding, { readonly _tag: "TableReexport" }>
   /**
    * The wire representation of the `TableReexport` case of `BoundariesFinding` is available as `Encoded`.
@@ -489,6 +553,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DriverServerHalf"`.
+   *
+   * @category models
+   */
   export type DriverServerHalf = Extract<BoundariesFinding, { readonly _tag: "DriverServerHalf" }>
   /**
    * The wire representation of the `DriverServerHalf` case of `BoundariesFinding` is available as `Encoded`.
@@ -507,6 +576,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"HostOutside"`.
+   *
+   * @category models
+   */
   export type HostOutside = Extract<BoundariesFinding, { readonly _tag: "HostOutside" }>
   /**
    * The wire representation of the `HostOutside` case of `BoundariesFinding` is available as `Encoded`.
@@ -525,6 +599,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"BrowserServerHalf"`.
+   *
+   * @category models
+   */
   export type BrowserServerHalf = Extract<BoundariesFinding, { readonly _tag: "BrowserServerHalf" }>
   /**
    * The wire representation of the `BrowserServerHalf` case of `BoundariesFinding` is available as `Encoded`.
@@ -543,6 +622,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"OneFileKey"`.
+   *
+   * @category models
+   */
   export type OneFileKey = Extract<BoundariesFinding, { readonly _tag: "OneFileKey" }>
   /**
    * The wire representation of the `OneFileKey` case of `BoundariesFinding` is available as `Encoded`.
@@ -562,6 +646,11 @@ export declare namespace BoundariesFinding {
       readonly layer: Layer.Encoded
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"NotAKindPattern"`.
+   *
+   * @category models
+   */
   export type NotAKindPattern = Extract<BoundariesFinding, { readonly _tag: "NotAKindPattern" }>
   /**
    * The wire representation of the `NotAKindPattern` case of `BoundariesFinding` is available as `Encoded`.
@@ -581,6 +670,11 @@ export declare namespace BoundariesFinding {
       readonly layer: Layer.Encoded
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"DeclaresScratchpad"`.
+   *
+   * @category models
+   */
   export type DeclaresScratchpad = Extract<BoundariesFinding, { readonly _tag: "DeclaresScratchpad" }>
   /**
    * The wire representation of the `DeclaresScratchpad` case of `BoundariesFinding` is available as `Encoded`.
@@ -599,6 +693,11 @@ export declare namespace BoundariesFinding {
       readonly dependency: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"IntoScratchpad"`.
+   *
+   * @category models
+   */
   export type IntoScratchpad = Extract<BoundariesFinding, { readonly _tag: "IntoScratchpad" }>
   /**
    * The wire representation of the `IntoScratchpad` case of `BoundariesFinding` is available as `Encoded`.
@@ -617,6 +716,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"OutOfPackage"`.
+   *
+   * @category models
+   */
   export type OutOfPackage = Extract<BoundariesFinding, { readonly _tag: "OutOfPackage" }>
   /**
    * The wire representation of the `OutOfPackage` case of `BoundariesFinding` is available as `Encoded`.
@@ -635,6 +739,11 @@ export declare namespace BoundariesFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"UnknownFamily"`.
+   *
+   * @category models
+   */
   export type UnknownFamily = Extract<BoundariesFinding, { readonly _tag: "UnknownFamily" }>
   /**
    * The wire representation of the `UnknownFamily` case of `BoundariesFinding` is available as `Encoded`.
@@ -654,6 +763,11 @@ export declare namespace BoundariesFinding {
       readonly accepted: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `BoundariesFinding` to records whose `_tag` is `"UnknownLayer"`.
+   *
+   * @category models
+   */
   export type UnknownLayer = Extract<BoundariesFinding, { readonly _tag: "UnknownLayer" }>
   /**
    * The wire representation of the `UnknownLayer` case of `BoundariesFinding` is available as `Encoded`.

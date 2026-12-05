@@ -106,11 +106,6 @@ export const XlsxSheetChoice = LiteralKit(["All", "Named", "First"])
   .mapMembers(() => Tuple.make(XlsxAllSheets, XlsxNamedSheets, XlsxFirstSheet))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxSheetChoice", { description: "Which sheets a read keeps" }))
 
-/**
- * Runtime type of {@link XlsxSheetChoice}.
- *
- * @category models
- */
 export type XlsxSheetChoice = typeof XlsxSheetChoice.Type
 
 export declare namespace XlsxSheetChoice {
@@ -261,11 +256,6 @@ export const XlsxCompression = LiteralKit(["Deflate", "Store"]).pipe(
   $I.annotate("XlsxCompression", { description: "Whether the written parts are deflated or stored" })
 )
 
-/**
- * Runtime type of {@link XlsxCompression}.
- *
- * @category models
- */
 export type XlsxCompression = typeof XlsxCompression.Type
 
 export declare namespace XlsxCompression {

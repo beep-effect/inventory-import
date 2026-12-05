@@ -55,14 +55,13 @@ export const LawsPageFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `LawsPageFinding`.
- *
- * @category models
- */
 export type LawsPageFinding = typeof LawsPageFinding.Type
-/** `LawsPageFinding` on the wire. */
 export declare namespace LawsPageFinding {
+  /**
+   * Narrows `LawsPageFinding` to records whose `_tag` is `"OutOfOrder"`.
+   *
+   * @category models
+   */
   export type OutOfOrder = Extract<LawsPageFinding, { readonly _tag: "OutOfOrder" }>
   /**
    * The wire representation of the `OutOfOrder` case of `LawsPageFinding` is available as `Encoded`.
@@ -82,6 +81,11 @@ export declare namespace LawsPageFinding {
       readonly before: string
     }
   }
+  /**
+   * Narrows `LawsPageFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<LawsPageFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `LawsPageFinding` is available as `Encoded`.

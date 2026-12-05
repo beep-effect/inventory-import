@@ -89,18 +89,8 @@ export const OrDieFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `OrDieFinding`.
- *
- * @category models
- */
 export type OrDieFinding = typeof OrDieFinding.Type
 
-/**
- * The encoded value of `OrDieFinding`, written out.
- *
- * @category models
- */
 export declare namespace OrDieFinding {
   /**
    * The encoded form accepted by the `OrDieFinding` schema.

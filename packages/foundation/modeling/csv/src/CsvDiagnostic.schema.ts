@@ -298,11 +298,6 @@ export const CsvTextLimit = LiteralKit(["Records", "FieldsPerRecord", "FieldLeng
   $I.annotate("CsvTextLimit", { description: "Which text cap a read ran into" })
 )
 
-/**
- * Runtime type of {@link CsvTextLimit}.
- *
- * @category models
- */
 export type CsvTextLimit = typeof CsvTextLimit.Type
 
 export declare namespace CsvTextLimit {
@@ -407,11 +402,6 @@ export const CsvWarningFinding = LiteralKit(["StrayQuote", "TextAfterClosingQuot
   .mapMembers(() => Tuple.make(StrayQuote, TextAfterClosingQuote, RaggedRecord, MixedTerminators))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvWarningFinding", { description: "What a read can go past" }))
 
-/**
- * Runtime type of {@link CsvWarningFinding}.
- *
- * @category models
- */
 export type CsvWarningFinding = typeof CsvWarningFinding.Type
 
 export declare namespace CsvWarningFinding {
@@ -462,11 +452,6 @@ export const CsvFatalFinding = LiteralKit([
   )
   .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvFatalFinding", { description: "What stops a read" }))
 
-/**
- * Runtime type of {@link CsvFatalFinding}.
- *
- * @category models
- */
 export type CsvFatalFinding = typeof CsvFatalFinding.Type
 
 export declare namespace CsvFatalFinding {
@@ -567,11 +552,6 @@ export const CsvDiagnostic = LiteralKit(["Warning", "Fatal"])
   .mapMembers(() => Tuple.make(CsvWarning, CsvFatal))
   .pipe(S.toTaggedUnion("severity"), $I.annotate("CsvDiagnostic", { description: "One finding and how serious" }))
 
-/**
- * Runtime type of {@link CsvDiagnostic}.
- *
- * @category models
- */
 export type CsvDiagnostic = typeof CsvDiagnostic.Type
 
 export declare namespace CsvDiagnostic {
@@ -620,11 +600,6 @@ export const CsvFinding = LiteralKit([
   )
   .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvFinding", { description: "Any finding a read can make" }))
 
-/**
- * Runtime type of {@link CsvFinding}.
- *
- * @category models
- */
 export type CsvFinding = typeof CsvFinding.Type
 
 export declare namespace CsvFinding {

@@ -53,11 +53,6 @@ export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { read
   }
 ) {}
 
-/**
- * `SourcesUnreachable` as it is written.
- *
- * @category models
- */
 export declare namespace SourcesUnreachable {
   /**
    * The encoded form accepted by the `SourcesUnreachable` schema, with `message`.
@@ -89,11 +84,6 @@ export class Walk extends S.Opaque<Walk, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Walk", { description: "Where the walk starts and what it may follow" }))
 ) {}
 
-/**
- * `Walk` as it is written.
- *
- * @category models
- */
 export declare namespace Walk {
   /**
    * The encoded form accepted by the `Walk` schema.

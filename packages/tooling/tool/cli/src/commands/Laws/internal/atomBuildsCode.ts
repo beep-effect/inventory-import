@@ -95,11 +95,6 @@ export const AtomBuildFault = LiteralKit(["Outside", "Family", "FamilyOutside"])
   $I.annotate("AtomBuildFault", { description: "What is wrong with one build of an atom" })
 )
 
-/**
- * The decoded value of `AtomBuildFault`.
- *
- * @category models
- */
 export type AtomBuildFault = typeof AtomBuildFault.Type
 
 export declare namespace AtomBuildFault {

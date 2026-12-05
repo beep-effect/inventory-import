@@ -476,8 +476,12 @@ export const TableProblem = S.TaggedUnion({
 
 export type TableProblem = typeof TableProblem.Type
 
-/** The encoded value of `TableProblem`, written out, and each of its cases. */
 export declare namespace TableProblem {
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"Unplaced"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type Unplaced = Extract<TableProblem, { readonly _tag: "Unplaced" }>
   /**
    * The wire representation of the `Unplaced` case of `TableProblem` is available as `Encoded`.
@@ -495,6 +499,11 @@ export declare namespace TableProblem {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"Doubled"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type Doubled = Extract<TableProblem, { readonly _tag: "Doubled" }>
   /**
    * The wire representation of the `Doubled` case of `TableProblem` is available as `Encoded`.
@@ -512,6 +521,11 @@ export declare namespace TableProblem {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"Stale"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type Stale = Extract<TableProblem, { readonly _tag: "Stale" }>
   /**
    * The wire representation of the `Stale` case of `TableProblem` is available as `Encoded`.
@@ -529,6 +543,11 @@ export declare namespace TableProblem {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `TableProblem` to records whose `_tag` is `"StaleOverlay"`. Read the decoded payload from `specifier`.
+   *
+   * @category models
+   */
   export type StaleOverlay = Extract<TableProblem, { readonly _tag: "StaleOverlay" }>
   /**
    * The wire representation of the `StaleOverlay` case of `TableProblem` is available as `Encoded`.

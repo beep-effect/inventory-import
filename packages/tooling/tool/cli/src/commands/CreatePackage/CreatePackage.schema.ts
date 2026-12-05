@@ -62,7 +62,6 @@ export const LayerName = LiteralKit(["contract", "domain", "host", "web", "revie
   $I.annotate("LayerName", { description: "A layer of a context or of a ui-system package" })
 )
 export type LayerName = typeof LayerName.Type
-/** The encoded value of `LayerName`, written out. */
 export declare namespace LayerName {
   /**
    * The encoded form accepted by the `LayerName` schema.
@@ -89,7 +88,6 @@ export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "t
   })
 )
 export type FoundationKind = typeof FoundationKind.Type
-/** The encoded value of `FoundationKind`, written out. */
 export declare namespace FoundationKind {
   /**
    * The encoded form accepted by the `FoundationKind` schema.
@@ -571,8 +569,12 @@ export const CreatePackageFinding = S.TaggedUnion({
   })
 )
 export type CreatePackageFinding = typeof CreatePackageFinding.Type
-/** The encoded value of `CreatePackageFinding`, written out, and each of its cases. */
 export declare namespace CreatePackageFinding {
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Planned"`.
+   *
+   * @category models
+   */
   export type Planned = Extract<CreatePackageFinding, { readonly _tag: "Planned" }>
   /**
    * The wire representation of the `Planned` case of `CreatePackageFinding` is available as `Encoded`.
@@ -592,6 +594,11 @@ export declare namespace CreatePackageFinding {
       readonly dryRun: boolean
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<CreatePackageFinding, { readonly _tag: "File" }>
   /**
    * The wire representation of the `File` case of `CreatePackageFinding` is available as `Encoded`.
@@ -610,6 +617,11 @@ export declare namespace CreatePackageFinding {
       readonly dryRun: boolean
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Edit"`.
+   *
+   * @category models
+   */
   export type Edit = Extract<CreatePackageFinding, { readonly _tag: "Edit" }>
   /**
    * The wire representation of the `Edit` case of `CreatePackageFinding` is available as `Encoded`.
@@ -629,6 +641,11 @@ export declare namespace CreatePackageFinding {
       readonly dryRun: boolean
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Then"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Then = Extract<CreatePackageFinding, { readonly _tag: "Then" }>
   /**
    * The wire representation of the `Then` case of `CreatePackageFinding` is available as `Encoded`.
@@ -646,6 +663,11 @@ export declare namespace CreatePackageFinding {
       readonly text: string
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Formatted"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Formatted = Extract<CreatePackageFinding, { readonly _tag: "Formatted" }>
   /**
    * The wire representation of the `Formatted` case of `CreatePackageFinding` is available as `Encoded`.
@@ -663,6 +685,11 @@ export declare namespace CreatePackageFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"FormatFailed"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type FormatFailed = Extract<CreatePackageFinding, { readonly _tag: "FormatFailed" }>
   /**
    * The wire representation of the `FormatFailed` case of `CreatePackageFinding` is available as `Encoded`.
@@ -680,6 +707,11 @@ export declare namespace CreatePackageFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Synced"`. Read the decoded payload from `finding`.
+   *
+   * @category models
+   */
   export type Synced = Extract<CreatePackageFinding, { readonly _tag: "Synced" }>
   /**
    * The wire representation of the `Synced` case of `CreatePackageFinding` is available as `Encoded`.
@@ -697,6 +729,11 @@ export declare namespace CreatePackageFinding {
       readonly finding: SyncFinding.Encoded
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Installed"`.
+   *
+   * @category models
+   */
   export type Installed = Extract<CreatePackageFinding, { readonly _tag: "Installed" }>
   /**
    * The wire representation of the `Installed` case of `CreatePackageFinding` is available as `Encoded`.
@@ -713,6 +750,11 @@ export declare namespace CreatePackageFinding {
       readonly _tag: "Installed"
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"InstallFailed"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type InstallFailed = Extract<CreatePackageFinding, { readonly _tag: "InstallFailed" }>
   /**
    * The wire representation of the `InstallFailed` case of `CreatePackageFinding` is available as `Encoded`.
@@ -730,6 +772,11 @@ export declare namespace CreatePackageFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `CreatePackageFinding` to records whose `_tag` is `"Next"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Next = Extract<CreatePackageFinding, { readonly _tag: "Next" }>
   /**
    * The wire representation of the `Next` case of `CreatePackageFinding` is available as `Encoded`.

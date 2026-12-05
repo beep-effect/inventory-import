@@ -38,11 +38,6 @@ export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand:
   }).pipe($I.annotate("FormatHookInput", { description: "A PostToolUse payload for an edit: its file" }))
 ) {}
 
-/**
- * `FormatHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace FormatHookInput {
   /**
    * The encoded form accepted by the `FormatHookInput` schema, with `tool_input`, `file_path`.

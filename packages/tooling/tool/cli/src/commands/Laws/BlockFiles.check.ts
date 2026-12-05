@@ -218,18 +218,17 @@ export const BlockFilesFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `BlockFilesFinding`.
- *
- * @category models
- */
 export type BlockFilesFinding = typeof BlockFilesFinding.Type
 
 /** The ledger's standing, named apart from the `Standing` case inside the finding's namespace. */
 type LedgerStandingEncoded = Standing.Encoded
 
-/** The encoded value of `BlockFilesFinding`, written out, and each of its cases. */
 export declare namespace BlockFilesFinding {
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<BlockFilesFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `BlockFilesFinding` is available as `Encoded`.
@@ -249,6 +248,11 @@ export declare namespace BlockFilesFinding {
       readonly listed: number
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<BlockFilesFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `BlockFilesFinding` is available as `Encoded`.
@@ -265,6 +269,11 @@ export declare namespace BlockFilesFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Misplaced"`.
+   *
+   * @category models
+   */
   export type Misplaced = Extract<BlockFilesFinding, { readonly _tag: "Misplaced" }>
   /**
    * The wire representation of the `Misplaced` case of `BlockFilesFinding` is available as `Encoded`.
@@ -286,6 +295,11 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unfilled"`.
+   *
+   * @category models
+   */
   export type Unfilled = Extract<BlockFilesFinding, { readonly _tag: "Unfilled" }>
   /**
    * The wire representation of the `Unfilled` case of `BlockFilesFinding` is available as `Encoded`.
@@ -306,6 +320,11 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<BlockFilesFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `BlockFilesFinding` is available as `Encoded`.
@@ -324,6 +343,11 @@ export declare namespace BlockFilesFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unshaped"`.
+   *
+   * @category models
+   */
   export type Unshaped = Extract<BlockFilesFinding, { readonly _tag: "Unshaped" }>
   /**
    * The wire representation of the `Unshaped` case of `BlockFilesFinding` is available as `Encoded`.
@@ -344,6 +368,11 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unkind"`.
+   *
+   * @category models
+   */
   export type Unkind = Extract<BlockFilesFinding, { readonly _tag: "Unkind" }>
   /**
    * The wire representation of the `Unkind` case of `BlockFilesFinding` is available as `Encoded`.
@@ -363,6 +392,11 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unexported"`.
+   *
+   * @category models
+   */
   export type Unexported = Extract<BlockFilesFinding, { readonly _tag: "Unexported" }>
   /**
    * The wire representation of the `Unexported` case of `BlockFilesFinding` is available as `Encoded`.
@@ -382,6 +416,11 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Unheld"`.
+   *
+   * @category models
+   */
   export type Unheld = Extract<BlockFilesFinding, { readonly _tag: "Unheld" }>
   /**
    * The wire representation of the `Unheld` case of `BlockFilesFinding` is available as `Encoded`.
@@ -404,6 +443,11 @@ export declare namespace BlockFilesFinding {
       readonly write: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<BlockFilesFinding, { readonly _tag: "Standing" }>
   /**
    * The wire representation of the `Standing` case of `BlockFilesFinding` is available as `Encoded`.
@@ -423,6 +467,11 @@ export declare namespace BlockFilesFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `BlockFilesFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<BlockFilesFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `BlockFilesFinding` is available as `Encoded`.

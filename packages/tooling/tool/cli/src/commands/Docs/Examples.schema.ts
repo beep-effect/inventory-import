@@ -35,18 +35,8 @@ export const FenceMode = LiteralKit(["Run", "Check", "Broken"]).pipe(
   })
 )
 
-/**
- * The decoded value of `FenceMode`.
- *
- * @category models
- */
 export type FenceMode = typeof FenceMode.Type
 
-/**
- * The encoded value of `FenceMode`, written out.
- *
- * @category models
- */
 export declare namespace FenceMode {
   /**
    * The encoded form accepted by the `FenceMode` schema, with `brand`.
@@ -80,11 +70,6 @@ export class DocFence extends S.Opaque<DocFence, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * The encoded value of `DocFence`, written out.
- *
- * @category models
- */
 export declare namespace DocFence {
   /**
    * The encoded form accepted by the `DocFence` schema.
@@ -124,11 +109,6 @@ export class FenceModule extends S.Opaque<FenceModule, { readonly brand: unique 
   )
 ) {}
 
-/**
- * The encoded value of `FenceModule`, written out.
- *
- * @category models
- */
 export declare namespace FenceModule {
   /**
    * The encoded form accepted by the `FenceModule` schema, with `text`, `assertions`.
@@ -163,11 +143,6 @@ export class ExamplesRun extends S.Opaque<ExamplesRun, { readonly brand: unique 
   }).pipe($I.annotate("ExamplesRun", { description: "What one run of docs examples is asked" }))
 ) {}
 
-/**
- * The encoded value of `ExamplesRun`, written out.
- *
- * @category models
- */
 export declare namespace ExamplesRun {
   /**
    * The encoded form accepted by the `ExamplesRun` schema, with `write`, `only`.
@@ -222,18 +197,8 @@ export const ExamplesFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ExamplesFinding", { description: "Whether each package's generated examples are current" }))
 
-/**
- * The decoded value of `ExamplesFinding`.
- *
- * @category models
- */
 export type ExamplesFinding = typeof ExamplesFinding.Type
 
-/**
- * The encoded value of `ExamplesFinding`, written out.
- *
- * @category models
- */
 export declare namespace ExamplesFinding {
   /**
    * The encoded form accepted by the `ExamplesFinding` schema.

@@ -49,15 +49,14 @@ export const ExportsFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ExportsFinding", { description: "Exact exports, or a refusal and each problem with them" }))
 
-/**
- * The decoded value of `ExportsFinding`.
- *
- * @category models
- */
 export type ExportsFinding = typeof ExportsFinding.Type
 
-/** The encoded value of `ExportsFinding`, written out, and each of its cases. */
 export declare namespace ExportsFinding {
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Exact"`.
+   *
+   * @category models
+   */
   export type Exact = Extract<ExportsFinding, { readonly _tag: "Exact" }>
   /**
    * The wire representation of the `Exact` case of `ExportsFinding` is available as `Encoded`.
@@ -76,6 +75,11 @@ export declare namespace ExportsFinding {
       readonly entries: number
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ExportsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `ExportsFinding` is available as `Encoded`.
@@ -93,6 +97,11 @@ export declare namespace ExportsFinding {
       readonly name: string
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Wildcard"`. Read the decoded payload from `key`.
+   *
+   * @category models
+   */
   export type Wildcard = Extract<ExportsFinding, { readonly _tag: "Wildcard" }>
   /**
    * The wire representation of the `Wildcard` case of `ExportsFinding` is available as `Encoded`.
@@ -110,6 +119,11 @@ export declare namespace ExportsFinding {
       readonly key: string
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"NamesNoFile"`. Read the decoded payload from `key`.
+   *
+   * @category models
+   */
   export type NamesNoFile = Extract<ExportsFinding, { readonly _tag: "NamesNoFile" }>
   /**
    * The wire representation of the `NamesNoFile` case of `ExportsFinding` is available as `Encoded`.
@@ -127,6 +141,11 @@ export declare namespace ExportsFinding {
       readonly key: string
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<ExportsFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `ExportsFinding` is available as `Encoded`.

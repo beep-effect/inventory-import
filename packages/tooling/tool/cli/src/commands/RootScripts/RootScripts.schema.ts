@@ -44,18 +44,8 @@ export const KeptScript = LiteralKit([
   "version-sync"
 ]).pipe($I.annotate("KeptScript", { description: "A name the root package.json keeps" }))
 
-/**
- * The decoded value of `KeptScript`.
- *
- * @category models
- */
 export type KeptScript = typeof KeptScript.Type
 
-/**
- * `KeptScript` as it is written.
- *
- * @category models
- */
 export declare namespace KeptScript {
   /**
    * The encoded form accepted by the `KeptScript` schema, with `brand`.
@@ -170,8 +160,12 @@ export const RewriteFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("RewriteFinding", { description: "What a rewrite of mentions of removed scripts finds" }))
 export type RewriteFinding = typeof RewriteFinding.Type
-/** Each case of `RewriteFinding`, and the encoded values written out. */
 export declare namespace RewriteFinding {
+  /**
+   * Narrows `RewriteFinding` to records whose `_tag` is `"Wrote"`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<RewriteFinding, { readonly _tag: "Wrote" }>
   /**
    * The wire representation of the `Wrote` case of `RewriteFinding` is available as `Encoded`.
@@ -190,6 +184,11 @@ export declare namespace RewriteFinding {
       readonly mentions: number
     }
   }
+  /**
+   * Narrows `RewriteFinding` to records whose `_tag` is `"Would"`.
+   *
+   * @category models
+   */
   export type Would = Extract<RewriteFinding, { readonly _tag: "Would" }>
   /**
    * The wire representation of the `Would` case of `RewriteFinding` is available as `Encoded`.
@@ -208,6 +207,11 @@ export declare namespace RewriteFinding {
       readonly mentions: number
     }
   }
+  /**
+   * Narrows `RewriteFinding` to records whose `_tag` is `"Clean"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Clean = Extract<RewriteFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `RewriteFinding` is available as `Encoded`.

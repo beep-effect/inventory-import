@@ -26,7 +26,6 @@ export const EditHook = LiteralKit(["defaults", "shapes", "idioms", "schema-idio
 
 export type EditHook = typeof EditHook.Type
 
-/** The encoded value of `EditHook`, written out. */
 export declare namespace EditHook {
   /**
    * The encoded form accepted by the `EditHook` schema.
@@ -52,7 +51,6 @@ export const LawHook = LiteralKit(["defaults", "shapes", "idioms"]).pipe(
 
 export type LawHook = typeof LawHook.Type
 
-/** The encoded value of `LawHook`, written out. */
 export declare namespace LawHook {
   /**
    * The encoded form accepted by the `LawHook` schema.

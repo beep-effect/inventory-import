@@ -73,14 +73,8 @@ export const XlsxErrorCode = LiteralKit([
   "#GETTING_DATA"
 ]).pipe($I.annotate("XlsxErrorCode", { description: "An error a cell holds in place of a value" }))
 
-/**
- * Runtime type of {@link XlsxErrorCode}.
- *
- * @category models
- */
 export type XlsxErrorCode = typeof XlsxErrorCode.Type
 
-/** `XlsxErrorCode` on the wire. */
 export declare namespace XlsxErrorCode {
   // literal-case: the error values Excel writes in a cell (ECMA-376 ST_CellType e)
   export type Encoded = "#NULL!" | "#DIV/0!" | "#VALUE!" | "#REF!" | "#NAME?" | "#NUM!" | "#N/A" | "#GETTING_DATA"
@@ -247,11 +241,6 @@ export const XlsxFormatKind = LiteralKit(["General", "Date", "ZeroPadded", "Fixe
   )
   .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxFormatKind", { description: "What a number format is" }))
 
-/**
- * Runtime type of {@link XlsxFormatKind}.
- *
- * @category models
- */
 export type XlsxFormatKind = typeof XlsxFormatKind.Type
 
 export declare namespace XlsxFormatKind {
@@ -548,11 +537,6 @@ export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Erro
   .mapMembers(() => Tuple.make(XlsxBlank, XlsxText, XlsxNumber, XlsxBoolean, XlsxError, XlsxDate, XlsxUnreadable))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxValue", { description: "What a cell holds" }))
 
-/**
- * Runtime type of {@link XlsxValue}.
- *
- * @category models
- */
 export type XlsxValue = typeof XlsxValue.Type
 
 export declare namespace XlsxValue {

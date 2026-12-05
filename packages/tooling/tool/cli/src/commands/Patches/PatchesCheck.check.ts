@@ -115,15 +115,14 @@ export const PatchesCheckFinding = S.TaggedUnion({
   Failed: { problems: S.Int.pipe(S.annotateKey({ description: "How many problems were found" })) }
 }).pipe($I.annotate("PatchesCheckFinding", { description: "Every patch in order, or each way one is not" }))
 
-/**
- * The decoded value of `PatchesCheckFinding`.
- *
- * @category models
- */
 export type PatchesCheckFinding = typeof PatchesCheckFinding.Type
 
-/** `PatchesCheckFinding` as it is written, and each of its cases. */
 export declare namespace PatchesCheckFinding {
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<PatchesCheckFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -142,6 +141,11 @@ export declare namespace PatchesCheckFinding {
       readonly packages: number
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"BadName"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type BadName = Extract<PatchesCheckFinding, { readonly _tag: "BadName" }>
   /**
    * The wire representation of the `BadName` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -159,6 +163,11 @@ export declare namespace PatchesCheckFinding {
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoHeader"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type NoHeader = Extract<PatchesCheckFinding, { readonly _tag: "NoHeader" }>
   /**
    * The wire representation of the `NoHeader` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -176,6 +185,11 @@ export declare namespace PatchesCheckFinding {
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"MissingField"`.
+   *
+   * @category models
+   */
   export type MissingField = Extract<PatchesCheckFinding, { readonly _tag: "MissingField" }>
   /**
    * The wire representation of the `MissingField` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -194,6 +208,11 @@ export declare namespace PatchesCheckFinding {
       readonly field: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoDiff"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type NoDiff = Extract<PatchesCheckFinding, { readonly _tag: "NoDiff" }>
   /**
    * The wire representation of the `NoDiff` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -211,6 +230,11 @@ export declare namespace PatchesCheckFinding {
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"UpstreamUnclear"`.
+   *
+   * @category models
+   */
   export type UpstreamUnclear = Extract<PatchesCheckFinding, { readonly _tag: "UpstreamUnclear" }>
   /**
    * The wire representation of the `UpstreamUnclear` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -229,6 +253,11 @@ export declare namespace PatchesCheckFinding {
       readonly upstream: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoTest"`.
+   *
+   * @category models
+   */
   export type NoTest = Extract<PatchesCheckFinding, { readonly _tag: "NoTest" }>
   /**
    * The wire representation of the `NoTest` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -247,6 +276,11 @@ export declare namespace PatchesCheckFinding {
       readonly test: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"SharedTest"`.
+   *
+   * @category models
+   */
   export type SharedTest = Extract<PatchesCheckFinding, { readonly _tag: "SharedTest" }>
   /**
    * The wire representation of the `SharedTest` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -266,6 +300,11 @@ export declare namespace PatchesCheckFinding {
       readonly first: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Mixed"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type Mixed = Extract<PatchesCheckFinding, { readonly _tag: "Mixed" }>
   /**
    * The wire representation of the `Mixed` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -283,6 +322,11 @@ export declare namespace PatchesCheckFinding {
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"BuiltDiffers"`.
+   *
+   * @category models
+   */
   export type BuiltDiffers = Extract<PatchesCheckFinding, { readonly _tag: "BuiltDiffers" }>
   /**
    * The wire representation of the `BuiltDiffers` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -301,6 +345,11 @@ export declare namespace PatchesCheckFinding {
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotRegistered"`.
+   *
+   * @category models
+   */
   export type NotRegistered = Extract<PatchesCheckFinding, { readonly _tag: "NotRegistered" }>
   /**
    * The wire representation of the `NotRegistered` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -319,6 +368,11 @@ export declare namespace PatchesCheckFinding {
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Unexpected"`.
+   *
+   * @category models
+   */
   export type Unexpected = Extract<PatchesCheckFinding, { readonly _tag: "Unexpected" }>
   /**
    * The wire representation of the `Unexpected` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -337,6 +391,11 @@ export declare namespace PatchesCheckFinding {
       readonly path: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"StrayBuilt"`. Read the decoded payload from `built`.
+   *
+   * @category models
+   */
   export type StrayBuilt = Extract<PatchesCheckFinding, { readonly _tag: "StrayBuilt" }>
   /**
    * The wire representation of the `StrayBuilt` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -354,6 +413,11 @@ export declare namespace PatchesCheckFinding {
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotInstalledVersion"`.
+   *
+   * @category models
+   */
   export type NotInstalledVersion = Extract<PatchesCheckFinding, { readonly _tag: "NotInstalledVersion" }>
   /**
    * The wire representation of the `NotInstalledVersion` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -374,6 +438,11 @@ export declare namespace PatchesCheckFinding {
       readonly holds: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"DoesNotApply"`.
+   *
+   * @category models
+   */
   export type DoesNotApply = Extract<PatchesCheckFinding, { readonly _tag: "DoesNotApply" }>
   /**
    * The wire representation of the `DoesNotApply` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -393,6 +462,11 @@ export declare namespace PatchesCheckFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotInPlace"`.
+   *
+   * @category models
+   */
   export type NotInPlace = Extract<PatchesCheckFinding, { readonly _tag: "NotInPlace" }>
   /**
    * The wire representation of the `NotInPlace` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -411,6 +485,11 @@ export declare namespace PatchesCheckFinding {
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotWaiting"`.
+   *
+   * @category models
+   */
   export type NotWaiting = Extract<PatchesCheckFinding, { readonly _tag: "NotWaiting" }>
   /**
    * The wire representation of the `NotWaiting` case of `PatchesCheckFinding` is available as `Encoded`.
@@ -429,6 +508,11 @@ export declare namespace PatchesCheckFinding {
       readonly task: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<PatchesCheckFinding, { readonly _tag: "Failed" }>
   /**
    * The wire representation of the `Failed` case of `PatchesCheckFinding` is available as `Encoded`.

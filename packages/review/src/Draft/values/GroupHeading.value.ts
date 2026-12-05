@@ -58,7 +58,6 @@ export const GroupHeading = GroupHeadingKind.toTaggedUnion("kind")({
 }).pipe($I.annotate("GroupHeading", { description: "How a group of fixes is named in its heading" }))
 
 export type GroupHeading = typeof GroupHeading.Type
-/** Each case of `GroupHeading`, and `GroupHeading` as it is encoded. */
 export declare namespace GroupHeading {
   /** Named by its one value. */
   export type Value = Extract<GroupHeading, { readonly kind: "Value" }>

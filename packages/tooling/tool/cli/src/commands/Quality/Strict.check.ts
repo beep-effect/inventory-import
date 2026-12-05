@@ -112,14 +112,13 @@ export const StrictFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("StrictFinding", { description: "The style findings counted against the ceiling, or a refusal" }))
 
-/**
- * The decoded value of `StrictFinding`.
- *
- * @category models
- */
 export type StrictFinding = typeof StrictFinding.Type
-/** `StrictFinding` on the wire. */
 export declare namespace StrictFinding {
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"NoPlugin"`.
+   *
+   * @category models
+   */
   export type NoPlugin = Extract<StrictFinding, { readonly _tag: "NoPlugin" }>
   /**
    * The wire representation of the `NoPlugin` case of `StrictFinding` is available as `Encoded`.
@@ -136,6 +135,11 @@ export declare namespace StrictFinding {
       readonly _tag: "NoPlugin"
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Drift"`.
+   *
+   * @category models
+   */
   export type Drift = Extract<StrictFinding, { readonly _tag: "Drift" }>
   /**
    * The wire representation of the `Drift` case of `StrictFinding` is available as `Encoded`.
@@ -152,6 +156,11 @@ export declare namespace StrictFinding {
       readonly _tag: "Drift"
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"NoCeilingFile"`.
+   *
+   * @category models
+   */
   export type NoCeilingFile = Extract<StrictFinding, { readonly _tag: "NoCeilingFile" }>
   /**
    * The wire representation of the `NoCeilingFile` case of `StrictFinding` is available as `Encoded`.
@@ -168,6 +177,11 @@ export declare namespace StrictFinding {
       readonly _tag: "NoCeilingFile"
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Ledger"`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<StrictFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `StrictFinding` is available as `Encoded`.
@@ -186,6 +200,11 @@ export declare namespace StrictFinding {
       readonly own: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"RuleCount"`.
+   *
+   * @category models
+   */
   export type RuleCount = Extract<StrictFinding, { readonly _tag: "RuleCount" }>
   /**
    * The wire representation of the `RuleCount` case of `StrictFinding` is available as `Encoded`.
@@ -204,6 +223,11 @@ export declare namespace StrictFinding {
       readonly count: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<StrictFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `StrictFinding` is available as `Encoded`.
@@ -223,6 +247,11 @@ export declare namespace StrictFinding {
       readonly column: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"More"`. Read the decoded payload from `count`.
+   *
+   * @category models
+   */
   export type More = Extract<StrictFinding, { readonly _tag: "More" }>
   /**
    * The wire representation of the `More` case of `StrictFinding` is available as `Encoded`.
@@ -240,6 +269,11 @@ export declare namespace StrictFinding {
       readonly count: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Total"`.
+   *
+   * @category models
+   */
   export type Total = Extract<StrictFinding, { readonly _tag: "Total" }>
   /**
    * The wire representation of the `Total` case of `StrictFinding` is available as `Encoded`.
@@ -259,6 +293,11 @@ export declare namespace StrictFinding {
       readonly seconds: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Above"`. Read the decoded payload from `by`.
+   *
+   * @category models
+   */
   export type Above = Extract<StrictFinding, { readonly _tag: "Above" }>
   /**
    * The wire representation of the `Above` case of `StrictFinding` is available as `Encoded`.
@@ -276,6 +315,11 @@ export declare namespace StrictFinding {
       readonly by: number
     }
   }
+  /**
+   * Narrows `StrictFinding` to records whose `_tag` is `"Below"`.
+   *
+   * @category models
+   */
   export type Below = Extract<StrictFinding, { readonly _tag: "Below" }>
   /**
    * The wire representation of the `Below` case of `StrictFinding` is available as `Encoded`.

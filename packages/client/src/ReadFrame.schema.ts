@@ -28,6 +28,11 @@ export const ReadFrame = S.TaggedUnion({
 export type ReadFrame = typeof ReadFrame.Type
 
 export declare namespace ReadFrame {
+  /**
+   * Narrows `ReadFrame` to records whose `_tag` is `"Entry"`.
+   *
+   * @category models
+   */
   export type Entry = Extract<ReadFrame, { readonly _tag: "Entry" }>
   /**
    * The wire representation of the `Entry` case of `ReadFrame` is available as `Encoded`.
@@ -46,6 +51,11 @@ export declare namespace ReadFrame {
       readonly seq: number
     }
   }
+  /**
+   * Narrows `ReadFrame` to records whose `_tag` is `"CaughtUp"`.
+   *
+   * @category models
+   */
   export type CaughtUp = Extract<ReadFrame, { readonly _tag: "CaughtUp" }>
   /**
    * The wire representation of the `CaughtUp` case of `ReadFrame` is available as `Encoded`.

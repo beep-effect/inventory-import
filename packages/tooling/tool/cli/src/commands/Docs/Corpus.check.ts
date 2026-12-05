@@ -70,8 +70,12 @@ export const CorpusFinding = S.TaggedUnion({
 
 export type CorpusFinding = typeof CorpusFinding.Type
 
-/** `CorpusFinding` and each case, written out. */
 export declare namespace CorpusFinding {
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"NoMapping"`.
+   *
+   * @category models
+   */
   export type NoMapping = Extract<CorpusFinding, { readonly _tag: "NoMapping" }>
   /**
    * The wire representation of the `NoMapping` case of `CorpusFinding` is available as `Encoded`.
@@ -91,6 +95,11 @@ export declare namespace CorpusFinding {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<CorpusFinding, { readonly _tag: "Missing" }>
   /**
    * The wire representation of the `Missing` case of `CorpusFinding` is available as `Encoded`.
@@ -110,6 +119,11 @@ export declare namespace CorpusFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<CorpusFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `CorpusFinding` is available as `Encoded`.
@@ -128,6 +142,11 @@ export declare namespace CorpusFinding {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<CorpusFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `CorpusFinding` is available as `Encoded`.

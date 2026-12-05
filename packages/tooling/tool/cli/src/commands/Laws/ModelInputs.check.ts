@@ -152,15 +152,14 @@ export const ModelInputsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ModelInputsFinding`.
- *
- * @category models
- */
 export type ModelInputsFinding = typeof ModelInputsFinding.Type
 
-/** The encoded value of `ModelInputsFinding`, written out, and each of its cases. */
 export declare namespace ModelInputsFinding {
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<ModelInputsFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `ModelInputsFinding` is available as `Encoded`.
@@ -179,6 +178,11 @@ export declare namespace ModelInputsFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ModelInputsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `ModelInputsFinding` is available as `Encoded`.
@@ -195,6 +199,11 @@ export declare namespace ModelInputsFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Unmatched"`.
+   *
+   * @category models
+   */
   export type Unmatched = Extract<ModelInputsFinding, { readonly _tag: "Unmatched" }>
   /**
    * The wire representation of the `Unmatched` case of `ModelInputsFinding` is available as `Encoded`.
@@ -217,6 +226,11 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Outside"`.
+   *
+   * @category models
+   */
   export type Outside = Extract<ModelInputsFinding, { readonly _tag: "Outside" }>
   /**
    * The wire representation of the `Outside` case of `ModelInputsFinding` is available as `Encoded`.
@@ -240,6 +254,11 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"TakenOut"`.
+   *
+   * @category models
+   */
   export type TakenOut = Extract<ModelInputsFinding, { readonly _tag: "TakenOut" }>
   /**
    * The wire representation of the `TakenOut` case of `ModelInputsFinding` is available as `Encoded`.
@@ -262,6 +281,11 @@ export declare namespace ModelInputsFinding {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"Unresolved"`.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<ModelInputsFinding, { readonly _tag: "Unresolved" }>
   /**
    * The wire representation of the `Unresolved` case of `ModelInputsFinding` is available as `Encoded`.
@@ -280,6 +304,11 @@ export declare namespace ModelInputsFinding {
       readonly specifier: string
     }
   }
+  /**
+   * Narrows `ModelInputsFinding` to records whose `_tag` is `"NotAFile"`.
+   *
+   * @category models
+   */
   export type NotAFile = Extract<ModelInputsFinding, { readonly _tag: "NotAFile" }>
   /**
    * The wire representation of the `NotAFile` case of `ModelInputsFinding` is available as `Encoded`.

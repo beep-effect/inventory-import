@@ -173,18 +173,17 @@ export const ListedFinding = S.TaggedUnion({
   Unread: unreadFindingCase()
 }).pipe($I.annotate("ListedFinding", { description: "What a law with a list of today's files finds" }))
 
-/**
- * The decoded value of `ListedFinding`.
- *
- * @category models
- */
 export type ListedFinding = typeof ListedFinding.Type
 
 /** The ledger's standing, named apart from the `Standing` case inside `ListedFinding`'s namespace. */
 type LedgerStandingEncoded = Standing.Encoded
 
-/** The encoded value of `ListedFinding`, written out, and each of its cases. */
 export declare namespace ListedFinding {
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<ListedFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `ListedFinding` is available as `Encoded`.
@@ -201,6 +200,11 @@ export declare namespace ListedFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Broken"`.
+   *
+   * @category models
+   */
   export type Broken = Extract<ListedFinding, { readonly _tag: "Broken" }>
   /**
    * The wire representation of the `Broken` case of `ListedFinding` is available as `Encoded`.
@@ -217,6 +221,11 @@ export declare namespace ListedFinding {
       readonly _tag: "Broken"
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Unheld"`.
+   *
+   * @category models
+   */
   export type Unheld = Extract<ListedFinding, { readonly _tag: "Unheld" }>
   /**
    * The wire representation of the `Unheld` case of `ListedFinding` is available as `Encoded`.
@@ -233,6 +242,11 @@ export declare namespace ListedFinding {
       readonly _tag: "Unheld"
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<ListedFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `ListedFinding` is available as `Encoded`.
@@ -250,6 +264,11 @@ export declare namespace ListedFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<ListedFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `ListedFinding` is available as `Encoded`.
@@ -267,6 +286,11 @@ export declare namespace ListedFinding {
       readonly place: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<ListedFinding, { readonly _tag: "Standing" }>
   /**
    * The wire representation of the `Standing` case of `ListedFinding` is available as `Encoded`.
@@ -286,6 +310,11 @@ export declare namespace ListedFinding {
       readonly words: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<ListedFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `ListedFinding` is available as `Encoded`.
@@ -303,6 +332,11 @@ export declare namespace ListedFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `ListedFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<ListedFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `ListedFinding` is available as `Encoded`.

@@ -71,18 +71,8 @@ export const TitleText = S.String.check(
   )
 ).pipe($I.annotate("TitleText", { description: "A session's title as a pull request may show it" }))
 
-/**
- * The decoded value of `TitleText`.
- *
- * @category models
- */
 export type TitleText = typeof TitleText.Type
 
-/**
- * `TitleText` as it is written.
- *
- * @category models
- */
 export declare namespace TitleText {
   /**
    * The encoded form accepted by the `TitleText` schema.
@@ -106,18 +96,8 @@ export const Title = S.String.pipe(
   $I.annotate("Title", { description: "A session's title, made one printable line of at most 80 characters" })
 )
 
-/**
- * The decoded value of `Title`.
- *
- * @category models
- */
 export type Title = typeof Title.Type
 
-/**
- * `Title` as it is written.
- *
- * @category models
- */
 export declare namespace Title {
   /**
    * The encoded form accepted by the `Title` schema.
@@ -140,18 +120,8 @@ export const SessionKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{
   $I.annotate("SessionKey", { description: "A T3 thread's or a harness session's id" })
 )
 
-/**
- * The decoded value of `SessionKey`.
- *
- * @category models
- */
 export type SessionKey = typeof SessionKey.Type
 
-/**
- * `SessionKey` as it is written.
- *
- * @category models
- */
 export declare namespace SessionKey {
   /**
    * The encoded form accepted by the `SessionKey` schema.
@@ -199,18 +169,8 @@ export const Slug = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9._:()[\]/-
   $I.annotate("Slug", { description: "A model's or an entrypoint's name, as a harness reports it" })
 )
 
-/**
- * The decoded value of `Slug`.
- *
- * @category models
- */
 export type Slug = typeof Slug.Type
 
-/**
- * `Slug` as it is written.
- *
- * @category models
- */
 export declare namespace Slug {
   /**
    * The encoded form accepted by the `Slug` schema.
@@ -233,18 +193,8 @@ export const NamedSlug = Slug.check(named).pipe(
   $I.annotate("NamedSlug", { description: "A model's or an entrypoint's name other than unknown" })
 )
 
-/**
- * The decoded value of `NamedSlug`.
- *
- * @category models
- */
 export type NamedSlug = typeof NamedSlug.Type
 
-/**
- * `NamedSlug` as it is written.
- *
- * @category models
- */
 export declare namespace NamedSlug {
   /**
    * The encoded form accepted by the `NamedSlug` schema.
@@ -268,18 +218,8 @@ export const KnownSlug = S.String.pipe(
   $I.annotate("KnownSlug", { description: "A model's or an entrypoint's name, or unknown read as none" })
 )
 
-/**
- * The decoded value of `KnownSlug`.
- *
- * @category models
- */
 export type KnownSlug = typeof KnownSlug.Type
 
-/**
- * `KnownSlug` as it is written.
- *
- * @category models
- */
 export declare namespace KnownSlug {
   /**
    * The encoded form accepted by the `KnownSlug` schema.
@@ -303,18 +243,8 @@ export const Place = S.String.check(
   S.isPattern(/^[^\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]*$/u)
 ).pipe($I.annotate("Place", { description: "A branch or a workspace name, one printable line" }))
 
-/**
- * The decoded value of `Place`.
- *
- * @category models
- */
 export type Place = typeof Place.Type
 
-/**
- * `Place` as it is written.
- *
- * @category models
- */
 export declare namespace Place {
   /**
    * The encoded form accepted by the `Place` schema.
@@ -337,18 +267,8 @@ export const NamedPlace = Place.check(named).pipe(
   $I.annotate("NamedPlace", { description: "A branch or a workspace name other than unknown" })
 )
 
-/**
- * The decoded value of `NamedPlace`.
- *
- * @category models
- */
 export type NamedPlace = typeof NamedPlace.Type
 
-/**
- * `NamedPlace` as it is written.
- *
- * @category models
- */
 export declare namespace NamedPlace {
   /**
    * The encoded form accepted by the `NamedPlace` schema.
@@ -372,18 +292,8 @@ export const KnownPlace = S.String.pipe(
   $I.annotate("KnownPlace", { description: "A branch or a workspace name, or unknown read as none" })
 )
 
-/**
- * The decoded value of `KnownPlace`.
- *
- * @category models
- */
 export type KnownPlace = typeof KnownPlace.Type
 
-/**
- * `KnownPlace` as it is written.
- *
- * @category models
- */
 export declare namespace KnownPlace {
   /**
    * The encoded form accepted by the `KnownPlace` schema.
@@ -402,18 +312,8 @@ export const PrNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: 1_000_000
   $I.annotate("PrNumber", { description: "A pull request's number" })
 )
 
-/**
- * The decoded value of `PrNumber`.
- *
- * @category models
- */
 export type PrNumber = typeof PrNumber.Type
 
-/**
- * `PrNumber` as it is written.
- *
- * @category models
- */
 export declare namespace PrNumber {
   /**
    * The encoded form accepted by the `PrNumber` schema.
@@ -436,18 +336,8 @@ export const Harness = LiteralKit(["ClaudeCode", "Codex", "Unknown"]).pipe(
   $I.annotate("Harness", { description: "The tool that ran a session" })
 )
 
-/**
- * The decoded value of `Harness`.
- *
- * @category models
- */
 export type Harness = typeof Harness.Type
 
-/**
- * `Harness` as it is written.
- *
- * @category models
- */
 export declare namespace Harness {
   /**
    * The encoded form accepted by the `Harness` schema.
@@ -520,18 +410,8 @@ export const Role = LiteralKit(["Opened", "Pushed"]).pipe(
   $I.annotate("SessionRole", { description: "Whether a session opened the pull request or pushed to it after" })
 )
 
-/**
- * The decoded value of `Role`.
- *
- * @category models
- */
 export type Role = typeof Role.Type
 
-/**
- * `Role` as it is written.
- *
- * @category models
- */
 export declare namespace Role {
   /**
    * The encoded form accepted by the `Role` schema.
@@ -583,18 +463,8 @@ export const PacketRoot = LiteralKit(["goals", "explorations"]).pipe(
   $I.annotate("PacketRoot", { description: "goals or explorations" })
 )
 
-/**
- * The decoded value of `PacketRoot`.
- *
- * @category models
- */
 export type PacketRoot = typeof PacketRoot.Type
 
-/**
- * `PacketRoot` as it is written.
- *
- * @category models
- */
 export declare namespace PacketRoot {
   /**
    * The encoded form accepted by the `PacketRoot` schema, with `brand`.
@@ -622,11 +492,6 @@ export class Packet extends S.Opaque<Packet, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Packet", { description: "A goal or an exploration the branch's diff touches" }))
 ) {}
 
-/**
- * `Packet` as it is written.
- *
- * @category models
- */
 export declare namespace Packet {
   /**
    * The encoded form accepted by the `Packet` schema, with `root`, `slug`.
@@ -728,11 +593,6 @@ export class SessionFacts extends S.Opaque<SessionFacts, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * `SessionFacts` as it is written.
- *
- * @category models
- */
 export declare namespace SessionFacts {
   /**
    * The encoded form accepted by the `SessionFacts` schema.
@@ -767,11 +627,6 @@ export class Session extends S.Opaque<Session, { readonly brand: unique symbol }
   }).pipe($I.annotate("Session", { description: "One session that opened or pushed the pull request" }))
 ) {}
 
-/**
- * `Session` as it is written.
- *
- * @category models
- */
 export declare namespace Session {
   /**
    * The encoded form accepted by the `Session` schema.
@@ -811,11 +666,6 @@ export class Footer extends S.Opaque<Footer, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Footer", { description: "A pull request's provenance footer, version 1" }))
 ) {}
 
-/**
- * `Footer` as it is written.
- *
- * @category models
- */
 export declare namespace Footer {
   /**
    * The encoded form accepted by the `Footer` schema.

@@ -38,15 +38,14 @@ export const KeysFinding = S.TaggedUnion({
   At: { place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })) }
 }).pipe($I.annotate("KeysFinding", { description: "No key-shaped string, or a refusal and each place one is" }))
 
-/**
- * The decoded value of `KeysFinding`.
- *
- * @category models
- */
 export type KeysFinding = typeof KeysFinding.Type
 
-/** The encoded value of `KeysFinding`, written out, and each of its cases. */
 export declare namespace KeysFinding {
+  /**
+   * Narrows `KeysFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<KeysFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `KeysFinding` is available as `Encoded`.
@@ -63,6 +62,11 @@ export declare namespace KeysFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `KeysFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<KeysFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `KeysFinding` is available as `Encoded`.
@@ -79,6 +83,11 @@ export declare namespace KeysFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `KeysFinding` to records whose `_tag` is `"At"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type At = Extract<KeysFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `KeysFinding` is available as `Encoded`.

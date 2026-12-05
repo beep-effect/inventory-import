@@ -21,7 +21,6 @@ export const FilterVariant = LiteralKit(["text", "number", "date", "boolean", "s
 )
 /** The decoded value of `FilterVariant`: what kind of value a filter carries, as the data table kit names it. */
 export type FilterVariant = typeof FilterVariant.Type
-/** The encoded value of `FilterVariant`, written out. */
 export declare namespace FilterVariant {
   /**
    * The encoded form accepted by the `FilterVariant` schema.

@@ -29,18 +29,8 @@ export const ConflictKind = LiteralKit(["Log", "Status", "Generated", "Registry"
   })
 )
 
-/**
- * The decoded value of `ConflictKind`.
- *
- * @category models
- */
 export type ConflictKind = typeof ConflictKind.Type
 
-/**
- * `ConflictKind` as it is written.
- *
- * @category models
- */
 export declare namespace ConflictKind {
   /**
    * The encoded form accepted by the `ConflictKind` schema, with `brand`.
@@ -84,11 +74,6 @@ export class ReplayedMerge extends S.Class<ReplayedMerge, { readonly brand: uniq
   { description: "A merge commit replayed with git merge-tree, and its conflicted files" }
 ) {}
 
-/**
- * `ReplayedMerge` as it is written.
- *
- * @category models
- */
 export declare namespace ReplayedMerge {
   /**
    * The encoded form accepted by the `ReplayedMerge` schema, with `commit`, `day`, `files`.
@@ -118,18 +103,8 @@ export const DriverKind = LiteralKit(["Plan", "Generated"]).pipe(
   })
 )
 
-/**
- * The decoded value of `DriverKind`.
- *
- * @category models
- */
 export type DriverKind = typeof DriverKind.Type
 
-/**
- * `DriverKind` as it is written.
- *
- * @category models
- */
 export declare namespace DriverKind {
   /**
    * The encoded form accepted by the `DriverKind` schema, with `brand`.
@@ -161,11 +136,6 @@ export class MergedRows extends S.Class<MergedRows, { readonly brand: unique sym
   { description: "One table's rows merged row by row, and the rows left in conflict" }
 ) {}
 
-/**
- * `MergedRows` as it is written.
- *
- * @category models
- */
 export declare namespace MergedRows {
   /**
    * The encoded form accepted by the `MergedRows` schema, with `lines`, `conflicted`.
@@ -202,11 +172,6 @@ export class CutPlan extends S.Class<CutPlan, { readonly brand: unique symbol }>
   { description: "A plan's prose with its tables' rows taken out, and those rows" }
 ) {}
 
-/**
- * `CutPlan` as it is written.
- *
- * @category models
- */
 export declare namespace CutPlan {
   /**
    * The encoded form accepted by the `CutPlan` schema, with `skeleton`, `tables`.
@@ -235,11 +200,6 @@ export class GeneratedPage extends S.Opaque<GeneratedPage, { readonly brand: uni
   }).pipe($I.annotate("GeneratedPage", { description: "A generated page and its docs command" }))
 ) {}
 
-/**
- * `GeneratedPage` as it is written.
- *
- * @category models
- */
 export declare namespace GeneratedPage {
   /**
    * The encoded form accepted by the `GeneratedPage` schema, with `path`, `command`.

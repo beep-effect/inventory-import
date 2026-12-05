@@ -72,11 +72,6 @@ export class DocPackage extends S.Opaque<DocPackage, { readonly brand: unique sy
   }).pipe($I.annotate("DocPackage", { description: "One package the documentation extractor reads" }))
 ) {}
 
-/**
- * `DocPackage` as it is written.
- *
- * @category models
- */
 export declare namespace DocPackage {
   /**
    * The encoded form accepted by the `DocPackage` schema.

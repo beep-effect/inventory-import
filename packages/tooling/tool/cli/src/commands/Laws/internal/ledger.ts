@@ -280,15 +280,14 @@ export const ReadsStanding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ReadsStanding`.
- *
- * @category models
- */
 export type ReadsStanding = typeof ReadsStanding.Type
 
-/** The encoded value of `ReadsStanding`, written out, and each of its cases. */
 export declare namespace ReadsStanding {
+  /**
+   * Narrows `ReadsStanding` to records whose `_tag` is `"Holds"`.
+   *
+   * @category models
+   */
   export type Holds = Extract<ReadsStanding, { readonly _tag: "Holds" }>
   /**
    * The wire representation of the `Holds` case of `ReadsStanding` is available as `Encoded`.
@@ -305,6 +304,11 @@ export declare namespace ReadsStanding {
       readonly _tag: "Holds"
     }
   }
+  /**
+   * Narrows `ReadsStanding` to records whose `_tag` is `"Rises"`. Read the decoded payload from `rules`.
+   *
+   * @category models
+   */
   export type Rises = Extract<ReadsStanding, { readonly _tag: "Rises" }>
   /**
    * The wire representation of the `Rises` case of `ReadsStanding` is available as `Encoded`.
@@ -322,6 +326,11 @@ export declare namespace ReadsStanding {
       readonly rules: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReadsStanding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ReadsStanding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `ReadsStanding` is available as `Encoded`.
@@ -542,15 +551,14 @@ export const Standing = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `Standing`.
- *
- * @category models
- */
 export type Standing = typeof Standing.Type
 
-/** The encoded value of `Standing`, written out, and each of its cases. */
 export declare namespace Standing {
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Holds"`.
+   *
+   * @category models
+   */
   export type Holds = Extract<Standing, { readonly _tag: "Holds" }>
   /**
    * The wire representation of the `Holds` case of `Standing` is available as `Encoded`.
@@ -567,6 +575,11 @@ export declare namespace Standing {
       readonly _tag: "Holds"
     }
   }
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Grew"`.
+   *
+   * @category models
+   */
   export type Grew = Extract<Standing, { readonly _tag: "Grew" }>
   /**
    * The wire representation of the `Grew` case of `Standing` is available as `Encoded`.
@@ -585,6 +598,11 @@ export declare namespace Standing {
       readonly held: number
     }
   }
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Fell"`.
+   *
+   * @category models
+   */
   export type Fell = Extract<Standing, { readonly _tag: "Fell" }>
   /**
    * The wire representation of the `Fell` case of `Standing` is available as `Encoded`.
@@ -603,6 +621,11 @@ export declare namespace Standing {
       readonly held: number
     }
   }
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<Standing, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `Standing` is available as `Encoded`.

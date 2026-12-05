@@ -534,8 +534,12 @@ export const DefaultsFinding = S.TaggedUnion({
 
 export type DefaultsFinding = typeof DefaultsFinding.Type
 
-/** The encoded value of `DefaultsFinding`, written out, and each of its cases. */
 export declare namespace DefaultsFinding {
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<DefaultsFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `DefaultsFinding` is available as `Encoded`.
@@ -554,6 +558,11 @@ export declare namespace DefaultsFinding {
       readonly held: readonly [number, number, number, number]
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Below"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Below = Extract<DefaultsFinding, { readonly _tag: "Below" }>
   /**
    * The wire representation of the `Below` case of `DefaultsFinding` is available as `Encoded`.
@@ -571,6 +580,11 @@ export declare namespace DefaultsFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Wrote"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<DefaultsFinding, { readonly _tag: "Wrote" }>
   /**
    * The wire representation of the `Wrote` case of `DefaultsFinding` is available as `Encoded`.
@@ -588,6 +602,11 @@ export declare namespace DefaultsFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"NoWrite"`.
+   *
+   * @category models
+   */
   export type NoWrite = Extract<DefaultsFinding, { readonly _tag: "NoWrite" }>
   /**
    * The wire representation of the `NoWrite` case of `DefaultsFinding` is available as `Encoded`.
@@ -604,6 +623,11 @@ export declare namespace DefaultsFinding {
       readonly _tag: "NoWrite"
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `broken`.
+   *
+   * @category models
+   */
   export type Refused = Extract<DefaultsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `DefaultsFinding` is available as `Encoded`.
@@ -621,6 +645,11 @@ export declare namespace DefaultsFinding {
       readonly broken: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Ledger"`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<DefaultsFinding, { readonly _tag: "Ledger" }>
   /**
    * The wire representation of the `Ledger` case of `DefaultsFinding` is available as `Encoded`.
@@ -639,6 +668,11 @@ export declare namespace DefaultsFinding {
       readonly grew: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<DefaultsFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `DefaultsFinding` is available as `Encoded`.
@@ -656,6 +690,11 @@ export declare namespace DefaultsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<DefaultsFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `DefaultsFinding` is available as `Encoded`.
@@ -674,6 +713,11 @@ export declare namespace DefaultsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"Over"`.
+   *
+   * @category models
+   */
   export type Over = Extract<DefaultsFinding, { readonly _tag: "Over" }>
   /**
    * The wire representation of the `Over` case of `DefaultsFinding` is available as `Encoded`.
@@ -695,6 +739,11 @@ export declare namespace DefaultsFinding {
       readonly test: boolean
     }
   }
+  /**
+   * Narrows `DefaultsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<DefaultsFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `DefaultsFinding` is available as `Encoded`.

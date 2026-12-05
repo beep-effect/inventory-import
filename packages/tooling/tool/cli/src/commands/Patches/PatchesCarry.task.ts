@@ -60,15 +60,14 @@ export const PatchesCarryFinding = S.TaggedUnion({
   Unread: { folder: S.String.pipe(S.annotateKey({ description: "The package's folder of patches, from the root" })) }
 }).pipe($I.annotate("PatchesCarryFinding", { description: "A package's patches carried to its new kept file" }))
 
-/**
- * The decoded value of `PatchesCarryFinding`.
- *
- * @category models
- */
 export type PatchesCarryFinding = typeof PatchesCarryFinding.Type
 
-/** `PatchesCarryFinding` as it is written, and each of its cases. */
 export declare namespace PatchesCarryFinding {
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Nothing"`.
+   *
+   * @category models
+   */
   export type Nothing = Extract<PatchesCarryFinding, { readonly _tag: "Nothing" }>
   /**
    * The wire representation of the `Nothing` case of `PatchesCarryFinding` is available as `Encoded`.
@@ -85,6 +84,11 @@ export declare namespace PatchesCarryFinding {
       readonly _tag: "Nothing"
     }
   }
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Carried"`.
+   *
+   * @category models
+   */
   export type Carried = Extract<PatchesCarryFinding, { readonly _tag: "Carried" }>
   /**
    * The wire representation of the `Carried` case of `PatchesCarryFinding` is available as `Encoded`.
@@ -105,6 +109,11 @@ export declare namespace PatchesCarryFinding {
       readonly to: string
     }
   }
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<PatchesCarryFinding, { readonly _tag: "Stopped" }>
   /**
    * The wire representation of the `Stopped` case of `PatchesCarryFinding` is available as `Encoded`.
@@ -125,6 +134,11 @@ export declare namespace PatchesCarryFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Unread"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type Unread = Extract<PatchesCarryFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `PatchesCarryFinding` is available as `Encoded`.

@@ -34,11 +34,6 @@ export const CsvCell = S.String.check(S.isMaxLength(MAX_TEXT_UNITS)).pipe(
   $I.annotate("CsvCell", { description: "One cell's text, as written, never coerced" })
 )
 
-/**
- * Runtime type of {@link CsvCell}.
- *
- * @category models
- */
 export type CsvCell = typeof CsvCell.Type
 
 export declare namespace CsvCell {
@@ -105,11 +100,6 @@ export const CsvRecord = S.NonEmptyArray(CsvCell.annotateKey({ description: "One
   .check(S.isMaxLength(MAX_FIELDS))
   .pipe($I.annotate("CsvRecord", { description: "One record's cells; a blank line is one empty cell" }))
 
-/**
- * Runtime type of {@link CsvRecord}.
- *
- * @category models
- */
 export type CsvRecord = typeof CsvRecord.Type
 
 export declare namespace CsvRecord {
@@ -142,11 +132,6 @@ export const CsvHeaderRow = S.Record(S.String, S.String).pipe(
   $I.annotate("CsvHeaderRow", { description: "One row keyed by the first record's headings" })
 )
 
-/**
- * Runtime type of {@link CsvHeaderRow}.
- *
- * @category models
- */
 export type CsvHeaderRow = typeof CsvHeaderRow.Type
 
 export declare namespace CsvHeaderRow {

@@ -992,8 +992,12 @@ export const ScreenRefs = S.TaggedUnion({
 
 export type ScreenRefs = typeof ScreenRefs.Type
 
-/** The encoded value of `ScreenRefs`, written out, and each of its cases. */
 export declare namespace ScreenRefs {
+  /**
+   * Narrows `ScreenRefs` to records whose `_tag` is `"Read"`.
+   *
+   * @category models
+   */
   export type Read = Extract<ScreenRefs, { readonly _tag: "Read" }>
   /**
    * The wire representation of the `Read` case of `ScreenRefs` is available as `Encoded`.
@@ -1019,6 +1023,11 @@ export declare namespace ScreenRefs {
       readonly nestedMost: number
     }
   }
+  /**
+   * Narrows `ScreenRefs` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<ScreenRefs, { readonly _tag: "Stopped" }>
   /**
    * The wire representation of the `Stopped` case of `ScreenRefs` is available as `Encoded`.

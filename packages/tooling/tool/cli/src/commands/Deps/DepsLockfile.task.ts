@@ -113,14 +113,13 @@ export const LockfileFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("LockfileFinding", { description: "Whether bun.lock holds what every package.json asks" }))
 
-/**
- * The decoded value of `LockfileFinding`.
- *
- * @category models
- */
 export type LockfileFinding = typeof LockfileFinding.Type
-/** `LockfileFinding` on the wire. */
 export declare namespace LockfileFinding {
+  /**
+   * Narrows `LockfileFinding` to records whose `_tag` is `"Current"`. Read the decoded payload from `manifests`.
+   *
+   * @category models
+   */
   export type Current = Extract<LockfileFinding, { readonly _tag: "Current" }>
   /**
    * The wire representation of the `Current` case of `LockfileFinding` is available as `Encoded`.
@@ -138,6 +137,11 @@ export declare namespace LockfileFinding {
       readonly manifests: number
     }
   }
+  /**
+   * Narrows `LockfileFinding` to records whose `_tag` is `"Behind"`. Read the decoded payload from `changes`.
+   *
+   * @category models
+   */
   export type Behind = Extract<LockfileFinding, { readonly _tag: "Behind" }>
   /**
    * The wire representation of the `Behind` case of `LockfileFinding` is available as `Encoded`.
@@ -155,6 +159,11 @@ export declare namespace LockfileFinding {
       readonly changes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `LockfileFinding` to records whose `_tag` is `"Unresolved"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<LockfileFinding, { readonly _tag: "Unresolved" }>
   /**
    * The wire representation of the `Unresolved` case of `LockfileFinding` is available as `Encoded`.

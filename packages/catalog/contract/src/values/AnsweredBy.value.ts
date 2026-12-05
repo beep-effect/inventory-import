@@ -37,6 +37,11 @@ export const AnsweredBy = S.TaggedUnion({
 export type AnsweredBy = typeof AnsweredBy.Type
 /** The encoded value of `AnsweredBy`, and each of its cases with its own. */
 export declare namespace AnsweredBy {
+  /**
+   * Narrows `AnsweredBy` to records whose `_tag` is `"Model"`.
+   *
+   * @category models
+   */
   export type Model = Extract<AnsweredBy, { readonly _tag: "Model" }>
   /**
    * The wire representation of the `Model` case of `AnsweredBy` is available as `Encoded`.
@@ -56,6 +61,11 @@ export declare namespace AnsweredBy {
       readonly fallback: boolean
     }
   }
+  /**
+   * Narrows `AnsweredBy` to records whose `_tag` is `"Rules"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Rules = Extract<AnsweredBy, { readonly _tag: "Rules" }>
   /**
    * The wire representation of the `Rules` case of `AnsweredBy` is available as `Encoded`.

@@ -158,11 +158,6 @@ export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Ru
   $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" })
 )
 
-/**
- * The decoded value of `OntologyRule`.
- *
- * @category models
- */
 export type OntologyRule = typeof OntologyRule.Type
 
 export declare namespace OntologyRule {
@@ -217,15 +212,14 @@ export const OntologyTermsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `OntologyTermsFinding`.
- *
- * @category models
- */
 export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
 
-/** The encoded value of `OntologyTermsFinding`, written out, and each of its cases. */
 export declare namespace OntologyTermsFinding {
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<OntologyTermsFinding, { readonly _tag: "Clean" }>
   /**
    * The wire representation of the `Clean` case of `OntologyTermsFinding` is available as `Encoded`.
@@ -242,6 +236,11 @@ export declare namespace OntologyTermsFinding {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<OntologyTermsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `OntologyTermsFinding` is available as `Encoded`.
@@ -258,6 +257,11 @@ export declare namespace OntologyTermsFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<OntologyTermsFinding, { readonly _tag: "Unlisted" }>
   /**
    * The wire representation of the `Unlisted` case of `OntologyTermsFinding` is available as `Encoded`.
@@ -275,6 +279,11 @@ export declare namespace OntologyTermsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<OntologyTermsFinding, { readonly _tag: "At" }>
   /**
    * The wire representation of the `At` case of `OntologyTermsFinding` is available as `Encoded`.
@@ -295,6 +304,11 @@ export declare namespace OntologyTermsFinding {
       readonly what: string
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<OntologyTermsFinding, { readonly _tag: "Unread" }>
   /**
    * The wire representation of the `Unread` case of `OntologyTermsFinding` is available as `Encoded`.

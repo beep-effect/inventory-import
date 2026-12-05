@@ -41,8 +41,12 @@ export const TurboTask = S.TaggedUnion({
 /** A task a `turbo.json` key names. */
 export type TurboTask = typeof TurboTask.Type
 
-/** The encoded value of `TurboTask`, written out. */
 export declare namespace TurboTask {
+  /**
+   * Narrows `TurboTask` to records whose `_tag` is `"Root"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Root = Extract<TurboTask, { readonly _tag: "Root" }>
   /**
    * The wire representation of the `Root` case of `TurboTask` is available as `Encoded`.
@@ -60,6 +64,11 @@ export declare namespace TurboTask {
       readonly name: string
     }
   }
+  /**
+   * Narrows `TurboTask` to records whose `_tag` is `"InPackage"`.
+   *
+   * @category models
+   */
   export type InPackage = Extract<TurboTask, { readonly _tag: "InPackage" }>
   /**
    * The wire representation of the `InPackage` case of `TurboTask` is available as `Encoded`.
@@ -78,6 +87,11 @@ export declare namespace TurboTask {
       readonly task: string
     }
   }
+  /**
+   * Narrows `TurboTask` to records whose `_tag` is `"Every"`. Read the decoded payload from `task`.
+   *
+   * @category models
+   */
   export type Every = Extract<TurboTask, { readonly _tag: "Every" }>
   /**
    * The wire representation of the `Every` case of `TurboTask` is available as `Encoded`.
@@ -167,8 +181,12 @@ export const TurboGlob = S.TaggedUnion({
 /** The files an input of a turbo task names. */
 export type TurboGlob = typeof TurboGlob.Type
 
-/** The encoded value of `TurboGlob`, written out. */
 export declare namespace TurboGlob {
+  /**
+   * Narrows `TurboGlob` to records whose `_tag` is `"Default"`.
+   *
+   * @category models
+   */
   export type Default = Extract<TurboGlob, { readonly _tag: "Default" }>
   /**
    * The wire representation of the `Default` case of `TurboGlob` is available as `Encoded`.
@@ -185,6 +203,11 @@ export declare namespace TurboGlob {
       readonly _tag: "Default"
     }
   }
+  /**
+   * Narrows `TurboGlob` to records whose `_tag` is `"FromRoot"`. Read the decoded payload from `glob`.
+   *
+   * @category models
+   */
   export type FromRoot = Extract<TurboGlob, { readonly _tag: "FromRoot" }>
   /**
    * The wire representation of the `FromRoot` case of `TurboGlob` is available as `Encoded`.
@@ -202,6 +225,11 @@ export declare namespace TurboGlob {
       readonly glob: string
     }
   }
+  /**
+   * Narrows `TurboGlob` to records whose `_tag` is `"Local"`. Read the decoded payload from `glob`.
+   *
+   * @category models
+   */
   export type Local = Extract<TurboGlob, { readonly _tag: "Local" }>
   /**
    * The wire representation of the `Local` case of `TurboGlob` is available as `Encoded`.
@@ -245,8 +273,12 @@ export const TurboInput = S.TaggedUnion({
 /** An input of a turbo task. */
 export type TurboInput = typeof TurboInput.Type
 
-/** The encoded value of `TurboInput`, written out. */
 export declare namespace TurboInput {
+  /**
+   * Narrows `TurboInput` to records whose `_tag` is `"Reads"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Reads = Extract<TurboInput, { readonly _tag: "Reads" }>
   /**
    * The wire representation of the `Reads` case of `TurboInput` is available as `Encoded`.
@@ -264,6 +296,11 @@ export declare namespace TurboInput {
       readonly files: TurboGlob.Encoded
     }
   }
+  /**
+   * Narrows `TurboInput` to records whose `_tag` is `"TakesOut"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type TakesOut = Extract<TurboInput, { readonly _tag: "TakesOut" }>
   /**
    * The wire representation of the `TakesOut` case of `TurboInput` is available as `Encoded`.

@@ -56,15 +56,14 @@ export const ScreensFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("ScreensFinding", { description: "Every package with screens in both lists, or what is missing" }))
 
-/**
- * The decoded value of `ScreensFinding`.
- *
- * @category models
- */
 export type ScreensFinding = typeof ScreensFinding.Type
 
-/** The encoded value of `ScreensFinding`, written out, and each of its cases. */
 export declare namespace ScreensFinding {
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"Listed"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type Listed = Extract<ScreensFinding, { readonly _tag: "Listed" }>
   /**
    * The wire representation of the `Listed` case of `ScreensFinding` is available as `Encoded`.
@@ -82,6 +81,11 @@ export declare namespace ScreensFinding {
       readonly names: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ScreensFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `ScreensFinding` is available as `Encoded`.
@@ -98,6 +102,11 @@ export declare namespace ScreensFinding {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoBlock"`.
+   *
+   * @category models
+   */
   export type NoBlock = Extract<ScreensFinding, { readonly _tag: "NoBlock" }>
   /**
    * The wire representation of the `NoBlock` case of `ScreensFinding` is available as `Encoded`.
@@ -114,6 +123,11 @@ export declare namespace ScreensFinding {
       readonly _tag: "NoBlock"
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoSource"`.
+   *
+   * @category models
+   */
   export type NoSource = Extract<ScreensFinding, { readonly _tag: "NoSource" }>
   /**
    * The wire representation of the `NoSource` case of `ScreensFinding` is available as `Encoded`.
@@ -133,6 +147,11 @@ export declare namespace ScreensFinding {
       readonly add: string
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NotListed"`.
+   *
+   * @category models
+   */
   export type NotListed = Extract<ScreensFinding, { readonly _tag: "NotListed" }>
   /**
    * The wire representation of the `NotListed` case of `ScreensFinding` is available as `Encoded`.
@@ -151,6 +170,11 @@ export declare namespace ScreensFinding {
       readonly where: string
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoPackage"`.
+   *
+   * @category models
+   */
   export type NoPackage = Extract<ScreensFinding, { readonly _tag: "NoPackage" }>
   /**
    * The wire representation of the `NoPackage` case of `ScreensFinding` is available as `Encoded`.
@@ -169,6 +193,11 @@ export declare namespace ScreensFinding {
       readonly where: string
     }
   }
+  /**
+   * Narrows `ScreensFinding` to records whose `_tag` is `"NoFolder"`. Read the decoded payload from `where`.
+   *
+   * @category models
+   */
   export type NoFolder = Extract<ScreensFinding, { readonly _tag: "NoFolder" }>
   /**
    * The wire representation of the `NoFolder` case of `ScreensFinding` is available as `Encoded`.

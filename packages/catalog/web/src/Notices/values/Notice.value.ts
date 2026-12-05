@@ -62,6 +62,11 @@ export const Notice = S.TaggedUnion({
 )
 export type Notice = typeof Notice.Type
 export declare namespace Notice {
+  /**
+   * Narrows `Notice` to records whose `_tag` is `"TakenUp"`.
+   *
+   * @category models
+   */
   export type TakenUp = Extract<Notice, { readonly _tag: "TakenUp" }>
   /**
    * The wire representation of the `TakenUp` case of `Notice` is available as `Encoded`.
@@ -83,6 +88,11 @@ export declare namespace Notice {
       readonly at: number
     }
   }
+  /**
+   * Narrows `Notice` to records whose `_tag` is `"Removed"`.
+   *
+   * @category models
+   */
   export type Removed = Extract<Notice, { readonly _tag: "Removed" }>
   /**
    * The wire representation of the `Removed` case of `Notice` is available as `Encoded`.

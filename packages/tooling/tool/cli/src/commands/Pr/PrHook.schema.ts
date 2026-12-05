@@ -28,11 +28,6 @@ export class PrHookInput extends S.Opaque<PrHookInput, { readonly brand: unique 
   }).pipe($I.annotate("PrHookInput", { description: "A PreToolUse payload for a Bash call: its command and folder" }))
 ) {}
 
-/**
- * `PrHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace PrHookInput {
   /**
    * The encoded form accepted by the `PrHookInput` schema.
@@ -65,8 +60,12 @@ export const KeptRef = S.TaggedUnion({
 /** A ref reserved for the repository owner. */
 export type KeptRef = typeof KeptRef.Type
 
-/** `KeptRef` as it is written. */
 export declare namespace KeptRef {
+  /**
+   * Narrows `KeptRef` to records whose `_tag` is `"Main"`.
+   *
+   * @category models
+   */
   export type Main = Extract<KeptRef, { readonly _tag: "Main" }>
   /**
    * The wire representation of the `Main` case of `KeptRef` is available as `Encoded`.
@@ -83,6 +82,11 @@ export declare namespace KeptRef {
       readonly _tag: "Main"
     }
   }
+  /**
+   * Narrows `KeptRef` to records whose `_tag` is `"ReleaseBranch"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type ReleaseBranch = Extract<KeptRef, { readonly _tag: "ReleaseBranch" }>
   /**
    * The wire representation of the `ReleaseBranch` case of `KeptRef` is available as `Encoded`.
@@ -100,6 +104,11 @@ export declare namespace KeptRef {
       readonly branch: string
     }
   }
+  /**
+   * Narrows `KeptRef` to records whose `_tag` is `"Tag"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Tag = Extract<KeptRef, { readonly _tag: "Tag" }>
   /**
    * The wire representation of the `Tag` case of `KeptRef` is available as `Encoded`.

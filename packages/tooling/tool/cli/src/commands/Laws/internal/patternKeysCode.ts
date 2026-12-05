@@ -49,15 +49,14 @@ export const PatternReading = S.TaggedUnion({
   NotOpened: {}
 }).pipe($I.annotate("PatternReading", { description: "What a pattern key is to the registry of kinds" }))
 
-/**
- * The decoded value of `PatternReading`.
- *
- * @category models
- */
 export type PatternReading = typeof PatternReading.Type
 
-/** The encoded value of `PatternReading`, written out, and each of its cases. */
 export declare namespace PatternReading {
+  /**
+   * Narrows `PatternReading` to records whose `_tag` is `"Opened"`. Read the decoded payload from `kind`.
+   *
+   * @category models
+   */
   export type Opened = Extract<PatternReading, { readonly _tag: "Opened" }>
   /**
    * The wire representation of the `Opened` case of `PatternReading` is available as `Encoded`.
@@ -75,6 +74,11 @@ export declare namespace PatternReading {
       readonly kind: string
     }
   }
+  /**
+   * Narrows `PatternReading` to records whose `_tag` is `"WrongTarget"`.
+   *
+   * @category models
+   */
   export type WrongTarget = Extract<PatternReading, { readonly _tag: "WrongTarget" }>
   /**
    * The wire representation of the `WrongTarget` case of `PatternReading` is available as `Encoded`.
@@ -93,6 +97,11 @@ export declare namespace PatternReading {
       readonly wanted: string
     }
   }
+  /**
+   * Narrows `PatternReading` to records whose `_tag` is `"NotOpened"`.
+   *
+   * @category models
+   */
   export type NotOpened = Extract<PatternReading, { readonly _tag: "NotOpened" }>
   /**
    * The wire representation of the `NotOpened` case of `PatternReading` is available as `Encoded`.
@@ -258,11 +267,6 @@ export const KeptAs = LiteralKit(["PackageJson", "Exception", "Vendored", "Opene
   })
 )
 
-/**
- * The decoded value of `KeptAs`.
- *
- * @category models
- */
 export type KeptAs = typeof KeptAs.Type
 
 export declare namespace KeptAs {
@@ -293,15 +297,14 @@ export const KeyReading = S.TaggedUnion({
   NotAPath: {}
 }).pipe($I.annotate("KeyReading", { description: "What one export key of a UI package is to the law" }))
 
-/**
- * The decoded value of `KeyReading`.
- *
- * @category models
- */
 export type KeyReading = typeof KeyReading.Type
 
-/** The encoded value of `KeyReading`, written out, and each of its cases. */
 export declare namespace KeyReading {
+  /**
+   * Narrows `KeyReading` to records whose `_tag` is `"Kept"`. Read the decoded payload from `as`.
+   *
+   * @category models
+   */
   export type Kept = Extract<KeyReading, { readonly _tag: "Kept" }>
   /**
    * The wire representation of the `Kept` case of `KeyReading` is available as `Encoded`.
@@ -319,6 +322,11 @@ export declare namespace KeyReading {
       readonly as: KeptAs.Encoded
     }
   }
+  /**
+   * Narrows `KeyReading` to records whose `_tag` is `"Exact"`.
+   *
+   * @category models
+   */
   export type Exact = Extract<KeyReading, { readonly _tag: "Exact" }>
   /**
    * The wire representation of the `Exact` case of `KeyReading` is available as `Encoded`.
@@ -337,6 +345,11 @@ export declare namespace KeyReading {
       readonly file: string
     }
   }
+  /**
+   * Narrows `KeyReading` to records whose `_tag` is `"WrongTarget"`.
+   *
+   * @category models
+   */
   export type WrongTarget = Extract<KeyReading, { readonly _tag: "WrongTarget" }>
   /**
    * The wire representation of the `WrongTarget` case of `KeyReading` is available as `Encoded`.
@@ -355,6 +368,11 @@ export declare namespace KeyReading {
       readonly wanted: string
     }
   }
+  /**
+   * Narrows `KeyReading` to records whose `_tag` is `"NotOpened"`.
+   *
+   * @category models
+   */
   export type NotOpened = Extract<KeyReading, { readonly _tag: "NotOpened" }>
   /**
    * The wire representation of the `NotOpened` case of `KeyReading` is available as `Encoded`.
@@ -371,6 +389,11 @@ export declare namespace KeyReading {
       readonly _tag: "NotOpened"
     }
   }
+  /**
+   * Narrows `KeyReading` to records whose `_tag` is `"NotAPath"`.
+   *
+   * @category models
+   */
   export type NotAPath = Extract<KeyReading, { readonly _tag: "NotAPath" }>
   /**
    * The wire representation of the `NotAPath` case of `KeyReading` is available as `Encoded`.

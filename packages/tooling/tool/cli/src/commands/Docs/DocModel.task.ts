@@ -69,8 +69,12 @@ export const ModelFinding = S.TaggedUnion({
 
 export type ModelFinding = typeof ModelFinding.Type
 
-/** `ModelFinding` and each case, written out. */
 export declare namespace ModelFinding {
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Inputs"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type Inputs = Extract<ModelFinding, { readonly _tag: "Inputs" }>
   /**
    * The wire representation of the `Inputs` case of `ModelFinding` is available as `Encoded`.
@@ -88,6 +92,11 @@ export declare namespace ModelFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Written"`.
+   *
+   * @category models
+   */
   export type Written = Extract<ModelFinding, { readonly _tag: "Written" }>
   /**
    * The wire representation of the `Written` case of `ModelFinding` is available as `Encoded`.
@@ -111,6 +120,11 @@ export declare namespace ModelFinding {
       readonly millis: number
     }
   }
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Current"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type Current = Extract<ModelFinding, { readonly _tag: "Current" }>
   /**
    * The wire representation of the `Current` case of `ModelFinding` is available as `Encoded`.
@@ -128,6 +142,11 @@ export declare namespace ModelFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `ModelFinding` to records whose `_tag` is `"Unresolved"`.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<ModelFinding, { readonly _tag: "Unresolved" }>
   /**
    * The wire representation of the `Unresolved` case of `ModelFinding` is available as `Encoded`.

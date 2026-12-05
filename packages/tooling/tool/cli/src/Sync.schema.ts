@@ -38,11 +38,6 @@ export const Mode = LiteralKit(["Check", "Write", "DryRun"]).pipe(
   $I.annotate("Mode", { description: "Name the places that differ, rewrite them, or say what would be written" })
 )
 
-/**
- * The decoded value of `Mode`.
- *
- * @category models
- */
 export type Mode = typeof Mode.Type
 
 export declare namespace Mode {
@@ -300,15 +295,14 @@ export const SyncFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("SyncFinding", { description: "What a sync command found, wrote or would write" }))
 
-/**
- * The decoded value of `SyncFinding`.
- *
- * @category models
- */
 export type SyncFinding = typeof SyncFinding.Type
 
-/** The encoded value of `SyncFinding`, written out, and each of its cases. */
 export declare namespace SyncFinding {
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Agrees"`.
+   *
+   * @category models
+   */
   export type Agrees = Extract<SyncFinding, { readonly _tag: "Agrees" }>
   /**
    * The wire representation of the `Agrees` case of `SyncFinding` is available as `Encoded`.
@@ -327,6 +321,11 @@ export declare namespace SyncFinding {
       readonly checked: number
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<SyncFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `SyncFinding` is available as `Encoded`.
@@ -347,6 +346,11 @@ export declare namespace SyncFinding {
       readonly repair: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Differs"`.
+   *
+   * @category models
+   */
   export type Differs = Extract<SyncFinding, { readonly _tag: "Differs" }>
   /**
    * The wire representation of the `Differs` case of `SyncFinding` is available as `Encoded`.
@@ -368,6 +372,11 @@ export declare namespace SyncFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Wrote"`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<SyncFinding, { readonly _tag: "Wrote" }>
   /**
    * The wire representation of the `Wrote` case of `SyncFinding` is available as `Encoded`.
@@ -387,6 +396,11 @@ export declare namespace SyncFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Written"`.
+   *
+   * @category models
+   */
   export type Written = Extract<SyncFinding, { readonly _tag: "Written" }>
   /**
    * The wire representation of the `Written` case of `SyncFinding` is available as `Encoded`.
@@ -408,6 +422,11 @@ export declare namespace SyncFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"WouldWrite"`.
+   *
+   * @category models
+   */
   export type WouldWrite = Extract<SyncFinding, { readonly _tag: "WouldWrite" }>
   /**
    * The wire representation of the `WouldWrite` case of `SyncFinding` is available as `Encoded`.
@@ -427,6 +446,11 @@ export declare namespace SyncFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Pending"`.
+   *
+   * @category models
+   */
   export type Pending = Extract<SyncFinding, { readonly _tag: "Pending" }>
   /**
    * The wire representation of the `Pending` case of `SyncFinding` is available as `Encoded`.
@@ -448,6 +472,11 @@ export declare namespace SyncFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Installed"`. Read the decoded payload from `command`.
+   *
+   * @category models
+   */
   export type Installed = Extract<SyncFinding, { readonly _tag: "Installed" }>
   /**
    * The wire representation of the `Installed` case of `SyncFinding` is available as `Encoded`.
@@ -465,6 +494,11 @@ export declare namespace SyncFinding {
       readonly command: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"InstallFailed"`.
+   *
+   * @category models
+   */
   export type InstallFailed = Extract<SyncFinding, { readonly _tag: "InstallFailed" }>
   /**
    * The wire representation of the `InstallFailed` case of `SyncFinding` is available as `Encoded`.
@@ -483,6 +517,11 @@ export declare namespace SyncFinding {
       readonly output: string
     }
   }
+  /**
+   * Narrows `SyncFinding` to records whose `_tag` is `"Unrepaired"`.
+   *
+   * @category models
+   */
   export type Unrepaired = Extract<SyncFinding, { readonly _tag: "Unrepaired" }>
   /**
    * The wire representation of the `Unrepaired` case of `SyncFinding` is available as `Encoded`.

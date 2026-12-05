@@ -1,6 +1,4 @@
 {
-  "packages/foundation/modeling/vocabulary/src/Model.schema.ts": 1,
-  "packages/foundation/modeling/vocabulary/src/Pointer.ts": 1,
   "packages/foundation/modeling/vocabulary/src/Rdf.vocab.ts": 1,
   "packages/foundation/modeling/vocabulary/src/Taxonomy.schema.ts": 2
 }

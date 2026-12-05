@@ -44,7 +44,6 @@ export const fields = Field.literals
 
 /** The decoded value of `Field`: one field of an item that a file column can be matched to. */
 export type Field = typeof Field.Type
-/** The encoded value of `Field`, written out. */
 export declare namespace Field {
   /**
    * The encoded form accepted by the `Field` schema, with `brand`.

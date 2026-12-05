@@ -162,6 +162,11 @@ export const ProposalEvidence = S.Union([
 )
 export type ProposalEvidence = typeof ProposalEvidence.Type
 export declare namespace ProposalEvidence {
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"TrimSpaces"`.
+   *
+   * @category models
+   */
   export type TrimSpaces = Extract<ProposalEvidence, { readonly _tag: "TrimSpaces" }>
   /**
    * The wire representation of the `TrimSpaces` case of `ProposalEvidence` is available as `Encoded`.
@@ -180,6 +185,11 @@ export declare namespace ProposalEvidence {
       readonly rows: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"EquivalentSpelling"`.
+   *
+   * @category models
+   */
   export type EquivalentSpelling = Extract<ProposalEvidence, { readonly _tag: "EquivalentSpelling" }>
   /**
    * The wire representation of the `EquivalentSpelling` case of `ProposalEvidence` is available as `Encoded`.
@@ -199,6 +209,11 @@ export declare namespace ProposalEvidence {
       readonly to: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"OtherRowsSay"`.
+   *
+   * @category models
+   */
   export type OtherRowsSay = Extract<ProposalEvidence, { readonly _tag: "OtherRowsSay" }>
   /**
    * The wire representation of the `OtherRowsSay` case of `ProposalEvidence` is available as `Encoded`.
@@ -219,6 +234,11 @@ export declare namespace ProposalEvidence {
       readonly to: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"DollarSign"`.
+   *
+   * @category models
+   */
   export type DollarSign = Extract<ProposalEvidence, { readonly _tag: "DollarSign" }>
   /**
    * The wire representation of the `DollarSign` case of `ProposalEvidence` is available as `Encoded`.
@@ -238,6 +258,11 @@ export declare namespace ProposalEvidence {
       readonly writing: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"CanonicalTags"`.
+   *
+   * @category models
+   */
   export type CanonicalTags = Extract<ProposalEvidence, { readonly _tag: "CanonicalTags" }>
   /**
    * The wire representation of the `CanonicalTags` case of `ProposalEvidence` is available as `Encoded`.
@@ -257,6 +282,11 @@ export declare namespace ProposalEvidence {
       readonly quotedTo: CaseText.Encoded
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"CapitalSku"`.
+   *
+   * @category models
+   */
   export type CapitalSku = Extract<ProposalEvidence, { readonly _tag: "CapitalSku" }>
   /**
    * The wire representation of the `CapitalSku` case of `ProposalEvidence` is available as `Encoded`.
@@ -275,6 +305,11 @@ export declare namespace ProposalEvidence {
       readonly to: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"CapitalSkuShared"`.
+   *
+   * @category models
+   */
   export type CapitalSkuShared = Extract<ProposalEvidence, { readonly _tag: "CapitalSkuShared" }>
   /**
    * The wire representation of the `CapitalSkuShared` case of `ProposalEvidence` is available as `Encoded`.
@@ -294,6 +329,11 @@ export declare namespace ProposalEvidence {
       readonly rivals: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"NearCategory"`.
+   *
+   * @category models
+   */
   export type NearCategory = Extract<ProposalEvidence, { readonly _tag: "NearCategory" }>
   /**
    * The wire representation of the `NearCategory` case of `ProposalEvidence` is available as `Encoded`.
@@ -315,6 +355,11 @@ export declare namespace ProposalEvidence {
       readonly agreeing: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"PossibleCommaReadings"`.
+   *
+   * @category models
+   */
   export type PossibleCommaReadings = Extract<ProposalEvidence, { readonly _tag: "PossibleCommaReadings" }>
   /**
    * The wire representation of the `PossibleCommaReadings` case of `ProposalEvidence` is available as `Encoded`.
@@ -334,6 +379,11 @@ export declare namespace ProposalEvidence {
       readonly decimal: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"ThousandsCost"`.
+   *
+   * @category models
+   */
   export type ThousandsCost = Extract<ProposalEvidence, { readonly _tag: "ThousandsCost" }>
   /**
    * The wire representation of the `ThousandsCost` case of `ProposalEvidence` is available as `Encoded`.
@@ -352,6 +402,11 @@ export declare namespace ProposalEvidence {
       readonly clippedDigits: CaseText.Encoded
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"DecimalCommaCost"`.
+   *
+   * @category models
+   */
   export type DecimalCommaCost = Extract<ProposalEvidence, { readonly _tag: "DecimalCommaCost" }>
   /**
    * The wire representation of the `DecimalCommaCost` case of `ProposalEvidence` is available as `Encoded`.
@@ -372,6 +427,11 @@ export declare namespace ProposalEvidence {
       readonly filled: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"ThousandsCount"`.
+   *
+   * @category models
+   */
   export type ThousandsCount = Extract<ProposalEvidence, { readonly _tag: "ThousandsCount" }>
   /**
    * The wire representation of the `ThousandsCount` case of `ProposalEvidence` is available as `Encoded`.
@@ -392,6 +452,11 @@ export declare namespace ProposalEvidence {
       readonly field: "quantityOnHand" | "reorderPoint"
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"UnknownBoolean"`.
+   *
+   * @category models
+   */
   export type UnknownBoolean = Extract<ProposalEvidence, { readonly _tag: "UnknownBoolean" }>
   /**
    * The wire representation of the `UnknownBoolean` case of `ProposalEvidence` is available as `Encoded`.
@@ -412,6 +477,11 @@ export declare namespace ProposalEvidence {
       readonly falseCount: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"DayFirst"`. Read the decoded payload from `dates`.
+   *
+   * @category models
+   */
   export type DayFirst = Extract<ProposalEvidence, { readonly _tag: "DayFirst" }>
   /**
    * The wire representation of the `DayFirst` case of `ProposalEvidence` is available as `Encoded`.
@@ -429,6 +499,11 @@ export declare namespace ProposalEvidence {
       readonly dates: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"MonthFirst"`. Read the decoded payload from `dates`.
+   *
+   * @category models
+   */
   export type MonthFirst = Extract<ProposalEvidence, { readonly _tag: "MonthFirst" }>
   /**
    * The wire representation of the `MonthFirst` case of `ProposalEvidence` is available as `Encoded`.
@@ -446,6 +521,11 @@ export declare namespace ProposalEvidence {
       readonly dates: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"AmbiguousDate"`.
+   *
+   * @category models
+   */
   export type AmbiguousDate = Extract<ProposalEvidence, { readonly _tag: "AmbiguousDate" }>
   /**
    * The wire representation of the `AmbiguousDate` case of `ProposalEvidence` is available as `Encoded`.
@@ -465,6 +545,11 @@ export declare namespace ProposalEvidence {
       readonly dayFirst: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"DiscontinuedImplicit"`. Read the decoded payload from `date`.
+   *
+   * @category models
+   */
   export type DiscontinuedImplicit = Extract<ProposalEvidence, { readonly _tag: "DiscontinuedImplicit" }>
   /**
    * The wire representation of the `DiscontinuedImplicit` case of `ProposalEvidence` is available as `Encoded`.
@@ -482,6 +567,11 @@ export declare namespace ProposalEvidence {
       readonly date: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"DiscontinuedActive"`. Read the decoded payload from `date`.
+   *
+   * @category models
+   */
   export type DiscontinuedActive = Extract<ProposalEvidence, { readonly _tag: "DiscontinuedActive" }>
   /**
    * The wire representation of the `DiscontinuedActive` case of `ProposalEvidence` is available as `Encoded`.
@@ -499,6 +589,11 @@ export declare namespace ProposalEvidence {
       readonly date: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"PreferredChoice"`.
+   *
+   * @category models
+   */
   export type PreferredChoice = Extract<ProposalEvidence, { readonly _tag: "PreferredChoice" }>
   /**
    * The wire representation of the `PreferredChoice` case of `ProposalEvidence` is available as `Encoded`.
@@ -517,6 +612,11 @@ export declare namespace ProposalEvidence {
       readonly names: ReadonlyArray<CaseText.Encoded>
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"MonthFirstLabel"`. Read the decoded payload from `date`.
+   *
+   * @category models
+   */
   export type MonthFirstLabel = Extract<ProposalEvidence, { readonly _tag: "MonthFirstLabel" }>
   /**
    * The wire representation of the `MonthFirstLabel` case of `ProposalEvidence` is available as `Encoded`.
@@ -534,6 +634,11 @@ export declare namespace ProposalEvidence {
       readonly date: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"DayFirstLabel"`. Read the decoded payload from `date`.
+   *
+   * @category models
+   */
   export type DayFirstLabel = Extract<ProposalEvidence, { readonly _tag: "DayFirstLabel" }>
   /**
    * The wire representation of the `DayFirstLabel` case of `ProposalEvidence` is available as `Encoded`.
@@ -551,6 +656,11 @@ export declare namespace ProposalEvidence {
       readonly date: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"NotActive"`.
+   *
+   * @category models
+   */
   export type NotActive = Extract<ProposalEvidence, { readonly _tag: "NotActive" }>
   /**
    * The wire representation of the `NotActive` case of `ProposalEvidence` is available as `Encoded`.
@@ -567,6 +677,11 @@ export declare namespace ProposalEvidence {
       readonly _tag: "NotActive"
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"NoDiscontinuedDate"`.
+   *
+   * @category models
+   */
   export type NoDiscontinuedDate = Extract<ProposalEvidence, { readonly _tag: "NoDiscontinuedDate" }>
   /**
    * The wire representation of the `NoDiscontinuedDate` case of `ProposalEvidence` is available as `Encoded`.
@@ -583,6 +698,11 @@ export declare namespace ProposalEvidence {
       readonly _tag: "NoDiscontinuedDate"
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"PreferredLabel"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type PreferredLabel = Extract<ProposalEvidence, { readonly _tag: "PreferredLabel" }>
   /**
    * The wire representation of the `PreferredLabel` case of `ProposalEvidence` is available as `Encoded`.
@@ -600,6 +720,11 @@ export declare namespace ProposalEvidence {
       readonly name: CaseText.Encoded
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"NameFirstWords"`.
+   *
+   * @category models
+   */
   export type NameFirstWords = Extract<ProposalEvidence, { readonly _tag: "NameFirstWords" }>
   /**
    * The wire representation of the `NameFirstWords` case of `ProposalEvidence` is available as `Encoded`.
@@ -618,6 +743,11 @@ export declare namespace ProposalEvidence {
       readonly description: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"NameFromDescription"`.
+   *
+   * @category models
+   */
   export type NameFromDescription = Extract<ProposalEvidence, { readonly _tag: "NameFromDescription" }>
   /**
    * The wire representation of the `NameFromDescription` case of `ProposalEvidence` is available as `Encoded`.
@@ -636,6 +766,11 @@ export declare namespace ProposalEvidence {
       readonly description: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"NameOtherWords"`.
+   *
+   * @category models
+   */
   export type NameOtherWords = Extract<ProposalEvidence, { readonly _tag: "NameOtherWords" }>
   /**
    * The wire representation of the `NameOtherWords` case of `ProposalEvidence` is available as `Encoded`.
@@ -654,6 +789,11 @@ export declare namespace ProposalEvidence {
       readonly description: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"CategoryNoPeers"`.
+   *
+   * @category models
+   */
   export type CategoryNoPeers = Extract<ProposalEvidence, { readonly _tag: "CategoryNoPeers" }>
   /**
    * The wire representation of the `CategoryNoPeers` case of `ProposalEvidence` is available as `Encoded`.
@@ -673,6 +813,11 @@ export declare namespace ProposalEvidence {
       readonly count: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"CategoryPeers"`.
+   *
+   * @category models
+   */
   export type CategoryPeers = Extract<ProposalEvidence, { readonly _tag: "CategoryPeers" }>
   /**
    * The wire representation of the `CategoryPeers` case of `ProposalEvidence` is available as `Encoded`.
@@ -696,6 +841,11 @@ export declare namespace ProposalEvidence {
       readonly to: string
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"ColumnEvidence"`.
+   *
+   * @category models
+   */
   export type ColumnEvidence = Extract<ProposalEvidence, { readonly _tag: "ColumnEvidence" }>
   /**
    * The wire representation of the `ColumnEvidence` case of `ProposalEvidence` is available as `Encoded`.
@@ -716,6 +866,11 @@ export declare namespace ProposalEvidence {
       readonly rows: number
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"ColumnExamples"`.
+   *
+   * @category models
+   */
   export type ColumnExamples = Extract<ProposalEvidence, { readonly _tag: "ColumnExamples" }>
   /**
    * The wire representation of the `ColumnExamples` case of `ProposalEvidence` is available as `Encoded`.
@@ -737,6 +892,11 @@ export declare namespace ProposalEvidence {
       readonly examples: readonly [string, ...ReadonlyArray<string>]
     }
   }
+  /**
+   * Narrows `ProposalEvidence` to records whose `_tag` is `"Legacy"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Legacy = Extract<ProposalEvidence, { readonly _tag: "Legacy" }>
   /**
    * The wire representation of the `Legacy` case of `ProposalEvidence` is available as `Encoded`.

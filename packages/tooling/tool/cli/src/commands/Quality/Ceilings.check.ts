@@ -47,14 +47,13 @@ export const CeilingsFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("CeilingsFinding", { description: "A package's ceiling, the sum, or the sum above the cap" }))
 
-/**
- * The decoded value of `CeilingsFinding`.
- *
- * @category models
- */
 export type CeilingsFinding = typeof CeilingsFinding.Type
-/** `CeilingsFinding` on the wire. */
 export declare namespace CeilingsFinding {
+  /**
+   * Narrows `CeilingsFinding` to records whose `_tag` is `"Ceiling"`.
+   *
+   * @category models
+   */
   export type Ceiling = Extract<CeilingsFinding, { readonly _tag: "Ceiling" }>
   /**
    * The wire representation of the `Ceiling` case of `CeilingsFinding` is available as `Encoded`.
@@ -73,6 +72,11 @@ export declare namespace CeilingsFinding {
       readonly ceiling: number
     }
   }
+  /**
+   * Narrows `CeilingsFinding` to records whose `_tag` is `"Sum"`.
+   *
+   * @category models
+   */
   export type Sum = Extract<CeilingsFinding, { readonly _tag: "Sum" }>
   /**
    * The wire representation of the `Sum` case of `CeilingsFinding` is available as `Encoded`.
@@ -91,6 +95,11 @@ export declare namespace CeilingsFinding {
       readonly cap: number
     }
   }
+  /**
+   * Narrows `CeilingsFinding` to records whose `_tag` is `"AboveCap"`.
+   *
+   * @category models
+   */
   export type AboveCap = Extract<CeilingsFinding, { readonly _tag: "AboveCap" }>
   /**
    * The wire representation of the `AboveCap` case of `CeilingsFinding` is available as `Encoded`.

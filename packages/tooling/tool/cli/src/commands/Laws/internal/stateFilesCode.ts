@@ -62,15 +62,14 @@ export const ModuleRead = S.TaggedUnion({
   Spread: {}
 }).pipe($I.annotate("ModuleRead", { description: "How one import or re-export reads a module" }))
 
-/**
- * The decoded value of `ModuleRead`.
- *
- * @category models
- */
 export type ModuleRead = typeof ModuleRead.Type
 
-/** The encoded value of `ModuleRead`, written out, and each of its cases. */
 export declare namespace ModuleRead {
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Whole"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Whole = Extract<ModuleRead, { readonly _tag: "Whole" }>
   /**
    * The wire representation of the `Whole` case of `ModuleRead` is available as `Encoded`.
@@ -88,6 +87,11 @@ export declare namespace ModuleRead {
       readonly name: string
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Picked"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type Picked = Extract<ModuleRead, { readonly _tag: "Picked" }>
   /**
    * The wire representation of the `Picked` case of `ModuleRead` is available as `Encoded`.
@@ -105,6 +109,11 @@ export declare namespace ModuleRead {
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"HandedOn"`. Read the decoded payload from `names`.
+   *
+   * @category models
+   */
   export type HandedOn = Extract<ModuleRead, { readonly _tag: "HandedOn" }>
   /**
    * The wire representation of the `HandedOn` case of `ModuleRead` is available as `Encoded`.
@@ -122,6 +131,11 @@ export declare namespace ModuleRead {
       readonly names: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ModuleRead` to records whose `_tag` is `"Spread"`.
+   *
+   * @category models
+   */
   export type Spread = Extract<ModuleRead, { readonly _tag: "Spread" }>
   /**
    * The wire representation of the `Spread` case of `ModuleRead` is available as `Encoded`.

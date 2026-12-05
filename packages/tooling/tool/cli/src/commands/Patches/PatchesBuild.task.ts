@@ -33,15 +33,14 @@ export const PatchesBuildFinding = S.TaggedUnion({
   Unchanged: { files: S.Int.pipe(S.annotateKey({ description: "How many files were compared" })) }
 }).pipe($I.annotate("PatchesBuildFinding", { description: "A file bun reads, written from its patches" }))
 
-/**
- * The decoded value of `PatchesBuildFinding`.
- *
- * @category models
- */
 export type PatchesBuildFinding = typeof PatchesBuildFinding.Type
 
-/** `PatchesBuildFinding` as it is written, and each of its cases. */
 export declare namespace PatchesBuildFinding {
+  /**
+   * Narrows `PatchesBuildFinding` to records whose `_tag` is `"Built"`.
+   *
+   * @category models
+   */
   export type Built = Extract<PatchesBuildFinding, { readonly _tag: "Built" }>
   /**
    * The wire representation of the `Built` case of `PatchesBuildFinding` is available as `Encoded`.
@@ -60,6 +59,11 @@ export declare namespace PatchesBuildFinding {
       readonly patches: number
     }
   }
+  /**
+   * Narrows `PatchesBuildFinding` to records whose `_tag` is `"Unchanged"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Unchanged = Extract<PatchesBuildFinding, { readonly _tag: "Unchanged" }>
   /**
    * The wire representation of the `Unchanged` case of `PatchesBuildFinding` is available as `Encoded`.

@@ -58,18 +58,8 @@ export const PropsFault = LiteralKit(["Inline", "Written", "Misnamed", "Elsewher
   $I.annotate("PropsFault", { description: "What is wrong with an exported component's props type" })
 )
 
-/**
- * The decoded value of `PropsFault`.
- *
- * @category models
- */
 export type PropsFault = typeof PropsFault.Type
 
-/**
- * `PropsFault` as it is written.
- *
- * @category models
- */
 export declare namespace PropsFault {
   /**
    * The encoded form accepted by the `PropsFault` schema.

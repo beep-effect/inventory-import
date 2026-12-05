@@ -139,7 +139,6 @@ export const ImportChange = ChangeHow.toTaggedUnion("how")({
 )
 
 export type ImportChange = typeof ImportChange.Type
-/** Each case of `ImportChange`, and `ImportChange` as it is encoded. */
 export declare namespace ImportChange {
   /** A value the person typed or chose. */
   export type Typed = Extract<ImportChange, { readonly how: "Typed" }>

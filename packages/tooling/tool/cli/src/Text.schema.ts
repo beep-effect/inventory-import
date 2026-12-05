@@ -229,7 +229,6 @@ export const CodeExtension = LiteralKit(["ts", "tsx", "mts", "cts", "js", "jsx",
 
 export type CodeExtension = typeof CodeExtension.Type
 
-/** The encoded value of `CodeExtension`, written out. */
 export declare namespace CodeExtension {
   /**
    * The encoded form accepted by the `CodeExtension` schema, with `brand`.
@@ -542,8 +541,12 @@ export const PathCover = S.TaggedUnion({
 
 export type PathCover = typeof PathCover.Type
 
-/** The encoded value of `PathCover` and of each member, written out. */
 export declare namespace PathCover {
+  /**
+   * Narrows `PathCover` to records whose `_tag` is `"Folder"`. Read the decoded payload from `prefix`.
+   *
+   * @category models
+   */
   export type Folder = Extract<PathCover, { readonly _tag: "Folder" }>
   /**
    * The wire representation of the `Folder` case of `PathCover` is available as `Encoded`.
@@ -561,6 +564,11 @@ export declare namespace PathCover {
       readonly prefix: string
     }
   }
+  /**
+   * Narrows `PathCover` to records whose `_tag` is `"File"`. Read the decoded payload from `path`.
+   *
+   * @category models
+   */
   export type File = Extract<PathCover, { readonly _tag: "File" }>
   /**
    * The wire representation of the `File` case of `PathCover` is available as `Encoded`.

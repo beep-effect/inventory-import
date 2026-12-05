@@ -67,7 +67,6 @@ export const BuiltinScheme = LiteralKit(["node", "bun", "virtual", "cloudflare"]
 
 export type BuiltinScheme = typeof BuiltinScheme.Type
 
-/** The encoded value of `BuiltinScheme`, written out. */
 export declare namespace BuiltinScheme {
   /**
    * The encoded form accepted by the `BuiltinScheme` schema, with `brand`.
@@ -423,7 +422,6 @@ export const VersionLead = LiteralKit(["^", "~"]).pipe(
 
 export type VersionLead = typeof VersionLead.Type
 
-/** The encoded value of `VersionLead`, written out. */
 export declare namespace VersionLead {
   /**
    * The encoded form accepted by the `VersionLead` schema, with `brand`.

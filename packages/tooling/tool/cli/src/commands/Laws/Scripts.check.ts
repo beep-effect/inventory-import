@@ -144,18 +144,8 @@ export const ScriptsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ScriptsFinding`.
- *
- * @category models
- */
 export type ScriptsFinding = typeof ScriptsFinding.Type
 
-/**
- * The encoded value of `ScriptsFinding`, written out.
- *
- * @category models
- */
 export declare namespace ScriptsFinding {
   /**
    * The encoded form accepted by the `ScriptsFinding` schema.
@@ -330,11 +320,6 @@ export class ScriptsHookInput extends S.Opaque<ScriptsHookInput, { readonly bran
   }).pipe($I.annotate("ScriptsHookInput", { description: "A PreToolUse payload for a Write call: its file" }))
 ) {}
 
-/**
- * `ScriptsHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace ScriptsHookInput {
   /**
    * The encoded form accepted by the `ScriptsHookInput` schema, with `tool_name`, `tool_input`, `file_path`.

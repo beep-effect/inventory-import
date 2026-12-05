@@ -44,11 +44,6 @@ export const XlsxColumn = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_COL
   $I.annotate("XlsxColumn", { description: "A 0-based worksheet column, A being 0 and XFD 16,383" })
 )
 
-/**
- * Runtime type of {@link XlsxColumn}.
- *
- * @category models
- */
 export type XlsxColumn = typeof XlsxColumn.Type
 
 export declare namespace XlsxColumn {
@@ -73,11 +68,6 @@ export const XlsxRowNumber = S.Int.check(S.isBetween({ minimum: 1, maximum: MAX_
   $I.annotate("XlsxRowNumber", { description: "A worksheet row as Excel numbers it, from 1 to 1,048,576" })
 )
 
-/**
- * Runtime type of {@link XlsxRowNumber}.
- *
- * @category models
- */
 export type XlsxRowNumber = typeof XlsxRowNumber.Type
 
 export declare namespace XlsxRowNumber {
@@ -168,11 +158,6 @@ export const XlsxColumnFromLetters = ColumnLetters.pipe(
   $I.annotate("XlsxColumnFromLetters", { description: "A 0-based worksheet column from its letters" })
 )
 
-/**
- * Runtime type of {@link XlsxColumnFromLetters}.
- *
- * @category models
- */
 export type XlsxColumnFromLetters = typeof XlsxColumnFromLetters.Type
 
 export declare namespace XlsxColumnFromLetters {
@@ -257,11 +242,6 @@ export const XlsxAddressFromReference = S.String.pipe(
   $I.annotate("XlsxAddressFromReference", { description: "A cell's address from its reference, such as B7" })
 )
 
-/**
- * Runtime type of {@link XlsxAddressFromReference}.
- *
- * @category models
- */
 export type XlsxAddressFromReference = typeof XlsxAddressFromReference.Type
 
 export declare namespace XlsxAddressFromReference {
@@ -375,11 +355,6 @@ export const XlsxRangeFromReference = S.String.pipe(
   $I.annotate("XlsxRangeFromReference", { description: "A range from its reference, such as A1:C3" })
 )
 
-/**
- * Runtime type of {@link XlsxRangeFromReference}.
- *
- * @category models
- */
 export type XlsxRangeFromReference = typeof XlsxRangeFromReference.Type
 
 export declare namespace XlsxRangeFromReference {

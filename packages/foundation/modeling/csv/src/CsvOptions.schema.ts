@@ -36,14 +36,8 @@ export const CsvDelimiter = LiteralKit([",", ";", "\t", "|"]).pipe(
   $I.annotate("CsvDelimiter", { description: "A field separator the reader knows" })
 )
 
-/**
- * Runtime type of {@link CsvDelimiter}.
- *
- * @category models
- */
 export type CsvDelimiter = typeof CsvDelimiter.Type
 
-/** `CsvDelimiter` on the wire. */
 export declare namespace CsvDelimiter {
   // literal-case: the delimiter characters themselves, written into and read from the file
   export type Encoded = "," | ";" | "\t" | "|"
@@ -136,11 +130,6 @@ export const CsvDelimiterChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectDelimiter, CsvFixedDelimiter))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvDelimiterChoice", { description: "How the delimiter is chosen" }))
 
-/**
- * Runtime type of {@link CsvDelimiterChoice}.
- *
- * @category models
- */
 export type CsvDelimiterChoice = typeof CsvDelimiterChoice.Type
 
 export declare namespace CsvDelimiterChoice {
@@ -166,14 +155,8 @@ export const CsvEncodingName = LiteralKit(["utf-8", "utf-16le", "utf-16be", "win
   $I.annotate("CsvEncodingName", { description: "A text encoding the reader knows" })
 )
 
-/**
- * Runtime type of {@link CsvEncodingName}.
- *
- * @category models
- */
 export type CsvEncodingName = typeof CsvEncodingName.Type
 
-/** `CsvEncodingName` on the wire. */
 export declare namespace CsvEncodingName {
   // literal-case: WHATWG Encoding labels, passed as written to TextDecoder
   export type Encoded = "utf-8" | "utf-16le" | "utf-16be" | "windows-1252"
@@ -246,11 +229,6 @@ export const CsvEncodingChoice = LiteralKit(["Detect", "Fixed"])
   .mapMembers(() => Tuple.make(CsvDetectEncoding, CsvFixedEncoding))
   .pipe(S.toTaggedUnion("kind"), $I.annotate("CsvEncodingChoice", { description: "How the encoding is chosen" }))
 
-/**
- * Runtime type of {@link CsvEncodingChoice}.
- *
- * @category models
- */
 export type CsvEncodingChoice = typeof CsvEncodingChoice.Type
 
 export declare namespace CsvEncodingChoice {
@@ -276,11 +254,6 @@ export const CsvQuoteRule = LiteralKit(["Lenient", "Strict"]).pipe(
   $I.annotate("CsvQuoteRule", { description: "Whether a misplaced quote is read past or stops the read" })
 )
 
-/**
- * Runtime type of {@link CsvQuoteRule}.
- *
- * @category models
- */
 export type CsvQuoteRule = typeof CsvQuoteRule.Type
 
 export declare namespace CsvQuoteRule {
@@ -351,11 +324,6 @@ export const CsvRaggedRule = LiteralKit(["Keep", "Pad", "Reject"]).pipe(
   $I.annotate("CsvRaggedRule", { description: "What happens to a record wider or narrower than the first" })
 )
 
-/**
- * Runtime type of {@link CsvRaggedRule}.
- *
- * @category models
- */
 export type CsvRaggedRule = typeof CsvRaggedRule.Type
 
 export declare namespace CsvRaggedRule {
@@ -426,11 +394,6 @@ export const CsvBlankLineRule = LiteralKit(["Keep", "Skip"]).pipe(
   $I.annotate("CsvBlankLineRule", { description: "Whether a blank line is kept or skipped" })
 )
 
-/**
- * Runtime type of {@link CsvBlankLineRule}.
- *
- * @category models
- */
 export type CsvBlankLineRule = typeof CsvBlankLineRule.Type
 
 export declare namespace CsvBlankLineRule {
@@ -455,11 +418,6 @@ export const CsvTrimRule = LiteralKit(["None", "Unquoted", "All"]).pipe(
   $I.annotate("CsvTrimRule", { description: "Which cells lose surrounding spaces" })
 )
 
-/**
- * Runtime type of {@link CsvTrimRule}.
- *
- * @category models
- */
 export type CsvTrimRule = typeof CsvTrimRule.Type
 
 export declare namespace CsvTrimRule {
@@ -669,11 +627,6 @@ export const CsvTerminator = CsvRecordEnd.pick(["Crlf", "Lf"]).pipe(
   $I.annotate("CsvTerminator", { description: "The line break written after each record" })
 )
 
-/**
- * Runtime type of {@link CsvTerminator}.
- *
- * @category models
- */
 export type CsvTerminator = typeof CsvTerminator.Type
 
 export declare namespace CsvTerminator {
@@ -698,11 +651,6 @@ export const CsvQuoteStyle = LiteralKit(["Minimal", "Always"]).pipe(
   $I.annotate("CsvQuoteStyle", { description: "Which cells are quoted when written" })
 )
 
-/**
- * Runtime type of {@link CsvQuoteStyle}.
- *
- * @category models
- */
 export type CsvQuoteStyle = typeof CsvQuoteStyle.Type
 
 export declare namespace CsvQuoteStyle {
@@ -727,11 +675,6 @@ export const CsvFormulaGuard = LiteralKit(["None", "Apostrophe"]).pipe(
   $I.annotate("CsvFormulaGuard", { description: "Whether a cell a spreadsheet would run as a formula is defused" })
 )
 
-/**
- * Runtime type of {@link CsvFormulaGuard}.
- *
- * @category models
- */
 export type CsvFormulaGuard = typeof CsvFormulaGuard.Type
 
 export declare namespace CsvFormulaGuard {

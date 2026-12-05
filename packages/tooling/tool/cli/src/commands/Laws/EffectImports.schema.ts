@@ -106,15 +106,14 @@ export const ImportFault = S.TaggedUnion({
   AppPath: { source, write: S.String.pipe(S.annotateKey({ description: "The specifier to write instead" })) }
 }).pipe($I.annotate("ImportFault", { description: "One way an import is not the house form" }))
 
-/**
- * The decoded value of `ImportFault`.
- *
- * @category models
- */
 export type ImportFault = typeof ImportFault.Type
 
-/** The encoded value of `ImportFault`, written out, and each of its cases. */
 export declare namespace ImportFault {
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"UnknownPath"`.
+   *
+   * @category models
+   */
   export type UnknownPath = Extract<ImportFault, { readonly _tag: "UnknownPath" }>
   /**
    * The wire representation of the `UnknownPath` case of `ImportFault` is available as `Encoded`.
@@ -133,6 +132,11 @@ export declare namespace ImportFault {
       readonly package: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"BarrelBare"`.
+   *
+   * @category models
+   */
   export type BarrelBare = Extract<ImportFault, { readonly _tag: "BarrelBare" }>
   /**
    * The wire representation of the `BarrelBare` case of `ImportFault` is available as `Encoded`.
@@ -151,6 +155,11 @@ export declare namespace ImportFault {
       readonly source: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"BarrelWhole"`.
+   *
+   * @category models
+   */
   export type BarrelWhole = Extract<ImportFault, { readonly _tag: "BarrelWhole" }>
   /**
    * The wire representation of the `BarrelWhole` case of `ImportFault` is available as `Encoded`.
@@ -169,6 +178,11 @@ export declare namespace ImportFault {
       readonly source: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"BarrelModule"`.
+   *
+   * @category models
+   */
   export type BarrelModule = Extract<ImportFault, { readonly _tag: "BarrelModule" }>
   /**
    * The wire representation of the `BarrelModule` case of `ImportFault` is available as `Encoded`.
@@ -189,6 +203,11 @@ export declare namespace ImportFault {
       readonly write: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"BarrelFunction"`.
+   *
+   * @category models
+   */
   export type BarrelFunction = Extract<ImportFault, { readonly _tag: "BarrelFunction" }>
   /**
    * The wire representation of the `BarrelFunction` case of `ImportFault` is available as `Encoded`.
@@ -207,6 +226,11 @@ export declare namespace ImportFault {
       readonly imported: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"BarrelNoModule"`.
+   *
+   * @category models
+   */
   export type BarrelNoModule = Extract<ImportFault, { readonly _tag: "BarrelNoModule" }>
   /**
    * The wire representation of the `BarrelNoModule` case of `ImportFault` is available as `Encoded`.
@@ -227,6 +251,11 @@ export declare namespace ImportFault {
       readonly leaf: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"Alias"`.
+   *
+   * @category models
+   */
   export type Alias = Extract<ImportFault, { readonly _tag: "Alias" }>
   /**
    * The wire representation of the `Alias` case of `ImportFault` is available as `Encoded`.
@@ -247,6 +276,11 @@ export declare namespace ImportFault {
       readonly others: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"NamedImport"`.
+   *
+   * @category models
+   */
   export type NamedImport = Extract<ImportFault, { readonly _tag: "NamedImport" }>
   /**
    * The wire representation of the `NamedImport` case of `ImportFault` is available as `Encoded`.
@@ -267,6 +301,11 @@ export declare namespace ImportFault {
       readonly name: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"ReExport"`. Read the decoded payload from `source`.
+   *
+   * @category models
+   */
   export type ReExport = Extract<ImportFault, { readonly _tag: "ReExport" }>
   /**
    * The wire representation of the `ReExport` case of `ImportFault` is available as `Encoded`.
@@ -284,6 +323,11 @@ export declare namespace ImportFault {
       readonly source: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"DynamicImport"`. Read the decoded payload from `source`.
+   *
+   * @category models
+   */
   export type DynamicImport = Extract<ImportFault, { readonly _tag: "DynamicImport" }>
   /**
    * The wire representation of the `DynamicImport` case of `ImportFault` is available as `Encoded`.
@@ -301,6 +345,11 @@ export declare namespace ImportFault {
       readonly source: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"TestRelative"`.
+   *
+   * @category models
+   */
   export type TestRelative = Extract<ImportFault, { readonly _tag: "TestRelative" }>
   /**
    * The wire representation of the `TestRelative` case of `ImportFault` is available as `Encoded`.
@@ -319,6 +368,11 @@ export declare namespace ImportFault {
       readonly write: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"OwnName"`.
+   *
+   * @category models
+   */
   export type OwnName = Extract<ImportFault, { readonly _tag: "OwnName" }>
   /**
    * The wire representation of the `OwnName` case of `ImportFault` is available as `Encoded`.
@@ -337,6 +391,11 @@ export declare namespace ImportFault {
       readonly write: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"ReactNamed"`.
+   *
+   * @category models
+   */
   export type ReactNamed = Extract<ImportFault, { readonly _tag: "ReactNamed" }>
   /**
    * The wire representation of the `ReactNamed` case of `ImportFault` is available as `Encoded`.
@@ -357,6 +416,11 @@ export declare namespace ImportFault {
       readonly name: string
     }
   }
+  /**
+   * Narrows `ImportFault` to records whose `_tag` is `"AppPath"`.
+   *
+   * @category models
+   */
   export type AppPath = Extract<ImportFault, { readonly _tag: "AppPath" }>
   /**
    * The wire representation of the `AppPath` case of `ImportFault` is available as `Encoded`.
@@ -453,15 +517,14 @@ export const RepairLeft = S.TaggedUnion({
   }
 }).pipe($I.annotate("RepairLeft", { description: "What a repair left for a person, and why" }))
 
-/**
- * The decoded value of `RepairLeft`.
- *
- * @category models
- */
 export type RepairLeft = typeof RepairLeft.Type
 
-/** The encoded value of `RepairLeft`, written out, and each of its cases. */
 export declare namespace RepairLeft {
+  /**
+   * Narrows `RepairLeft` to records whose `_tag` is `"SharedName"`.
+   *
+   * @category models
+   */
   export type SharedName = Extract<RepairLeft, { readonly _tag: "SharedName" }>
   /**
    * The wire representation of the `SharedName` case of `RepairLeft` is available as `Encoded`.
@@ -478,6 +541,11 @@ export declare namespace RepairLeft {
       readonly _tag: "SharedName"
     }
   }
+  /**
+   * Narrows `RepairLeft` to records whose `_tag` is `"Overlap"`.
+   *
+   * @category models
+   */
   export type Overlap = Extract<RepairLeft, { readonly _tag: "Overlap" }>
   /**
    * The wire representation of the `Overlap` case of `RepairLeft` is available as `Encoded`.
@@ -494,6 +562,11 @@ export declare namespace RepairLeft {
       readonly _tag: "Overlap"
     }
   }
+  /**
+   * Narrows `RepairLeft` to records whose `_tag` is `"DeclaredAgain"`.
+   *
+   * @category models
+   */
   export type DeclaredAgain = Extract<RepairLeft, { readonly _tag: "DeclaredAgain" }>
   /**
    * The wire representation of the `DeclaredAgain` case of `RepairLeft` is available as `Encoded`.
@@ -512,6 +585,11 @@ export declare namespace RepairLeft {
       readonly to: string
     }
   }
+  /**
+   * Narrows `RepairLeft` to records whose `_tag` is `"Commented"`.
+   *
+   * @category models
+   */
   export type Commented = Extract<RepairLeft, { readonly _tag: "Commented" }>
   /**
    * The wire representation of the `Commented` case of `RepairLeft` is available as `Encoded`.
@@ -582,15 +660,14 @@ export const EffectImportsFinding = S.TaggedUnion({
   }
 }).pipe($I.annotate("EffectImportsFinding", { description: "Every import in the house form, or each that is not" }))
 
-/**
- * The decoded value of `EffectImportsFinding`.
- *
- * @category models
- */
 export type EffectImportsFinding = typeof EffectImportsFinding.Type
 
-/** The encoded value of `EffectImportsFinding`, written out, and each of its cases. */
 export declare namespace EffectImportsFinding {
+  /**
+   * Narrows `EffectImportsFinding` to records whose `_tag` is `"Wrote"`.
+   *
+   * @category models
+   */
   export type Wrote = Extract<EffectImportsFinding, { readonly _tag: "Wrote" }>
   /**
    * The wire representation of the `Wrote` case of `EffectImportsFinding` is available as `Encoded`.
@@ -609,6 +686,11 @@ export declare namespace EffectImportsFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `EffectImportsFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Held = Extract<EffectImportsFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `EffectImportsFinding` is available as `Encoded`.
@@ -626,6 +708,11 @@ export declare namespace EffectImportsFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `EffectImportsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<EffectImportsFinding, { readonly _tag: "Refused" }>
   /**
    * The wire representation of the `Refused` case of `EffectImportsFinding` is available as `Encoded`.
@@ -644,6 +731,11 @@ export declare namespace EffectImportsFinding {
       readonly files: number
     }
   }
+  /**
+   * Narrows `EffectImportsFinding` to records whose `_tag` is `"Left"`.
+   *
+   * @category models
+   */
   export type Left = Extract<EffectImportsFinding, { readonly _tag: "Left" }>
   /**
    * The wire representation of the `Left` case of `EffectImportsFinding` is available as `Encoded`.
@@ -662,6 +754,11 @@ export declare namespace EffectImportsFinding {
       readonly left: RepairLeft.Encoded
     }
   }
+  /**
+   * Narrows `EffectImportsFinding` to records whose `_tag` is `"Fault"`.
+   *
+   * @category models
+   */
   export type Fault = Extract<EffectImportsFinding, { readonly _tag: "Fault" }>
   /**
    * The wire representation of the `Fault` case of `EffectImportsFinding` is available as `Encoded`.

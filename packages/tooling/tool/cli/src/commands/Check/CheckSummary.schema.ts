@@ -230,14 +230,13 @@ export const CheckFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `CheckFinding`.
- *
- * @category models
- */
 export type CheckFinding = typeof CheckFinding.Type
-/** `CheckFinding` on the wire. */
 export declare namespace CheckFinding {
+  /**
+   * Narrows `CheckFinding` to records whose `_tag` is `"NoRun"`. Read the decoded payload from `runs`.
+   *
+   * @category models
+   */
   export type NoRun = Extract<CheckFinding, { readonly _tag: "NoRun" }>
   /**
    * The wire representation of the `NoRun` case of `CheckFinding` is available as `Encoded`.
@@ -255,6 +254,11 @@ export declare namespace CheckFinding {
       readonly runs: string
     }
   }
+  /**
+   * Narrows `CheckFinding` to records whose `_tag` is `"TaskFailed"`.
+   *
+   * @category models
+   */
   export type TaskFailed = Extract<CheckFinding, { readonly _tag: "TaskFailed" }>
   /**
    * The wire representation of the `TaskFailed` case of `CheckFinding` is available as `Encoded`.
@@ -277,6 +281,11 @@ export declare namespace CheckFinding {
       readonly shown: number
     }
   }
+  /**
+   * Narrows `CheckFinding` to records whose `_tag` is `"Counted"`.
+   *
+   * @category models
+   */
   export type Counted = Extract<CheckFinding, { readonly _tag: "Counted" }>
   /**
    * The wire representation of the `Counted` case of `CheckFinding` is available as `Encoded`.

@@ -60,18 +60,8 @@ export const WordsKind = LiteralKit(["FunctionWords", "ValueWords", "TableOutsid
   $I.annotate("WordsKind", { description: "What a name ending Words or Sentence breaks" })
 )
 
-/**
- * The decoded value of `WordsKind`.
- *
- * @category models
- */
 export type WordsKind = typeof WordsKind.Type
 
-/**
- * `WordsKind` as it is written.
- *
- * @category models
- */
 export declare namespace WordsKind {
   /**
    * The encoded form accepted by the `WordsKind` schema.

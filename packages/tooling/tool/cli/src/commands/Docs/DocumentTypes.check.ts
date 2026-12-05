@@ -94,7 +94,6 @@ export const ReadmeKey = LiteralKit(["status", "stage"]).pipe(
 
 export type ReadmeKey = typeof ReadmeKey.Type
 
-/** The encoded value of `ReadmeKey`, written out. */
 export declare namespace ReadmeKey {
   /**
    * The encoded form accepted by the `ReadmeKey` schema, with `brand`.
@@ -192,8 +191,12 @@ export const TypeFinding = S.TaggedUnion({
 
 export type TypeFinding = typeof TypeFinding.Type
 
-/** `TypeFinding` and each case, written out. */
 export declare namespace TypeFinding {
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"UnknownType"`.
+   *
+   * @category models
+   */
   export type UnknownType = Extract<TypeFinding, { readonly _tag: "UnknownType" }>
   /**
    * The wire representation of the `UnknownType` case of `TypeFinding` is available as `Encoded`.
@@ -213,6 +216,11 @@ export declare namespace TypeFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"TermDefinition"`.
+   *
+   * @category models
+   */
   export type TermDefinition = Extract<TypeFinding, { readonly _tag: "TermDefinition" }>
   /**
    * The wire representation of the `TermDefinition` case of `TypeFinding` is available as `Encoded`.
@@ -231,6 +239,11 @@ export declare namespace TypeFinding {
       readonly line: number
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"MisplacedTerm"`.
+   *
+   * @category models
+   */
   export type MisplacedTerm = Extract<TypeFinding, { readonly _tag: "MisplacedTerm" }>
   /**
    * The wire representation of the `MisplacedTerm` case of `TypeFinding` is available as `Encoded`.
@@ -249,6 +262,11 @@ export declare namespace TypeFinding {
       readonly line: number
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"UndeclaredKey"`.
+   *
+   * @category models
+   */
   export type UndeclaredKey = Extract<TypeFinding, { readonly _tag: "UndeclaredKey" }>
   /**
    * The wire representation of the `UndeclaredKey` case of `TypeFinding` is available as `Encoded`.
@@ -271,6 +289,11 @@ export declare namespace TypeFinding {
       readonly may: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"MissingKey"`.
+   *
+   * @category models
+   */
   export type MissingKey = Extract<TypeFinding, { readonly _tag: "MissingKey" }>
   /**
    * The wire representation of the `MissingKey` case of `TypeFinding` is available as `Encoded`.
@@ -292,6 +315,11 @@ export declare namespace TypeFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"WrongShape"`.
+   *
+   * @category models
+   */
   export type WrongShape = Extract<TypeFinding, { readonly _tag: "WrongShape" }>
   /**
    * The wire representation of the `WrongShape` case of `TypeFinding` is available as `Encoded`.
@@ -314,6 +342,11 @@ export declare namespace TypeFinding {
       readonly expected: string
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"ReadmeWords"`.
+   *
+   * @category models
+   */
   export type ReadmeWords = Extract<TypeFinding, { readonly _tag: "ReadmeWords" }>
   /**
    * The wire representation of the `ReadmeWords` case of `TypeFinding` is available as `Encoded`.
@@ -335,6 +368,11 @@ export declare namespace TypeFinding {
       readonly declared: readonly [string, ...ReadonlyArray<string>]
     }
   }
+  /**
+   * Narrows `TypeFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `types`.
+   *
+   * @category models
+   */
   export type Held = Extract<TypeFinding, { readonly _tag: "Held" }>
   /**
    * The wire representation of the `Held` case of `TypeFinding` is available as `Encoded`.
