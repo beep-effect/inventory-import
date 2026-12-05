@@ -5,10 +5,13 @@
  */
 
 import { assert, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
 import { base32 } from "@better-auth/utils/base32"
@@ -31,17 +34,20 @@ const verify = "/two-factor/verify-totp"
 const recovery = "/two-factor/verify-backup-code"
 const enrollment = { "x-inventory-authenticator": "enroll" }
 
+const encodeBody = S.encodeEffect(S.fromJsonString(S.Record(S.String, S.Union([S.String, S.Boolean]))))
+
 const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   let jar = Cookies.empty
   return Effect.fnUntraced(function* (input: {
     readonly path: string
     readonly body: Record<string, string | boolean>
     readonly headers?: Readonly<Record<string, string>>
-  }): Effect.fn.Return<Response> {
+  }): Effect.fn.Return<Response, S.SchemaError> {
+    const body = yield* encodeBody(input.body)
     const request = new Request(origin + "/api/auth" + input.path, {
       method: "POST",
       headers: { origin, cookie: Cookies.toCookieHeader(jar), "content-type": "application/json", ...input.headers },
-      body: JSON.stringify(input.body)
+      body
     })
     const answer = yield* Effect.promise(() => auth.handler(request))
     jar = Cookies.merge(jar, Cookies.fromSetCookie(answer.headers.getSetCookie()))
@@ -59,8 +65,8 @@ const fixture = () => {
         name: "Ana",
         emailVerified: true,
         twoFactorEnabled: false,
-        createdAt: new Date(0),
-        updatedAt: new Date(0)
+        createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(0)),
+        updatedAt: DateTime.toDateUtc(DateTime.makeUnsafe(0))
       }
     ],
     account: [],
@@ -169,7 +175,7 @@ it.effect(
 
 it.effect(
   "enrollment is bound to the verified address and the browser that requested the fresh code",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const app = fixture()
     const member = app.browser()
     const other = app.browser()
@@ -196,7 +202,7 @@ it.effect(
 
 it.effect(
   "an expired enrollment confirmation cannot create an authenticator",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const app = fixture()
     const member = app.browser()
     const request = { path: send, body: { email, type: "sign-in" } }
@@ -204,11 +210,12 @@ it.effect(
     yield* member({ path: confirm, body: { email, otp: app.code() } })
     yield* member({ ...request, headers: enrollment })
     yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
-    const proof = app.db["verification"]?.find(
-      (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("authenticator-confirmed-")
+    const proof = A.findFirst(
+      app.db["verification"] ?? [],
+      (row) => typeof row["identifier"] === "string" && Str.startsWith(row["identifier"], "authenticator-confirmed-")
     )
-    assert.isDefined(proof)
-    proof["expiresAt"] = new Date(0)
+    if (O.isNone(proof)) return assert.fail("Expected a verification row for the confirmed enrollment")
+    proof.value["expiresAt"] = DateTime.toDateUtc(DateTime.makeUnsafe(0))
     const expired = yield* member({ path: enable, body: {} })
     expect(expired.status).toBe(403)
     expect(app.db["twoFactor"]).toEqual([])
@@ -230,8 +237,9 @@ it.effect(
     }
 
     const trusted = () =>
-      app.db["verification"]?.filter(
-        (row) => typeof row["identifier"] === "string" && row["identifier"].startsWith("trust-device-")
+      A.filter(
+        app.db["verification"] ?? [],
+        (row) => typeof row["identifier"] === "string" && Str.startsWith(row["identifier"], "trust-device-")
       )
     expect(trusted()).toHaveLength(2)
     const out = yield* shared({ path: "/sign-out", body: {} })

@@ -60,7 +60,7 @@ const change = (action: typeof native.endpoints.setActiveSession | typeof native
     const target = A.findFirst(accounts, ({ user }) => user.id === input.account)
     if (O.isNone(target)) return yield* Effect.fail(changed())
     const { headers } = yield* Effect.tryPromise({
-      try: () =>
+      try: (): Promise<{ readonly headers: Headers }> =>
         action({
           context: input.context,
           headers: input.headers,
