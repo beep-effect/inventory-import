@@ -1568,7 +1568,42 @@ export function scrollCellIntoView<TData extends RowData>(params: {
  * @category getters
  */
 export const getCellElement: {
+  /**
+   * Data-last. Choosing the editable cell beside its preview copy.
+   *
+   * **Example** (Choosing the editable cell beside its preview copy)
+   *
+   * ```ts
+   * import { JSDOM } from "jsdom"
+   * import { onTestFinished } from "vitest"
+   * import { getCellElement } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const dom = new JSDOM('<div data-slot="data-grid-cell" data-preview data-row-id="r1" data-column-id="cost">Preview</div><div data-slot="data-grid-cell" data-row-id="r1" data-column-id="cost">Editable</div>')
+   * onTestFinished(() => dom.window.close())
+   * const body = dom.window.document.body
+   * getCellElement("r1", "cost")(body)?.textContent // => "Editable"
+   * ```
+   */
   (rowId: string, columnId: string): (container: HTMLElement) => HTMLDivElement | null
+  /**
+   * Data-first. Looking up a row whose identifier contains a quotation mark.
+   *
+   * **Example** (Looking up a row whose identifier contains a quotation mark)
+   *
+   * ```ts
+   * import { JSDOM } from "jsdom"
+   * import { onTestFinished } from "vitest"
+   * import { getCellElement } from "@inventory/ui/components/data-grid/data-grid-utils"
+   *
+   * const dom = new JSDOM('<div data-slot="data-grid-cell" data-column-id="sku">Steel</div>')
+   * onTestFinished(() => dom.window.close())
+   * const body = dom.window.document.body
+   * const rowId = 'Lot "B"'
+   * body.firstElementChild?.setAttribute("data-row-id", rowId)
+   * getCellElement(body, rowId, "sku")?.textContent // => "Steel"
+   * getCellElement(body, rowId, "price") // => null
+   * ```
+   */
   (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null
 } = dual(3, (container: HTMLElement, rowId: string, columnId: string): HTMLDivElement | null =>
   container.querySelector<HTMLDivElement>(
