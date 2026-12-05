@@ -156,8 +156,17 @@ const cellFocus =
 const heldEdgeClass =
   "[--held-edge:-1px] rtl:[--held-edge:1px] [&[data-scrolled]_tbody_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_thead_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_-1px_0_var(--border),inset_var(--held-edge)_0_var(--border)] [&[data-scrolled]_tfoot_[data-pin=start]:not(:has(+[data-pin=start]))]:shadow-[inset_0_1px_0_var(--border),inset_var(--held-edge)_0_var(--border)]"
 
+// A held column that follows a held column draws its own divider. The table's borders are collapsed, so the browser
+// paints a cell's leading border where the table's grid has it, not where the held cell stands: once the region is
+// scrolled the border is gone from between the two held columns, and the held cell's background stops short of it, so
+// the cells scrolled underneath show through one pixel wide. The cell gives the border up and draws the same hairline
+// inside itself, on the side the table's cells keep theirs (`border-l`). Only a second held column is touched, so a
+// table with one held column or none is drawn as before.
+const heldSeamClass =
+  "[&_[data-pin=start]+[data-pin=start]]:border-l-0 [&_[data-pin=start]+[data-pin=start]]:inset-shadow-[1px_0_var(--border)]"
+
 const regionClass =
-  `isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible ${heldEdgeClass}`
+  `isolate rounded-md border min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&:has(tfoot)]:scroll-pb-10 [&:has(tfoot_[data-lines=two])]:scroll-pb-14 [&>[data-slot=table-container]]:overflow-visible ${heldEdgeClass} ${heldSeamClass}`
 
 // Marks the region while it is scrolled sideways (either way, for a right-to-left table), for `heldEdgeClass`.
 const markScrolled = (event: React.UIEvent<HTMLDivElement>): void => {
