@@ -642,7 +642,7 @@ describe("a package with one patch left out, for a proof", () => {
     const repo = yield* Repo
     const { sets } = yield* readPatches()
     const into = repo.join(repo.root, "proof/node_modules/left")
-    const made = yield* withoutSome(O.getOrThrow(A.head(sets)), "left", "vendor/left-aaa.tgz", [out], into)
+    const made = yield* A.head(sets).pipe(O.getOrThrow, withoutSome("left", "vendor/left-aaa.tgz", [out], into))
     const index = yield* repo.text(repo.join(into, "index.js"))
     const other = yield* repo.text(repo.join(into, "other.js"))
     return [
@@ -692,7 +692,7 @@ describe("a package without its patches, for a proof", () => {
     const repo = yield* Repo
     const { sets } = yield* readPatches()
     const into = repo.join(repo.root, "proof/node_modules/left")
-    const refused = yield* withoutPatches(O.getOrThrow(A.head(sets)), "left", appliesTo, into)
+    const refused = yield* A.head(sets).pipe(O.getOrThrow, withoutPatches("left", appliesTo, into))
     const text = yield* repo.text(repo.join(into, "index.js"))
     return [O.isNone(refused), text] as const
   })

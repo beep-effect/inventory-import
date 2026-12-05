@@ -98,7 +98,12 @@ describe("press", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       yield* pageRuntime().contextEffect
       const gate = yield* Deferred.make<number>()
-      const write = Atom.fn((n: number) => Effect.map(Deferred.await(gate), (answer) => answer + n))
+      const write = Atom.fn((n: number) =>
+        gate.pipe(
+          Deferred.await,
+          Effect.map((answer) => answer + n)
+        )
+      )
       const registry = AtomRegistry.make()
       const told = yield* Deferred.make<Exit.Exit<number>>()
       press({ registry, write, value: 1, ended: (exit) => Deferred.doneUnsafe(told, Exit.succeed(exit)) })

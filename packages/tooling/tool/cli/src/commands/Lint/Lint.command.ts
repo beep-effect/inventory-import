@@ -22,10 +22,10 @@ const full = Flag.Boolean("full").pipe(
  */
 export const lintFixCommand = Command.make("fix", { full }, ({ full }) => lintFix(full)).pipe(
   Command.withShortDescription(
-    "oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file"
+    "Effect pipe suggestions, oxlint --fix (each package's lint, type-imports, sort-imports), then oxfmt, over the files changed since HEAD and the untracked ones; --full for every file"
   ),
   Command.withDescription(
-    "Repair what the lint and the import laws can repair, then format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt"
+    "Apply missedPipeableOpportunity suggestions until overlapping fixes settle, then lint and format, over the files changed since `HEAD` (staged or not) and the untracked ones: oxlint `--fix` with each package's own config, then the `type-imports` and `sort-imports` configs, then oxfmt. With nothing changed it says so and does nothing; `--full` (`bun run lint:fix -- --full`) takes every file git knows. Every step runs even when one fails; what it cannot fix is printed and it exits 1. It is beep-effect's `lint:fix` (`biome check --write` on the changed files) for oxlint and oxfmt"
   ),
   examples([
     { does: "Fixes and formats the files changed since HEAD and the untracked ones" },

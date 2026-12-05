@@ -23,9 +23,12 @@ const sameBytes: {
   <A, I extends string>(codec: S.Codec<A, I>): (stored: I) => Effect.Effect<void, S.SchemaError>
   <A, I extends string>(stored: I, codec: S.Codec<A, I>): Effect.Effect<void, S.SchemaError>
 } = dual(2, <A, I extends string>(stored: I, codec: S.Codec<A, I>): Effect.Effect<void, S.SchemaError> =>
-  Effect.map(Effect.flatMap(S.decodeEffect(codec)(stored), S.encodeEffect(codec)), (again) => {
-    expect(again).toBe(stored)
-  })
+  S.decodeEffect(codec)(stored).pipe(
+    Effect.flatMap(S.encodeEffect(codec)),
+    Effect.map((again) => {
+      expect(again).toBe(stored)
+    })
+  )
 )
 
 const headJson =

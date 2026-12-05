@@ -184,7 +184,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(groupStream, event)
    * }
    * const command = Command.make({ importId, step: groupId, opening: 0, seen: 0, madeOn: 0, patch: '{"brand":"Acme"}', rows: '["row-2","row-3"]', count: 2, label: "Fill brand" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, group }), CurrentActor, actor))
+   * const after = decide(command)({ life, group }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.event._tag // => "GroupDecided"
    * after[1]?.event._tag // => "GroupCounted"
@@ -219,7 +219,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(groupStream, event)
    * }
    * const command = Command.make({ importId, step: groupId, opening: 0, seen: 0, madeOn: 0, patch: '{"brand":"Acme"}', rows: '["row-2","row-3"]', count: 2, label: "Fill brand" })
-   * const after = Effect.runSync(Effect.provideService(decide({ life, group }, command), CurrentActor, actor))
+   * const after = decide({ life, group }, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.event._tag // => "GroupDecided"
    * after[1]?.event._tag // => "GroupCounted"

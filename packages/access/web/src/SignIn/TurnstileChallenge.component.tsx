@@ -16,7 +16,13 @@ type TurnstileChallengeProps = { readonly features: O.Option<SignInFeatures> }
  * @category constructors
  */
 export function TurnstileChallenge({ features }: TurnstileChallengeProps) {
-  if (O.isNone(O.flatMap(features, (offered) => offered.widgetSiteKey))) return null
+  if (
+    features.pipe(
+      O.flatMap((offered) => offered.widgetSiteKey),
+      O.isNone
+    )
+  )
+    return null
   return (
     <iframe
       data-sign-in-verification=""

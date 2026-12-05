@@ -65,7 +65,7 @@ export const kindCount: {
    */
   (counts: Counts, kind: string): number
 } = dual(2, (counts: Counts, kind: string): number =>
-  O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
+  counts.kinds.pipe(HashMap.get(kind), O.match({ onNone: () => CountStart.make({}).value, onSome: identity }))
 )
 
 /**

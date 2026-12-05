@@ -66,8 +66,9 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       const said = `seed ${seed}\n${Explore.render(report)}`
       // Each rule broken, as the steps of a story that breaks it.
       const broken = A.flatMap([...report.invariants, ...report.rules, ...report.eventually], (rule) =>
-        A.fromOption(
-          O.map(O.fromUndefinedOr(rule.broken), (story) => `${rule.name}, seed ${seed}:\n${Explore.script(story)}`)
+        O.fromUndefinedOr(rule.broken).pipe(
+          O.map((story) => `${rule.name}, seed ${seed}:\n${Explore.script(story)}`),
+          A.fromOption
         )
       )
       expect(broken, said).toEqual([])

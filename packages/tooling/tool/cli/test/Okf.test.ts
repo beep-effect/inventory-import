@@ -48,16 +48,16 @@ const checked = (tree: Tree) =>
     Effect.gen(function* () {
       yield* onMain()
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(okfCheck(), render(okfSentence)), corpus)
+      return yield* okfCheck().pipe(Effect.map(render(okfSentence)), Effect.provideContext(corpus))
     })
   )
 
 /** Where each refusal of a report points (its file, and its line when it has one), in the order printed. */
 const refusedAt = (report: Report): ReadonlyArray<string> =>
   A.filterMap(printed(report), (line) =>
-    Result.fromOption(
-      O.flatMap(Str.match(/^err: docs:check FAIL {2}(\S+?)(?:,|\s)/)(line), (found) => A.get(found, 1)),
-      () => line
+    Str.match(/^err: docs:check FAIL {2}(\S+?)(?:,|\s)/)(line).pipe(
+      O.flatMap((found) => A.get(found, 1)),
+      Result.fromOption(() => line)
     )
   )
 

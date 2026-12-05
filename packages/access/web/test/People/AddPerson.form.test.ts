@@ -254,7 +254,10 @@ describe("each failure of adding a person, where it can be repaired", () => {
       detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Example Works", required: "admin" }),
       required: "admin"
     })
-    assertNone(O.flatMap(form.refusal(Cause.fail(forbidden)).form, (said) => said.reference))
+    form.refusal(Cause.fail(forbidden)).form.pipe(
+      O.flatMap((said) => said.reference),
+      assertNone
+    )
   })
 })
 
@@ -282,6 +285,7 @@ const addedSam = Activity.json.make({
   detail: "Sam Okafor added as viewer",
   reference: O.none(),
   agent: O.none(),
+  operator: O.none(),
   createdAt: DateTime.makeUnsafe("2026-11-30T10:00:00Z")
 })
 

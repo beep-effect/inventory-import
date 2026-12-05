@@ -99,7 +99,10 @@ export const helpTreeOf = (options: { readonly root: Command.Command.Any; readon
   HelpTree.make({
     door: options.door,
     commands: A.flatMap(pathsOf({ command: options.root, path: [options.root.name] }), (path) =>
-      A.map(O.toArray(CommandSpec.resolve(options.root, path)), (spec) => commandHelp({ root: options.root, spec }))
+      CommandSpec.resolve(options.root, path).pipe(
+        O.toArray,
+        A.map((spec) => commandHelp({ root: options.root, spec }))
+      )
     )
   })
 

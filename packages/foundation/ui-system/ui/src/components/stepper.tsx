@@ -504,7 +504,12 @@ function makeStepper(registry: AtomRegistry.AtomRegistry): StepperInstance {
         settle()
         return () => {
           held.detach()
-          if (O.exists(MutableHashMap.get(filed, part), (entry) => entry.element === element)) {
+          if (
+            filed.pipe(
+              MutableHashMap.get(part),
+              O.exists((entry) => entry.element === element)
+            )
+          ) {
             MutableHashMap.remove(filed, part)
             settle()
           }
@@ -643,7 +648,12 @@ function makeList(registry: AtomRegistry.AtomRegistry): ListInstance {
         settle()
         return () => {
           held.detach()
-          if (O.exists(MutableHashMap.get(filed, part), (entry) => entry.element === element)) {
+          if (
+            filed.pipe(
+              MutableHashMap.get(part),
+              O.exists((entry) => entry.element === element)
+            )
+          ) {
             MutableHashMap.remove(filed, part)
             settle()
           }

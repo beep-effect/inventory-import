@@ -21,19 +21,22 @@
     "examples:write": "beep-cli docs examples --write --package .",
     "lint": "oxlint --quiet src test",
     "test": "vitest run --project fast",
-    "test:slow": "vitest run --project slow"
+    "test:slow": "VITEST_MAX_WORKERS=1 vitest run --project slow --no-file-parallelism"
   },
   "dependencies": {
     "@beep/cli-help": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/redaction": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@beep/system-chrome": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@noble/hashes": "catalog:",
     "effect": "catalog:",
     "graphql": "16.11.0",
-    "playwright-core": "catalog:"
+    "playwright-core": "catalog:",
+    "retire": "6.1.2",
+    "third-party-web": "0.30.0"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

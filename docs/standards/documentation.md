@@ -155,10 +155,9 @@ Check: `bun run check`
 
 A fence whose code needs a service a test cannot give it (D1, a signed-in session, a model, the hosted catalog) is
 opened as `ts check`. It is type-checked and not run, so its types cannot go stale. A service that has an in-memory
-twin, or a value a test provides (an actor), can be given: its fence provides it and runs. A fence that fails today carries
-`ts broken` on its opening line. The runner skips it. Each file has separate allowances for `ts check` and
-`ts broken`. Both can only fall. Fixing a broken fence gives the file no extra service allowance. The migration
-reduces the broken count to zero, after which the law refuses that mark.
+twin, or a value a test provides (an actor), can be given: its fence provides it and runs. Each file has an allowance
+for `ts check`, which can only fall. The migration took the `ts broken` mark (a fence that failed, skipped by the
+runner) to zero, so the law refuses it: a failing example is fixed, not marked.
 
 Check: `bun run beep laws unrun-examples`
 

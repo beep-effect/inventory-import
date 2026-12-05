@@ -105,13 +105,11 @@ export const summaryRequestOf: {
   return SummaryRequest.make({
     totals: A.getSomes(
       A.map(shown, ({ viewed, column }) =>
-        O.map(O.filter(viewed.total, (total) => offers(column, total)), (calculation) =>
-          TotalRequest.make({
-            property: viewed.property,
-            calculation,
-            unit: O.flatMap(column.format, unitSiblingOf)
-          })
-        )
+        viewed.total.pipe(O.filter(total => offers(column, total)), O.map(calculation => TotalRequest.make({
+    property: viewed.property,
+    calculation,
+    unit: O.flatMap(column.format, unitSiblingOf)
+})))
       )
     ),
     coverage: view.coverage ? A.map(shown, ({ viewed }) => viewed.property) : [],

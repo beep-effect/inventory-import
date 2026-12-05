@@ -96,12 +96,9 @@ export const columnsOf = (input: {
 }): ((field: Field) => O.Option<number>) => {
   const mapping = matchColumns({ table: StagedTable.make({ ...input.head, rows: [] }), choices: input.choices })
   return (field) =>
-    O.map(
-      O.flatMap(
-        A.findFirst(mapping, (match) => match.field === field),
-        matchedColumn
-      ),
-      (column) => column.index
+    A.findFirst(mapping, (match) => match.field === field).pipe(
+      O.flatMap(matchedColumn),
+      O.map((column) => column.index)
     )
 }
 
@@ -789,12 +786,9 @@ const changedComparisons = (
         O.match(R.get(aloneOf, question.rowId), { onNone: A.empty, onSome: identity }),
         (row) => row.pins
       )
-      return O.map(
-        O.orElse(
-          A.findFirst(pins, (pin) => A.some(own, (one) => one.field === pin.field)),
-          () => A.head(pins)
-        ),
-        ({ field }) => ComparisonChanged.make({ rowId: question.rowId, field })
+      return A.findFirst(pins, (pin) => A.some(own, (one) => one.field === pin.field)).pipe(
+        O.orElse(() => A.head(pins)),
+        O.map(({ field }) => ComparisonChanged.make({ rowId: question.rowId, field }))
       )
     })
   )
@@ -876,10 +870,13 @@ const rowsMade = (made: DecisionsMade): Readonly<Record<string, RowMade>> => {
   const laid = A.groupBy(
     A.flatMap(A.sort(made.groups, byChange), (group: GroupMade) =>
       A.flatMap(group.parts, (part) =>
-        A.filterMap(A.fromIterable(HashSet.fromIterable(part.rows)), (row) =>
-          O.exists(R.get(made.own, row), (own) => group.change <= own.change)
-            ? Result.failVoid
-            : Result.succeed({ row, part: { group, patch: part.patch } })
+        HashSet.fromIterable(part.rows).pipe(
+          A.fromIterable,
+          A.filterMap((row) =>
+            O.exists(R.get(made.own, row), (own) => group.change <= own.change)
+              ? Result.failVoid
+              : Result.succeed({ row, part: { group, patch: part.patch } })
+          )
         )
       )
     ),
@@ -900,7 +897,7 @@ const readThrough: {
   (laid: ReadonlyArray<Laid>): (own: O.Option<RowDecision>) => O.Option<RowDecision>
   (own: O.Option<RowDecision>, laid: ReadonlyArray<Laid>): O.Option<RowDecision>
 } = dual(2, (own: O.Option<RowDecision>, laid: ReadonlyArray<Laid>): O.Option<RowDecision> =>
-  A.reduce(laid, own, (decision, part) => O.some(applyPatch(decision, part.patch)))
+  A.reduce(laid, own, (decision, part) => decision.pipe(applyPatch(part.patch), O.some))
 )
 
 const fieldNamed = O.liftPredicate(S.is(Field))
@@ -955,9 +952,9 @@ const atMatch = (
 
   // First what the moved columns take alone, from the row's own decision and from each group part.
   const byColumns = R.map(input.rows, (row, rowId) => {
-    const own = O.map(
-      O.filter(row.own, ownJudged),
-      (own) => [own, judgeRow({ rowId, decision: own.decision, stale: isMoved, changed: () => false })] as const
+    const own = row.own.pipe(
+      O.filter(ownJudged),
+      O.map((own) => [own, judgeRow({ rowId, decision: own.decision, stale: isMoved, changed: () => false })] as const)
     )
     const parts = A.map(row.laid, (part) => ({
       part,
@@ -989,9 +986,10 @@ const atMatch = (
         )
       ],
       // What the row read as when the match landed, from what stood then.
-      then: readThrough(
-        O.map(O.filter(row.own, ownJudged), (own) => own.decision),
-        judgedLaid
+      then: row.own.pipe(
+        O.filter(ownJudged),
+        O.map((own) => own.decision),
+        readThrough(judgedLaid)
       )
     }
   })
@@ -999,20 +997,22 @@ const atMatch = (
   // Then a Replace or Keep-stored the SKU's move did not take: taken back where the row's comparison with its stored
   // item changed because another field moved.
   const storedJudged = (row: RowMade): boolean =>
-    O.exists(O.filter(row.own, ownJudged), (own) => !StoredChoice.guards.Undecided(own.decision.stored))
-    || A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.Stored(part.patch))
+    row.own.pipe(
+      O.filter(ownJudged),
+      O.exists((own) => !StoredChoice.guards.Undecided(own.decision.stored))
+    ) || A.some(row.laid, (part) => groupJudged(part.group) && GroupPatch.guards.Stored(part.patch))
   const questions =
     isMoved("sku") || A.isReadonlyArrayEmpty(others)
       ? []
       : A.flatMap(R.toEntries(byColumns), ([rowId, judged]): ReadonlyArray<ComparisonQuestion> =>
           // A row with a Replace or Keep-stored judged has a decision judged, so it reads as one on both sides.
           storedJudged(judged.row)
-            ? A.fromOption(
+            ? judged.then.pipe(
                 O.zipWith(
-                  judged.then,
-                  readThrough(
-                    O.map(O.filter(judged.row.own, ownJudged), (own) => own.decision),
-                    A.filter(judged.row.laid, (part) => groupJudged(part.group))
+                  judged.row.own.pipe(
+                    O.filter(ownJudged),
+                    O.map((own) => own.decision),
+                    readThrough(A.filter(judged.row.laid, (part) => groupJudged(part.group)))
                   ),
                   (then, now) =>
                     ComparisonQuestion.make({
@@ -1022,7 +1022,8 @@ const atMatch = (
                       then,
                       now
                     })
-                )
+                ),
+                A.fromOption
               )
             : []
         )
@@ -1054,7 +1055,7 @@ const atMatch = (
         },
         taken: [
           ...judged.taken,
-          ...A.flatMap(A.fromOption(O.filter(judged.row.own, ownJudged)), (own) =>
+          ...A.flatMap(judged.row.own.pipe(O.filter(ownJudged), A.fromOption), (own) =>
             StoredChoice.guards.Undecided(own.decision.stored) ? [] : [taken(rowId, field, "Stored", O.none())]
           ),
           ...A.filterMap(judged.row.laid, (part) =>
@@ -1175,12 +1176,10 @@ export const outOfForceWithoutFile = (made: DecisionsMade): OutOfForce =>
 // Each row as its own decision and the group parts still in force read together; a row with neither reads as nothing.
 const readsOf = (rows: Readonly<Record<string, RowMade>>): SavedDecisions =>
   R.filterMap(rows, (row) =>
-    O.match(
-      readThrough(
-        O.map(row.own, (own) => own.decision),
-        A.filter(row.laid, (part) => part.group.undoneAt === 0)
-      ),
-      { onNone: () => Result.failVoid, onSome: Result.succeed }
+    row.own.pipe(
+      O.map((own) => own.decision),
+      readThrough(A.filter(row.laid, (part) => part.group.undoneAt === 0)),
+      O.match({ onNone: () => Result.failVoid, onSome: Result.succeed })
     )
   )
 
@@ -1552,9 +1551,9 @@ export const heldToTries = (input: {
     reads: A.map(fields, columnsOf({ head: input.head, choices: input.choices })),
     moves: input.moves
   })
-  const earlier = O.match(
-    O.filter(input.earlier, (held) => sameColumns(held.columns, columns)),
-    { onNone: A.empty<Answered>, onSome: (held) => held.answered }
+  const earlier = input.earlier.pipe(
+    O.filter((held) => sameColumns(held.columns, columns)),
+    O.match({ onNone: A.empty<Answered>, onSome: (held) => held.answered })
   )
   const kept = answeredAcrossTries({ earlier, questions: input.questions, changed: input.changed })
   return { changed: kept.changed, held: HeldTries.make({ columns, answered: kept.answered }) }

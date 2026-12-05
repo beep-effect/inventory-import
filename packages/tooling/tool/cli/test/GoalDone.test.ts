@@ -176,22 +176,27 @@ const gitOf = (fetch: number) =>
   })
 
 /** The stand-in GitHub, unreachable when asked for its open pull requests. */
-const unreachable = Layer.effect(
-  GitHub,
-  Effect.map(GitHubFixture, (fixture) =>
+const unreachable = GitHubFixture.pipe(
+  Effect.map((fixture) =>
     GitHub.of({
       ...fixture.service,
       openPullRequests: Effect.fail(RepoError.make({ path: "gh", message: "Reading the open pull requests failed" }))
     })
-  )
-).pipe(Layer.provide(githubFixtureLayer))
+  ),
+  Layer.effect(GitHub),
+  Layer.provide(githubFixtureLayer)
+)
 
 /** What `goals done <slug>` prints over a `git` whose fetch exits as told and a GitHub that cannot be reached. */
 const printedOver = (input: { readonly slug: string; readonly fetch: number }) =>
-  Effect.flatMap(Layer.build(Layer.merge(gitOf(input.fetch), unreachable)), (context) =>
-    Effect.provideContext(
-      Effect.map(goalsDone(input.slug), (findings) => printed(render(goalDoneSentence(input.slug))(findings))),
-      context
+  gitOf(input.fetch).pipe(
+    Layer.merge(unreachable),
+    Layer.build,
+    Effect.flatMap((context) =>
+      goalsDone(input.slug).pipe(
+        Effect.map((findings) => printed(render(goalDoneSentence(input.slug))(findings))),
+        Effect.provideContext(context)
+      )
     )
   )
 

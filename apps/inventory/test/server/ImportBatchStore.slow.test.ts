@@ -542,7 +542,10 @@ const heldInMemory = (of: {
     ),
     outcomes: A.sort(
       A.flatMap(
-        A.filter(HashMap.toEntries(state.outcomes), ([importId]) => ours(importId)),
+        state.outcomes.pipe(
+          HashMap.toEntries,
+          A.filter(([importId]) => ours(importId))
+        ),
         ([, rows]): ReadonlyArray<BatchOutcome> => rows
       ),
       byOutcome
@@ -555,14 +558,11 @@ const heldInMemory = (of: {
       A.filter(state.lines, (line) => line.organizationId === organizationId),
       byLine
     ),
-    marks: A.sort(
-      A.map(
-        A.filter(A.fromIterable(state.marks), (mark) =>
-          A.some(imports, (importId) => mark.stream === `Import/${importId}`)
-        ),
-        (mark) => `${mark.stream}:${mark.seq}`
-      ),
-      Order.String
+    marks: state.marks.pipe(
+      A.fromIterable,
+      A.filter((mark) => A.some(imports, (importId) => mark.stream === `Import/${importId}`)),
+      A.map((mark) => `${mark.stream}:${mark.seq}`),
+      A.sort(Order.String)
     )
   }
 }

@@ -47,10 +47,11 @@ const materialize = <Row>(definition: TableDefinition, metadata: Metadata<Row>, 
   return Result.getOrThrow(Table.fromDefinition(metadata, kit, checked))
 }
 
+// Whether a column edits is said by a table's definition, never by a row's annotation, so it is left out of the shape.
 const shape = ({ keep, opening, columns }: TableDefinition) => ({
   keep,
   opening,
-  columns: A.map(columns, ({ label: _, ...settings }) => settings)
+  columns: A.map(columns, ({ label: _, access: __, ...settings }) => settings)
 })
 
 const resolved = <Row>(table: DefinedTable<Row>) => A.map(table.columns, (column) => ({
@@ -151,7 +152,7 @@ describe("a row's default table annotations", () => {
   })
 
   it("materializes the Every type annotations with the builder's complete opening, offers and drawings", () => {
-    const definition = Result.getOrThrow(definitionFromAnnotations(EveryTypeRow, keep))
+    const definition = EveryTypeRow.pipe(definitionFromAnnotations(keep), Result.getOrThrow)
     const fromFields = materialize(definition, Result.getOrThrow(everyTypeMetadata), everyTypeKit)
     const builder = Result.getOrThrow(everyTypeTable)
     expect(shape(definition)).toEqual(shape(builder.definition))
@@ -167,7 +168,7 @@ describe("a row's default table annotations", () => {
 
 layer(scratchItemsLayer)("the annotated Items view", (it) => {
   it.effect("draws both sample files with the builder's headings, format rules and offers", Effect.fnUntraced(function* () {
-    const definition = Result.getOrThrow(definitionFromAnnotations(AnnotatedItemRow, itemsTableKeep))
+    const definition = AnnotatedItemRow.pipe(definitionFromAnnotations(itemsTableKeep), Result.getOrThrow)
     const metadata = Result.getOrThrow(Metadata.fromSchema(AnnotatedItemRow, experimentKit.valueTypes, {
       primaryKey: "id", titleProperty: "name", omit: ["stocking"]
     }))
@@ -177,6 +178,7 @@ layer(scratchItemsLayer)("the annotated Items view", (it) => {
     expect(layoutOf(definition)).toEqual(layoutOf(builder.definition))
     expect(definition.objectType).toBe("@inventory/scratchpad/AnnotatedItemRow")
     expect(definition.derived).toEqual([])
+    expect(A.dedupe(A.map(definition.columns, ({ access }) => access))).toEqual(["Reads"])
     expect(builder.definition.derived).toEqual(itemsDerived.entries)
     expect(resolved(fromFields)).toEqual(resolved(builder))
     expect(A.map(A.filter(fromFields.columns, ({ property }) => property.name === "sku" || property.name === "uom"),

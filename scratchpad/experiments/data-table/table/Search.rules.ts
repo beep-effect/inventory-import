@@ -131,10 +131,7 @@ export const searchColumnsOf = <Row>(table: {
             searchColumn({
               reader,
               words: (stored: string) =>
-                O.getOrElse(
-                  O.flatMap(column.words, (say) => say(stored)),
-                  () => stored
-                )
+                column.words.pipe(O.flatMap(say => say(stored)), O.getOrElse(() => stored))
             })
           ),
           O.toArray

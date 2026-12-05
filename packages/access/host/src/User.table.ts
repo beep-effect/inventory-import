@@ -29,7 +29,11 @@ export const user = sqliteTable(
     updatedAt: date("updatedAt").notNull(),
     language: text("language"),
     timeZone: text("timeZone"),
-    username: text("username")
+    username: text("username"),
+    role: text("role"),
+    banned: integer("banned").default(0),
+    banReason: text("banReason"),
+    banExpires: date("banExpires")
   },
   (t) => [
     ...authChecks({ table: "user", columns: t }),

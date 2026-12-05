@@ -1,0 +1,58 @@
+/**
+ * `ci census`: a census of `ci.yml`'s runs in a window, read through `gh`, which judges CI's wait for a runner and its
+ * work (goals/ci-plan, step 1).
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
+
+import { examples } from "../../Door.data.ts"
+import { census } from "./Census.task.ts"
+
+/**
+ * `ci census [--since <instant>] [--until <instant>] [--repo <owner/name>] [--json]`.
+ *
+ * @category programs
+ */
+export const ciCensusCommand = Command.make(
+  "census",
+  {
+    since: Flag.String("since").pipe(
+      Flag.withDescription("The first instant of the window, ISO 8601 (default: seven days before --until)"),
+      Flag.withSchema(S.DateTimeUtcFromString),
+      Flag.optional
+    ),
+    until: Flag.String("until").pipe(
+      Flag.withDescription("The last instant of the window, ISO 8601 (default: now)"),
+      Flag.withSchema(S.DateTimeUtcFromString),
+      Flag.optional
+    ),
+    repo: Flag.String("repo").pipe(
+      Flag.withDescription("The repository, <owner>/<name> (default: the checkout's, as gh repo view names it)"),
+      Flag.optional
+    ),
+    json: Flag.Boolean("json").pipe(
+      Flag.withDescription("The census as one JSON document, times in milliseconds, in place of the tables"),
+      Flag.withDefault(false)
+    )
+  },
+  (options) => census(options)
+).pipe(
+  Command.withShortDescription(
+    "A census of ci.yml's runs in a window: each event's runs, each job's wait for a runner and work at p50 and p95, and the time to each required name's answer"
+  ),
+  Command.withDescription(
+    'Reads the completed runs of `ci.yml` made in a window (the last seven days by default) through `gh api`, halving a window whose listing reaches GitHub\'s 1,000 until each half fits, and the jobs of each run, four `gh` calls at a time. Counts first attempts only (`run_attempt` 1) and says how many reruns and runs of other events it left out. Prints: for each event (pull_request, merge_group, push), its runs and how many concluded success, failure and cancelled; on its own line, how many push runs to main failed, naming a window in which main was red; for each event and each required name ("Check, test and build", "Proofs and search of the model"), the time from the run being made to the name\'s answer at p50 and p95; for each event and job, its runs, the wait for a runner (started less made) and the work (completed less started) at p50 and p95, a cancelled or skipped job left out of both and counted apart. Times in seconds, percentiles by nearest rank. Reads only; writes nothing to GitHub.'
+  ),
+  examples([
+    { does: "The census of the last seven days" },
+    {
+      words: "--since 2026-11-28T00:00:00Z --until 2026-12-05T00:00:00Z",
+      does: "The census of the week to 5 December"
+    },
+    { words: "--json", does: "The last seven days' census as JSON" }
+  ])
+)

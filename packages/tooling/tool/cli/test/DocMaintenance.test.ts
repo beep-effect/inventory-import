@@ -39,11 +39,14 @@ const extractFindings = Effect.fn("DocMaintenanceTest.extractFindings")(function
 > {
   const repo = yield* Repo
   yield* docsModel({ package: O.some("."), force: true })
-  yield* documentationLaw(law)({ local: true, list: false, write: false })
+  yield* documentationLaw(law)({ local: true, list: false })
   return yield* repo.json(DocPackageFindings)(repo.join(repo.cwd, `.data/docs/${law}.json`))
 })
 const withExtractor = <Value, Error, Services>(test: Effect.Effect<Value, Error, Services>) =>
-  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(test, extractor))
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((extractor) => Effect.provideContext(test, extractor))
+  )
 
 const source = A.join(
   [
@@ -597,11 +600,8 @@ describe("documentation record maintenance", () => {
           expect(before.leads).toHaveLength(2)
           const baseline = yield* extractFindings("doc-categories")
           expect(A.filter(baseline.places, (place) => place.key === `${file}#@twin-words`)).toHaveLength(2)
-          yield* documentationLedgers({ law: O.some("doc-categories"), write: true, list: false })
-          yield* documentationLedgers({ law: O.some("doc-categories"), write: false, list: false })
-          const ledger = repo.join(repo.root, "packages/sample/ledgers/doc-categories-twin-words.json")
-          const held = yield* repo.text(ledger)
-          expect(held).toContain(`"${file}": 2`)
+          const gate = yield* Effect.flip(documentationLedgers({ law: O.some("doc-categories"), list: false }))
+          expect(gate._tag).toBe("CheckFailed")
           const fix = (kind: "leads" | "categories") => (write: boolean) => fixDocRecords({ kind, asked: pkg, write })
           for (const kind of ["categories", "leads"] as const) {
             yield* fix(kind)(false)

@@ -36,6 +36,15 @@ The walker resolves staged paths and traverses committed renames separately.
 [Base artifact](https://github.com/beep-effect/inventory-import/actions/runs/47524591662/artifacts/15935554780)
 and [revised artifact](https://github.com/beep-effect/inventory-import/actions/runs/47524591662/artifacts/15935609375).
 
+With the rename and merge assertions running in process on both sources, all 13 tests passed at each
+revision. The history walker on `db743000a` measured 12 cyclomatic, 19 cognitive, 91.89% coverage and
+12.1 CRAP. On `396673aae` it measured 8 cyclomatic, 13 cognitive, 93.55% coverage and 8.0 CRAP.
+Resolving the staged path measured 2/1 with 100% coverage. Resolving a committed rename measured 2/1
+with 83.33% coverage. Both scored 2.0 CRAP. The walker remains above both complexity limits.
+The separate queue reader still measures 20 cyclomatic and 16 cognitive at 96.77% coverage.
+[Base with the same fixtures](https://github.com/beep-effect/inventory-import/actions/runs/47529074771/artifacts/15936374165)
+and [changed history walker](https://github.com/beep-effect/inventory-import/actions/runs/47529074771/artifacts/15936742739).
+
 ## The queue reader
 
 The queue reader measured 20 cyclomatic and 16 cognitive on `396673aae`, and its source is unchanged on

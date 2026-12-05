@@ -565,8 +565,8 @@ const documentFindings = (input: {
       const shapes = A.filterMap(declared, ({ key, field, expected }) => {
         const given = R.get(fields, key)
         if (decodesKey({ key, field, given })) return Result.failVoid
-        return Result.succeed(
-          O.match(given, {
+        return given.pipe(
+          O.match({
             onNone: (): TypeFinding =>
               TypeFinding.cases.MissingKey.make({ file, line: lineOf("type"), type, key, expected }),
             onSome: (value): TypeFinding =>
@@ -578,7 +578,8 @@ const documentFindings = (input: {
                 written: valueSaid(value),
                 expected
               })
-          })
+          }),
+          Result.succeed
         )
       })
       const findings = A.appendAll(undeclared, shapes)
@@ -664,12 +665,10 @@ export const typeFindings = (input: {
   readonly goalLists?: HashSet.HashSet<string>
   readonly inherited?: HashSet.HashSet<string>
 }): ReadonlyArray<TypeFinding> => {
-  const held = A.filterMap(
-    A.sort(
-      HashMap.toValues(input.graph.documents),
-      Order.mapInput(Order.String, (document: Document) => document.path)
-    ),
-    Filter.fromPredicateOption(heldOf)
+  const held = input.graph.documents.pipe(
+    HashMap.toValues,
+    A.sort(Order.mapInput(Order.String, (document: Document) => document.path)),
+    A.filterMap(Filter.fromPredicateOption(heldOf))
   )
   const inherited = input.inherited ?? HashSet.empty<string>()
   const refused = A.filter(
@@ -682,18 +681,21 @@ export const typeFindings = (input: {
       )
   )
   const readme = A.filterMap(readmeKeys, ({ folder, key, type, declared }) =>
-    O.match(HashMap.get(input.readmes, folder), {
-      onNone: () =>
-        A.some(held, (doc) => doc.written === type)
-          ? Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named: [], declared }))
-          : Result.failVoid,
-      onSome: (text) => {
-        const named = A.filter(wordsNamed({ readme: text, key }), Str.isNonEmpty)
-        return Eq.equals(HashSet.fromIterable(named), HashSet.fromIterable(declared))
-          ? Result.failVoid
-          : Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named, declared }))
-      }
-    })
+    input.readmes.pipe(
+      HashMap.get(folder),
+      O.match({
+        onNone: () =>
+          A.some(held, (doc) => doc.written === type)
+            ? Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named: [], declared }))
+            : Result.failVoid,
+        onSome: (text) => {
+          const named = A.filter(wordsNamed({ readme: text, key }), Str.isNonEmpty)
+          return Eq.equals(HashSet.fromIterable(named), HashSet.fromIterable(declared))
+            ? Result.failVoid
+            : Result.succeed(TypeFinding.cases.ReadmeWords.make({ folder, key, type, named, declared }))
+        }
+      })
+    )
   )
   const all = A.appendAll(refused, readme)
   if (A.isReadonlyArrayNonEmpty(all)) return all
