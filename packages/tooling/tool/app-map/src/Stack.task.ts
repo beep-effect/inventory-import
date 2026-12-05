@@ -10,7 +10,6 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
-import * as S from "effect/Schema"
 
 import {
   apexes,
@@ -52,7 +51,7 @@ export const readStack = Effect.fn("Map.readStack")(function* (input: {
   const capture = yield* fs
     .readFileString(input.capture)
     .pipe(
-      Effect.flatMap(S.decodeEffect(S.fromJsonString(SavedCapture))),
+      Effect.flatMap(SavedCapture.FromJson.decodeEffect),
       Effect.mapError(unreadable("the saved capture as an HTTP archive"))
     )
   const bundleNames = yield* O.match(input.bundles, {

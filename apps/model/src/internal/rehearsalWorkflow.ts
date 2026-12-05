@@ -17,6 +17,8 @@ import * as Str from "effect/String"
 
 import type { D1Database } from "@cloudflare/workers-types"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./identity.ts"
 import { readCapsule, storeCapsule } from "./rehearsalCapsules.ts"
 import type { RehearsalCaptureReceipt, RehearsalRestoreReceipt } from "./rehearsalEntrypoints.ts"
@@ -26,33 +28,27 @@ import { RehearsalModel, signRehearsalRequest } from "./rehearsalEnvelope.ts"
 const logicalName = S.NonEmptyString.check(S.makeFilter((value) => new TextEncoder().encode(value).length <= 1024))
 const digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
 const common = { runId: S.NonEmptyString, model: RehearsalModel }
-const isCapture = S.is(
-  S.Struct({
-    ...common,
-    logicalName,
-    // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
-    operation: S.Literal("capture"),
-    sourceObjectId: digest
-  })
-)
-const isRestore = S.is(
-  S.Struct({
-    ...common,
-    logicalName,
-    // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
-    operation: S.Literal("restore"),
-    schemaSha256: digest,
-    capsuleSha256: digest
-  })
-)
-const isIdentify = S.is(
-  S.Struct({
-    ...common,
-    // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
-    operation: S.Literal("identify"),
-    names: S.Array(logicalName).check(S.isMinLength(1), S.isMaxLength(128))
-  })
-)
+const Capture = S.Struct({
+  ...common,
+  logicalName,
+  // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
+  operation: S.Literal("capture"),
+  sourceObjectId: digest
+}).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+const Restore = S.Struct({
+  ...common,
+  logicalName,
+  // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
+  operation: S.Literal("restore"),
+  schemaSha256: digest,
+  capsuleSha256: digest
+}).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+const Identify = S.Struct({
+  ...common,
+  // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
+  operation: S.Literal("identify"),
+  names: S.Array(logicalName).check(S.isMinLength(1), S.isMaxLength(128))
+}).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 
 interface SnapshotObject {
   captureRehearsal(request: {
@@ -164,11 +160,11 @@ export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, u
     const request = event.payload
     return Effect.runPromise(
       Effect.gen(function* () {
-        if (isIdentify(request) && (yield* activeRun(env, "source", request.runId))) {
+        if (Identify.is(request) && (yield* activeRun(env, "source", request.runId))) {
           const namespace = env[request.model]
           return { ids: A.map(request.names, (name) => namespace.idFromName(name).toString()) }
         }
-        if (!isCapture(request) || !(yield* activeRun(env, "source", request.runId))) {
+        if (!Capture.is(request) || !(yield* activeRun(env, "source", request.runId))) {
           return yield* refused("Source operation requires a valid inventory request for the active run.")
         }
         const target = address(env, request)
@@ -210,7 +206,7 @@ export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings
     const request = event.payload
     return Effect.runPromise(
       Effect.gen(function* () {
-        if (!isRestore(request) || !(yield* activeRun(env, "destination", request.runId))) {
+        if (!Restore.is(request) || !(yield* activeRun(env, "destination", request.runId))) {
           return yield* refused("Restore requires a valid isolated operation for the active run.")
         }
         const target = address(env, request)

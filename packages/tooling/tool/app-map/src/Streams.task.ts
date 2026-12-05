@@ -21,11 +21,16 @@ import * as Stream from "effect/Stream"
 
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { harUrlFilter } from "./Har.rules.ts"
 import type { StreamKind } from "./Scrub.schema.ts"
 import type { Target } from "./Target.schema.ts"
 
-const jsonLine = S.encodeResult(S.fromJsonString(S.JsonObject))
+const StreamLineFromJson = S.fromJsonString(S.JsonObject).pipe(
+  withStatics((codec) => ({ encodeResult: S.encodeResult(codec) }))
+)
+
 /** Connect the recorder to one page or isolated frame before its request is released.
  * @category models
  */
@@ -109,7 +114,7 @@ export const writeStreams = Effect.fn("Map.writeStreams")(function* <E, R>(input
       let active = true
       const emit = (row: S.JsonObject) => {
         if (!active) return
-        const encoded = jsonLine(row)
+        const encoded = StreamLineFromJson.encodeResult(row)
         if (Result.isFailure(encoded) || !Queue.offerUnsafe(rows, encoded.success + "\n"))
           Queue.failCauseUnsafe(rows, Cause.fail("Stream evidence could not be retained in full."))
       }

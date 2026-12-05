@@ -17,7 +17,6 @@ import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -33,7 +32,7 @@ import { ChoiceFinding, DecisionsFinding } from "../Decisions/Decisions.schema.t
 import { compareDecisions, freezeSentence } from "../Decisions/Freeze.check.ts"
 import { briefingEvidence } from "./BriefingEvidence.task.ts"
 import { commandsPage, commandsPageSentence } from "./CommandsPage.check.ts"
-import { corpusCheck, corpusSentence } from "./Corpus.check.ts"
+import { CorpusFinding, corpusCheck } from "./Corpus.check.ts"
 import { Corpus, CorpusLive } from "./Corpus.service.ts"
 import { decisionOutcomes } from "./DecisionOutcomes.task.ts"
 import { docsLoopCommand } from "./DocLoop.command.ts"
@@ -41,24 +40,24 @@ import { docsFixCommand } from "./DocMaintenance.command.ts"
 import { docsStaleCommand } from "./DocStale.command.ts"
 import { docsModelCommand } from "./DocsModel.command.ts"
 import { DocumentIdentifier, DocumentTypeName } from "./DocumentType.schema.ts"
-import { TypeFinding, typeSentence, typesCheck } from "./DocumentTypes.check.ts"
+import { TypeFinding, typesCheck } from "./DocumentTypes.check.ts"
 import { ExamplesRun } from "./Examples.schema.ts"
 import { docsExamples, examplesSentence } from "./Examples.task.ts"
 import { fieldReport } from "./FieldLinks.check.ts"
 import { docsGlossary, migrateGlossary } from "./Glossary.task.ts"
-import { docsGraph, graphSentence } from "./Graph.task.ts"
+import { GraphFinding, docsGraph } from "./Graph.task.ts"
 import { helpFindings, helpSentence, helpTargets } from "./Help.check.ts"
-import { lawsPageOrder, lawsPageSentence } from "./LawsPage.check.ts"
+import { LawsPageFinding, lawsPageOrder } from "./LawsPage.check.ts"
 import { docsMap, mapSentence } from "./Map.check.ts"
 import { lawRows } from "./Map.rules.ts"
 import type { LawRow } from "./Map.schema.ts"
-import { okfCheck, okfSentence } from "./Okf.check.ts"
+import { OkfFinding, okfCheck } from "./Okf.check.ts"
 import { docsMigrateOrigins, inheritedOrigins } from "./Origins.task.ts"
 import { docsMigratePacketGoals, docsPacketLinks, packetInverseCheck } from "./PacketGoals.task.ts"
-import { planChanges, planChangesSentence } from "./PlanChanges.check.ts"
-import { planStatus, planStatusSentence } from "./PlanStatus.check.ts"
+import { PlanChangesFinding, planChanges } from "./PlanChanges.check.ts"
+import { PlanStatusFinding, planStatus } from "./PlanStatus.check.ts"
 import { docsPacket, docsTermLinks, graphQuestions } from "./Questions.task.ts"
-import { docsRetype, retypeSentence } from "./Retype.task.ts"
+import { RetypeFinding, docsRetype } from "./Retype.task.ts"
 import { docsRework } from "./Rework.task.ts"
 import { ruleChecks } from "./RuleChecks.check.ts"
 import { ruleChecksSentence } from "./RuleChecks.rules.ts"
@@ -194,17 +193,17 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
           decisionsResult.pipe(
             Effect.fromResult,
             Effect.andThen(Effect.fromResult(choiceResult)),
-            Effect.andThen(Effect.flatMap(planStatus(), emit(planStatusSentence))),
-            Effect.andThen(Effect.flatMap(planChanges(), emit(planChangesSentence))),
+            Effect.andThen(Effect.flatMap(planStatus(), emit(PlanStatusFinding.planStatusSentence))),
+            Effect.andThen(Effect.flatMap(planChanges(), emit(PlanChangesFinding.planChangesSentence))),
             Effect.andThen(pageAndHelp(root())),
             Effect.andThen(Effect.flatMap(docsGlossary(false), emit(identity))),
             Effect.andThen(Effect.flatMap(docsMap({ laws: lawRowsOf(root()), write: false }), emit(mapSentence))),
-            Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(lawsPageSentence))),
+            Effect.andThen(Effect.flatMap(lawsPageOrder(), emit(LawsPageFinding.lawsPageSentence))),
             Effect.andThen(
               Effect.flatMap(ruleChecks({ tree: helpTreeOf({ root: root(), door }) }), emit(ruleChecksSentence))
             ),
-            Effect.andThen(Effect.flatMap(corpusCheck(), emit(corpusSentence))),
-            Effect.andThen(Effect.flatMap(okfCheck(), emit(okfSentence)))
+            Effect.andThen(Effect.flatMap(corpusCheck(), emit(CorpusFinding.corpusSentence))),
+            Effect.andThen(Effect.flatMap(okfCheck(), emit(OkfFinding.okfSentence)))
           )
         )
         const inherited = yield* inheritedOrigins()
@@ -234,7 +233,7 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
             key: "confirms"
           }))
         ]
-        yield* emit(typeSentence)(
+        yield* emit(TypeFinding.typeSentence)(
           A.filter(
             types,
             (finding) =>
@@ -321,7 +320,7 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
   docsGraph().pipe(
-    Effect.flatMap(emit(graphSentence)),
+    Effect.flatMap(emit(GraphFinding.graphSentence)),
     Effect.andThen(fieldReport({ check: false })),
     Effect.andThen(graphQuestions(false)),
     withCorpus
@@ -343,7 +342,7 @@ const docsLinksCommand = Command.make(
     identifier: Argument.String("identifier").pipe(Argument.withDescription("An exploration or term identifier"))
   },
   ({ identifier }) => {
-    const key = S.decodeOption(DocumentIdentifier)(identifier)
+    const key = DocumentIdentifier.decodeOption(identifier)
     if (O.exists(key, DocumentIdentifier.guards.Term)) return withCorpus(docsTermLinks(identifier))
     if (O.exists(key, DocumentIdentifier.guards.Exploration))
       return docsPacketLinks(identifier).pipe(Effect.flatMap(emit(identity)), withCorpus)
@@ -507,7 +506,8 @@ const docsRetypeCommand = Command.make(
       Flag.withDescription("The type they become: one of the sixteen a schema declares")
     )
   },
-  (flags) => docsRetype({ from: flags.from, to: flags.to }).pipe(Effect.flatMap(emit(retypeSentence)), withCorpus)
+  (flags) =>
+    docsRetype({ from: flags.from, to: flags.to }).pipe(Effect.flatMap(emit(RetypeFinding.retypeSentence)), withCorpus)
 ).pipe(
   Command.withShortDescription(
     "Rewrite the YAML type value in every document matching --from to the declared type --to and print each change"

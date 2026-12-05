@@ -21,16 +21,28 @@ import * as Str from "effect/String"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
 import type { Pool } from "pg"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { directoryLink } from "@inventory/access-host/DirectoryHandoff"
 import { directorySessionView } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"
 
+import { $I } from "../../../../src/internal/identity.ts"
+
 const root = fileURLToPath(new URL("../../../../../../packages/infra/auth-integration/postgres/", import.meta.url))
-const decodeSnapshot = S.decodeEffect(S.fromJsonString(S.JsonObject))
+const MigrationSnapshot = S.JsonObject.pipe(
+  $I.annotate("MigrationSnapshot", { description: "A PostgreSQL migration snapshot as a JSON object" }),
+  withStatics((value) => ({
+    FromJson: S.fromJsonString(value).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
+  }))
+)
 // The parts of a snapshot that place it in the history: drizzle-kit 1.0 lets branches each add migrations from one
 // parent, so a migration is compared with its own parent, never with the folder before it.
-const decodeLinks = S.decodeEffect(
-  S.fromJsonString(S.Struct({ id: S.String, prevIds: S.NonEmptyArray(S.String), ddl: S.Array(S.JsonObject) }))
+const MigrationLinks = S.Struct({ id: S.String, prevIds: S.NonEmptyArray(S.String), ddl: S.Array(S.JsonObject) }).pipe(
+  $I.annotate("MigrationLinks", { description: "Where a PostgreSQL migration snapshot sits in the migration history" }),
+  withStatics((value) => ({
+    FromJson: S.fromJsonString(value).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
+  }))
 )
 const entityKey = (entry: S.JsonObject) =>
   A.join(
@@ -67,8 +79,8 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
   let latest = empty
   for (const folder of folders) {
     const text = yield* fs.readFileString(root + folder + "/snapshot.json")
-    const current = yield* decodeSnapshot(text)
-    const links = yield* decodeLinks(text)
+    const current = yield* MigrationSnapshot.FromJson.decodeEffect(text)
+    const links = yield* MigrationLinks.FromJson.decodeEffect(text)
     expect(links.prevIds, `${folder} merges branches, which this check does not replay`).toHaveLength(1)
     const parentId = A.headNonEmpty(links.prevIds)
     const previous = yield* Effect.fromOption(MutableHashMap.get(snapshots, parentId))

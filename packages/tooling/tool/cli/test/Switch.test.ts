@@ -13,14 +13,14 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { switchFindingSentence, switchStatements } from "../src/commands/Laws/Switch.check.ts"
+import { SwitchFinding, switchStatements } from "../src/commands/Laws/Switch.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const run = Effect.fn("SwitchTest.run")(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const findings = yield* switchStatements()
-  return printed(render(switchFindingSentence)(findings))
+  return printed(render(SwitchFinding.switchFindingSentence)(findings))
 })
 
 /** File and line of a statement diagnostic, with its replacement guidance checked separately. */

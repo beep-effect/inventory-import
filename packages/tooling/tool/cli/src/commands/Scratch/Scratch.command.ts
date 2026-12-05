@@ -15,6 +15,7 @@ import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import {
+  ScratchFinding,
   bunFiles,
   bunInstall,
   bunTests,
@@ -24,10 +25,9 @@ import {
   scratchEnd,
   scratchList,
   scratchNew,
-  scratchSentence,
   scratchTest
 } from "./Scratch.task.ts"
-import { Template, templates } from "./ScratchTemplates.data.ts"
+import { Template } from "./ScratchTemplates.data.ts"
 import { bunFrozenInstall } from "./ScratchTools.task.ts"
 
 const prepare = scratchDependencies(bunFrozenInstall)
@@ -35,7 +35,7 @@ const prepare = scratchDependencies(bunFrozenInstall)
 const name = Argument.String("name").pipe(
   Argument.withDescription("The experiment's name: small letters, digits and hyphens (stock-count)")
 )
-const template = Flag.Literals("template", templates).pipe(
+const template = Flag.Literals("template", Template.literals).pipe(
   Flag.withDescription(
     "What it starts from: a probe, a service with a test layer, a screen, a Verify model, or a served model (a view, a policy and an outside system behind its Api)"
   ),
@@ -52,7 +52,7 @@ const question = Flag.String("question").pipe(
  * @category programs
  */
 export const scratchNewCommand = Command.make("new", { name, template, question }, (flags) =>
-  Effect.flatMap(scratchNew(flags), emit(scratchSentence))
+  Effect.flatMap(scratchNew(flags), emit(ScratchFinding.scratchSentence))
 ).pipe(
   Command.withShortDescription("Start an experiment in its own folder of the scratchpad, from a template that runs"),
   Command.withDescription(
@@ -75,7 +75,10 @@ const testedName = Argument.String("name").pipe(
  * @category programs
  */
 export const scratchTestCommand = Command.make("test", { name: testedName }, (flags) =>
-  prepare.pipe(Effect.andThen(flags.name.pipe(scratchTest(bunTests))), Effect.flatMap(emit(scratchSentence)))
+  prepare.pipe(
+    Effect.andThen(flags.name.pipe(scratchTest(bunTests))),
+    Effect.flatMap(emit(ScratchFinding.scratchSentence))
+  )
 ).pipe(
   Command.withDescription("Run every experiment's tests, or one experiment's only"),
   examples([
@@ -100,7 +103,7 @@ export const scratchLintCommand = Command.make("lint", {}, () => runTool(tools.s
  * @category programs
  */
 export const scratchListCommand = Command.make("list", {}, () =>
-  Effect.flatMap(scratchList(), emit(scratchSentence))
+  Effect.flatMap(scratchList(), emit(ScratchFinding.scratchSentence))
 ).pipe(
   Command.withDescription("The open experiments with their age and size, and the log of the ended ones"),
   example({ does: "Lists the open experiments with their age and size, and the log of the ended ones" })
@@ -112,7 +115,10 @@ export const scratchListCommand = Command.make("list", {}, () =>
  * @category programs
  */
 export const scratchCheckCommand = Command.make("check", {}, () =>
-  prepare.pipe(Effect.andThen(bunTypes.pipe(scratchCheck(bunFiles))), Effect.flatMap(emit(scratchSentence)))
+  prepare.pipe(
+    Effect.andThen(bunTypes.pipe(scratchCheck(bunFiles))),
+    Effect.flatMap(emit(ScratchFinding.scratchSentence))
+  )
 ).pipe(
   Command.withDescription(
     "No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them"
@@ -133,7 +139,7 @@ const to = Flag.String("to").pipe(
 export const scratchGraduateCommand = Command.make("graduate", { name, to, learned }, (flags) =>
   Effect.flatMap(
     scratchEnd({ name: flags.name, to: O.some(flags.to), learned: flags.learned }, bunInstall),
-    emit(scratchSentence)
+    emit(ScratchFinding.scratchSentence)
   )
 ).pipe(
   Command.withDescription("End an experiment whose code moved into a package: delete its folder and log it"),
@@ -151,7 +157,7 @@ export const scratchGraduateCommand = Command.make("graduate", { name, to, learn
 export const scratchDropCommand = Command.make("drop", { name, learned }, (flags) =>
   Effect.flatMap(
     scratchEnd({ name: flags.name, to: O.none(), learned: flags.learned }, bunInstall),
-    emit(scratchSentence)
+    emit(ScratchFinding.scratchSentence)
   )
 ).pipe(
   Command.withDescription("End an experiment that is not pursued: delete its folder and log what it taught"),

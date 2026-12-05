@@ -10,6 +10,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { ProfilePackage, alwaysRunMatch, alwaysRunWhy, ownerOf, reachedFrom } from "./CheckProfile.schema.ts"
 
@@ -31,7 +33,9 @@ export class AffectsInput extends S.Opaque<AffectsInput, { readonly brand: uniqu
       S.annotateKey({ description: "Paths changed since the base, from the repository's root" })
     )
   }).pipe($I.annotate("AffectsInput", { description: "A change and the job it may select" }))
-) {}
+) {
+  static readonly is = S.is(AffectsInput)
+}
 
 export declare namespace AffectsInput {
   /**
@@ -61,7 +65,9 @@ export class AffectsMatch extends S.Opaque<AffectsMatch, { readonly brand: uniqu
     file: S.String.pipe(S.annotateKey({ description: "The changed path" })),
     why: S.String.pipe(S.annotateKey({ description: "The subject or shared file it reaches, in words" }))
   }).pipe($I.annotate("AffectsMatch", { description: "A changed file that reaches the job" }))
-) {}
+) {
+  static readonly is = S.is(AffectsMatch)
+}
 
 export declare namespace AffectsMatch {
   /**
@@ -111,7 +117,29 @@ export const AffectsVerdict = S.TaggedUnion({
     changed: changedKey,
     since: sinceKey
   }
-}).pipe($I.annotate("AffectsVerdict", { description: "Whether a change selects a job" }))
+}).pipe(
+  $I.annotate("AffectsVerdict", { description: "Whether a change selects a job" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  })),
+  withStatics((schema) => ({
+    /** True when the job runs: a subject names no workspace, or a changed file reaches it. */
+    affectsRun: schema.match({
+      UnknownSubjects: () => true,
+      Reached: () => true,
+      Skips: () => false
+    }),
+    /** What the job prints before it runs or skips. */
+    affectsSentence: schema.match({
+      UnknownSubjects: ({ subjects }) =>
+        `runs: no workspace is named ${A.join(subjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`,
+      Reached: ({ matches, changed, since }) =>
+        `runs: ${matches.length} of ${files(changed)} since ${since} reach it, first ${matches[0].file} (${matches[0].why}).`,
+      Skips: ({ reached, changed, since }) =>
+        `skips: none of ${files(changed)} since ${since} is in the ${reached.length} workspaces it reaches or on the always-run list.`
+    })
+  }))
+)
 
 export type AffectsVerdict = typeof AffectsVerdict.Type
 
@@ -200,34 +228,9 @@ export declare namespace AffectsVerdict {
 const files = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
 /**
- * True when the job runs: a subject names no workspace, or a changed file reaches it.
- *
- * @category predicates
- */
-export const affectsRun: (verdict: AffectsVerdict) => boolean = AffectsVerdict.match({
-  UnknownSubjects: () => true,
-  Reached: () => true,
-  Skips: () => false
-})
-
-/**
- * What the job prints before it runs or skips.
- *
- * @category formatting
- */
-export const affectsSentence: (verdict: AffectsVerdict) => string = AffectsVerdict.match({
-  UnknownSubjects: ({ subjects }) =>
-    `runs: no workspace is named ${A.join(subjects, ", ")}, so what reaches the job cannot be told; name the subjects again.`,
-  Reached: ({ matches, changed, since }) =>
-    `runs: ${matches.length} of ${files(changed)} since ${since} reach it, first ${matches[0].file} (${matches[0].why}).`,
-  Skips: ({ reached, changed, since }) =>
-    `skips: none of ${files(changed)} since ${since} is in the ${reached.length} workspaces it reaches or on the always-run list.`
-})
-
-/**
  * Selects the job when a changed file reaches its subjects; a subject no workspace is named runs it and says so.
  *
- * @category converting
+ * @category constructors
  */
 export const affectsVerdict = (input: AffectsInput): AffectsVerdict => {
   const names = A.map(input.packages, (pkg) => pkg.name)

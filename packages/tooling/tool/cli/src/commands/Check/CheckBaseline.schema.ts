@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import type { HostLoad } from "./CheckRecord.schema.ts"
@@ -37,7 +38,26 @@ export const BaselineCase = LiteralKit([
   "types",
   "promises",
   "tests"
-]).pipe($I.annotate("BaselineCase", { description: "A case of the baseline of what a check costs" }))
+]).pipe(
+  $I.annotate("BaselineCase", { description: "A case of the baseline of what a check costs" }),
+  withStatics((schema) => ({
+    /**
+     * How long one run of a case takes when this host has recorded none: the estimate the baseline's plan was made with,
+     * from the audit's runs on the workstation. A recorded run's time replaces it.
+     *
+     * @category getters
+     */
+    caseEstimate: schema.match({
+      warm: () => Duration.minutes(5),
+      "changed-one-file": () => Duration.minutes(4),
+      "push-code": () => Duration.minutes(30),
+      "push-document": () => Duration.minutes(30),
+      types: () => Duration.minutes(3),
+      promises: () => Duration.minutes(1),
+      tests: () => Duration.minutes(3)
+    })
+  }))
+)
 
 export type BaselineCase = typeof BaselineCase.Type
 
@@ -115,7 +135,9 @@ export class BaselineRequest extends S.Opaque<BaselineRequest, { readonly brand:
       S.annotateKey({ description: "The worktrees the copies of a check case run in; none: this one" })
     )
   }).pipe($I.annotate("BaselineRequest", { description: "What check baseline was asked to run" }))
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(BaselineRequest)
+}
 
 export declare namespace BaselineRequest {
   /**
@@ -261,22 +283,6 @@ export const baselineRounds = (input: {
     )
   )
 }
-
-/**
- * How long one run of a case takes when this host has recorded none: the estimate the baseline's plan was made with,
- * from the audit's runs on the workstation. A recorded run's time replaces it.
- *
- * @category getters
- */
-export const caseEstimate: (kind: BaselineCase) => Duration.Duration = BaselineCase.match({
-  warm: () => Duration.minutes(5),
-  "changed-one-file": () => Duration.minutes(4),
-  "push-code": () => Duration.minutes(30),
-  "push-document": () => Duration.minutes(30),
-  types: () => Duration.minutes(3),
-  promises: () => Duration.minutes(1),
-  tests: () => Duration.minutes(3)
-})
 
 /**
  * Whether a recorded run is one of a case: a warm check is the loop tier, the one-file case `check changed`, a push

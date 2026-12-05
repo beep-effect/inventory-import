@@ -57,7 +57,8 @@ export const preservesName = (at: {
       : entry.value.imported
   return O.exists(name, (verb) =>
     verb === "withStatics"
-      ? entry.value.module === "@beep/schema/SchemaUtils/withStatics"
+      ? entry.value.module === "@beep/schema/SchemaUtils/withStatics" ||
+        entry.value.module === "@beep/schema/SchemaUtils"
       : entry.value.module === schemaModule && A.contains(keepsIdentifier, verb)
   )
 }

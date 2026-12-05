@@ -17,6 +17,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ViewAnswer, ViewOutcome, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
@@ -108,12 +110,13 @@ class PromptCatalog extends S.Opaque<PromptCatalog, { readonly brand: unique sym
     searchable: ViewRequest.fields.searchable,
     columns: ViewRequest.fields.columns
   }).pipe($I.annotate("PromptCatalog", { description: "The table and columns supplied to the assistant" }))
-) {}
-
-const toJson = S.encodeEffect(S.fromJsonString(PromptCatalog))
+) {
+  static readonly FromJson = S.fromJsonString(this).pipe(
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
+}
 
 /** Whether a prompt is short enough for the model service to take. */
-const fitsModel = S.is(ModelQuestion.fields.prompt)
 
 // What the model is told. The catalog travels as JSON in the prompt; the answer's Schema says the rest.
 const system = A.join(
@@ -149,12 +152,12 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   if (!ModelAvailability.is.On(answerer.status)) {
     return answerByRules({ request, why: ModelAvailability.is.Off(answerer.status) ? turnedOff : noKey })
   }
-  const catalog = yield* toJson(
+  const catalog = yield* PromptCatalog.FromJson.encodeEffect(
     PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
   ).pipe(ownValue("TableAssistant.view: the table's catalog did not encode"))
   const prompt = `The table and its columns:\n${catalog}\n\nThe person asks: ${request.prompt}`
   // A prompt the model service would refuse is refused here, before a call is taken from the day's allowance.
-  if (!fitsModel(prompt)) {
+  if (!ModelQuestion.isPrompt(prompt)) {
     return answerByRules({ request, why: tooLarge })
   }
   // One call from the day's allowance, taken before the call is made, so a call that fails still counts.

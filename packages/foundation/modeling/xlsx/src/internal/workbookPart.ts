@@ -22,6 +22,8 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
 import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
@@ -65,9 +67,6 @@ class SheetEntry extends S.Opaque<SheetEntry, { readonly brand: unique symbol }>
   }).pipe($I.annotate("SheetEntry", { description: "A worksheet listed in the workbook XML" }))
 ) {}
 
-const sheetNameKey = S.decodeUnknownOption(XlsxSheetNameKey)
-const sheetState = S.decodeUnknownOption(XlsxSheetState)
-
 /** A style's number format and its rendering classification. */
 class StyleFormat extends S.Opaque<StyleFormat, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -91,7 +90,10 @@ const workbookPropertiesFromXml = S.Option(S.String).pipe(
   }),
   $I.annotate("WorkbookPropertiesFromXml", {
     description: "Workbook properties decoded from the date1904 attribute"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 /** A workbook opened: everything but its sheets' rows. */
@@ -437,17 +439,17 @@ export const open = Effect.fnUntraced(function* (input: {
   })
   const properties = child({ of: root, name: "workbookPr" })
   const date1904 = O.flatMap(properties, (element) => R.get(element.attributes, "date1904"))
-  const { dateSystem } = yield* S.decodeEffect(workbookPropertiesFromXml)(date1904).pipe(
-    Effect.mapError((error) => malformed(workbookPath, error.message))
-  )
+  const { dateSystem } = yield* workbookPropertiesFromXml
+    .decodeEffect(date1904)
+    .pipe(Effect.mapError((error) => malformed(workbookPath, error.message)))
   const listed = child({ of: root, name: "sheets" })
   const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
   let count = 0
   const readSheetName = Effect.fnUntraced(function* (sheet: XmlElement): Effect.fn.Return<XlsxSheetName, XlsxFatal> {
     const written = sheet.attributes["name"] ?? ""
     const name = Str.isEmpty(written) ? `Sheet${count + 1}` : written
-    if (!S.is(XlsxSheetName)(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
-    const key = sheetNameKey(name)
+    if (!XlsxSheetName.is(name)) return yield* Effect.fail(malformed(workbookPath, "a sheet's name cannot be read"))
+    const key = XlsxSheetNameKey.decodeUnknownOption(name)
     if (MutableHashSet.has(names, key)) {
       return yield* Effect.fail(malformed(workbookPath, "two sheets have one name"))
     }
@@ -469,7 +471,7 @@ export const open = Effect.fnUntraced(function* (input: {
           return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(path) })))
         }
         const name = yield* readSheetName(sheet)
-        const state = sheetState(sheet.attributes["state"])
+        const state = XlsxSheetState.decodeUnknownOption(sheet.attributes["state"])
         const entry = SheetEntry.make(
           O.match(state, {
             onNone: () => ({ name, path }),

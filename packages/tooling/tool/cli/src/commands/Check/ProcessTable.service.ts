@@ -24,6 +24,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 
+import { PositiveIntegerText } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import type { BootTag, MountEntry } from "./ProcessTable.schema.ts"
 import {
@@ -117,9 +118,6 @@ export interface ProcessTableShape {
   readonly hangupIgnored: Effect.Effect<boolean>
 }
 
-/** A whole number of at least one, as a folder of `/proc` is named for a process. */
-const pidOfName = S.decodeOption(S.NumberFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(1)))
-
 /** The table over the `/proc` at `procRoot`, with `self` taken as this process. */
 const tableAt = Effect.fnUntraced(function* (input: {
   readonly procRoot: string
@@ -148,9 +146,13 @@ const tableAt = Effect.fnUntraced(function* (input: {
   const stats: ProcessTableShape["stats"] = Effect.gen(function* () {
     const names = yield* fs.readDirectory(procRoot).pipe(Effect.option)
     if (O.isNone(names)) return yield* unreadable(procRoot)
-    const each = yield* Effect.forEach(A.getSomes(A.map(names.value, (name) => pidOfName(name))), stat, {
-      concurrency: 16
-    })
+    const each = yield* Effect.forEach(
+      A.getSomes(A.map(names.value, (name) => PositiveIntegerText.decodeOption(name))),
+      stat,
+      {
+        concurrency: 16
+      }
+    )
     return A.getSomes(each)
   })
 
@@ -227,7 +229,7 @@ const tableAt = Effect.fnUntraced(function* (input: {
 
     return yield* Effect.gen(function* () {
       const names = yield* fs.readDirectory(procRoot)
-      const pids = A.filter(names, (name) => O.isSome(pidOfName(name)))
+      const pids = A.filter(names, (name) => O.isSome(PositiveIntegerText.decodeOption(name)))
       const paths = yield* Effect.forEach(
         pids,
         Effect.fnUntraced(function* (

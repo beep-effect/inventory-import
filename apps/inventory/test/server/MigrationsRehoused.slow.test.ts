@@ -33,6 +33,7 @@ import { unstable_splitSqlQuery } from "wrangler"
 import { D1Binding } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 /** The app's migrations folder. */
 const migrations = new URL("../../migrations/", import.meta.url)
@@ -72,7 +73,11 @@ class LedgerRow extends S.Opaque<LedgerRow, { readonly brand: unique symbol }>()
     hash: S.String.pipe(S.annotateKey({ description: "The sha256 of the migration's file" })),
     applied_at: S.String.pipe(S.annotateKey({ description: "When it was applied, which a rename keeps" }))
   }).annotate({ description: "One row of __alchemy_migrations" })
-) {}
+) {
+  static readonly Collection = S.Array(LedgerRow).pipe(
+    withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+  )
+}
 
 /** The D1 query surface Alchemy's executor takes, over the test database's binding: each statement in one batch. */
 const rawOn = (db: D1Database) =>
@@ -128,7 +133,7 @@ const appliedFrom = (input: { readonly executor: SqlExecutor; readonly dir: stri
 const ledger = (executor: SqlExecutor) =>
   executor
     .query(`SELECT id, name, hash, applied_at FROM ${ALCHEMY_DEFAULT_TABLE} ORDER BY id`)
-    .pipe(Effect.flatMap(S.decodeUnknownEffect(S.Array(LedgerRow))), Effect.orDie)
+    .pipe(Effect.flatMap(LedgerRow.Collection.decodeUnknownEffect), Effect.orDie)
 
 /** A row the database held before the folders, which must still be there after. */
 const keptRow =

@@ -13,7 +13,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -35,8 +35,8 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
@@ -114,8 +114,8 @@ layer(TypedApp)("an import of items", (it) => {
             revision: staged.revision,
             madeOn: { "row-55": staged.revision, "row-18": staged.revision },
             set: {
-              "row-55": decisionFromFlags({ accepted: ["unitCost"] }),
-              "row-18": decisionFromFlags({ reverted: ["uom"] })
+              "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }),
+              "row-18": RowDecision.fromFlags({ reverted: ["uom"] })
             },
             clear: []
           })
@@ -128,7 +128,7 @@ layer(TypedApp)("an import of items", (it) => {
       expect(result.fixed).toEqual({ rows: 16, cells: 19 })
       const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
       expect(
-        O.map(outcomeOf(18), (row) => (row.outcome === "NotImported" ? [row.decidedBy, row.reason] : row))
+        O.map(outcomeOf(18), (row) => (RowOutcome.guards.NotImported(row) ? [row.decidedBy, row.reason] : row))
       ).toEqual(
         O.some([
           { kind: "Nobody" },
@@ -234,7 +234,7 @@ layer(TypedApp)("an import of items", (it) => {
             ...pressed(third),
             revision: third.revision,
             madeOn: { "row-2": third.revision },
-            set: { "row-2": decisionFromFlags({ stored: "Replace" }) },
+            set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) },
             clear: []
           })
         })
@@ -342,7 +342,7 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
       const gone = yield* client.imports
         .get({ query: { row: [] }, params: { id: staged.id } })
         .pipe(marcus, Effect.flip)
-      expect(S.is(ImportNotFound)(gone)).toBe(true)
+      expect(ImportNotFound.is(gone)).toBe(true)
     })
   )
 })

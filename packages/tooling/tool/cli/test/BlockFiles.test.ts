@@ -18,7 +18,6 @@ import {
   blockFiles,
   blockFilesLedger,
   blockFilesRules,
-  blockFilesSentence,
   heldToLedger,
   holdsIn,
   readWhole
@@ -34,7 +33,7 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
  * The law's report, in a repository whose main holds the tree: its ledger is compared with main's, so the tree is a
  * git repository first.
  */
-const judged = Effect.andThen(onMain(), Effect.map(blockFiles(), render(blockFilesSentence)))
+const judged = Effect.andThen(onMain(), Effect.map(blockFiles(), render(BlockFilesFinding.blockFilesSentence)))
 
 /** The repository this test runs in, for the pilot's real files. */
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -1013,7 +1012,7 @@ describe("laws block-files: internal/ in a UI package", () => {
       discard: true
     })
     const found = yield* blockFiles()
-    return render(blockFilesSentence)(found)
+    return render(BlockFilesFinding.blockFilesSentence)(found)
   })
 
   const identity = 'export const $I = "identity"\n'
@@ -1233,7 +1232,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
       discard: true
     })
     const found = yield* blockFiles()
-    return render(blockFilesSentence)(found)
+    return render(BlockFilesFinding.blockFilesSentence)(found)
   })
 
   const machine =
@@ -1469,7 +1468,10 @@ layer(here)("the pilot's real files against rule state", (it) => {
           const stateOf = (specifier: string) => stateFileOf({ importer: file, specifier, packages: [], states })
           return {
             states: A.filter(found, (one) => O.isSome(stateOf(one.from))).length,
-            said: A.map(readWhole(file, found, stateOf), (finding) => blockFilesSentence(finding).text)
+            said: A.map(
+              readWhole(file, found, stateOf),
+              (finding) => BlockFilesFinding.blockFilesSentence(finding).text
+            )
           }
         }),
         { concurrency: 1 }
@@ -1493,7 +1495,10 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
   } = dual(
     3,
     (file: string, source: string, { layer = "web" }: { readonly layer?: KindLayer }): ReadonlyArray<string> =>
-      A.map(holdsIn({ file, source, layer, root: O.none() }), (finding) => blockFilesSentence(finding).text)
+      A.map(
+        holdsIn({ file, source, layer, root: O.none() }),
+        (finding) => BlockFilesFinding.blockFilesSentence(finding).text
+      )
   )
 
   /** The names rule holds refuses in one file. */
@@ -1661,7 +1666,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
           layer: "web",
           root: O.some({ file: root, context: "shop" })
         }),
-        (finding) => blockFilesSentence(finding).text
+        (finding) => BlockFilesFinding.blockFilesSentence(finding).text
       )
     ).toEqual([
       "  packages/shop/web/src/Shop.runtime.ts exports no shopApi: a slice's root runtime file exports ShopClient, the service its Api is called through, and shopApi, its atoms of the Api: export shopApi here"
@@ -1798,7 +1803,7 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
       discard: true
     })
     const found = yield* blockFiles()
-    return render(blockFilesSentence)(found)
+    return render(BlockFilesFinding.blockFilesSentence)(found)
   })
 
   const marker = ledgerReadsFile(blockFilesLedger)
@@ -1936,7 +1941,10 @@ layer(here)("the pilot's real files against rule holds", (it) => {
         files,
         Effect.fnUntraced(function* ([file, layer]): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
           const source = yield* repo.text(repo.join(repo.root, file))
-          return A.map(holdsIn({ file, source, layer, root: O.none() }), (finding) => blockFilesSentence(finding).text)
+          return A.map(
+            holdsIn({ file, source, layer, root: O.none() }),
+            (finding) => BlockFilesFinding.blockFilesSentence(finding).text
+          )
         }),
         { concurrency: 1 }
       )

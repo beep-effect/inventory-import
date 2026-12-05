@@ -80,7 +80,9 @@ export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand:
       description: "The twin seed boundary, normalizing account keys and filling absent tables"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace AccessSeedInput {
   /**
@@ -112,7 +114,7 @@ export const accessMemory = (seed?: AccessSeedInput.Encoded): Layer.Layer<Access
   Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, GroupStore.memory, AuditTrailStore.memory).pipe(
     Layer.provideMerge(
       Layer.unwrap(
-        S.decodeEffect(AccessSeedInput)({ ...seed }).pipe(
+        AccessSeedInput.decodeEffect({ ...seed }).pipe(
           Effect.catchTag("SchemaError", () => Effect.die(Invariant.make({ message: "Invalid access memory seed" }))),
           Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state)))
         )

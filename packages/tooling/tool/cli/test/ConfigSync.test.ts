@@ -8,7 +8,7 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { syncSentence } from "../src/Sync.schema.ts"
+import { SyncFinding } from "../src/Sync.schema.ts"
 import { configSync } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { cycle, lines } from "./support/sync.ts"
 import { json } from "./support/tree.ts"
@@ -29,7 +29,7 @@ const run: {
   (options: RunOptions): (tree: Record<string, string>) => ReturnType<typeof cycle>
   (tree: Record<string, string>, options: RunOptions): ReturnType<typeof cycle>
 } = dual(2, (tree: Record<string, string>, { files = [] }: RunOptions): ReturnType<typeof cycle> =>
-  cycle({ tree, command: (mode) => configSync(mode, install), sentence: syncSentence, files })
+  cycle({ tree, command: (mode) => configSync(mode, install), sentence: SyncFinding.syncSentence, files })
 )
 
 // A package that already has every script turbo runs in it, so a test of something else stays about that.

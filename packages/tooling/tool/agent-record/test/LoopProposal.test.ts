@@ -27,7 +27,7 @@ const fixture = Effect.gen(function* () {
   const candidates = yield* Effect.forEach(
     ["1", "2", "3", "4", "5", "6"],
     (digit) =>
-      S.decodeEffect(ReplayCandidate)({
+      ReplayCandidate.decodeEffect({
         repository,
         session: { harness: "ClaudeCode", sessionId: `example-session-${digit}` },
         merge: Str.repeat(digit, 40),
@@ -46,7 +46,7 @@ const fixture = Effect.gen(function* () {
     evidence: row.segments,
     startedAt: DateTime.makeUnsafe(index === 0 ? "2031-01-01T00:00:00Z" : "2031-01-15T00:00:00Z")
   }))
-  const assessment = yield* S.decodeEffect(LoopAssessment)({
+  const assessment = yield* LoopAssessment.decodeEffect({
     kind: "Doc",
     path: "docs/example.md",
     expects: "ReworkRate",
