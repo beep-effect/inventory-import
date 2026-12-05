@@ -1,12 +1,10 @@
 /**
- * Better Auth's own OpenAPI document, for the development API reference page: the `openAPI` plugin with its HTML page
- * closed (`disableDefaultReference`, so no script from a CDN is ever served), and its document's security corrected
- * to what Inventory accepts. Only a development build adds it (`signIn` in SignIn.route.ts, `apiReference`), where
- * the Scalar page at /api/v1/docs offers it as its "Authentication" source beside "Inventory API".
+ * Better Auth's OpenAPI document for the Authentication source in the development API reference.
  *
- * The one thing not to break: the document names only the session cookie Better Auth really sets
- * (`authCookies.sessionToken`, with Inventory's prefix and, over https, `__Secure-`). Better Auth's generator
- * advertises a literal `apiKeyCookie` cookie and a bearer token on every route; no installed plugin reads either.
+ * **Details**
+ *
+ * The document describes the session cookie set by the configured Worker. The bundled Scalar viewer serves
+ * the reference page and the plugin's separate HTML viewer is disabled.
  *
  * @packageDocumentation
  */
@@ -48,41 +46,46 @@ export const sessionCookieScheme = "sessionCookie"
 /** The document, or one of its objects, as JSON writes it: each read is narrowed where it is made. */
 type Json = Record<string, unknown>
 
-/** The object `node` holds under `key`; empty when there is none. */
-const objectAt: {
-  (key: string): (node: Json) => Json
-  (node: Json, key: string): Json
-} = dual(2, (node: Json, key: string): Json => {
-  const child = node[key]
-  return P.isObject(child) ? child : {}
-})
+const asObject = (value: unknown): Json => (P.isObject(value) ? value : {})
 
 /**
  * Better Auth's generated document with its security made true: the session cookie named `cookie` is the one
  * scheme, listed once for the whole document and as optional (sign-in itself needs no session), and no operation
  * keeps the bearer requirement the generator gives every route.
  *
- * **Example** (Drop the bearer requirement)
- *
- * ```ts
- * import { inventoryAuthDocument } from "./AuthReference.config.ts"
- *
- * const corrected = inventoryAuthDocument(
- *   { paths: { "/get-session": { get: { security: [{ bearerAuth: [] }] } } } },
- *   "inventory.session_token"
- * )
- * JSON.stringify(corrected).includes("bearerAuth")
- * // => false
- * ```
- *
- * @category rules
+ * @category converting
  */
 export const inventoryAuthDocument: {
+  /**
+   * Data-last. Supply the session cookie name before the generated document.
+   *
+   * **Example** (Describe an empty document)
+   *
+   * ```ts
+   * import { inventoryAuthDocument } from "./AuthReference.config.ts"
+   *
+   * inventoryAuthDocument("inventory.session_token")({})["paths"]
+   * // => {}
+   * ```
+   */
   (cookie: string): (document: Json) => Json
+  /**
+   * Data-first. Supply the generated document and its session cookie name together.
+   *
+   * **Example** (Remove a generated bearer requirement)
+   *
+   * ```ts
+   * import { inventoryAuthDocument } from "./AuthReference.config.ts"
+   *
+   * const paths = { "/get-session": { get: { security: [{ bearerAuth: [] }] } } }
+   * inventoryAuthDocument({ paths }, "inventory.session_token")["paths"]
+   * // => { "/get-session": { get: {} } }
+   * ```
+   */
   (document: Json, cookie: string): Json
 } = dual(2, (document: Json, cookie: string): Json => {
-  const components = objectAt(document, "components")
-  const paths = R.map(objectAt(document, "paths"), (item) =>
+  const components = asObject(document["components"])
+  const paths = R.map(asObject(document["paths"]), (item) =>
     P.isObject(item)
       ? R.map(item, (operation) => (P.isObject(operation) ? R.remove(operation, "security") : operation))
       : item
@@ -108,7 +111,7 @@ export const inventoryAuthDocument: {
 })
 
 /** Rewrites the generated document's security as it leaves (`inventoryAuthDocument`). */
-const trueSecurity = {
+const trueSecurity = (): BetterAuthPlugin => ({
   id: "inventory-auth-reference",
   hooks: {
     after: [
@@ -117,17 +120,12 @@ const trueSecurity = {
         handler: createAuthMiddleware((context) => {
           const returned = context.context.returned
           const cookie = context.context.authCookies.sessionToken.name
-          return hook(
-            P.isObject(returned)
-              ? // Typed as a Promise, though inside a hook Better Call hands back the value itself.
-                Effect.promise(() => Promise.resolve(context.json(inventoryAuthDocument(returned, cookie))))
-              : Effect.undefined
-          )
+          return P.isObject(returned) ? context.json(inventoryAuthDocument(returned, cookie)) : hook(Effect.undefined)
         })
       }
     ]
   }
-} satisfies BetterAuthPlugin
+})
 
 /** Better Auth's configuration with its plugins, as `withAuthReference` reads it. */
 type WithPlugins = Pick<BetterAuthOptions, "plugins">
@@ -149,8 +147,10 @@ type WithPlugins = Pick<BetterAuthOptions, "plugins">
  *
  * @category constructors
  */
-export const withAuthReference = <Rules extends WithPlugins>(rules: Rules): Rules => {
-  const added: Array<BetterAuthPlugin> = [openAPI({ disableDefaultReference: true }), trueSecurity]
+export const withAuthReference = <Rules extends WithPlugins>(
+  rules: Rules
+): Omit<Rules, "plugins"> & { plugins: Array<BetterAuthPlugin> } => {
+  const added: Array<BetterAuthPlugin> = [openAPI({ disableDefaultReference: true }), trueSecurity()]
   return {
     ...rules,
     plugins: O.match(O.fromNullishOr(rules.plugins), {

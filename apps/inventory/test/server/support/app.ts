@@ -17,7 +17,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -51,6 +51,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
+import { withAuthReference } from "@inventory/access-host/AuthReference"
 import { AccessLive, accessServices } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import type { ReaderPreferencesShape } from "@inventory/access-host/ReaderPreferences"
@@ -148,7 +149,7 @@ export const TestAuth = (options: { readonly rateLimit: boolean; readonly produc
         rateLimit: options.rateLimit,
         signInCodes: O.none(),
         // Served where a development build serves it: Better Auth's document beside the reference page.
-        apiReference: !options.production
+        configureReference: options.production ? identity : withAuthReference
       })
     })
   ).pipe(Layer.provide(TestDatabase))

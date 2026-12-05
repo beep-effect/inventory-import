@@ -39,7 +39,6 @@ import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { authSettings } from "./Auth.config.ts"
 import { authAdapterOptions, authDatabase } from "./AuthDatabase.config.ts"
 import { authOptions, withSignInCodes } from "./AuthOptions.config.ts"
-import { withAuthReference } from "./AuthReference.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 
 /**
@@ -64,7 +63,7 @@ export const signIn = (options: {
    * Serve Better Auth's OpenAPI document at /api/auth/open-api/generate-schema (AuthReference.config.ts), for the
    * API reference page: a development build only, where that page is. Off, the route answers 404.
    */
-  readonly apiReference: boolean
+  readonly configureReference: (options: BetterAuthOptions) => BetterAuthOptions
 }) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -102,7 +101,7 @@ export const signIn = (options: {
             onNone: (): BetterAuthOptions => built,
             onSome: (delivery): BetterAuthOptions => withSignInCodes(built, delivery)
           })
-          return options.apiReference ? withAuthReference(coded) : coded
+          return options.configureReference(coded)
         }
       )
     })

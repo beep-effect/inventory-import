@@ -7,10 +7,6 @@
  *
  * `requireRole` (@inventory/kernel/Actor) is shared by both: role checks run on the server whichever identity is in place.
  *
- * Better Auth's Test Utils plugin (`withTestUtils`) is here too, for the same reason: it makes users and sessions with
- * no sign-in, so it belongs only to a test's construction of Better Auth, and `build identity` refuses a Worker bundle
- * that carries it.
- *
  * @packageDocumentation
  */
 
@@ -187,7 +183,7 @@ export const directoryFollowing = (current: () => MemberId) =>
  * Better Auth's configuration `rules` with its Test Utils plugin added, for a test's own construction of Better Auth
  * only: `(await auth.$context).test` then makes and saves users, organizations and members, and opens a session for a
  * user with no password (`login`, `getAuthHeaders`), as the plugin documents. Never in the Worker: the app's build
- * refuses a bundle that carries it (`build identity`, src/build/ProductionIdentity.rules.ts in the app).
+ * refuses a bundle that carries it (`markersIn`).
  *
  * **Example** (Open a session without signing in)
  *

@@ -6,6 +6,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -134,7 +135,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                 backgroundTasks: O.none(),
                 signInCodes: O.none(),
                 rateLimit: false,
-                apiReference: false
+                configureReference: identity
               })
             }).pipe(Layer.provide(settings))
           )

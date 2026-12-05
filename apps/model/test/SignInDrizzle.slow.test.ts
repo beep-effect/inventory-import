@@ -5,6 +5,7 @@ import type * as Cause from "effect/Cause"
 import type * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -41,7 +42,7 @@ layer(database, { timeout: "60 seconds" })("shared auth database", (it) => {
           rateLimit: false,
           backgroundTasks: O.none(),
           signInCodes: O.none(),
-          apiReference: false
+          configureReference: identity
         })
         const model = ModelSignIn({ secureCookies: false }).pipe(
           Layer.provide(authDatabaseOver(Effect.succeed(binding)))

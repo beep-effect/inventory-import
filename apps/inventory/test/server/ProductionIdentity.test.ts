@@ -39,8 +39,9 @@ describe("the production identity check", () => {
 })
 
 layer(NodeFileSystem.layer)("the production identity check on the installed Better Auth", (it) => {
-  it.effect("refuses Better Auth's Test Utils plugin by a string its installed code holds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses Better Auth's Test Utils plugin by a string its installed code holds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem> {
       const fs = yield* FileSystem.FileSystem
       // The plugin as the installed package ships it, beside the plugins entry the app's code imports.
       const plugin = new URL("./test-utils/index.mjs", import.meta.resolve("better-auth/plugins"))
