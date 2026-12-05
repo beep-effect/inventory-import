@@ -1,6 +1,6 @@
 /**
  * The laws that compare their ledger with main's, and what one of them answers when they run together in one process
- * (`bun run beep check ledger-laws`, goals/check-footprint, step 9). Main is no file turbo can hash, so none of them
+ * (`bun run beep check ledger-laws`). Main is no file turbo can hash, so none of them
  * is ever replayed; each used to be a process of its own that started the CLI, listed the tree and read every code
  * file again. Each is still a task of the tooling package's `turbo.json` and a script of its `package.json`, run by
  * hand by its own name; the check runs them through the one task `ledger-laws:check` instead.

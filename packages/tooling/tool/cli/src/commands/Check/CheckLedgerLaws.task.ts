@@ -1,6 +1,6 @@
 /**
  * `bun run beep check ledger-laws`: the laws that compare their ledger with main, one after another in this one
- * process, over one reading of the tree (goals/check-footprint, step 9). Each is run as `bun run beep laws <name>`
+ * process, over one reading of the tree. Each is run as `bun run beep laws <name>`
  * runs it, through its own command, and prints what it prints alone; its verdict follows under its task's name, and
  * the run fails when any law failed. Nothing here is cached: main is no file turbo can hash.
  *
@@ -8,7 +8,7 @@
  *
  * One after another, not side by side: a law reads and walks the tree on the one thread a process has, so running two
  * at once would only hold both laws' syntax trees in memory together. What they share is the reading
- * (`ReadOnce.service.ts`): git's list of the files, each file's text, and the start of the CLI, once instead of 46
+ * (`readOnce`): git's list of the files, each file's text, and the start of the CLI, once instead of 46
  * times.
  *
  * @packageDocumentation

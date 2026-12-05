@@ -54,7 +54,7 @@ export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Retu
 
 /**
  * What turbo runs for the laws: every law of `rootLaws`, but the laws that compare their ledger with main, which run
- * together in the one task `ledger-laws:check` (`CheckLedgerLaws.task.ts`, goals/check-footprint, step 9). Each of them
+ * together in the one task `ledger-laws:check` (`ledgerLaws`). Each of them
  * is still a law of `rootLaws` and a task of its own, run by hand by its name.
  *
  * @category programs

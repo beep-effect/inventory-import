@@ -84,6 +84,82 @@ add their trees together.
 What it gives up, as the decision says: turbo's per-law times. A failing law is still named on its own line and in
 the run's last line.
 
+## One run's log, in CI
+
+The pull request's run 47462549527, job "The root laws" (145491354862), at `19d2db5`: the first run of
+`ledger-laws:check`. It ran from 01:38:31 to 01:45:31, 418 s by turbo's record, beside `promises:check` (343 s) in
+`check laws`' first turbo run; the other laws took 208 s in the second. It failed, as it should have: two of its laws
+refused comments of this change, and the run named them under their own names and in its last line
+("2 of the 46 laws that compare their ledger with main failed: comment-paths:check, provenance:check"). Each law's
+line, as it printed them (they add up to 417 s):
+
+```text
+assertions:check passed in 58.6 s
+atom-builds:check passed in 12.6 s
+atom-names:check passed in 3.2 s
+block-files:check passed in 15.4 s
+cause-string:check passed in 45.0 s
+comment-paths:check FAILED in 21.0 s
+component-names:check passed in 3.0 s
+decision-pointers:check passed in 22.4 s
+defaults:check passed in 9.1 s
+diagnostics:check passed in 1.3 s
+die:check passed in 15.6 s
+dual:check passed in 38.9 s
+empty-checks:check passed in 8.2 s
+event-props:check passed in 1.6 s
+fast-refresh:check passed in 0.5 s
+fn-return:check passed in 13.2 s
+hazards:check passed in 5.7 s
+literal-aliases:check passed in 7.9 s
+loggers:check passed in 5.7 s
+metrics:check passed in 6.2 s
+module-folders:check passed in 0.8 s
+module-headers:check passed in 5.5 s
+native-arrays:check passed in 6.9 s
+opaque-structs:check passed in 7.3 s
+option-identity:check passed in 6.4 s
+or-die:check passed in 5.3 s
+pattern-keys:check passed in 0.6 s
+props-types:check passed in 0.6 s
+provenance:check FAILED in 10.1 s
+readonly:check passed in 6.6 s
+reporting:check passed in 4.4 s
+runs:check passed in 3.8 s
+schema-types:check passed in 9.5 s
+scopes:check passed in 4.4 s
+scripts:check passed in 0.2 s
+service-shape:check passed in 5.3 s
+span-keys:check passed in 4.4 s
+squash:check passed in 4.4 s
+swallow:check passed in 4.7 s
+test-asserts:check passed in 4.9 s
+test-bodies:check passed in 4.8 s
+unchecked:check passed in 3.3 s
+unions:check passed in 3.2 s
+unrun-examples:check passed in 8.3 s
+waits:check passed in 5.8 s
+words:check passed in 0.8 s
+```
+
+Beside it, main's push run 47461361454 (job 145487424136, at `a5d6212`, with `--force`), where the 46 were tasks of
+their own: `dual:check` took 203 s in a run of its own beside `promises:check` (343 s); the other 45 ran ten at a time,
+1,340 s of task time between them, from the first start to the last end in 256 s.
+
+| | Main, 46 tasks | This pull request, one task |
+| --- | --- | --- |
+| Task time of the 46 laws | 1,543 s (ten at a time on four cores, so each task's time includes waiting for a core) | 418 s |
+| Longest task of the job | `promises:check`, 343 s | `ledger-laws:check`, 418 s |
+| The job, start to end | 8 min 31 s | 7 min 36 s |
+
+The trade, then: the 46 laws cost about a quarter of the task time they cost ten at a time (418 s against 1,543 s,
+though task time under contention is not CPU time, which turbo's record does not hold), and the job's longest task
+is now this one, 75 s longer than `promises:check`, which it was before. Two runs are one sample each, on shared
+runners, so this is an observation, not a measurement. The slowest laws in one process were `assertions:check`
+(58.6 s, which runs oxlint), `cause-string:check` (45.0 s) and `dual:check` (38.9 s). Splitting the 46 between two
+processes would bring the longest task back under `promises:check`; that is a change to measure after the baseline,
+not one made here.
+
 ## Not verified
 
 Nothing here was run on the workstation: no `check ledger-laws`, no test, no type-check. CI runs the tests, the laws

@@ -300,7 +300,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
         file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, law)) : []
       )
       expect(task).toHaveLength(1)
-      // Replayed when nothing it reads changed (goals/check-footprint, step 9): no `cache: false`.
+      // Replayed when nothing it reads changed: no `cache: false`.
       expect(A.flatMap(task, (one) => O.toArray(one.cache))).toEqual([])
       // It waits for the patches to be installed, as every task that reads installed types does.
       expect(A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))).toContain("patches:installed")

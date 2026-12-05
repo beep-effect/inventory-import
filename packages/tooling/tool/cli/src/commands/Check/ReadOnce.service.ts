@@ -1,6 +1,6 @@
 /**
- * The repository read once, for the laws that run together in one process (`bun run beep check ledger-laws`,
- * goals/check-footprint, step 9): the same `Repo` contract, with each read that cannot change during a check made at
+ * The repository read once, for the laws that run together in one process (`bun run beep check ledger-laws`):
+ * the same `Repo` contract, with each read that cannot change during a check made at
  * most once and shared by every law that asks for it. A file's text, whether a path exists, a folder's files and
  * tree, the workspaces, and git's list of the files it would commit are each read once; everything else (a write, a
  * tool other than that list, a ledger compared with main) goes to the repository as it would. Each file's text is
