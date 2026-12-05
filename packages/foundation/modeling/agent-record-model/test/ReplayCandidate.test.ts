@@ -15,7 +15,14 @@ import * as Str from "effect/String"
 import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { CandidateStore, PutResult, layerMemory } from "@beep/agent-record-model/CandidateStore"
 import { RepositoryName } from "@beep/agent-record-model/Common"
-import { ReplayCandidate, candidateKey, loopPrefix, uncutWords } from "@beep/agent-record-model/ReplayCandidate"
+import {
+  ReplayCandidate,
+  candidateKey,
+  erasedSessionMark,
+  loopPrefix,
+  sessionName,
+  uncutWords
+} from "@beep/agent-record-model/ReplayCandidate"
 
 const marker = "PLANTED-MARKER-7f3a"
 const merge = Str.repeat("c", 40)
@@ -49,12 +56,15 @@ describe("ReplayCandidate", () => {
       expect(Str.startsWith(`${loopPrefix}candidates/example/widgets/${merge}/claude-code-`)(key)).toBe(true)
       expect(key).not.toContain(marker)
       expect(key).not.toContain(" ")
+      expect(Str.endsWith(`/${sessionName(candidate.session)}.json`)(key)).toBe(true)
+      expect(erasedSessionMark(candidate.session)).toBe(`erase/sessions/${sessionName(candidate.session)}`)
     })
   )
 
   it("says each reason a case could not be cut in words", () => {
     expect(uncutWords("SeveralSessions")).toContain("more than one session")
     expect(uncutWords("SegmentsMissing")).toContain("not in the record")
+    expect(uncutWords("Erased")).toContain("erased")
   })
 })
 

@@ -16,6 +16,7 @@ import { opEnvReferences } from "./OpReferences.stack.ts"
 const rebuildName = "AGENT_RECORD_REBUILD"
 const eraseName = "AGENT_RECORD_ERASE"
 const adminName = "AGENT_RECORD_ADMIN"
+const loopName = "AGENT_LOOP"
 
 /** The ingest Worker and its private bucket. */
 export default Alchemy.Stack(
@@ -23,13 +24,14 @@ export default Alchemy.Stack(
   {
     providers: Cloudflare.providers(),
     state: Cloudflare.state(),
-    secrets: [Secrets.DotEnv(), opEnvReferences(() => [adminName, rebuildName, eraseName])]
+    secrets: [Secrets.DotEnv(), opEnvReferences(() => [adminName, rebuildName, eraseName, loopName])]
   },
   Effect.gen(function* () {
     const bucket = yield* Cloudflare.R2.Bucket("Evidence")
     const admin = yield* Config.Redacted(adminName)
     const rebuild = yield* Config.Redacted(rebuildName)
     const erase = yield* Config.Redacted(eraseName)
+    const loop = yield* Config.Redacted(loopName)
     const erasePerson = yield* Config.String("ERASE_PERSON")
     const eraseMachine = yield* Config.String("ERASE_MACHINE")
     const from = yield* Config.String("QUIET_FROM")
@@ -49,6 +51,7 @@ export default Alchemy.Stack(
         ERASE_MACHINE: eraseMachine,
         AGENT_RECORD_ADMIN: admin,
         AGENT_RECORD_REBUILD: rebuild,
+        AGENT_LOOP: loop,
         QUIET_EMAIL: email,
         QUIET_FROM: from,
         QUIET_TO: to

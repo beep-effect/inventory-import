@@ -472,7 +472,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       limit
     }: ImportListQuery): Effect.fn.Return<
       { readonly drafts: ReadonlyArray<Draft>; readonly total: number },
-      S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
+      S.SchemaError | SqlError.SqlError | D1Error | Cause.NoSuchElementError
     > {
       const drafts = yield* findOpen({ org: organizationId, limit })
       const total = yield* countOpen(organizationId)
@@ -497,7 +497,7 @@ export const listsOf = (deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "c
       limit
     }: PastImportListQuery): Effect.fn.Return<
       { readonly imports: ReadonlyArray<PastImport>; readonly total: number },
-      StorageUnavailable | S.SchemaError | SqlError.SqlError | Cause.NoSuchElementError
+      StorageUnavailable | S.SchemaError | SqlError.SqlError | D1Error | Cause.NoSuchElementError
     > {
       // Read the last confirmation and count items from what is stored now, including after a take-back or edit.
       const bound = O.match(limit, { onNone: () => sql``, onSome: (maximum) => sql`LIMIT ${maximum}` })
