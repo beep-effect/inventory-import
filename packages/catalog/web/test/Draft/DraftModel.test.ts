@@ -526,7 +526,13 @@ it.effect(
   })
 )
 
-const installTabStorage = Effect.fnUntraced(function* () {
+type TabStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+
+const installTabStorage = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly writes: ReadonlyArray<string>; readonly storage: TabStorage },
+  never,
+  Scope.Scope
+> {
   const writes: Array<string> = []
   const saved = MutableHashMap.empty<string, string>()
   // The browser's Storage sets the order of its members.
@@ -544,7 +550,7 @@ const installTabStorage = Effect.fnUntraced(function* () {
     removeItem: (key: string) => {
       MutableHashMap.remove(saved, key)
     }
-  } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+  } satisfies TabStorage
   // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
   // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
   yield* Effect.acquireRelease(
