@@ -30,6 +30,7 @@ import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
 import type { RowView } from "../Draft/values/RowView.value.ts"
 import { GridScope } from "../Grid/ReviewGrid.atoms.ts"
 import { ReviewGrid } from "../Grid/ReviewGrid.component.tsx"
+import type { ReviewQueueProps } from "../Queue/ReviewQueue.component.tsx"
 import { ReviewQueue } from "../Queue/ReviewQueue.component.tsx"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
 import { ActivityPanel } from "./ActivityPanel.component.tsx"
@@ -71,11 +72,13 @@ import {
 } from "./ReviewTableOptions.component.tsx"
 import { ReviewToolbar } from "./ReviewToolbar.component.tsx"
 import { ToolButton } from "./ToolButton.component.tsx"
+import type { WorkListProps } from "./WorkList.component.tsx"
 import { WorkList } from "./WorkList.component.tsx"
 import type { Activity } from "./values/Activity.value.ts"
 import { FilterId } from "./values/FilterId.value.ts"
 import type { ImportResult } from "./values/ImportResult.value.ts"
 import { Layout } from "./values/Layout.value.ts"
+import type { ListMode } from "./values/ListMode.value.ts"
 import type { Problem } from "./values/Problem.value.ts"
 import type { ProblemKind } from "./values/ProblemKind.value.ts"
 import type { ReviewColumn } from "./values/ReviewColumn.value.ts"
@@ -295,6 +298,127 @@ function RegionWithGrid(props: WithTable) {
   )
 }
 
+/** The phone uses the blocked-row count on the Cannot tab and the opening decision count on the other tabs. */
+function PhoneQueue(props: Pick<ReviewQueueProps, "loading" | "undo" | "caption" | "empty" | "cellEditor">) {
+  const region = useAtomValue(RegionScope.use())
+  const filter = useAtomValue(region.filter)
+  const counts = useAtomValue(region.counts)
+  const left = useAtomValue(region.left)
+  const opened = useAtomValue(region.opened)
+  const blocked = FilterId.is.Cannot(filter)
+  return (
+    <ReviewQueue
+      {...props}
+      blocked={blocked}
+      deciding={FilterId.is.Needs(filter) || (blocked && counts.blocked > 0)}
+      progress={
+        blocked
+          ? { total: counts.blocked, left: counts.blocked }
+          : {
+              total: O.match(opened, { onNone: () => left, onSome: (opening) => opening.decisions }),
+              left
+            }
+      }
+      onSplit={(groupId) => region.change((before) => ({ split: HashSet.add(before.split, groupId) }))}
+    />
+  )
+}
+
+function PhoneFooter(props: {
+  readonly waits: boolean
+  readonly finished: boolean
+  readonly tally: React.ReactNode
+  readonly said: string
+  readonly action: React.ReactNode
+}) {
+  return (
+    <div className="flex h-16 flex-none items-center gap-2 px-4">
+      <p
+        role="status"
+        className={
+          props.waits || props.finished
+            ? "sr-only"
+            : "line-clamp-2 min-w-0 flex-1 text-sm leading-tight text-muted-foreground tabular-nums"
+        }
+      >
+        {props.tally}
+      </p>
+      {props.finished ? null : <span className="flex-1" />}
+      <span role="status" className="sr-only">
+        {props.said}
+      </span>
+      {props.action}
+    </div>
+  )
+}
+
+type RegionFrameProps = {
+  readonly heading: React.ReactNode
+  readonly loading: boolean
+  readonly failure: React.ReactElement | null
+  readonly children: React.ReactNode
+}
+
+function PhoneFrame(
+  props: RegionFrameProps & {
+    readonly columns: React.ReactNode
+    readonly actions: React.ReactNode
+    readonly filters: React.ReactNode
+  }
+) {
+  return (
+    <>
+      <div className="flex flex-none items-center gap-1 px-4 pt-2 pb-1">
+        <div className="min-w-0 flex-1">{props.heading}</div>
+        {props.loading || props.failure !== null ? null : props.columns}
+        {props.actions}
+      </div>
+      {props.failure ?? (
+        <>
+          <div className="flex-none px-4 pb-2">
+            {props.loading ? <Skeleton className="h-11 w-full" /> : props.filters}
+          </div>
+          {props.children}
+        </>
+      )}
+    </>
+  )
+}
+
+function TableFrame(props: RegionFrameProps & { readonly summary: React.ReactNode }) {
+  return (
+    <>
+      <div className="flex flex-none flex-col px-4 pt-3 pb-2 sm:px-6">
+        {props.heading}
+        {props.loading ? <Skeleton className="mt-1 h-4 w-48" /> : props.summary}
+      </div>
+      <div className="mx-4 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border sm:mx-6">
+        {props.failure ?? props.children}
+      </div>
+    </>
+  )
+}
+
+/** A wide table puts its work list beside the rows. A shorter table puts it above them. */
+function TableWithWorkList({
+  mode,
+  children,
+  ...list
+}: Omit<WorkListProps, "mode"> & {
+  readonly mode: O.Option<ListMode>
+  readonly children: React.ReactNode
+}) {
+  return (
+    <>
+      {O.contains(mode, "Chips") ? <WorkList {...list} mode="Chips" /> : null}
+      <div className="flex min-h-0 flex-1">
+        {O.contains(mode, "Rail") ? <WorkList {...list} mode="Rail" /> : null}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+      </div>
+    </>
+  )
+}
+
 function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const reader = useAtomValue(ReaderScope.use())
   const say = reader.words.say(regionControls)
@@ -328,7 +452,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const narrow = Layout.is.Narrow(layout)
   const titleId = React.useId()
   const loading = O.exists(load, LoadState.$is("Loading"))
-  const failed = O.isSome(failure)
   const readOnly = useAtomValue(region.input.readOnly)
   useAtomMount(readOnly ? noKeys : regionTable.keys)
   // After a decision focus goes to the next row that needs one; after an undo, back to the row.
@@ -347,8 +470,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const setWhyOpen = (next: boolean) => change(() => ({ whyOpen: next }))
   const setConfirmOpen = (next: boolean) => change(() => ({ confirmOpen: next }))
   const setSearch = (next: string) => change(() => ({ search: next }))
-  const setSplit = (update: (before: HashSet.HashSet<string>) => HashSet.HashSet<string>) =>
-    change((before) => ({ split: update(before.split) }))
 
   const problemKinds = useAtomValue(region.input.problemKinds)
   const rows = useAtomValue(region.input.rows)
@@ -356,7 +477,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const words = useAtomValue(region.words)
   const views = useAtomValue(region.views)
   const counts = useAtomValue(region.counts)
-  const left = useAtomValue(region.left)
   const opened = useAtomValue(region.opened)
   const filter = useAtomValue(region.filter)
   const work = useAtomValue(region.work)
@@ -615,141 +735,75 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       />
     )
 
-  if (narrow) {
-    return (
-      <>
-        <section
-          ref={region.attach}
-          data-review-region={region.id}
-          aria-labelledby={titleId}
-          className="flex h-full min-h-0 flex-col"
-        >
-          <div className="flex flex-none items-center gap-1 px-4 pt-2 pb-1">
-            <div className="min-w-0 flex-1">{heading}</div>
-            {loading || failed ? null : columnsMenu}
-            {whyButton}
-            {activityButton}
-          </div>
-          {failed ? (
-            failureNode
-          ) : (
-            <>
-              <div className="flex-none px-4 pb-2">{loading ? <Skeleton className="h-11 w-full" /> : filterGroup}</div>
-              <ReviewQueue
-                deciding={FilterId.is.Needs(filter) || (FilterId.is.Cannot(filter) && counts.blocked > 0)}
-                blocked={FilterId.is.Cannot(filter)}
-                progress={
-                  FilterId.is.Cannot(filter)
-                    ? { total: counts.blocked, left: counts.blocked }
-                    : { total: O.match(opened, { onNone: () => left, onSome: (opened) => opened.decisions }), left }
-                }
-                onSplit={(groupId) => setSplit((before) => HashSet.add(before, groupId))}
-                undo={undoButton}
-                loading={loading}
-                caption={caption}
-                empty={empty}
-                cellEditor={cellEditor}
-              />
-              <div className="flex h-16 flex-none items-center gap-2 px-4">
-                <p
-                  role="status"
-                  // A finished review's words need the line: the counts are then read out only.
-                  className={
-                    waits || finished
-                      ? "sr-only"
-                      : "line-clamp-2 min-w-0 flex-1 text-sm leading-tight text-muted-foreground tabular-nums"
-                  }
-                >
-                  {tally}
-                </p>
-                {finished ? null : <span className="flex-1" />}
-                <span role="status" className="sr-only">
-                  {said}
-                </span>
-                {importButtonNode}
-              </div>
-            </>
-          )}
-          {activityPanel}
-          {whyPanel}
-          {confirmStep}
-        </section>
-      </>
-    )
-  }
-
-  return (
+  const panelButtons = (
     <>
-      <section
-        ref={region.attach}
-        data-review-region={region.id}
-        aria-labelledby={titleId}
-        className="flex h-full min-h-0 flex-col"
-      >
-        <div className="flex flex-none flex-col px-4 pt-3 pb-2 sm:px-6">
-          {heading}
-          {loading ? <Skeleton className="mt-1 h-4 w-48" /> : titleLine}
-        </div>
-        <div className="mx-4 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border sm:mx-6">
-          {failed ? (
-            failureNode
-          ) : (
-            <>
-              <ReviewToolbar
-                wide={Layout.is.Wide(layout)}
-                loading={loading}
-                readOnly={readOnly}
-                search={searchField}
-                views={filterGroup}
-                history={undoButton}
-                tableOptions={
-                  <>
-                    {columnsMenu}
-                    <ReviewTableOptionsFacets region={region} table={table} />
-                  </>
-                }
-                density={<ReviewTableOptionsDensity />}
-                download={download}
-                panels={
-                  <>
-                    {whyButton}
-                    {activityButton}
-                  </>
-                }
-                importAction={importButtonNode}
-              />
-              {O.contains(listMode, "Chips") ? (
-                <WorkList items={work} active={activeKind} onPick={pickKind} mode="Chips" />
-              ) : null}
-              <div className="flex min-h-0 flex-1">
-                {O.contains(listMode, "Rail") ? (
-                  <WorkList items={work} active={activeKind} onPick={pickKind} mode="Rail" />
-                ) : null}
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col">{tableNode}</div>
-              </div>
-              <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
-                <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
-                  {tally}
-                </p>
-                <span role="status" className="sr-only">
-                  {said}
-                </span>
-                <ReviewFiltersNextDecision
-                  readOnly={readOnly}
-                  loading={loading}
-                  remaining={counts.needs}
-                  filter={filter}
-                  chooseFilter={chooseFilter}
-                  next={() => step(false)}
-                />
-              </div>
-            </>
-          )}
-        </div>
-        {activityPanel}
-        {whyPanel}
-        {confirmStep}
-      </section>
+      {whyButton}
+      {activityButton}
     </>
+  )
+  return (
+    <section
+      ref={region.attach}
+      data-review-region={region.id}
+      aria-labelledby={titleId}
+      className="flex h-full min-h-0 flex-col"
+    >
+      {narrow ? (
+        <PhoneFrame
+          heading={heading}
+          loading={loading}
+          failure={failureNode}
+          columns={columnsMenu}
+          actions={panelButtons}
+          filters={filterGroup}
+        >
+          <PhoneQueue undo={undoButton} loading={loading} caption={caption} empty={empty} cellEditor={cellEditor} />
+          <PhoneFooter waits={waits} finished={finished} tally={tally} said={said} action={importButtonNode} />
+        </PhoneFrame>
+      ) : (
+        <TableFrame heading={heading} loading={loading} failure={failureNode} summary={titleLine}>
+          <ReviewToolbar
+            wide={Layout.is.Wide(layout)}
+            loading={loading}
+            readOnly={readOnly}
+            search={searchField}
+            views={filterGroup}
+            history={undoButton}
+            tableOptions={
+              <>
+                {columnsMenu}
+                <ReviewTableOptionsFacets region={region} table={table} />
+              </>
+            }
+            density={<ReviewTableOptionsDensity />}
+            download={download}
+            panels={panelButtons}
+            importAction={importButtonNode}
+          />
+          <TableWithWorkList items={work} active={activeKind} onPick={pickKind} mode={listMode}>
+            {tableNode}
+          </TableWithWorkList>
+          <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
+            <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
+              {tally}
+            </p>
+            <span role="status" className="sr-only">
+              {said}
+            </span>
+            <ReviewFiltersNextDecision
+              readOnly={readOnly}
+              loading={loading}
+              remaining={counts.needs}
+              filter={filter}
+              chooseFilter={chooseFilter}
+              next={() => step(false)}
+            />
+          </div>
+        </TableFrame>
+      )}
+      {activityPanel}
+      {whyPanel}
+      {confirmStep}
+    </section>
   )
 }
