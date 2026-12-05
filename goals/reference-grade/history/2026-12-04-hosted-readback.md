@@ -373,6 +373,12 @@ GitHub merged #1151 as `9b12f118` at 04:47 UTC on December 5. The two-reviewer j
 At 05:04 UTC the [main-push run](https://github.com/beep-effect/inventory-import/actions/runs/47480476334)
 was queued. The reference still pointed to `9a934f2d`, seven commits behind the merge.
 
+The main push for #1151 passed on its first attempt. At 06:53 UTC on December 5, GitHub returned
+`5ad93a5bb666e45c41941dbe6a6f8b413ad396c3` for `refs/heads/reference`. The merge was an
+[ancestor of that commit](https://github.com/beep-effect/inventory-import/compare/9b12f118c44ffa2425971a3b93838334159b5378...5ad93a5bb666e45c41941dbe6a6f8b413ad396c3), and
+[main CI at the pin](https://github.com/beep-effect/inventory-import/actions/runs/47488945299) passed on its
+first attempt. The orchestrator received the full SHA for the fresh item-field trial.
+
 The review-rule trial at `8138ca42` opened [draft #1120](https://github.com/beep-effect/inventory-import/pull/1120).
 Its first run named the assertions that replace test fallbacks. Its second named a schema transformation for
 normalization and flagged a test file for formatting. The agent used an exact match on trimmed text and
