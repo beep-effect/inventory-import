@@ -145,13 +145,25 @@ const totalOf = <T extends PropertyTypeKind>(
   tag: T,
   value: unknown,
   property: PropertyDescription,
-  expected: string
+  mismatch: () => Drawn
 ): Drawn => {
   const guard: P.Refinement<unknown, DecodedValue[T]> = isValue[tag]
-  return cell !== undefined && guard(value) && isValueOf(property.definition.dataType)(value)
-    ? Drawn.Shown({ element: element(cell, value, property) })
-    : Drawn.Mismatch({ expected })
+  return O.match(O.fromUndefinedOr(cell), {
+    onNone: mismatch,
+    onSome: (found) =>
+      guard(value) && isValueOf(property.definition.dataType)(value)
+        ? Drawn.Shown({ element: element(found, value, property) })
+        : mismatch()
+  })
 }
+
+// A draw that does not match, named by what the column expected: the type's own name where it has one, else its data
+// type's.
+const mismatchOf = (identity: O.Option<string>, dataType: string) => (): Drawn =>
+  O.match(identity, {
+    onNone: () => Drawn.Mismatch({ expected: dataType }),
+    onSome: (expected) => Drawn.Mismatch({ expected })
+  })
 
 // The floor's words for a value of a data type, when its entry says it in words; generic, as `drawByDataType`.
 const floorSentence = <T extends PropertyTypeKind>(
@@ -342,27 +354,37 @@ export type CellFor<Cells, V> = {
 const valueEntryOf = <A, T extends PropertyTypeKind>(type: ValueType<A, T>, entry?: Entry<A, T>): ValueEntry => {
   // Built once for the entry, never on a draw.
   const is = S.is(type.schema)
-  const expected: string = O.getOrElse(type.identity, () => type.dataType)
-  if (entry === undefined) {
-    return new ValueEntry(
-      type,
-      (value, property, floor) =>
-        is(value) ? drawByDataType(floor, type.dataType, value, property) : Drawn.Mismatch({ expected }),
-      () => Drawn.Mismatch({ expected }),
-      O.none(),
-      [],
-      O.none(),
-      O.none()
-    )
-  }
+  const mismatch = mismatchOf(type.identity, type.dataType)
+  return O.match(O.fromUndefinedOr(entry), {
+    onNone: () =>
+      new ValueEntry(
+        type,
+        (value, property, floor) => (is(value) ? drawByDataType(floor, type.dataType, value, property) : mismatch()),
+        mismatch,
+        O.none(),
+        [],
+        O.none(),
+        O.none()
+      ),
+    onSome: (entry) => entryOf(type, entry, is, mismatch)
+  })
+}
+
+// One value type's entry where `Kit.valueType` is given how to draw it.
+const entryOf = <A, T extends PropertyTypeKind>(
+  type: ValueType<A, T>,
+  entry: Entry<A, T>,
+  is: (value: unknown) => value is A,
+  mismatch: () => Drawn
+): ValueEntry => {
   const policy = withinPolicy(type.dataType, entry)
   return new ValueEntry(
     type,
     (value, property) =>
       is(value) && isValueOf(property.definition.dataType)(value)
         ? Drawn.Shown({ element: element(entry.cell, value, property) })
-        : Drawn.Mismatch({ expected }),
-    (value, property) => totalOf(entry.total, type.dataType, value, property, expected),
+        : mismatch(),
+    (value, property) => totalOf(entry.total, type.dataType, value, property, mismatch),
     O.some(policy.kept),
     A.map(A.match(policy.dropped, { onEmpty: () => [], onNonEmpty: (offers) => [offers] }), (offers) =>
       ValueTypeProblem.cases.OffersOutsidePolicy.make({ identity: type.identity, dataType: type.dataType, offers })
@@ -393,7 +415,7 @@ const register = (
     onNonEmpty: (fields) => Result.fail(fields),
     onEmpty: () =>
       Result.map(Result.all({ value, reads }), ({ value: classified, reads }) => {
-        const expected: string = O.getOrElse(identifier, () => classified.dataType.type)
+        const mismatch = mismatchOf(identifier, classified.dataType.type)
         return new CellEntry(
           name,
           classified.dataType,
@@ -413,10 +435,10 @@ const register = (
           (drawn, property, row) =>
             isValueOf(property.definition.dataType)(drawn)
               ? O.match(cell.element(drawn, property, row), {
-                  onNone: () => Drawn.Mismatch({ expected }),
+                  onNone: mismatch,
                   onSome: (element) => Drawn.Shown({ element })
                 })
-              : Drawn.Mismatch({ expected }),
+              : mismatch(),
           cell.words
         )
       })

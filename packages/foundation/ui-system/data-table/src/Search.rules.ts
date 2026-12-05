@@ -15,6 +15,7 @@ import { PropertyType } from "@beep/table-schema/Property"
 
 import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
+import { saidOf } from "./Said.rules.ts"
 
 // Text matches with capitals and accents ignored, and no further (decision
 // text-matches-with-capitals-and-accents-ignored): both sides are decomposed (NFD), their combining marks removed and
@@ -70,9 +71,13 @@ export const searchColumn = <Row, A>(column: {
   readonly reader: PropertyReader<Row, A>
   readonly words?: (stored: string) => string
 }): SearchColumn<Row> => {
-  const words = column.words ?? ((stored: string) => stored)
+  // Each stored text in the column's words where it gives them, else as stored.
+  const read = O.match(O.fromUndefinedOr(column.words), {
+    onNone: () => textsOf,
+    onSome: (words) => flow(textsOf, A.map(words))
+  })
   return {
-    texts: (row) => O.match(column.reader.value(row), { onNone: A.empty<string>, onSome: flow(textsOf, A.map(words)) })
+    texts: (row) => O.match(column.reader.value(row), { onNone: A.empty<string>, onSome: read })
   }
 }
 
@@ -138,11 +143,7 @@ export const searchColumnsOf = <Row>(table: {
           O.map((reader) =>
             searchColumn({
               reader,
-              words: (stored: string) =>
-                column.words.pipe(
-                  O.flatMap((say) => say(stored)),
-                  O.getOrElse(() => stored)
-                )
+              words: (stored: string) => saidOf(column, stored).text
             })
           ),
           O.toArray

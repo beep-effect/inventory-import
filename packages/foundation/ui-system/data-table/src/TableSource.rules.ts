@@ -76,7 +76,10 @@ export const TableSource = {
               rows,
               metadata,
               options,
-              within: O.getOrUndefined(withinFilter(query, metadata, today, O.some(property)))
+              ...O.match(withinFilter(query, metadata, today, O.some(property)), {
+                onNone: () => ({}),
+                onSome: (within) => ({ within })
+              })
             })
             const results = A.map(
               requests,

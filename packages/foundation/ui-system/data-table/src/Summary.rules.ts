@@ -164,8 +164,8 @@ export const summarize: {
       const keyOfRow = (row: Row): string =>
         key.pipe(
           O.flatMap((reader) => reader.value(row)),
-          O.map((value) => (P.isString(value) ? value : String(value))),
-          O.getOrElse(() => "")
+          // A row with no key is listed under the empty key.
+          O.match({ onNone: () => "", onSome: (value) => (P.isString(value) ? value : String(value)) })
         )
       const groups = Result.flatMap(collect(A.map(request.groupBy, (level) => levelReader(held, level))), (levels) =>
         groupTree(
@@ -181,16 +181,13 @@ export const summarize: {
         A.appendAll(refusalsOf(totals), refusalsOf(coverage)),
         totals.pipe(refusalsOf, A.isReadonlyArrayNonEmpty) ? [] : refusalsOf(groups)
       )
-      return A.isReadonlyArrayNonEmpty(refused)
-        ? Result.fail(refused)
-        : Result.succeed(
-            TableSummary.make({
-              rows: rows.length,
-              totals: Result.getOrElse(totals, A.empty),
-              coverage: Result.getOrElse(coverage, A.empty),
-              groups: Result.getOrElse(groups, A.empty)
-            })
+      return A.match(refused, {
+        onNonEmpty: (all): Summed<TableSummary> => Result.fail(all),
+        onEmpty: () =>
+          Result.map(Result.all({ totals, coverage, groups }), (parts) =>
+            TableSummary.make({ rows: rows.length, ...parts })
           )
+      })
     }
   })
 })

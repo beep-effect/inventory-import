@@ -155,9 +155,11 @@ export const measuredPitch: {
           (sample) => sample.pitch
         )
       )
+    // Each pitch measured is laid over the one held.
     return LinePitch.make({
-      item: O.getOrElse(of("Item"), () => now.item),
-      group: O.getOrElse(of("Group"), () => now.group)
+      ...now,
+      ...O.match(of("Item"), { onNone: () => ({}), onSome: (item) => ({ item }) }),
+      ...O.match(of("Group"), { onNone: () => ({}), onSome: (group) => ({ group }) })
     })
   }
 )

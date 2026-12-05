@@ -9,6 +9,10 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
+
+// The first column's place, where the title column is drawn when the title property is not.
+const firstColumn = 0
 
 /**
  * The place of the title column among the drawn columns, each given as the property it shows (none for a column the
@@ -22,8 +26,13 @@ export const titleAt: {
   (title: string): (drawn: ReadonlyArray<O.Option<string>>) => number
   (drawn: ReadonlyArray<O.Option<string>>, title: string): number
 } = dual(2, (drawn: ReadonlyArray<O.Option<string>>, title: string): number =>
-  O.getOrElse(
-    A.findFirstIndex(drawn, (property) => O.exists(property, (name) => name === title)),
-    () => 0
+  // The places in the order they are preferred: each where the title is drawn, then the first column.
+  A.headNonEmpty(
+    A.append(
+      A.filterMap(drawn, (property, at) =>
+        O.exists(property, (name) => name === title) ? Result.succeed(at) : Result.failVoid
+      ),
+      firstColumn
+    )
   )
 )

@@ -35,13 +35,46 @@ const readColumn = (
 ): Result.Result<ColumnDefinition, AnnotationProblem> =>
   O.match(R.get(fields, name), {
     onNone: () => Result.fail(problem.ListedFieldMissing.make({ field: name })),
-    onSome: (field) => {
-      const annotation = S.resolveAnnotationsKey(field)?.dataTableColumn
-      return annotation === undefined || isColumnAnnotation(annotation)
-        ? Result.succeed(ColumnDefinition.make({ ...annotation, property: name, access: ColumnAccess.Enum.Reads }))
-        : Result.fail(problem.AnnotationNotRead.make({ field: name }))
+    onSome: (field) =>
+      O.match(O.fromUndefinedOr(S.resolveAnnotationsKey(field)?.dataTableColumn), {
+        onNone: () => Result.succeed(ColumnDefinition.make({ property: name, access: ColumnAccess.Enum.Reads })),
+        onSome: (annotation) =>
+          isColumnAnnotation(annotation)
+            ? Result.succeed(ColumnDefinition.make({ ...annotation, property: name, access: ColumnAccess.Enum.Reads }))
+            : Result.fail(problem.AnnotationNotRead.make({ field: name }))
+      })
+  })
+
+// The row's default table from its table annotation, once that is read.
+const fromTableAnnotation = (row: AnnotatedRow, keep: TableKeep, annotation: TableAnnotation): AnnotationResult => {
+  const fields: S.Struct.Fields = row.fields
+  const columns = A.map(annotation.columns, (name) => readColumn(fields, name))
+  const notListed = A.flatMap(R.toEntries(fields), ([name, field]) => {
+    const annotated = O.isSome(O.fromUndefinedOr(S.resolveAnnotationsKey(field)?.dataTableColumn))
+    return annotated && !A.some(annotation.columns, (column) => column === name)
+      ? [problem.AnnotatedNotListed.make({ field: name })]
+      : []
+  })
+  const problems = A.appendAll(A.getFailures(columns), notListed)
+  return A.match(problems, {
+    onNonEmpty: (all) => Result.fail(all),
+    onEmpty: () => {
+      // The row's name from its schema's identifier; a schema with none names its row "Row".
+      const named = (objectType: ObjectTypeApiName) =>
+        readDefinition({
+          objectType,
+          keep,
+          derived: [],
+          columns: A.getSuccesses(columns),
+          opening: annotation.opening
+        }).pipe(Result.mapError((error) => A.of(problem.DefinitionNotRead.make({ issue: error.message }))))
+      return O.match(readObjectName(SchemaAST.resolveIdentifier(SchemaAST.toType(row.ast))), {
+        onNone: () => named(ObjectTypeApiName.make("Row")),
+        onSome: named
+      })
     }
   })
+}
 
 /**
  * Reads the row's own default table, using the caller's choice of where to keep its state.
@@ -53,41 +86,20 @@ const readColumn = (
 export const definitionFromAnnotations: {
   (keep: TableKeep): (row: AnnotatedRow) => AnnotationResult
   (row: AnnotatedRow, keep: TableKeep): AnnotationResult
-} = dual(2, (row: AnnotatedRow, keep: TableKeep): AnnotationResult => {
-  const annotation = S.resolveAnnotations(row)?.dataTable
-  if (annotation === undefined) {
-    return Result.fail(
-      A.of(
-        row.ast.annotations?.dataTable === undefined
-          ? problem.TableAnnotationMissing.make({})
-          : problem.TableAnnotationHidden.make({})
-      )
-    )
-  }
-  if (!isTableAnnotation(annotation)) {
-    return Result.fail(A.of(problem.TableAnnotationNotRead.make({})))
-  }
-
-  const fields: S.Struct.Fields = row.fields
-  const columns = A.map(annotation.columns, (name) => readColumn(fields, name))
-  const notListed = A.flatMap(R.toEntries(fields), ([name, field]) => {
-    const annotated = S.resolveAnnotationsKey(field)?.dataTableColumn !== undefined
-    return annotated && !A.some(annotation.columns, (column) => column === name)
-      ? [problem.AnnotatedNotListed.make({ field: name })]
-      : []
+} = dual(2, (row: AnnotatedRow, keep: TableKeep): AnnotationResult =>
+  O.match(O.fromUndefinedOr(S.resolveAnnotations(row)?.dataTable), {
+    onNone: (): AnnotationResult =>
+      O.fromUndefinedOr(row.ast.annotations?.dataTable).pipe(
+        O.match({
+          onNone: () => problem.TableAnnotationMissing.make({}),
+          onSome: () => problem.TableAnnotationHidden.make({})
+        }),
+        A.of,
+        Result.fail
+      ),
+    onSome: (annotation) =>
+      isTableAnnotation(annotation)
+        ? fromTableAnnotation(row, keep, annotation)
+        : Result.fail(A.of(problem.TableAnnotationNotRead.make({})))
   })
-  const problems = A.appendAll(A.getFailures(columns), notListed)
-  return A.match(problems, {
-    onNonEmpty: (all) => Result.fail(all),
-    onEmpty: () =>
-      readDefinition({
-        objectType: O.getOrElse(readObjectName(SchemaAST.resolveIdentifier(SchemaAST.toType(row.ast))), () =>
-          ObjectTypeApiName.make("Row")
-        ),
-        keep,
-        derived: [],
-        columns: A.getSuccesses(columns),
-        opening: annotation.opening
-      }).pipe(Result.mapError((error) => A.of(problem.DefinitionNotRead.make({ issue: error.message }))))
-  })
-})
+)

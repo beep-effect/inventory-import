@@ -23,6 +23,7 @@ import { isValue } from "@beep/table-schema/ValueBehavior"
 
 import type { Metadata, PropertyReader } from "./Metadata.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
+import { saidOf } from "./Said.rules.ts"
 
 /**
  * Text in the person's language (decision text-sorts-in-the-persons-language): one collator, letters compared without
@@ -220,12 +221,16 @@ export const shownOrder: {
   4,
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
     O.match(
-      A.findFirst(PropertyType.guards.String(type) ? (reading.words ?? []) : [], (entry) => entry.property === name),
+      O.fromUndefinedOr(reading.words).pipe(
+        O.filter(() => PropertyType.guards.String(type)),
+        O.flatMap(A.findFirst((entry) => entry.property === name))
+      ),
       {
         onNone: () => own,
         onSome: (entry) =>
-          Order.mapInput(textOrder(reading.locale), (value: unknown) =>
-            O.getOrElse(entry.say(value), () => (P.isString(value) ? value : String(value)))
+          Order.mapInput(
+            textOrder(reading.locale),
+            (value: unknown) => saidOf({ words: O.some(entry.say) }, value).text
           )
       }
     )
@@ -289,7 +294,7 @@ export const orderFor: {
                   keyOrder(
                     read,
                     shownOrder(found.order, key.property, reader.definition.dataType, reading),
-                    O.getOrElse(key.direction, () => "Asc") === "Desc"
+                    O.contains(key.direction, "Desc")
                   )
                 )
               }

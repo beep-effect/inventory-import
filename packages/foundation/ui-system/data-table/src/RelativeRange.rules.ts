@@ -60,12 +60,13 @@ export const daysOf: {
   (range: RelativeRange, today: string): RangeDays
 } = dual(2, (range: RelativeRange, today: string): RangeDays => rangeDays[range](dayAt(today)))
 
-// The filter of one column kept within its range today.
-const rangeFilter = <Row>(
+// The filters of one column kept within its range today, ANDed with the others: the range's own, or one that keeps no
+// row where the column cannot hold the range.
+const rangeFilters = <Row>(
   metadata: Metadata<Row>,
   today: string,
   { property, range }: WithinRange
-): FilterModel.ObjectFilter => {
+): ReadonlyArray<FilterModel.ObjectFilter> => {
   const days = daysOf(range, today)
   const type = O.map(
     A.findFirst(metadata.ordered, (reader) => reader.name === property),
@@ -81,10 +82,12 @@ const rangeFilter = <Row>(
             )
           : O.none()
     ),
-    O.getOrElse(
+    O.match({
       // Nothing is both before and after the same day: the range keeps no row.
-      () => FilterBehavior.every([FilterBehavior.lt(property, days.from), FilterBehavior.gt(property, days.from)])
-    )
+      onNone: () =>
+        A.of(FilterBehavior.every([FilterBehavior.lt(property, days.from), FilterBehavior.gt(property, days.from)])),
+      onSome: A.of
+    })
   )
 }
 
@@ -118,7 +121,7 @@ export const withinFilter: {
   ): O.Option<FilterModel.ObjectFilter> => {
     const kept = A.filter(query.within, (found) => !O.contains(except, found.property))
     return A.isReadonlyArrayNonEmpty(kept)
-      ? O.some(FilterBehavior.every(A.map(kept, (found) => rangeFilter(metadata, today, found))))
+      ? O.some(FilterBehavior.every(A.flatMap(kept, (found) => rangeFilters(metadata, today, found))))
       : O.none()
   }
 )
