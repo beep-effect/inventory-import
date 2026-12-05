@@ -79,9 +79,13 @@ old folders' attribution), the changed `PrePushPlan.test.ts` and `CheckRecorder.
 run first in CI. Not verified: that writing to a closed terminal while the finalizers run after `SIGHUP` does not
 stop them.
 
-CI then passed, the 23 cases of `PrePushLeases.test.ts` among them. CI never runs the hook, so the pull request merges
-only after the checks below have run on the host, once the baseline is recorded
-([the decision](../../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-the-hook-clean-up-merges-after-its-host-checks.md)).
+CI then passed, the 23 cases of `PrePushLeases.test.ts` among them. CI never runs the hook. Benjamin first chose that
+the pull request merge only after the checks below had run on the host, then that it merge on CI with those checks
+following at once, their fixes in a pull request of their own
+([the decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-hook-clean-up-merges-before-its-host-checks.md)):
+the step that changes the caches waits on this one. Nothing of it ran on the host before the merge: the draft was
+made ready without the local preflight, as Benjamin chose for every draft green on CI that night. The new code's
+first real run is the first of the checks below, and the step stays at `doing` until they have passed.
 
 ## The kill test, to run on the host
 

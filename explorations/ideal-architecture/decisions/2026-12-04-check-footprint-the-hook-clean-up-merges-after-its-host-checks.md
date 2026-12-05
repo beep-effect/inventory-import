@@ -2,7 +2,7 @@
 type: Decision
 title: "The hook's clean-up merges after its checks on the workstation, not on CI alone"
 date: 2026-12-04
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Host checks first"
 answer: "Host checks first"
 decides: goals/check-footprint#2
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-05-check-footprint-the-hook-clean-up-merges-before-its-host-checks"
 ---
 
 I chose that the pull request moving the pre-push hook's clones to a lease folder on disk merges only after its
