@@ -401,7 +401,25 @@ export declare namespace XlsxUnreadable {
  */
 export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Error", "Date", "Unreadable"])
   .mapMembers(() => Tuple.make(XlsxBlank, XlsxText, XlsxNumber, XlsxBoolean, XlsxError, XlsxDate, XlsxUnreadable))
-  .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxValue", { description: "What a cell holds" }))
+  .pipe(
+    S.toTaggedUnion("kind"),
+    $I.annotate("XlsxValue", { description: "What a cell holds" }),
+    withStatics((schema) => ({
+      /** Whether the value counts as data for sheet bounds and row counts. */
+      holdsSomething: schema.matchOrElse(
+        { Blank: () => false, Unreadable: () => false, Text: ({ text }) => Str.isNonEmpty(text) },
+        () => true
+      ),
+      /** The heading contributed by a value in the first row of a record sheet. */
+      recordHeading: schema.matchOrElse(
+        {
+          Text: ({ text }) => O.liftPredicate(text, Str.isNonEmpty),
+          Number: ({ value }) => O.some(renderGeneral(value))
+        },
+        O.none<string>
+      )
+    }))
+  )
 
 /**
  * Runtime type of {@link XlsxValue}.
@@ -421,33 +439,6 @@ export declare namespace XlsxValue {
     | XlsxDate.Encoded
     | XlsxUnreadable.Encoded
 }
-
-/**
- * Whether a value is something a person would count as data: not blank, not empty text, not unreadable.
- *
- * @category utilities
- */
-export const holdsSomething = (value: XlsxValue): boolean =>
-  XlsxValue.matchOrElse(
-    value,
-    {
-      Blank: () => false,
-      Unreadable: () => false,
-      Text: ({ text }) => Str.isNonEmpty(text)
-    },
-    () => true
-  )
-
-/** The heading contributed by a value in the first row of a record sheet. */
-export const recordHeading = (value: XlsxValue): O.Option<string> =>
-  XlsxValue.matchOrElse(
-    value,
-    {
-      Text: ({ text }) => O.liftPredicate(text, Str.isNonEmpty),
-      Number: ({ value }) => O.some(renderGeneral(value))
-    },
-    O.none<string>
-  )
 
 const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pipe(
   $I.annotate("FormulaText", { description: "XML-safe formula text without its equals sign" }),

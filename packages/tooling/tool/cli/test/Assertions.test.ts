@@ -18,6 +18,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  AssertionsFinding,
   UnsafeCall,
   assertions,
   assertionsConfig,
@@ -27,10 +28,9 @@ import {
   holdsPath,
   unsafeAssertFile,
   unsafeAssertionsLedger,
-  unsafeCalls,
-  AssertionsFinding
+  unsafeCalls
 } from "../src/commands/Laws/Assertions.check.ts"
-import { sweepLower, SweepFinding } from "../src/commands/Laws/Sweep.check.ts"
+import { SweepFinding, sweepLower } from "../src/commands/Laws/Sweep.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 

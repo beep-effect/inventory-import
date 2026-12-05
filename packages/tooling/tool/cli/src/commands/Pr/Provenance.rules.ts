@@ -27,6 +27,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 import {
   Footer,
+  Harness,
   NamedPlace,
   Packet,
   PacketFromPath,
@@ -34,8 +35,7 @@ import {
   Role,
   Session,
   SessionFacts,
-  footerWord,
-  Harness
+  footerWord
 } from "./Provenance.schema.ts"
 
 /** The line that opens the footer. */

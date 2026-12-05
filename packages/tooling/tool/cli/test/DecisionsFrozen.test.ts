@@ -28,9 +28,9 @@ import { supersedeDecisions, supersedeSentence } from "../src/commands/Decisions
 import { markedText, referencesOf, supersession, wantedMarks } from "../src/commands/Decisions/Supersession.rules.ts"
 import { MainBase } from "../src/commands/Docs/AgainstMain.schema.ts"
 import { againstMain } from "../src/commands/Docs/AgainstMain.task.ts"
-import { corpusCheck, CorpusFinding } from "../src/commands/Docs/Corpus.check.ts"
+import { CorpusFinding, corpusCheck } from "../src/commands/Docs/Corpus.check.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { planChanges, PlanChangesFinding } from "../src/commands/Docs/PlanChanges.check.ts"
+import { PlanChangesFinding, planChanges } from "../src/commands/Docs/PlanChanges.check.ts"
 import { inGitTree, inTree, mergedTwice, onMain, printed, queuedBehind } from "./support/tree.ts"
 
 /** A decision file: its frontmatter's lines between the fences, then its body. */

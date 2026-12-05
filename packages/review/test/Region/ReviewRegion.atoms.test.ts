@@ -54,8 +54,7 @@ import { HistoryStep } from "@inventory/review/Draft/values/HistoryStep.value"
 import type { HistoryBinding } from "@inventory/review/Draft/values/ReviewHistory.value"
 import { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
-import type { RowView } from "@inventory/review/Draft/values/RowView.value"
-import { openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { Step } from "@inventory/review/Draft/values/Step.value"
 import { grid as gridAtom } from "@inventory/review/Grid/ReviewGrid.atoms"
 import { reasonColumn } from "@inventory/review/Grid/ReviewGrid.data"
@@ -1448,12 +1447,12 @@ describe("the review grid's atoms", () => {
     const quiet = at.registry.get(at.grid.actionsWidth)
     // A row left out for a kept row: its two answers ("see row N", the question's own typing button) take more.
     const asks = A.findFirst(at.registry.get(at.region.views), (view) =>
-      O.exists(openProblem(view), (problem) => O.isSome(problem.rivals))
+      O.exists(RowView.openProblem(view), (problem) => O.isSome(problem.rivals))
     )
     assertTrue(O.isSome(asks), "expected a present test value")
     at.regionTable.actions.keep(asks.value.row.id)
     expect(A.map(at.registry.get(at.region.list), (view) => view.status)).toEqual(["Out", "Out"])
-    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(rivalOf(view))).length).toBe(1)
+    expect(A.filter(at.registry.get(at.region.list), (view) => O.isSome(RowView.rivalOf(view))).length).toBe(1)
     expect(shown()).toContain(reasonColumn.id)
     expect(at.registry.get(at.grid.actionsWidth)).toBeGreaterThan(quiet)
   })

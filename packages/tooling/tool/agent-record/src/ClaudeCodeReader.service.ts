@@ -90,14 +90,6 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
-  const unreadable =
-    (file: string) =>
-    (error: { readonly message: string }): SourceUnreadable =>
-      SourceUnreadable.make({
-        file,
-        reason: Str.isNonEmpty(error.message) ? error.message : "the platform said nothing"
-      })
-
   const clonesOf = (repository: RepositoryName): ReadonlyArray<string> =>
     pipe(
       A.findFirst(options.enrollment.repositories, (enrolled) => enrolled.repository === repository),
@@ -110,7 +102,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     enrollment: Enrollment
   ): Effect.fn.Return<ReadonlyArray<Source>, SourceUnreadable> {
     const folders = (yield* exists(options.projects))
-      ? yield* fs.readDirectory(options.projects).pipe(Effect.mapError(unreadable(options.projects)))
+      ? yield* fs.readDirectory(options.projects).pipe(Effect.mapError(SourceUnreadable.fromError(options.projects)))
       : A.empty<string>()
     return A.flatMap(enrollment.repositories, (repository) => {
       const clones = clonesOf(repository)
@@ -131,7 +123,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   ): Effect.fn.Return<O.Option<string>, SourceUnreadable> {
     const head = yield* Effect.scoped(
       Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(cwdWindow, { position: BigInt(0) }))
-    ).pipe(Effect.mapError(unreadable(file)))
+    ).pipe(Effect.mapError(SourceUnreadable.fromError(file)))
     return O.flatMap(head, (bytes) => recordedCwd(new TextDecoder().decode(bytes)))
   })
 
@@ -143,13 +135,15 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     const { root, session } = where
     const folder = path.join(root, session)
     if (!(yield* exists(folder))) return A.empty<string>()
-    const entries = yield* fs.readDirectory(folder, { recursive: true }).pipe(Effect.mapError(unreadable(folder)))
+    const entries = yield* fs
+      .readDirectory(folder, { recursive: true })
+      .pipe(Effect.mapError(SourceUnreadable.fromError(folder)))
     const files = yield* Effect.filter(
       entries,
       (entry) =>
         fs.stat(path.join(folder, entry)).pipe(
           Effect.mapBoth({
-            onFailure: unreadable(path.join(folder, entry)),
+            onFailure: SourceUnreadable.fromError(path.join(folder, entry)),
             onSuccess: (info) => info.type === "File"
           })
         ),
@@ -162,7 +156,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     source: Source
   ): Effect.fn.Return<SourceFiles, SourceUnreadable> {
     const clones = clonesOf(source.repository)
-    const entries = yield* fs.readDirectory(source.root).pipe(Effect.mapError(unreadable(source.root)))
+    const entries = yield* fs.readDirectory(source.root).pipe(Effect.mapError(SourceUnreadable.fromError(source.root)))
     const transcripts = A.sort(A.filter(entries, isTranscript), Str.Order)
     const judged = yield* Effect.forEach(
       transcripts,
@@ -197,7 +191,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
       })
       return yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
-    const bytes = yield* fs.readFile(file).pipe(Effect.mapError(unreadable(file)))
+    const bytes = yield* fs.readFile(file).pipe(Effect.mapError(SourceUnreadable.fromError(file)))
     return O.some(Chunk.make({ cursor: WholeFile.make({}), bytes }))
   })
 

@@ -221,3 +221,50 @@ the existing source. Each run used a fresh CLI process and stayed within the con
 zero without output on these migrated files. The policy fixture separately verifies that a violation emits an
 advisory and still lets the edit succeed. The [proof syntax controls](INVENTORY.md#patch-proof-syntax-controls)
 are confined to the upstream prover's patch fixtures.
+
+### Trait review
+
+The worktree trait report flagged six app chunks and one ownership-law test chunk. Reading the
+findings against the migration diff produced these dispositions.
+
+| Finding | Disposition |
+| --- | --- |
+| Lighthouse decoded scores carried `null` into the summary | The migrated report codec now decodes the two nullable score fields with `S.OptionFromNullOr`. The existing command test covers an unscored category displaying zero and a weighted unscored audit staying out of the below-90 list. |
+| Migration snapshot entity key reads a nullable field | `Migrations.service.ts` compares dynamic JSON DDL records from the Drizzle snapshot and declaration sources. The pre-existing `table ?? name` key is part of that DDL comparison. The migration moves only the snapshot codec operations and the error guard. |
+| Request log dispatch uses `Match.valueTags` | `Observability.layer.ts` dispatches over Effect's upstream `HttpServerErrorReason` union. Effect exports the type and its constituent errors without an owning matcher. |
+| Server and browser log exporters map and compact | The OTLP metrics aggregate loop in `Telemetry.layer.ts` and the browser logger's `exportablePart` collection in `Failures.layer.ts` use pre-existing collection patterns. The migration moved the trace decoder and field guards to their owners. |
+| Slow stack fixture temporal values | The relevant fixture keeps its interpreted time as `DateTime.Utc` and its elapsed wait as `Duration.Duration`. The changed schemas decode HTTP and persistence payloads and the changed guards inspect their result variants. |
+| Law test parses a named view beside its schema | `SchemaOperations.test.ts` embeds source that the checker must reject. The collection examples and patch witness controls intentionally retain raw expressions in fixture text, and the test verifies that adjacent ordinary calls fail. |
+
+The focused trait rerun on the Lighthouse code and test, the law's two implementation files, and its
+test returned no flagged chunks. The Lighthouse command suite and Inventory test typecheck passed.
+
+### Pure error translations
+
+The app census began with 76 explicit `Effect.mapError` calls. It also reviewed `Effect.mapBoth`
+failure handlers, `Effect.try` and `Effect.tryPromise` catch functions, and their bound factories.
+Pure translations that already had a stable error contract moved as follows.
+
+| Error schema | Translation and callers |
+| --- | --- |
+| `CommandFailed` | The reset path uses `mapRemoveError`. Lighthouse and HTTPS share `mapMakeDirectoryError` and `mapReadError`. The schema audit and parity fixture read use the same read translation and preserve their diagnostic path. Parity snapshot encoding and writing share `mapWriteError`. SQLite migration and PostgreSQL schema code use the same operation-and-cause diagnostic, including its raw catch adapter. |
+| `ToolUnstarted` | The app's spawn, capture and attach translate their error with the tool name. Capture still accepts the previously translated spawn error and uses its message as before. |
+| `StepThrew` and `JourneyFailed` | Browser journeys preserve the original thrown value through `StepThrew.fromCause` or `StepThrew.mapError`. The two-reviewer journey copies the source message through `JourneyFailed.mapError`. |
+| `SourcesUnreachable` | The source walk maps file-read and invalid-manifest errors on their schema. Import selection and the decision that an absent export should stop the build remain in the walk. |
+| `BetterAuthError` | The model's auth adapter uses the driver schema's translation for session lookup and response decoding, retaining the operation and cause. |
+
+The HTTP server request redaction rewrites an upstream union and passes through other errors.
+Auth trial diagnostics deliberately discard provider details, and catalog publication chooses its
+own recovery instructions and whether to clean up a private recovery directory. The migration
+folder and Studio workflows still decide whether to preserve an existing `CommandFailed`.
+Those decisions stay beside their workflows. Test fixtures that substitute sign-in refusals
+continue to supply the scenario's refusal directly.
+
+The reset translation fixture tests both mapper call forms with a typed platform failure.
+It checks the rendered checkout-relative path in both the command's text and the embedded platform
+message, and confirms that successful values pass through. The Inventory fast suite passed 343 tests.
+The focused Model session suites passed all seven tests. Both app package checks passed, including
+the Inventory CLI project. The focused trait rerun identified the
+previously reviewed snapshot DDL key and returned an inconclusive result on the source walk. The walk's
+two pure translations are now schema members, while traversal still requires filesystem and path
+services.

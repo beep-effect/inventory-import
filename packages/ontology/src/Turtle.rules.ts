@@ -38,7 +38,16 @@ export class TurtleRefused extends S.TaggedError<TurtleRefused, { readonly brand
   "TurtleRefused",
   { reason: S.String.pipe(S.annotateKey({ description: "What the text holds that cannot be read, in one sentence" })) },
   { description: "A Turtle text that cannot be read." }
-) {}
+) {
+  /** Translate the Turtle parser's rejection without changing the diagnostic. */
+  static readonly fromParseError = (cause: unknown) =>
+    TurtleRefused.make({ reason: `the text does not parse: ${Formatter.format(cause)}` })
+
+  /** Translate an invalid parsed triple into the graph's diagnostic. */
+  static readonly mapTripleDecodeError = Effect.mapError((cause: S.SchemaError) =>
+    TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
+  )
+}
 /** `TurtleRefused` on the wire. */
 export declare namespace TurtleRefused {
   export interface Encoded {
@@ -162,7 +171,7 @@ export const parseTurtle: {
   ): Effect.fn.Return<ReadonlyArray<ParsedTriple>, TurtleRefused> {
     const quads = yield* Effect.try({
       try: () => new N3.Parser({ baseIRI: `${base}/`, format: "text/turtle" }).parse(text),
-      catch: (cause) => TurtleRefused.make({ reason: `the text does not parse: ${Formatter.format(cause)}` })
+      catch: TurtleRefused.fromParseError
     })
     return yield* Effect.forEach(
       quads,
@@ -172,15 +181,11 @@ export const parseTurtle: {
         if (O.isNone(subject) || O.isNone(object) || quad.predicate.termType !== "NamedNode") {
           return yield* TurtleRefused.make({ reason: "the text states a quoted triple or a variable" })
         }
-        return yield* Effect.mapError(
-          ParsedTriple.decodeEffect({
-            subject: subject.value,
-            predicate: quad.predicate.value,
-            object: object.value
-          }),
-          (cause) =>
-            TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
-        )
+        return yield* ParsedTriple.decodeEffect({
+          subject: subject.value,
+          predicate: quad.predicate.value,
+          object: object.value
+        }).pipe(TurtleRefused.mapTripleDecodeError)
       }),
       { concurrency: 1 }
     )

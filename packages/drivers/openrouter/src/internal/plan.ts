@@ -38,8 +38,7 @@ import {
   ModelUsage,
   ReportedTokenTotals,
   isFallbackOf,
-  isTransient,
-  troubleOf
+  isTransient
 } from "../OpenRouter.schema.ts"
 import { $I } from "./identity.ts"
 
@@ -165,7 +164,7 @@ export const ask = Effect.fnUntraced(
       Effect.withExecutionPlan(plan),
       Effect.mapError((error): ModelUnavailable => {
         if (AiError.isAiError(error)) {
-          return error.pipe(troubleOf, (trouble) => ModelUnavailable.make(trouble))
+          return ModelUnavailable.fromProviderError(error)
         }
         return ModelUnavailable.make({ trouble: "Down", retryable: true })
       }),

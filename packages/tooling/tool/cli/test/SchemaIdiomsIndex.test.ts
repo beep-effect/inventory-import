@@ -16,7 +16,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
-import { IdiomIndexFile, IdiomIndexDriftChange } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDriftChange, IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 import type { SchemaIndex } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import { SchemaIndexEntry } from "../src/commands/SchemaIdioms/SchemaIdioms.schema.ts"
 import {

@@ -792,7 +792,7 @@ export declare namespace ConceptScheme {
 // The spelling patterns below admit a host no URL has (https://999.999.999.999/): each IRI must also parse as an https
 // URL. The string is kept as written, for RDF's identity and rendering.
 const parsesAsHttpsUrl = S.makeFilter(
-  (iri: string) => O.exists(S.decodeUnknownOption(S.URLFromString)(iri), (url) => url.protocol === "https:"),
+  (iri: string) => O.exists(S.decodeOption(S.URLFromString)(iri), (url) => url.protocol === "https:"),
   { expected: "an https IRI that parses as a URL, its host among the rest" }
 )
 

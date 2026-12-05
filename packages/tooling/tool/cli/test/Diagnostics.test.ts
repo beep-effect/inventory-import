@@ -19,10 +19,10 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  DiagnosticsFinding,
   diagnostics,
   diagnosticsLedger,
-  directiveLines,
-  DiagnosticsFinding
+  directiveLines
 } from "../src/commands/Laws/Diagnostics.check.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
 import type { Tree } from "./support/tree.ts"

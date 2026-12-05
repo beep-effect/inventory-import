@@ -304,14 +304,13 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
   const fs = yield* FileSystem.FileSystem
   const { sets } = yield* readPatches()
   const folder = repo.join(repo.root, proofFolder)
-  const unmade = (cause: { readonly message: string }) =>
-    RepoError.make({
-      path: folder,
-      message: `${proofFolder} has no folder for this run: ${cause.message}. Make it writable and run it again`
-    })
-  yield* fs.makeDirectory(folder, { recursive: true }).pipe(Effect.mapError(unmade))
+  yield* fs
+    .makeDirectory(folder, { recursive: true })
+    .pipe(Effect.mapError(RepoError.fromPatchProofDirectoryError(folder, proofFolder)))
   // This run's own folder: another run's copies are in folders of their own, which this one never removes.
-  const home = yield* fs.makeTempDirectory({ directory: folder, prefix: "run-" }).pipe(Effect.mapError(unmade))
+  const home = yield* fs
+    .makeTempDirectory({ directory: folder, prefix: "run-" })
+    .pipe(Effect.mapError(RepoError.fromPatchProofDirectoryError(folder, proofFolder)))
   const vitest = repo.join(repo.root, "node_modules/vitest/vitest.mjs")
 
   /** Runs a test from a folder that holds its files and, under `node_modules`, the package it is to meet. */

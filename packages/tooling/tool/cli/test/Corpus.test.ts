@@ -37,7 +37,7 @@ import { Edge, FieldTarget, Frontmatter, LinkTarget } from "../src/commands/Docs
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
 import { DocumentIdentifier, identifierCases, linkFields } from "../src/commands/Docs/DocumentType.schema.ts"
 import { resolveIdentifier } from "../src/commands/Docs/FieldLinks.rules.ts"
-import { docsGraph, graphFindings, GraphFinding } from "../src/commands/Docs/Graph.task.ts"
+import { GraphFinding, docsGraph, graphFindings } from "../src/commands/Docs/Graph.task.ts"
 import { readBody, writtenLinks } from "../src/commands/Docs/Markdown.rules.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 

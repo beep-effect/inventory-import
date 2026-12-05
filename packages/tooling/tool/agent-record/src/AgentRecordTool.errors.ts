@@ -5,7 +5,11 @@
  * @packageDocumentation
  */
 
+import * as Formatter from "effect/Formatter"
+import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as CliError from "effect/cli/CliError"
 
 import { $I } from "./internal/identity.ts"
@@ -25,6 +29,10 @@ export class EnrollmentUnreadable extends S.TaggedError<EnrollmentUnreadable, { 
   },
   { description: "The enrollment file could not be read" }
 ) {
+  /** Preserve the diagnosis from the enrollment file read or its codec. */
+  static readonly fromError = (file: string) => (error: PlatformError.PlatformError | S.SchemaError) =>
+    EnrollmentUnreadable.make({ file, reason: error.message })
+
   /** The file and the reason, in one sentence. */
   override get message(): string {
     return `The enrollment at ${this.file} could not be read: ${this.reason}`
@@ -70,6 +78,10 @@ export class LedgerUnreadable extends S.TaggedError<LedgerUnreadable, { readonly
     return this.message
   }
 
+  /** Preserve the diagnosis when the capture ledger fails to read or decode. */
+  static readonly fromError = (file: string) => (error: PlatformError.PlatformError | S.SchemaError) =>
+    LedgerUnreadable.make({ file, reason: error.message })
+
   static readonly is = S.is(LedgerUnreadable)
 }
 
@@ -97,6 +109,13 @@ export class OutboxUnwritable extends S.TaggedError<OutboxUnwritable, { readonly
   },
   { description: "The outbox could not be written" }
 ) {
+  /** Name the affected outbox path and preserve the platform diagnosis. */
+  static readonly fromError = (file: string) => (error: PlatformError.PlatformError) =>
+    OutboxUnwritable.make({
+      file,
+      reason: Str.isNonEmpty(error.message) ? error.message : "the platform said nothing"
+    })
+
   /** The file and the reason, in one sentence. */
   override get message(): string {
     return `Could not write ${this.file}: ${this.reason}`
@@ -212,6 +231,10 @@ export class RebuildStopped extends S.TaggedError<RebuildStopped, { readonly bra
   { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
   { description: "The rebuild stopped" }
 ) {
+  /** Name the destination when the local Witness engine fails. */
+  static readonly fromError = (where: string) => (error: unknown) =>
+    RebuildStopped.make({ reason: `Could not write ${where}: ${P.isString(error) ? error : Formatter.format(error)}` })
+
   /** The reason, in one sentence. */
   override get message(): string {
     return this.reason

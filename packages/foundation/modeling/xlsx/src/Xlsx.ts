@@ -26,7 +26,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MAX_COLUMN, MAX_ROW } from "./XlsxAddress.schema.ts"
-import { XlsxBlank, XlsxCell, XlsxText, XlsxValue, recordHeading } from "./XlsxCell.schema.ts"
+import { XlsxBlank, XlsxCell, XlsxText, XlsxValue } from "./XlsxCell.schema.ts"
 import type { XlsxContainer, XlsxFatal, XlsxWarning } from "./XlsxDiagnostic.schema.ts"
 import { InvalidOptions, MalformedPart, MissingPart } from "./XlsxDiagnostic.schema.ts"
 import { XlsxParseError, XlsxStringifyError } from "./XlsxError.errors.ts"
@@ -244,9 +244,6 @@ const readWorkbook: {
   })
 )
 
-const parseError = (stopped: Stopped): XlsxParseError =>
-  XlsxParseError.make({ fatal: stopped.fatal, warnings: stopped.warnings })
-
 const issue: {
   (actual: unknown): (error: { readonly message: string }) => SchemaIssue.Issue
   (error: { readonly message: string }, actual: unknown): SchemaIssue.Issue
@@ -329,7 +326,7 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
       const headings = MutableHashMap.empty<number, string>()
       const used = MutableHashSet.empty<string>()
       for (const cell of header.cells) {
-        const heading = recordHeading(cell.value)
+        const heading = XlsxValue.recordHeading(cell.value)
         if (O.isNone(heading))
           return Result.fail(`the heading in column ${cell.column + 1} of "${sheet.info.name}" is not text`)
         if (MutableHashSet.has(used, heading.value)) return Result.fail(`the heading ${heading.value} is used twice`)
@@ -456,7 +453,7 @@ export const parse: {
 } = dual(
   2,
   Effect.fn("Xlsx.parse")((bytes: Uint8Array, options: AnyReadOptions) =>
-    readWorkbook(bytes, options).pipe(Effect.mapError(parseError))
+    readWorkbook(bytes, options).pipe(Effect.mapError(XlsxParseError.fromStopped))
   )
 )
 
@@ -469,7 +466,7 @@ export const parseResult: {
   (bytes: Uint8Array, options: AnyReadOptions): Result.Result<XlsxRead, XlsxParseError>
   (options: AnyReadOptions): (bytes: Uint8Array) => Result.Result<XlsxRead, XlsxParseError>
 } = dual(2, (bytes: Uint8Array, options: AnyReadOptions): Result.Result<XlsxRead, XlsxParseError> =>
-  Effect.runSync(readWorkbook(bytes, options).pipe(Effect.mapError(parseError), Effect.result))
+  Effect.runSync(readWorkbook(bytes, options).pipe(Effect.mapError(XlsxParseError.fromStopped), Effect.result))
 )
 
 /**
@@ -511,7 +508,7 @@ export const outline: {
         })
       })
     })
-  }, Effect.mapError(parseError))
+  }, Effect.mapError(XlsxParseError.fromStopped))
 )
 
 /**
@@ -566,7 +563,7 @@ export const rows: {
       }
     )
   ).pipe(
-    Stream.mapError((fatal) => parseError(alone(fatal))),
+    Stream.mapError((fatal) => XlsxParseError.fromStopped(alone(fatal))),
     Stream.withSpan("Xlsx.rows")
   )
 )
@@ -599,7 +596,7 @@ export const sheetLayout: {
       merges: O.match(layout, { onNone: A.empty, onSome: (found) => found.merges }),
       hiddenColumns: O.match(layout, { onNone: A.empty, onSome: (found) => found.hiddenColumns })
     })
-  }, Effect.mapError(parseError))
+  }, Effect.mapError(XlsxParseError.fromStopped))
 )
 
 /**
@@ -637,7 +634,7 @@ export const fromBytes = (options: CodecOptions): S.Codec<XlsxWorkbook, Uint8Arr
         decode: (bytes: Uint8Array) =>
           Effect.mapBoth(readWorkbook(bytes, options.read), {
             onSuccess: (read) => read.workbook,
-            onFailure: (fatal) => issue(parseError(fatal), bytes)
+            onFailure: (fatal) => issue(XlsxParseError.fromStopped(fatal), bytes)
           }).pipe(Effect.withSpan("Xlsx.fromBytes.decode")),
         encode: (workbook: XlsxWorkbook) =>
           write(workbook, options.write).pipe(
@@ -691,7 +688,9 @@ export const recordsFromBytes: {
       SchemaTransformation.transformEffect({
         decode: (bytes: Uint8Array) =>
           Effect.flatMap(
-            Effect.mapError(readWorkbook(bytes, options.read), (fatal) => issue(parseError(fatal), bytes)),
+            Effect.mapError(readWorkbook(bytes, options.read), (fatal) =>
+              issue(XlsxParseError.fromStopped(fatal), bytes)
+            ),
             (read) =>
               O.match(XlsxWorkbook.sheet(read.workbook, input.sheet), {
                 onNone: () => Effect.fail(issue({ message: `the workbook has no sheet ${input.sheet}` }, bytes)),

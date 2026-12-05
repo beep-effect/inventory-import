@@ -44,13 +44,16 @@ class FormPressFailed extends S.TaggedError<FormPressFailed, { readonly brand: u
   "FormPressFailed",
   { cause: S.Defect({ includeStack: true }) },
   { description: "TanStack could not finish handling a form press." }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => FormPressFailed.make({ cause })
+}
 
 /** A form press can reject independently of the submit atom's typed refusal. */
 export const submitForm = Effect.fnUntraced(function* (
   press: Parameters<typeof Effect.promise>[0]
 ): Effect.fn.Return<void, FormPressFailed> {
-  yield* Effect.tryPromise({ try: press, catch: (cause) => FormPressFailed.make({ cause }) })
+  yield* Effect.tryPromise({ try: press, catch: FormPressFailed.fromCause })
 })
 
 /** Reports a rejected form press while the submit atom retains responsibility for its own refusals. */

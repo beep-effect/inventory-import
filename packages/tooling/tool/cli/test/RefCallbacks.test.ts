@@ -7,7 +7,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Stream } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { refCallbacks, RefCallbacksFinding } from "../src/commands/Laws/RefCallbacks.check.ts"
+import { RefCallbacksFinding, refCallbacks } from "../src/commands/Laws/RefCallbacks.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.

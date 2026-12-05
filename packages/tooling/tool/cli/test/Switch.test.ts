@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { switchStatements, SwitchFinding } from "../src/commands/Laws/Switch.check.ts"
+import { SwitchFinding, switchStatements } from "../src/commands/Laws/Switch.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const run = Effect.fn("SwitchTest.run")(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {

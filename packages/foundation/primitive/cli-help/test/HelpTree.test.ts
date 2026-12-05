@@ -15,7 +15,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { CommandExample, HelpTree, HelpGap } from "@beep/cli-help/HelpTree"
+import { CommandExample, HelpGap, HelpTree } from "@beep/cli-help/HelpTree"
 import { helpTreeCommand, withExamplesAt } from "@beep/cli-help/Mount"
 import { gapsOf, helpTreeOf } from "@beep/cli-help/Walk"
 

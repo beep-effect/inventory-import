@@ -81,16 +81,13 @@ const columns = {
   unread: { ...common, harness: string, file: string, reason: string }
 } satisfies Record<WitnessTable | "claim", object>
 
-const failed = (where: string) => (error: unknown) =>
-  RebuildStopped.make({ reason: `Could not write ${where}: ${String(error)}` })
-
 /** Open a private connection for reading or writing local Witness tables. */
 export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect.fn.Return<
   DuckDBConnection,
   RebuildStopped,
   Scope.Scope
 > {
-  const unavailable = failed("the Witness tables")
+  const unavailable = RebuildStopped.fromError("the Witness tables")
   const db = yield* Effect.acquireRelease(
     Effect.tryPromise({ try: () => DuckDBInstance.create(":memory:", { threads: "1" }), catch: unavailable }),
     (db) => Effect.sync(() => db.closeSync())
@@ -115,7 +112,7 @@ export const writePartition = (args: {
             `COPY (SELECT unnest(from_json(value, '${structure}')) FROM json_each(?::JSON)) TO (?) (FORMAT PARQUET)`,
             [args.json, args.file]
           ),
-        catch: failed(args.file)
+        catch: RebuildStopped.fromError(args.file)
       })
     ),
     Effect.asVoid

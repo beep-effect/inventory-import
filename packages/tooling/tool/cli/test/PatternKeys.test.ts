@@ -15,7 +15,7 @@ import * as S from "effect/Schema"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { patternKeys, patternKeysLedger, PatternKeysFinding } from "../src/commands/Laws/PatternKeys.check.ts"
+import { PatternKeysFinding, patternKeys, patternKeysLedger } from "../src/commands/Laws/PatternKeys.check.ts"
 import {
   KeyReading,
   PatternReading,

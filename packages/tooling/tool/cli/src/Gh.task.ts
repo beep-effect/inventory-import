@@ -35,12 +35,3 @@ export const ghOf = (repo: RepoShape) =>
     }
     return answer.stdout
   })
-
-/**
- * The failure for an answer of gh's that does not decode, naming the step it was for.
- *
- * @example Effect.mapError(ghUndecoded("Listing the comments"))
- * @category programs
- */
-export const ghUndecoded = (step: string) => (cause: { readonly message: string }) =>
-  RepoError.make({ path: "gh", message: `${step}: gh answered what was not expected: ${cause.message}` })

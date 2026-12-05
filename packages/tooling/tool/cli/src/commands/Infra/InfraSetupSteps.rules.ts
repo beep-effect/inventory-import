@@ -30,7 +30,7 @@ import {
   strayLines
 } from "./InfraSetup.rules.ts"
 import type { Account, Call, Found, SetupOptions, SetupSize } from "./InfraSetup.schema.ts"
-import { toolCall, PreviewAccount } from "./InfraSetup.schema.ts"
+import { PreviewAccount, toolCall } from "./InfraSetup.schema.ts"
 import { ReferenceState, Role, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 

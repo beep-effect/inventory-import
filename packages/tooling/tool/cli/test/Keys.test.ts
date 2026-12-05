@@ -5,7 +5,7 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { keys, KeysFinding } from "../src/commands/Laws/Keys.check.ts"
+import { KeysFinding, keys } from "../src/commands/Laws/Keys.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.

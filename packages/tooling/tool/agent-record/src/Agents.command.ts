@@ -47,7 +47,7 @@ import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped }
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
 import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
-import { capture, captureSentence } from "./Capture.task.ts"
+import { CaptureSummary, capture } from "./Capture.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
@@ -94,12 +94,8 @@ const readEnrollment = Effect.fn("agents.readEnrollment")(function* (
   file: string
 ): Effect.fn.Return<LocalEnrollment, EnrollmentUnreadable, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const text = yield* fs
-    .readFileString(file)
-    .pipe(Effect.mapError((error) => EnrollmentUnreadable.make({ file, reason: error.message })))
-  return yield* LocalEnrollment.FromJson.decodeEffect(text).pipe(
-    Effect.mapError((error) => EnrollmentUnreadable.make({ file, reason: error.message }))
-  )
+  const text = yield* fs.readFileString(file).pipe(Effect.mapError(EnrollmentUnreadable.fromError(file)))
+  return yield* LocalEnrollment.FromJson.decodeEffect(text).pipe(Effect.mapError(EnrollmentUnreadable.fromError(file)))
 })
 
 /** `agents capture`. */
@@ -184,7 +180,7 @@ export const agentsCaptureCommand = Command.make(
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
       Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))
     )
-    yield* Console.log(captureSentence(summary))
+    yield* Console.log(CaptureSummary.sentence(summary))
   })
 ).pipe(
   Command.withDescription(

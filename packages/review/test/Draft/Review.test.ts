@@ -56,7 +56,7 @@ import { Patch } from "@inventory/review/Draft/values/Patch.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { kept as keptPlace } from "@inventory/review/Draft/values/RowPlace.value"
-import { RowView, decidedOf, leftOutReasonOf, openProblem, rivalOf } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { SavedDecisions } from "@inventory/review/Draft/values/SavedDecisions.value"
 import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
@@ -245,9 +245,9 @@ describe("a proposal never overwrites the person's decision", () => {
     expect(viewOf(kept, twin).status).toBe("Out")
     // Its reason names the kept row, and the toast counts the rows shown left out for it.
     const reason = `Row ${copy.line} was kept, so this row is left out.`
-    expect(leftOutReasonOf(viewOf(kept, twin))).toEqual(O.some(reason))
+    expect(RowView.leftOutReasonOf(viewOf(kept, twin))).toEqual(O.some(reason))
     expect(reasonOf({ view: viewOf(kept, twin), kinds: HashMap.empty(), words: defaultReviewWords })).toBe(reason)
-    const leftOutFor = A.filter(views(kept), (view) => O.isSome(leftOutReasonOf(view)))
+    const leftOutFor = A.filter(views(kept), (view) => O.isSome(RowView.leftOutReasonOf(view)))
     expect(labelOf(pressed)).toBe("Row kept, 1 other row left out")
     const spanish = wordsFor(
       Formatters.make(Reader.make({ tag: readerTags.spanish, zone: DateTime.zoneMakeNamedUnsafe("Europe/Madrid") }))
@@ -302,25 +302,28 @@ describe("a proposal never overwrites the person's decision", () => {
     expect(labelOf(run(kept, Action.cases.PutBack.make({ rowId: twin })))).toBe("")
     // It still offers what the same question offered while it asked: the kept row side by side, and a new value
     // for the column the two share, in the question's own words. It is not asked: the row holds no problem.
-    const offer = rivalOf(viewOf(kept, twin))
-    expect(openProblem(viewOf(kept, twin))).toEqual(O.none())
+    const offer = RowView.rivalOf(viewOf(kept, twin))
+    expect(RowView.openProblem(viewOf(kept, twin))).toEqual(O.none())
     expect(O.map(offer, (offer) => [offer.rivals, Problem.columnOf(offer), offer.ask])).toEqual(
       O.map(ReviewRow.problemOf(copy), (problem) => [O.some([copy.id]), Problem.columnOf(problem), problem.ask])
     )
-    expect(A.filter(views(kept), (view) => O.isSome(rivalOf(view))).length).toBe(1)
+    expect(A.filter(views(kept), (view) => O.isSome(RowView.rivalOf(view))).length).toBe(1)
     // A new value typed there makes it its own row again: both rows go in, and undo leaves it out as before.
     const typed = run(kept, Action.cases.Edit.make({ rowId: twin, column: "sku", value: "NEW-2" }))
     expect(labelOf(typed)).toBe("Value changed")
     expect(changedOf(typed)).toEqual([twin])
     expect([viewOf(typed.state, copy.id).status, viewOf(typed.state, twin).status]).toEqual(["Ready", "Ready"])
-    expect([leftOutReasonOf(viewOf(typed.state, twin)), rivalOf(viewOf(typed.state, twin))]).toEqual([
+    expect([RowView.leftOutReasonOf(viewOf(typed.state, twin)), RowView.rivalOf(viewOf(typed.state, twin))]).toEqual([
       O.none(),
       O.none()
     ])
     expect(viewOf(typed.state, twin).cells.sku).toBe("NEW-2")
     expect(count(views(typed.state)).out).toBe(0)
     const untyped = run(typed.state, Action.cases.Undo.make({})).state
-    expect([viewOf(untyped, twin).status, leftOutReasonOf(viewOf(untyped, twin))]).toEqual(["Out", O.some(reason)])
+    expect([viewOf(untyped, twin).status, RowView.leftOutReasonOf(viewOf(untyped, twin))]).toEqual([
+      "Out",
+      O.some(reason)
+    ])
 
     const renamed = after(
       Action.cases.Edit.make({ rowId: twin, column: "sku", value: "NEW-1" }),
@@ -391,9 +394,9 @@ describe("a proposal never overwrites the person's decision", () => {
     )
     assertTrue(O.isSome(foundView), "Expected the expected row view")
     const view = foundView.value
-    expect([view.status, leftOutReasonOf(view)]).toEqual(["Out", O.some(sentence)])
+    expect([view.status, RowView.leftOutReasonOf(view)]).toEqual(["Out", O.some(sentence)])
     // With no rival named, it has nothing to offer but its sentence.
-    expect(rivalOf(view)).toEqual(O.none())
+    expect(RowView.rivalOf(view)).toEqual(O.none())
   })
 
   it("a row the caller's rule leaves out offers the kept row the caller names and a new value, and asks nothing", () => {
@@ -424,8 +427,12 @@ describe("a proposal never overwrites the person's decision", () => {
       return found.value
     }
     const view = seen(ReviewState.empty)
-    expect([view.status, leftOutReasonOf(view), openProblem(view)]).toEqual(["Out", O.some(sentence), O.none()])
-    expect(O.map(rivalOf(view), (rival) => [rival.rivals, Problem.columnOf(rival), rival.ask])).toEqual(
+    expect([view.status, RowView.leftOutReasonOf(view), RowView.openProblem(view)]).toEqual([
+      "Out",
+      O.some(sentence),
+      O.none()
+    ])
+    expect(O.map(RowView.rivalOf(view), (rival) => [rival.rivals, Problem.columnOf(rival), rival.ask])).toEqual(
       O.some([O.some([keptRow.id]), O.some("sku"), O.some("Type another SKU")])
     )
     // The typed value is the row's own decision; whether it is still left out is the caller's to say next.
@@ -483,7 +490,10 @@ describe("a proposal never overwrites the person's decision", () => {
     const foundRival = A.findFirst(seen, (view) => view.row.id === other.id)
     assertTrue(O.isSome(foundRival), "Expected the rival row view")
     const rival = foundRival.value
-    expect([rival.status, leftOutReasonOf(rival)]).toEqual(["Out", O.some(leftOutForKept(String(keptRow.line)))])
+    expect([rival.status, RowView.leftOutReasonOf(rival)]).toEqual([
+      "Out",
+      O.some(leftOutForKept(String(keptRow.line)))
+    ])
     const foundKept = A.findFirst(seen, (view) => view.row.id === keptRow.id)
     assertTrue(O.isSome(foundKept), "Expected the kept fixture row view")
     expect(foundKept.value.status).toBe("Ready")
@@ -498,10 +508,10 @@ describe("a proposal never overwrites the person's decision", () => {
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
     const kept = run(ReviewState.empty, Action.cases.Keep.make({ rowId: copy.id })).state
-    expect([viewOf(kept, copy.id).status, decidedOf(viewOf(kept, copy.id))]).toEqual(["Ready", O.some("Kept")])
+    expect([viewOf(kept, copy.id).status, RowView.decidedOf(viewOf(kept, copy.id))]).toEqual(["Ready", O.some("Kept")])
     const typed = run(kept, Action.cases.Edit.make({ rowId: twin, column: "sku", value: "NEW-77" })).state
     expect(viewOf(typed, twin).status).not.toBe("Out")
-    expect([viewOf(typed, copy.id).status, decidedOf(viewOf(typed, copy.id))]).toEqual(["Ready", O.none()])
+    expect([viewOf(typed, copy.id).status, RowView.decidedOf(viewOf(typed, copy.id))]).toEqual(["Ready", O.none()])
   })
 
   it("a kept row still waiting names only the rival that still contends", () => {
@@ -531,7 +541,7 @@ describe("a proposal never overwrites the person's decision", () => {
     const foundView = A.findFirst(seen, (candidate) => candidate.row.id === keptRow.id)
     assertTrue(O.isSome(foundView), "Expected the expected row view")
     const view = foundView.value
-    expect([view.status, O.flatMap(openProblem(view), (problem) => problem.rivals)]).toEqual([
+    expect([view.status, O.flatMap(RowView.openProblem(view), (problem) => problem.rivals)]).toEqual([
       "Needs",
       O.some([decided.id])
     ])
@@ -587,7 +597,7 @@ describe("one undo step per accept", () => {
     // The keep was one row's decision, so taking it back changes that row alone: the twin reads from its own again.
     expect(changedOf(undone)).toEqual([copy.id])
     expect(HashMap.size(state.decisions)).toBe(0)
-    expect([viewOf(state, twin).status, leftOutReasonOf(viewOf(state, twin))]).toEqual(["Needs", O.none()])
+    expect([viewOf(state, twin).status, RowView.leftOutReasonOf(viewOf(state, twin))]).toEqual(["Needs", O.none()])
     expect(count(views(state)).needs).toBe(42)
     expect(count(views(state)).out).toBe(0)
   })
@@ -606,7 +616,10 @@ describe("one undo step per accept", () => {
       // Leaving the kept row out settles its twin, which goes in.
       expect([viewOf(out, copy.id).status, viewOf(out, twin).status]).toEqual(["Out", "Ready"])
       const back = run(out, Action.cases.PutBack.make({ rowId: copy.id })).state
-      expect([viewOf(back, copy.id).status, decidedOf(viewOf(back, copy.id))]).toEqual(["Ready", O.some("Kept")])
+      expect([viewOf(back, copy.id).status, RowView.decidedOf(viewOf(back, copy.id))]).toEqual([
+        "Ready",
+        O.some("Kept")
+      ])
       expect(viewOf(back, twin).status).toBe("Out")
     })
   )
@@ -828,7 +841,7 @@ describe("groups", () => {
     const again = run(reverted.state, Action.cases.AcceptGroup.make({ groupId: "unit:case:kg", except: [] }))
     // Taken back by the person, they count as the person's decisions, not as the rule's.
     expect(count(views(again.state)).applied).toBe(9)
-    expect(A.filter(views(again.state), (view) => O.contains(decidedOf(view), "Accepted"))).toHaveLength(8)
+    expect(A.filter(views(again.state), (view) => O.contains(RowView.decidedOf(view), "Accepted"))).toHaveLength(8)
     expect(count(views(again.state)).ready).toBe(136)
     expect(appliedGroups(views(again.state))).toHaveLength(2)
   })
@@ -916,10 +929,10 @@ describe("what the table and the phone show", () => {
       Action.cases.Keep.make({ rowId: copy.id }),
       Action.cases.Edit.make({ rowId: cost.id, column: "cost", value: "$4.10" })
     )
-    expect(decidedOf(viewOf(state, unit.id))).toEqual(O.some("Accepted"))
-    expect(decidedOf(viewOf(state, copy.id))).toEqual(O.some("Kept"))
-    expect(decidedOf(viewOf(state, cost.id))).toEqual(O.some("Edited"))
-    expect(A.filter(views(state), (view) => O.contains(decidedOf(view), "Auto"))).toHaveLength(17)
+    expect(RowView.decidedOf(viewOf(state, unit.id))).toEqual(O.some("Accepted"))
+    expect(RowView.decidedOf(viewOf(state, copy.id))).toEqual(O.some("Kept"))
+    expect(RowView.decidedOf(viewOf(state, cost.id))).toEqual(O.some("Edited"))
+    expect(A.filter(views(state), (view) => O.contains(RowView.decidedOf(view), "Auto"))).toHaveLength(17)
     expect(visible({ kind: O.none(), views: views(state), filter: "Auto" })).toHaveLength(17)
   })
 
@@ -992,12 +1005,12 @@ describe("what the table and the phone show", () => {
     const firstRow = group.value.rowIds[0]
     assertDefined(firstRow)
     const row = viewOf(chosen.state, firstRow)
-    expect([row.status, row.cells.unit, decidedOf(row)]).toEqual(["Ready", "pcs", O.some("Edited")])
+    expect([row.status, row.cells.unit, RowView.decidedOf(row)]).toEqual(["Ready", "pcs", O.some("Edited")])
     const proposed = run(
       ReviewState.empty,
       Action.cases.ChooseGroup.make({ groupId: "unit:length", value: "m", except: [] })
     )
-    expect(decidedOf(viewOf(proposed.state, firstRow))).toEqual(O.some("Accepted"))
+    expect(RowView.decidedOf(viewOf(proposed.state, firstRow))).toEqual(O.some("Accepted"))
   })
 
   it("the phone asks each thing once: a group is one decision until the person splits it", () => {
@@ -1411,7 +1424,7 @@ it("undoes an applied rule fix, rejects a proposal in apply mode, and protects a
     const [view] = viewRows({ ...input, state: outcome.state })
     assertDefined(view)
     expect(view.cells.unit).toBe("ea")
-    expect(O.flatMap(openProblem(view), Problem.fixOf)).toEqual(scenario.proposal)
+    expect(O.flatMap(RowView.openProblem(view), Problem.fixOf)).toEqual(scenario.proposal)
     expect(actsOf({ action, outcome, step: "revert-one" })).toEqual([
       Act.cases.Row.make({
         step: "revert-one",
@@ -1518,9 +1531,9 @@ describe("the approved standards", () => {
     expect(taken.state.undo).toHaveLength(1)
     const now = count(views(taken.state))
     expect([now.needs, now.ready, now.out, now.applied]).toEqual([42, 136, 0, 0])
-    expect(A.filter(views(taken.state), (view) => O.contains(decidedOf(view), "Accepted"))).toHaveLength(17)
+    expect(A.filter(views(taken.state), (view) => O.contains(RowView.decidedOf(view), "Accepted"))).toHaveLength(17)
     // "apply" mode is the empty state: the same 17 are in force on arrival and marked as the rule's.
-    expect(A.filter(views(ReviewState.empty), (view) => O.contains(decidedOf(view), "Auto"))).toHaveLength(17)
+    expect(A.filter(views(ReviewState.empty), (view) => O.contains(RowView.decidedOf(view), "Auto"))).toHaveLength(17)
   })
 
   it("the import result says who decided each change, with the basis and confidence of a fix", () => {
@@ -1612,8 +1625,8 @@ describe("the approved standards", () => {
         A.map(views(given), (view) => [
           view.row.id,
           view.status,
-          decidedOf(view),
-          O.map(openProblem(view), (problem) => problem.kind),
+          RowView.decidedOf(view),
+          O.map(RowView.openProblem(view), (problem) => problem.kind),
           view.cells
         ])
       expect(shape(back)).toEqual(shape(state))
@@ -1713,7 +1726,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     expect(
       A.map(group.value.rowIds, (rowId) => {
         const view = lineView(chosen.state, rowId)
-        const decided = decidedOf(view)
+        const decided = RowView.decidedOf(view)
         assertTrue(O.isSome(decided), "a chosen value has a decision")
         return `${view.cells.qty} ${decided.value}`
       })
@@ -1767,7 +1780,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     expect([
       after.status,
       after.cells.unit,
-      decidedOf(after),
+      RowView.decidedOf(after),
       O.map(pickedChoice(after), (choice) => choice.value)
     ]).toEqual(["Ready", "pcs", O.some("Edited"), O.some("pcs")])
     const change = A.findFirst(

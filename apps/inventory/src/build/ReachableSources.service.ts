@@ -21,6 +21,7 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -29,6 +30,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import { mapToError } from "@beep/utils/Errors"
 
 import { $I } from "../internal/identity.ts"
 
@@ -53,7 +55,19 @@ export class SourcesUnreachable extends S.TaggedError<SourcesUnreachable, { read
     description:
       "An import the walk could not follow: a local file that is not there, or a package specifier its package does not export."
   }
-) {}
+) {
+  /** Report an unreadable source file or manifest. */
+  static readonly mapReadError = mapToError(
+    (file: string) => (cause: PlatformError.PlatformError) =>
+      SourcesUnreachable.make({ message: `${file} could not be read: ${cause.message}` })
+  )
+
+  /** Report invalid package metadata encountered in the walk. */
+  static readonly mapManifestError = mapToError(
+    (file: string) => (cause: S.SchemaError) =>
+      SourcesUnreachable.make({ message: `${file} is not a package's manifest: ${cause.message}` })
+  )
+}
 
 /**
  * `SourcesUnreachable` as it is written.
@@ -234,12 +248,8 @@ const make = Effect.gen(function* () {
     if (O.isNone(owner)) return O.none()
     const [name, dir] = owner.value
     const manifest = path.join(dir, "package.json")
-    const text = yield* fs
-      .readFileString(manifest)
-      .pipe(Effect.mapError((cause) => unreachable(`${manifest} could not be read: ${cause.message}`)))
-    const read = yield* Manifest.decodeEffect(text).pipe(
-      Effect.mapError((cause) => unreachable(`${manifest} is not a package's manifest: ${cause.message}`))
-    )
+    const text = yield* fs.readFileString(manifest).pipe(SourcesUnreachable.mapReadError(manifest))
+    const read = yield* Manifest.decodeEffect(text).pipe(SourcesUnreachable.mapManifestError(manifest))
     const key = input.specifier === name ? "." : `./${Str.slice(Str.length(name) + 1)(input.specifier)}`
     const target = O.flatMap(read.exports, (exports) => exportTarget({ exports, key }))
     if (O.isNone(target)) return yield* unreachable(`"${input.specifier}" is not an export of ${name}`)
@@ -284,9 +294,7 @@ const make = Effect.gen(function* () {
       pending = A.initNonEmpty(pending)
       if (MutableHashSet.has(seen, file)) continue
       MutableHashSet.add(seen, file)
-      const text = yield* fs
-        .readFileString(file)
-        .pipe(Effect.mapError((cause) => unreachable(`${file} could not be read: ${cause.message}`)))
+      const text = yield* fs.readFileString(file).pipe(SourcesUnreachable.mapReadError(file))
       // A match with no capture names nothing, and is never followed.
       const named = A.filterMap(
         A.fromIterable(Str.matchAll(specifiers)(text)),

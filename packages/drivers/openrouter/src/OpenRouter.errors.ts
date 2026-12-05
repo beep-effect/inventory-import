@@ -5,9 +5,10 @@
  */
 
 import * as S from "effect/Schema"
+import type * as AiError from "effect/ai/AiError"
 
 import type { ModelTrouble } from "./OpenRouter.schema.ts"
-import { Trouble } from "./OpenRouter.schema.ts"
+import { Trouble, troubleOf } from "./OpenRouter.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -19,6 +20,10 @@ import { $I } from "./internal/identity.ts"
 export class ModelUnavailable extends S.TaggedError<ModelUnavailable, { readonly brand: unique symbol }>(
   $I.id("ModelUnavailable")
 )("ModelUnavailable", Trouble.fields, { description: "No model could answer" }) {
+  /** Classify the provider refusal with the same rules used to decide whether to retry. */
+  static readonly fromProviderError = (cause: AiError.AiError) =>
+    cause.pipe(troubleOf, (trouble) => ModelUnavailable.make(trouble))
+
   static readonly encodeEffect = S.encodeEffect(this)
   static readonly is = S.is(this)
 }

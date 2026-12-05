@@ -51,6 +51,10 @@ class EditTextShape extends S.Opaque<EditTextShape, { readonly brand: unique sym
     )
     .pipe($I.annotate("EditTextShape", { description: "The edit form's raw input and checked submission" }))
 ) {
+  /** Whether the trimmed value exceeds the spreadsheet cell limit. */
+  static readonly tooLong = (edit: EditTextShape): boolean =>
+    O.exists(trimmedOf(edit.text), (text) => text.length > cellTextMax)
+
   static readonly is = S.is(this)
 }
 
@@ -75,7 +79,13 @@ const EditTextFromRaw = S.String.pipe(
   $I.annotate("EditTextFromRaw", {
     description: "An edit form keeps the raw text and derives its trimmed submission"
   }),
-  withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
+  withStatics((schema) => {
+    const decodeResult = S.decodeResult(schema)
+    return {
+      /** The box's raw text and the value the form can submit. */
+      read: (text: string) => Result.getOrThrowWith(decodeResult(text), identity)
+    }
+  })
 )
 /** The form's checked input and its raw-text codec. */
 export const EditText = {
@@ -83,15 +93,3 @@ export const EditText = {
   decoded: CheckedEditText,
   codec: EditTextFromRaw
 }
-
-/** The box's text as the form holds it: what was typed, and the value it can submit. */
-export const readEdit = (text: string) => Result.getOrThrowWith(EditText.codec.decodeResult(text), identity)
-
-/**
- * Whether the box holds more than a spreadsheet cell can, once its outside spaces are removed: the form then says so
- * and keeps the text, and Save stays off.
- *
- * @example tooLong(readEdit("x".repeat(32768))) // true
- */
-export const tooLong = (edit: EditTextShape): boolean =>
-  O.exists(trimmedOf(edit.text), (text) => text.length > cellTextMax)

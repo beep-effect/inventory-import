@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { mapToError } from "@beep/utils/Errors"
+
 import { $I } from "../../../../src/internal/identity.ts"
 
 /**
@@ -24,7 +26,13 @@ export class StepThrew extends S.TaggedError<StepThrew, { readonly brand: unique
     description:
       "A step of the journey threw or rejected: the browser could not be launched, a page did not do what was asked, the system gave no port."
   }
-) {}
+) {
+  /** Wrap what a step threw without inspecting the cause. */
+  static readonly fromCause = (thrown: unknown): StepThrew => StepThrew.make({ thrown })
+
+  /** Preserve the cause of a failed step. */
+  static readonly mapError = mapToError(() => StepThrew.fromCause)
+}
 
 /**
  * `StepThrew` as it is written.
@@ -138,7 +146,12 @@ export class JourneyFailed extends S.TaggedError<JourneyFailed, { readonly brand
     message: S.String.pipe(S.annotateKey({ description: "What stopped the journey, in a sentence for the person" }))
   },
   { description: "The journey stopped." }
-) {}
+) {
+  /** Report the message that stopped the journey. */
+  static readonly mapError = mapToError(
+    () => (cause: { readonly message: string }) => JourneyFailed.make({ message: cause.message })
+  )
+}
 
 /**
  * `JourneyFailed` as it is written.

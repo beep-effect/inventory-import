@@ -29,7 +29,7 @@ import {
   takesModules,
   targetOf
 } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageTarget, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { PackageRequest, PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { ModuleName } from "../src/commands/Laws/internal/moduleFoldersCode.ts"

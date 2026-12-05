@@ -10,7 +10,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { modeOf, SyncFinding } from "../../Sync.schema.ts"
+import { SyncFinding, modeOf } from "../../Sync.schema.ts"
 import { versionSync } from "./VersionSync.task.ts"
 
 const write = Flag.Boolean("write").pipe(

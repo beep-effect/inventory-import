@@ -11,8 +11,8 @@ import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { ceilings, CeilingsFinding } from "./Ceilings.check.ts"
-import { strict, StrictFinding } from "./Strict.check.ts"
+import { CeilingsFinding, ceilings } from "./Ceilings.check.ts"
+import { StrictFinding, strict } from "./Strict.check.ts"
 
 /** `quality ceilings`: the packages' recorded ceilings add up to at most the cap. */
 export const ceilingsCommand = Command.make("ceilings", {}, () =>

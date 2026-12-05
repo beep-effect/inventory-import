@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -106,6 +107,15 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
   get reason(): string {
     return English.words.say(this.kind, modelTroubles)
   }
+
+  /** Translate the model port's failure to the fields the contract exposes. */
+  static readonly mapError = Effect.mapError(
+    (error: {
+      readonly _tag: "ModelUnavailable"
+      readonly trouble: AiTrouble
+      readonly retryable: boolean
+    }): AiUnavailable => AiUnavailable.make({ kind: error.trouble, retryable: error.retryable })
+  )
 
   static readonly is = S.is(this)
 }

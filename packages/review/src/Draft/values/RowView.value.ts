@@ -115,7 +115,29 @@ export const RowView = RowStatus.toTaggedUnion("status")({
   $I.annotate("RowView", { description: "A row as it stands after the person's decisions" }),
   withStatics((schema) => ({
     decodeUnknownOption: S.decodeUnknownOption(schema),
-    is: S.is(schema)
+    is: S.is(schema),
+    /** The problem still open on a row, or the one a row left out had. */
+    openProblem: schema.match({
+      Needs: (view) => O.some(view.problem),
+      Cannot: (view) => O.some(view.problem),
+      Ready: () => O.none(),
+      Out: (view) => view.problem,
+      Stored: () => O.none()
+    }),
+    /** Why a ready row is ready, when something happened to it. */
+    decidedOf: schema.matchOrElse({ Ready: (ready) => ready.decided }, () => O.none()),
+    /** Why a row is left out when nobody left it out themselves. */
+    leftOutReasonOf: schema.matchOrElse({ Out: (out) => out.leftOut }, () => O.none()),
+    /** What a row left out for a kept row still offers. */
+    rivalOf: schema.matchOrElse({ Out: (out) => out.rival }, () => O.none()),
+    /** Whether this row cannot be settled or is blocked. */
+    countedCannot: schema.match({
+      Needs: (view) => view.blocked,
+      Cannot: () => true,
+      Ready: () => false,
+      Out: () => false,
+      Stored: () => false
+    })
   }))
 )
 
@@ -197,33 +219,3 @@ export declare namespace RowView {
     }
   }
 }
-
-/** The problem still open on a row, or, on a row left out, the one it had. None on a ready or stored row. */
-export const openProblem: (view: RowView) => O.Option<Problem> = RowView.match({
-  Needs: (view) => O.some(view.problem),
-  Cannot: (view) => O.some(view.problem),
-  Ready: () => O.none(),
-  Out: (view) => view.problem,
-  Stored: () => O.none()
-})
-
-/** Why a ready row is ready, when something happened to it; none on any other row. */
-export const decidedOf = (view: RowView): O.Option<Decided> =>
-  RowView.matchOrElse(view, { Ready: (view) => view.decided }, () => O.none())
-
-/** Why a row is left out when nobody left it out themselves (a kept row); none on any other row. */
-export const leftOutReasonOf = (view: RowView): O.Option<string> =>
-  RowView.matchOrElse(view, { Out: (view) => view.leftOut }, () => O.none())
-
-/** What a row left out for a kept row still offers; none on any other row. */
-export const rivalOf = (view: RowView): O.Option<Problem> =>
-  RowView.matchOrElse(view, { Out: (view) => view.rival }, () => O.none())
-
-/** True when the row is counted under `words.cannot`: nothing here can settle it, or it is blocked. */
-export const countedCannot: (view: RowView) => boolean = RowView.match({
-  Needs: (view) => view.blocked,
-  Cannot: () => true,
-  Ready: () => false,
-  Out: () => false,
-  Stored: () => false
-})

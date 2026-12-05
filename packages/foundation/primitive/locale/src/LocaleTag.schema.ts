@@ -28,7 +28,9 @@ export const LocaleTag = LiteralKit(["en", "es", "es-MX", "en-XA"]).pipe(
       "A language the app can be read in: English, Spanish, Spanish as written in Mexico, or the pseudo-locale made from the English"
   }),
   withStatics((schema) => ({
-    decodeUnknownOption: S.decodeUnknownOption(schema)
+    decodeUnknownOption: S.decodeUnknownOption(schema),
+    /** The pseudo-locale formats as English and changes only its words. */
+    intlLocale: schema.match({ en: () => "en", es: () => "es", "es-MX": () => "es-MX", "en-XA": () => "en" })
   }))
 )
 export type LocaleTag = typeof LocaleTag.Type
@@ -80,8 +82,7 @@ export declare namespace Translated {
  *
  * @category converting
  */
-export const intlLocaleOf = (tag: LocaleTag): string =>
-  LocaleTag.match(tag, { en: () => "en", es: () => "es", "es-MX": () => "es-MX", "en-XA": () => "en" })
+export const intlLocaleOf = LocaleTag.intlLocale
 
 /** Language tags used in requests, settings, and the development preview. */
 export const readerTags = {

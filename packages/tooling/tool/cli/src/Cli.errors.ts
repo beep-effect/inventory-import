@@ -5,6 +5,9 @@
  * @packageDocumentation
  */
 
+import type * as Config from "effect/Config"
+import * as Formatter from "effect/Formatter"
+import type * as PlatformError from "effect/PlatformError"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
@@ -132,6 +135,63 @@ export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique
       options
     )
   }
+
+  /** Retain the original diagnosis for a file-system or codec operation on a path. */
+  static readonly fromPathError =
+    (path: string) =>
+    (cause: PlatformError.PlatformError | S.SchemaError | RepoError): RepoError =>
+      RepoError.make({ path, message: cause.message })
+
+  /** Format a failed file or directory read relative to the selected repository. */
+  static readonly fromReadError =
+    (path: string, root: string | undefined) =>
+    (cause: PlatformError.PlatformError): RepoError =>
+      RepoError.make({ path, root, message: `${path} could not be read: ${Formatter.format(cause)}` })
+
+  /** Format a failed update relative to the selected repository. */
+  static readonly fromWriteError =
+    (path: string, root: string | undefined) =>
+    (cause: PlatformError.PlatformError): RepoError =>
+      RepoError.make({ path, root, message: `${path} could not be written: ${Formatter.format(cause)}` })
+
+  /** Report a file that could not be copied to the Alchemy proof tree. */
+  static readonly fromProofCopyError =
+    (path: string) =>
+    (cause: PlatformError.PlatformError): RepoError =>
+      RepoError.make({ path, message: `${path} could not be copied: ${Formatter.format(cause)}` })
+
+  /** Prefix the original diagnosis with the failed lease lookup. */
+  static readonly fromLeaseLookupError =
+    (path: string) =>
+    (cause: Config.ConfigError | PlatformError.PlatformError | RepoError): RepoError =>
+      RepoError.make({ path, message: `${path}: ${cause.message}` })
+
+  /** Tell the caller that its generated documentation model did not encode. */
+  static readonly fromDocModelEncodeError =
+    (path: string) =>
+    (cause: S.SchemaError): RepoError =>
+      RepoError.make({ path, message: `the model could not be written: ${cause.message}` })
+
+  /** Name the proof directory and the action needed after a failed directory creation. */
+  static readonly fromPatchProofDirectoryError =
+    (folder: string, proofFolder: string) =>
+    (cause: PlatformError.PlatformError): RepoError =>
+      RepoError.make({
+        path: folder,
+        message: `${proofFolder} has no folder for this run: ${cause.message}. Make it writable and run it again`
+      })
+
+  /** Name the file the baseline run could not read or append. */
+  static readonly fromBaselineEditError =
+    (file: string) =>
+    (cause: PlatformError.PlatformError): RepoError =>
+      RepoError.make({ path: file, message: `The one-file case could not edit ${file}: ${Formatter.format(cause)}` })
+
+  /** Name the GitHub CLI step whose reply failed the wire codec. */
+  static readonly fromGhCodecError =
+    (step: string) =>
+    (cause: S.SchemaError): RepoError =>
+      RepoError.make({ path: "gh", message: `${step}: gh answered what was not expected: ${cause.message}` })
 
   static readonly is = S.is(RepoError)
 }

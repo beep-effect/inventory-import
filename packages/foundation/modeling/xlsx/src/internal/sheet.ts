@@ -40,8 +40,7 @@ import {
   XlsxNumber,
   XlsxNumberFormat,
   XlsxText,
-  XlsxUnreadable,
-  holdsSomething
+  XlsxUnreadable
 } from "../XlsxCell.schema.ts"
 import type { XlsxFatal, XlsxLimit } from "../XlsxDiagnostic.schema.ts"
 import {
@@ -59,7 +58,7 @@ import {
 } from "../XlsxDiagnostic.schema.ts"
 import type { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 import { XlsxSheetOutline } from "../XlsxRead.schema.ts"
-import { XlsxSerial, maxSerialOf } from "../XlsxSerial.schema.ts"
+import { XlsxDateSystem, XlsxSerial } from "../XlsxSerial.schema.ts"
 import { XlsxRow, XlsxSheetCount, XlsxSheetInfo } from "../XlsxWorkbook.schema.ts"
 import { stop } from "./container.ts"
 import { shifted } from "./formula.ts"
@@ -700,7 +699,7 @@ export class SheetReader {
                 date1904: this.date1904
               })
           )
-          if (O.isNone(serial) || serial.value > maxSerialOf(this.date1904 ? "Date1904" : "Date1900"))
+          if (O.isNone(serial) || serial.value > XlsxDateSystem.maxSerial(this.date1904 ? "Date1904" : "Date1900"))
             return unreadable("Date")
           return XlsxDate.make({ kind: "Date", serial: serial.value })
         }
@@ -712,7 +711,9 @@ export class SheetReader {
         const decoded = XmlNumber.decodeOption(raw)
         if (O.isNone(decoded)) return unreadable("Number")
         const number = decoded.value
-        return style.dated && XlsxSerial.is(number) && number <= maxSerialOf(this.date1904 ? "Date1904" : "Date1900")
+        return style.dated &&
+          XlsxSerial.is(number) &&
+          number <= XlsxDateSystem.maxSerial(this.date1904 ? "Date1904" : "Date1900")
           ? XlsxDate.make({ kind: "Date", serial: number })
           : XlsxNumber.make({ kind: "Number", value: number })
       }
@@ -762,7 +763,7 @@ export class SheetReader {
 
   private appendCell(cell: ReadCell): void {
     const column = cell.column
-    if (holdsSomething(cell.value)) {
+    if (XlsxValue.holdsSomething(cell.value)) {
       this.held.current += 1
       if (column < this.firstColumn.current) this.firstColumn.current = column
       if (column > this.lastColumn.current) this.lastColumn.current = column

@@ -26,15 +26,15 @@ import {
   patchReadGuards
 } from "../src/commands/Patches/Patches.schema.ts"
 import { PatchKey, patchKeyText, readPatch, withAppliesTo } from "../src/commands/Patches/Patches.schema.ts"
-import { patchesBuild, PatchesBuildFinding } from "../src/commands/Patches/PatchesBuild.task.ts"
-import { patchesCarry, PatchesCarryFinding } from "../src/commands/Patches/PatchesCarry.task.ts"
-import { patchesCheck, waits, PatchesCheckFinding } from "../src/commands/Patches/PatchesCheck.check.ts"
-import { packageOf, patchesInstalled, PatchesInstalledFinding } from "../src/commands/Patches/PatchesInstalled.check.ts"
+import { PatchesBuildFinding, patchesBuild } from "../src/commands/Patches/PatchesBuild.task.ts"
+import { PatchesCarryFinding, patchesCarry } from "../src/commands/Patches/PatchesCarry.task.ts"
+import { PatchesCheckFinding, patchesCheck, waits } from "../src/commands/Patches/PatchesCheck.check.ts"
+import { PatchesInstalledFinding, packageOf, patchesInstalled } from "../src/commands/Patches/PatchesInstalled.check.ts"
 import {
+  PatchesProveFinding,
   patchesProve,
   withoutPatches,
-  withoutSome,
-  PatchesProveFinding
+  withoutSome
 } from "../src/commands/Patches/PatchesProve.task.ts"
 import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/commands/Patches/PatchesRead.task.ts"
 import type { Tree } from "./support/tree.ts"

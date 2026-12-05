@@ -115,6 +115,21 @@ const initial = Schema.initial
   ])
 })
 
+it("recognizes a detached error translator and leaves a caller choosing recovery and an unrelated object alone", () => {
+  const issues = scan(`
+import * as S from "effect/Schema"
+import * as Effect from "effect/Effect"
+class Failed extends S.TaggedError<Failed>()("Failed", { message: S.String }) {
+  static readonly mapRemoveError = (file: string) => Effect.mapError((e: Error) => Failed.make({ message: file + e.message }))
+}
+const remove = Failed.mapRemoveError
+Effect.fail(new Error("reason")).pipe(Failed.mapRemoveError("state"))
+const adapter = { mapRemoveError: (file: string) => file }
+const external = adapter.mapRemoveError
+`)
+  expect(A.map(issues, (issue) => issue.message)).toEqual(["Read Failed.mapRemoveError directly from its schema."])
+})
+
 it("checks spelling inside proven attachments and leaves native kit, generic and parse-option uses quiet", () => {
   const issues = scan(`
 import * as S from "effect/Schema"

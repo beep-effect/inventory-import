@@ -32,8 +32,8 @@ import * as Str from "effect/String"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { refCallbacks, RefCallbacksFinding } from "../src/commands/Laws/RefCallbacks.check.ts"
-import { tags, TagsFinding } from "../src/commands/Laws/Tags.check.ts"
+import { RefCallbacksFinding, refCallbacks } from "../src/commands/Laws/RefCallbacks.check.ts"
+import { TagsFinding, tags } from "../src/commands/Laws/Tags.check.ts"
 import {
   Unread,
   budgetOf,

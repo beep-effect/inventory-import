@@ -27,9 +27,14 @@ export const SearchText = S.Union([
 ]).pipe(
   S.catchDecoding(() => Effect.succeedSome("")),
   $I.annotate("SearchText", { description: "A cell or search value read as search text, none as no text." }),
-  withStatics((schema) => ({
-    decodeUnknownResult: S.decodeUnknownResult(schema)
-  }))
+  withStatics((schema) => {
+    const decode = S.decodeUnknownResult(schema)
+    return {
+      decodeUnknownResult: decode,
+      /** Read any value as search text, using empty text for unsupported input. */
+      fromUnknown: (value: unknown): string => Result.getOrThrowWith(decode(value), identity)
+    }
+  })
 )
 
 /** The decoded value of `SearchText`. */
@@ -39,11 +44,3 @@ export declare namespace SearchText {
   /** Text, or a number before it is read as its digits. */
   export type Encoded = string | number
 }
-
-/**
- * Any value as search text: a value that is neither text nor a finite number is no text.
- *
- * @example searchTextOf(12) // "12"
- */
-export const searchTextOf = (value: unknown): string =>
-  Result.getOrThrowWith(SearchText.decodeUnknownResult(value), identity)

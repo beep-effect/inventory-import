@@ -19,12 +19,15 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import * as OnePassword from "@alchemy.run/1password"
 import type * as Secrets from "alchemy/Secrets"
 import { Stage } from "alchemy/Stage"
+
+import { mapToError } from "@beep/utils/Errors"
 
 import { opEnvFile, ownEnvFile, referencesIn } from "./OpReferences.rules.ts"
 import { inWorkflow } from "./internal/deployment.ts"
@@ -78,6 +81,11 @@ export class ReferenceFileUnreadable extends S.TaggedError<ReferenceFileUnreadab
     description: "A references file that is there but could not be read"
   }
 ) {
+  /** Preserve the file name and platform error when a reference file cannot be read. */
+  static readonly mapError = mapToError(
+    (file: string) => (cause: PlatformError.PlatformError) => ReferenceFileUnreadable.make({ file, cause })
+  )
+
   /** Which file, and what to do. */
   override get message(): string {
     return `packages/infra/${this.file} is there but could not be read. Fix its permissions, or move it away, then run again.`
@@ -135,7 +143,7 @@ export const referencesWanted = Effect.fn("OpReferences.referencesWanted")(funct
   const textOf = (file: string) =>
     fs.readFileString(path.resolve(import.meta.dirname, "..", file)).pipe(
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
-      Effect.mapError((cause) => ReferenceFileUnreadable.make({ file, cause }))
+      ReferenceFileUnreadable.mapError(file)
     )
   const committed = yield* textOf(opEnvFile)
   const own = yield* textOf(ownEnvFile)

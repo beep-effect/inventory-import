@@ -198,9 +198,7 @@ const contentAt = Effect.fn("Docs.loopContentAt")(function* (
   const file = repo.join(repo.root, relative)
   const exists = yield* repo.exists(file)
   if (!exists) return { content: null, mode: 100644 }
-  const info = yield* fs
-    .lstat(file)
-    .pipe(Effect.mapError((error) => RepoError.make({ path: relative, message: error.message })))
+  const info = yield* fs.lstat(file).pipe(Effect.mapError(RepoError.fromPathError(relative)))
   if (info.type !== "File")
     return yield* RepoError.make({ path: relative, message: "Expected a regular worktree file" })
   const content = yield* repo.text(file)
@@ -215,8 +213,7 @@ const putReceipt = Effect.fn("Docs.putLoopReceipt")(function* (input: {
   const repo = yield* Repo
   const fs = yield* FileSystem.FileSystem
   const { path, receipt, first } = input
-  const refuse = (error: { readonly message: string }) => RepoError.make({ path, message: error.message })
-  const encoded = yield* receiptJson.encodeEffect(receipt).pipe(Effect.mapError(refuse))
+  const encoded = yield* receiptJson.encodeEffect(receipt).pipe(Effect.mapError(RepoError.fromPathError(path)))
   yield* Effect.scoped(
     Effect.gen(function* () {
       const temp = yield* fs.makeTempFileScoped({ directory: repo.dirname(path), prefix: "beep-doc-review-" })
@@ -224,7 +221,7 @@ const putReceipt = Effect.fn("Docs.putLoopReceipt")(function* (input: {
       if (first) yield* fs.link(temp, path)
       else yield* fs.rename(temp, path)
     })
-  ).pipe(Effect.mapError(refuse))
+  ).pipe(Effect.mapError(RepoError.fromPathError(path)))
 })
 
 const gitMode = (mode: number) => ((mode & 0o100) === 0 ? 100644 : 100755)

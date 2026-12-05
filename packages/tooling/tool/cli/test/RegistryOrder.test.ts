@@ -11,7 +11,7 @@ import * as Scope from "effect/Scope"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { registryOrder, RegistryOrderFinding } from "../src/commands/Laws/RegistryOrder.check.ts"
+import { RegistryOrderFinding, registryOrder } from "../src/commands/Laws/RegistryOrder.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const report = Effect.map(registryOrder(), render(RegistryOrderFinding.registryOrderSentence))

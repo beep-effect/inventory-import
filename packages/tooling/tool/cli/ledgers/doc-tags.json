@@ -1,6 +1,6 @@
 {
   "packages/tooling/tool/cli/src/Ending.rules.ts#@example": 2,
-  "packages/tooling/tool/cli/src/Gh.task.ts#@example": 2,
+  "packages/tooling/tool/cli/src/Gh.task.ts#@example": 1,
   "packages/tooling/tool/cli/src/Specifier.schema.ts#@example": 3,
   "packages/tooling/tool/cli/src/Sync.rules.ts#@example": 5,
   "packages/tooling/tool/cli/src/Text.schema.ts#@example": 6,

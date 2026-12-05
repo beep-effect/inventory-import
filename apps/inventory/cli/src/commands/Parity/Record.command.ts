@@ -80,10 +80,7 @@ const filesIn = Effect.fn("parity.filesIn")(
     )
     return HashMap.fromIterable(A.flatten(read))
   },
-  (effect, folder) =>
-    Effect.mapError(effect, (cause) =>
-      CommandFailed.make({ file: folder, message: `${folder} could not be read: ${cause.message}` })
-    )
+  (effect, folder) => CommandFailed.mapReadError(effect, folder)
 )
 
 /** The bytes a corpus asks for, by its key: none for a key that is not a file, which the reader then refuses. */
@@ -98,20 +95,16 @@ const written = Effect.fn("parity.written")(function* <E>(input: {
   readonly file: string
 }): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const failed = (cause: { readonly message: string }) =>
-    CommandFailed.make({ file: input.file, message: `${input.file} could not be written: ${cause.message}` })
   const wire = yield* Result.match(input.result, {
     onSuccess: (table) =>
       SpreadsheetTable.encodeEffect(table).pipe(
-        Effect.mapBoth({
-          onSuccess: (encoded): { readonly table: unknown } | { readonly problem: E } => ({ table: encoded }),
-          onFailure: failed
-        })
+        Effect.map((encoded): { readonly table: unknown } | { readonly problem: E } => ({ table: encoded })),
+        CommandFailed.mapWriteError(input.file)
       ),
     onFailure: (problem) => Effect.succeed({ problem })
   })
-  const text = yield* UnknownValue.FromJson.encodeEffect(wire).pipe(Effect.mapError(failed))
-  yield* fs.writeFileString(input.file, `${text}\n`).pipe(Effect.mapError(failed))
+  const text = yield* UnknownValue.FromJson.encodeEffect(wire).pipe(CommandFailed.mapWriteError(input.file))
+  yield* fs.writeFileString(input.file, `${text}\n`).pipe(CommandFailed.mapWriteError(input.file))
 })
 
 /**

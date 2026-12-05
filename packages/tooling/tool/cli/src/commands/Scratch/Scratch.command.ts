@@ -15,6 +15,7 @@ import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import {
+  ScratchFinding,
   bunFiles,
   bunInstall,
   bunTests,
@@ -23,8 +24,7 @@ import {
   scratchEnd,
   scratchList,
   scratchNew,
-  scratchTest,
-  ScratchFinding
+  scratchTest
 } from "./Scratch.task.ts"
 import { Template } from "./ScratchTemplates.data.ts"
 

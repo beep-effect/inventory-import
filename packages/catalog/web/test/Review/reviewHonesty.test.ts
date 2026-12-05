@@ -64,7 +64,7 @@ import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
-import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { saveHeldRows } from "@inventory/review/Region/HeldDownload.browser"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
@@ -271,7 +271,7 @@ describe("every row says why", () => {
       expect(open.length).toBe(current.counts.needs)
       // A row with an empty SKU has no fix, only a refusal: it still says why, in the domain's own sentence.
       const noFix = A.filter(open, (view) =>
-        O.isNone(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+        O.isNone(O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem)))
       )
       expect(noFix.length).toBeGreaterThan(0)
       for (const view of open) {

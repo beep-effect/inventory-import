@@ -1,6 +1,6 @@
 {
   "packages/foundation/modeling/xlsx/src/XlsxAddress.schema.ts": 7,
-  "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 30,
+  "packages/foundation/modeling/xlsx/src/XlsxCell.schema.ts": 29,
   "packages/foundation/modeling/xlsx/src/XlsxDiagnostic.schema.ts": 46,
   "packages/foundation/modeling/xlsx/src/XlsxError.errors.ts": 2,
   "packages/foundation/modeling/xlsx/src/XlsxOptions.schema.ts": 12,

@@ -47,3 +47,5 @@ The [shared arbitrary JSON view](../../explorations/ideal-architecture/decisions
 The [collection decision](../../explorations/ideal-architecture/decisions/2026-12-05-collection-is-the-ordinary-sequence-view.md) gives the ordinary sequence and its JSON representation consistent names.
 
 [Preserve exact proof controls](../../explorations/ideal-architecture/decisions/2026-12-05-preserve-exact-prover-controls.md) when a patch tests a particular source expression.
+
+[Name pure error translations for the failing operation](../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md).

@@ -34,6 +34,10 @@ The package counts include upstream copies. The law uses the vendoring manifests
 
 The unconfigured `S.fromJsonString(S.Unknown)` contract is now `UnknownValue.FromJson` in `@beep/schema/Wire`. A schema with a domain decoder, a JSON pretty printer with spacing options, or a row with a JSON-valued field has a different contract. A valid arbitrary JSON value, malformed text and a non-serializable value exercise the shared view. Test-only arbitrary generation remains in tests by [decision](../../explorations/ideal-architecture/decisions/2026-12-05-test-generators-stay-in-tests.md).
 
+## Error translation
+
+A pure translator receives a known failure and explicit context and returns its tagged error. In the [database reset](../../apps/inventory/cli/src/commands/Db/Reset.command.ts), `CommandFailed.mapRemoveError(state)` keeps both the operation and the file visible. Its typed builder calls the same constructor that formats diagnostics elsewhere. Repeated message templates with the same error constructor are audit candidates. A detached alias of an existing schema mapper can be refused deterministically. A retry, fallback, service lookup or decision to ignore a failure belongs with the workflow. The [naming decision](../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md) and [CLI tests](../../apps/inventory/cli/test/CliErrors.test.ts) cover the distinction.
+
 ## From a candidate to a regression test
 
 | What the old caller did | How the owner now reads | What the check needs to establish |

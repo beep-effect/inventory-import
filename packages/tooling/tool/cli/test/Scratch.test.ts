@@ -13,6 +13,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import type { Install, Listing, ScratchFinding } from "../src/commands/Scratch/Scratch.task.ts"
 import {
+  ScratchFinding as ScratchFindingSchema,
   commentsOf,
   diagnosticLines,
   expectError,
@@ -30,8 +31,7 @@ import {
   scratchList,
   scratchNew,
   scratchTest,
-  uncheckedLines,
-  ScratchFinding as ScratchFindingSchema
+  uncheckedLines
 } from "../src/commands/Scratch/Scratch.task.ts"
 import { scratchpadFiles } from "../src/commands/Scratch/ScratchFiles.data.ts"
 import { diagnosticDirective, typeName } from "../src/commands/Scratch/ScratchTemplates.data.ts"

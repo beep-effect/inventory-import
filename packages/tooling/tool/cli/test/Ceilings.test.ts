@@ -5,7 +5,7 @@ import * as O from "effect/Option"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { ceilings, CeilingsFinding } from "../src/commands/Quality/Ceilings.check.ts"
+import { CeilingsFinding, ceilings } from "../src/commands/Quality/Ceilings.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const ceilingFile = (ceiling: number) =>

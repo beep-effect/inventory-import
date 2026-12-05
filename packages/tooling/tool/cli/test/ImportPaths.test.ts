@@ -11,7 +11,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Str from "effect/String"
 
-import { RepairLeft, ImportFault } from "../src/commands/Laws/EffectImports.schema.ts"
+import { ImportFault, RepairLeft } from "../src/commands/Laws/EffectImports.schema.ts"
 import type { Layout } from "../src/commands/Laws/internal/importPathsCode.ts"
 import { judgePaths, repairPaths } from "../src/commands/Laws/internal/importPathsCode.ts"
 

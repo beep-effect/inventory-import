@@ -21,10 +21,23 @@ import { DAYS_1904, partsOf, serialOf } from "./internal/serial.ts"
  * Which day a workbook counts from: 1900 (serial 1 is 1 January 1900, and serial 60 is 29 February 1900, a day that
  * never was) or 1904 (serial 0 is 1 January 1904).
  *
+ * **Example** (Last serial in each system)
+ *
+ * ```ts
+ * import { XlsxDateSystem } from "@beep/xlsx/XlsxSerial"
+ *
+ * XlsxDateSystem.maxSerial("Date1900") // => 2958465.999
+ * XlsxDateSystem.maxSerial("Date1904") // => 2957003.999
+ * ```
+ *
  * @category schemas
  */
 export const XlsxDateSystem = LiteralKit(["Date1900", "Date1904"]).pipe(
-  $I.annotate("XlsxDateSystem", { description: "The day a workbook's date serials count from" })
+  $I.annotate("XlsxDateSystem", { description: "The day a workbook's date serials count from" }),
+  withStatics((schema) => ({
+    /** The end of 31 December 9999, measured from the selected epoch. */
+    maxSerial: schema.match({ Date1900: () => MAX_SERIAL, Date1904: () => MAX_SERIAL - DAYS_1904 })
+  }))
 )
 
 /**
@@ -45,24 +58,6 @@ export declare namespace XlsxDateSystem {
  * @category constants
  */
 export const MAX_SERIAL = 2_958_465.999
-
-/**
- * The last serial a date system shows a calendar for: the end of 31 December 9999, which is 1,462 days earlier
- * counted from 1904 than from 1900. A serial past it is a number no calendar field can hold.
- *
- * **Example** (The two systems)
- *
- * ```ts
- * import { maxSerialOf } from "@beep/xlsx/XlsxSerial"
- *
- * maxSerialOf("Date1900") // => 2958465.999
- * maxSerialOf("Date1904") // => 2957003.999
- * ```
- *
- * @category constants
- */
-export const maxSerialOf = (system: XlsxDateSystem): number =>
-  system === "Date1904" ? MAX_SERIAL - DAYS_1904 : MAX_SERIAL
 
 /**
  * A date or time as a count of days, the time of day its fraction.
@@ -138,13 +133,13 @@ export class XlsxCalendar extends S.Opaque<XlsxCalendar, { readonly brand: uniqu
 
   /**
    * The calendar fields of a serial in a date system, when the system's calendar has that day: none past
-   * `maxSerialOf(system)`, which `fromSerial` cannot hold (a 1904 serial near the end of 9999).
+   * `XlsxDateSystem.maxSerial(system)`, which `fromSerial` cannot hold (a 1904 serial near the end of 9999).
    */
   static readonly fromSerialOption: {
     (serial: XlsxSerial, system: XlsxDateSystem): O.Option<XlsxCalendar>
     (system: XlsxDateSystem): (serial: XlsxSerial) => O.Option<XlsxCalendar>
   } = dual(2, (serial: XlsxSerial, system: XlsxDateSystem): O.Option<XlsxCalendar> =>
-    serial <= maxSerialOf(system) ? O.some(XlsxCalendar.fromSerial(serial, system)) : O.none()
+    serial <= XlsxDateSystem.maxSerial(system) ? O.some(XlsxCalendar.fromSerial(serial, system)) : O.none()
   )
 
   /** The serial of calendar fields in a date system, when the sheet's calendar has that moment. */

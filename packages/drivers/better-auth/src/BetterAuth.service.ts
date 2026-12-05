@@ -37,7 +37,6 @@ import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
-import type { BetterAuthOperation } from "./BetterAuth.errors.ts"
 import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
 import type { AuthSession } from "./BetterAuth.schema.ts"
 import {
@@ -116,8 +115,6 @@ const ephemeralSecret = Effect.fn("BetterAuth.ephemeralSecret")(function* (): Ef
   )
   return Redacted.make(Base64.encode(bytes))
 })
-
-const failedAt = (operation: BetterAuthOperation) => (cause: unknown) => BetterAuthError.make({ operation, cause })
 
 const parseUrl = S.decodeUnknownOption(S.URLFromString)
 
@@ -233,7 +230,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           )
           // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
-          yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Start") })
+          yield* Effect.tryPromise({ try: () => auth.$context, catch: BetterAuthError.fromOperationError("Start") })
           // The options read back are the ones `options(...)` gave it just above.
           const { basePath, skipTrailingSlashes } = yield* AuthDriverOptions.decodeEffect(auth.options).pipe(
             Effect.catchTag("SchemaError", () =>
@@ -280,7 +277,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             })
             const response = yield* Effect.tryPromise({
               try: () => auth.handler(request),
-              catch: failedAt("Handle")
+              catch: BetterAuthError.fromOperationError("Handle")
             }).pipe(
               Effect.catchTag("BetterAuthError", (failure) =>
                 auth.options.onAPIError?.throw === true
@@ -298,9 +295,9 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
             const answer = yield* Effect.tryPromise({
               try: () => auth.api.getSession({ headers }),
-              catch: failedAt("Session")
+              catch: BetterAuthError.fromOperationError("Session")
             })
-            const found = yield* authSessionOf(answer).pipe(Effect.mapError(failedAt("Session")))
+            const found = yield* authSessionOf(answer).pipe(BetterAuthError.mapError("Session"))
             yield* Span.note({ "auth.signed_in": O.isSome(found) })
             return found
           }, Span.outcome())

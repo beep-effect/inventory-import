@@ -313,6 +313,8 @@ Use `Row.Collection.decodeUnknownEffect` for an ordinary array of rows. It prese
 
 A named view owns the operations on that representation. `Row.FromJson.decodeEffect(text)` parses JSON and validates a row if its view is `S.fromJsonString(Row)`. A JSON codec over `S.Unknown` accepts any valid JSON. Preserve the input contract, parse options, error mapping and synchronous or asynchronous behavior of each caller. Application-specific recovery stays at the boundary. Use only the operations a caller needs. The choice of a throwing codec still requires a throwing boundary.
 
+A tagged error can own a pure translation of a typed failure and explicit context. For an error used by many commands, `fs.remove(path).pipe(CommandFailed.mapRemoveError(path))` names the operation that produces the diagnostic. Use `mapError` when the error has one unambiguous translation. The caller still chooses when to recover, log, retry or run another effect. See the [error translation decision](../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md).
+
 Use field-level constructor and decoding defaults according to SF-5. Give a distinct complete value a short name on the schema, such as `State.empty`. It can differ from what `State.make({})` produces. A factory or getter supplies a fresh value when callers mutate it. An intrinsic preset requires no request, service, clock or user context.
 
 Attach statics to a schema the module owns. Decorating an imported singleton would change it for all importers. A reader that accepts its schema as a parameter still derives the requested operation from that parameter. A fold that chooses actions using several models or a service belongs with that workflow.

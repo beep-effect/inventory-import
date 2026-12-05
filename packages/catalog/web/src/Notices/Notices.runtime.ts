@@ -34,7 +34,7 @@ import { noticesOf } from "./Notices.atoms.ts"
 import { keptFor } from "./Notices.data.ts"
 import { keyOf, newest, withNotice } from "./Notices.rules.ts"
 import { Notice } from "./values/Notice.value.ts"
-import { NoticesKept, noticesFromText } from "./values/NoticesKept.value.ts"
+import { NoticesKept } from "./values/NoticesKept.value.ts"
 
 /**
  * Records of tabs that did not come back: the member's older than 30 days before `now` go, and all but the newest 20.
@@ -50,7 +50,7 @@ const bounding: {
   for (let index = 0; index < storage.length; index += 1) {
     const key = storageKey(index)(storage)
     if (O.isNone(key) || !Str.startsWith(prefix)(key.value)) continue
-    records.push({ key: key.value, at: storageText(key.value)(storage).pipe(noticesFromText, newest) })
+    records.push({ key: key.value, at: storageText(key.value)(storage).pipe(NoticesKept.FromJson.readStored, newest) })
   }
   const newestFirst = A.sort(
     records,
@@ -85,7 +85,7 @@ const leave = (input: {
     if (!here) {
       const text = pipe(
         storageText(key)(storage),
-        noticesFromText,
+        NoticesKept.FromJson.readStored,
         withNotice(notice),
         NoticesKept.FromJson.encodeOption
       )

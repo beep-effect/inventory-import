@@ -22,8 +22,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MAX_COLUMN, MAX_ROW, XlsxAddress, XlsxColumn, XlsxRange, XlsxRowNumber } from "./XlsxAddress.schema.ts"
-import { XlsxCell, XlsxNumberFormat, XlsxValue, holdsSomething } from "./XlsxCell.schema.ts"
-import { XlsxDateSystem, maxSerialOf } from "./XlsxSerial.schema.ts"
+import { XlsxCell, XlsxNumberFormat, XlsxValue } from "./XlsxCell.schema.ts"
+import { XlsxDateSystem } from "./XlsxSerial.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { builtinFormats } from "./internal/numberFormat.ts"
 import { isXmlSafe } from "./internal/text.ts"
@@ -101,7 +101,7 @@ export class XlsxRow extends S.Opaque<XlsxRow, { readonly brand: unique symbol }
 ) {
   /** Whether no cell of the row holds a value a person would count as data. */
   static readonly isBlank = (row: Pick<XlsxRow, "cells">): boolean =>
-    A.every(row.cells, (cell) => !holdsSomething(cell.value))
+    A.every(row.cells, (cell) => !XlsxValue.holdsSomething(cell.value))
 
   /** The cell at a column, when the row has one there. */
   static readonly cellAt: {
@@ -209,7 +209,7 @@ export declare namespace XlsxExcelSheetName {
  *
  * @category utilities
  */
-export const fitsExcel = (name: XlsxSheetName): boolean => XlsxExcelSheetName.is(name)
+export const fitsExcel: (name: XlsxSheetName) => boolean = XlsxExcelSheetName.is
 
 /**
  * Runtime type of {@link XlsxSheetName}.
@@ -299,7 +299,7 @@ export const FIRST_CUSTOM_FORMAT = 164
 
 /**
  * Every date of a workbook has a calendar day in its date system: counted from 1904, the last day of 9999 is 1,462
- * days earlier than counted from 1900 (`maxSerialOf`), and a later serial is a number no read gives back as a date.
+ * days earlier than counted from 1900 (`XlsxDateSystem.maxSerial`), and a later serial is a number no read gives back as a date.
  */
 const datesFitSystem = S.makeFilter<{
   readonly dateSystem: XlsxDateSystem
@@ -308,7 +308,7 @@ const datesFitSystem = S.makeFilter<{
   }>
 }>(
   (workbook) => {
-    const last = maxSerialOf(workbook.dateSystem)
+    const last = XlsxDateSystem.maxSerial(workbook.dateSystem)
     for (const sheet of workbook.sheets) {
       for (const row of sheet.rows) {
         for (const cell of row.cells) {
@@ -400,7 +400,7 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
 ) {
   /** The smallest range that holds every cell with something in it, when the sheet has one. */
   static readonly extent = (sheet: Pick<XlsxWorksheet, "rows">): O.Option<XlsxRange> =>
-    boundsOf(sheet, (cell) => holdsSomething(cell.value))
+    boundsOf(sheet, (cell) => XlsxValue.holdsSomething(cell.value))
 
   /** How much a sheet holds, counted from its rows. */
   static readonly count = (sheet: Pick<XlsxWorksheet, "info" | "rows">): XlsxSheetCount => {
@@ -408,7 +408,7 @@ export class XlsxWorksheet extends S.Opaque<XlsxWorksheet, { readonly brand: uni
     let cellsWithValues = 0
     let lastRow = 0
     for (const row of sheet.rows) {
-      const held = A.reduce(row.cells, 0, (n, cell) => (holdsSomething(cell.value) ? n + 1 : n))
+      const held = A.reduce(row.cells, 0, (n, cell) => (XlsxValue.holdsSomething(cell.value) ? n + 1 : n))
       if (held === 0) continue
       rowsWithValues += 1
       cellsWithValues += held

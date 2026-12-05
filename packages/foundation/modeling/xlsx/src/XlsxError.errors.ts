@@ -30,6 +30,10 @@ export class XlsxParseError extends S.TaggedError<XlsxParseError, { readonly bra
   },
   { description: "Why a workbook could not be read" }
 ) {
+  /** Preserve the fatal finding and the preceding warnings from a stopped read. */
+  static readonly fromStopped = (stopped: Pick<XlsxParseError, "fatal" | "warnings">): XlsxParseError =>
+    XlsxParseError.make({ fatal: stopped.fatal, warnings: stopped.warnings })
+
   /** The finding, in words. */
   override get message(): string {
     return `XLSX parse failed: ${describeFinding(this.fatal.finding)}`

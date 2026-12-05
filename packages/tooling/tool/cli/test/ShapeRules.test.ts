@@ -27,7 +27,7 @@ import {
   secretFieldsSpec,
   serviceShapeSpec
 } from "../src/commands/Laws/ShapeRules.check.ts"
-import { sweepFiles, sweepLower, sweepPlaces, sweptSpecs, SweepFinding } from "../src/commands/Laws/Sweep.check.ts"
+import { SweepFinding, sweepFiles, sweepLower, sweepPlaces, sweptSpecs } from "../src/commands/Laws/Sweep.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
 import {

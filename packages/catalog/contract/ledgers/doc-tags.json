@@ -3,7 +3,6 @@
   "packages/catalog/contract/src/Import/Decision.payload.ts#@example": 1,
   "packages/catalog/contract/src/Import/values/ColumnMatch.value.ts#@example": 1,
   "packages/catalog/contract/src/Import/values/ColumnMove.value.ts#@example": 1,
-  "packages/catalog/contract/src/Import/values/ImportResult.value.ts#@example": 1,
   "packages/catalog/contract/src/Import/values/RowDecision.value.ts#@example": 1,
   "packages/catalog/contract/src/Import/values/SavedDecisions.value.ts#@example": 1,
   "packages/catalog/contract/src/Item/SkuKey.rules.ts#@example": 1,

@@ -452,7 +452,12 @@ export class Receipt extends S.Opaque<Receipt, { readonly brand: unique symbol }
 
   static readonly Collection = S.Array(Receipt).pipe(
     withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
+      FromJson: S.fromJsonString(collection).pipe(
+        withStatics((codec) => ({
+          decodeEffect: S.decodeEffect(codec),
+          encodeEffect: S.encodeEffect(codec)
+        }))
+      )
     }))
   )
 }

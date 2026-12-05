@@ -51,7 +51,7 @@ import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
 import type { QueueEntry } from "../Draft/values/QueueEntry.value.ts"
-import { RowView, firstCellName, leftOutReasonOf, openProblem, proposedMark } from "../Draft/values/RowView.value.ts"
+import { RowView, firstCellName, proposedMark } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { useControls, useRegionReader } from "../Region/RegionReader.hook.ts"
@@ -258,7 +258,7 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                           {/* Each row's own new value: under a `label` the rows of one group end in different values. */}
                           {O.match(choices, {
                             onNone: () =>
-                              O.match(O.flatMap(openProblem(view), Problem.fixOf), {
+                              O.match(O.flatMap(RowView.openProblem(view), Problem.fixOf), {
                                 onNone: () => group.to,
                                 onSome: (fix) => fix.to
                               }),
@@ -286,7 +286,7 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   const { view, actions, labels } = props
   const nameColumn = props.columns[0]
   const name = nameOf(view, A.head(props.columns), say)
-  const problem = openProblem(view)
+  const problem = RowView.openProblem(view)
   const subject = O.flatMap(problem, Problem.columnOf)
   const column = O.match(
     O.flatMap(subject, (id) => A.findFirst(props.columns, (column) => column.id === id)),
@@ -621,7 +621,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
                       : contextOf(view, columns, undefined)}
                   </ItemDescription>
                 </ItemContent>
-                {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? openProblem(view) : O.none(), {
+                {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? RowView.openProblem(view) : O.none(), {
                   onNone: () => <DecisionTag view={view} words={words} />,
                   onSome: (problem) => (
                     <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
@@ -629,7 +629,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
                 })}
                 {readOnly ||
                 RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) ||
-                O.isSome(leftOutReasonOf(view)) ? null : (
+                O.isSome(RowView.leftOutReasonOf(view)) ? null : (
                   <Button
                     variant="quiet"
                     size="touch"

@@ -15,13 +15,13 @@ import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import type { DefaultsExemption } from "../src/commands/Laws/Defaults.check.ts"
 import {
+  DefaultsFinding,
   baselineFile,
   defaults,
   defaultsReads,
-  exemptions,
-  DefaultsFinding
+  exemptions
 } from "../src/commands/Laws/Defaults.check.ts"
-import { readDefaults, whatIsCounted, DefaultsRead } from "../src/commands/Laws/internal/defaultsCode.ts"
+import { DefaultsRead, readDefaults, whatIsCounted } from "../src/commands/Laws/internal/defaultsCode.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 

@@ -28,7 +28,7 @@ import { checkReplay } from "./CheckReplay.command.ts"
 import { checkRun } from "./CheckRunner.task.ts"
 import { checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { RootRun } from "./CheckTier.schema.ts"
-import { CheckTier, proofsTasks, RootRun as RootRunSchema } from "./CheckTier.schema.ts"
+import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.schema.ts"
 
 export { checkRun } from "./CheckRunner.task.ts"
 

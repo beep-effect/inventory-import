@@ -150,13 +150,11 @@ const runChild = Effect.fnUntraced(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = path.join(child.cwd, baselineFile)
-  const unreadable = (cause: unknown) =>
-    RepoError.make({ path: file, message: `The one-file case could not edit ${file}: ${Formatter.format(cause)}` })
   const line = child.edit.value
   return yield* Effect.acquireUseRelease(
     fs.readFile(file).pipe(
       Effect.tap(() => fs.writeFileString(file, `\n${line}\n`, { flag: "a" })),
-      Effect.mapError(unreadable)
+      Effect.mapError(RepoError.fromBaselineEditError(file))
     ),
     () => launch(child),
     // The bytes go back however the child ended; if they cannot, the person is told which file to restore by hand.

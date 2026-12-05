@@ -6,11 +6,11 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  LockfileFinding,
   changedLines,
   depsLockfile,
   fileTargets,
-  lockfileScratch,
-  LockfileFinding
+  lockfileScratch
 } from "../src/commands/Deps/DepsLockfile.task.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

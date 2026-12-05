@@ -22,9 +22,6 @@ const noticeTime = S.Finite.check(S.isBetween({ minimum: -8.64e15, maximum: 8.64
   S.decodeTo(S.DateTimeUtcFromMillis, SchemaTransformation.transform({ decode: Math.trunc, encode: identity }))
 )
 
-/** Whether an entry has a timestamp that can be read as a UTC date. */
-export const hasNoticeTime = S.is(S.Struct({ at: S.toEncoded(noticeTime) }))
-
 /**
  * One thing a tab says until it is dismissed: rows of one import another tab of the person's took up, or decisions of
  * theirs let go because the import was removed. `at` is when, in milliseconds.
@@ -56,6 +53,8 @@ export const Notice = S.TaggedUnion({
 }).pipe(
   $I.annotate("Notice", { description: "What a tab says of the person's unsaved decisions, until it is dismissed" }),
   withStatics((schema) => ({
+    /** Whether a stored entry has a timestamp that can be read as a UTC date. */
+    hasEncodedTime: S.is(S.Struct({ at: S.toEncoded(noticeTime) })),
     Collection: schema.pipe(
       S.Array,
       withStatics((items) => ({ decodeUnknownOption: S.decodeUnknownOption(items) }))

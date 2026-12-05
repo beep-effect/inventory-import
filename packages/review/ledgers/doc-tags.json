@@ -9,6 +9,5 @@
   "packages/review/src/Kept/Kept.atoms.ts#@example": 1,
   "packages/review/src/Region/ImportChange.data.ts#@example": 1,
   "packages/review/src/Region/values/SaidText.value.ts#@example": 1,
-  "packages/review/src/Row/values/EditText.value.ts#@example": 1,
   "packages/review/src/SavedProgress/SavedProgress.rules.ts#@example": 1
 }

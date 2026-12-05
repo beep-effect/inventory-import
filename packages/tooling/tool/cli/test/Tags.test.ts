@@ -7,7 +7,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { tags, TagsFinding } from "../src/commands/Laws/Tags.check.ts"
+import { TagsFinding, tags } from "../src/commands/Laws/Tags.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.

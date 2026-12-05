@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { exactExports, ExportsFinding } from "../src/commands/Laws/Exports.check.ts"
+import { ExportsFinding, exactExports } from "../src/commands/Laws/Exports.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 const manifest = (exports: Record<string, unknown>) => json({ name: "@inventory/ui", exports })

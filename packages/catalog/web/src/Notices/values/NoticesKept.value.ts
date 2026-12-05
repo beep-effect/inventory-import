@@ -12,7 +12,13 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
-import { Notice, hasNoticeTime } from "./Notice.value.ts"
+import { Notice } from "./Notice.value.ts"
+
+const OldEntries = S.Unknown.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
 
 /** One tab's notices as this browser keeps them; none is no entry. */
 export const NoticesKept = Notice.pipe(
@@ -22,7 +28,21 @@ export const NoticesKept = Notice.pipe(
     description: "One tab's notices as this browser keeps them; none is no entry"
   }),
   withStatics((schema) => ({
-    FromJson: S.fromJsonString(schema).pipe(withStatics((wire) => ({ encodeOption: S.encodeOption(wire) })))
+    FromJson: S.fromJsonString(schema).pipe(
+      withStatics((wire) => ({
+        encodeOption: S.encodeOption(wire),
+        /** Read stored notices, retaining readable entries from older releases. */
+        readStored: (text: O.Option<string>): O.Option<ReadonlyArray<Notice>> =>
+          O.flatMap(text, (value) =>
+            O.flatMap(OldEntries.decodeUnknownOption(value), (entries) => {
+              const kept = A.filter(entries, Notice.hasEncodedTime)
+              return A.isReadonlyArrayEmpty(kept) && A.isReadonlyArrayNonEmpty(entries)
+                ? O.none()
+                : Notice.Collection.decodeUnknownOption(kept)
+            })
+          )
+      }))
+    )
   }))
 )
 /** The decoded value of `NoticesKept`. */
@@ -30,20 +50,3 @@ export type NoticesKept = typeof NoticesKept.Type
 export declare namespace NoticesKept {
   export type Encoded = ReadonlyArray<Notice.Encoded> | null
 }
-
-const OldEntries = S.Unknown.pipe(
-  S.Array,
-  S.fromJsonString,
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
-)
-
-/** The notices from that text: none where there is none or it cannot be read. */
-export const noticesFromText = (text: O.Option<string>): NoticesKept =>
-  O.flatMap(text, (value) =>
-    O.flatMap(OldEntries.decodeUnknownOption(value), (entries) => {
-      const kept = A.filter(entries, hasNoticeTime)
-      return A.isReadonlyArrayEmpty(kept) && A.isReadonlyArrayNonEmpty(entries)
-        ? O.none()
-        : Notice.Collection.decodeUnknownOption(kept)
-    })
-  )

@@ -839,7 +839,7 @@ export const leftoverLines = (input: {
       onSome: (name) =>
         O.match(each.verdict, {
           onNone: () => `its .beep-lease names ${name}, no lease of this folder's name, left alone`,
-          onSome: (verdict) => `${Str.trim(stateWord(verdict.state))} lease ${name}: ${verdict.reason}`
+          onSome: (verdict) => `${Str.trim(LeaseState.stateWord(verdict.state))} lease ${name}: ${verdict.reason}`
         })
     })
   const legacyBlind = O.orElse(found.blind, () => found.legacyBlind)

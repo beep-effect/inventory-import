@@ -43,9 +43,9 @@ import {
   HostReadings,
   HostRun,
   PushHost,
+  Width,
   ceilingsEnv,
-  runWidths,
-  Width
+  runWidths
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"

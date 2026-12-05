@@ -73,10 +73,6 @@ export const inTerminal = Effect.fn("AlchemyInstall.inTerminal")(function* ({
   )
 })
 
-/** A file system failure as the sentence that stops the install. */
-const unusable = (path: string) => (cause: unknown) =>
-  RepoError.make({ path, message: `${path} could not be copied: ${Formatter.format(cause)}` })
-
 /** Every file git would commit, copied under `tree`, a link as a link; one git lists that is not there is left out. */
 const copied = Effect.fn("AlchemyInstall.copied")(function* (
   tree: string
@@ -96,12 +92,14 @@ const copied = Effect.fn("AlchemyInstall.copied")(function* (
       const target = repo.join(tree, path)
       const info = yield* fs.lstat(source).pipe(Effect.option)
       if (O.isNone(info) || (info.value.type !== "File" && info.value.type !== "SymbolicLink")) return
-      yield* fs.makeDirectory(repo.dirname(target), { recursive: true }).pipe(Effect.mapError(unusable(path)))
+      yield* fs
+        .makeDirectory(repo.dirname(target), { recursive: true })
+        .pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
       if (info.value.type === "SymbolicLink") {
-        const link = yield* fs.readLink(source).pipe(Effect.mapError(unusable(path)))
-        return yield* fs.symlink(link, target).pipe(Effect.mapError(unusable(path)))
+        const link = yield* fs.readLink(source).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
+        return yield* fs.symlink(link, target).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
       }
-      return yield* fs.copyFile(source, target).pipe(Effect.mapError(unusable(path)))
+      return yield* fs.copyFile(source, target).pipe(Effect.mapError(RepoError.fromProofCopyError(path)))
     }),
     { concurrency: 16, discard: true }
   )
@@ -134,7 +132,7 @@ export const installWithoutRegistry = Effect.fn("AlchemyInstall.installWithoutRe
   const fs = yield* FileSystem.FileSystem
   const work = yield* fs
     .makeTempDirectoryScoped({ prefix: "alchemy-install-" })
-    .pipe(Effect.mapError(unusable("a temporary folder")))
+    .pipe(Effect.mapError(RepoError.fromProofCopyError("a temporary folder")))
   const proxy = yield* RefusingProxy.use((service) => service.open)
   const tree = repo.join(work, "tree")
   yield* copied(tree)

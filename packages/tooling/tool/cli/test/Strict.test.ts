@@ -14,9 +14,9 @@ import { JsoncText } from "../src/Text.schema.ts"
 import type { StrictFinding } from "../src/commands/Quality/Strict.check.ts"
 import {
   Finding,
+  StrictFinding as StrictFindingSchema,
   groupFindings,
-  strict,
-  StrictFinding as StrictFindingSchema
+  strict
 } from "../src/commands/Quality/Strict.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

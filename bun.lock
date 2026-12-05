@@ -39,6 +39,7 @@
         "@beep/observability": "workspace:*",
         "@beep/openrouter": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@beep/utils": "workspace:*",
         "@cloudflare/workers-types": "catalog:",
         "@distilled.cloud/resend": "1.0.0-rc.23-70dd6f7",
         "@dnd-kit/core": "catalog:",

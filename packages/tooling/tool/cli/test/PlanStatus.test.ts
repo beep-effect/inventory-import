@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
 import { planSteps } from "../src/commands/Docs/PlanChanges.check.ts"
-import { holds, planStatus, statusCells, PlanStatusFinding } from "../src/commands/Docs/PlanStatus.check.ts"
+import { PlanStatusFinding, holds, planStatus, statusCells } from "../src/commands/Docs/PlanStatus.check.ts"
 import { inTree, printed } from "./support/tree.ts"
 
 const plan = (rows: ReadonlyArray<string>) =>

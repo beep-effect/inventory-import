@@ -357,9 +357,13 @@ const reader = ({
     ) {
       return true
     }
+    const errorMapper =
+      /^map(?:[A-Z]\w*)?Error$/.test(member.key) &&
+      A.isReadonlyArrayNonEmpty(checker.getTypeOfSymbolAtLocation(symbol, member.object).getCallSignatures())
     return (
       P.isNotUndefined(fixedSchema(member.object)) &&
-      ((operationMember.test(member.key) && P.isNotUndefined(symbol)) ||
+      (operationMember.test(member.key) ||
+        errorMapper ||
         (presetMember.test(member.key) && P.isNotUndefined(symbol?.valueDeclaration)))
     )
   }

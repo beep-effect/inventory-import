@@ -26,7 +26,7 @@ import { choicesOf, inSentence, shownWith, valueText, whyShown } from "../Draft/
 import { Entry } from "../Draft/values/Entry.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import { GroupHeading } from "../Draft/values/GroupHeading.value.ts"
-import { RowView, decidedOf } from "../Draft/values/RowView.value.ts"
+import { RowView } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import { RegionControl } from "../Region/RegionControls.catalog.ts"
 import { useControls } from "../Region/RegionReader.hook.ts"
@@ -80,7 +80,7 @@ export function GridBandDetail(props: GridBandDetailProps) {
               value={cellText(view.cells, column.id)}
               display={(text) => shownWith(column, text, view.cells)}
               mark={RowView.guards.Out(view) ? O.none() : R.get(view.marks, column.id)}
-              accepted={O.contains(decidedOf(view), "Accepted")}
+              accepted={O.contains(RowView.decidedOf(view), "Accepted")}
               empty={O.match(column.byDefault, {
                 onNone: () => <span className="text-muted-foreground">{say(RegionControl.cases.Unset.make({}))}</span>,
                 onSome: (present) => <GridBandDefault column={column} value={present} cells={view.cells} />

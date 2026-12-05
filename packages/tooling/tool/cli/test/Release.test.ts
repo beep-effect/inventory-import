@@ -15,6 +15,8 @@ import { render } from "../src/Report.schema.ts"
 import type { ReleaseCheckShape, ReleaseKind } from "../src/commands/Release/Release.task.ts"
 import {
   ReleaseCheck,
+  ReleaseFinding,
+  TagFinding,
   comparedOf,
   deployable,
   next,
@@ -22,9 +24,7 @@ import {
   release,
   verifyHead,
   verifyTag,
-  versionOf,
-  ReleaseFinding,
-  TagFinding
+  versionOf
 } from "../src/commands/Release/Release.task.ts"
 /**
  * `release` on a small repository of its own: a real git history in a temporary folder with a remote of its own (a

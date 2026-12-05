@@ -40,10 +40,10 @@ import {
 } from "../src/commands/Mutants/Mutants.schema.ts"
 import type { MutantsFinding, MutantsFlags } from "../src/commands/Mutants/Mutants.task.ts"
 import {
+  MutantsFinding as MutantsFindingSchema,
   applyMutant,
   copiesFolder,
-  mutants,
-  MutantsFinding as MutantsFindingSchema
+  mutants
 } from "../src/commands/Mutants/Mutants.task.ts"
 import type { VitestAnswer, VitestShape } from "../src/commands/Mutants/Vitest.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"

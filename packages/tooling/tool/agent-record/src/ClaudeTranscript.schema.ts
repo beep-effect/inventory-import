@@ -113,16 +113,20 @@ class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique s
       decodeOption: S.decodeOption(codec)
     }))
   )
+
+  static readonly role = (line: TranscriptLine) =>
+    Role.match(line.type, {
+      user: () => "Person" as const,
+      assistant: () => "Agent" as const,
+      system: () => "System" as const
+    })
+
+  static readonly isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
 }
 /** The sender the harness recorded on a transcript line. */
-export const roleOf = (line: TranscriptLine) =>
-  Role.match(line.type, {
-    user: () => "Person" as const,
-    assistant: () => "Agent" as const,
-    system: () => "System" as const
-  })
+export const roleOf = TranscriptLine.role
 /** An assistant message can carry a model call. */
-export const isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
+export const isAssistant = TranscriptLine.isAssistant
 
 export type { TranscriptLine }
 /** Read a dated transcript record without retaining unrelated fields. */

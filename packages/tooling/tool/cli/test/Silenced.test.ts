@@ -18,7 +18,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import type { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { placesOf, silenced, silencedLeftOut, SilencedFinding } from "../src/commands/Laws/Silenced.check.ts"
+import { SilencedFinding, placesOf, silenced, silencedLeftOut } from "../src/commands/Laws/Silenced.check.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 /** A line comment: built, so the law does not read this file's own text as one. */

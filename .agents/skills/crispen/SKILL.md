@@ -81,6 +81,8 @@ anti-patterns), `references/local-primitives.md` (shared `@beep/schema`
 primitives), `references/examples.md` (real exemplars). Load those, don't
 re-derive them here.
 
+A tagged error owns its pure translation from a typed failure and explicit context. Use an operation name such as `CommandFailed.mapRemoveError(path)` when the error class reports several kinds of failure. Reserve `mapError` for an unambiguous translation. The caller owns recovery, retries and service access. [Error translation decision](../../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md)
+
 ## Output discipline
 
 Code first. Then at most three short lines: **what invariant moved into the

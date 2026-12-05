@@ -52,7 +52,6 @@ const Snapshot = S.fromJsonString(
 type Snapshot = typeof Snapshot.Type
 
 const fail = (message: string) => CommandFailed.make({ message })
-const failed = (action: string) => (cause: unknown) => fail(`${action}: ${Formatter.format(cause)}`)
 
 /** The database development operations. */
 interface MigrationsShape {
@@ -80,17 +79,20 @@ const make = Effect.gen(function* () {
   const app = yield* App
   const path = yield* Path.Path
   const fs = yield* FileSystem.FileSystem
-  const kitSdk = Effect.tryPromise({ try: () => import("drizzle-kit/cli"), catch: failed("Load drizzle-kit") })
+  const kitSdk = Effect.tryPromise({
+    try: () => import("drizzle-kit/cli"),
+    catch: CommandFailed.fromOperationError("Load drizzle-kit")
+  })
   const tables = Effect.gen(function* () {
     const files = yield* fs
       .glob(tableSources, { root: app.file("../..") })
-      .pipe(Effect.mapError(failed("Read the configured table files")))
+      .pipe(CommandFailed.mapOperationError("Read the configured table files"))
     const modules = yield* Effect.forEach(
       files,
       (file) =>
         Effect.tryPromise({
           try: () => import(pathToFileURL(app.file("../..", file)).href),
-          catch: failed(`Read ${file}`)
+          catch: CommandFailed.fromOperationError(`Read ${file}`)
         }),
       { concurrency: 1 }
     )
@@ -128,7 +130,7 @@ const make = Effect.gen(function* () {
     const kit = yield* kitSdk
     const validated = yield* Effect.tryPromise({
       try: () => kit.exportSql({ config: app.file("drizzle.config.ts") }),
-      catch: failed("Validate the table declarations")
+      catch: CommandFailed.fromOperationError("Validate the table declarations")
     })
     if ("error" in validated)
       return yield* fail(
@@ -140,10 +142,13 @@ const make = Effect.gen(function* () {
   const snapshotOf = (imports: Readonly<Record<string, unknown>>) =>
     Effect.tryPromise({
       try: () => import("drizzle-kit/payload/sqlite"),
-      catch: failed("Load the snapshot generator")
+      catch: CommandFailed.fromOperationError("Load the snapshot generator")
     }).pipe(
       Effect.flatMap((kit) =>
-        Effect.tryPromise({ try: () => kit.generateDrizzleJson(imports), catch: failed("Read the declared tables") })
+        Effect.tryPromise({
+          try: () => kit.generateDrizzleJson(imports),
+          catch: CommandFailed.fromOperationError("Read the declared tables")
+        })
       )
     )
 
@@ -157,7 +162,7 @@ const make = Effect.gen(function* () {
     const kit = yield* kitSdk
     const result = yield* Effect.tryPromise({
       try: () => kit.generate({ config: app.file("drizzle.config.ts"), name, custom }),
-      catch: failed("Generate the migration")
+      catch: CommandFailed.fromOperationError("Generate the migration")
     })
     // literal-case: Drizzle generator status.
     if (S.is(S.Struct({ status: S.Literal("no_changes") }))(result)) return "The tables match the migration snapshot."
@@ -172,7 +177,7 @@ const make = Effect.gen(function* () {
           const content = yield* Snapshot.encodeEffect({ ...snapshot, ddl: current.ddl })
           yield* fs.writeFileString(temporary, content)
           yield* fs.rename(temporary, file)
-        }).pipe(Effect.scoped, Effect.mapError(failed(`Record the declarations in ${file}`)))
+        }).pipe(Effect.scoped, CommandFailed.mapOperationError(`Record the declarations in ${file}`))
       }
       return `Review the migration at ${result.migration_path}.`
     }
@@ -239,7 +244,7 @@ const make = Effect.gen(function* () {
       return yield* fail(`Remove the obsolete entry ${extra} from the snapshot by generating a migration.`)
     const { D1Test, D1TestOptions } = yield* Effect.tryPromise({
       try: () => import("@beep/d1/D1Test"),
-      catch: failed("Load the migration database reader")
+      catch: CommandFailed.fromOperationError("Load the migration database reader")
     })
     const db = D1Test.layer(D1TestOptions.make({ migrations: pathToFileURL(app.file("migrations")) }))
     const database = yield* Layer.build(db)
@@ -309,7 +314,9 @@ const make = Effect.gen(function* () {
     return "The declared tables match the snapshot and the migrated database."
   }).pipe(
     Effect.scoped,
-    Effect.mapError((e) => (CommandFailed.is(e) ? e : failed("Check the migration folders")(e)))
+    Effect.mapError((e) =>
+      CommandFailed.is(e) ? e : CommandFailed.fromOperationError("Check the migration folders")(e)
+    )
   )
 
   const studio: MigrationsShape["studio"] = Effect.fn("Migrations.studio")(
@@ -336,17 +343,17 @@ const make = Effect.gen(function* () {
       const imports = yield* tables
       const kit = yield* Effect.tryPromise({
         try: () => import("drizzle-kit/api-sqlite"),
-        catch: failed("Load Studio")
+        catch: CommandFailed.fromOperationError("Load Studio")
       })
       const port = yield* Config.Port("INVENTORY_STUDIO_PORT").pipe(Config.withDefault(4983))
       yield* Effect.tryPromise({
         try: () =>
           kit.startStudioServer(imports, { url: `${directory}/${file.value.name}` }, { host: "127.0.0.1", port }),
-        catch: failed("Open the local SQLite file in Studio")
+        catch: CommandFailed.fromOperationError("Open the local SQLite file in Studio")
       })
       return yield* Effect.never
     },
-    Effect.mapError((e) => (CommandFailed.is(e) ? e : failed("Open Studio")(e)))
+    Effect.mapError((e) => (CommandFailed.is(e) ? e : CommandFailed.fromOperationError("Open Studio")(e)))
   )
   return { generate, check, studio }
 })

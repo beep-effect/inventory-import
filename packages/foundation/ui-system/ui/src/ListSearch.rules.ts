@@ -18,7 +18,7 @@ import type { RowData, Row as TableRow } from "@tanstack/react-table"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
-import { searchTextOf } from "./values/SearchText.value.ts"
+import { SearchText } from "./values/SearchText.value.ts"
 
 const SearchKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
   .annotate({
@@ -67,7 +67,7 @@ const matchTokens: {
       A.join(
         A.map(
           A.filter(row.table.getVisibleLeafColumns(), (column) => column.getCanGlobalFilter()),
-          (column) => searchTextOf(row.getValue(column.id))
+          (column) => SearchText.fromUnknown(row.getValue(column.id))
         ),
         " "
       )

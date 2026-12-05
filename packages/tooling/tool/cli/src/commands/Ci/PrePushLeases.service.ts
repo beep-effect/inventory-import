@@ -229,9 +229,6 @@ const make = Effect.fnUntraced(function* (input: {
   const table = yield* ProcessTable
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
 
-  const failed = (where: string) => (cause: { readonly message: string }) =>
-    RepoError.make({ path: where, message: `${where}: ${cause.message}` })
-
   /** All users of the short root share the reserved SQLite writer lock, including other repositories. */
   const withTmpLock = <A, E, R>(input: { readonly root: string; readonly effect: Effect.Effect<A, E, R> }) => {
     // The current process owns the SQLite lock, which is released on connection close or process exit. SQLite
@@ -297,7 +294,7 @@ const make = Effect.fnUntraced(function* (input: {
   const git = (args: ReadonlyArray<string>) =>
     prePushProcess({ cwd: repo.root, command: "git", args }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      Effect.mapError(failed("git"))
+      Effect.mapError(RepoError.fromLeaseLookupError("git"))
     )
 
   /** Git's answer when it exits 0, else a `RepoError` with its words. */
@@ -313,7 +310,9 @@ const make = Effect.fnUntraced(function* (input: {
 
   /** The repository's common git folder, its links resolved: one for every worktree of a clone. */
   const commonDir = gitOut(["rev-parse", "--path-format=absolute", "--git-common-dir"]).pipe(
-    Effect.flatMap((dir) => fs.realPath(Str.trim(dir)).pipe(Effect.mapError(failed(Str.trim(dir)))))
+    Effect.flatMap((dir) =>
+      fs.realPath(Str.trim(dir)).pipe(Effect.mapError(RepoError.fromLeaseLookupError(Str.trim(dir))))
+    )
   )
 
   /** A path's last change, none when it cannot be read. */
@@ -361,7 +360,7 @@ const make = Effect.fnUntraced(function* (input: {
       here = path.dirname(here)
       there = yield* fs.exists(here).pipe(Effect.orElseSucceed(() => false))
     }
-    const ancestor = yield* fs.realPath(here).pipe(Effect.mapError(failed(here)))
+    const ancestor = yield* fs.realPath(here).pipe(Effect.mapError(RepoError.fromLeaseLookupError(here)))
     return { ancestor, target: path.resolve(ancestor, path.relative(here, at)) }
   })
 
@@ -378,7 +377,7 @@ const make = Effect.fnUntraced(function* (input: {
     const named = yield* Config.all({
       cache: Config.option(Config.String("XDG_CACHE_HOME")),
       home: Config.option(Config.String("HOME"))
-    }).pipe(Effect.mapError(failed("XDG_CACHE_HOME")))
+    }).pipe(Effect.mapError(RepoError.fromLeaseLookupError("XDG_CACHE_HOME")))
     const absolute = (value: string) => Str.isNonEmpty(value) && path.isAbsolute(value)
     const cache = O.orElse(O.filter(named.cache, absolute), () =>
       O.map(O.filter(named.home, absolute), (dir) => path.join(dir, ".cache"))
@@ -399,13 +398,17 @@ const make = Effect.fnUntraced(function* (input: {
     const mounts = yield* table.mounts
     const fileSystem = O.flatMap(mounts, (each) => fileSystemAt({ mounts: each, path: above.ancestor }))
     const there = yield* isFolder(folder)
-    const real = there ? yield* fs.realPath(folder).pipe(Effect.mapError(failed(folder))) : folder
+    const real = there
+      ? yield* fs.realPath(folder).pipe(Effect.mapError(RepoError.fromLeaseLookupError(folder)))
+      : folder
     // The steps' TMPDIR is outside the home, so the file system it is on is read on its own: a mount may lie between.
     const tmpRoot = path.normalize(tmpRootOf(cache.value))
     const tmpAbove = yield* nearestExisting(tmpRoot)
     const tmpFileSystem = O.flatMap(mounts, (each) => fileSystemAt({ mounts: each, path: tmpAbove.ancestor }))
     const tmpThere = yield* isFolder(tmpRoot)
-    const tmpReal = tmpThere ? yield* fs.realPath(tmpRoot).pipe(Effect.mapError(failed(tmpRoot))) : tmpRoot
+    const tmpReal = tmpThere
+      ? yield* fs.realPath(tmpRoot).pipe(Effect.mapError(RepoError.fromLeaseLookupError(tmpRoot)))
+      : tmpRoot
     return {
       home: LeaseHome.make({ folder: real, fileSystem }),
       machine: O.isSome(machine),
@@ -423,8 +426,8 @@ const make = Effect.fnUntraced(function* (input: {
         path: folder,
         message: `${folder} is on a ${O.getOrElse(fileSystem, () => "tmpfs")}, where a checkout is held in memory. Set XDG_CACHE_HOME to a folder on disk.`
       })
-    yield* fs.makeDirectory(folder, { recursive: true }).pipe(Effect.mapError(failed(folder)))
-    const real = yield* fs.realPath(folder).pipe(Effect.mapError(failed(folder)))
+    yield* fs.makeDirectory(folder, { recursive: true }).pipe(Effect.mapError(RepoError.fromLeaseLookupError(folder)))
+    const real = yield* fs.realPath(folder).pipe(Effect.mapError(RepoError.fromLeaseLookupError(folder)))
     return LeaseHome.make({ folder: real, fileSystem })
   })
 
@@ -505,7 +508,9 @@ const make = Effect.fnUntraced(function* (input: {
         message: `${located.tmpRootOnDisk} is too long for the steps' Unix sockets. Set XDG_CACHE_HOME to a shorter folder on disk.`
       })
     const { name, nonce } = yield* ownName
-    yield* fs.makeDirectory(located.tmpRoot, { recursive: true }).pipe(Effect.mapError(failed(located.tmpRoot)))
+    yield* fs
+      .makeDirectory(located.tmpRoot, { recursive: true })
+      .pipe(Effect.mapError(RepoError.fromLeaseLookupError(located.tmpRoot)))
     // The sweep never cleans under a link, so a TMPDIR made there would be left for good.
     const rootItself = yield* isFolder(located.tmpRoot)
     if (!rootItself)
@@ -513,7 +518,9 @@ const make = Effect.fnUntraced(function* (input: {
         path: "XDG_CACHE_HOME",
         message: `${located.tmpRoot} is not a folder itself (a link, perhaps), and the hook's clean-up never follows one. Make it a real folder, then push again.`
       })
-    const tmpRoot = yield* fs.realPath(located.tmpRoot).pipe(Effect.mapError(failed(located.tmpRoot)))
+    const tmpRoot = yield* fs
+      .realPath(located.tmpRoot)
+      .pipe(Effect.mapError(RepoError.fromLeaseLookupError(located.tmpRoot)))
     const tmp = tmpFolderOf({ root: tmpRoot, nonce })
     const ref = `${refFolder}${name}`
     const where = yield* Effect.acquireRelease(
@@ -536,11 +543,11 @@ const make = Effect.fnUntraced(function* (input: {
           const where = yield* settled(located.home)
           const folder = path.join(where.folder, name)
           // Record the lease before staging any files. The short pathname appears only after its marker is complete.
-          yield* fs.makeDirectory(folder).pipe(Effect.mapError(failed(folder)))
+          yield* fs.makeDirectory(folder).pipe(Effect.mapError(RepoError.fromLeaseLookupError(folder)))
           yield* fs.makeDirectory(staging).pipe(
             Effect.andThen(fs.writeFileString(path.join(staging, leaseFile), name, { flag: "wx" })),
             Effect.andThen(fs.rename(staging, tmp)),
-            Effect.mapError(failed(tmp)),
+            Effect.mapError(RepoError.fromLeaseLookupError(tmp)),
             Effect.onError(() =>
               cleanLease({
                 parent: where.folder,
@@ -1039,7 +1046,9 @@ const make = Effect.fnUntraced(function* (input: {
     const tmp = yield* scanTmp({ tmpRoot: located.tmpRoot, held: found.leases, measure: input.measure })
     const { stats, blind } = yield* processVisibility
     const common = yield* commonDir
-    const ours = yield* fs.realPath(path.join(common, "objects")).pipe(Effect.mapError(failed(common)))
+    const ours = yield* fs
+      .realPath(path.join(common, "objects"))
+      .pipe(Effect.mapError(RepoError.fromLeaseLookupError(common)))
     const roots = A.dedupe(A.map(input.legacyIn, (dir) => path.resolve(dir)))
     const resolved = yield* Effect.forEach(roots, (dir) => fs.realPath(dir).pipe(Effect.orElseSucceed(() => dir)), {
       concurrency: 1

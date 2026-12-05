@@ -180,9 +180,10 @@ export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
       const path = repo.join(root, target.file)
       if ((yield* realPath(path)) !== path)
         return yield* RepoError.make({ path, message: `${target.file}: cannot retype through a symbolic link` })
-      const ioError = (cause: { readonly message: string }) => RepoError.make({ path, message: cause.message })
-      const file = yield* fs.open(path, { flag: "r+", noFollow: true }).pipe(Effect.mapError(ioError))
-      const bytes = yield* fs.readFile(path).pipe(Effect.mapError(ioError))
+      const file = yield* fs
+        .open(path, { flag: "r+", noFollow: true })
+        .pipe(Effect.mapError(RepoError.fromPathError(path)))
+      const bytes = yield* fs.readFile(path).pipe(Effect.mapError(RepoError.fromPathError(path)))
       const text = yield* Effect.try({
         try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
         catch: () => RepoError.make({ path, message: `${target.file}: invalid UTF-8` })

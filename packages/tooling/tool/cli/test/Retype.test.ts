@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { CorpusLive } from "../src/commands/Docs/Corpus.service.ts"
-import { docsRetype, retyped, RetypeFinding } from "../src/commands/Docs/Retype.task.ts"
+import { RetypeFinding, docsRetype, retyped } from "../src/commands/Docs/Retype.task.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"
 
 const tree = {

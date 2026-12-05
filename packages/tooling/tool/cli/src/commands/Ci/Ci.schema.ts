@@ -439,7 +439,17 @@ export class IssueComment extends S.Opaque<IssueComment, { readonly brand: uniqu
     id: S.Int.pipe(S.annotateKey({ description: "The comment's id" })),
     body: S.String.pipe(S.annotateKey({ description: "The comment's Markdown" }))
   }).pipe($I.annotate("IssueComment", { description: "A comment on an issue or a pull request" }))
-) {}
+) {
+  /** The JSON array of pages returned by GitHub's slurped pagination. */
+  static readonly PagesFromJson = IssueComment.pipe(
+    S.Array,
+    S.Array,
+    S.fromJsonString,
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 /** `IssueComment` on the wire. */
 export declare namespace IssueComment {

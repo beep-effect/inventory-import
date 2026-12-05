@@ -296,10 +296,9 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
   if ((exists && seed) || (!exists && !seed))
     return { candidates: [], output, missing: !exists, written: false, update: O.none() }
 
-  const unreadable = (cause: S.SchemaError) => RepoError.make({ path: output, message: cause.message })
   const original = exists ? yield* repo.text(file) : ""
   const ledger = exists
-    ? yield* LedgerJson.decodeEffect(original).pipe(Effect.mapError(unreadable))
+    ? yield* LedgerJson.decodeEffect(original).pipe(Effect.mapError(RepoError.fromPathError(output)))
     : { base: null, exports: R.empty<string, string>() }
   const resolved = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", "HEAD"])
   const head = resolved.code === 0 ? Str.trim(resolved.stdout) : null
@@ -367,7 +366,9 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
   )
   const unchanged = S.toEquivalence(Ledger.fields.exports)(ledger.exports, data)
   const base = exists && unchanged && !A.some(current, (row) => row.acknowledged) ? ledger.base : head
-  const encoded = yield* LedgerJson.encodeEffect(Ledger.make({ base, exports: data })).pipe(Effect.mapError(unreadable))
+  const encoded = yield* LedgerJson.encodeEffect(Ledger.make({ base, exports: data })).pipe(
+    Effect.mapError(RepoError.fromPathError(output))
+  )
   const text = `${encoded}\n`
   const update = text === original ? O.none() : O.some({ before: original, after: text })
   const written = (seed || write) && O.isSome(update) && (yield* writeLedger({ file, text, seed }))
@@ -387,8 +388,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
   const fs = yield* FileSystem.FileSystem
   const directory = repo.join(repo.root, input.pkg.dir, ".data", "docs")
   const lock = repo.join(directory, "review.lock")
-  const unreadable = (cause: { readonly message: string }) => RepoError.make({ path: lock, message: cause.message })
-  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(unreadable))
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(Effect.mapError(RepoError.fromPathError(lock)))
   return yield* Effect.acquireUseRelease(
     fs.makeDirectory(lock).pipe(
       Effect.retry({
@@ -396,7 +396,7 @@ export const stalePackage = Effect.fn("Docs.stalePackage")(function* (
         times: 600,
         schedule: Schedule.spaced("100 millis")
       }),
-      Effect.mapError(unreadable)
+      Effect.mapError(RepoError.fromPathError(lock))
     ),
     () => readQueue(input),
     () =>

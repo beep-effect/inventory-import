@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
-import { AffectsInput, affectsVerdict, AffectsVerdict } from "./CheckAffects.schema.ts"
+import { AffectsInput, AffectsVerdict, affectsVerdict } from "./CheckAffects.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 
 /** Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included. */

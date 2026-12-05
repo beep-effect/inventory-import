@@ -57,11 +57,11 @@ import {
   stickyComment
 } from "./Ci.rules.ts"
 import {
-  ReleaseHead,
-  ReferenceMove,
-  LedgerBase,
   BaseCandidate,
+  LedgerBase,
   ReferenceFacts,
+  ReferenceMove,
+  ReleaseHead,
   RobotPin,
   RunnerLine,
   SecurityReport,

@@ -1178,7 +1178,10 @@ export const fixIdentity = (input: FixInput): FixOutput => {
     }
     const inner: Scope = {
       top: false,
-      inFunction: scope.inFunction || A.contains(functionTypes, node.type),
+      // A static field initializer runs once for its class. A function inside it can still run per caller.
+      inFunction:
+        scope.inFunction ||
+        (A.contains(functionTypes, node.type) && !(node.type === "PropertyDefinition" && node["static"] === true)),
       binding: O.none()
     }
     if (

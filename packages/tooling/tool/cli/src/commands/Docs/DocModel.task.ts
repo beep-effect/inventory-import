@@ -320,10 +320,8 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
   const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
   const model = yield* extractor.model({ packages: chosen, generatedAt, inputHash: hash })
-  const unwritable = (cause: S.SchemaError) =>
-    RepoError.make({ path: output, message: `the model could not be written: ${cause.message}` })
-  const encoded = yield* DocModel.encodeEffect(model).pipe(Effect.mapError(unwritable))
-  const json = yield* DocModelJson.encodeEffect(model).pipe(Effect.mapError(unwritable))
+  const encoded = yield* DocModel.encodeEffect(model).pipe(Effect.mapError(RepoError.fromDocModelEncodeError(output)))
+  const json = yield* DocModelJson.encodeEffect(model).pipe(Effect.mapError(RepoError.fromDocModelEncodeError(output)))
   yield* repo.write(path, `${json}\n`)
   if (local && O.isSome(one)) {
     const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({
@@ -336,7 +334,7 @@ export const docsModel = Effect.fn("Docs.model")(function* (
       twins
     }))
     const targetJson = yield* S.encodeEffect(DocLinkTargets.pipe(S.toEncoded, S.fromJsonString))(targets).pipe(
-      Effect.mapError(unwritable)
+      Effect.mapError(RepoError.fromDocModelEncodeError(output))
     )
     yield* repo.write(repo.join(repo.root, one.value.dir, ".data/docs/targets.json"), targetJson)
   }

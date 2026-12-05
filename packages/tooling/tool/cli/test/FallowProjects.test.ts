@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { fallowProjects, FallowProjectsFinding } from "../src/commands/Laws/FallowProjects.check.ts"
+import { FallowProjectsFinding, fallowProjects } from "../src/commands/Laws/FallowProjects.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.

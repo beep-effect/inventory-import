@@ -20,7 +20,7 @@ import type { Counts } from "./values/Counts.value.ts"
 import type { Entry } from "./values/Entry.value.ts"
 import type { FixGroup } from "./values/FixGroup.value.ts"
 import type { QueueEntry } from "./values/QueueEntry.value.ts"
-import { RowView, openProblem } from "./values/RowView.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 import { WorkItem } from "./values/WorkItem.value.ts"
 
 // Resolve Fix only after the modules in the review schema cycle have loaded.
@@ -88,13 +88,17 @@ export function sections(input: {
   }
 }): ReadonlyArray<Entry> {
   return A.flatMap(input.problemKinds, (kind): ReadonlyArray<Entry> => {
-    const rows = A.filter(input.list, (view) => O.exists(openProblem(view), (problem) => problem.kind === kind.id))
+    const rows = A.filter(input.list, (view) =>
+      O.exists(RowView.openProblem(view), (problem) => problem.kind === kind.id)
+    )
     if (A.isReadonlyArrayEmpty(rows)) return []
     const groups = A.filter(input.groups, (group) => group.kind === kind.id)
     const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
     const safe = A.map(
       A.filter(rows, (view) =>
-        O.exists(O.flatMap(openProblem(view), Problem.fixOf), (fix) => A.containsWith(sameFix)(view.row.applied, fix))
+        O.exists(O.flatMap(RowView.openProblem(view), Problem.fixOf), (fix) =>
+          A.containsWith(sameFix)(view.row.applied, fix)
+        )
       ),
       (view) => view.row.id
     )

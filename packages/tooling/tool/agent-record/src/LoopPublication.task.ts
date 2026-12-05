@@ -19,7 +19,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { LoopProposal } from "@beep/agent-record-model/LoopProposal"
-import { loopBody, loopLabel, openRefusal, ChangeKind } from "@beep/agent-record-model/LoopProposal"
+import { ChangeKind, loopBody, loopLabel, openRefusal } from "@beep/agent-record-model/LoopProposal"
 import type { ReplayCandidate } from "@beep/agent-record-model/ReplayCandidate"
 import { withStatics } from "@beep/schema/SchemaUtils"
 

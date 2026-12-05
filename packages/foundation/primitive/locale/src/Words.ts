@@ -23,7 +23,7 @@ import { MessageFormat } from "messageformat"
 import type { Book, ParameterContext, ParameterGiven, Sayable } from "./Catalog.ts"
 import type * as Formatters from "./Formatters.ts"
 import type { Translated } from "./LocaleTag.schema.ts"
-import { LocaleTag, intlLocaleOf } from "./LocaleTag.schema.ts"
+import { LocaleTag } from "./LocaleTag.schema.ts"
 import { pseudo } from "./Pseudo.rules.ts"
 import { ReaderLocale } from "./ReaderLocale.ts"
 import { $I } from "./internal/identity.ts"
@@ -74,7 +74,7 @@ export interface WordsShape {
  */
 export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
   const tag: WordsShape["tag"] = formatters.reader.tag
-  const locale = intlLocaleOf(tag)
+  const locale = LocaleTag.intlLocale(tag)
   const compiled = MutableHashMap.empty<string, O.Option<MessageFormat>>()
   const compiledOf = (text: string): O.Option<MessageFormat> => {
     if (!MutableHashMap.has(compiled, text)) {

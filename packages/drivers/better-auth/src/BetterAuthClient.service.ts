@@ -22,9 +22,6 @@ import {
   ClientAnswer
 } from "./BetterAuthClient.schema.ts"
 
-/** No answer came, or one that could not be read: nothing to say but that it failed. */
-const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
-
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
 
@@ -75,8 +72,8 @@ export interface BrowserClient {
 
 /** One call of the client: its Promise taken in here, its answer decoded, an error in it a `BetterAuthRefused`. */
 const asked = Effect.fnUntraced(function* (call: ClientCall): Effect.fn.Return<void, BetterAuthRefused> {
-  const answer = yield* Effect.tryPromise({ try: call, catch: unanswered })
-  const { error } = yield* ClientAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(unanswered))
+  const answer = yield* Effect.tryPromise({ try: call, catch: BetterAuthRefused.unanswered })
+  const { error } = yield* ClientAnswer.decodeUnknownEffect(answer).pipe(Effect.mapError(BetterAuthRefused.unanswered))
   if (O.isSome(error)) return yield* error.value
 })
 
@@ -210,6 +207,6 @@ export const makeBetterAuthClient = <NotLoaded>(
 export const betterAuthClient: BetterAuthClient = makeBetterAuthClient(
   Effect.tryPromise({
     try: () => import("./internal/browserClient.ts"),
-    catch: (cause) => BetterAuthClientNotLoaded.make({ cause })
+    catch: BetterAuthClientNotLoaded.fromCause
   }).pipe(Effect.map((module) => module.browserClient))
 )

@@ -10,11 +10,11 @@ import * as Command from "effect/cli/Command"
 
 import { example } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { patchesBuild, PatchesBuildFinding } from "./PatchesBuild.task.ts"
-import { patchesCarry, PatchesCarryFinding } from "./PatchesCarry.task.ts"
-import { patchesCheck, PatchesCheckFinding } from "./PatchesCheck.check.ts"
-import { patchesInstalled, PatchesInstalledFinding } from "./PatchesInstalled.check.ts"
-import { patchesProve, PatchesProveFinding } from "./PatchesProve.task.ts"
+import { PatchesBuildFinding, patchesBuild } from "./PatchesBuild.task.ts"
+import { PatchesCarryFinding, patchesCarry } from "./PatchesCarry.task.ts"
+import { PatchesCheckFinding, patchesCheck } from "./PatchesCheck.check.ts"
+import { PatchesInstalledFinding, patchesInstalled } from "./PatchesInstalled.check.ts"
+import { PatchesProveFinding, patchesProve } from "./PatchesProve.task.ts"
 
 /** `patches check`: every patch has its header and test, is for what is installed, applies, and is installed. */
 export const patchesCheckCommand = Command.make("check", {}, () =>

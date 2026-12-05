@@ -21,7 +21,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { atomBuilds, atomBuildsLedger, perKeyHome, AtomBuildsFinding } from "../src/commands/Laws/AtomBuilds.check.ts"
+import { AtomBuildsFinding, atomBuilds, atomBuildsLedger, perKeyHome } from "../src/commands/Laws/AtomBuilds.check.ts"
 import {
   isBuildFile,
   isRuntimeSpecifier,

@@ -22,7 +22,7 @@ import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { deprecatedApis, DeprecatedApisFinding } from "../src/commands/Laws/DeprecatedApis.check.ts"
+import { DeprecatedApisFinding, deprecatedApis } from "../src/commands/Laws/DeprecatedApis.check.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 

@@ -12,8 +12,8 @@ import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
-import { bun, depsUpdate, DepsFinding } from "./Deps.task.ts"
-import { depsLockfile, LockfileFinding } from "./DepsLockfile.task.ts"
+import { DepsFinding, bun, depsUpdate } from "./Deps.task.ts"
+import { LockfileFinding, depsLockfile } from "./DepsLockfile.task.ts"
 
 const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDescription("Say what would move and what is held, and write nothing"),

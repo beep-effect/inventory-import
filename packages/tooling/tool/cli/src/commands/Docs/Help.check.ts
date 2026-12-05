@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import type * as Command from "effect/cli/Command"
 
-import { HelpTree, HelpGap } from "@beep/cli-help/HelpTree"
+import { HelpGap, HelpTree } from "@beep/cli-help/HelpTree"
 import { gapsOf, helpTreeOf } from "@beep/cli-help/Walk"
 import { withStatics } from "@beep/schema/SchemaUtils"
 

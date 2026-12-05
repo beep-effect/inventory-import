@@ -1315,7 +1315,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const inner: Scope = {
       binding: O.none(),
       exported: false,
-      inFunction: scope.inFunction || A.contains(functionTypes, node.type),
+      // A static field initializer runs once for its class. A function inside it can still run per caller.
+      inFunction:
+        scope.inFunction ||
+        (A.contains(functionTypes, node.type) && !(node.type === "PropertyDefinition" && node["static"] === true)),
       top: false
     }
     const visitIn = (childScope: Scope) => (child: Node) =>

@@ -16,6 +16,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  LedgerWritten,
   commentLedgers,
   commentPathsSpec,
   decisionPointers,
@@ -24,8 +25,7 @@ import {
   hazardsSpec,
   provenance,
   provenanceSentence,
-  provenanceSpec,
-  LedgerWritten
+  provenanceSpec
 } from "../src/commands/Laws/Comments.check.ts"
 import { GovernsLine, governsLines } from "../src/commands/Laws/Comments.schema.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"

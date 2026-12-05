@@ -100,8 +100,7 @@ import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import type { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { isLeftOut } from "@inventory/review/Draft/values/RowPlace.value"
-import type { RowView } from "@inventory/review/Draft/values/RowView.value"
-import { openProblem } from "@inventory/review/Draft/values/RowView.value"
+import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import type { UndoStep } from "@inventory/review/Draft/values/UndoStep.value"
 import { Problem } from "@inventory/review/Region/values/Problem.value"
 import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
@@ -242,7 +241,7 @@ export const patchesFor = (input: {
     O.map(
       O.flatMap(
         O.liftPredicate(view, (view) => view.status === "Needs"),
-        (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
+        (view) => O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))
       ),
       (fix) =>
         Patch.cases.Accept.make({
@@ -283,7 +282,7 @@ export const patchesFor = (input: {
           onNone: A.empty,
           onSome: (group) =>
             each(groupRows({ rowIds: group.rowIds, except }), (view) => {
-              const fix = O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
+              const fix = O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem))
               if (O.exists(fix, (fix) => value === fix.to)) return accept(view)
               const column = O.match(fix, { onNone: () => group.column, onSome: (fix) => columnFor(fix, value) })
               return O.some(typedIn(column, value))
@@ -294,7 +293,7 @@ export const patchesFor = (input: {
       each([rowId], (view) =>
         view.status === "Needs"
           ? O.map(
-              O.flatMap(openProblem(view), (problem) => problem.rivals),
+              O.flatMap(RowView.openProblem(view), (problem) => problem.rivals),
               () => Patch.cases.Keep.make({ kind: "Keep" })
             )
           : O.none()
@@ -1893,19 +1892,19 @@ const BUSY_ROWS = 12
 const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
   A.flatMap(A.take(views, BUSY_ROWS), (view): ReadonlyArray<Action> => {
     const id = view.row.id
-    const column = O.flatMap(openProblem(view), (problem) => Problem.columnOf(problem))
+    const column = O.flatMap(RowView.openProblem(view), (problem) => Problem.columnOf(problem))
     return [
       ...(view.status === "Needs" || view.status === "Ready" ? [{ type: "LeaveOut" as const, rowIds: [id] }] : []),
       ...(view.status === "Out" ? [{ type: "PutBack" as const, rowId: id }] : []),
       ...O.match(
-        O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)),
+        O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem)),
         {
           onNone: A.empty,
           onSome: () => (view.status === "Needs" ? [{ type: "Accept" as const, rowIds: [id] }] : [])
         }
       ),
       ...O.match(
-        O.flatMap(openProblem(view), (problem) => problem.rivals),
+        O.flatMap(RowView.openProblem(view), (problem) => problem.rivals),
         { onNone: A.empty, onSome: () => [{ type: "Keep" as const, rowId: id }] }
       ),
       ...O.match(column, {
@@ -1915,7 +1914,7 @@ const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
             ? A.map(
                 A.append(
                   A.map(
-                    openProblem(view).pipe(
+                    RowView.openProblem(view).pipe(
                       O.flatMap((problem) => Problem.choicesOf(problem)),
                       O.toArray,
                       A.flatten
@@ -1946,7 +1945,8 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
   const open = A.filter(busy, (view) => view.status === "Needs" || view.status === "Ready")
   const fixable = A.filter(
     busy,
-    (view) => view.status === "Needs" && O.isSome(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+    (view) =>
+      view.status === "Needs" && O.isSome(O.flatMap(RowView.openProblem(view), (problem) => Problem.fixOf(problem)))
   )
   return [
     ...(open.length > 1 ? [{ type: "LeaveOut" as const, rowIds: A.map(A.take(open, 3), (view) => view.row.id) }] : []),

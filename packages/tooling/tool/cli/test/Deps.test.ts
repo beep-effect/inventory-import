@@ -16,6 +16,7 @@ import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
 import type { DepsFinding, PackageManager } from "../src/commands/Deps/Deps.task.ts"
 import {
+  DepsFinding as DepsFindingSchema,
   SyncpackFile,
   asksIn,
   dependencyVersion,
@@ -23,8 +24,7 @@ import {
   heldBecause,
   newerThan,
   versionOf,
-  writtenAs,
-  DepsFinding as DepsFindingSchema
+  writtenAs
 } from "../src/commands/Deps/Deps.task.ts"
 import { lines } from "./support/sync.ts"
 import type { Tree, TreeResult } from "./support/tree.ts"

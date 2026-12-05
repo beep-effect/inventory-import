@@ -17,7 +17,7 @@ import * as R from "effect/Record"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
-import { moduleFolders, moduleFoldersLedger, ModuleFoldersFinding } from "../src/commands/Laws/ModuleFolders.check.ts"
+import { ModuleFoldersFinding, moduleFolders, moduleFoldersLedger } from "../src/commands/Laws/ModuleFolders.check.ts"
 import {
   ModulePackage,
   contextStem,

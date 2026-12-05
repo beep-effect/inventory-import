@@ -19,7 +19,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { ImportResult, resultCounts } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Instant } from "@inventory/kernel/Text"
 
@@ -55,7 +55,7 @@ describe("an import's result", () => {
         ...A.replicate(RowOutcome.cases.TakenBack.make(row), 5)
       ]
       const expected = { created: 1, updated: 2, already: 3, notImported: 4, takenBack: 5 }
-      expect(resultCounts(rows)).toEqual(expected)
+      expect(RowOutcome.Collection.countOutcomes(rows)).toEqual(expected)
       const importedAt = yield* Instant.decodeEffect("2026-01-05T00:00:00.000Z")
       const result = ImportResult.make({
         importedBy: "Stock editor",

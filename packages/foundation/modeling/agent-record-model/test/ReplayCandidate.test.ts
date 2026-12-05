@@ -17,11 +17,11 @@ import { CandidateStore, PutResult, layerMemory } from "@beep/agent-record-model
 import { RepositoryName } from "@beep/agent-record-model/Common"
 import {
   ReplayCandidate,
+  UncutReason,
   candidateKey,
   erasedSessionMark,
   loopPrefix,
-  sessionName,
-  UncutReason
+  sessionName
 } from "@beep/agent-record-model/ReplayCandidate"
 
 const marker = "PLANTED-MARKER-7f3a"

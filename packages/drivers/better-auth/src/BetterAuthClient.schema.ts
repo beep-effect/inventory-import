@@ -154,7 +154,10 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
   {
     description: "Better Auth did not do what the browser asked"
   }
-) {}
+) {
+  /** The request yielded no readable reply with a status or message. */
+  static readonly unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.none() })
+}
 
 /**
  * Better Auth's browser client could not be fetched: after a deploy, the page asks for a chunk of its code that is no
@@ -178,6 +181,9 @@ export class BetterAuthClientNotLoaded extends S.TaggedError<
     description: "Better Auth's browser client could not be fetched"
   }
 ) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => BetterAuthClientNotLoaded.make({ cause })
+
   static readonly is = S.is(this)
 }
 

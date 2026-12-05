@@ -63,16 +63,18 @@ class ToolAnswer extends S.Opaque<ToolAnswer, { readonly brand: unique symbol }>
     bytes: S.Uint8Array.pipe(S.annotateKey({ description: "Standard output as the bytes the tool wrote" })),
     ...toolAnswerFields
   }).pipe($I.annotate("ToolAnswer", { description: "A tool’s output and exit code" }))
-) {}
+) {
+  static readonly display = ({ code, stdout, stderr }: Pick<ToolAnswer, "code" | "stdout" | "stderr">) => ({
+    code,
+    output: Str.trim(`${stdout}\n${stderr}`)
+  })
+}
 
 /** Constructs a process answer from its captured streams and status. */
 export const toolAnswer = (input: (typeof ToolAnswer)["~type.make.in"]) => ToolAnswer.make(input)
 
 /** Projects both tool streams, in display order, with the original exit status. */
-export const toolDisplay = ({ code, stdout, stderr }: Pick<ToolAnswer, "code" | "stdout" | "stderr">) => ({
-  code,
-  output: Str.trim(`${stdout}\n${stderr}`)
-})
+export const toolDisplay = ToolAnswer.display
 
 /** How a tool is run: from which folder (the root), with what on standard input and which variables beside its own. */
 class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>()(
@@ -208,9 +210,6 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
         let displayRoot: string | undefined
         const failure = (fields: Pick<RepoError.Encoded, "path" | "message">) =>
           RepoError.make({ ...fields, root: displayRoot })
-        const unreadable = (path: string) => (cause: unknown) =>
-          failure({ path, message: `${path} could not be read: ${Formatter.format(cause)}` })
-
         // FileSystem.exists answers false for NotFound alone and fails with every other platform error.
         const exists: RepoShape["exists"] = (file) =>
           fs.exists(file).pipe(
@@ -221,25 +220,30 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               })
             )
           )
-        const text: RepoShape["text"] = (file) => fs.readFileString(file).pipe(Effect.mapError(unreadable(file)))
-        const bytes: RepoShape["bytes"] = (file) => fs.readFile(file).pipe(Effect.mapError(unreadable(file)))
+        const text: RepoShape["text"] = (file) =>
+          fs.readFileString(file).pipe(Effect.mapError(RepoError.fromReadError(file, displayRoot)))
+        const bytes: RepoShape["bytes"] = (file) =>
+          fs.readFile(file).pipe(Effect.mapError(RepoError.fromReadError(file, displayRoot)))
         const writeText: RepoShape["write"] = dual(2, (file: string, content: string) =>
-          fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
-            Effect.andThen(fs.writeFileString(file, content)),
-            Effect.mapError((cause) =>
-              failure({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
+          fs
+            .makeDirectory(path.dirname(file), { recursive: true })
+            .pipe(
+              Effect.andThen(fs.writeFileString(file, content)),
+              Effect.mapError(RepoError.fromWriteError(file, displayRoot))
             )
-          )
         )
-        const unwritable = (file: string) => (cause: unknown) =>
-          failure({ path: file, message: `${file} could not be written: ${Formatter.format(cause)}` })
         const writeData: RepoShape["writeBytes"] = dual(2, (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
-            .pipe(Effect.andThen(fs.writeFile(file, data)), Effect.mapError(unwritable(file)))
+            .pipe(
+              Effect.andThen(fs.writeFile(file, data)),
+              Effect.mapError(RepoError.fromWriteError(file, displayRoot))
+            )
         )
         const remove: RepoShape["remove"] = (file) =>
-          fs.remove(file, { recursive: true, force: true }).pipe(Effect.mapError(unwritable(file)))
+          fs
+            .remove(file, { recursive: true, force: true })
+            .pipe(Effect.mapError(RepoError.fromWriteError(file, displayRoot)))
         const json: RepoShape["json"] =
           <Sch extends S.Constraint>(schema: Sch) =>
           (file: string): Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]> =>
@@ -256,7 +260,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           dir: string
         ): Effect.fn.Return<ReadonlyArray<Entry>, RepoError> {
           if (!(yield* exists(dir))) return A.empty<Entry>()
-          const names = yield* fs.readDirectory(dir).pipe(Effect.mapError(unreadable(dir)))
+          const names = yield* fs.readDirectory(dir).pipe(Effect.mapError(RepoError.fromReadError(dir, displayRoot)))
           return yield* Effect.forEach(
             names,
             (name) => {
@@ -264,7 +268,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               return fs.stat(full).pipe(
                 Effect.mapBoth({
                   onSuccess: (info) => Entry.make({ name, path: full, directory: info.type === "Directory" }),
-                  onFailure: unreadable(full)
+                  onFailure: RepoError.fromReadError(full, displayRoot)
                 })
               )
             },
@@ -286,7 +290,9 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           dir: string
         ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
           if (!(yield* exists(dir))) return A.empty<string>()
-          return yield* fs.readDirectory(dir, { recursive: true }).pipe(Effect.mapError(unreadable(dir)))
+          return yield* fs
+            .readDirectory(dir, { recursive: true })
+            .pipe(Effect.mapError(RepoError.fromReadError(dir, displayRoot)))
         })
         const manifestOf = json(Manifest)
 

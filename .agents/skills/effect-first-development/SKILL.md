@@ -106,6 +106,8 @@ Additional checks with no law counterpart below:
 60. A service class may carry one static accessor per contract member, with the member's name and exact arguments, lifted by return type: `X.use(...)` for an `Effect`, `Stream.unwrap(X.useSync(...))` for a `Stream`, `X.useSync(...)` for a plain value. It takes nothing the contract does not know and reads no second service (EF-8b).
 61. A pure function whose one subject is a schema class is a static on that class (`Picture.largest(picture)`), provided it uses only what the schema's file already imports; otherwise it goes to `.rules.ts`. A schema const takes its used statics through `SchemaUtils.withStatics` last in its pipe. Use the owner's codec, guard, equivalence, matcher, named view or preset in business code, e.g. `Row.FromJson.decodeEffect(text)`. Keep caller-specific error translation at the boundary. [Repository rule SF-8](../../../docs/standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
 
+A tagged error owns its pure translation from a typed failure and explicit context. Use an operation name such as `CommandFailed.mapRemoveError(path)` when the error class reports several kinds of failure. Reserve `mapError` for an unambiguous translation. The caller owns recovery, retries and service access. [Error translation decision](../../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md)
+
 ## Always / Never Examples (load on demand)
 
 - [references/always-never-core.md](references/always-never-core.md) — core modeling:

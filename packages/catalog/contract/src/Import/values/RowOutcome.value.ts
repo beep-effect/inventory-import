@@ -142,6 +142,19 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
   withStatics((Cases) => {
     type Cases = typeof Cases.Type
     return {
+      Collection: Cases.pipe(
+        S.Array,
+        withStatics(() => ({
+          /** Count the rows with each of the five outcomes. */
+          countOutcomes: (values: ReadonlyArray<Cases>) => ({
+            created: A.countBy(values, Cases.isAnyOf(["Created"])),
+            updated: A.countBy(values, Cases.isAnyOf(["Updated"])),
+            already: A.countBy(values, Cases.isAnyOf(["Already"])),
+            notImported: A.countBy(values, Cases.isAnyOf(["NotImported"])),
+            takenBack: A.countBy(values, Cases.isAnyOf(["TakenBack"]))
+          })
+        }))
+      ),
       outcomeReasonOf: (row: Cases): O.Option<string> =>
         Cases.guards.Already(row) || Cases.guards.NotImported(row) ? O.some(englishOutcomeReason(row.reason)) : O.none()
     }

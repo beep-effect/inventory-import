@@ -16,7 +16,7 @@ import * as Flag from "effect/cli/Flag"
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import type { MutantsFinding } from "./Mutants.task.ts"
-import { mutants, MutantsFinding as MutantsFindingSchema } from "./Mutants.task.ts"
+import { MutantsFinding as MutantsFindingSchema, mutants } from "./Mutants.task.ts"
 import { patchMutantsCommand } from "./PatchMutants.command.ts"
 
 const folder = Argument.String("package").pipe(

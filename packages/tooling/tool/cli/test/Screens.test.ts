@@ -5,7 +5,7 @@ import { dual } from "effect/Function"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { screens, ScreensFinding } from "../src/commands/Laws/Screens.check.ts"
+import { ScreensFinding, screens } from "../src/commands/Laws/Screens.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type ScreenTree = {

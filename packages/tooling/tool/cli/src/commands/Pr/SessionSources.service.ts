@@ -85,10 +85,6 @@ export interface SessionSourcesShape {
  */
 export class SessionSources extends Context.Service<SessionSources, SessionSourcesShape>()($I.id("SessionSources")) {}
 
-/** The first line a tool said, for a sentence. */
-const firstLine = (text: string): string =>
-  O.match(A.head(Str.split("\n")(Str.trim(text))), { onNone: () => "", onSome: (line) => line })
-
 /**
  * The query for a Codex thread's root: walk `thread_spawn_edges` up from `threadId` and take the farthest thread that
  * has a row. It selects `id`, `name`, `model` and `source`, never `title` or `first_user_message`. `threadId` is a
@@ -142,18 +138,20 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
 
-      const failed = (lookup: string) => (cause: { readonly message: string }) =>
-        LookupFailed.make({ lookup, reason: firstLine(cause.message) })
-      const home = Config.String("HOME").pipe(Effect.mapError(failed("HOME")))
+      const home = Config.String("HOME").pipe(Effect.mapError(LookupFailed.fromError("HOME")))
       const readText: {
         (file: string): (lookup: string) => Effect.Effect<string, LookupFailed>
         (lookup: string, file: string): Effect.Effect<string, LookupFailed>
-      } = dual(2, (lookup: string, file: string) => fs.readFileString(file).pipe(Effect.mapError(failed(lookup))))
+      } = dual(2, (lookup: string, file: string) =>
+        fs.readFileString(file).pipe(Effect.mapError(LookupFailed.fromError(lookup)))
+      )
       // An absent file is false (FileSystem.exists says so for NotFound); any other failure is the lookup's, said.
       const exists: {
         (file: string): (lookup: string) => Effect.Effect<boolean, LookupFailed>
         (lookup: string, file: string): Effect.Effect<boolean, LookupFailed>
-      } = dual(2, (lookup: string, file: string) => fs.exists(file).pipe(Effect.mapError(failed(lookup))))
+      } = dual(2, (lookup: string, file: string) =>
+        fs.exists(file).pipe(Effect.mapError(LookupFailed.fromError(lookup)))
+      )
 
       /** The first project folder holding `name`, under `~/.claude/projects`. */
       const inAnyProject = Effect.fn("SessionSources.inAnyProject")(function* (
@@ -162,7 +160,9 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const root = yield* home
         const projects = path.join(root, ".claude", "projects")
         if (!(yield* exists("~/.claude/projects", projects))) return O.none()
-        const slugs = yield* fs.readDirectory(projects).pipe(Effect.mapError(failed("~/.claude/projects")))
+        const slugs = yield* fs
+          .readDirectory(projects)
+          .pipe(Effect.mapError(LookupFailed.fromError("~/.claude/projects")))
         const candidates = A.map(slugs, (slug) => path.join(projects, slug, name))
         const found = yield* Effect.filter(candidates, (file: string) => exists("~/.claude/projects", file), {
           concurrency: 8
@@ -175,15 +175,15 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       ): Effect.fn.Return<T3Thread, LookupFailed> {
         const answer = yield* repo
           .run(lookup.cli, ["thread", "show", lookup.threadId, "--json", "--messages", "0"], { stdin: "" })
-          .pipe(Effect.mapError(failed("t3 thread show")))
+          .pipe(Effect.mapError(LookupFailed.fromError("t3 thread show")))
         if (answer.code !== 0) {
           return yield* LookupFailed.make({
             lookup: "t3 thread show",
-            reason: `exit ${answer.code}${Str.isEmpty(Str.trim(answer.stderr)) ? "" : `: ${firstLine(answer.stderr)}`}`
+            reason: `exit ${answer.code}${Str.isEmpty(Str.trim(answer.stderr)) ? "" : `: ${LookupFailed.reasonLine(answer.stderr)}`}`
           })
         }
         const shown = yield* T3ThreadShow.FromJson.decodeEffect(answer.stdout).pipe(
-          Effect.mapError(failed("t3 thread show"))
+          Effect.mapError(LookupFailed.fromError("t3 thread show"))
         )
         return shown.thread
       })
@@ -195,7 +195,9 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const file = path.join(root, ".claude", "sessions", `${pid}.json`)
         if (!(yield* exists("~/.claude/sessions", file))) return O.none()
         const text = yield* readText("~/.claude/sessions", file)
-        const index = yield* ClaudeIndex.FromJson.decodeEffect(text).pipe(Effect.mapError(failed("~/.claude/sessions")))
+        const index = yield* ClaudeIndex.FromJson.decodeEffect(text).pipe(
+          Effect.mapError(LookupFailed.fromError("~/.claude/sessions"))
+        )
         return O.some(index)
       })
 
@@ -206,7 +208,7 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         if (O.isNone(file)) return O.none()
         const text = yield* readText("custom-title.json", file.value)
         const sidecar = yield* ClaudeCustomTitle.FromJson.decodeEffect(text).pipe(
-          Effect.mapError(failed("custom-title.json"))
+          Effect.mapError(LookupFailed.fromError("custom-title.json"))
         )
         return O.some(sidecar.customTitle)
       })
@@ -216,11 +218,11 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       ): Effect.fn.Return<O.Option<string>, LookupFailed> {
         const file = yield* inAnyProject(`${sessionId}.jsonl`)
         if (O.isNone(file)) return O.none()
-        const info = yield* fs.stat(file.value).pipe(Effect.mapError(failed("the Claude transcript")))
+        const info = yield* fs.stat(file.value).pipe(Effect.mapError(LookupFailed.fromError("the Claude transcript")))
         const size = Number(info.size)
         const tail = yield* fs
           .stream(file.value, { offset: size > TRANSCRIPT_TAIL ? size - TRANSCRIPT_TAIL : 0 })
-          .pipe(Stream.decodeText, Stream.mkString, Effect.mapError(failed("the Claude transcript")))
+          .pipe(Stream.decodeText, Stream.mkString, Effect.mapError(LookupFailed.fromError("the Claude transcript")))
         return lastModel(tail)
       })
 
@@ -230,19 +232,21 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
         const root = yield* home
         const database = path.join(root, ".codex", "state_5.sqlite")
         if (!(yield* exists("~/.codex/state_5.sqlite", database))) return O.none()
-        const key = yield* SessionKey.decodeEffect(threadId).pipe(Effect.mapError(failed("CODEX_THREAD_ID")))
+        const key = yield* SessionKey.decodeEffect(threadId).pipe(
+          Effect.mapError(LookupFailed.fromError("CODEX_THREAD_ID"))
+        )
         const answer = yield* repo
           .run("sqlite3", ["-readonly", "-json", database, codexRootQuery(key)], { stdin: "" })
-          .pipe(Effect.mapError(failed("sqlite3")))
+          .pipe(Effect.mapError(LookupFailed.fromError("sqlite3")))
         if (answer.code !== 0) {
           return yield* LookupFailed.make({
             lookup: "sqlite3",
-            reason: `exit ${answer.code}: ${firstLine(answer.stderr)}`
+            reason: `exit ${answer.code}: ${LookupFailed.reasonLine(answer.stderr)}`
           })
         }
         if (Str.isEmpty(Str.trim(answer.stdout))) return O.none()
         const rows = yield* CodexThreadRow.Collection.FromJson.decodeEffect(answer.stdout).pipe(
-          Effect.mapError(failed("sqlite3"))
+          Effect.mapError(LookupFailed.fromError("sqlite3"))
         )
         return A.head(rows)
       })
@@ -271,12 +275,12 @@ export const SessionSourcesLive: Layer.Layer<SessionSources, never, Repo | FileS
       > {
         const answer = yield* repo
           .run("git", ["config", "--get", "beep.provenance.titles"], { stdin: "" })
-          .pipe(Effect.mapError(failed("git config beep.provenance.titles")))
+          .pipe(Effect.mapError(LookupFailed.fromError("git config beep.provenance.titles")))
         if (answer.code === 0) return yield* Effect.asSome(readLine(answer.stdout))
         if (answer.code === 1 && Str.isEmpty(Str.trim(answer.stderr))) return O.none()
         return yield* LookupFailed.make({
           lookup: "git config beep.provenance.titles",
-          reason: `exit ${answer.code}${Str.isEmpty(Str.trim(answer.stderr)) ? "" : `: ${firstLine(answer.stderr)}`}`
+          reason: `exit ${answer.code}${Str.isEmpty(Str.trim(answer.stderr)) ? "" : `: ${LookupFailed.reasonLine(answer.stderr)}`}`
         })
       }).pipe(Effect.withSpan("SessionSources.titlesSetting"))
 

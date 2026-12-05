@@ -16,7 +16,7 @@ import * as Flag from "effect/cli/Flag"
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
-import { docsModel, ModelFinding } from "./DocModel.task.ts"
+import { ModelFinding, docsModel } from "./DocModel.task.ts"
 
 /**
  * `docs model [--package <folder or name>] [--force]`: the documentation model of every package, or of one, read from

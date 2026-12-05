@@ -107,8 +107,6 @@ class UploadStartWire extends S.Opaque<UploadStartWire, { readonly brand: unique
 // A start as plain values, not the wire class: what `UploadStart` decodes to, so a screen builds one as it is.
 type UploadStartShape = S.Struct.Type<typeof UploadStartWire.fields>
 
-const isStartWire: (input: unknown) => input is UploadStartShape = UploadStartWire.is
-
 /**
  * True when the pieces can carry the rows: each piece one row at least and `chunkRows` at most.
  *
@@ -134,7 +132,7 @@ class UploadStartSource extends S.Opaque<UploadStartSource, { readonly brand: un
 ) {}
 
 // The wire's own check already holds that the pieces carry the rows: the declaration is here for what it generates.
-const PiecedStart = S.declare(isStartWire).pipe(
+const PiecedStart = S.declare<UploadStartShape>(UploadStartWire.is).pipe(
   $I.annotate("PiecedStart", {
     description: "A start whose pieces can carry its rows",
     expected: `a start whose pieces each carry one row at least and ${chunkRows} at most`,

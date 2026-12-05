@@ -12,8 +12,8 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { alchemyCommand } from "../Alchemy/Alchemy.command.ts"
-import { vendorCheck, VendorCheckFinding } from "./VendorCheck.check.ts"
-import { vendorSync, VendorSyncFinding } from "./VendorSync.task.ts"
+import { VendorCheckFinding, vendorCheck } from "./VendorCheck.check.ts"
+import { VendorSyncFinding, vendorSync } from "./VendorSync.task.ts"
 
 const source = Flag.Directory("source").pipe(
   Flag.withDescription("A beep-effect checkout: every recorded source hash is also compared with it"),

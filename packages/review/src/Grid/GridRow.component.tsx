@@ -29,14 +29,7 @@ import { choicesOf, columnFor, readerReasonOf, rowName, shownWith, valueText } f
 import { appliedFix } from "../Draft/values/AppliedHow.value.ts"
 import { CellMark } from "../Draft/values/CellMark.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
-import {
-  RowView,
-  decidedOf,
-  firstCellName,
-  leftOutReasonOf,
-  proposedMark,
-  rivalOf
-} from "../Draft/values/RowView.value.ts"
+import { RowView, firstCellName, proposedMark } from "../Draft/values/RowView.value.ts"
 import { RegionControl, regionControls } from "../Region/RegionControls.catalog.ts"
 import { useControls, useRegionReader } from "../Region/RegionReader.hook.ts"
 import type { GroupActions, RowActions } from "../Region/RegionTable.runtime.ts"
@@ -189,7 +182,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
   const shownProblem = RowView.guards.Cannot(view) ? O.some(view.problem) : problem
   const kind = O.flatMap(shownProblem, (problem) => HashMap.get(props.kinds, problem.kind))
   const out = RowView.guards.Out(view)
-  const decided = decidedOf(view)
+  const decided = RowView.decidedOf(view)
   const subject = O.flatMap(shownProblem, Problem.columnOf)
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
   const choices = O.flatMap(fix, choicesOf)
@@ -213,7 +206,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
       "Blocker"
     ) && !subjectEmpty
   // A row left out for a kept row still offers that row side by side, and a new value for what the two share.
-  const offered = props.readOnly ? O.none() : rivalOf(view)
+  const offered = props.readOnly ? O.none() : RowView.rivalOf(view)
   const rival = O.flatMap(
     O.flatMap(
       O.flatMap(
@@ -675,7 +668,9 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
       <StickyTableCell pin="end">
         {/* A row left out because another was kept holds no decision of its own: there is nothing to put back. It
           offers the kept row side by side, and a new value for what the two share, which makes it its own row. */}
-        {props.readOnly || RowView.isAnyOf(["Stored", "Cannot"])(view) ? null : O.isSome(leftOutReasonOf(view)) ? (
+        {props.readOnly || RowView.isAnyOf(["Stored", "Cannot"])(view) ? null : O.isSome(
+            RowView.leftOutReasonOf(view)
+          ) ? (
           <span className="flex items-center justify-end gap-1">
             {compare}
             {O.match(O.flatMap(offered, Problem.columnOf), {

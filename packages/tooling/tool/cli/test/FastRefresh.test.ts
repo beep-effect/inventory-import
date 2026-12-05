@@ -19,10 +19,10 @@ import type { RepoShape } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  FastRefreshFinding,
   fastRefresh,
   fastRefreshLedger,
-  fastRefreshProfile,
-  FastRefreshFinding
+  fastRefreshProfile
 } from "../src/commands/Laws/FastRefresh.check.ts"
 import { fastRefreshProfileSource } from "./support/rootSources.ts"
 import type { Tree } from "./support/tree.ts"

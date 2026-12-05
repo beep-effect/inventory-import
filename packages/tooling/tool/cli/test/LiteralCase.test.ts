@@ -17,7 +17,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { literalCase, LiteralCaseFinding } from "../src/commands/Laws/LiteralCase.check.ts"
+import { LiteralCaseFinding, literalCase } from "../src/commands/Laws/LiteralCase.check.ts"
 import { pascalWord, quoted, readLiteralCase } from "../src/commands/Laws/internal/literalCaseCode.ts"
 import { inTree, json, onMain, printed } from "./support/tree.ts"
 

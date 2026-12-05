@@ -6,10 +6,13 @@
  * @packageDocumentation
  */
 
+import * as Formatter from "effect/Formatter"
+import type * as PlatformError from "effect/PlatformError"
 import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+import { mapToError } from "@beep/utils/Errors"
 
 import { $I } from "../../src/internal/identity.ts"
 
@@ -37,6 +40,39 @@ export class CommandFailed extends S.TaggedError<CommandFailed, { readonly brand
   ): CommandFailed {
     return super.make({ message: diagnosticPath({ text: fields.message, file: fields.file }) }, options)
   }
+
+  /** Translate a platform failure to remove a path. */
+  static readonly mapRemoveError = mapToError(
+    (path: string) => (cause: PlatformError.PlatformError) =>
+      CommandFailed.make({ file: path, message: `${path} could not be removed: ${cause.message}` })
+  )
+
+  /** Translate a platform failure to read a file or directory. */
+  static readonly mapReadError = mapToError(
+    (path: string) => (cause: PlatformError.PlatformError | PlatformError.BadArgument) =>
+      CommandFailed.make({ file: path, message: `${path} could not be read: ${cause.message}` })
+  )
+
+  /** Translate a platform failure to create a directory. */
+  static readonly mapMakeDirectoryError = mapToError(
+    (path: string) => (cause: PlatformError.PlatformError) =>
+      CommandFailed.make({ file: path, message: `${path} could not be made: ${cause.message}` })
+  )
+
+  /** Translate a failure while encoding or writing a file. */
+  static readonly mapWriteError = mapToError(
+    (path: string) => (cause: PlatformError.PlatformError | S.SchemaError) =>
+      CommandFailed.make({ file: path, message: `${path} could not be written: ${cause.message}` })
+  )
+
+  /** Report a failed operation with its original cause formatted for the CLI. */
+  static readonly fromOperationError =
+    (operation: string) =>
+    (cause: unknown): CommandFailed =>
+      CommandFailed.make({ message: `${operation}: ${Formatter.format(cause)}` })
+
+  /** Translate a failed operation into a CLI diagnostic. */
+  static readonly mapOperationError = mapToError(CommandFailed.fromOperationError)
 
   static readonly is = S.is(CommandFailed)
 }
@@ -98,7 +134,13 @@ export class ToolUnstarted extends S.TaggedError<ToolUnstarted, { readonly brand
     reason: S.String.pipe(S.annotateKey({ description: "Why, as the system said it" }))
   },
   { description: "A tool the command needs could not be started." }
-) {}
+) {
+  /** Translate a tool's platform failure using the reason the system reported. */
+  static readonly mapError = mapToError(
+    (tool: string) => (cause: PlatformError.PlatformError | ToolUnstarted) =>
+      ToolUnstarted.make({ tool, reason: cause.message })
+  )
+}
 
 /**
  * `ToolUnstarted` as it is written.

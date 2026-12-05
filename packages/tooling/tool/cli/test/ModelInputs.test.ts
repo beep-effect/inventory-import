@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { globFits, modelInputs, ModelInputsFinding } from "../src/commands/Laws/ModelInputs.check.ts"
+import { ModelInputsFinding, globFits, modelInputs } from "../src/commands/Laws/ModelInputs.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // A domain package whose model reaches an aggregate, a view through it, and a rule through the view (no extension).

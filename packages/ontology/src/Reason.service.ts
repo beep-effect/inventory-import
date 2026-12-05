@@ -14,6 +14,7 @@
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import type * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -343,6 +344,10 @@ export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand
   },
   { description: "The reasoner's jar could not be fetched." }
 ) {
+  /** Format the cause of a failed transfer or cache write for the jar URL. */
+  static readonly mapError = (url: string) =>
+    Effect.mapError((cause: unknown) => JarNotFetched.make({ url, reason: Formatter.format(cause) }))
+
   static readonly is = S.is(this)
 }
 /** `JarNotFetched` on the wire. */
@@ -422,7 +427,10 @@ export class CacheFolderUnset extends S.TaggedError<CacheFolderUnset, { readonly
   {
     description: "No cache folder is set for the reasoner's jar."
   }
-) {}
+) {
+  /** Keep the configuration failure as the cause of the missing cache folder. */
+  static readonly mapError = Effect.mapError((cause: Config.ConfigError) => CacheFolderUnset.make({ cause }))
+}
 /** `CacheFolderUnset` on the wire. */
 export declare namespace CacheFolderUnset {
   export interface Encoded {
@@ -459,7 +467,11 @@ export class WorkFileNotWritten extends S.TaggedError<WorkFileNotWritten, { read
   {
     description: "A run's work folder or document could not be written."
   }
-) {}
+) {
+  /** Describe a failed write with its step and the original platform error. */
+  static readonly mapError = (step: WorkStep) =>
+    Effect.mapError((cause: PlatformError.PlatformError) => WorkFileNotWritten.make({ step, cause }))
+}
 /** `WorkFileNotWritten` on the wire. */
 export declare namespace WorkFileNotWritten {
   export interface Encoded {
@@ -497,7 +509,11 @@ export class MachineNotRead extends S.TaggedError<MachineNotRead, { readonly bra
   {
     description: "A file or folder of the machine is there and could not be read."
   }
-) {}
+) {
+  /** Describe a failed machine read with its step and the original platform error. */
+  static readonly mapError = (step: MachineRead) =>
+    Effect.mapError((cause: PlatformError.PlatformError) => MachineNotRead.make({ step, cause }))
+}
 /** `MachineNotRead` on the wire. */
 export declare namespace MachineNotRead {
   export interface Encoded {

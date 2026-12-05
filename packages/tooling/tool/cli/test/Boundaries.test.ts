@@ -7,7 +7,7 @@ import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
-import { boundaries, resolveExport, BoundariesFinding } from "../src/commands/Laws/Boundaries.check.ts"
+import { BoundariesFinding, boundaries, resolveExport } from "../src/commands/Laws/Boundaries.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 type PkgOptions = { readonly dependencies?: Record<string, string> }

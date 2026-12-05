@@ -31,7 +31,10 @@ export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { re
   "HeldWriterNotLoaded",
   { cause: S.Defect({ includeStack: true }).annotateKey({ description: "What the browser rejected the import with" }) },
   { description: "The chunk of the not-imported rows' writer that the browser could not load" }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => HeldWriterNotLoaded.make({ cause })
+}
 /** `HeldWriterNotLoaded` as it is encoded. */
 export declare namespace HeldWriterNotLoaded {
   export interface Encoded {
@@ -65,7 +68,7 @@ export type HeldWriterLoad = Extract<
 
 /** Fetches the writer's chunk: the writer, or `HeldWriterNotLoaded` where the browser could not fetch or run it. */
 export const loadHeldWriter = (load: HeldWriterLoad): Effect.Effect<HeldWriter, HeldWriterNotLoaded> =>
-  Effect.tryPromise({ try: load, catch: (cause) => HeldWriterNotLoaded.make({ cause }) })
+  Effect.tryPromise({ try: load, catch: HeldWriterNotLoaded.fromCause })
 
 /**
  * Fetches the writer, writes the rows not imported to `fileName` and hands the file to the browser. Never fails: a

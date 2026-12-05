@@ -41,7 +41,7 @@ import type { ReviewActionNotice } from "./values/ReviewActionNotice.value.ts"
 import { ReviewDecision } from "./values/ReviewDecision.value.ts"
 import type { ReviewState } from "./values/ReviewState.value.ts"
 import { isLeftOut, kept, putBack } from "./values/RowPlace.value.ts"
-import { RowView, openProblem } from "./values/RowView.value.ts"
+import { RowView } from "./values/RowView.value.ts"
 import type { Step } from "./values/Step.value.ts"
 import type { UndoStep } from "./values/UndoStep.value.ts"
 import { undoStepsKept } from "./values/UndoStep.value.ts"
@@ -390,7 +390,7 @@ export function act(input: ActInput): Outcome {
           if (O.isNone(foundView)) continue
           const view = foundView.value
           // Each row's own proposal: under a `label` the rows of one group end in different values.
-          const proposed = O.flatMap(openProblem(view), Problem.fixOf)
+          const proposed = O.flatMap(RowView.openProblem(view), Problem.fixOf)
           if (O.exists(proposed, (fix) => value === fix.to)) d.accept(view)
           else {
             const decision = d.decisionOf(rowId)

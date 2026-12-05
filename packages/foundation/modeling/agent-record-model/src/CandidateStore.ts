@@ -13,11 +13,9 @@ import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CandidateStoreFailed } from "./AgentRecord.errors.ts"
 import type { RepositoryName } from "./Common.schema.ts"
@@ -69,13 +67,6 @@ export interface CandidateStoreShape {
  */
 export class CandidateStore extends Context.Service<CandidateStore, CandidateStoreShape>()($I.id("CandidateStore")) {}
 
-const CandidateJson = S.fromJsonString(ReplayCandidate).pipe(
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
-
 /**
  * A store kept in memory for the length of one run, each candidate held as the JSON text a bucket would hold: the
  * store the tests give, in place of the bucket.
@@ -84,21 +75,26 @@ const CandidateJson = S.fromJsonString(ReplayCandidate).pipe(
  */
 export const layerMemory: Layer.Layer<CandidateStore> = Layer.sync(CandidateStore, () => {
   const objects = MutableHashMap.empty<ObjectKey, string>()
-  const failed = (key: string) => (error: S.SchemaError) => CandidateStoreFailed.make({ key, reason: error.message })
   const put: CandidateStoreShape["put"] = Effect.fnUntraced(function* (candidate): Effect.fn.Return<
     PutResult,
     CandidateStoreFailed
   > {
     const key = candidateKey(candidate)
     if (MutableHashMap.has(objects, key)) return PutResult.Enum.AlreadyStored
-    const text = yield* CandidateJson.encodeEffect(candidate).pipe(Effect.mapError(failed(key)))
+    const text = yield* ReplayCandidate.FromJson.encodeEffect(candidate).pipe(
+      Effect.mapError(CandidateStoreFailed.fromError(key))
+    )
     MutableHashMap.set(objects, key, text)
     return PutResult.Enum.Written
   })
   const get: CandidateStoreShape["get"] = (key) =>
     O.match(MutableHashMap.get(objects, key), {
       onNone: () => Effect.succeedNone,
-      onSome: (text) => CandidateJson.decodeEffect(text).pipe(Effect.asSome, Effect.mapError(failed(key)))
+      onSome: (text) =>
+        ReplayCandidate.FromJson.decodeEffect(text).pipe(
+          Effect.asSome,
+          Effect.mapError(CandidateStoreFailed.fromError(key))
+        )
     })
   const keys: CandidateStoreShape["keys"] = (repository) =>
     Effect.sync(() =>

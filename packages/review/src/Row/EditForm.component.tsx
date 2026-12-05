@@ -22,7 +22,7 @@ import type { CellEditor } from "../Region/ReviewRegion.rules.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
 import { EditScope } from "./EditForm.atoms.ts"
 import { Overlay } from "./Overlay.component.tsx"
-import { readEdit, tooLong } from "./values/EditText.value.ts"
+import { EditText } from "./values/EditText.value.ts"
 
 export type EditFormProps = {
   readonly label: string
@@ -61,10 +61,10 @@ function EditBody(props: EditFormProps) {
           autoFocus
           autoComplete="off"
           className="max-md:h-11"
-          aria-invalid={tooLong(value) || undefined}
-          onChange={(event) => setValue(readEdit(event.target.value))}
+          aria-invalid={EditText.shape.tooLong(value) || undefined}
+          onChange={(event) => setValue(EditText.codec.read(event.target.value))}
         />
-        {tooLong(value) ? (
+        {EditText.shape.tooLong(value) ? (
           <FieldError>{say(RegionControl.cases.MaxCell.make({ count: cellTextMax }))}</FieldError>
         ) : null}
       </Field>

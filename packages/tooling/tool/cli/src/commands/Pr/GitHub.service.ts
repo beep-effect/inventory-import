@@ -22,7 +22,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
-import { ghOf, ghUndecoded } from "../../Gh.task.ts"
+import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { PrNumber } from "./Provenance.schema.ts"
@@ -138,7 +138,7 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
     }): Effect.fn.Return<O.Option<PullRequest>, RepoError> {
       const said = yield* gh({ step: request.step, args: ["pr", "list", ...request.args, "--json", FIELDS], stdin: "" })
       const found = yield* PullRequest.Collection.FromJson.decodeEffect(said).pipe(
-        Effect.mapError(ghUndecoded(request.step))
+        Effect.mapError(RepoError.fromGhCodecError(request.step))
       )
       return A.head(found)
     })
@@ -162,7 +162,9 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
         args: ["pr", "list", "--label", SWEEP_LABEL, "--state", "open", "--json", FIELDS],
         stdin: ""
       })
-      return yield* PullRequest.Collection.FromJson.decodeEffect(said).pipe(Effect.mapError(ghUndecoded(step)))
+      return yield* PullRequest.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
     })
 
     const openPullRequests: GitHubShape["openPullRequests"] = Effect.gen(function* () {
@@ -172,7 +174,9 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
         args: ["pr", "list", "--state", "open", "--limit", "1000", "--json", "number,title,url,body,headRefName"],
         stdin: ""
       })
-      return yield* OpenPullRequest.Collection.FromJson.decodeEffect(said).pipe(Effect.mapError(ghUndecoded(step)))
+      return yield* OpenPullRequest.Collection.FromJson.decodeEffect(said).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
     })
 
     const view: GitHubShape["view"] = Effect.fn("GitHub.view")(function* (
@@ -180,7 +184,7 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
     ): Effect.fn.Return<PullRequest, RepoError> {
       const step = `Reading pull request #${number}`
       const said = yield* gh({ step, args: ["pr", "view", `${number}`, "--json", FIELDS], stdin: "" })
-      return yield* PullRequest.FromJson.decodeEffect(said).pipe(Effect.mapError(ghUndecoded(step)))
+      return yield* PullRequest.FromJson.decodeEffect(said).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
     })
 
     const create: GitHubShape["create"] = Effect.fn("GitHub.create")(function* (
@@ -217,7 +221,7 @@ export const GitHubLive: Layer.Layer<GitHub, never, Repo> = Layer.effect(
     ): Effect.fn.Return<void, RepoError> {
       const step = `Writing the body of pull request #${update.number}`
       const document = yield* BodyPatch.FromJson.encodeEffect(BodyPatch.make({ body: update.body })).pipe(
-        Effect.mapError(ghUndecoded(step))
+        Effect.mapError(RepoError.fromGhCodecError(step))
       )
       yield* gh({
         step,

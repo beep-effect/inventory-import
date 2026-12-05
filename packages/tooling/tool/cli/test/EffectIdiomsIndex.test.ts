@@ -62,7 +62,7 @@ import {
   EFFECT_MODULE_TABLES
 } from "../src/commands/EffectIdioms/EffectModuleNeeds.data.ts"
 import type { IdiomIndexDrift } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
-import { IdiomIndexFile, IdiomIndexDriftChange } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
+import { IdiomIndexDriftChange, IdiomIndexFile } from "../src/commands/IdiomIndex/IdiomIndex.schema.ts"
 
 const STUB_EXPORTS = {
   ".": "./dist/index.js",

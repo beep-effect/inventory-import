@@ -24,11 +24,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { DataTableFeatures } from "./components/data-table/data-table-features.ts"
 import { $I } from "./internal/identity.ts"
-import { searchTextOf } from "./values/SearchText.value.ts"
+import { SearchText } from "./values/SearchText.value.ts"
 
 const readSearch = S.decodeOption(S.Trim)
 
-class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>($I.id("TableSearchText"))(
+class TableSearchText extends S.Class<TableSearchText, { readonly brand: unique symbol }>($I.id("TableSearchText"))(
   { text: S.String.annotateKey({ description: "The unchanged field spelling" }) },
   { description: "The displayed spelling and its derived table search." }
 ) {
@@ -38,7 +38,7 @@ class SearchText extends S.Class<SearchText, { readonly brand: unique symbol }>(
 }
 const SearchTextFromString = S.String.pipe(
   S.decodeTo(
-    SearchText,
+    TableSearchText,
     SchemaTransformation.transform({
       decode: (text) => ({ text }),
       encode: ({ text }) => text
@@ -141,7 +141,7 @@ export const makeBox: {
   2,
   (input: { readonly fieldId: string; readonly table: Searched }, registry: AtomRegistry.AtomRegistry): BoxScoped => {
     const { fieldId, table } = input
-    const heldNow = (): string => searchTextOf(table.atoms.globalFilter.get())
+    const heldNow = (): string => SearchText.fromUnknown(table.atoms.globalFilter.get())
     // The search the table holds now (the page address, where the table keeps it there): the table's own state, which
     // the box listens to as an atom listens to anything outside. The assistant, Reset or a link changes what it says.
     const box = Atom.make<Box>(Box.cases.Idle.make({}))

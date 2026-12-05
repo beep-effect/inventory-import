@@ -26,7 +26,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { program, simpleCommands } from "./PrHook.rules.ts"
-import { keptRef, KeptRef } from "./PrHook.schema.ts"
+import { KeptRef, keptRef } from "./PrHook.schema.ts"
 
 /** A simple command's words, quotes taken off. */
 type Words = ReadonlyArray<string>

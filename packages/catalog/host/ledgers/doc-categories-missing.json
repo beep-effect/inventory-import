@@ -1,5 +1,5 @@
 {
-  "packages/catalog/host/src/Answerer.adapter.ts": 7,
+  "packages/catalog/host/src/Answerer.adapter.ts": 6,
   "packages/catalog/host/src/AssistantLog.adapter.ts": 1,
   "packages/catalog/host/src/Catalog.host.ts": 1,
   "packages/catalog/host/src/Catalog.http.ts": 3,

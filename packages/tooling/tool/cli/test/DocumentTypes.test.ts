@@ -29,7 +29,7 @@ import {
   DocumentTypeName,
   ReferenceFrontmatter
 } from "../src/commands/Docs/DocumentType.schema.ts"
-import { keysOf, typesCheck, wordsNamed, TypeFinding } from "../src/commands/Docs/DocumentTypes.check.ts"
+import { TypeFinding, keysOf, typesCheck, wordsNamed } from "../src/commands/Docs/DocumentTypes.check.ts"
 import { Generated, TextOrList } from "../src/commands/Docs/FrontmatterValue.schema.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, onMain, printed } from "./support/tree.ts"

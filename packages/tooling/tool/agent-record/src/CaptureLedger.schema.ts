@@ -50,7 +50,20 @@ export class CaptureLedger extends S.Opaque<CaptureLedger, { readonly brand: uni
   S.Struct({
     entries: S.Array(LedgerEntry).pipe(S.annotateKey({ description: "One entry for each file captured" }))
   }).pipe($I.annotate("CaptureLedger", { description: "Where each file's last capture ended" }))
-) {}
+) {
+  /** The ledger file's text. */
+  static readonly FromJson = S.fromJsonString(CaptureLedger).pipe(
+    $I.annotate("CaptureLedgerFromJson", { description: "The ledger file's text" }),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+
+  /** Indexes the ledger's entries by their source and file. */
+  static readonly byFile = (self: CaptureLedger): HashMap.HashMap<string, LedgerEntry> =>
+    HashMap.fromIterable(A.map(self.entries, (entry) => [keyOf(entry), entry] as const))
+}
 
 /** `CaptureLedger` on the wire. */
 export declare namespace CaptureLedger {
@@ -59,33 +72,8 @@ export declare namespace CaptureLedger {
   }
 }
 
-/**
- * The ledger file's text.
- *
- * @category models
- */
-export const CaptureLedgerFromJson = S.fromJsonString(CaptureLedger).pipe(
-  $I.annotate("CaptureLedgerFromJson", { description: "The ledger file's text" }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
-export type CaptureLedgerFromJson = typeof CaptureLedgerFromJson.Type
-export declare namespace CaptureLedgerFromJson {
-  export type Encoded = string
-}
-
 /** The key of a file in the ledger: its root and its path, which no path can be confused with. */
 const keyOf = (entry: { readonly root: string; readonly file: string }): string => `${entry.root}\u0000${entry.file}`
-
-/**
- * The ledger's entries by file, to look one up.
- *
- * @category combinators
- */
-export const byFile = (self: CaptureLedger): HashMap.HashMap<string, LedgerEntry> =>
-  HashMap.fromIterable(A.map(self.entries, (entry) => [keyOf(entry), entry] as const))
 
 /**
  * The last capture of one file, if it was captured before.

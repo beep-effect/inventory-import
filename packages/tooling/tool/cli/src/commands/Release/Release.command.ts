@@ -16,7 +16,7 @@ import type { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
-import { ReleaseCheck, deployable, release, verifyHead, verifyTag, ReleaseFinding, TagFinding } from "./Release.task.ts"
+import { ReleaseCheck, ReleaseFinding, TagFinding, deployable, release, verifyHead, verifyTag } from "./Release.task.ts"
 
 // literal-case: typed on the command line (`beep release cut <kind>`), the ReleaseKind words
 const kind = Argument.ChoiceWithValue("kind", [

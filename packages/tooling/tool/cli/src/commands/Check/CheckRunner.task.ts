@@ -33,6 +33,7 @@ import { checkRuns, checkSentence, checkSummary } from "./CheckSummary.task.ts"
 import type { HostReadings, HostRun } from "./HostBudget.schema.ts"
 import {
   MemoryAtStart,
+  MemoryFloor,
   ciMemoryWaitLimit,
   memoryFloorOf,
   memoryPollEvery,
@@ -43,8 +44,7 @@ import {
   turboWidthArgs,
   uncountedRun,
   vitestWidthEnv,
-  widthsSentence,
-  MemoryFloor
+  widthsSentence
 } from "./HostBudget.schema.ts"
 import { HostBudget } from "./HostBudget.service.ts"
 import type { HostMemory } from "./ProcessTable.schema.ts"

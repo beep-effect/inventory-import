@@ -7,13 +7,18 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import type * as Config from "effect/Config"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import type { RepoError } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 import { PrNumber } from "./Provenance.schema.ts"
 
@@ -44,7 +49,16 @@ export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: 
     reason: S.String.pipe(S.annotateKey({ description: "What failed, in one line" }))
   },
   { description: "A source of a session's title, name or model could not be read" }
-) {}
+) {
+  /** The first line of a source diagnosis. */
+  static readonly reasonLine = (text: string): string =>
+    O.match(A.head(Str.split("\n")(Str.trim(text))), { onNone: () => "", onSome: (line) => line })
+
+  /** Name the lookup and retain the diagnosis in one line. */
+  static readonly fromError =
+    (lookup: string) => (cause: Config.ConfigError | PlatformError.PlatformError | RepoError | S.SchemaError) =>
+      LookupFailed.make({ lookup, reason: LookupFailed.reasonLine(cause.message) })
+}
 
 /**
  * `LookupFailed` as it is written.
