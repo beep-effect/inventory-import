@@ -29,7 +29,8 @@ import {
   trialRun
 } from "./TrialRemoval.task.ts"
 
-const verify = Effect.gen(function* () {
+/** Validate the identity of the deployment before contacting either provider. */
+const recordedDeployment = Effect.gen(function* () {
   const accountId = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID")
   const organization = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
   const site = yield* Config.NonEmptyString("AUTH_INTEGRATION_SITE_WORKER")
@@ -64,6 +65,24 @@ const verify = Effect.gen(function* () {
     return yield* CommandFailed.make({
       message: "The receipt must identify distinct Workers and distinct Neon branches."
     })
+  return { ...expected, observedAt: retained.observedAt }
+})
+
+const verify = Effect.gen(function* () {
+  const {
+    accountId,
+    organization,
+    site,
+    hostname,
+    model,
+    databaseId,
+    hyperdriveId,
+    project,
+    child,
+    parent,
+    sitekey,
+    observedAt
+  } = yield* recordedDeployment
   // Verify the account and organization are reachable before interpreting any missing resource.
   const domain = yield* Workers.getSubdomain({ accountId }).pipe(
     Effect.mapError(() => CommandFailed.make({ message: "Could not read the trial Cloudflare account." }))
@@ -88,7 +107,7 @@ const verify = Effect.gen(function* () {
       })
     )
   )
-  if (!hasDeletedProject({ organization, project, observedAt: retained.observedAt, records: deleted.projects }))
+  if (!hasDeletedProject({ organization, project, observedAt, records: deleted.projects }))
     return yield* CommandFailed.make({
       message: "Removal unverified: Neon did not return a deletion record for this project in the trial organization."
     })
