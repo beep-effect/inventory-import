@@ -56,25 +56,29 @@ export function Consent() {
         </CardTitle>
         <CardDescription>This grants one scope. You can revoke it later.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {clientLine(name)}
-        {AsyncResult.isFailure(decision) ? (
-          <p className="text-sm text-destructive">
-            {pipe(
-              decision,
-              AsyncResult.error,
-              O.getOrElse(() => "The choice could not be saved.")
-            )}
-          </p>
-        ) : null}
+      <CardContent>
+        <div className="flex flex-col gap-3">
+          {clientLine(name)}
+          {AsyncResult.isFailure(decision) ? (
+            <p className="text-sm text-destructive">
+              {pipe(
+                decision,
+                AsyncResult.error,
+                O.getOrElse(() => "The choice could not be saved.")
+              )}
+            </p>
+          ) : null}
+        </div>
       </CardContent>
-      <CardFooter className="justify-end gap-2">
-        <Button type="button" variant="outline" disabled={saving} onClick={() => decide(false)}>
-          Deny
-        </Button>
-        <Button type="button" disabled={saving} onClick={() => decide(true)}>
-          Allow
-        </Button>
+      <CardFooter>
+        <div className="flex w-full justify-end gap-2">
+          <Button type="button" variant="outline" disabled={saving} onClick={() => decide(false)}>
+            Deny
+          </Button>
+          <Button type="button" disabled={saving} onClick={() => decide(true)}>
+            Allow
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   )
