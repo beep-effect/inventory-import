@@ -12,6 +12,8 @@ options:
 recommended: "Inside @beep/rdf"
 answer: "Inside @beep/rdf"
 decides: goals/modeling-ports
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-05-iri-gets-its-own-small-package#the IRI schema"
 ---
 
 # `@beep/rdf` keeps the IRI and registry modules it needs itself

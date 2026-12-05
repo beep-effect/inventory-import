@@ -27,13 +27,14 @@ commits. Upstream is beep-effect at `aeeca4c8146`.
 ## Order
 
 A package is ported after every package it imports: semver before npm-spec; jsonc and yaml before tsconfig and
-lockfiles; npm-spec and semver before lockfiles; spdx and package-json before sbom; spdx and text before rdf;
-managed-section and markdown before github-reporting. Step 2 confirms the order from the imports.
+lockfiles; npm-spec and semver before lockfiles; spdx and package-json before sbom; iri before jsonc, text and rdf;
+spdx and text before rdf; managed-section and markdown before github-reporting. Step 2 confirms the order from the
+imports.
 
 ## Steps that are Benjamin's
 
 Any law the port cannot meet without an exception (step 8), and any upstream module whose port needs a decision the
-four do not cover, are asked with the ask tool, and the step waits on the answer.
+packet's decisions do not cover, are asked with the ask tool, and the step waits on the answer.
 
 ## Current blocker
 
@@ -41,4 +42,7 @@ None for the packet. Opening either pull request waits until `main` is green aft
 
 ## Choices made
 
-None yet.
+- 2026-12-05: `IRI` cannot live in rdf, since jsonc and text import it and rdf imports text. Benjamin chose a new
+  `@beep/iri` package ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-iri-gets-its-own-small-package.md)).
+- 2026-12-05: the port stays one pull request; each lane makes one package pass every law before the next, across
+  as many sessions as it takes ([decision](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-port-stays-one-pull-request.md)).
