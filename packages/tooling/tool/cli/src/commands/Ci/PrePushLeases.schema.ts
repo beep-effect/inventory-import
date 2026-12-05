@@ -636,3 +636,95 @@ export const isPushHook = (cmdline: string): boolean => {
     )
   )
 }
+
+/** How long ago `at` was, from `now`, in minutes, hours or days. */
+const agoText = (input: { readonly at: O.Option<DateTime.Utc>; readonly now: DateTime.Utc }): string =>
+  O.match(input.at, {
+    onNone: () => "at an unread time",
+    onSome: (at) => {
+      const minutes = Math.max(0, Math.floor(Duration.toMinutes(DateTime.distance(at, input.now))))
+      return minutes < 120
+        ? `${minutes} min ago`
+        : minutes < 48 * 60
+          ? `${Math.floor(minutes / 60)} h ago`
+          : `${Math.floor(minutes / (24 * 60))} days ago`
+    }
+  })
+
+/** A size in KiB in the unit a person reads it in. */
+const sizeText = (kib: O.Option<number>): string =>
+  O.match(kib, {
+    onNone: () => "size not measured",
+    onSome: (each) =>
+      each >= 1024 * 1024 ? `${(each / (1024 * 1024)).toFixed(1)} GiB` : `${(each / 1024).toFixed(1)} MiB`
+  })
+
+/** The word `ci leftovers` puts before a lease, by its owner's state. */
+const stateWord: (state: LeaseState) => string = LeaseState.match({
+  Live: () => "LIVE ",
+  Dead: () => "DEAD ",
+  Unknown: () => "DOUBT"
+})
+
+/** The word for an old folder's kind. */
+const kindWord: (kind: LegacyKind) => string = LegacyKind.match({
+  Clone: () => "clone",
+  Base: () => "base",
+  Baseline: () => "baseline"
+})
+
+/**
+ * What `ci leftovers` prints: one line per leftover, then a sentence of counts.
+ *
+ * **Details**
+ *
+ * LIVE, DEAD and DOUBT leases (a doubt is kept: its owner could not be proved gone), STRAY names that are no lease,
+ * LEGACY folders and refs of the hook before leases with their size and age, the other hooks running, and why nothing
+ * is swept on a host where `/proc` cannot be read.
+ *
+ * @category formatting
+ */
+export const leftoverLines = (input: {
+  readonly found: Leftovers
+  readonly now: DateTime.Utc
+}): ReadonlyArray<string> => {
+  const { found, now } = input
+  const yesNo = (value: boolean) => (value ? "yes" : "no")
+  const dead = A.filter(found.leases, (each) => LeaseState.is.Dead(each.verdict.state))
+  const old = found.legacy.length + found.legacyRefs.length
+  return [
+    ...O.match(found.blind, { onNone: () => [], onSome: (why) => [`BLIND  ${why}`] }),
+    ...A.map(
+      found.leases,
+      (each) =>
+        `${stateWord(each.verdict.state)}  lease ${each.name}  ${each.verdict.reason}  ${O.getOrElse(each.folder, () => "no folder")}  ${O.getOrElse(each.ref, () => "no ref")}`
+    ),
+    ...A.map(found.strays, (each) => `STRAY  ${each.place}  ${each.reason}, left alone`),
+    ...A.map(
+      found.legacy,
+      (each) =>
+        `LEGACY ${kindWord(each.kind)} ${each.folder}  ${sizeText(each.kib)}  changed ${agoText({ at: each.modified, now })}  ours=${yesNo(each.ours)} in-use=${yesNo(each.inUse)}`
+    ),
+    ...A.map(
+      found.legacyRefs,
+      (each) =>
+        `LEGACY ref ${each.ref}  folder=${O.getOrElse(each.folder, () => "gone")}  written ${agoText({ at: each.modified, now })}`
+    ),
+    ...(A.isReadonlyArrayNonEmpty(found.hooks)
+      ? [`HOOKS  other pre-push hooks are running: pid ${A.join(A.map(found.hooks, String), ", ")}`]
+      : []),
+    `${dead.length} dead leases (removed by the next push's start, or now with --remove); ${old} leftovers of the hook before leases (--remove deletes those of this repository's hook that no process has open and that were not touched for two hours)`
+  ]
+}
+
+/**
+ * What a clean-up says: the CLEANED line when it removed anything, then one KEPT line for each thing it kept.
+ *
+ * @category formatting
+ */
+export const sweepLines = (input: { readonly report: SweepReport; readonly what: string }): ReadonlyArray<string> => [
+  ...(input.report.leftovers > 0
+    ? [`CLEANED ${input.report.leftovers} ${input.what}: ${input.report.folders} folders, ${input.report.refs} refs`]
+    : []),
+  ...A.map(input.report.kept, (sentence) => `KEPT   ${sentence}`)
+]

@@ -56,7 +56,9 @@ import {
   leaseVerdictOf,
   legacyKindOf,
   legacyKeptFor,
-  legacyRefKeptFor
+  legacyRefKeptFor,
+  leftoverLines,
+  sweepLines
 } from "./PrePushLeases.schema.ts"
 import { prePushProcess } from "./PrePushProcess.task.ts"
 
@@ -657,3 +659,45 @@ export class PrePushLeases extends Context.Service<PrePushLeases, PrePushLeasesS
     Repo | ProcessTable | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   > = Layer.effect(PrePushLeases, make)
 }
+
+/**
+ * `ci leftovers`: lists every leftover of the pre-push hook and always succeeds. With `remove` it then runs the sweep
+ * the hook runs at its start, and removes the hook's old folders in `legacyIn` (with the temporary folder and /tmp)
+ * and its old base refs that may go.
+ *
+ * @category programs
+ */
+export const ciLeftovers = Effect.fn("PrePushLeases.ciLeftovers")(function* (input: {
+  readonly remove: boolean
+  readonly legacyIn: ReadonlyArray<string>
+}): Effect.fn.Return<void, RepoError, PrePushLeases> {
+  const leases = yield* PrePushLeases
+  const temporary = yield* Config.option(Config.String("TMPDIR")).pipe(Effect.orElseSucceed(() => O.none<string>()))
+  const legacyIn = A.dedupe([...A.fromOption(temporary), "/tmp", ...input.legacyIn])
+  const found = yield* leases.leftovers({ legacyIn, measure: true })
+  const now = yield* DateTime.now
+  yield* Effect.forEach(leftoverLines({ found, now }), (line) => Console.log(line), { concurrency: 1, discard: true })
+  if (!input.remove) return
+  if (O.isSome(found.blind)) {
+    yield* Console.log(`NOTHING SWEPT  ${found.blind.value}`)
+  } else {
+    const swept = yield* leases.sweep
+    yield* Effect.forEach(
+      sweepLines({ report: swept, what: "leftovers of pushes whose process is gone" }),
+      (line) => Console.log(line),
+      {
+        concurrency: 1,
+        discard: true
+      }
+    )
+  }
+  const removed = yield* leases.removeLegacy({ legacyIn })
+  yield* Effect.forEach(
+    sweepLines({ report: removed, what: "leftovers of the hook before leases" }),
+    (line) => Console.log(line),
+    {
+      concurrency: 1,
+      discard: true
+    }
+  )
+})
