@@ -77,7 +77,8 @@ export const offers: {
 /**
  * What a view asks its source to sum up: each shown column's chosen calculation it offers, with the sibling its own
  * format reads a unit from; when the coverage line is on, every shown column; and each column the rows are grouped by
- * that may group them, shown or not, with the sibling its unit is read from.
+ * that may group them, shown or not, with the sibling its unit is read from. The calculations and the coverage are in
+ * the table's own order of columns, whatever order they are shown in; the groupings in the order chosen.
  *
  * **Details**
  *
@@ -90,11 +91,14 @@ export const summaryRequestOf: {
   (columns: ReadonlyArray<TotalsColumn>): (view: TableView) => SummaryRequest
   (view: TableView, columns: ReadonlyArray<TotalsColumn>): SummaryRequest
 } = dual(2, (view: TableView, columns: ReadonlyArray<TotalsColumn>): SummaryRequest => {
+  // The table's own order, not the order shown: a moved column asks the same, so the summary is not worked out again.
+  // The answer is matched back to a column by its property, never by its place.
+  const viewedColumns = shownColumns(view)
   const shown = A.getSomes(
-    A.map(shownColumns(view), (viewed) =>
+    A.map(columns, (column) =>
       O.map(
-        A.findFirst(columns, (column) => column.property.name === viewed.property),
-        (column) => ({ viewed, column })
+        A.findFirst(viewedColumns, (viewed) => viewed.property === column.property.name),
+        (viewed) => ({ viewed, column })
       )
     )
   )

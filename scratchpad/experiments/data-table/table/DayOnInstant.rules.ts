@@ -25,9 +25,9 @@ type ObjectFilter = Filter.ObjectFilter
 
 const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
 
-// PROVISIONAL, not asked yet (the zone a picked day is read in is one of the packet's open questions, put to Benjamin
-// when its step is reached): it assumes a day is the reader's own, in the browser's zone, as today's filter reads it
-// (`startOfDay` and `endOfDay` set the local clock). Every instant below is made and read here, so another zone
+// A picked day is the reader's own, in the browser's zone (decision a-picked-day-is-read-in-the-readers-zone), as
+// today's filter reads it (`startOfDay` and `endOfDay` set the local clock): each person filters by their own
+// calendar, and "today" is the day their clock says. Every instant below is made and read here, so another zone
 // changes this one place.
 const localInstant = (day: string, later: number, hours: number, minutes: number, seconds: number, ms: number) =>
   O.flatMap(O.fromNullishOr(dayPattern.exec(day)), (match) => {
@@ -56,7 +56,8 @@ const iso = (instant: DateTime.Utc): string => DateTime.formatIso(instant)
 
 /**
  * The day an instant falls on for the reader, written year-month-day: today, given now. Read in the same zone as every
- * other day here (the PROVISIONAL zone rule above), so a relative range starts on the day the reader's calendar says.
+ * other day here (the reader's zone, as decided above), so a relative range starts on the day the reader's calendar
+ * says.
  *
  * @category getters
  */

@@ -19,7 +19,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as React from "react"
 import { toast } from "sonner"
 
-import { refCallback } from "@beep/browser/Dom"
 import { focusReturned } from "@beep/browser/Focus"
 import { catalogEditionOf } from "@beep/locale/Catalog"
 import type { WordsShape } from "@beep/locale/Words"
@@ -136,8 +135,6 @@ const goThere = (found: O.Option<HTMLElement>): void => {
   // this is drawn): that one move is taken back, so the person lands on the line.
   catalogRuntime().runFork(focusReturned({ marked: "data-import-button", move: go, within: Duration.seconds(1) }))
 }
-
-const goToLine = refCallback(goThere)
 
 const reviewDownloadCatalogHash = catalogEditionOf({
   ...importCatalogBooks,
@@ -344,10 +341,8 @@ export function ReviewBody(props: ReviewBodyProps) {
         <>
           <ReviewLines
             waitingRef={waitingAlert}
-            onGoToLine={goToLine}
             id={view.id}
             canDecide={props.canImport}
-            modeled
             onSettle={(picks) => settleModel(picks)}
           />
           <ReviewRefusals id={view.id} />
@@ -385,7 +380,7 @@ export function ReviewBody(props: ReviewBodyProps) {
         keepState={liveReviewStateOf(view.id)}
         keepAct={liveReviewPressOf(view.id)}
         history={liveReviewHistoryOf(view.id)}
-        unticked={reviewUntickedOf(view.id)("live")}
+        unticked={reviewUntickedOf(view.id)}
         problemKinds={kinds}
         words={words}
         summary={summary}

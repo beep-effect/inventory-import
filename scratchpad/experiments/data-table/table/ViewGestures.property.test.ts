@@ -2,13 +2,16 @@
  * A person's gestures on a view, in any order: moving, pinning, unpinning, hiding, showing and sizing columns never
  * lose or repeat a column, keep the columns grouped by where they are held, leave a column the definition holds where
  * it was, and keep every width whole and from 48 to 800 pixels; the address reads back every view they reach. "Reset
- * columns" after any of them gives the definition's layout with the columns shown as they were.
+ * columns" after any of them gives the definition's layout with the columns shown as they were. The View list's "Type
+ * icons" is one of the gestures: written only while on, read back, and kept by a reset.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
@@ -16,25 +19,29 @@ import { readView, writeView } from "./TableAddress.rules.ts"
 import {
   groupByPin,
   heldByDefinition,
+  heldInRoom,
   hideColumn,
   initialView,
   laidOutApart,
+  leavesRoom,
   moveColumn,
   pinColumn,
   reorderColumns,
   resetColumns,
   resetWidth,
   resizeColumn,
+  switchTypeIcons,
   toggleColumn,
   unpinColumn,
   widthForEdge,
   widthLeast,
   widthMost
 } from "./TableView.rules.ts"
+import { ColumnPin, ColumnView } from "./TableView.ts"
 import type { TableView } from "./TableView.ts"
 
 const Gesture = S.Struct({
-  kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder"]),
+  kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder", "Icons"]),
   column: S.Int.check(S.isBetween({ minimum: 0, maximum: 14 })),
   pixels: S.Int.check(S.isBetween({ minimum: -100, maximum: 1200 })),
   room: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 }))
@@ -65,6 +72,9 @@ const apply = (base: TableView) => (view: TableView, gesture: Gesture): TableVie
       return resizeColumn(view, column, gesture.pixels, gesture.room)
     case "Reset":
       return resetWidth(view, base, column)
+    case "Icons":
+      // The View list's "Type icons": not the layout, so it is kept by a reset and written as `icons=on`.
+      return switchTypeIcons(view)
     case "Reorder": {
       // The View list's drag: the column taken to another column's place, the rest closing up behind it.
       const listed = names(view)
@@ -77,8 +87,8 @@ const apply = (base: TableView) => (view: TableView, gesture: Gesture): TableVie
 }
 
 const bases = {
-  items: initialView(itemsLayout, Number.POSITIVE_INFINITY, itemsAround),
-  everyType: initialView(everyTypeLayout, 1440, everyTypeAround)
+  items: initialView(Result.getOrThrow(itemsLayout), Number.POSITIVE_INFINITY, itemsAround),
+  everyType: initialView(Result.getOrThrow(everyTypeLayout), 1440, everyTypeAround)
 } as const
 
 describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
@@ -151,7 +161,12 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
         A.map(base.columns, (column) => [column.property, column.pin, column.width])
       )
       A.forEach(base.columns, (column) => expect(shown(reset, column.property)).toEqual(shown(view, column.property)))
-      expect([reset.groupBy, reset.closed, reset.coverage]).toEqual([view.groupBy, view.closed, view.coverage])
+      expect([reset.groupBy, reset.closed, reset.coverage, reset.typeIcons]).toEqual([
+        view.groupBy,
+        view.closed,
+        view.coverage,
+        view.typeIcons
+      ])
       expect(laidOutApart(reset, base)).toBe(false)
       expect(resetColumns(reset, base)).toEqual(reset)
       // Offered exactly while the order, a width or a pin differs from the definition's.
@@ -173,6 +188,38 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
   )
 
   it.prop(
+    "drawn in any room, leave room or hold nothing, and let go exactly the held columns drawn as not held, a person's first",
+    [Gestures, S.Int.check(S.isBetween({ minimum: 0, maximum: 2600 }))],
+    ([gestures, room]) => {
+      const view = A.reduce(gestures, base, apply(base))
+      const drawn = heldInRoom(view, base, room)
+      const held = (column: TableView["columns"][number]) => !ColumnPin.is.None(column.pin)
+      expect(leavesRoom(drawn.view, room) || !A.some(drawn.view.columns, held)).toBe(true)
+      // Released: exactly the columns the view holds that are drawn as not held, each once.
+      const letGo = A.filterMap(view.columns, (column, index) =>
+        held(column) && !held(drawn.view.columns[index]!) ? Result.succeed(column.property) : Result.failVoid
+      )
+      expect(A.dedupe(drawn.released)).toEqual(drawn.released)
+      expect(A.sort(drawn.released, Str.Order)).toEqual(A.sort(letGo, Str.Order))
+      // The view drawn differs from the one given only in those pins.
+      expect(drawn.view.columns.length).toBe(view.columns.length)
+      A.forEach(view.columns, (column, index) => {
+        const shown = drawn.view.columns[index]!
+        expect(shown).toEqual(
+          A.contains(drawn.released, column.property) ? ColumnView.make({ ...column, pin: "None" }) : column
+        )
+      })
+      expect({ ...drawn.view, columns: [] }).toEqual({ ...view, columns: [] })
+      // A person's pins go before the definition's.
+      const firstDefined = A.findFirstIndex(drawn.released, (property) => heldByDefinition(base, property))
+      O.map(firstDefined, (at) =>
+        A.forEach(A.drop(drawn.released, at), (property) => expect(heldByDefinition(base, property)).toBe(true))
+      )
+    },
+    { arbitrary: { runs: 80 } }
+  )
+
+  it.prop(
     "reach views the address reads back as they were, and the opened view writes no key",
     [Gestures],
     ([gestures]) => {
@@ -180,6 +227,8 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       const options = { prefix: "", base }
       expect(writeView(base, options)).toEqual([])
       expect(readView(writeView(view, options), options)).toEqual({ value: view, refused: [] })
+      // The type icons write their key only while on, and the key reads back as on.
+      expect(A.some(writeView(view, options), ([key, value]) => key === "icons" && value === "on")).toBe(view.typeIcons)
     },
     { arbitrary: { runs: 80 } }
   )
@@ -246,5 +295,13 @@ describe("a drag on a heading's edge", () => {
   // the least's edge (283.66) by more than a pixel; 48 is still the nearest, as 49 draws at 288.88.
   it("sets the least where the least is the nearest whole width, though the pointer is past its edge", () => {
     dragSets({ before: [], after: [169], display: [73, 130], frame: 2482, pointer: 285 })
+  })
+
+  // A case the property once failed on: the solved width, 48.50, rounds to the least, whose edge (1255.5) misses the
+  // pointer (1262) by 6.5 px, while 49 draws at 1268.44 and misses by 6.44: the edge does not move in step with the
+  // width, so the nearer of the two whole widths either side is chosen by its drawn edge, not by rounding.
+  it("sets the width either side of the solved one whose drawn edge is the nearer, not the rounded one", () => {
+    dragSets({ before: [], after: [48], display: [], frame: 2511, pointer: 1262 })
+    expect(widthForEdge(1262, { before: 0, after: 48, frame: 2511 }, [widthLeast, widthMost])).toBe(49)
   })
 })

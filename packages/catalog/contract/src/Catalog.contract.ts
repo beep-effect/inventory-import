@@ -25,11 +25,10 @@ import { Identity } from "@inventory/kernel/Identity"
 
 import { ViewRequest } from "./Assistant/View.payload.ts"
 import { ViewOutcome } from "./Assistant/View.read.ts"
-import { ConfirmRequest, SaveRequest } from "./Import/Decision.payload.ts"
+import { ConfirmRequest } from "./Import/Decision.payload.ts"
 import { ImportView, OpenImports, PastImports, SuggestOutcome } from "./Import/Import.read.ts"
 import {
   CommitRejection,
-  DecideRejection,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
@@ -41,9 +40,7 @@ import {
 } from "./Import/Import.rejection.ts"
 import { DownloadRequest, RemoveRequest, ReviewDownloadRequest, TakeBackRequest } from "./Import/Press.payload.ts"
 import { ChangeRecord } from "./Import/values/ChangeRecord.value.ts"
-import { DecidedSince } from "./Import/values/DecidedSince.value.ts"
 import { PastImport } from "./Import/values/PastImport.value.ts"
-import { StaleAccept } from "./Import/values/StaleAccept.value.ts"
 import { ItemEdit } from "./Item/Item.read.ts"
 import { ItemFacets, ItemPage } from "./Item/ItemQuery.payload.ts"
 import { ItemQuery } from "./Item/values/ItemQuery.value.ts"
@@ -215,37 +212,6 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(
         OpenApi.Description,
         "Asks for a suggestion where the fixed rules have none: a name for a row with an empty name, from its description; a category for a row whose category is not listed, from the item's name and description; a file column for a field no heading matched. A model proposes and never writes: every answer is checked, given a confidence of medium at most by the server and never by the model, stored with its evidence, and shown in the review as a proposal the person accepts or rejects. With no model, or with the day's model calls used up, the rules answer (a name from the description, nothing else) and `answeredBy` says so. Safe to send twice: a row that has a suggestion is not asked about again and nothing is stored twice. Refused with 409 once the import is confirmed. Needs the editor role."
-      ),
-    // literal-case: HttpApi accessor name
-    HttpApiEndpoint.put("decide", "/:id/decisions", {
-      params: importId,
-      payload: SaveRequest,
-      success: S.Struct({
-        revision: S.Int.annotateKey({ description: "The draft's revision after this save" }),
-        changed: S.Boolean.annotateKey({
-          description:
-            "True when this save changed a decision: the draft moved one revision, from whatever it was at just before this save. That is the sender's own next revision only when it is exactly one more than the revision the sender held; otherwise somebody else saved in between, and the sender reads the import again before counting on it. False when every row it names already stood as sent (the same save again, or somebody else decided the same): nothing was written, and the revision is whatever the draft had reached, which may hold other people's decisions the sender has not read"
-        }),
-        notApplied: S.Array(StaleAccept).annotateKey({
-          description:
-            "The parts of this save's decisions that were not applied, each by row, field and kind: a part that rests on a column matched again after the revision its row names in `madeOn` (an accept or an undone fix of that field; a Replace, Keep-stored or keep-one-of-two after the SKU's column; a Replace or Keep-stored after another column, where that changed how the row compares with the stored item). The rest of each row's decision is saved. Nothing is named of a row in `decidedSince`, none of which was written. Empty when everything was applied"
-        }),
-        decidedSince: S.Array(DecidedSince)
-          .annotateKey({
-            description:
-              "The rows named in `over` that were not written, because what is stored of them is none of the decisions named: decided otherwise since, each with what is stored of it. The other rows are saved"
-          })
-          .pipe(S.withDecodingDefaultKey(Effect.succeed([])))
-      }).annotate({
-        description:
-          "The decisions are saved: the draft's revision, whether this save is what moved it, the parts of decisions it did not apply, and the rows that waited and were decided otherwise since"
-      }),
-      error: DecideRejection.members
-    })
-      .annotate(OpenApi.Summary, "Save the decisions made since the last save")
-      .annotate(
-        OpenApi.Description,
-        "Saves decisions as they are made. Only the difference travels (the rows whose decision is new, and the rows whose decision was taken back), so two screens deciding different rows do not collide. Answers the draft's revision and whether this save changed anything: a save that changed nothing (the same one sent again, or rows somebody else had already decided the same way) writes nothing and moves no revision, and its `revision` is then not the sender's own next one, so a screen that reads `changed: false` asks for the import again instead of counting on. Safe to send twice. Refused with 409 once the import is confirmed. Needs the editor role. The save names, for each row it sets, the revision of the draft that row was last decided on (`madeOn`; a key naming no row of `set`, and no row of `over`, is not read): a part of a decision that rests on a column matched again since (an accept or an undone fix of that field, a Replace, Keep-stored or keep-one-of-two after the SKU's column, a Replace or Keep-stored whose row now compares otherwise after another column) is not applied, and the answer names it in `notApplied` with its kind; the screen then shows that row open again and says what was taken back. A row that waited (its first save failed, it was kept across a reload, a closed tab kept it) is named in `over` with the decisions the sender knows the server may hold of it: it is written only while what is stored of it is one of them (none and a decision that says nothing are the same), or one of them with exactly the parts a match recorded it took back since removed, or already what the save leaves. A decision somebody else last saved on or after the row's `madeOn`, even with a save that sent exactly what was stored and changed nothing, counts only as named or as what the save leaves. Otherwise the row is not written and `decidedSince` names it with what is stored; the other rows are saved. A save with such rows is compared and written as one: nothing can be saved, matched or confirmed in between. Refused with 409 `DraftBusy` when the import's columns kept being matched, when the import kept being saved (by someone else, or by the same person in another tab; a save that changed nothing counts) while rows that waited were compared, or when what a Replace or Keep-stored was judged against (the stored items, the rows earlier confirms created, the stored suggestions) kept changing, under every try (nothing written)."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("commit", "/:id/commit", {

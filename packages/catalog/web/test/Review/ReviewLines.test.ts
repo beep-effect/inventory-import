@@ -37,9 +37,7 @@ it("shows the first ten waiting rows, the remaining count and the save notice ab
     React.createElement(ReviewLinesGroup, {
       id: importId,
       group,
-      stopped: 0,
-      onSettle: () => undefined,
-      onGoToLine: () => undefined
+      onSettle: () => undefined
     }),
     React.createElement(NotSavedYet, { rows: 1, onSaveAgain: () => undefined })
   )

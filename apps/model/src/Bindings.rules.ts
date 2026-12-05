@@ -6,6 +6,7 @@
  * stack provides `ModelWorkerEnv` when it yields the Worker (`packages/infra/src/Inventory.stack.ts`). A Worker started
  * from its bundle reads its bindings from its own `env`, not from these props, so there the reference keeps its empty
  * default. The dedicated authentication trial also binds its uncached Hyperdrive connection as `AUTH_DATABASE`.
+ * Local development gives Alchemy's runtime the same explicit OTLP endpoint and headers as the site's Worker.
  *
  * The one thing not to break: the names here are the names the stack binds, and the names the Worker reads
  * (`boundDatabase` and `SignIn.layer.ts`'s settings). A name that differs reads nothing, and every call fails, so the stack
@@ -19,6 +20,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import type * as Redacted from "effect/Redacted"
 
 import type * as Cloudflare from "@alchemy.run/cloudflare"
 import type { D1Database } from "@cloudflare/workers-types"
@@ -55,8 +57,20 @@ export const modelWorkerEnv = (bound: {
   readonly secret: Cloudflare.WorkerBindingResource
   readonly secureCookies: boolean
   readonly authDatabase?: Cloudflare.Hyperdrive.Connection
+  readonly localTelemetry?: {
+    readonly endpoint: Redacted.Redacted<string>
+    readonly headers?: Redacted.Redacted<string>
+  }
 }): Cloudflare.WorkerBindingProps => ({
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
+  ...O.match(O.fromUndefinedOr(bound.localTelemetry), {
+    onNone: () => ({}),
+    onSome: ({ endpoint, headers }) => ({
+      OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
+      OTEL_SERVICE_NAME: "inventory-model",
+      ...R.getSomes({ OTEL_EXPORTER_OTLP_HEADERS: O.fromUndefinedOr(headers) })
+    })
+  }),
   [databaseBinding]: bound.database,
   [secretBinding]: bound.secret,
   [secureCookiesBinding]: bound.secureCookies ? "true" : "false"

@@ -73,11 +73,13 @@ import { groupWords } from "./primitives/GroupWords.data.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
+import { columnWords } from "./primitives/ColumnWords.data.ts"
 import { heldLetGoSentence } from "./primitives/ColumnWords.rules.ts"
 import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
 import { TableSearch } from "./primitives/TableSearch.component.tsx"
 import { totalsWords } from "./primitives/TotalsWords.data.ts"
+import { typeIcon } from "./primitives/TypeIcon.rules.ts"
 import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
@@ -110,6 +112,7 @@ import {
   chooseTotal,
   heldInRoom,
   hideColumn,
+  iconRoom,
   inViewOrder,
   isClosed,
   clampWidth,
@@ -126,6 +129,7 @@ import {
   shownColumns,
   shownWidths,
   switchCoverage,
+  switchTypeIcons,
   toggleColumn,
   toggleGroup,
   toggleGroupBy,
@@ -360,8 +364,8 @@ type Entry<Row> =
 const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const room = useAtomValue(contentWidth)
   const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
-  // The held columns this frame can keep: in a narrower frame than the view was made in, the last ones a person held
-  // scroll with the rest (`heldInRoom`, said by `HeldLetGo`).
+  // The held columns this frame can keep: in a frame too narrow for them, the last ones a person held scroll with the
+  // rest, then the definition's (`heldInRoom`, said by `HeldLetGo`).
   const view = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), room - binding.around - displayWidth).view
   // A column being sized is drawn at its width now; the view takes it when the gesture ends.
   const draft = useAtomValue(resizeDraft(binding.id))
@@ -450,7 +454,10 @@ const DerivedTable = <Row,>(props: {
   const setDraft = useAtomSet(resizeDraft(binding.id))
   const resizeOf = (slot: Slot<Row> & { readonly offset: number }, label: string): ColumnResize => {
     const name = PropertyApiName.make(slot.id)
-    const range = widthRange(view, name, frameRoom)
+    // The handle sizes the column as drawn, its icon room with it; the view keeps the column's own width.
+    const added = iconRoom(view)
+    const [least, most] = widthRange(view, name, frameRoom)
+    const range = [least + added, most + added] as const
     const at = A.findFirstIndex(slots, (other) => other.id === slot.id)
     const total = (some: ReadonlyArray<Slot<Row>>) => A.reduce(some, 0, (sum, other) => sum + other.width)
     const widthsBefore = O.match(at, { onNone: () => 0, onSome: (index) => total(A.take(slots, index)) })
@@ -459,7 +466,7 @@ const DerivedTable = <Row,>(props: {
     const write = () =>
       O.map(mine, (sizing) => {
         setDraft(O.none())
-        if (Math.round(sizing.width) !== Math.round(sizing.from)) setView(resizeColumn(view, name, sizing.width, frameRoom))
+        if (Math.round(sizing.width) !== Math.round(sizing.from)) setView(resizeColumn(view, name, sizing.width - added, frameRoom))
       })
     return {
       label,
@@ -586,6 +593,7 @@ const DerivedTable = <Row,>(props: {
           }
         : {}),
       moves: movesOf(PropertyApiName.make(name)),
+      ...(view.typeIcons ? { typeIcon: typeIcon(column.property.definition.dataType.type) } : {}),
       ...(HeadingMode.is.MenuEnd(kind) ? { className: "justify-end" } : {})
     }
     return (
@@ -642,6 +650,11 @@ const DerivedTable = <Row,>(props: {
                 O.map(reorderColumns(view, opened, A.map(listed, (id) => PropertyApiName.make(id))), (next) => setView(next))
               }
               coverage={{ label: totalsWords.coverage, on: view.coverage, onSwitch: () => setView(switchCoverage(view)) }}
+              typeIcons={{
+                label: columnWords.typeIcons,
+                on: view.typeIcons,
+                onSwitch: () => setView(switchTypeIcons(view))
+              }}
               {...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})}
             />
           </React.Suspense>
@@ -987,8 +1000,8 @@ const AddressRefused = (props: { readonly refused: Atom.Atom<ReadonlyArray<strin
   )
 }
 
-// The columns a person held at the start that this frame is too narrow to keep held: said by name, so a link opened
-// on a narrower screen never hides a column without a word.
+// The held columns this frame is too narrow to keep held, a person's or the definition's: said by name, so a link
+// opened on a narrower screen, or a column sized wider than the frame, never hides a column without a word.
 const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
   const binding = props.binding
   const room =
@@ -1157,7 +1170,9 @@ export const DataTableScreen = () => {
           // Each table keyed by its binding: switching tabs makes every menu's state again over that table's query.
           EveryType: () =>
             Result.match(everyTypeBinding, {
-              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onFailure: (failure) => failure._tag === "Untyped"
+                ? <UntypedNote fields={failure.fields} />
+                : <p role="alert">Could not read the table definition.</p>,
               onSuccess: (binding) => (
                 <BoundTable
                   key={binding.id}
@@ -1169,7 +1184,9 @@ export const DataTableScreen = () => {
           Derived: () =>
             Result.match(itemsBinding, {
               // The row could not be typed: the refusal, never a guess at a table.
-              onFailure: (fields) => <UntypedNote fields={fields} />,
+              onFailure: (failure) => failure._tag === "Untyped"
+                ? <UntypedNote fields={failure.fields} />
+                : <p role="alert">Could not read the table definition.</p>,
               onSuccess: (binding) => (
                 <BoundTable
                   key={binding.id}

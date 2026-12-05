@@ -1,0 +1,229 @@
+/**
+ * Checks a table definition against its row and kit before it may be used to build a table.
+ *
+ * @packageDocumentation
+ */
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { NumericKind } from "../core/DataType/DataType.values.ts"
+import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
+import { orderable } from "../core/Ordering/Ordering.policy.ts"
+import type { PropertyDefinition } from "../core/Property/Property.model.ts"
+import { PropertyType } from "../core/Property/Property.model.ts"
+import { checkFormat, checkFormatSibling } from "../core/ValueFormat/index.ts"
+import type { HeldField } from "./Classify.rules.ts"
+import { heldMismatch, heldRepresentation } from "./Classify.rules.ts"
+import type { CellEntry, Kit } from "./Kit.ts"
+import { conditionKindOf } from "./QueryEdit.rules.ts"
+import { inheritedOffers } from "./Resolve.ts"
+import { isAddressKey } from "./TableAddress.ts"
+import type { ColumnDefinition, DerivedProperty } from "./TableDefinition.ts"
+import { ColumnDrawing, DefinitionNote, DefinitionProblem, TableDefinition } from "./TableDefinition.ts"
+
+/**
+ * The facts about a row that a definition reads from its metadata.
+ *
+ * @category models
+ */
+export interface RowFacts {
+  readonly objectType: ObjectType
+  readonly derived: ReadonlyArray<DerivedProperty>
+  readonly held: Readonly<Record<PropertyApiName, HeldField>>
+}
+
+/** A definition checked against a specific row and kit, with the notes that do not refuse it. */
+class Checked {
+  readonly #row: RowFacts
+  readonly #kit: Kit
+  readonly definition: TableDefinition
+  readonly notes: ReadonlyArray<DefinitionNote>
+
+  constructor(definition: TableDefinition, row: RowFacts, kit: Kit, notes: ReadonlyArray<DefinitionNote>) {
+    this.definition = definition
+    this.#row = row
+    this.#kit = kit
+    this.notes = notes
+  }
+
+  /** Whether this is the same context that was checked. */
+  holdsFor(row: RowFacts, kit: Kit): boolean {
+    return this.#row === row && this.#kit === kit
+  }
+}
+
+export type { Checked }
+
+type Problems = ReadonlyArray<DefinitionProblem>
+type CheckResult = Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProblem>>
+
+const problem = DefinitionProblem.cases
+const samePropertyType = S.toEquivalence(PropertyType)
+
+const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems => {
+  const saidByName = R.fromEntries(A.map(definition.derived, ({ property, derivation }) => [property, derivation]))
+  const appliedByName = R.fromEntries(A.map(row.derived, ({ property, derivation }) => [property, derivation]))
+  return A.flatMap(A.dedupe(A.appendAll(R.keys(saidByName), R.keys(appliedByName))), (property) => {
+    const said = R.get(saidByName, property)
+    const applied = R.get(appliedByName, property)
+    return O.getOrUndefined(said) === O.getOrUndefined(applied)
+      ? []
+      : [problem.DerivedDiffers.make({ property, said, applied })]
+  })
+}
+
+const cellProblems = (
+  column: PropertyApiName,
+  type: PropertyType,
+  entry: CellEntry,
+  row: RowFacts
+): Problems => [
+  ...(samePropertyType(type, entry.type)
+    ? []
+    : [problem.CellForAnotherType.make({ column, cell: entry.name, registered: entry.type, property: type })]),
+  ...A.flatMap(entry.reads, ({ field, type: expected, presence: expectedPresence, held: wanted }) =>
+    O.match(R.get(row.objectType.properties, field), {
+      onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
+      onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
+        const found = O.getOrElse(R.get(row.held, field), (): HeldField => "Unknown")
+        const mismatch = samePropertyType(actual, expected) &&
+          (actualPresence !== "Optional" || expectedPresence === "Optional")
+          ? heldMismatch(wanted, found, expected, [])
+          : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
+        return A.map(O.toArray(mismatch), (held) => problem.CellReadIncompatible.make({
+          column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence, ...held
+        }))
+      }
+    })
+  )
+]
+
+const columnProblems = (
+  specification: ColumnDefinition,
+  definition: PropertyDefinition,
+  row: RowFacts,
+  kit: Kit,
+  tableOpening: TableDefinition["opening"]
+): Problems => {
+  const { property: column, parameters, without, opening, drawing } = specification
+  const properties = row.objectType.properties
+  const type = definition.dataType
+  const dataType = type.type
+  const inherited = inheritedOffers(kit, definition)
+  const offered = A.filter(inherited.filters, (input) => !A.contains(without.filters, input))
+  const facet = A.contains(offered, "Facet")
+  const kind = O.getOrElse(opening.filterKind, () => conditionKindOf(definition))
+  const range =
+    dataType === "Date"
+      ? kind === "Date" && A.contains(offered, "DateRange")
+      : A.contains(NumericKind.literals, dataType) && A.contains(offered, "Range")
+  const listed = PropertyType.guards.Array(type)
+    ? !PropertyType.guards.Array(type.elementType) &&
+      !PropertyType.guards.Struct(type.elementType) &&
+      A.contains(offered, "Contains")
+    : dataType !== "Struct" && facet
+  const parameterSiblings = A.flatMap(
+    A.getSomes([parameters.currency, parameters.unit, parameters.standardUnit, parameters.zone,
+      O.flatMap(parameters.affix, (affix) => affix.prefix),
+      O.flatMap(parameters.affix, (affix) => affix.postfix)]),
+    (source) => source.type === "PropertyType" ? [source.propertyApiName] : []
+  )
+
+  return [
+    ...ColumnDrawing.match(drawing, {
+      ByType: (): Problems => [],
+      Format: ({ rule }): Problems =>
+        A.map(checkFormat(rule, { name: column, type }, properties), (violation) =>
+          problem.FormatRefused.make({ column, violation })
+        ),
+      Cell: ({ name }): Problems =>
+        O.match(HashMap.get(kit.cells, name), {
+          onNone: () => [problem.CellNotRegistered.make({ column, cell: name })],
+          onSome: (entry) => cellProblems(column, type, entry, row)
+        })
+    }),
+    ...A.map(A.flatMap(parameterSiblings, checkFormatSibling(column, properties)), (violation) =>
+      problem.ParameterRefused.make({ column, violation })
+    ),
+    ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
+      kind === conditionKindOf(definition) ||
+      (kind === "Select" && facet)
+        ? []
+        : [problem.FilterKindNotFor.make({ column, kind, dataType })]
+    ),
+    ...(A.contains(tableOpening.rangeFilters, column) && !range
+      ? [problem.RangeFilterNotFor.make({ column, dataType })]
+      : []),
+    ...(A.contains(tableOpening.quickFacets, column) && !facet
+      ? [problem.QuickFacetNotFor.make({ column, dataType })]
+      : []),
+    ...(opening.listed && !listed ? [problem.ListedNotFor.make({ column, dataType })] : []),
+    ...A.map(
+      [
+        ...A.filter(without.filters, (offer) => !A.contains(inherited.filters, offer)),
+        ...A.filter(without.metrics, (offer) => !A.contains(inherited.metrics, offer)),
+        ...A.filter(without.groupings, (offer) => !A.contains(inherited.groupings, offer))
+      ],
+      (offer) => problem.RemovalNotOffered.make({ column, offer })
+    )
+  ]
+}
+
+/**
+ * Holds a definition against its row and kit and collects every incompatibility.
+ *
+ * @category validation
+ */
+export const checkDefinition: {
+  (row: RowFacts, kit: Kit): (definition: TableDefinition) => CheckResult
+  (definition: TableDefinition, row: RowFacts, kit: Kit): CheckResult
+} = dual(3, (definition: TableDefinition, row: RowFacts, kit: Kit): CheckResult => {
+  const properties = row.objectType.properties
+  const problems = [
+    ...(definition.objectType === row.objectType.apiName
+      ? []
+      : [problem.ForAnotherRow.make({ objectType: definition.objectType, row: row.objectType.apiName })]),
+    ...derivedProblems(definition, row),
+    ...A.flatMap(definition.columns, (column) =>
+      O.match(R.get(properties, column.property), {
+        onNone: (): Problems => [problem.ColumnNotInRow.make({ column: column.property })],
+        onSome: (property) =>
+          columnProblems(column, property, row, kit, definition.opening)
+      })
+    ),
+    ...A.flatMap(definition.opening.order, ({ property: column }) =>
+      O.exists(R.get(properties, column), (property) => !orderable[property.dataType.type])
+        ? [problem.OrderUnsortable.make({ column })]
+        : []
+    )
+  ]
+  return A.match(problems, {
+    onNonEmpty: (all) => Result.fail(all),
+    onEmpty: () => Result.succeed(new Checked(definition, row, kit, A.flatMap(definition.columns, ({ property }) =>
+      isAddressKey(property) ? [DefinitionNote.cases.NameIsAKey.make({ column: property })] : []
+    )))
+  })
+})
+
+const decode = S.decodeUnknownResult(TableDefinition, { errors: "all", onExcessProperty: "error" })
+
+/**
+ * Reads a definition from unknown input, refusing every decoding issue and every excess key before the row check.
+ *
+ * @category validation
+ */
+export const decodeDefinition: {
+  (row: RowFacts, kit: Kit): (input: unknown) => CheckResult
+  (input: unknown, row: RowFacts, kit: Kit): CheckResult
+} = dual(3, (input: unknown, row: RowFacts, kit: Kit): CheckResult =>
+  Result.match(decode(input), {
+    onFailure: (error) => Result.fail(A.of(problem.NotADefinition.make({ issue: error.message }))),
+    onSuccess: checkDefinition(row, kit)
+  })
+)

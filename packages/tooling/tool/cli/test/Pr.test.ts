@@ -260,6 +260,22 @@ prFixtures("pr open", (it) => {
     )
   )
 
+  it.effect("labels a pull request from the prepared loop branch when it opens", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const branch = `agent-loop/proposal-${Str.repeat("a", 40)}`
+        yield* onBranch({ branch, pushed: true })
+        yield* repo.write(repo.join(repo.root, "body.md"), BODY)
+        const { result, github } = yield* withStandIns(openPr(openRequest({ ...request, agentLoop: true })), [], {})
+        const created = yield* Ref.get(github.created)
+        expect(prOutcomeIs.Opened(result)).toBe(true)
+        expect(A.map(created, (made) => made.labels)).toEqual([["agent-loop"]])
+      })
+    )
+  )
+
   it.effect(
     "refuses a second sweep while one is open, naming it, and opens nothing; a plain pull request still opens",
     () =>

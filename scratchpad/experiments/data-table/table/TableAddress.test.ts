@@ -21,7 +21,7 @@ import { columnFormats } from "./FormatChoice.rules.ts"
 import { ownsViewKey, readQuery, readView, replaceOwned, writeQuery, writeView, ownsQueryKey } from "./TableAddress.rules.ts"
 import { TableQuery } from "./TableQuery.ts"
 import { groupableColumns } from "./Group.rules.ts"
-import { chooseTotal, groupByPin, groupRowsBy, hideColumn, initialView, switchCoverage, toggleGroup } from "./TableView.rules.ts"
+import { chooseTotal, groupByPin, groupRowsBy, hideColumn, initialView, switchCoverage, switchTypeIcons, toggleGroup } from "./TableView.rules.ts"
 import { calculationsOf } from "./TotalChoice.rules.ts"
 import { ColumnView, TableView } from "./TableView.ts"
 
@@ -246,7 +246,7 @@ describe("a table's query in the address", () => {
 })
 
 describe("a table's view in the address", () => {
-  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
   const formats = columnFormats(columns)
   const options = { prefix: "", base, formats }
   const choose = (view: TableView, property: string, id: O.Option<string>) =>
@@ -403,7 +403,7 @@ describe("a table's view in the address", () => {
 })
 
 describe("the totals row's choices in the address", () => {
-  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
   const totals = A.map(columns, (column) => ({
     property: column.property.name,
     calculations: calculationsOf(column.metrics)
@@ -453,6 +453,14 @@ describe("the totals row's choices in the address", () => {
     expect(read.value).toEqual(chooseTotal(base, name("quantityOnHand"), O.some("Median")))
   })
 
+  it("writes the type icons as on only while they are, reads them back, and refuses another value with a note", () => {
+    const iconed = switchTypeIcons(base)
+    expect([writeView(base, options), writeView(iconed, options)]).toEqual([[], [["icons", "on"]]])
+    expect(readView(writeView(iconed, options), options)).toEqual({ value: iconed, refused: [] })
+    const read = readView([["icons", "yes"], ["hide", "sku"]], options)
+    expect([read.refused, read.value.typeIcons, read.value.columns[1]?.hidden]).toEqual([['icons: "yes"'], false, true])
+  })
+
   it("refuses a second calculation for a column, keeping the first, and a second format too", () => {
     const read = readView(
       [
@@ -472,7 +480,7 @@ describe("the totals row's choices in the address", () => {
 })
 
 describe("grouping in the address", () => {
-  const base = initialView(itemsLayout, 1440 - 255, 74)
+  const base = initialView(Result.getOrThrow(itemsLayout), 1440 - 255, 74)
   const options = { prefix: "", base, groupable: groupableColumns(columns) }
 
   it("offers grouping on every column of a scalar type, never on a list or a group of fields", () => {

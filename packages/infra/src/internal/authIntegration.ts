@@ -7,6 +7,8 @@
 
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
@@ -25,27 +27,17 @@ const TrialZone = Hostname.check(
 ).pipe($I.annotate("TrialZone", { description: "The DNS zone containing the integration site and sender" }))
 
 /**
- * Declare the resources once in the trial stage. The only public address is the site's custom hostname.
+ * Configure the site and restricted sender for the real inbox trial.
  *
  * @category programs
  */
-export const authIntegration = Effect.gen(function* () {
+export const trialEmail = Effect.gen(function* () {
   const zoneName = yield* Config.schema(TrialZone, "AUTH_INTEGRATION_ZONE")
   const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
   const hostname = `auth-integration.${zoneName}`
   const sendingDomain = `mail.${hostname}`
   const sender = `noreply@${sendingDomain}`
   const zone = Cloudflare.Zone.Zone.lookup({ name: zoneName })
-  const project = yield* Neon.Project("AuthTrialProject", { defaultBranchName: "synthetic-parent" })
-  const branch = yield* Neon.Branch("AuthTrialBranch", {
-    project,
-    parentBranch: { branchId: project.defaultBranchId },
-    initSource: "parent-data"
-  })
-  const connection = yield* Cloudflare.Hyperdrive.Connection("AuthDatabase", {
-    origin: branch.origin,
-    caching: { disabled: true }
-  })
   const subdomain = yield* Cloudflare.Email.SendingSubdomain("AuthSender", {
     zoneId: zone.zoneId,
     name: sendingDomain,
@@ -55,5 +47,67 @@ export const authIntegration = Effect.gen(function* () {
     allowedSenderAddresses: [sender],
     destinationAddress: Redacted.value(mailbox)
   })
-  return { domain: { name: hostname, zoneName }, origin: `https://${hostname}`, connection, mail, sender, subdomain }
+  return {
+    domain: { name: hostname, zoneName },
+    origin: `https://${hostname}`,
+    mail,
+    sender,
+    subdomain
+  }
+}).pipe(Effect.withSpan("AuthIntegration.email"))
+
+/**
+ * Bind the existing Resend sender to one controlled recipient on the trial website.
+ *
+ * @category programs
+ */
+export const trialResend = Effect.gen(function* () {
+  const sender = yield* Config.schema(Email, "AUTH_INTEGRATION_RESEND_FROM").pipe(Config.option)
+  if (O.isNone(sender)) return O.none()
+  const mailbox = yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX")
+  const key = yield* Config.Redacted("AUTH_INTEGRATION_RESEND_SEND_KEY")
+  return O.some({ from: Redacted.value(sender.value), mailbox, key })
+})
+
+const TrialWidgetHostname = Hostname.check(
+  S.isPattern(/^inventory-website-auth-integration-[a-z0-9-]+\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.workers\.dev$/)
+).pipe($I.annotate("TrialWidgetHostname", { description: "The generated workers.dev hostname of the inbox trial" }))
+
+/**
+ * Restrict the managed Turnstile widget to the website created by the first stage apply.
+ *
+ * @category programs
+ */
+export const trialTurnstile = Effect.gen(function* () {
+  const hostname = yield* Config.schema(TrialWidgetHostname, "AUTH_INTEGRATION_TURNSTILE_HOST").pipe(Config.option)
+  if (O.isNone(hostname)) return O.none()
+  const widget = yield* Cloudflare.Turnstile.Widget("AuthTurnstile", {
+    domains: [hostname.value],
+    mode: "managed",
+    clearanceLevel: "no_clearance"
+  })
+  return O.some(widget)
+})
+
+/**
+ * Declare a synthetic PostgreSQL project and uncached connection within each trial's own stage.
+ *
+ * @category programs
+ */
+export const authIntegration = Effect.gen(function* () {
+  const credential = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
+  const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
+  const path = yield* Path.Path
+  const project = yield* Neon.Project("AuthTrialProject", { orgId, defaultBranchName: "synthetic-parent" })
+  const branch = yield* Neon.Branch("AuthTrialBranch", {
+    project,
+    parentBranch: { branchId: project.defaultBranchId },
+    initSource: "parent-data",
+    migrations: path.resolve(import.meta.dirname, "../../auth-integration/postgres")
+  })
+  const connection = yield* Cloudflare.Hyperdrive.Connection("AuthDatabase", {
+    origin: branch.origin,
+    caching: { disabled: true }
+  })
+  return { project, branch, connection, credential }
 }).pipe(Effect.withSpan("AuthIntegration.stack"))

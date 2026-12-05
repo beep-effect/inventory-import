@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as Result from "effect/Result"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -11,6 +12,7 @@ import {
   heldByDefinition,
   heldInRoom,
   hideColumn,
+  iconRoom,
   initialView,
   inViewOrder,
   laidOutApart,
@@ -22,7 +24,9 @@ import {
   resetWidth,
   resizeColumn,
   runOf,
+  shownWidths,
   stepInList,
+  switchTypeIcons,
   unpinColumn,
   widthForEdge,
   widthRange
@@ -31,9 +35,9 @@ import type { TableView } from "./TableView.ts"
 
 const name = PropertyApiName.make
 const wide = 1440
-const items = initialView(itemsLayout, Number.POSITIVE_INFINITY, itemsAround)
+const items = initialView(Result.getOrThrow(itemsLayout), Number.POSITIVE_INFINITY, itemsAround)
 const opened = hideColumn(items, PropertyApiName.make("reorderPoint"))
-const everyType = initialView(everyTypeLayout, wide, everyTypeAround)
+const everyType = initialView(Result.getOrThrow(everyTypeLayout), wide, everyTypeAround)
 const room = 1366
 
 const order = (view: TableView) => A.map(view.columns, (column) => column.property)
@@ -143,6 +147,27 @@ describe("sizing a column", () => {
     expect(leavesRoom(resizeColumn(pinned, name("vendors"), 800, 600), 600)).toBe(true)
   })
 
+  it("draws each column wider by its icon's room while the type icons are on, and at its set width at rest", () => {
+    // The Items layout's ten columns at their set widths; with the icons the four that read cut (UoM, Unit cost, Qty on
+    // hand, Active) have their 22 px back, and so does every other.
+    const atRest = initialView(Result.getOrThrow(itemsLayout), wide, itemsAround)
+    const rest = A.map(shownWidths(atRest, 0, 0), ([, width]) => width)
+    const withIcons = A.map(shownWidths(switchTypeIcons(atRest), 0, 0), ([, width]) => width)
+    expect(rest).toEqual([200, 104, 136, 84, 104, 136, 116, 98, 124, 232])
+    expect(withIcons).toEqual(A.map(rest, (width) => width + 22))
+    expect([iconRoom(opened), iconRoom(switchTypeIcons(opened))]).toEqual([0, 22])
+  })
+
+  it("keeps a held column's own width the room less its icon's, so the view keeps the width a person gave", () => {
+    const pinned = sure(pinColumn(items, items, name("unitCost"), 600))
+    const [, most] = widthRange(switchTypeIcons(pinned), name("unitCost"), 600)
+    // Vendors drawn 232 + 22, Unit cost's own icon room 22: 600 - 254 - 22 = 324.
+    expect(most).toBe(324)
+    const sized = resizeColumn(switchTypeIcons(pinned), name("unitCost"), 300, 600)
+    const own = A.findFirst(sized.columns, (column) => column.property === "unitCost")
+    expect(O.flatMap(own, (c) => c.width)).toEqual(O.some(300))
+  })
+
   it("puts a dragged edge under the pointer, in a table spread to fill its frame and in one wider than it", () => {
     // The default Items view at 1440: 1094 px of set widths spread over a 1366 px frame; Unit cost is fifth.
     const spread = { before: 200 + 104 + 136 + 84, after: 136 + 98 + 232, frame: 1366 }
@@ -225,10 +250,43 @@ describe("held columns in a narrower frame", () => {
     expect(order(narrower.view)).toEqual(order(both))
   })
 
-  it("never lets a column the definition holds go", () => {
-    const drawn = heldInRoom(everyType, everyType, 10)
-    expect(drawn.released).toEqual([])
-    expect(drawn.view).toEqual(everyType)
+  // decisions/2026-12-04-a-column-the-definition-pins-scrolls-too-where-a-screen-cannot-hold-it.md
+  it("lets a column the definition holds go too where it would cover the rest, and holds it again on a wider frame", () => {
+    // Every type's String, held by the definition, sized to 800 where the room was 1366, then drawn in 600: held, it
+    // covered every other column (the review's finding).
+    const wideString = resizeColumn(everyType, name("name"), 800, room)
+    expect(O.getOrUndefined(wideString.columns[0]!.width)).toBe(800)
+    expect(leavesRoom(wideString, 600)).toBe(false)
+    const drawn = heldInRoom(wideString, everyType, 600)
+    expect(drawn.released).toEqual(["name"])
+    expect(pins(drawn.view)[0]).toBe("name.None")
+    expect(order(drawn.view)).toEqual(order(wideString))
+    expect(leavesRoom(drawn.view, 600)).toBe(true)
+    // The view is unchanged, so the heading still offers no Pin, Unpin or Move on it.
+    expect(heldByDefinition(everyType, name("name"))).toBe(true)
+    expect(O.isNone(pinColumn(wideString, everyType, name("name"), 600))).toBe(true)
+    expect(O.isNone(unpinColumn(wideString, everyType, name("name")))).toBe(true)
+    expect(O.isNone(moveColumn(wideString, everyType, name("name"), "Right"))).toBe(true)
+    expect(runOf(wideString, everyType, name("name"))).toBe("Held")
+    // On the frame it was sized in, it holds again.
+    expect(heldInRoom(wideString, everyType, room)).toEqual({ view: wideString, released: [] })
+  })
+
+  it("lets a person's pins go before the definition's", () => {
+    const wideString = resizeColumn(everyType, name("name"), 800, room)
+    const flagged = sure(pinColumn(wideString, everyType, name("flag"), room))
+    // In 1,100 px, String's 800 and Boolean's 140 leave 160, less than Timestamp's 200; with Boolean let go, 300.
+    expect(heldInRoom(flagged, everyType, 1100).released).toEqual(["flag"])
+    // In 900, both go, the person's first.
+    const both = heldInRoom(flagged, everyType, 900)
+    expect(both.released).toEqual(["flag", "name"])
+    expect(order(both.view)).toEqual(order(flagged))
+  })
+
+  it("keeps the definition's column held at rest wherever its width and the widest other column fit", () => {
+    expect(heldInRoom(everyType, everyType, 600)).toEqual({ view: everyType, released: [] })
+    expect(heldInRoom(everyType, everyType, 340)).toEqual({ view: everyType, released: [] })
+    expect(heldInRoom(everyType, everyType, 339).released).toEqual(["name"])
   })
 })
 

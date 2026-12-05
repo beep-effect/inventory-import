@@ -10,7 +10,8 @@ libraries:
 Can a data table derive its columns and behavior from a real inventory row model? See the
 [exploration packet](../../../explorations/data-table/BRIEF.md). This note covers slice 1, "Derived", slice 2,
 "Asked", the rework, builds 2 and 3, and the answers that settled build 3 ("Decided, the fourth round", near the
-end). Slice 2's own controls named below were deleted in step A; its pure rules stay.
+end), and the three answers built after it with the marks they settled ("Decided, the fifth round", at the end).
+Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 ## How to run it
 
@@ -1436,38 +1437,115 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   29 items" whole under Name (250 px), Active's cell empty, the totals "Calculate" then "155 items"; from
   `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
   columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
-- **Left as today's table has it:** after a search in the View list is emptied, the list keeps the order the search
-  sorted it into until it is opened again (cmdk's behaviour, the same with today's component). A reset reached by
-  typing "reset" therefore leaves the list in that order once.
+- **No longer left as today's table has it:** after a search in the View list was emptied, the list kept the order
+  the search sorted it into (cmdk's behaviour, the same with today's component), so a reset reached by typing "reset"
+  left it in that order once. The list is now drawn afresh whenever its search box is emptied, so it is in the table's
+  order again, after a reset reached by typing too (see the next section, F2). While text is in the box it filters and
+  ranks as today's does.
 - **Not changed:** a second Reset columns in one opening of the list puts the same sentence in the live region, which
   a screen reader may not read again.
 
+### After a review of those fixes
+
+Three claims of an automated review, each checked against the code before anything changed.
+
+- **F1, the summary request (true).** `summaryRequestOf` listed its calculations and coverage in the order the
+  columns are shown, so a column moved with a calculation, or any column moved with the coverage line on, made a
+  request unequal to the one before, and `Atom.withEquality` let the summary run again over every row. A test
+  comparing the requests by the atom's own equality failed before. The screen and the groups match an answer back to
+  a column by its property, never by its place, so the request now lists them in the table's own order of columns;
+  the groupings keep the order chosen (`table/TotalChoice.rules.test.ts`).
+- **F2, Ctrl+Up and Ctrl+Down after a search (true).** Seen on screen before the fix: typed "Tags" in the View list,
+  emptied the box (Ctrl+A, Backspace): the list read Tags, SKU, Category, ...; Ctrl+Down on Tags moved it past First
+  received to "position 10 of 14", not past SKU, the option shown below it. After the fix the list is drawn afresh
+  whenever the box is emptied (`rankedBySearch`, `primitives/ViewList.rules.ts`): the same steps read SKU, Category,
+  ..., Lot tracked, Tags, First received, and Ctrl+Down on Tags said "Tags moved to position 10 of 14 columns." with
+  Tags shown below First received; Ctrl+Up put it back at 9. Typed "SKU", emptied, Ctrl+Down: "SKU moved to position
+  2 of 14 columns.", the list Category, SKU, UoM. Typed "d": Discontinued, Dimensions, Qty on hand, Lot tracked, First
+  received, Added, Reorder point, Vendors, as today's list on the "Today's" tab ranks it. Typed "reset", Enter: the
+  box empty, the list SKU, Category, ... in the table's order, SKU highlighted. A grip drag of SKU onto UoM left
+  Category, UoM, SKU. While searching, Ctrl+Up and Ctrl+Down still step by the table's order among all the columns,
+  not among the ones the search shows: not changed, and read in the code, not tried on screen.
+- **F3, the drag's width (true; the note above that called the rule right was wrong for this case).** For a pointer
+  at 1262 px, nothing before, 48 px after and a 2511 px frame, `widthForEdge` solved 48.50 and rounded it to 48,
+  drawn 6.5 px from the pointer, where 49 is drawn 6.44 px from it; the property test failed on it. Where the table is
+  spread the drawn edge does not move in step with the width, so the rule now draws both whole widths either side of
+  the solved one, within the range, and sets the nearer (the wider on a tie). The case is a fixed test beside the
+  property, which still states that the width set is the whole one drawn nearest the pointer, at the ends of the
+  range too.
+
+### A column the definition holds, sized wider than the frame
+
+**What was wrong.** `heldInRoom` let go only the pins a person made, never a column the definition holds, so Every
+type's String, sized to 800 px on a wide frame, stayed held on a narrower one and covered every other column. Seen on
+screen before the fix (1440x900, light): String dragged to 800 (its handle read 800 of 800), then the window narrowed.
+At 1440 the frame was 1,368 px and every other column could be scrolled clear of String and Blanks. At 1100 (frame
+1,028) and 1024 (frame 952) String stayed sticky at 800 beside the 88 px Blanks held at the end, leaving 140 and 64
+px: at 1024 none of the twelve other columns could be scrolled into view whole, at 1100 nothing wider than 140 (Long,
+Timestamp) ever could, and no note said why. Below 1024 the experiment's frame turns to the phone's cards (the page's
+area is the window less the 256 px a sidebar would take, and cards start under 768), so 1024 is the narrowest table.
+
+**Decided** (`decisions/2026-12-04-a-column-the-definition-pins-scrolls-too-where-a-screen-cannot-hold-it.md`,
+extending the rule that pins a narrower screen cannot hold scroll with the rest): once no person's pin is left to let
+go and the room is still not left, `heldInRoom` lets the definition's held columns go too, the last drawn first, and
+names each in the released list, so the same sentence says it. A column the definition holds at the end is let go the
+same way, after a person's pins and before the ones at the start (it is drawn last): the decision says "one rule for
+every pin, and no value is ever covered", and a person can size such a column too, so held it could cover a value. No
+table holds a view's column at the end today (Blanks, a display column, is outside the view and is taken off the room
+before the rule runs), so that branch is not seen on screen, and the sentence's words "held at the start" would not
+fit it.
+
+**What holds now.** The view and the address keep the definition's pin; only the drawing changes. The heading's menu,
+`runOf`, `moveColumn`, `pinColumn`, `unpinColumn` and `reorderColumns` all read the view and the opened view, never the
+drawing, so a definition's column drawn as not held still offers no Pin, Unpin or Move. The edge line, the sticky
+offsets and the scroll padding read the drawn slot's pin, so they follow it. With every held column let go nothing is
+held, so the view drawn always leaves room (`leavesRoom`). Tests: the finding's case and a person's pin let go before
+the definition's (`table/TableView.moves.test.ts`), and a property over any gestures and any room from 0 to 2,600
+(`table/ViewGestures.property.test.ts`): the drawn view leaves room or holds nothing, the released columns are exactly
+the held ones drawn as not held, each once, a person's before the definition's, and the drawn view differs from the
+given one only in those pins.
+
+**Seen on screen after the fix** (`.scratch/shots/build3-defpin-*`). The same steps: at 1440, String sticky at 800 and
+no note; at 1100 and 1024, String drawn at 800 and scrolling (not sticky, no `data-pin`, scroll padding 0 at the start
+and 88 at the end for Blanks), the note "String scrolls with the other columns here: held at the start, it would leave
+no room to see the rest.", and String and eleven of the other twelve columns scrolled whole into view, clear of
+Blanks. Struct, the last, was missed only by the probe's 5 px scroll steps, which never reach the scroll's very end;
+read there at 1440 it spans 1,175 to 1,315 px, String ending at 837 and Blanks starting at 1,315 (at 1024 it was not
+read at the end). Back at 1440, String sticky
+again and the note gone. String's heading menu read Asc, Desc, Group by at 1024 and at 1440: no Pin, Unpin or Move
+either way. The bar after a reload: "Derived" at 1440x900 set widths 200, 104, 136, 84, 104, 136, 98, 232 (handles'
+values) for Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors, totals "155 items" then seven
+"Calculate"; "Every type" at rest String first, 140 px, sticky with `data-pin=start`, no note.
+
+### Known and not yet fixed, found by the checkers of those fixes
+
+None was added by the fixes; each is a small change for the next step.
+
+- **A let-go column's resize handle** says a value outside its range: with String sized to 800 and let go at a
+  1024 window, the handle reads 800 of at most 406, and the first Left press takes it from 800 to 406 in one step
+  instead of 8 px. The same holds for a person's pin let go.
+- **A hidden held column can be named in the note.** `heldInRoom` picks the last held column without skipping
+  hidden ones, while `leavesRoom` counts only shown columns, so letting a hidden one go frees no room and the note
+  names a column that is not on screen.
+- **The room is measured conservatively on this page**: about 256 px less than the window, for a sidebar the
+  experiment's page does not draw, so a pin is let go a little sooner than it must be. Nothing is ever covered.
+- **A total of money reads with four decimals** ("Sum $20,580.0011" under Unit cost); whether a total takes its
+  column's format's decimals was not checked.
+- **Move right from a heading's menu** swaps with the next shown column across hidden ones, and the passed column
+  takes the mover's old place in the whole order. What is shown is right; whether the hidden columns' order should
+  be left alone was not judged.
+
 ## Still provisional
 
-Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04 and the
-fifteen that settled build 3. No decision settles what each assumes; each is one named place, so an answer is a small change.
+Every rule of the experiment that still carries a PROVISIONAL marker, after Benjamin's answers of 2026-12-04, the
+fifteen that settled build 3 and the eight marks the fifth round settled (see "Decided, the fifth round"). No decision
+settles what each assumes; each is one named place, so an answer is a small change.
 
-- R5, what a blank is (`isBlank`, `table/Order.rules.ts`): a missing key, null, `None`, an empty text or an empty list.
-  Not asked. The decisions on blanks say what a blank does (sorts last, kept by "is not", skipped by a calculation);
-  only the calculation's counts a row with no tags among them.
-- R11, the order of a yes or no (`booleanOrder`, `table/Order.rules.ts`): No before Yes. Not asked.
-- R12, which types sort (`orderable`, `core/Ordering/Ordering.policy.ts`): every scalar type; a list or a group of
-  fields never. Not asked; `decisions/2026-12-04-no-grouping-by-a-list-column.md` decides grouping only.
-- R13, how far text folds (`fold`, `table/Search.rules.ts`, and the text leaves in `table/Evaluate.rules.ts`): case and
-  accents ignored, ß and ø kept as themselves; equality on text exact. Not asked yet: one of the packet's open
-  questions, put to Benjamin when its step is reached. The text leaves' orderings use the sort's collator, as
-  `decisions/2026-12-04-text-sorts-in-the-persons-language.md` compares text.
-- R30, a value that is not its column's own (`isBlankFor`, `table/Order.rules.ts`): blank to the whole interpreter, a
-  mismatch in its cell. Said in slice 2 to be asked of Benjamin; no decision answers it, and the packet's open
-  questions do not list it.
-- The zone a picked day is read in against instants (`localInstant` and `todayOf`, `table/DayOnInstant.rules.ts`; the
-  relative ranges read today through it): the reader's, in the browser's zone, as today's filter. Not asked yet: one
-  of the packet's open questions.
-- The calendar filter's label for a day (`daysLabel`, `primitives/RangeFilter.rules.ts`): as written, year-month-day,
-  as the cells show it (ruling 8). Not asked yet: one of the packet's open questions;
-  `decisions/2026-12-04-a-day-in-a-table-reads-as-written.md` decides the cell only.
-- A column's default label (`defaultLabel`, `table/Label.rules.ts`): the field's name in sentence case, relabelled by
-  an override. Deferred by the brief, asked when its step is reached.
+- R13's rest, the filter's orderings on text (`textTest`'s neighbours, `table/Evaluate.rules.ts`): less than and
+  greater than on a text column use the sort's collator. How far text folds and that "is" on text is exact are
+  decided (`decisions/2026-12-04-text-matches-with-capitals-and-accents-ignored.md`);
+  `decisions/2026-12-04-text-sorts-in-the-persons-language.md` decides the sort only, so that the filter's orderings
+  follow it is not asked.
 - A condition naming several properties, under a facet (`withoutProperty`, `table/Facet.rules.ts`): only a condition
   every leaf of which names the property is the facet's own choice and is left out of its count; a mixed one stays
   among the others. Not asked; the two facet decisions do not say.
@@ -1485,3 +1563,349 @@ fifteen that settled build 3. No decision settles what each assumes; each is one
 Open too, with no marker in the code: R19, R20, R21, R29, the `aria-sort` rule and the range's two ends (see "Choices
 of slice 2"), a missing required value's words (see "Choices of slice 1"), and whether a number box reads "1,000"
 (one of the packet's open questions; no number box is built yet, so nothing carries it).
+
+## Decided, the fifth round (2026-12-04 answers, built 2026-12-05)
+
+Three answers of 2026-12-04 that were decided and not yet built, built on `data-table/slice-6-answers`, and the
+PROVISIONAL marks the answers of 2026-12-04 settle. Each mark below is gone from the code; its comment now states the
+rule as decided and names the decision.
+
+| Rule | Was | Now | Decision |
+| --- | --- | --- | --- |
+| R11, `booleanOrder` and the groups' order (`table/Order.rules.ts`, `groupOrder`; `table/Group.rules.ts`) | No before Yes everywhere, groups too | A sort puts No first ascending and Yes first descending; grouped by a yes or no, the Yes group comes first (new rule `groupOrder`, which `levelReader` reads); Not set stays last | `decisions/2026-12-04-a-yes-group-comes-first-and-a-sort-puts-no-first.md` |
+| `daysLabel` (`primitives/RangeFilter.rules.ts`) | Year-month-day, as the cells | In words in the reader's language, each end of a range: "Jan 3, 2024 - Feb 1, 2024" in English, "3 ene 2024 - 1 feb 2024" in Spanish; the cells still read year-month-day. Today's button writes the month in full ("January 3, 2024"): which month stands is handed up | `decisions/2026-12-04-a-picked-day-reads-in-words-on-its-filter.md` (with `a-day-in-a-table-reads-as-written`) |
+| The zone a picked day is read in (`localInstant`, `todayOf`, `table/DayOnInstant.rules.ts`) | The browser's zone, assumed | The same, decided; comment only | `decisions/2026-12-04-a-picked-day-is-read-in-the-readers-zone.md` |
+| R5, `isBlank` (`table/Order.rules.ts`) | Missing, empty text or an empty list, assumed | The same, decided; text of only spaces is not blank; comment only | `decisions/2026-12-04-a-blank-is-missing-empty-text-or-an-empty-list.md` |
+| R30, `isBlankFor` (`table/Order.rules.ts`) | Said in its cell, blank to the interpreter, assumed | The same, decided; comment only | `decisions/2026-12-04-a-value-not-its-columns-own-is-said-in-its-cell-and-read-as-blank.md` |
+| R12, `orderable` (`core/Ordering/Ordering.policy.ts`) | Every scalar sorts, a list and a group of fields never, assumed | The same, decided; comment only | `decisions/2026-12-04-a-list-column-does-not-sort.md` |
+| R13, `fold` (`table/Search.rules.ts`) and the text leaves (`table/Evaluate.rules.ts`) | Capitals and accents ignored, ß and ø kept, "is" exact, assumed | The same, decided. The filter's orderings on text keep the mark (see "Still provisional") | `decisions/2026-12-04-text-matches-with-capitals-and-accents-ignored.md` |
+| `defaultLabel` (`table/Label.rules.ts`) and a field's title (`keyWords`, `table/Metadata.ts`) | A title was sentence-cased like a name ("SKU" would read "Sku") | A title reads as written; only a label made from a field's name is sentence-cased. No field has a title today, so no heading changed | `explorations/data-table/decisions/2026-12-04-a-fields-title-is-shown-as-written.md` |
+
+Read and found to settle no mark: the decisions on searching the text columns as shown, trimming typed text, a
+quick range's days, codes read in their owner's words and sorted by them, and a yes or no's words (each already
+built as decided or about a step not built). The facet decisions do not say what a condition naming several
+properties is; no decision draws a nested value, lets a person unpin a column the definition holds, or tunes the
+overscan.
+
+### What was built
+
+- **Type icons from View** (`decisions/2026-12-04-type-icons-are-off-until-switched-on-from-view.md`). `TableView`
+  gains `typeIcons` (off when not said). The address writes `icons=on` only while on, reads it back, and refuses any
+  other value with a note (`icons: "yes"`), as `coverage` does; Reset columns keeps it, since it is not the layout.
+  One rule, `typeIcon` (`primitives/TypeIcon.rules.ts`), maps each of the thirteen data types to a lucide icon
+  through a record keyed by every type tag, so a type added to the core without an icon fails the type-check: a yes
+  or no `ToggleLeft`, every number `Hash`, text `CaseSensitive`, a day `Calendar`, a moment `CalendarClock`, a list
+  `List`, a group of fields `Braces`. The heading draws it before its label, hidden from a screen reader (the label
+  stays the heading's name); a display column (Every type's Blanks) has no type and no icon. View lists "Type icons"
+  after Coverage, in Coverage's group, composed as its switch is. While on, every column is drawn 22 px wider (the
+  icon's 16 px and its 6 px gap: `iconRoom`, `table/TableView.rules.ts`, which `shownWidths`, the held columns' room
+  and `widthRange` read), so each label reads whole beside its icon at its set width, as the decision's rationale
+  has it ("would widen some columns so their labels still read whole"); at rest nothing is added. The view and the
+  address keep a column's own width: a resize handle sizes the column as drawn and writes it less the icon room, so
+  its value reads the drawn width ("134 pixels" for Unit cost one step wider, written `width=unitCost.112`). Held by `primitives/TypeIcon.test.ts`,
+  `table/TableAddress.test.ts`, `table/TableView.property.test.ts` and the gestures' address property
+  (`table/ViewGestures.property.test.ts`, which now switches the icons among its gestures).
+- **The phone's cards do not change.** The decision speaks of headings only and cards have none, so the switch does
+  nothing on a phone; with `?icons=on` at 390x844 no icon is drawn.
+- **The Yes group first.** `groupOrder` flips a yes or no's order for its groups; the sort keeps `booleanOrder`.
+  Rows inside a group still follow the query's order. Held by `table/Interpret.test.ts` and
+  `DataTable.groups.test.ts` (grouped by Active "true 141, false 14" whichever way the rows sort; grouped by Category
+  and sorted by Active, each group's rows read No first ascending and Yes first descending).
+- **A picked day in words.** `daysLabel(from, to, locale)` prints each end at its UTC midnight with `Intl` through
+  `DateTime.formatUtc` (month short, day, year, as the decision words it: "Jan 3, 2024"; today's button writes the
+  month in full, "January 3, 2024", so the two differ there, handed up), so the day cannot slip in a zone west of
+  Greenwich; text that is not a day reads as written. The calendar filter's button and the filter menu's value read
+  the reader's locale from one atom, `readerLocale`, moved to `primitives/ReaderLocale.atoms.ts` (the screen's atoms
+  import it from there). Held by `primitives/RangeFilter.test.ts` with fixed locales ("en", "es", "en-GB") and
+  `primitives/DataTableDateFilter.component.test.tsx`.
+
+### Seen on screen, 2026-12-05 (`.scratch/shots/build6-*`)
+
+- At rest, 1440x900 light, Derived: headings Name, SKU, Category, UoM, Unit cost, Qty on hand, Active, Vendors at set
+  widths 200, 104, 136, 84, 104, 136, 98, 232 px (drawn 250, 130, 170, 105, 130, 170, 122, 290, the table spread to
+  its frame); row 1 Brass Washer M6, AAT-7076, components, BX, $26.99, 2,455 BX, Yes, Not set; totals "155 items" then
+  seven "Calculate"; one `tabindex="0"` in the table; no icon drawn. View listed SKU ... Added, Coverage, Type icons,
+  neither ticked. After the title change the headings, their set widths, row 1 and the one `tabindex="0"` read the
+  same again.
+- View, chose "Type icons": the address read `?icons=on`, the entry ticked, and every heading showed its icon: Name,
+  SKU, Category and UoM the letters, Unit cost and Qty on hand the hash, Active the switch, Vendors the list
+  (`build6-icons-derived-on.png`). At 1440 every label read whole. Measured at the set widths (the table held to their
+  sum, 1094 px, for the measure only): Name, SKU, Category and Vendors read whole; **UoM (23 of 29 px), Unit cost
+  (43 of 56), Qty on hand (75 of 76) and Active (37 of 39) are cut** wherever the table is drawn at its set widths.
+  Nothing was widened then; fixed after the check (below).
+- `?icons=yes`: no icon, and the note read 'The address held what this table could not read, so it was left out:
+  icons: "yes".'
+- Every type, View, "Type icons": String the letters, Boolean the switch, Byte to Decimal the hash, Date the
+  calendar, Timestamp the calendar with a clock, Array the list, Struct the braces, Blanks none; every label whole at
+  its set width (140, 170 for Long, 200 for Timestamp). Every type keeps its view in its own atom, so the address did
+  not change.
+- `?group=isActive`: the group rows read "Active: Yes · 141 items" then "Active: No · 14 items". With
+  `&sort=isActive.asc` the same order. `?sort=isActive.asc` alone: the first 14 rows' Active read No, then Yes.
+- `?group=category`, Sort, chose Active in place of SKU (the address became `sort=isActive.asc`): inside every group
+  the No rows came first (components N then 28 Y; packaging NNNN then Y; raw-materials six N then Y).
+- First received, picked Dec 1 then Dec 3 2026 in the calendar: the button read "First received | Dec 1, 2026 - Dec 3,
+  2026" (`firstReceivedOn=between.2026-12-01,2026-12-03`, no row). With
+  `?firstReceivedOn=between.2024-01-01,2024-06-30&show=firstReceivedOn`: the button read "Jan 1, 2024 - Jun 30, 2024",
+  the cells "2024-02-27", "2024-04-03", "2024-06-20", "8 items"; the Filter menu's row read "First received / Is
+  between / Jan 1, 2024 - Jun 30, 2024" (`build6-day-words.png`).
+- 390x844 at rest: no sideways scroll (390 px), the first card "Brass Washer M6" then SKU, Category, UoM, Unit cost,
+  Qty on hand, Active as before; one `tabindex="0"`. With `?icons=on` no icon was drawn on the cards.
+- Not seen: dark mode; a Spanish reader (only the tests read "es"); a screen reader.
+
+### After the check of the fifth round
+
+- **A label reads whole beside its icon.** Reproduced at 1100x900 with
+  `?icons=on&show=isActive,firstReceivedOn` (the table at its set widths, 986 px in a 1026 px frame, then stretched):
+  UoM 26 of 29 px, Unit cost 47 of 56, First received 69 of 85 were cut. Now each column is drawn 22 px wider while
+  the icons are on (`iconRoom`, above): the same link draws the table 1162 px wide, scrolled sideways, and every
+  label reads whole (UoM 29 of 29, Unit cost 56 of 56, Qty on hand 76 of 76, Active 39 of 39, First received 85 of
+  85). At 1440x900 at rest the headings read as before at 250, 130, 170, 105, 130, 170, 122, 290 px, no icon, one
+  `tabindex="0"`. With the icons on at 1440 the table's least width is 1270 px (1094 and 22 for each of eight); Unit
+  cost's handle read 126 (least 70, most 822), one step right read 134 and the address `width=unitCost.112`. Held by
+  `table/TableView.moves.test.ts`.
+- **A picked day's month.** Not changed, handed up. Today's Items button writes a picked day with the month in full
+  (`formatDate` in `packages/foundation/ui-system/ui/src/components/data-table/format.ts`: en-US, month "long"), so
+  Feb 27, 2024 reads "February 27, 2024" there and "Feb 27, 2024" here (checked with `Intl` in the browser, the same
+  options each side). The decision says both "Jan 3, 2024" and "exactly as today's", which cannot both hold; the
+  claims in `daysLabel`'s comment and above that the short month is today's were false and now say so.
+- **Every type's view is not in the address.** Not a defect: Every type keeps its view in its own atoms, as recorded
+  above, so with `?icons=on` its switch reads off and toggling it changes no address, as Coverage does there.
+  Nothing changed.
+
+### Since decided (2026-12-04, by dialog)
+
+- **A picked day's month is written in full**, as today's button writes it: "February 27, 2024" in English, "27 de
+  febrero de 2024" in Spanish (`decisions/2026-12-04-a-picked-days-month-is-written-in-full.md`, which supersedes the
+  short-month example of the picked-day decision). `dayInWords` asks for the long month; every line of the fifth round
+  that says "Jan 3, 2024" or "handed up" about the month is from before this answer.
+- **A column is drawn 22 px wider while type icons are on**, as built
+  (`decisions/2026-12-04-a-heading-is-22-px-wider-while-type-icons-are-on.md`).
+
+## The definition as a schema
+
+Built from `explorations/data-table/research/10-the-definition-as-a-schema.md`, one step at a time, under the five
+answers of 2026-12-04 in `explorations/data-table/decisions/` (a definition is a schema with the builder on top; how a
+table opens is part of it; a named cell declares its fields; Category and Dimensions are catalog value types; a
+field's title is shown as written).
+
+### Step 1, the schemas
+
+What was built. Nothing on screen changes and no table is made from a definition yet.
+
+- `table/TableDefinition.ts`: `CellName` and `DerivationName` (PascalCase, branded), `ColumnDrawing` (`ByType`,
+  `Cell { name }`, `Format { rule }`), `OfferRemovals`, `ColumnOpening` (ColumnLayout's width, stepsAside and pin by
+  `Struct.omit(["property"])`, plus `plainHeading`, `filterKind`, `listed`), `ColumnDefinition`, `DerivedProperty`,
+  `TableOpening` (order, quickFacets, alwaysShown), `TableDefinition` (objectType, keep defaulting to Local, derived,
+  columns, opening) with its four checks; `OpeningPart`, `DefinitionProblem` (the fourteen cases of section 4) and
+  `DefinitionNote` (`NameIsAKey`). Every one writes its `Encoded` out, each tagged case in its own namespace.
+- `table/TableView.ts`: `ColumnLayout`'s key annotations come first in each field's pipe (SF-1); no value changes.
+- `table/FormatChoice.ts`: `FormatParameters.patterns` gains a decoding default of `[]` and its written-out `Encoded`
+  makes it optional, so a parameters object in JSON need not write `"patterns": []`; the key annotations of the
+  fields that are not classes come first.
+- `table/TableDefinition.property.test.ts`: each new schema generates only valid values (`TestSchema`); a definition
+  and a problem encode and decode back to themselves; any generated columns with an opening that names them decode,
+  and encode and decode back to an equivalent definition (`S.toEquivalence`); the report's Items JSON decodes with
+  every default where a key is left out; an unknown key (on the table and inside a column's opening), a cell and a
+  format together, a lower-case cell name, a column shown twice, a property derived twice, an order, quick filter or
+  always-shown naming no column, two columns at one steps-aside place and no columns are each refused under
+  `{ errors: "all", onExcessProperty: "error" }`; a refusal is kept as `NotADefinition { issue }`; a `DerivedDiffers`
+  with no applied derivation encodes with the key left out; the fields that hold a class keep the class's type.
+
+Checked: `bun run beep scratch test data-table` 899 tests in 65 files (875 in 64 before), five runs green;
+`bun run beep scratch check` names no file of this experiment. Not looked at on screen: no screen code changed.
+
+Where it differs from the report, and why:
+
+- **No range filter in the schema.** The report gives each column `rangeFilter: boolean`. Items' strip draws Qty on
+  hand, Unit cost, First received, while the columns put Unit cost first, so a per-column flag cannot keep today's
+  toolbar. Where the order is said is open (handed up); neither `ColumnOpening` nor `TableOpening` holds it yet, and
+  the Items JSON in the test leaves its three `rangeFilter: true` out. `RangeFilterNotFor` stays among the problems,
+  since every option keeps it.
+- **`OfferRemovals` defaults to nothing removed**, as the report writes it. Whether SF-5's "never a default for a
+  field whose empty value is the widest one" forbids that is handed up; under the other reading each list loses its
+  two defaults and every column writes `without`.
+- **A key annotation on a field that holds a class comes last, not first.** `S.annotateKey` returns the schema's
+  `Rebuild`, and an `S.Opaque` class's `Rebuild` is its inner struct (`Schema.ts`, `interface Opaque`), so annotating
+  first gave `ColumnDefinition["opening"]` the struct's type, not `ColumnOpening` (seen by `expectTypeOf`). So
+  `parameters`, `without` and both `opening` fields annotate after their defaults, and `FormatParameters`' `affix` and
+  `flagWords` keep their annotation after `S.OptionFromOptionalKey`, as they were. Their descriptions may be missing
+  from a generated JSON Schema (SF-1's reason); not tried. Every other field annotates first.
+- **The checks sit where they can steer generation.** Each column once and the steps-aside places are checks on the
+  `columns` array, each derived once on `derived`, as `TableView`'s `eachOnce` is; the first two carry
+  `arbitraryConstraint: { uniqueBy }`, so generated columns and derived properties are unique by construction. Only
+  "the opening names columns" reads two fields, so it is the struct's check, and no constraint can steer it: about one
+  derived definition in twenty passes it, nearly all with an empty opening. The schema cannot supply its own arbitrary
+  (SF-7's other form): effect 4.2's generator reads `toCodecArbitrary` only on a declaration
+  (`internal/arbitrary/schema.ts`, `compileDeclaration`), and an `S.Opaque` struct is not one. So the two TableDefinition
+  properties run twenty times with `maxDiscards: 5000`, and a third property generates columns and an opening that
+  names them.
+- **`DerivedDiffers.said` and `applied` are `S.OptionFromOptionalKey`**, not `S.Option`, so a kept problem is JSON
+  (SF-4).
+- **`OpeningPart.Encoded` is written out** (`"Order" | "QuickFilter" | "AlwaysShown"`), against the report's and its
+  neighbours' `typeof OpeningPart.Encoded` (SF-9). No problem case names an `OpeningPart` yet, as in the report; step 4
+  either gives one a `part` or drops it.
+- **`TableDefinition.Encoded` and the rest** use the named encoded types (`PropertyApiName.Encoded`, ...) where the report
+  writes `string`; the same types.
+
+### Step 2, named cells
+
+`Kit.withCells` registers `Code`, `CommaList`, `VendorNames` and `AddedBy` in the experiment kit. It classifies each
+cell's value and declared sibling fields with the kit's value types. The kit reports an invalid name, a duplicate
+name or an unsupported shape. The first registration of a name stays. `CellFor` gives the builder the names that
+accept every present value of a column. At draw time the cell's schema still guards the value. The test for a
+stock-code cell on a plain text column reaches `Mismatch` and renders "Not a valid sku".
+
+`AddedBy` receives a timestamp and a projection containing `createdBy`. The sibling must pass its decoded schema.
+The test draws the same timestamp with a missing or numeric author and gets `Mismatch` in both cases. The kit
+records each sibling's name, property type and presence for the definition check.
+
+Category and Dimensions draw from their catalog value types. The resolver looks for words on the inline override,
+then the named cell, the value type and the floor. The paired Items test uses the same 180 rows for both tables.
+It compares cell markup, labels, offers and search terms, and checks the category words shared by sort and facets.
+The Category group heading says the same words with a hover title supplied by the value type's cell.
+
+Step 4 must resolve the registered name and refuse an unknown cell, a cell for another property type, or a missing
+or incompatible sibling. Compare the whole property type, including list elements and struct fields, and account
+for the row field's presence. Step 5 must apply `CellFor` at the builder's named-cell option and switch Items to
+the definition. The paired test currently passes the registered entries to the test table through
+`Override.named`. The browser comparison of the Category group heading belongs to that switch. At graduation,
+move `dimensionsText` to a package the catalog kit can import.
+
+`bun run beep scratch test data-table` passed 925 tests in 68 files with one worker. `bun run beep scratch check`
+reported zero data-table diagnostics. The full scratch check exited 1 on two scratchpad config differences and
+diagnostics in documentation-site and ts-morph-probe. Browser evidence is pending step 5.
+
+### Step 3, named derivations
+
+The Items registry holds `ItemIsActive` and `ItemDiscontinuedOn`. Each registration names its source schema, the
+field it reads, and the type and presence of the value it computes. One pick supplies the properties, the reads,
+the row computation and the list of derivation names. `Metadata.withDerived` keeps that list. Plain schema, query
+and object-type metadata start with no derivations. The sample test uses both file samples and checks Active and
+Discontinued against the stored stocking, including the empty Discontinued values.
+
+### Step 4, checked definitions
+
+`opening.rangeFilters` names each range control once and in toolbar order. The Items order is Qty on hand, Unit
+cost, First received. The check accepts number and day columns for the range strip. Empty removals inherit the
+type's offers, as decided. A removed Facet cannot justify overriding a filter kind to Select.
+
+`decodeDefinition` collects decoding issues and rejects excess keys. `checkDefinition` gathers row, derivation,
+drawing, format parameter, opening, order and removal problems. A cell reading a sibling reports a missing
+field separately from an incompatible type or presence. The latter names both the column and sibling, with
+the expected and actual types and presence. The unused `OpeningPart` was removed. A column that shares an address
+key is made and gets a note.
+
+`Table.fromDefinition` returns a `Result`. It reuses the check for the original metadata and kit. Passing another
+metadata value or kit runs the check against that context and can refuse it. The test checks both mismatches.
+The checked Items definition resolves 15 columns. The sample drawing test reads all 155 messy and 25 clean rows
+through that definition, including quantities in the row's unit. Generated compatible Every type definitions
+resolve every column in order. The schema's round-trip generator builds opening names from its generated columns,
+so an opening that names nonexistent columns cannot exhaust the run's discard budget.
+
+`bun run beep scratch test data-table` passed all 935 tests in 69 files with one worker. The full
+`bun run beep scratch check` exited 1 on the two scratchpad configuration differences and diagnostics in
+documentation-site and ts-morph-probe. It reported no data-table diagnostics. Sample cells were rendered in tests.
+
+### Step 4 follow-up, held sibling fields and opening controls
+
+Named cells receive the held sibling field. Metadata from a schema or query now records whether the decoded field
+holds an Effect Option, a plain value, or a value that may be null or undefined. The definition reports incompatible
+representations alongside the declared and actual property type and presence. Dynamic metadata has no declared
+held shape for sibling reads. The renderer's schema guard still checks row values and refinements. Tests materialize
+a checked table and draw Some and None, booleans and null through compatible cells, then refuse Option readers of
+plain and null-backed fields during the definition check.
+
+Quick facets must retain the Facet offer. Range controls must retain the applicable Range or DateRange offer. Listed
+primitive arrays retain their Contains path. Arrays of structs and nested arrays have no scalar elements to list.
+The schema rejects duplicate sort properties and quick facet columns and refuses a steps-aside place on an
+always-shown column. The schema adds descriptions to array elements where their brands survive annotation. A test
+reads the range-control element description from the decoded schema AST. Array elements that hold opaque classes
+keep their nominal types.
+
+`bun run beep scratch test data-table` passed all 940 tests in 69 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics. The full check still exits 1 on scratchpad configuration differences and
+diagnostics in documentation-site and ts-morph-probe.
+
+### Step 5, the builder and both screens
+
+`Table.of` writes a definition. Its column names are a nonempty tuple of row fields. The column option accepts a
+compatible registered cell or a format, and the table opening can name only columns in that tuple. Reading
+`.definition` decodes the authored value on the schema's decoded side, then checks it against the row and kit.
+Items and Every type both materialize through `Table.fromDefinition` and use the same checked value to open the
+screen. The tests that exercise raw resolver behavior keep their inline drawings in a test fixture.
+
+The Items definition holds the address keep, SKU ascending, the Category and UoM quick filters, and the Qty on hand,
+Unit cost and First received range controls in toolbar order. Every type inherits Local, pins String at the start,
+and names Boolean as its quick filter, followed by the Integer, Decimal and Date range controls. Both screens read
+their headings, filter kinds, listed facets, numeric bounds, layout and reset point from their materialized
+definition. The row's title and key come from the materialized metadata. The gutters and Every type's display-only
+Blanks column remain part of the screen frame.
+
+The Items definition matches the checked JSON fixture. The two sample files still draw 1,937 shown and 388 blank
+cells across 155 messy rows, and 312 shown and 63 blank cells across 25 clean rows, with no missing values,
+mismatches or refusals. The 180-row parity test renders the former drawing path beside the materialized table.
+Category and Dimensions come from the catalog, and the Category group heading keeps its words and gains the cell's
+hover title. Browser verification is pending.
+
+`bun run beep scratch test data-table` passed 942 tests in 69 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics, including the 55 compile-time refusal assertions. The full check exited 1
+on the two scratchpad configuration differences and diagnostics in documentation-site and ts-morph-probe.
+
+### Step 6, annotations
+
+`ColumnAnnotation` supplies a field's drawing, format parameters, removals and opening settings. The default column
+order and table opening live on the row's `TableAnnotation`. `definitionFromAnnotations` reads only decoded key
+annotations, takes the caller's keep, and assembles a definition for the row's own identity. It distinguishes a row
+without a default table from one whose annotation was hidden by a later check. It also reports malformed annotations,
+listed fields the row lacks, annotated fields left out of the column list, and an invalid assembled definition.
+
+The augmentation reserves `dataTableColumn` for key annotations and `dataTable` for value annotations.
+`tableAnnotationFor(row)` checks column names against that row at authoring time. Putting the row-specific
+`TableAnnotationOf<T>` directly on Effect's global annotation interface changed assignability between otherwise
+compatible codecs. The augmentation therefore uses the common payload shape, and the helper supplies the row-specific
+type. Optional fields carry column settings on both sides of `OptionFromOptionalKey` because the annotation before
+the transformation belongs to the encoded key and the table reader looks at the decoded one.
+
+Every type declares its default on the existing row. The annotated Items view in `source/AnnotatedItemRow.data.ts`
+extends the scratch shape with Active and Discontinued as already-computed fields. Its definition names the scratch
+row and has an empty derivation list. The checked Items builder names StoredItem and records the two derivations it
+applied. Both screens continue to use their checked builder definitions.
+
+The tests compare each annotated table with its builder's full opening and column layout, drawings, labels,
+filters, metrics, groupings and format catalogue. Items reads SKU and UoM as written and renders the same cell
+markup across all 155 messy and 25 clean sample rows. The Every type test compares the drawn cells over every
+generated row. Additional tests cover nonzero decoded width, hidden, missing and malformed annotations, unknown
+fields, and compile-time refusals for wrong placement and misspelled column names.
+
+`bun run beep scratch test data-table` passed all 951 tests in 70 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics. The full check exited 1 on the existing scratchpad configuration differences
+and diagnostics in documentation-site and ts-morph-probe.
+
+### Step 4 follow-up, nested sibling representations
+
+The final source review found that a named cell could accept a sibling struct whose inner flag was nullable when its
+read expected an Effect Option. The two fields had equal table property types and a plain outer representation. The
+guard would then refuse the row during drawing. The check now retains the decoded AST and follows struct fields and
+list elements. A refusal names the sibling and its nested path. Composite shapes that cannot be inspected are refused
+unless the row and registration share the decoded AST. Individual value refinements still belong to the draw guard.
+
+The regression materializes a checked table and renders its Option-backed struct and list siblings, including an
+absent flag in a list element. The equivalent null-backed row is refused at the inner flag and at the inner flag
+of a list element.
+
+`bun run beep scratch test data-table` passed all 952 tests in 70 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics and exited 1 on the existing scratchpad configuration differences and
+diagnostics in other experiments.
+
+### Final browser and test checks
+
+The independent recheck after the nested sibling repair passed 952 tests in 70 files with one worker.
+The scratchpad type-check reported zero data-table diagnostics and exited 1 on the existing configuration
+differences and diagnostics in documentation-site and ts-morph-probe.
+
+At 1440 × 900 the eight headings had their opening widths and the grid had one tab stop. The first row was
+Brass Washer M6, SKU AAT-7076, $26.99 and 2,455 BX. The footer counted 155 items. With rows grouped by
+Category, choosing Sum under Unit cost gave $554.7511 for the 29 components and $20,580.0011 overall.
+The browser console recorded zero errors and zero warnings during the final recheck. The wider interaction pass,
+including phone cards, keyboard controls and the long list, is in the
+[parity checklist](../../../explorations/data-table/research/09-parity-checklist.md#checks-after-switching-the-screens-to-table-definitions).

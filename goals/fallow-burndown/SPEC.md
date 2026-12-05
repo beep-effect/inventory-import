@@ -1,0 +1,56 @@
+---
+type: Goal
+title: Fallow findings burndown
+description: Reduce confirmed dead code, duplicate implementations and complex functions across Inventory Import, with test evidence for change risk.
+status: active
+from: explorations/fallow
+carriedFrom: goals/fallow
+---
+
+# Fallow findings burndown
+
+## Objective
+
+Benjamin opened this goal on 2026-12-04 to identify and reduce duplicates, dead code, high cyclomatic complexity,
+high cognitive complexity and high CRAP scores. He asked for industry-informed limits and a decision interview.
+The [opening measurements](history/2026-12-04-baseline.md) give the starting point. The [plan](PLAN.md) tracks the work.
+
+## Non-goals
+
+Product changes, production telemetry, and changes to package ownership fall outside this cleanup.
+
+## Constraints
+
+- Preserve observable behavior and declared package APIs. Trace each deletion and each clone family before editing.
+  The schema standard requires encoded type companions. Check each candidate against its contract.
+- Compare scans on named commits with the same Fallow version, filters, scope and coverage provenance. Keep each
+  retained finding visible with its location and the evidence for retaining it.
+- Benjamin settles the thresholds, cleanup scope and enforcement through the decision interview.
+  Existing audit rules apply until a recorded decision changes them.
+
+## Acceptance
+
+- [x] The decisions returned by `bun run beep docs packet goals/fallow-burndown` name the accepted per-function maxima,
+      the cleanup scope, how exceptions are reviewed and what a pull request must pass.
+- [ ] Comparable `fallow dead-code` reports account for the selected findings. Each removed symbol has a trace and
+      passing consumer checks. Each retained public or required symbol has its contract recorded.
+- [ ] Comparable `fallow dupes` reports show the clone groups removed. Traces and behavior tests cover each shared
+      implementation. The plan accounts for remaining groups under the agreed scope.
+- [ ] `fallow health --complexity` at the agreed limits accounts for every in-scope exceedance of either maximum.
+      Focused behavior tests pass for refactored functions.
+- [ ] `fallow health --coverage <path>` records which high-CRAP functions received measured scores, which scores fell
+      after changes, and which remain estimates. The closing scan satisfies the agreed risk target.
+- [ ] The closing history compares the five measurements on merged code, names residual findings and records the
+      publication checks and PRs. After the closing packet merges, verify with `bun run beep goals done fallow-burndown`.
+
+## Decisions
+
+The [Fallow adoption decisions](../../explorations/fallow/DECISIONS.md) govern the existing audit, notably decisions
+10 and 11 on advisory complexity and duplication and inherited exports. This packet records new rulings in the
+[Fallow exploration](../../explorations/fallow/README.md).
+
+Benjamin chose maxima of [7 cyclomatic and 10 cognitive per function](../../explorations/fallow/decisions/2026-12-04-fallow-seven-and-ten.md).
+The [cleanup scope](../../explorations/fallow/decisions/2026-12-04-fallow-confirmed-issues.md) includes all confirmed issues across apps, packages, tooling and tests. Each exception requires case-specific evidence.
+The [CRAP proof decision](../../explorations/fallow/decisions/2026-12-04-fallow-crap-proof.md) sets the review threshold at 30 and requires targeted coverage or a documented runtime gap with behavior proof.
+The [pull-request decision](../../explorations/fallow/decisions/2026-12-04-fallow-new-complexity-gate.md) gates new over-limit functions. Clone groups and CRAP stay advisory in the PR audit.
+Benjamin [included newly introduced test functions](../../explorations/fallow/decisions/2026-12-05-fallow-test-functions.md) in the same gate after the native audit demoted a test callback at cyclomatic 8.

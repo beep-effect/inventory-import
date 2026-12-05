@@ -25,7 +25,8 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
-import { AccessLive } from "@inventory/access-host/Host"
+import { authReferenceUrl } from "@inventory/access-host/AuthReference"
+import type { AccessLive } from "@inventory/access-host/Host"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
 import { CatalogLive } from "@inventory/catalog-host/Host"
@@ -50,6 +51,20 @@ import { withSecurityHeaders } from "./Security.rules.ts"
 import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from "./Telemetry.layer.ts"
 
 /**
+ * The name the reference page's document selector gives the app's own API.
+ *
+ * @category constants
+ */
+export const inventoryReferenceTitle = "Inventory API"
+
+/**
+ * The name the reference page's document selector gives Better Auth's routes.
+ *
+ * @category constants
+ */
+export const authReferenceTitle = "Authentication"
+
+/**
  * How the reference page is set up. Every option is one Scalar reads; none loads anything from another origin.
  *
  * - `withDefaultFonts: false`: no font request, so the page stays one request.
@@ -64,6 +79,14 @@ import { HttpTracing, OtlpProxyRoute, RequestMetrics, RequestReference } from ".
  *   logs a console warning that it is "trying to add a Cookie header": it does that for any scheme sent in a cookie,
  *   with this option or without it, and a browser never lets a page set that header. The request still carries the
  *   real session cookie, which the browser adds itself, so "Try it" works; the warning is Scalar's, and harmless.
+ *   Better Auth's document names its scheme the same (`sessionCookieScheme` in @inventory/access-host/AuthReference).
+ * - `sources`: two documents on one page, picked from the page's document selector. "Inventory API" is the document
+ *   Effect embeds (the helper always adds `content`, and a source without its own takes it); "Authentication" is
+ *   Better Auth's, fetched from this origin (`authReferenceUrl`, served in development only), with `content: null`
+ *   so the embedded one does not win over its `url`. The documents are never merged: both define a schema named
+ *   `Member`, and each keeps its own servers, so a request sent from either goes to its own base (/api/v1 or
+ *   /api/auth). Scalar 1.81, the version Effect bundles, reads `sources` as its multi-document configuration;
+ *   Effect's `ScalarConfig` does not list it, and the object is passed to Scalar as it is.
  */
 const scalarOptions = {
   withDefaultFonts: false,
@@ -71,7 +94,11 @@ const scalarOptions = {
   showOperationId: true,
   defaultOpenAllTags: true,
   favicon: "/favicon.svg",
-  authentication: { preferredSecurityScheme: sessionCookieScheme }
+  authentication: { preferredSecurityScheme: sessionCookieScheme },
+  sources: [
+    { title: inventoryReferenceTitle, slug: "inventory-api", default: true },
+    { title: authReferenceTitle, slug: "authentication", url: authReferenceUrl, content: null }
+  ]
 }
 
 /**
@@ -123,6 +150,8 @@ export const makeRoutes = <E, R>(options: {
  * shared by the Worker and the tests, so a service added here is added everywhere.
  */
 export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
+  /** Access membership and audit storage shared by identity and the services. */
+  readonly access: typeof AccessLive
   readonly ai: Layer.Layer<OpenRouter, E, R>
   readonly production: boolean
   /** Where the app's models run (`Models.ts`): over the service binding, or in this Worker's memory. */
@@ -131,7 +160,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
   // The access context (its ports on D1 and the session answer) and the model.
-  const base = Layer.mergeAll(AccessLive(options), options.ai)
+  const base = Layer.mergeAll(options.access(options), options.ai)
   // The app's models, the session lookup beside them, and the gateway to the day's model allowance through them.
   const reach = options.models.pipe(Layer.provideMerge(options.sessions), Layer.provide(base))
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))
@@ -150,6 +179,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
  * `http` is how it reaches the collector, so a test can answer for it without the network.
  */
 export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
+  /** Access membership and audit storage shared by identity and the services. */
+  readonly access: typeof AccessLive
   readonly database: Layer.Layer<D1 | D1Client.D1Client | SqlClient.SqlClient, E, R>
   readonly identity: Layer.Layer<Identity, IE, IR>
   readonly auth: Layer.Layer<BetterAuth, AE, AR>
@@ -163,8 +194,9 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly models: Layer.Layer<Models, ME, MR>
   /** The one session lookup (`SessionLookupLive` in the Worker). */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
-}) =>
-  makeRoutes({
+}) => {
+  const observability = Observability.layer({ production: options.production })
+  return makeRoutes({
     development: !options.production,
     docs: options.docs,
     identity: options.identity,
@@ -173,19 +205,23 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     Layer.provide(options.http),
     Layer.provide(
       servicesWith({
-        ai: ModelLive({ production: options.production }),
+        access: options.access,
         production: options.production,
         models: options.models,
-        sessions: options.sessions
-      })
+        sessions: options.sessions,
+        ai: ModelLive({ production: options.production })
+      }).pipe(Layer.provide(observability))
     ),
-    Layer.provide(options.auth),
-    Layer.provide(options.database),
+    // Auth captures the configured logger for SDK callbacks and logs during its own build.
+    Layer.provide(options.auth.pipe(Layer.provide(observability))),
+    Layer.provide(options.database.pipe(Layer.provide(observability))),
     Layer.provide(HttpServer.layerServices),
-    // Merged, not just provided: the logger, log level and error reporter must be in the context requests run in.
-    Layer.provideMerge(Observability.layer({ production: options.production })),
+    // Endpoint handlers capture their build context. Install logging on the serving runtime so the
+    // request can supply its own OTLP logger when the handler runs.
+    Layer.merge(observability),
     Layer.provideMerge(HttpTracing)
   )
+}
 
 /**
  * The app as the Worker's entry runs it: `serve` answers one request, `dispose` closes the app's layer. Both are

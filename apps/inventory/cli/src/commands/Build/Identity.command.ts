@@ -1,6 +1,7 @@
 /**
  * `build identity`: fails the build when the production Worker bundle could still let a header choose who the actor
- * is, or carries a driver's test layer or a model's test session. What it looks for is in
+ * is, or carries a driver's test layer, a model's test session or Better Auth's Test Utils plugin (which opens a
+ * session for any user with no sign-in). What it looks for is in
  * `src/build/ProductionIdentity.rules.ts`, which a test holds (test/server/ProductionIdentity.test.ts). The test
  * identity (`HeaderIdentity` in `@inventory/access-host/AccessTest`) reads `x-acting-as`; the Worker uses the session
  * identity (`@inventory/access-host/SessionIdentity`). Run by `bun run build` after `vite build`.
@@ -40,7 +41,7 @@ export const cleanSentence = (files: number): string =>
  * @category rules
  */
 export const foundSentence = (found: ReadonlyArray<Found>): string =>
-  `Production identity check FAILED: the header identity is in the Worker bundle.\n  ${A.join(
+  `Production identity check FAILED: a test-only way in (the header identity, a test layer or Better Auth's Test Utils) is in the Worker bundle.\n  ${A.join(
     A.map(found, ({ file, marker }) => `${file}: "${marker}"`),
     "\n  "
   )}`
@@ -103,6 +104,10 @@ export const identity = Effect.fn("build.identity")(function* (): Effect.fn.Retu
  * @category commands
  */
 export const identityCommand = Command.make("identity", {}, () => identity()).pipe(
-  Command.withDescription("Fail when the production Worker bundle carries the test identity or a test layer"),
-  example({ does: "Fails when the production Worker bundle carries the test identity or a test layer" })
+  Command.withDescription(
+    "Fail when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils"
+  ),
+  example({
+    does: "Fails when the production Worker bundle carries the test identity, a test layer or Better Auth's Test Utils"
+  })
 )

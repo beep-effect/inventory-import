@@ -135,6 +135,7 @@ export const ViewKey = LiteralKit([
   "format",
   "total",
   "coverage",
+  "icons",
   "group",
   "closed",
   "order",
@@ -163,3 +164,10 @@ export declare namespace ViewKey {
    */
   export type Encoded = typeof ViewKey.Encoded
 }
+
+/**
+ * Whether the address uses this name for its own query or view, so a column's filter could not use it.
+ *
+ * @category predicates
+ */
+export const isAddressKey = (name: string): boolean => S.is(QueryKey)(name) || S.is(ViewKey)(name)

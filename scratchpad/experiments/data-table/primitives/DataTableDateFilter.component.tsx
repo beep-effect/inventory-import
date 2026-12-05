@@ -7,6 +7,7 @@
  *
  * @packageDocumentation
  */
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -21,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
+import { readerLocale } from "./ReaderLocale.atoms.ts"
 
 /**
  * The days chosen: one, or a first and a last.
@@ -61,6 +63,7 @@ export interface DataTableDateFilterProps {
  */
 export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }: DataTableDateFilterProps) => {
   const dir = useDirection()
+  const locale = useAtomValue(readerLocale)
   // Worked out in each draw from the filter's value; nothing here is held between draws.
   const from = O.flatMap(value, (days) => dateOfDay(days.from))
   const to = O.flatMap(value, (days) => O.flatMap(days.to, dateOfDay))
@@ -103,7 +106,7 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
   )
   const hasValue = O.isSome(value) || O.isSome(quickText)
   const dateText = O.getOrElse(quickText, () =>
-    O.match(value, { onNone: () => "", onSome: (days) => daysLabel(days.from, days.to) })
+    O.match(value, { onNone: () => "", onSome: (days) => daysLabel(days.from, days.to, locale) })
   )
 
   const label = (

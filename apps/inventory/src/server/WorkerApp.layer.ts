@@ -8,12 +8,16 @@ import { env, waitUntil } from "cloudflare:workers"
 
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 
 import { D1 } from "@beep/d1/D1"
 
+import { withAuthReference } from "@inventory/access-host/AuthReference"
+import { AccessLive } from "@inventory/access-host/Host"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { signIn } from "@inventory/access-host/SignIn"
@@ -56,18 +60,40 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
           }
   })
 
+  const trial = O.map(O.fromUndefinedOr(env.AUTH_DATABASE), (hyperdrive) =>
+    Effect.map(
+      Effect.all(
+        { module: Effect.promise(() => import("./AuthTrial.layer.ts")), http: HttpClient.HttpClient },
+        { concurrency: 1 }
+      ),
+      ({ module, http }) => module.trialSite({ bindings: env, hyperdrive, http })
+    )
+  )
+  const auth = O.match(trial, {
+    onNone: () =>
+      signIn({
+        database: env.DB,
+        production: import.meta.env.PROD,
+        backgroundTasks: O.some(waitUntil),
+        rateLimit: true,
+        signInCodes: O.none(),
+        // Better Auth's OpenAPI document, beside the API reference page: where that page is, in development only.
+        configureReference: import.meta.env.DEV ? withAuthReference : identity
+      }),
+    onSome: (site) => Layer.unwrap(Effect.map(site, ({ auth }) => auth)).pipe(Layer.provide(FetchHttpClient.layer))
+  })
+
   const app = makeApp({
+    access: (build) =>
+      O.match(trial, {
+        onNone: () => AccessLive(build),
+        onSome: (site) =>
+          Layer.unwrap(Effect.map(site, ({ access }) => access(build))).pipe(Layer.provide(FetchHttpClient.layer))
+      }),
     database: D1.layer({ db: env.DB }),
     // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
     identity: SessionIdentityLive,
-    // Better Auth takes the D1 binding itself. Its work after an answer (rate-limit updates, cleanup) is handed to
-    // `waitUntil`, so the answer does not wait for it and the Worker is not stopped before it is done.
-    auth: signIn({
-      database: env.DB,
-      production: import.meta.env.PROD,
-      backgroundTasks: O.some(waitUntil),
-      rateLimit: true
-    }),
+    auth,
     production: import.meta.env.PROD,
     docs: import.meta.env.DEV,
     // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).

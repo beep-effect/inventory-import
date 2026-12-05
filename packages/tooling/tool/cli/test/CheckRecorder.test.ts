@@ -333,9 +333,11 @@ describe("the check recorder", () => {
         const fs = yield* FileSystem.FileSystem
         const { recorder, folder, file } = yield* recorderIn({ limit: ByteSize.bytes(1) })
         // Four old "archives" that cannot be removed (folders that are not empty), so the rotation after the move
-        // fails, as it does when another run ending at once moved or removed the same file first.
+        // fails, as it does when another run ending at once moved or removed the same file first. Their names sort
+        // below any archive the move writes (its random part starts with 0 only when it is 0), so the rotation keeps
+        // the new one and tries to remove two of these: a name that could sort above it made the test fail by chance.
         yield* Effect.forEach(
-          ["test.0-a.ndjson", "test.0-b.ndjson", "test.0-c.ndjson", "test.0-d.ndjson"],
+          ["test.0-0.ndjson", "test.0-00.ndjson", "test.0-000.ndjson", "test.0-0000.ndjson"],
           (name) => fs.makeDirectory(`${folder}/${name}/kept`, { recursive: true }),
           { concurrency: 1, discard: true }
         )

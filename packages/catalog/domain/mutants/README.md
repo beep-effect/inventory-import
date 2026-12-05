@@ -306,7 +306,7 @@ The runner knows nothing of this package. A domain package that wants its mutant
    `packages/tooling/tool/cli/src/commands/Mutants/Mutants.schema.ts`; a file it does not decode stops the run with
    the field named.
 2. In its `package.json`: `"mutants": "beep-cli mutants . --all"` and `"mutants:sample": "beep-cli mutants . --sample"`.
-3. In its `turbo.json`: the tasks `mutants` and `mutants:sample`, each depending on `@beep/repo-cli#patches:installed`, on
+3. In its `turbo.json`: the tasks `mutants` and `mutants:sample`, each depending on `@inventory/patches#patches:installed`, on
    `@beep/repo-cli#transit` (the runner's own source) and on the `transit` of what its model is built on, with as
    inputs what its proofs read, every block ending Verify reads, its story files and what they import, and
    `mutants/**`. `bun run beep laws model-inputs` refuses a file the model or those tests reach that no input names:
