@@ -201,6 +201,7 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       memory,
       commandLine,
       cwd,
+      openPaths: Effect.succeed(A.empty<string>()),
       uptime,
       host,
       self,

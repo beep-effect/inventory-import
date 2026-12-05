@@ -363,7 +363,9 @@ export class LegacyFolder extends S.Opaque<LegacyFolder, { readonly brand: uniqu
           "Whether it proves it is this repository's hook's: a clone's alternates name this repository's objects, a base has its ref here"
       })
     ),
-    inUse: S.Boolean.pipe(S.annotateKey({ description: "Whether a process's working folder is inside it" }))
+    inUse: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether a process works in it or has it or a file inside it open" })
+    )
   }).pipe(
     $I.annotate("LegacyFolder", {
       description: "A folder the hook left before leases, in a temporary folder, with what proves whose it is."
@@ -388,15 +390,15 @@ export declare namespace LegacyFolder {
 }
 
 /**
- * A refs/beep/pre-push/beep-base-* ref the hook left before leases, with its base folder when one is found.
+ * A refs/beep/pre-push/beep-base-* ref the hook left before leases, with every matching base folder found.
  *
  * @category models
  */
 export class LegacyRef extends S.Opaque<LegacyRef, { readonly brand: unique symbol }>()(
   S.Struct({
     ref: S.String.pipe(S.annotateKey({ description: "The ref" })),
-    folder: S.Option(S.String).pipe(
-      S.annotateKey({ description: "Its base folder in a scanned temporary folder, when one is there" })
+    folders: S.Array(S.String.annotateKey({ description: "A matching base folder" })).pipe(
+      S.annotateKey({ description: "Every matching base folder in the scanned temporary folders" })
     ),
     modified: S.Option(S.DateTimeUtc).pipe(
       S.annotateKey({
@@ -406,7 +408,7 @@ export class LegacyRef extends S.Opaque<LegacyRef, { readonly brand: unique symb
   }).pipe(
     $I.annotate("LegacyRef", {
       description:
-        "A refs/beep/pre-push/beep-base-* ref the hook left before leases, with its base folder when one is found."
+        "A refs/beep/pre-push/beep-base-* ref the hook left before leases, with every matching base folder found."
     })
   )
 ) {}
@@ -419,7 +421,7 @@ export declare namespace LegacyRef {
    */
   export interface Encoded {
     readonly ref: string
-    readonly folder: O.Option<string>
+    readonly folders: ReadonlyArray<string>
     readonly modified: O.Option<DateTime.Utc>
   }
 }
@@ -487,6 +489,9 @@ export class Leftovers extends S.Opaque<Leftovers, { readonly brand: unique symb
           "Why nothing can be proved gone or unused on this host; none where /proc and its processes are read"
       })
     ),
+    legacyBlind: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Why open paths could not be checked for every process, when that check failed" })
+    ),
     leases: S.Array(LeaseLeftover).pipe(S.annotateKey({ description: "The leases, live and dead" })),
     strays: S.Array(Stray).pipe(S.annotateKey({ description: "What is no lease, never removed" })),
     legacy: S.Array(LegacyFolder).pipe(S.annotateKey({ description: "The hook's folders from before leases" })),
@@ -513,6 +518,7 @@ export declare namespace Leftovers {
    */
   export interface Encoded {
     readonly blind: O.Option<string>
+    readonly legacyBlind: O.Option<string>
     readonly leases: ReadonlyArray<LeaseLeftover.Encoded>
     readonly strays: ReadonlyArray<Stray.Encoded>
     readonly legacy: ReadonlyArray<LegacyFolder.Encoded>
@@ -708,7 +714,7 @@ export const legacyKeptFor = (input: {
   const { entry } = input
   if (O.isSome(input.blind)) return input.blind
   if (!entry.ours) return O.some("it does not prove it is this repository's hook's")
-  if (entry.inUse) return O.some("a process works inside it")
+  if (entry.inUse) return O.some("a process works inside it or has a path in it open")
   if (A.isReadonlyArrayNonEmpty(input.hooks))
     return O.some(`a pre-push hook is running (pid ${A.join(A.map(input.hooks, String), ", ")})`)
   return tooRecent({ modified: entry.modified, now: input.now })
@@ -716,7 +722,7 @@ export const legacyKeptFor = (input: {
 
 /**
  * Why an old base ref is kept, none when `ci leftovers --remove` may delete it: while the processes cannot be read
- * (`blind`), while another pre-push hook runs, while its base folder is kept, or until it has been left alone two
+ * (`blind`), while another pre-push hook runs, while any matching base folder is kept, or until it has been left alone two
  * hours.
  *
  * @category getters
@@ -829,8 +835,10 @@ export const leftoverLines = (input: {
           onSome: (verdict) => `${Str.trim(stateWord(verdict.state))} lease ${name}: ${verdict.reason}`
         })
     })
+  const legacyBlind = O.orElse(found.blind, () => found.legacyBlind)
   return [
     ...O.match(found.blind, { onNone: () => [], onSome: (why) => [`BLIND  ${why}`] }),
+    ...O.match(found.legacyBlind, { onNone: () => [], onSome: (why) => [`LEGACY BLIND  ${why}`] }),
     ...A.map(
       found.leases,
       (each) =>
@@ -845,12 +853,12 @@ export const leftoverLines = (input: {
     ...A.map(
       found.legacy,
       (each) =>
-        `LEGACY ${kindWord(each.kind)} ${each.folder}  ${sizeText(each.kib)}  changed ${agoText({ at: each.modified, now })}  ours=${yesNo(each.ours)} in-use=${yesNo(each.inUse)}`
+        `LEGACY ${kindWord(each.kind)} ${each.folder}  ${sizeText(each.kib)}  changed ${agoText({ at: each.modified, now })}  ours=${yesNo(each.ours)} in-use=${each.inUse ? "yes" : O.isSome(legacyBlind) ? "unknown" : "no"}`
     ),
     ...A.map(
       found.legacyRefs,
       (each) =>
-        `LEGACY ref ${each.ref}  folder=${O.getOrElse(each.folder, () => "gone")}  written ${agoText({ at: each.modified, now })}`
+        `LEGACY ref ${each.ref}  folders=${A.isReadonlyArrayNonEmpty(each.folders) ? A.join(each.folders, ", ") : "gone"}  written ${agoText({ at: each.modified, now })}`
     ),
     ...(A.isReadonlyArrayNonEmpty(found.hooks)
       ? [`HOOKS  other pre-push hooks are running: pid ${A.join(A.map(found.hooks, String), ", ")}`]
