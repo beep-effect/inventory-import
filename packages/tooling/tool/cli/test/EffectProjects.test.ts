@@ -44,7 +44,7 @@ const fixture = Effect.fnUntraced(function* ({
     ".oxlintrc.sort-imports.jsonc",
     ".oxlintrc.type-imports.jsonc",
     ".oxfmtrc.json",
-    ".oxfmtrc.scratchpad.mjs"
+    "oxfmt.scratchpad.config.ts"
   ]
   const configs = yield* Effect.forEach(
     fixConfigs,
@@ -57,6 +57,7 @@ const fixture = Effect.fnUntraced(function* ({
       [compilerProfileSource]: changeProfile(profile),
       "package.json": json({ name: "compiler-witness", type: "module", workspaces: ["packages/*"] }),
       ".gitignore": "node_modules/\n",
+      "tsconfig.config.json": json({ extends: "./tsconfig.base.json", include: ["oxfmt.scratchpad.config.ts"] }),
       [scratchConfig]: json({ extends: extendsProfile, include: ["experiments"] }),
       [source]: dataLast
     },

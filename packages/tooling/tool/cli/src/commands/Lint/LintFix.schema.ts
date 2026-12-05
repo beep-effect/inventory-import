@@ -108,7 +108,7 @@ export const lintFixPlan = (input: LintFixInput): LintFixPlan => {
     LintFixStep.make({
       label: "oxfmt (scratchpad TypeScript)",
       tool: "oxfmt",
-      args: ["-c", ".oxfmtrc.scratchpad.mjs", ...batch]
+      args: ["-c", "oxfmt.scratchpad.config.ts", ...batch]
     })
   )
   const oxlint = A.flatMap(oxlintFixers, ({ label, flags }) =>

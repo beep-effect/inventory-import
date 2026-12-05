@@ -4,9 +4,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+
 import config from "./.oxfmtrc.json" with { type: "json" }
 
 export default {
   ...config,
-  ignorePatterns: config.ignorePatterns.filter((pattern) => pattern !== "scratchpad/**")
+  ignorePatterns: A.filter(config.ignorePatterns, (pattern) => pattern !== "scratchpad/**")
 }
