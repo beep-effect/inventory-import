@@ -147,8 +147,10 @@ describe("the row place", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const flags = yield* S.decodeEffect(DecisionFlags)({ out: false, kept: true, accepted: [], reverted: ["unit"] })
       expect(flags).toMatchObject({ out: false, kept: true, accepted: [], reverted: ["unit"], edits: {} })
-      expect(yield* S.encodeEffect(DecisionFlags)(flags)).toEqual({ kept: true, reverted: ["unit"] })
-      expect(yield* S.encodeEffect(DecisionFlags)(DecisionFlags.make({ out: true, accepted: ["name"] }))).toEqual({
+      const restored = yield* S.encodeEffect(DecisionFlags)(flags)
+      expect(restored).toEqual({ kept: true, reverted: ["unit"] })
+      const created = yield* S.encodeEffect(DecisionFlags)(DecisionFlags.make({ out: true, accepted: ["name"] }))
+      expect(created).toEqual({
         out: true,
         accepted: ["name"]
       })
