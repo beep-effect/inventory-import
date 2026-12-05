@@ -1,17 +1,19 @@
-name: Regenerate and compile identity chain examples
+name: Measure the catalog import removal endpoint
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
 permissions:
   contents: read
+env:
+  FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  verify:
+  measured:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 045a3a578abefe6aff1a6a4364c856dc6f1b0c93
+          ref: b243f850bdfbcc3352413aa2a0f5228032e33f9c
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -20,25 +22,19 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - working-directory: packages/tooling/tool/cli
-        run: bun run examples:write
-      - name: Confirm every corrected import was regenerated
-        working-directory: packages/tooling/tool/cli
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - name: Run package tests and measure its source
+        working-directory: packages/catalog/domain
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Save all measured results for the owning package
+        env:
+          OWNER: packages/catalog/domain
         run: |
-          for n in {7..16}; do
-            file="test/doc-examples/commands/Laws/internal/identityChains.$n.ts"
-            grep -F 'import { child }' "$file" | grep -F '/tryCode.ts"'
-          done
-      - name: Type-check all generated identityChains examples with the package compiler options
-        working-directory: packages/tooling/tool/cli
-        run: |
-          echo '{"extends":"./tsconfig.test.json","include":["test/doc-examples/commands/Laws/internal/identityChains.*.ts"]}' > tsconfig.identity-examples.json
-          bunx --no-install tsrs -p tsconfig.identity-examples.json
-      - name: Run the generated examples
-        working-directory: packages/tooling/tool/cli
-        run: bun run test test/doc-examples/commands/Laws/internal/identityChains.test.ts
+          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: generated-identity-chain-examples
-          path: packages/tooling/tool/cli/test/doc-examples/commands/Laws/internal/identityChains.*.ts
+          name: measured-catalog-removal
+          path: |
+            ${{ runner.temp }}/package-health.json
+            ${{ runner.temp }}/coverage/coverage-final.json
