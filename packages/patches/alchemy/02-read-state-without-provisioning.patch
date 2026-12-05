@@ -1,5 +1,5 @@
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy-489dac8.tgz
 Upstream: not yet reported
 Why: A state inspection outside CI may initialize, converge or upgrade the configured state store.
  CI disables saved-profile authentication, which the export needs on a workstation.

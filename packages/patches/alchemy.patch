@@ -1,5 +1,5 @@
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy-489dac8.tgz
 Upstream: not yet reported
 Why: Per-event OTLP metric exporters use the process default registry and the current event's start time.
   Independent model Worker runtimes can then export unrelated cumulative totals under the same labels,
@@ -294,7 +294,7 @@ index 058d47d..93f36ea 100644
      Effect.catchCause((cause) =>
        Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty())),
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy-489dac8.tgz
 Upstream: not yet reported
 Why: A state inspection outside CI may initialize, converge or upgrade the configured state store.
  CI disables saved-profile authentication, which the export needs on a workstation.
@@ -496,7 +496,7 @@ diff --git a/lib/State/Provisioning.d.ts b/lib/State/Provisioning.d.ts
  export declare const storeName: (name: string) => Effect.Effect<string, never, never> | Effect.Effect<never, StateStoreError, never>;
  export interface StoreRef {
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy-489dac8.tgz
 Upstream: not yet reported
 Why: A separate inspection can approve a different plan, and a retained plan row alone cannot prove its
  physical resource still exists. Require protected nodes and live provider checks on the exact plan that

@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-489dac8.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3861
 Why: The prover reads `State.make({...})` of a struct as the fields written and nothing more, where the library's
   `make` adds each field left out that has a constructor default (`Schema.withConstructorDefault`, and the tag of

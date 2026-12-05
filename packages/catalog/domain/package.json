@@ -45,7 +45,7 @@
     "verify": "vitest run --project verify"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
+    "@alchemy.run/domain": "2.0.0-beta.88-489dac8",
     "@beep/csv": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
@@ -54,7 +54,7 @@
     "@beep/xlsx": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
     "@inventory/kernel": "workspace:*",
-    "alchemy": "2.0.0-beta.88-480c28e",
+    "alchemy": "2.0.0-beta.88-489dac8",
     "effect": "catalog:",
     "jsonc-parser": "3.3.1"
   },

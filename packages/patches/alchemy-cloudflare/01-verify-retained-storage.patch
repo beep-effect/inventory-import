@@ -1,5 +1,5 @@
 Package: @alchemy.run/cloudflare
-Applies-to: vendor/alchemy/alchemy.run-cloudflare-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-cloudflare-489dac8.tgz
 Upstream: not yet reported
 Why: The pinned providers can recover missing resources by name or create. A guarded deploy must verify
  the D1 UUID and the Worker's immutable script ID, named Durable Object bindings and owned storage.

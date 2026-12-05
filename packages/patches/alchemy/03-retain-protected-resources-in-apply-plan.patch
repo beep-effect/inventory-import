@@ -1,5 +1,5 @@
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy-489dac8.tgz
 Upstream: not yet reported
 Why: A separate inspection can approve a different plan, and a retained plan row alone cannot prove its
  physical resource still exists. Require protected nodes and live provider checks on the exact plan that

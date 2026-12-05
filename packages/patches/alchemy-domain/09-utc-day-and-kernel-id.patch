@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-489dac8.tgz
 Upstream: not yet reported
 Why: The allowance uses UTC midnights and kernel IDs. Symbolic UTC day rounding uses floor division before
   and after the epoch. The prover reads the named UTC-midnight check with JavaScript Date's range, and the

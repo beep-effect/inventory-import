@@ -1,5 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-480c28e.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-489dac8.tgz
 Upstream: not yet reported
 Why: A live read dropped its read parameter when the API address already included a query.
 Remove-when: Socket requests replace the read parameter, preserve other query options, omit fragments and leave HTTP RPC addresses intact.

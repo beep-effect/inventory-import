@@ -12,7 +12,7 @@
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `480c28e` of the library's `main`, pinned on 2026-12-04: 21 packages, 42.2 MB as files.
+The commit is `489dac8` of the library's `main`, pinned on 2026-12-05: 21 packages, 42.2 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
