@@ -134,7 +134,8 @@ const exact = (value: unknown): O.Option<BigDecimal.BigDecimal> =>
         : O.none()
 
 // The digits of a decimal at a scale at least its own, as a whole number of that scale's units.
-const unitsAt = (value: BigDecimal.BigDecimal, scale: number): bigint => value.value * 10n ** BigInt(scale - value.scale)
+const unitsAt = (value: BigDecimal.BigDecimal, scale: number): bigint =>
+  value.value * 10n ** BigInt(scale - value.scale)
 
 // Whole digits of a decimal: 0 for |x| < 1.
 const wholeDigits = (value: BigDecimal.BigDecimal): number => {
@@ -156,11 +157,7 @@ const decimalFits = (type: PropertyType, value: BigDecimal.BigDecimal): boolean 
 // so a sum of bytes, shorts or whole numbers is bounded as a safe whole number (decision integer-is-a-safe-integer),
 // not by the column's own narrower range; a sum of longs as a long; a sum of floats or doubles must be finite (held as
 // `floatTotal` says).
-const sumOf = (
-  type: PropertyType,
-  values: A.NonEmptyReadonlyArray<unknown>,
-  unit: O.Option<string>
-): TotalValue => {
+const sumOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
   const tag = type.type
   const value = (scalar: TotalScalar, as: PropertyTypeKind) => TotalValue.cases.Value.make({ value: scalar, as, unit })
   const outOfRange = (as: PropertyTypeKind) => TotalValue.cases.OutOfRange.make({ calculation: "Sum", as })
@@ -168,7 +165,12 @@ const sumOf = (
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Sum" })
     // Added in the order the rows are held, whatever the sort, so a sort never changes the total.
-    return floatTotal(tag, "Sum", A.reduce(numbers, 0, (sum, found) => sum + found), unit)
+    return floatTotal(
+      tag,
+      "Sum",
+      A.reduce(numbers, 0, (sum, found) => sum + found),
+      unit
+    )
   }
   const decimals = A.getSomes(A.map(values, exact))
   // A value that is not a number this arithmetic reads (a list) is never added as 0.
@@ -202,7 +204,11 @@ const statedDecimals = (type: PropertyType): O.Option<number> => (type.type === 
 // An average of a column whose type states no decimals is exact division rounded once, half to even, at two decimals
 // more than the most any value holds (an Integer's to 2; of floats and doubles, a double, printed with every digit it
 // holds), as decisions/2026-12-04-an-average-of-whole-numbers-shows-two-decimals.md says.
-const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+const averageOf = (
+  type: PropertyType,
+  values: A.NonEmptyReadonlyArray<unknown>,
+  unit: O.Option<string>
+): TotalValue => {
   if (isFloatKind(type.type)) {
     const numbers = A.filter(values, P.isNumber)
     if (A.isReadonlyArrayEmpty(numbers)) return TotalValue.cases.NotNumbers.make({ calculation: "Avg" })
@@ -222,7 +228,9 @@ const averageOf = (type: PropertyType, values: A.NonEmptyReadonlyArray<unknown>,
   const total = A.reduce(decimals, 0n, (sum, found) => sum + unitsAt(found, held))
   const count = BigInt(decimals.length)
   const average =
-    scale >= held ? halfEven(total * 10n ** BigInt(scale - held), count) : halfEven(total, count * 10n ** BigInt(held - scale))
+    scale >= held
+      ? halfEven(total * 10n ** BigInt(scale - held), count)
+      : halfEven(total, count * 10n ** BigInt(held - scale))
   return TotalValue.cases.Value.make({
     value: BigDecimal.normalize(BigDecimal.make(average, scale)),
     as: "Decimal",
@@ -247,7 +255,11 @@ const ordered = (column: TotalColumn, values: ReadonlyArray<unknown>): ReadonlyA
 // The mean is exact for whole numbers, longs and decimals (half of a sum has at most one more decimal: 1 and 2 give
 // 1.5) and a / 2 + b / 2 as a double for floats and doubles (no overflow); a whole-number median is drawn as a decimal,
 // since it may carry .5.
-const medianOf = (column: TotalColumn, values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>): TotalValue => {
+const medianOf = (
+  column: TotalColumn,
+  values: A.NonEmptyReadonlyArray<unknown>,
+  unit: O.Option<string>
+): TotalValue => {
   const tag = column.type.type
   const sorted = ordered(column, values)
   const lower = sorted[Math.floor((sorted.length - 1) / 2)]
@@ -276,13 +288,10 @@ const extremeOf = (
 ): TotalValue => {
   const sorted = ordered(column, values)
   const found = highest ? A.last(sorted) : A.head(sorted)
-  return O.match(
-    O.filter(found, isTotalScalar),
-    {
-      onNone: () => TotalValue.cases.NotSet.make({}),
-      onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
-    }
-  )
+  return O.match(O.filter(found, isTotalScalar), {
+    onNone: () => TotalValue.cases.NotSet.make({}),
+    onSome: (scalar) => TotalValue.cases.Value.make({ value: scalar, as: column.type.type, unit })
+  })
 }
 
 const isTotalScalar = S.is(TotalScalar)
@@ -307,18 +316,23 @@ const equalsOf = (type: PropertyType, locale: string): ((self: unknown, that: un
       Array: ({ elementType }) => {
         const element = equalsOf(elementType, locale)
         return (self: unknown, that: unknown) =>
-          A.isArray(self) && A.isArray(that) && self.length === that.length && A.every(self, (item, at) => element(item, that[at]))
+          A.isArray(self) &&
+          A.isArray(that) &&
+          self.length === that.length &&
+          A.every(self, (item, at) => element(item, that[at]))
       },
-      Struct: ({ fields }) => (self: unknown, that: unknown) =>
-        P.isObject(self) &&
-        P.isObject(that) &&
-        A.every(fields, (field) => {
-          const left = fieldOf(self, field.apiName)
-          const right = fieldOf(that, field.apiName)
-          return O.isSome(left) && O.isSome(right)
-            ? equalsOf(field.dataType, locale)(left.value, right.value)
-            : O.isNone(left) && O.isNone(right)
-        })
+      Struct:
+        ({ fields }) =>
+        (self: unknown, that: unknown) =>
+          P.isObject(self) &&
+          P.isObject(that) &&
+          A.every(fields, (field) => {
+            const left = fieldOf(self, field.apiName)
+            const right = fieldOf(that, field.apiName)
+            return O.isSome(left) && O.isSome(right)
+              ? equalsOf(field.dataType, locale)(left.value, right.value)
+              : O.isNone(left) && O.isNone(right)
+          })
     },
     (scalarType) =>
       O.match(sortable(scalarType, locale), {
@@ -337,7 +351,10 @@ const equalsOf = (type: PropertyType, locale: string): ((self: unknown, that: un
  */
 export const sameInItsUnit =
   (equals: (self: unknown, that: unknown) => boolean) =>
-  (self: { readonly value: unknown; readonly unit: O.Option<string> }, that: { readonly value: unknown; readonly unit: O.Option<string> }): boolean =>
+  (
+    self: { readonly value: unknown; readonly unit: O.Option<string> },
+    that: { readonly value: unknown; readonly unit: O.Option<string> }
+  ): boolean =>
     equals(self.value, that.value) && sameUnit(self.unit, that.unit)
 
 const sameUnit = O.makeEquivalence(Str.Equivalence)
@@ -385,7 +402,9 @@ export const calculate: {
   const filled = filledCells(cells, column.type)
   const values = A.map(filled, (cell) => O.getOrUndefined(cell.value))
   const counted = (count: number, of: O.Option<number>) => TotalValue.cases.Counted.make({ count, of })
-  const ofValues = (read: (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>) => TotalValue): TotalValue =>
+  const ofValues = (
+    read: (values: A.NonEmptyReadonlyArray<unknown>, unit: O.Option<string>) => TotalValue
+  ): TotalValue =>
     A.isReadonlyArrayNonEmpty(values)
       ? Result.match(column.readsUnit ? likeWithLike(filled) : Result.succeed(O.none<string>()), {
           onFailure: (mixed): TotalValue => mixed,

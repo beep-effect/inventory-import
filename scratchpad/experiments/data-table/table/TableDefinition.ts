@@ -24,8 +24,8 @@ import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { FormatViolation, ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import { ConditionKind } from "./Condition.ts"
-import { HeldRepresentation } from "./HeldRepresentation.ts"
 import { FormatParameters } from "./FormatChoice.ts"
+import { HeldRepresentation } from "./HeldRepresentation.ts"
 import { FilterInput } from "./Offers.ts"
 import { TableKeep } from "./TableAddress.ts"
 import { ColumnLayout } from "./TableView.ts"
@@ -415,7 +415,9 @@ export class TableOpening extends S.Opaque<TableOpening, { readonly brand: uniqu
     ),
     quickFacets: S.Array(PropertyApiName.annotateKey({ description: "A column with a quick filter." })).pipe(
       S.check(S.isUnique({ message: "A quick filter names a column twice" })),
-      S.annotateKey({ description: "The columns with a quick filter in the toolbar, in its order; none when not said." }),
+      S.annotateKey({
+        description: "The columns with a quick filter in the toolbar, in its order; none when not said."
+      }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
     ),
@@ -514,7 +516,10 @@ const openingNamesColumns = S.makeFilter(
 
 const alwaysShownDoesNotStepAside = S.makeFilter(
   ({ columns, opening }: { readonly columns: ReadonlyArray<ColumnDefinition>; readonly opening: TableOpening }) =>
-    A.every(columns, (column) => !O.isSome(column.opening.stepsAside) || !A.contains(opening.alwaysShown, column.property)),
+    A.every(
+      columns,
+      (column) => !O.isSome(column.opening.stepsAside) || !A.contains(opening.alwaysShown, column.property)
+    ),
   {
     title: "An always-shown column stays visible",
     description: "A column that stays visible has no place in the queue to step aside.",
@@ -639,8 +644,9 @@ export const DefinitionProblem = S.TaggedUnion({
     actual: PropertyType.pipe(S.annotateKey({ description: "The type the row has." })),
     expectedPresence: Presence.pipe(S.annotateKey({ description: "Whether the cell requires the field." })),
     actualPresence: Presence.pipe(S.annotateKey({ description: "Whether the row requires the field." })),
-    path: S.Array(S.String.annotateKey({ description: "A field name or list element marker." }))
-      .pipe(S.annotateKey({ description: "The path inside the read field where the mismatch occurs." })),
+    path: S.Array(S.String.annotateKey({ description: "A field name or list element marker." })).pipe(
+      S.annotateKey({ description: "The path inside the read field where the mismatch occurs." })
+    ),
     expectedHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the cell expects the field to be held." })),
     actualHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the row holds the field, when known." }))
   },

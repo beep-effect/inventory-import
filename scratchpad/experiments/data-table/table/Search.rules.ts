@@ -42,10 +42,8 @@ export const fold = (locale: string): ((text: string) => string) =>
 export const wordsOf: {
   (locale: string): (text: string) => ReadonlyArray<string>
   (text: string, locale: string): ReadonlyArray<string>
-} = dual(
-  2,
-  (text: string, locale: string): ReadonlyArray<string> =>
-    pipe(Str.trim(text), Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
+} = dual(2, (text: string, locale: string): ReadonlyArray<string> =>
+  pipe(Str.trim(text), Str.split(/\s+/u), A.filter(Str.isNonEmpty), A.map(fold(locale)))
 )
 
 /**
@@ -88,20 +86,28 @@ export const matchesSearch: {
     locale: string
   ): (words: ReadonlyArray<string>) => (row: Row) => boolean
   <Row>(words: ReadonlyArray<string>, columns: ReadonlyArray<SearchColumn<Row>>, locale: string): (row: Row) => boolean
-} = dual(3, <Row>(
-  words: ReadonlyArray<string>,
-  columns: ReadonlyArray<SearchColumn<Row>>,
-  locale: string
-): ((row: Row) => boolean) => {
-  if (A.isReadonlyArrayEmpty(words)) {
-    return () => true
+} = dual(
+  3,
+  <Row>(
+    words: ReadonlyArray<string>,
+    columns: ReadonlyArray<SearchColumn<Row>>,
+    locale: string
+  ): ((row: Row) => boolean) => {
+    if (A.isReadonlyArrayEmpty(words)) {
+      return () => true
+    }
+    const folded = fold(locale)
+    return (row) => {
+      const haystack = folded(
+        A.join(
+          A.flatMap(columns, (column) => column.texts(row)),
+          " "
+        )
+      )
+      return A.every(words, (word) => Str.includes(word)(haystack))
+    }
   }
-  const folded = fold(locale)
-  return (row) => {
-    const haystack = folded(A.join(A.flatMap(columns, (column) => column.texts(row)), " "))
-    return A.every(words, (word) => Str.includes(word)(haystack))
-  }
-})
+)
 
 const isText = (type: PropertyType): boolean =>
   PropertyType.matchOrElse(

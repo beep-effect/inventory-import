@@ -15,11 +15,10 @@ import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "./Condition.ts"
-import { FilterMenuRow } from "./FilterMenu.ts"
-import type { RowDraft, RowKey } from "./FilterMenu.ts"
-import type { PropertyDescription } from "./Metadata.ts"
-import type { ResolvedColumn } from "./Resolve.ts"
 import { daysOfInstantFilter, holdsInstants, instantFilterOfDays } from "./DayOnInstant.rules.ts"
+import type { RowDraft, RowKey } from "./FilterMenu.ts"
+import { FilterMenuRow } from "./FilterMenu.ts"
+import type { PropertyDescription } from "./Metadata.ts"
 import {
   conditionOfDraft,
   conditionsOf,
@@ -29,6 +28,7 @@ import {
   toFilter,
   withConditions
 } from "./QueryEdit.rules.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 import type { TableQuery } from "./TableQuery.ts"
 
 const isNoValue = S.is(NoValueOperator)
@@ -124,19 +124,17 @@ export const textsFor: {
 export const rowFrom: {
   (key: RowKey, draft: RowDraft): (column: { readonly property: PropertyDescription }) => FilterMenuRow
   (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow
-} = dual(
-  3,
-  (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow =>
-    holdsInstants(column) && !isNoValue(draft.operator)
-      ? // A day picked against instants: the bounds of that day, as today's reads it.
-        O.match(instantFilterOfDays(PropertyApiName.make(column.property.name), draft.operator, draft.texts), {
-          onSome: (filter) => FilterMenuRow.cases.Applied.make({ key, filter }),
-          onNone: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
-        })
-      : Result.match(conditionOfDraft(column, draft.operator, draft.texts), {
-          onSuccess: (condition) => FilterMenuRow.cases.Applied.make({ key, filter: toFilter(condition) }),
-          onFailure: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
-        })
+} = dual(3, (column: { readonly property: PropertyDescription }, key: RowKey, draft: RowDraft): FilterMenuRow =>
+  holdsInstants(column) && !isNoValue(draft.operator)
+    ? // A day picked against instants: the bounds of that day, as today's reads it.
+      O.match(instantFilterOfDays(PropertyApiName.make(column.property.name), draft.operator, draft.texts), {
+        onSome: (filter) => FilterMenuRow.cases.Applied.make({ key, filter }),
+        onNone: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
+      })
+    : Result.match(conditionOfDraft(column, draft.operator, draft.texts), {
+        onSuccess: (condition) => FilterMenuRow.cases.Applied.make({ key, filter: toFilter(condition) }),
+        onFailure: () => FilterMenuRow.cases.Pending.make({ key, ...draft })
+      })
 )
 
 /**
@@ -148,16 +146,14 @@ export const rowFrom: {
 export const queryOfRows: {
   (rows: ReadonlyArray<FilterMenuRow>, join: Join): (query: TableQuery) => TableQuery
   (query: TableQuery, rows: ReadonlyArray<FilterMenuRow>, join: Join): TableQuery
-} = dual(
-  3,
-  (query: TableQuery, rows: ReadonlyArray<FilterMenuRow>, join: Join): TableQuery =>
-    withConditions(
-      query,
-      join,
-      A.filterMap(rows, (row): Result.Result<ObjectFilter, void> =>
-        FilterMenuRow.guards.Applied(row) ? Result.succeed(row.filter) : Result.failVoid
-      )
+} = dual(3, (query: TableQuery, rows: ReadonlyArray<FilterMenuRow>, join: Join): TableQuery =>
+  withConditions(
+    query,
+    join,
+    A.filterMap(rows, (row): Result.Result<ObjectFilter, void> =>
+      FilterMenuRow.guards.Applied(row) ? Result.succeed(row.filter) : Result.failVoid
     )
+  )
 )
 
 /**

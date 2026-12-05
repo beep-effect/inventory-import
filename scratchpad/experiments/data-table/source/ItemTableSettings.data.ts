@@ -10,8 +10,8 @@ import { quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLay
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { NumberFormat, PropertyOrConstant, ValueFormat } from "../core/ValueFormat/index.ts"
-import { FlagWords, FormatParameters } from "../table/FormatChoice.ts"
 import { everyDigitOptions } from "../table/FormatChoice.rules.ts"
+import { FlagWords, FormatParameters } from "../table/FormatChoice.ts"
 import { TableKeep } from "../table/TableAddress.ts"
 
 const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
@@ -51,8 +51,21 @@ export const laidOut = (id: ColumnId) => ({
 
 /** The visible Items columns in display order. */
 export const itemsColumnOrder = [
-  "name", "sku", "category", "uom", "unitCost", "quantityOnHand", "reorderPoint", "isActive",
-  "lotTracked", "tags", "firstReceivedOn", "discontinuedOn", "dimensions", "vendors", "createdAt"
+  "name",
+  "sku",
+  "category",
+  "uom",
+  "unitCost",
+  "quantityOnHand",
+  "reorderPoint",
+  "isActive",
+  "lotTracked",
+  "tags",
+  "firstReceivedOn",
+  "discontinuedOn",
+  "dimensions",
+  "vendors",
+  "createdAt"
 ] as const satisfies ReadonlyArray<ColumnId>
 
 /** The Items table keeps its state at the root address. */

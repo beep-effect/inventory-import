@@ -124,7 +124,11 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
           )}
         </Button>
       </FacetedTrigger>
-      <FacetedContent aria-label={labels?.dialog ?? `${props.title} filter`} dir={dir} className="w-auto max-w-80 min-w-50">
+      <FacetedContent
+        aria-label={labels?.dialog ?? `${props.title} filter`}
+        dir={dir}
+        className="w-auto max-w-80 min-w-50"
+      >
         <FacetedInput placeholder={props.title} />
         <FacetedList className="max-h-full">
           <FacetedEmpty>{labels?.empty ?? "No results found."}</FacetedEmpty>

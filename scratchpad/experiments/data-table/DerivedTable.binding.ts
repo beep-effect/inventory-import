@@ -10,16 +10,17 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import type * as AsyncResult from "effect/reactivity/AsyncResult"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import type * as Atom from "effect/reactivity/Atom"
 
 import type * as React from "react"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import type { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import { $I } from "./internal/identity.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import type { Facet } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
@@ -30,7 +31,6 @@ import type { TableQuery } from "./table/TableQuery.ts"
 import type { ColumnPin } from "./table/TableView.ts"
 import type { TableView } from "./table/TableView.ts"
 import type { TableSummary } from "./table/Totals.ts"
-import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 
 /**
  * How today's table draws a heading: its menu (`Menu`), the same with its label at the end for a column of numbers
@@ -143,27 +143,34 @@ export interface TableBinding<Row> extends MenuBinding {
  */
 export const openingOf = <Row>(table: DefinedTable<Row>) => {
   const { definition, metadata } = table
-  const heading = (plain: boolean, numeric: boolean): HeadingMode => plain ? "Label" : numeric ? "MenuEnd" : "Menu"
+  const heading = (plain: boolean, numeric: boolean): HeadingMode => (plain ? "Label" : numeric ? "MenuEnd" : "Menu")
   const propertyText = (name: string) => {
     const reader = A.findFirst(metadata.ordered, (column) => column.name === name)
-    return (row: Row): string => O.getOrElse(
-      O.filter(O.flatMap(reader, (found) => found.value(row)), P.isString),
-      () => ""
-    )
+    return (row: Row): string =>
+      O.getOrElse(
+        O.filter(
+          O.flatMap(reader, (found) => found.value(row)),
+          P.isString
+        ),
+        () => ""
+      )
   }
   return {
     quickFacets: definition.opening.quickFacets,
-    headings: R.fromEntries(A.map(
-      A.zip(table.columns, definition.columns),
-      ([column, specification]): readonly [string, HeadingMode] => [
+    headings: R.fromEntries(
+      A.map(A.zip(table.columns, definition.columns), ([column, specification]): readonly [string, HeadingMode] => [
         specification.property,
         heading(specification.opening.plainHeading, alignsRight(column.property.definition.dataType))
-      ]
-    )),
+      ])
+    ),
     alwaysShown: definition.opening.alwaysShown,
-    filterKinds: R.fromEntries(A.getSomes(A.map(definition.columns, ({ property, opening }) =>
-      O.map(opening.filterKind, (kind) => [property, kind] as const)
-    ))),
+    filterKinds: R.fromEntries(
+      A.getSomes(
+        A.map(definition.columns, ({ property, opening }) =>
+          O.map(opening.filterKind, (kind) => [property, kind] as const)
+        )
+      )
+    ),
     rangeFilters: definition.opening.rangeFilters,
     defaultOrder: definition.opening.order,
     rowKey: propertyText(metadata.objectType.primaryKey),

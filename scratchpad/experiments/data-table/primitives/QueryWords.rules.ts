@@ -96,23 +96,23 @@ const familyWords: { readonly [K in OperandFamily]: string } = {
 export const selectorLabel =
   (table: { readonly metadata: Pick<Metadata<never>, "objectType">; readonly columns: ReadonlyArray<NamedColumn> }) =>
   (selector: PropertySelector | string): SelectorLabel => {
-  const name = P.isString(selector)
-    ? selector
-    : PropertySelector.match(selector, {
-        Property: ({ apiName }): string => apiName,
-        StructField: ({ propertyApiName }) => propertyApiName,
-        TitleProperty: () => table.metadata.objectType.titleProperty,
-        PrimaryKeyProperty: () => table.metadata.objectType.primaryKey
-      })
-  const column = A.findFirst(table.columns, (candidate) => candidate.property.name === name)
-  return {
-    label: O.match(column, { onNone: () => name, onSome: (found) => found.label }),
-    kind: O.map(
-      A.findFirst(R.toEntries(table.metadata.objectType.properties), ([key]) => key === name),
-      ([, definition]) => operandType(definition.dataType).type
-    )
+    const name = P.isString(selector)
+      ? selector
+      : PropertySelector.match(selector, {
+          Property: ({ apiName }): string => apiName,
+          StructField: ({ propertyApiName }) => propertyApiName,
+          TitleProperty: () => table.metadata.objectType.titleProperty,
+          PrimaryKeyProperty: () => table.metadata.objectType.primaryKey
+        })
+    const column = A.findFirst(table.columns, (candidate) => candidate.property.name === name)
+    return {
+      label: O.match(column, { onNone: () => name, onSome: (found) => found.label }),
+      kind: O.map(
+        A.findFirst(R.toEntries(table.metadata.objectType.properties), ([key]) => key === name),
+        ([, definition]) => operandType(definition.dataType).type
+      )
+    }
   }
-}
 
 /**
  * What {@link selectorLabel} says of a selector.
@@ -156,6 +156,7 @@ export const refusalSentence: {
     },
     MetricNotAllowed: ({ metric, property }) =>
       `${metricWords[metric]} ${queryWords.notOffered.before} ${labelOf(property).label}${queryWords.notOffered.after}`,
-    GroupingNotAllowed: ({ property }) => `${groupWords.notGrouped.before} ${labelOf(property).label}${groupWords.notGrouped.after}`
+    GroupingNotAllowed: ({ property }) =>
+      `${groupWords.notGrouped.before} ${labelOf(property).label}${groupWords.notGrouped.after}`
   })
 )

@@ -26,7 +26,7 @@ import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
 import { Table, withDefinition } from "./table/Table.ts"
-import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "./table/TableAnnotations.ts"
+import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "./table/TableAnnotations.ts"
 import { ColumnOpening, TableOpening } from "./table/TableDefinition.ts"
 import { layoutOf } from "./table/TableOpening.rules.ts"
 import { ValueType } from "./table/ValueType.ts"
@@ -101,10 +101,24 @@ const everyTypeFormats = {
 }
 
 const everyTypeOrder = [
-  "name", "flag", "byte", "short", "integer", "long", "float", "double", "decimal", "day", "instant", "tags", "size"
+  "name",
+  "flag",
+  "byte",
+  "short",
+  "integer",
+  "long",
+  "float",
+  "double",
+  "decimal",
+  "day",
+  "instant",
+  "tags",
+  "size"
 ] as const
 const everyTypeOpening = {
-  quickFacets: ["flag"], rangeFilters: ["integer", "decimal", "day"], alwaysShown: ["name"]
+  quickFacets: ["flag"],
+  rangeFilters: ["integer", "decimal", "day"],
+  alwaysShown: ["name"]
 } as const
 
 const everyTypeColumn = (
@@ -145,17 +159,19 @@ const everyTypeFields = S.Struct({
  * @category data
  */
 export class EveryTypeRow extends S.Opaque<EveryTypeRow, { readonly brand: unique symbol }>()(
-  everyTypeFields.pipe($I.annotate("EveryTypeRow", {
-    description: "A row with one field of each data type",
-    dataTable: tableAnnotationFor(everyTypeFields)({
-      columns: everyTypeOrder,
-      opening: TableOpening.make({
-        quickFacets: A.map(everyTypeOpening.quickFacets, (name) => PropertyApiName.make(name)),
-        rangeFilters: A.map(everyTypeOpening.rangeFilters, (name) => PropertyApiName.make(name)),
-        alwaysShown: A.map(everyTypeOpening.alwaysShown, (name) => PropertyApiName.make(name))
+  everyTypeFields.pipe(
+    $I.annotate("EveryTypeRow", {
+      description: "A row with one field of each data type",
+      dataTable: tableAnnotationFor(everyTypeFields)({
+        columns: everyTypeOrder,
+        opening: TableOpening.make({
+          quickFacets: A.map(everyTypeOpening.quickFacets, (name) => PropertyApiName.make(name)),
+          rangeFilters: A.map(everyTypeOpening.rangeFilters, (name) => PropertyApiName.make(name)),
+          alwaysShown: A.map(everyTypeOpening.alwaysShown, (name) => PropertyApiName.make(name))
+        })
       })
     })
-  }))
+  )
 ) {}
 
 /**
@@ -228,9 +244,9 @@ const generated = (at: number): EveryTypeRow.Encoded => {
  *
  * @category data
  */
-export const everyTypeRows: Result.Result<ReadonlyArray<EveryTypeRow>, S.SchemaError> = S.decodeResult(S.Array(EveryTypeRow))(
-  A.makeBy(40, generated)
-)
+export const everyTypeRows: Result.Result<ReadonlyArray<EveryTypeRow>, S.SchemaError> = S.decodeResult(
+  S.Array(EveryTypeRow)
+)(A.makeBy(40, generated))
 
 /**
  * The row as metadata, through the schema adapter: the id the key, the name the title.
@@ -264,8 +280,7 @@ export const everyTypeTable = withDefinition(everyTypeMetadata, everyTypeKit, (m
     .column("instant", { label: "Timestamp", parameters: everyTypeFormats.instant, opening: { width: O.some(200) } })
     .column("tags", { label: "Array", opening: { width, listed: true } })
     .column("size", { label: "Struct", opening: { width } })
-    .opening(everyTypeOpening)
-    .definition
+    .opening(everyTypeOpening).definition
 })
 
 /** The opening layout read from the checked Every type definition. */
@@ -299,7 +314,10 @@ export const everyTypeWords: ReadonlyArray<CodeWords> = Result.match(everyTypeTa
 })
 
 // The companion's Encoded is the schema's own: a change to either fails here.
-const encodedAgrees: [typeof EveryTypeRow.Encoded, EveryTypeRow.Encoded] extends [EveryTypeRow.Encoded, typeof EveryTypeRow.Encoded]
+const encodedAgrees: [typeof EveryTypeRow.Encoded, EveryTypeRow.Encoded] extends [
+  EveryTypeRow.Encoded,
+  typeof EveryTypeRow.Encoded
+]
   ? true
   : never = true
 void encodedAgrees

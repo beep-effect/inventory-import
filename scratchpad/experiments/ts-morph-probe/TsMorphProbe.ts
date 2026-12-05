@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process"
+import { existsSync, readFileSync } from "node:fs"
+import { dirname, join, relative } from "node:path"
+
 /**
  * ts-morph-probe: can ts-morph 28, which bundles TypeScript 6, read this TypeScript 7 workspace? For every own source
  * file of every package under `packages/` and `apps/` (the kit's hashed files left out) it loads the package's
@@ -13,9 +17,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
 import * as Str from "effect/String"
-import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
-import { dirname, join, relative } from "node:path"
+
 import type { Node as MorphNode, SourceFile } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
 
@@ -76,12 +78,10 @@ export interface ProbeResult {
   readonly millis: number
 }
 
-const ownSources = PathFilter.select([
-  "**/src/**/*.ts",
-  "**/src/**/*.tsx",
-  PathFilter.exclude("**/*.d.ts", { subtree: "self" }),
-  "!**/node_modules/**"
-], { dot: true })
+const ownSources = PathFilter.select(
+  ["**/src/**/*.ts", "**/src/**/*.tsx", PathFilter.exclude("**/*.d.ts", { subtree: "self" }), "!**/node_modules/**"],
+  { dot: true }
+)
 
 const isOwnSource = (file: string): boolean => !PathFilter.excludes(ownSources, file)
 

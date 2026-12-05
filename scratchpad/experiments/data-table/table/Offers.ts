@@ -28,9 +28,7 @@ export const FilterInput = LiteralKit([
   "Contains",
   "Text",
   "Exact"
-]).pipe(
-  $I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." })
-)
+]).pipe($I.annotate("FilterInput", { description: "A control that writes filter leaves for one column." }))
 
 /**
  * Runtime type of {@link FilterInput}.

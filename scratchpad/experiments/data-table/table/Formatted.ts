@@ -22,10 +22,10 @@ import type { FormatContext } from "../core/ValueFormat/index.ts"
 import {
   FormatInput,
   FormatRefused,
-  formatValue,
   NumberFormat,
   NumberFormatOptions,
-  ValueFormat
+  ValueFormat,
+  formatValue
 } from "../core/ValueFormat/index.ts"
 import { shortestFloat } from "../primitives/CellFormat.rules.ts"
 import { Drawn } from "./Kit.ts"
@@ -78,11 +78,7 @@ export const formatInputOf: {
 
 // A sibling's text: a text, or a present option of one; an empty text is none (PF1, in `siblingText`).
 const textOf = (value: unknown): O.Option<string> =>
-  P.isString(value)
-    ? O.liftPredicate(value, Str.isNonEmpty)
-    : O.isOption(value)
-      ? O.flatMap(value, textOf)
-      : O.none()
+  P.isString(value) ? O.liftPredicate(value, Str.isNonEmpty) : O.isOption(value) ? O.flatMap(value, textOf) : O.none()
 
 /**
  * The reader's settings a rule reads besides the row: the app's locale, the reader's zone, and now.
@@ -113,13 +109,10 @@ export const readerSettings = (): ReaderSettings => ({ locale: "en-US", zone: re
 export const rowContext: {
   (settings: ReaderSettings): (row: unknown) => FormatContext
   (row: unknown, settings: ReaderSettings): FormatContext
-} = dual(
-  2,
-  (row: unknown, settings: ReaderSettings): FormatContext => ({
-    ...settings,
-    sibling: (name) => (P.hasProperty(row, name) ? textOf(row[name]) : O.none())
-  })
-)
+} = dual(2, (row: unknown, settings: ReaderSettings): FormatContext => ({
+  ...settings,
+  sibling: (name) => (P.hasProperty(row, name) ? textOf(row[name]) : O.none())
+}))
 
 // The printed text, with the same text on hover, as a plain-text cell has it.
 const Printed = (props: { readonly text: string }) => React.createElement("span", { title: props.text }, props.text)
@@ -143,13 +136,11 @@ export interface TypedValue {
 export const printFormatted: {
   (rule: ValueFormat, context: FormatContext): (cell: TypedValue) => Result.Result<string, FormatRefused>
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused>
-} = dual(
-  3,
-  (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused> =>
-    O.match(formatInputOf(cell.tag, cell.value), {
-      onNone: () => Result.fail(FormatRefused.make({ reason: "NotItsValue", text: `${cell.value}` })),
-      onSome: (input) => formatValue(input, rule, context)
-    })
+} = dual(3, (cell: TypedValue, rule: ValueFormat, context: FormatContext): Result.Result<string, FormatRefused> =>
+  O.match(formatInputOf(cell.tag, cell.value), {
+    onNone: () => Result.fail(FormatRefused.make({ reason: "NotItsValue", text: `${cell.value}` })),
+    onSome: (input) => formatValue(input, rule, context)
+  })
 )
 
 /**
@@ -161,13 +152,11 @@ export const printFormatted: {
 export const drawFormatted: {
   (rule: ValueFormat, context: FormatContext): (cell: TypedValue) => Drawn
   (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn
-} = dual(
-  3,
-  (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn =>
-    Result.match(printFormatted(cell, rule, context), {
-      onFailure: (refusal) => Drawn.Refused({ reason: refusal.reason, text: refusal.text }),
-      onSuccess: (text) => Drawn.Shown({ element: React.createElement(Printed, { text }) })
-    })
+} = dual(3, (cell: TypedValue, rule: ValueFormat, context: FormatContext): Drawn =>
+  Result.match(printFormatted(cell, rule, context), {
+    onFailure: (refusal) => Drawn.Refused({ reason: refusal.reason, text: refusal.text }),
+    onSuccess: (text) => Drawn.Shown({ element: React.createElement(Printed, { text }) })
+  })
 )
 
 // -----------------------------------------------------------------------------
@@ -185,7 +174,15 @@ const widened = (options: NumberFormatOptions, digits: number, least: number): N
     ? options
     : NumberFormatOptions.make({
         ...options,
-        maximumFractionDigits: O.some(Math.min(100, Math.max(digits, O.getOrElse(options.minimumFractionDigits, () => least))))
+        maximumFractionDigits: O.some(
+          Math.min(
+            100,
+            Math.max(
+              digits,
+              O.getOrElse(options.minimumFractionDigits, () => least)
+            )
+          )
+        )
       })
 
 /**
@@ -221,7 +218,10 @@ export const everyDigit: {
       )
     case "CustomUnit":
       return remade(
-        NumberFormat.cases.CustomUnit.make({ ...number, baseFormatOptions: widened(number.baseFormatOptions, digits, 0) })
+        NumberFormat.cases.CustomUnit.make({
+          ...number,
+          baseFormatOptions: widened(number.baseFormatOptions, digits, 0)
+        })
       )
     case "Affix":
       return remade(

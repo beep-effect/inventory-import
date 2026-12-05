@@ -243,4 +243,3 @@ export declare namespace UntypedField {
     readonly reason: UntypedReason.Encoded
   }
 }
-

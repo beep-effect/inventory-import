@@ -8,9 +8,9 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 
+import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import type { Category } from "@inventory/catalog-contract/values/Category.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
-import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import type { DimensionsShown } from "@inventory/catalog-web/Items/ItemText.rules"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
 import { day, when } from "@inventory/ui/Dates.rules"

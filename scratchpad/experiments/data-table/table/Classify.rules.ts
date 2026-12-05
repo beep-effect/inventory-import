@@ -23,7 +23,12 @@ import { SharedValueKind } from "../core/DataType/DataType.values.ts"
 import { StructFieldApiName, ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
 import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import type { Presence, PropertyType } from "../core/Property/Property.model.ts"
-import { ArrayType, PropertyType as PropertyTypes, StructFieldType, StructType } from "../core/Property/Property.model.ts"
+import {
+  ArrayType,
+  PropertyType as PropertyTypes,
+  StructFieldType,
+  StructType
+} from "../core/Property/Property.model.ts"
 import { DateValue, Day } from "../core/Value/Value.model.ts"
 import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
 import type { HeldRepresentation } from "./HeldRepresentation.ts"
@@ -128,7 +133,7 @@ export const heldRepresentation = (field: HeldField): HeldRepresentation => {
   if (!SchemaAST.isUnion(field)) return "Plain"
   const nullable = A.some(field.types, SchemaAST.isNull)
   const undefinable = A.some(field.types, SchemaAST.isUndefined)
-  return nullable ? (undefinable ? "Nullish" : "Nullable") : (undefinable ? "Undefinable" : "Plain")
+  return nullable ? (undefinable ? "Nullish" : "Nullable") : undefinable ? "Undefinable" : "Plain"
 }
 
 const heldValue = (field: SchemaAST.AST, representation: HeldRepresentation): SchemaAST.AST => {
@@ -157,56 +162,62 @@ interface HeldMismatch {
 export const heldMismatch: {
   (actual: HeldField, type: PropertyType, path: ReadonlyArray<string>): (expected: HeldField) => O.Option<HeldMismatch>
   (expected: HeldField, actual: HeldField, type: PropertyType, path: ReadonlyArray<string>): O.Option<HeldMismatch>
-} = dual(4, (
-  expected: HeldField,
-  actual: HeldField,
-  type: PropertyType,
-  path: ReadonlyArray<string>
-): O.Option<HeldMismatch> => {
-  const expectedHeld = heldRepresentation(expected)
-  const actualHeld = heldRepresentation(actual)
-  const compatible =
-    expectedHeld !== "Unknown" &&
-    (expectedHeld === actualHeld ||
-      (actualHeld === "Plain" && expectedHeld !== "Option") ||
-      (expectedHeld === "Nullish" && (actualHeld === "Nullable" || actualHeld === "Undefinable")))
-  const mayOmit = (field: HeldField): boolean => !P.isString(field) && SchemaAST.isOptional(field)
-  if (!compatible || (mayOmit(actual) && !mayOmit(expected))) {
-    return O.some({ expectedHeld, actualHeld, path })
-  }
-  if (!PropertyTypes.guards.Struct(type) && !PropertyTypes.guards.Array(type)) return O.none()
-  if (expected === actual) return O.none()
+} = dual(
+  4,
+  (expected: HeldField, actual: HeldField, type: PropertyType, path: ReadonlyArray<string>): O.Option<HeldMismatch> => {
+    const expectedHeld = heldRepresentation(expected)
+    const actualHeld = heldRepresentation(actual)
+    const compatible =
+      expectedHeld !== "Unknown" &&
+      (expectedHeld === actualHeld ||
+        (actualHeld === "Plain" && expectedHeld !== "Option") ||
+        (expectedHeld === "Nullish" && (actualHeld === "Nullable" || actualHeld === "Undefinable")))
+    const mayOmit = (field: HeldField): boolean => !P.isString(field) && SchemaAST.isOptional(field)
+    if (!compatible || (mayOmit(actual) && !mayOmit(expected))) {
+      return O.some({ expectedHeld, actualHeld, path })
+    }
+    if (!PropertyTypes.guards.Struct(type) && !PropertyTypes.guards.Array(type)) return O.none()
+    if (expected === actual) return O.none()
 
-  const wanted = P.isString(expected) ? O.none() : O.some(heldValue(expected, expectedHeld))
-  const found = P.isString(actual) ? O.none() : O.some(heldValue(actual, actualHeld))
-  if (PropertyTypes.guards.Array(type)) {
-    const element = (field: O.Option<SchemaAST.AST>) =>
-      field.pipe(O.filter(SchemaAST.isArrays), O.flatMap((array) => A.head(array.rest)))
-    return heldMismatch(
-      O.getOrElse(element(wanted), (): HeldField => "Unknown"),
-      O.getOrElse(element(found), (): HeldField => "Unknown"),
-      type.elementType,
-      A.append(path, "[]")
+    const wanted = P.isString(expected) ? O.none() : O.some(heldValue(expected, expectedHeld))
+    const found = P.isString(actual) ? O.none() : O.some(heldValue(actual, actualHeld))
+    if (PropertyTypes.guards.Array(type)) {
+      const element = (field: O.Option<SchemaAST.AST>) =>
+        field.pipe(
+          O.filter(SchemaAST.isArrays),
+          O.flatMap((array) => A.head(array.rest))
+        )
+      return heldMismatch(
+        O.getOrElse(element(wanted), (): HeldField => "Unknown"),
+        O.getOrElse(element(found), (): HeldField => "Unknown"),
+        type.elementType,
+        A.append(path, "[]")
+      )
+    }
+    const wantedStruct = O.filter(wanted, SchemaAST.isObjects)
+    const foundStruct = O.filter(found, SchemaAST.isObjects)
+    if (O.isNone(wantedStruct) || O.isNone(foundStruct)) {
+      return O.some({
+        expectedHeld: O.isNone(wantedStruct) ? "Unknown" : expectedHeld,
+        actualHeld: O.isNone(foundStruct) ? "Unknown" : actualHeld,
+        path
+      })
+    }
+    const member = (node: SchemaAST.Objects, name: string): HeldField =>
+      A.findFirst(node.propertySignatures, (field) => field.name === name).pipe(
+        O.map((signature) => signature.type),
+        O.getOrElse((): HeldField => "Unknown")
+      )
+    return A.findFirst(type.fields, ({ apiName, dataType }) =>
+      heldMismatch(
+        member(wantedStruct.value, apiName),
+        member(foundStruct.value, apiName),
+        dataType,
+        A.append(path, apiName)
+      )
     )
   }
-  const wantedStruct = O.filter(wanted, SchemaAST.isObjects)
-  const foundStruct = O.filter(found, SchemaAST.isObjects)
-  if (O.isNone(wantedStruct) || O.isNone(foundStruct)) {
-    return O.some({
-      expectedHeld: O.isNone(wantedStruct) ? "Unknown" : expectedHeld,
-      actualHeld: O.isNone(foundStruct) ? "Unknown" : actualHeld,
-      path
-    })
-  }
-  const member = (node: SchemaAST.Objects, name: string): HeldField =>
-    A.findFirst(node.propertySignatures, (field) => field.name === name).pipe(
-      O.map((signature) => signature.type),
-      O.getOrElse((): HeldField => "Unknown")
-    )
-  return A.findFirst(type.fields, ({ apiName, dataType }) =>
-    heldMismatch(member(wantedStruct.value, apiName), member(foundStruct.value, apiName), dataType, A.append(path, apiName))
-  )
-})
+)
 
 const stringLiterals = (asts: ReadonlyArray<SchemaAST.AST>): O.Option<A.NonEmptyReadonlyArray<string>> => {
   const literals = A.flatMap(asts, (ast) => (SchemaAST.isLiteral(ast) && P.isString(ast.literal) ? [ast.literal] : []))
@@ -223,7 +234,11 @@ const samePath = A.makeEquivalence(Str.Equivalence)
 // scalar or a struct value type says what it is), and a union of shapes (a struct value type, such as a tagged union
 // of classes). A recursive tree, a tuple, an index signature, a field of no table type, or a refusal below the node
 // stays refused whatever the identifier says.
-const settles = (refused: A.NonEmptyReadonlyArray<UntypedField>, path: ReadonlyArray<string>, declared: PropertyTypeKind) => {
+const settles = (
+  refused: A.NonEmptyReadonlyArray<UntypedField>,
+  path: ReadonlyArray<string>,
+  declared: PropertyTypeKind
+) => {
   const [first, ...more] = refused
   return (
     A.isReadonlyArrayEmpty(more) &&
@@ -343,10 +358,8 @@ const structField = (
 export const symbolKey: {
   (path: ReadonlyArray<string>): (key: symbol) => Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
   (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>>
-} = dual(
-  2,
-  (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> =>
-    refused(A.append(path, String(key)), { _tag: "SymbolKey", description: O.fromUndefinedOr(key.description) })
+} = dual(2, (key: symbol, path: ReadonlyArray<string>): Result.Result<never, A.NonEmptyReadonlyArray<UntypedField>> =>
+  refused(A.append(path, String(key)), { _tag: "SymbolKey", description: O.fromUndefinedOr(key.description) })
 )
 
 type ClassifiedFields = Result.Result<ReadonlyArray<StructFieldType>, A.NonEmptyReadonlyArray<UntypedField>>
@@ -379,8 +392,10 @@ export const classifyStructFields: {
 
 // A value inside a value that may be absent, or an element of a list, must itself be present: a cell cannot tell two
 // absences apart, and a list's empty slot has no column.
-const absentInside = (path: ReadonlyArray<string>) => (classified: Classified): Classify =>
-  classified.presence === "Required" ? Result.succeed(nullable(classified)) : refuse(path, { _tag: "NestedAbsence" })
+const absentInside =
+  (path: ReadonlyArray<string>) =>
+  (classified: Classified): Classify =>
+    classified.presence === "Required" ? Result.succeed(nullable(classified)) : refuse(path, { _tag: "NestedAbsence" })
 
 const noTableType = (path: ReadonlyArray<string>) => (node: SchemaAST.AST) =>
   refuse(path, { _tag: "NoTableType", astTag: node._tag })
@@ -410,7 +425,9 @@ const structural = (ast: SchemaAST.AST, valueTypes: ValueTypes, path: ReadonlyAr
       BigInt: () => Result.succeed(scalar("Long")),
       Boolean: () => Result.succeed(scalar("Boolean")),
       Literal: (node) =>
-        P.isString(node.literal) ? Result.succeed(withOptions([node.literal])) : refuse(path, { _tag: "NonStringLiterals" }),
+        P.isString(node.literal)
+          ? Result.succeed(withOptions([node.literal]))
+          : refuse(path, { _tag: "NonStringLiterals" }),
       Enum: (node) => {
         const values = A.filter(
           A.map(node.enums, ([, value]) => value),

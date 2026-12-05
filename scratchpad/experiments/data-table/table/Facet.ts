@@ -123,7 +123,9 @@ export const Facet = S.TaggedUnion({
   Bounds: {
     property,
     min: S.Option(ScalarValue).annotateKey({ description: "The lowest value, encoded; none when every row is blank." }),
-    max: S.Option(ScalarValue).annotateKey({ description: "The highest value, encoded; none when every row is blank." }),
+    max: S.Option(ScalarValue).annotateKey({
+      description: "The highest value, encoded; none when every row is blank."
+    }),
     blank: RowCount.annotateKey({ description: "How many rows have no value." })
   }
 }).pipe($I.annotate("Facet", { description: "What a source counted for one column: its values or its bounds." }))

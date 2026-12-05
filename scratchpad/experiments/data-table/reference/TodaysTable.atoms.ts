@@ -1,3 +1,4 @@
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 /**
  * The "Today's" reference tab's state: which tab shows, and the rows today's table is given (the same sample's rows the
  * derived table holds). Deleting the `reference/` folder and the switch removes the tab.
@@ -5,13 +6,13 @@
  * @packageDocumentation
  */
 import * as Atom from "effect/reactivity/Atom"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+
 import { sampleRows } from "../DataTable.atoms.ts"
 import { $I } from "../internal/identity.ts"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 /**
  * The tabs: the derived table, today's `ListTable` over the same rows for comparison, and the derived table of every

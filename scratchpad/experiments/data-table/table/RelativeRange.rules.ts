@@ -11,10 +11,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import * as Filter from "../core/Filter/index.ts"
+import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import type { Metadata } from "./Metadata.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { RelativeRange, WithinRange } from "./RelativeRange.ts"
 import { TableQuery } from "./TableQuery.ts"
 
@@ -55,7 +55,11 @@ export const daysOf: {
 } = dual(2, (range: RelativeRange, today: string): RangeDays => rangeDays[range](dayAt(today)))
 
 // The filter of one column kept within its range today.
-const rangeFilter = <Row>(metadata: Metadata<Row>, today: string, { property, range }: WithinRange): Filter.ObjectFilter => {
+const rangeFilter = <Row>(
+  metadata: Metadata<Row>,
+  today: string,
+  { property, range }: WithinRange
+): Filter.ObjectFilter => {
   const days = daysOf(range, today)
   const type = O.map(
     A.findFirst(metadata.ordered, (reader) => reader.name === property),
@@ -88,7 +92,12 @@ export const withinFilter: {
     today: string,
     except: O.Option<PropertyApiName>
   ): (query: TableQuery) => O.Option<Filter.ObjectFilter>
-  <Row>(query: TableQuery, metadata: Metadata<Row>, today: string, except: O.Option<PropertyApiName>): O.Option<Filter.ObjectFilter>
+  <Row>(
+    query: TableQuery,
+    metadata: Metadata<Row>,
+    today: string,
+    except: O.Option<PropertyApiName>
+  ): O.Option<Filter.ObjectFilter>
 } = dual(
   4,
   <Row>(
@@ -126,4 +135,5 @@ export const resolveWithin: {
         where: query.where.pipe(O.toArray, A.append(ranges), Filter.every, O.some),
         within: []
       })
-  }))
+  })
+)

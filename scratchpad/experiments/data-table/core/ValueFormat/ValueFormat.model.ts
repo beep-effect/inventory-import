@@ -318,14 +318,11 @@ const isOrdered = (minimum: O.Option<number>, maximum: O.Option<number>): boolea
  */
 export const IntlDigitBounds = S.makeFilterGroup<NumberFormatOptions>(
   [
-    S.makeFilter(
-      (options) => S.is(IntegerDigitCount)(options.minimumIntegerDigits),
-      {
-        title: "Integer Digit Count",
-        description: "A minimum integer digit count that is a whole number from 1 to 21.",
-        message: "minimumIntegerDigits must be a whole number from 1 to 21"
-      }
-    ),
+    S.makeFilter((options) => S.is(IntegerDigitCount)(options.minimumIntegerDigits), {
+      title: "Integer Digit Count",
+      description: "A minimum integer digit count that is a whole number from 1 to 21.",
+      message: "minimumIntegerDigits must be a whole number from 1 to 21"
+    }),
     S.makeFilter(
       (options) =>
         S.is(FractionDigitCount)(options.minimumFractionDigits) &&
@@ -600,28 +597,22 @@ export declare namespace NumberFormatStandard {
 }
 
 const FixedValueKey = S.String.check(
-  S.isPattern(
-    /^-?[0-9]+$/,
-    {
-      title: "Fixed Value Key",
-      description: "An integer written in base ten, the stored number a label stands for.",
-      message: "Expected an integer key such as 1 or -3"
-    }
-  )
+  S.isPattern(/^-?[0-9]+$/, {
+    title: "Fixed Value Key",
+    description: "An integer written in base ten, the stored number a label stands for.",
+    message: "Expected an integer key such as 1 or -3"
+  })
 )
 
 // The wire guarantees integer keys. A record schema with a restricted key silently drops the keys
 // that do not match, so the guarantee is checked on the encoded record, where every key is visible.
 const FixedValueLabels = S.Record(S.String, S.String)
   .check(
-    S.isPropertyNames(
-      FixedValueKey,
-      {
-        title: "Fixed Value Keys",
-        description: "A label table whose every key is an integer written in base ten.",
-        message: "Every key of a fixed-value table must be an integer"
-      }
-    )
+    S.isPropertyNames(FixedValueKey, {
+      title: "Fixed Value Keys",
+      description: "A label table whose every key is an integer written in base ten.",
+      message: "Every key of a fixed-value table must be an integer"
+    })
   )
   .pipe(S.decodeTo(S.Record(FixedValueKey, S.String)))
 

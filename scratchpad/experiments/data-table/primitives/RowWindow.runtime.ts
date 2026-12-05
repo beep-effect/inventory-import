@@ -12,8 +12,8 @@ import * as O from "effect/Option"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { BodyLineKind, LinePitch, ScrollBand } from "../table/RowWindow.ts"
 import { measuredPitch, scrollBand, scrollStepLines } from "../table/RowWindow.rules.ts"
+import type { BodyLineKind, LinePitch, ScrollBand } from "../table/RowWindow.ts"
 import { gridMarks } from "./GridRegion.runtime.ts"
 
 /**
@@ -52,9 +52,10 @@ const pitches = (body: Element): ReadonlyArray<{ readonly kind: BodyLineKind; re
  * @category effects
  */
 export const rowWindowKit: {
-  (atoms: { readonly band: Atom.Writable<ScrollBand>; readonly pitch: Atom.Writable<LinePitch> }): (
-    registry: AtomRegistry.AtomRegistry
-  ) => RowWindowKit
+  (atoms: {
+    readonly band: Atom.Writable<ScrollBand>
+    readonly pitch: Atom.Writable<LinePitch>
+  }): (registry: AtomRegistry.AtomRegistry) => RowWindowKit
   (
     registry: AtomRegistry.AtomRegistry,
     atoms: { readonly band: Atom.Writable<ScrollBand>; readonly pitch: Atom.Writable<LinePitch> }

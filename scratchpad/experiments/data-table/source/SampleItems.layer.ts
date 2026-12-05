@@ -9,9 +9,9 @@ import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowR
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import {
+  ReviewedRow,
   firstDecisions,
   noHistory,
-  ReviewedRow,
   review,
   ruleFixes
 } from "@inventory/catalog-domain/Review/Review.rules"

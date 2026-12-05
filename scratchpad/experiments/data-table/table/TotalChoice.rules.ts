@@ -12,8 +12,8 @@ import * as O from "effect/Option"
 import type { PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { PropertyOrConstant, ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
-import { GroupLevel } from "./Group.ts"
 import { groups } from "./Group.rules.ts"
+import { GroupLevel } from "./Group.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
 import { shownColumns } from "./TableView.rules.ts"
 import type { TableView } from "./TableView.ts"
@@ -105,12 +105,14 @@ export const summaryRequestOf: {
   return SummaryRequest.make({
     totals: A.getSomes(
       A.map(shown, ({ viewed, column }) =>
-        O.map(O.filter(viewed.total, (total) => offers(column, total)), (calculation) =>
-          TotalRequest.make({
-            property: viewed.property,
-            calculation,
-            unit: O.flatMap(column.format, unitSiblingOf)
-          })
+        O.map(
+          O.filter(viewed.total, (total) => offers(column, total)),
+          (calculation) =>
+            TotalRequest.make({
+              property: viewed.property,
+              calculation,
+              unit: O.flatMap(column.format, unitSiblingOf)
+            })
         )
       )
     ),

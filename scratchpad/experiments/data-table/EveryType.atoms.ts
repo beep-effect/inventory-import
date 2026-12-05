@@ -9,15 +9,15 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
-import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
-import { everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "./EveryType.data.tsx"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
+import { everyTypeRows, everyTypeSearch, everyTypeTable, everyTypeWords } from "./EveryType.data.tsx"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import type { Facet } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
-import { TableKeep } from "./table/TableAddress.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
-import { facetRequestsOf } from "./table/TableOpening.rules.ts"
+import { TableKeep } from "./table/TableAddress.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
+import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { TableSource } from "./table/TableSource.ts"
 import type { TableView } from "./table/TableView.ts"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
@@ -103,10 +103,11 @@ export const everyTypeShown = Atom.make((get): Effect.Effect<TableRows<EveryType
 export const everyTypeFacets = Atom.make((get): Effect.Effect<ReadonlyArray<Facet>, unknown> =>
   Result.match(get(heldSource), {
     onFailure: () => Effect.fail("unread" as const),
-    onSuccess: (source) => A.match(facetRequests, {
-      onEmpty: () => Effect.succeed([]),
-      onNonEmpty: (requests) => source.facets(get(everyTypeQuery), requests)
-    })
+    onSuccess: (source) =>
+      A.match(facetRequests, {
+        onEmpty: () => Effect.succeed([]),
+        onNonEmpty: (requests) => source.facets(get(everyTypeQuery), requests)
+      })
   })
 )
 

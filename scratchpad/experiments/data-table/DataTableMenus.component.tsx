@@ -15,6 +15,7 @@ import type * as Atom from "effect/reactivity/Atom"
 
 import type { MenuBinding, MenuColumn } from "./DerivedTable.binding.ts"
 import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
+import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import type { ScalarValue } from "./core/Value/Value.model.ts"
 import { DataTableDateFilter } from "./primitives/DataTableDateFilter.component.tsx"
 import type { FilterMenuColumn } from "./primitives/DataTableFilterMenu.component.tsx"
@@ -29,14 +30,10 @@ import { relativeWords } from "./primitives/RelativeWords.data.ts"
 import { ConditionKind } from "./table/Condition.ts"
 import { holdsInstants } from "./table/DayOnInstant.rules.ts"
 import { Facet } from "./table/Facet.ts"
-import { FilterMenuRow } from "./table/FilterMenu.ts"
-import type { RowDraft } from "./table/FilterMenu.ts"
 import { menuFields, replaceRow, rowFrom } from "./table/FilterMenu.rules.ts"
+import type { RowDraft } from "./table/FilterMenu.ts"
+import { FilterMenuRow } from "./table/FilterMenu.ts"
 import { groups } from "./table/Group.rules.ts"
-import type { ResolvedColumn } from "./table/Resolve.ts"
-import { groupRowsBy } from "./table/TableView.rules.ts"
-import type { TableView } from "./table/TableView.ts"
-import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import {
   chooseOrder,
   conditionKindOf,
@@ -47,12 +44,15 @@ import {
   rangeChosen,
   setDays,
   setInstantDays,
-  setWithin,
   setOrderBy,
   setRangeOf,
+  setWithin,
   withinChosen
 } from "./table/QueryEdit.rules.ts"
 import { RelativeRange } from "./table/RelativeRange.ts"
+import type { ResolvedColumn } from "./table/Resolve.ts"
+import { groupRowsBy } from "./table/TableView.rules.ts"
+import type { TableView } from "./table/TableView.ts"
 
 const isRange = S.is(RelativeRange)
 
@@ -93,10 +93,10 @@ export const SortMenu = (props: { readonly table: MenuBinding }) => {
   const columns = A.filterMap(props.table.columns, (column) =>
     column.sortable ? Result.succeed({ id: column.property.name, label: column.label }) : Result.failVoid
   )
-  const keys = A.map(
-    orderShown(query, props.table.defaultOrder),
-    (ordering): SortMenuKey => ({ id: ordering.property, direction: O.getOrElse(ordering.direction, () => "Asc") })
-  )
+  const keys = A.map(orderShown(query, props.table.defaultOrder), (ordering): SortMenuKey => ({
+    id: ordering.property,
+    direction: O.getOrElse(ordering.direction, () => "Asc")
+  }))
   return (
     <DataTableSortMenu
       columns={columns}
@@ -140,7 +140,14 @@ export const GroupMenu = (props: {
       )}
       keys={view.groupBy}
       align="end"
-      onChange={(keys) => setView(groupRowsBy(view, A.map(keys, (key) => PropertyApiName.make(key))))}
+      onChange={(keys) =>
+        setView(
+          groupRowsBy(
+            view,
+            A.map(keys, (key) => PropertyApiName.make(key))
+          )
+        )
+      }
     />
   )
 }
@@ -151,25 +158,28 @@ export const GroupMenu = (props: {
 
 // The fields the menu offers, in the table's column order (`menuFields`), each comparison in today's words.
 const filterColumns = (table: MenuBinding, facets: ReadonlyArray<Facet>): ReadonlyArray<FilterMenuColumn> =>
-  A.filterMap(menuFields(table.columns, (column) => kindOf(table, column)), ({ column, kind, operators: offered }) => {
-    const operators = A.filterMap(offered, (operator) =>
-      Result.fromOption(
-        O.map(operatorWord(kind, operator), (label) => ({ value: operator, label })),
-        () => undefined
+  A.filterMap(
+    menuFields(table.columns, (column) => kindOf(table, column)),
+    ({ column, kind, operators: offered }) => {
+      const operators = A.filterMap(offered, (operator) =>
+        Result.fromOption(
+          O.map(operatorWord(kind, operator), (label) => ({ value: operator, label })),
+          () => undefined
+        )
       )
-    )
-    if (!A.isReadonlyArrayNonEmpty(operators)) return Result.failVoid
-    const options = O.match(valuesOf(facets, column.property.name), {
-      onNone: () => [],
-      onSome: (facet) =>
-        A.map(facet.values, (entry) => ({
-          value: String(entry.value),
-          label: wordsFor(column, entry.value),
-          count: entry.count
-        }))
-    })
-    return Result.succeed({ id: column.property.name, label: column.label, kind, operators, options })
-  })
+      if (!A.isReadonlyArrayNonEmpty(operators)) return Result.failVoid
+      const options = O.match(valuesOf(facets, column.property.name), {
+        onNone: () => [],
+        onSome: (facet) =>
+          A.map(facet.values, (entry) => ({
+            value: String(entry.value),
+            label: wordsFor(column, entry.value),
+            count: entry.count
+          }))
+      })
+      return Result.succeed({ id: column.property.name, label: column.label, kind, operators, options })
+    }
+  )
 
 /**
  * Today's Filter menu over the query's conditions.

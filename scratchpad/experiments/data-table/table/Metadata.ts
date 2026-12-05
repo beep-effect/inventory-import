@@ -15,9 +15,9 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
+import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
 import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
-import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
 import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import type { Presence } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
@@ -280,7 +280,14 @@ export class Metadata<Row> {
       return { name, definition, get, value: (row) => O.map(get(row), value), reads: O.isSome(reading) }
     })
     const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
-    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered, valueTypes, derived, held)
+    return new Metadata<Row>(
+      objectType,
+      properties as unknown as Metadata<Row>["properties"],
+      ordered,
+      valueTypes,
+      derived,
+      held
+    )
   }
 
   /**
@@ -351,9 +358,13 @@ export class Metadata<Row> {
       }),
       ValueTypes.empty,
       [],
-      R.fromEntries(A.map(R.toEntries(spec.properties), ([name, property]) =>
-        [PropertyApiName.make(name), property.presence === "Required" ? "Plain" : "Option"] as const
-      ))
+      R.fromEntries(
+        A.map(
+          R.toEntries(spec.properties),
+          ([name, property]) =>
+            [PropertyApiName.make(name), property.presence === "Required" ? "Plain" : "Option"] as const
+        )
+      )
     )
   }
 
@@ -386,7 +397,7 @@ export class Metadata<Row> {
       A.appendAll(metadata.derived, derived.entries),
       {
         ...metadata.held,
-        ...R.map(added, (property): HeldField => property.presence === "Required" ? "Plain" : "Option")
+        ...R.map(added, (property): HeldField => (property.presence === "Required" ? "Plain" : "Option"))
       }
     )
   }
@@ -415,14 +426,12 @@ export class Metadata<Row> {
     const omitted = O.getOrElse(O.fromUndefinedOr(options.omit), (): ReadonlyArray<string> => [])
     const results = A.flatMap(
       ast.propertySignatures,
-      (signature): Array<
-        Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>
-      > =>
-      P.isSymbol(signature.name)
-        ? [symbolKey(signature.name, [])]
-        : P.isString(signature.name) && !A.contains(omitted, signature.name)
-          ? [field(signature.name, signature, valueTypes)]
-          : []
+      (signature): Array<Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>> =>
+        P.isSymbol(signature.name)
+          ? [symbolKey(signature.name, [])]
+          : P.isString(signature.name) && !A.contains(omitted, signature.name)
+            ? [field(signature.name, signature, valueTypes)]
+            : []
     )
     const refused = A.flatten(A.getFailures(results))
     if (A.isReadonlyArrayNonEmpty(refused)) {
@@ -431,9 +440,8 @@ export class Metadata<Row> {
     const fields = A.getSuccesses(results)
     const properties = R.fromEntries(A.map(fields, ([name, definition]) => [name, definition] as const))
     const held = R.fromEntries(A.map(fields, ([name, , representation]) => [name, representation] as const))
-    const apiName = O.getOrElse(
-      O.flatMap(O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)), decodeObjectName),
-      () => ObjectTypeApiName.make("Row")
+    const apiName = O.getOrElse(O.flatMap(O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)), decodeObjectName), () =>
+      ObjectTypeApiName.make("Row")
     )
     return pipe(
       O.all({

@@ -15,14 +15,14 @@ import { itemsAround, itemsTable } from "./DataTable.data.tsx"
 import { everyTypeKeep, everyTypeSummaryOf } from "./EveryType.atoms.ts"
 import { everyTypeAround, everyTypeTable } from "./EveryType.data.tsx"
 import { columnFormats } from "./table/FormatChoice.rules.ts"
-import { keptView } from "./table/TableKeep.atoms.ts"
-import type { ViewChoices } from "./table/TableKeep.atoms.ts"
 import { groupableColumns } from "./table/Group.rules.ts"
-import { calculationsOf } from "./table/TotalChoice.rules.ts"
-import { initialView } from "./table/TableView.rules.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
-import type { ColumnLayout, TableView } from "./table/TableView.ts"
+import type { ViewChoices } from "./table/TableKeep.atoms.ts"
+import { keptView } from "./table/TableKeep.atoms.ts"
 import { layoutOf } from "./table/TableOpening.rules.ts"
+import { initialView } from "./table/TableView.rules.ts"
+import type { ColumnLayout, TableView } from "./table/TableView.ts"
+import { calculationsOf } from "./table/TotalChoice.rules.ts"
 
 // Each column's format choices, by id, its calculations and the columns that may be grouped, which an address's
 // `format`, `total` and `group` are read against; none when the table failed.
@@ -36,10 +36,11 @@ const choicesOf = <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>): ViewChoice
 })
 
 const opensAt = (layout: A.NonEmptyReadonlyArray<ColumnLayout>, around: number) =>
-  Atom.keepAlive(Atom.make(
-    (get): TableView =>
+  Atom.keepAlive(
+    Atom.make((get): TableView =>
       initialView(layout, get.once(isNarrow) ? Number.POSITIVE_INFINITY : get.once(contentWidth), around)
-  ))
+    )
+  )
 
 /** The Items view and its reset point, opened at the page's width. */
 export const itemsViewBinding = Result.map(itemsTable, (table) => {

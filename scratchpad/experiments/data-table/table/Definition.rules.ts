@@ -78,12 +78,7 @@ const derivedProblems = (definition: TableDefinition, row: RowFacts): Problems =
   })
 }
 
-const cellProblems = (
-  column: PropertyApiName,
-  type: PropertyType,
-  entry: CellEntry,
-  row: RowFacts
-): Problems => [
+const cellProblems = (column: PropertyApiName, type: PropertyType, entry: CellEntry, row: RowFacts): Problems => [
   ...(samePropertyType(type, entry.type)
     ? []
     : [problem.CellForAnotherType.make({ column, cell: entry.name, registered: entry.type, property: type })]),
@@ -92,13 +87,22 @@ const cellProblems = (
       onNone: (): Problems => [problem.CellReadsMissing.make({ column, cell: entry.name, field })],
       onSome: ({ dataType: actual, presence: actualPresence }): Problems => {
         const found = O.getOrElse(R.get(row.held, field), (): HeldField => "Unknown")
-        const mismatch = samePropertyType(actual, expected) &&
-          (actualPresence !== "Optional" || expectedPresence === "Optional")
-          ? heldMismatch(wanted, found, expected, [])
-          : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
-        return A.map(O.toArray(mismatch), (held) => problem.CellReadIncompatible.make({
-          column, cell: entry.name, field, expected, actual, expectedPresence, actualPresence, ...held
-        }))
+        const mismatch =
+          samePropertyType(actual, expected) && (actualPresence !== "Optional" || expectedPresence === "Optional")
+            ? heldMismatch(wanted, found, expected, [])
+            : O.some({ expectedHeld: heldRepresentation(wanted), actualHeld: heldRepresentation(found), path: [] })
+        return A.map(O.toArray(mismatch), (held) =>
+          problem.CellReadIncompatible.make({
+            column,
+            cell: entry.name,
+            field,
+            expected,
+            actual,
+            expectedPresence,
+            actualPresence,
+            ...held
+          })
+        )
       }
     })
   )
@@ -129,10 +133,15 @@ const columnProblems = (
       A.contains(offered, "Contains")
     : dataType !== "Struct" && facet
   const parameterSiblings = A.flatMap(
-    A.getSomes([parameters.currency, parameters.unit, parameters.standardUnit, parameters.zone,
+    A.getSomes([
+      parameters.currency,
+      parameters.unit,
+      parameters.standardUnit,
+      parameters.zone,
       O.flatMap(parameters.affix, (affix) => affix.prefix),
-      O.flatMap(parameters.affix, (affix) => affix.postfix)]),
-    (source) => source.type === "PropertyType" ? [source.propertyApiName] : []
+      O.flatMap(parameters.affix, (affix) => affix.postfix)
+    ]),
+    (source) => (source.type === "PropertyType" ? [source.propertyApiName] : [])
   )
 
   return [
@@ -152,8 +161,7 @@ const columnProblems = (
       problem.ParameterRefused.make({ column, violation })
     ),
     ...A.flatMap(O.toArray(opening.filterKind), (kind) =>
-      kind === conditionKindOf(definition) ||
-      (kind === "Select" && facet)
+      kind === conditionKindOf(definition) || (kind === "Select" && facet)
         ? []
         : [problem.FilterKindNotFor.make({ column, kind, dataType })]
     ),
@@ -193,8 +201,7 @@ export const checkDefinition: {
     ...A.flatMap(definition.columns, (column) =>
       O.match(R.get(properties, column.property), {
         onNone: (): Problems => [problem.ColumnNotInRow.make({ column: column.property })],
-        onSome: (property) =>
-          columnProblems(column, property, row, kit, definition.opening)
+        onSome: (property) => columnProblems(column, property, row, kit, definition.opening)
       })
     ),
     ...A.flatMap(definition.opening.order, ({ property: column }) =>
@@ -205,9 +212,17 @@ export const checkDefinition: {
   ]
   return A.match(problems, {
     onNonEmpty: (all) => Result.fail(all),
-    onEmpty: () => Result.succeed(new Checked(definition, row, kit, A.flatMap(definition.columns, ({ property }) =>
-      isAddressKey(property) ? [DefinitionNote.cases.NameIsAKey.make({ column: property })] : []
-    )))
+    onEmpty: () =>
+      Result.succeed(
+        new Checked(
+          definition,
+          row,
+          kit,
+          A.flatMap(definition.columns, ({ property }) =>
+            isAddressKey(property) ? [DefinitionNote.cases.NameIsAKey.make({ column: property })] : []
+          )
+        )
+      )
   })
 })
 

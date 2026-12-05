@@ -29,11 +29,8 @@ import * as S from "effect/Schema"
  * @category constants
  * @since 0.0.0
  */
-export const RecursiveArraySizeHint = S.makeFilter<ReadonlyArray<unknown>>(
-  () => true,
-  {
-    title: "Recursive array size hint",
-    description: "Caps derived arbitrary child arrays at two elements without constraining decoded values.",
-    arbitraryConstraint: { maxLength: 2 }
-  }
-)
+export const RecursiveArraySizeHint = S.makeFilter<ReadonlyArray<unknown>>(() => true, {
+  title: "Recursive array size hint",
+  description: "Caps derived arbitrary child arrays at two elements without constraining decoded values.",
+  arbitraryConstraint: { maxLength: 2 }
+})

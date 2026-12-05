@@ -14,8 +14,8 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 
 import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
-import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import type { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
+import { orderable } from "../core/Ordering/Ordering.policy.ts"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
@@ -96,12 +96,10 @@ const scalars = (locale: string): { readonly [T in SharedValueKind]: Scalar } =>
 export const sortable: {
   (locale: string): (type: PropertyType) => O.Option<Scalar>
   (type: PropertyType, locale: string): O.Option<Scalar>
-} = dual(
-  2,
-  (type: PropertyType, locale: string): O.Option<Scalar> =>
-    PropertyType.guards.Array(type) || PropertyType.guards.Struct(type) || !orderable[type.type]
-      ? O.none()
-      : O.some(scalars(locale)[type.type])
+} = dual(2, (type: PropertyType, locale: string): O.Option<Scalar> =>
+  PropertyType.guards.Array(type) || PropertyType.guards.Struct(type) || !orderable[type.type]
+    ? O.none()
+    : O.some(scalars(locale)[type.type])
 )
 
 /**
@@ -112,10 +110,8 @@ export const sortable: {
 export const valueOrder: {
   (locale: string): (type: PropertyType) => O.Option<Order.Order<unknown>>
   (type: PropertyType, locale: string): O.Option<Order.Order<unknown>>
-} = dual(
-  2,
-  (type: PropertyType, locale: string): O.Option<Order.Order<unknown>> =>
-    O.map(sortable(type, locale), (found) => found.order)
+} = dual(2, (type: PropertyType, locale: string): O.Option<Order.Order<unknown>> =>
+  O.map(sortable(type, locale), (found) => found.order)
 )
 
 // A blank is a missing value (a missing key, null or `None`, which the reader removes), an empty text or an empty list
@@ -195,7 +191,9 @@ export interface OrderReading {
  *
  * @category constructors
  */
-export const codeWordsOf = <Row>(table: { readonly columns: ReadonlyArray<ResolvedColumn<Row>> }): ReadonlyArray<CodeWords> =>
+export const codeWordsOf = <Row>(table: {
+  readonly columns: ReadonlyArray<ResolvedColumn<Row>>
+}): ReadonlyArray<CodeWords> =>
   A.flatMap(table.columns, (column) =>
     O.match(column.words, {
       onNone: A.empty<CodeWords>,
@@ -214,17 +212,19 @@ export const codeWordsOf = <Row>(table: { readonly columns: ReadonlyArray<Resolv
 export const byWords: {
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
-} = dual(4, (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
-  O.match(
-    A.findFirst(PropertyType.guards.String(type) ? (reading.words ?? []) : [], (entry) => entry.property === name),
-    {
-      onNone: () => own,
-      onSome: (entry) =>
-        Order.mapInput(textOrder(reading.locale), (value: unknown) =>
-          O.getOrElse(entry.say(value), () => (P.isString(value) ? value : String(value)))
-        )
-    }
-  )
+} = dual(
+  4,
+  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
+    O.match(
+      A.findFirst(PropertyType.guards.String(type) ? (reading.words ?? []) : [], (entry) => entry.property === name),
+      {
+        onNone: () => own,
+        onSome: (entry) =>
+          Order.mapInput(textOrder(reading.locale), (value: unknown) =>
+            O.getOrElse(entry.say(value), () => (P.isString(value) ? value : String(value)))
+          )
+      }
+    )
 )
 
 /**
@@ -250,8 +250,10 @@ export const byWords: {
 export const groupOrder: {
   (name: string, type: PropertyType, reading: OrderReading): (own: Order.Order<unknown>) => Order.Order<unknown>
   (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown>
-} = dual(4, (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
-  PropertyType.guards.Boolean(type) ? Order.flip(own) : byWords(own, name, type, reading)
+} = dual(
+  4,
+  (own: Order.Order<unknown>, name: string, type: PropertyType, reading: OrderReading): Order.Order<unknown> =>
+    PropertyType.guards.Boolean(type) ? Order.flip(own) : byWords(own, name, type, reading)
 )
 
 const readerOf = <Row>(metadata: Metadata<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
@@ -270,23 +272,27 @@ export const orderFor: {
 } = dual(
   3,
   <Row>(metadata: Metadata<Row>, orderBy: ReadonlyArray<PropertyOrdering>, reading: OrderReading): Order.Order<Row> =>
-  Order.combineAll(
-    A.flatMap(orderBy, (key) =>
-      O.match(readerOf(metadata, key.property), {
-        onNone: A.empty<Order.Order<Row>>,
-        onSome: (reader) =>
-          O.match(sortable(reader.definition.dataType, reading.locale), {
-            onNone: A.empty<Order.Order<Row>>,
-            onSome: (found) => {
-              const read = (row: Row) => O.filter(reader.value(row), (value) => !isBlankFor(found.is)(O.some(value)))
-              return A.of(
-                keyOrder(read, byWords(found.order, key.property, reader.definition.dataType, reading), O.getOrElse(key.direction, () => "Asc") === "Desc")
-              )
-            }
-          })
-      })
+    Order.combineAll(
+      A.flatMap(orderBy, (key) =>
+        O.match(readerOf(metadata, key.property), {
+          onNone: A.empty<Order.Order<Row>>,
+          onSome: (reader) =>
+            O.match(sortable(reader.definition.dataType, reading.locale), {
+              onNone: A.empty<Order.Order<Row>>,
+              onSome: (found) => {
+                const read = (row: Row) => O.filter(reader.value(row), (value) => !isBlankFor(found.is)(O.some(value)))
+                return A.of(
+                  keyOrder(
+                    read,
+                    byWords(found.order, key.property, reader.definition.dataType, reading),
+                    O.getOrElse(key.direction, () => "Asc") === "Desc"
+                  )
+                )
+              }
+            })
+        })
+      )
     )
-  )
 )
 
 /**

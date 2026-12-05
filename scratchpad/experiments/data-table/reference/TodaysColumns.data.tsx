@@ -21,7 +21,10 @@ import { NotSet } from "@inventory/ui/NotSet.component"
 
 import { formatWhole } from "../primitives/CellFormat.rules.ts"
 
-const column = (id: keyof typeof widths, rest: Omit<ListColumn<StoredItem>, "id" | "label" | "width">): ListColumn<StoredItem> => ({
+const column = (
+  id: keyof typeof widths,
+  rest: Omit<ListColumn<StoredItem>, "id" | "label" | "width">
+): ListColumn<StoredItem> => ({
   id,
   label: labels[id],
   width: O.some(widths[id][0]),

@@ -14,13 +14,7 @@ import { itemsAround } from "./DataTable.data.tsx"
 import { everyTypeViewBinding, itemsViewBinding } from "./DataTableView.atoms.ts"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { openingOf } from "./DerivedTable.binding.ts"
-import {
-  everyTypeAll,
-  everyTypeFacets,
-  everyTypeQuery,
-  everyTypeRefused,
-  everyTypeShown
-} from "./EveryType.atoms.ts"
+import { everyTypeAll, everyTypeFacets, everyTypeQuery, everyTypeRefused, everyTypeShown } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround } from "./EveryType.data.tsx"
 import { queryWords } from "./primitives/QueryWords.data.ts"

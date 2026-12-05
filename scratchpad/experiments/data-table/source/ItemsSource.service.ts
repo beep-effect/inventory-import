@@ -2,8 +2,8 @@ import * as Context from "effect/Context"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-import { $I } from "../internal/identity.ts"
 import type { itemsDerived } from "../ItemsDerived.data.ts"
+import { $I } from "../internal/identity.ts"
 import type { RowOf, Without } from "../table/Metadata.ts"
 import type { TableSource } from "../table/TableSource.ts"
 

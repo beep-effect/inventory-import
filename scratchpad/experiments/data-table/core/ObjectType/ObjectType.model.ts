@@ -5,7 +5,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
-
 /** Object type metadata and its declared property lookups. */
 
 import { $I } from "../../internal/identity.ts"
@@ -44,22 +43,16 @@ const isPrimaryKeyKind = S.is(PrimaryKeyKind)
 
 const ObjectTypeKeyChecks = S.makeFilterGroup(
   [
-    S.makeFilter(
-      ({ primaryKey, properties }: ObjectTypeRecord) => R.has(properties, primaryKey),
-      {
-        title: "Primary Key Declared",
-        description: "An object type whose primary key names one of its declared properties.",
-        message: "The primary key must name a declared property"
-      }
-    ),
-    S.makeFilter(
-      ({ titleProperty, properties }: ObjectTypeRecord) => R.has(properties, titleProperty),
-      {
-        title: "Title Property Declared",
-        description: "An object type whose title property names one of its declared properties.",
-        message: "The title property must name a declared property"
-      }
-    ),
+    S.makeFilter(({ primaryKey, properties }: ObjectTypeRecord) => R.has(properties, primaryKey), {
+      title: "Primary Key Declared",
+      description: "An object type whose primary key names one of its declared properties.",
+      message: "The primary key must name a declared property"
+    }),
+    S.makeFilter(({ titleProperty, properties }: ObjectTypeRecord) => R.has(properties, titleProperty), {
+      title: "Title Property Declared",
+      description: "An object type whose title property names one of its declared properties.",
+      message: "The title property must name a declared property"
+    }),
     S.makeFilter(
       ({ primaryKey, properties }: ObjectTypeRecord) =>
         pipe(

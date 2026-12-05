@@ -48,7 +48,11 @@ export const movingSentence = (options: {
   readonly of: number
   readonly why?: keyof typeof columnWords.moving.within
 }): string => {
-  const said = sentence([options.label, columnWords.moving[options.step], columnWords.moving.position(options.place, options.of)])
+  const said = sentence([
+    options.label,
+    columnWords.moving[options.step],
+    columnWords.moving.position(options.place, options.of)
+  ])
   return options.why === undefined
     ? options.step === "lifted"
       ? `${said}. ${columnWords.moving.keys}`

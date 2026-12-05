@@ -1,0 +1,225 @@
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
+
+import * as ReactDOMServer from "react-dom/server"
+
+import { itemsTable } from "../../DataTable.data.tsx"
+import { EveryTypeRow, everyTypeKit, everyTypeMetadata, everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
+import { itemsDerived } from "../../ItemsDerived.data.ts"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { $I } from "../../internal/identity.ts"
+import { experimentKit } from "../../kit/ExperimentKit.data.ts"
+import { AnnotatedItemRow } from "../../source/AnnotatedItemRow.data.ts"
+import { itemsTableKeep } from "../../source/ItemTableSettings.data.ts"
+import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
+import { fileSamples } from "../../source/ScratchItems.query.ts"
+import { checkDefinition } from "../../table/Definition.rules.ts"
+import type { Drawn, Kit } from "../../table/Kit.ts"
+import { Metadata } from "../../table/Metadata.ts"
+import type { DefinedTable } from "../../table/Table.ts"
+import { Table } from "../../table/Table.ts"
+import { TableKeep } from "../../table/TableAddress.ts"
+import { ColumnAnnotation, definitionFromAnnotations, tableAnnotationFor } from "../../table/TableAnnotations.ts"
+import type { TableDefinition } from "../../table/TableDefinition.ts"
+import { ColumnOpening, TableOpening } from "../../table/TableDefinition.ts"
+import { layoutOf } from "../../table/TableOpening.rules.ts"
+
+const keep = TableKeep.cases.Local.make({})
+const opening = TableOpening.make({})
+const column = ColumnAnnotation.make({ opening: ColumnOpening.make({ width: O.some(123) }) })
+const named = S.Struct({
+  id: S.String,
+  name: S.String.annotateKey({
+    title: "Title as Written",
+    dataTableColumn: column
+  })
+})
+
+const refusal = (row: Parameters<typeof definitionFromAnnotations>[0]) =>
+  definitionFromAnnotations(row, keep).pipe(Result.flip, Result.getOrThrow)
+
+const materialize = <Row>(definition: TableDefinition, metadata: Metadata<Row>, kit: Kit) => {
+  const checked = Result.getOrThrow(checkDefinition(definition, metadata, kit))
+  return Result.getOrThrow(Table.fromDefinition(metadata, kit, checked))
+}
+
+const shape = ({ keep, opening, columns }: TableDefinition) => ({
+  keep,
+  opening,
+  columns: A.map(columns, ({ label: _, ...settings }) => settings)
+})
+
+const resolved = <Row>(table: DefinedTable<Row>) =>
+  A.map(table.columns, (column) => ({
+    property: column.property.name,
+    label: column.label,
+    from: column.from,
+    formats: column.formats,
+    filters: column.filters,
+    metrics: column.metrics,
+    groupings: column.groupings,
+    sortable: column.sortable,
+    problems: column.problems
+  }))
+
+const drawn = <Row>(table: DefinedTable<Row>, row: Row) =>
+  A.map(table.columns, (column) => {
+    const draw: Drawn = column.draw(row)
+    return draw._tag === "Shown" ? ReactDOMServer.renderToStaticMarkup(draw.element) : draw._tag
+  })
+
+describe("a row's default table annotations", () => {
+  it("uses the order and a decoded Option width from key annotations", () => {
+    const row = named.pipe(
+      $I.annotate("Names", {
+        description: "A named row",
+        dataTable: tableAnnotationFor(named)({ columns: ["name", "id"], opening })
+      })
+    )
+    const definition = row.pipe(definitionFromAnnotations(keep), Result.getOrThrow)
+    expect(definition.objectType).toBe("@inventory/scratchpad/Names")
+    expect(A.map(definition.columns, (column) => column.property)).toEqual(["name", "id"])
+    expect(A.map(definition.columns, (column) => column.opening.width)).toEqual([O.some(123), O.none()])
+    expect(A.map(definition.columns, (column) => column.label)).toEqual([O.none(), O.none()])
+  })
+
+  it("says a default is absent without reading the field annotations", () => {
+    expect(refusal(named)).toEqual([{ _tag: "TableAnnotationMissing" }])
+  })
+
+  it("distinguishes a table annotation hidden by a later check", () => {
+    const row = named.pipe(
+      $I.annotate("HiddenNames", {
+        description: "Names with a later row check",
+        dataTable: tableAnnotationFor(named)({ columns: ["name"], opening })
+      }),
+      S.check(S.makeFilter((row: typeof named.Type) => row.id.length > 0, { message: "A row needs an id" }))
+    )
+    expect(refusal(row)).toEqual([{ _tag: "TableAnnotationHidden" }])
+  })
+
+  it("names the listed field the row lacks and the annotated field the table excludes", () => {
+    const row = named.annotate({ dataTable: { columns: ["unknown", "id"], opening } })
+    expect(refusal(row)).toEqual([
+      { _tag: "ListedFieldMissing", field: "unknown" },
+      { _tag: "AnnotatedNotListed", field: "name" }
+    ])
+  })
+
+  it("refuses encoded settings in place of a decoded field annotation", () => {
+    const invalid = S.String.annotateKey({
+      // @ts-expect-error The annotation is decoded ColumnAnnotation data, including an Option width.
+      dataTableColumn: { opening: { width: 123 } }
+    })
+    const row = S.Struct({ name: invalid }).annotate({ dataTable: { columns: ["name"], opening } })
+    expect(refusal(row)).toEqual([{ _tag: "AnnotationNotRead", field: "name" }])
+  })
+
+  it("refuses a malformed table annotation and an invalid assembled opening separately", () => {
+    const malformed = named.annotate({
+      // @ts-expect-error The default table requires at least one named field.
+      dataTable: { columns: [], opening }
+    })
+    const invalidOpening = named.annotate({
+      dataTable: {
+        columns: ["name"],
+        opening: TableOpening.make({ alwaysShown: [PropertyApiName.make("id")] })
+      }
+    })
+    expect(refusal(malformed)).toEqual([{ _tag: "TableAnnotationNotRead" }])
+    expect(refusal(invalidOpening)).toMatchObject([
+      { _tag: "DefinitionNotRead", issue: expect.stringContaining("does not show") }
+    ])
+  })
+
+  it("keeps field annotations off value nodes and row annotations off keys at compile time", () => {
+    const wrongPlace = S.String.pipe(
+      $I.annotate("WrongPlace", {
+        description: "A field annotation belongs on a key",
+        // @ts-expect-error A field table annotation must use annotateKey.
+        dataTableColumn: column
+      })
+    )
+    const wrongKey = S.String.annotateKey({
+      // @ts-expect-error A row's default table belongs on its struct, rather than its keys.
+      dataTable: { columns: ["name"], opening }
+    })
+    const wrongName = tableAnnotationFor(named)({
+      // @ts-expect-error Authoring against the struct rejects column names absent from the row.
+      columns: ["misspelled"],
+      opening
+    })
+    expect([
+      wrongPlace.ast.annotations?.dataTableColumn,
+      wrongKey.ast.context?.annotations?.dataTable,
+      wrongName.columns
+    ]).toEqual([column, { columns: ["name"], opening }, ["misspelled"]])
+  })
+
+  it("materializes the Every type annotations with the builder's complete opening, offers and drawings", () => {
+    const definition = Result.getOrThrow(definitionFromAnnotations(EveryTypeRow, keep))
+    const fromFields = materialize(definition, Result.getOrThrow(everyTypeMetadata), everyTypeKit)
+    const builder = Result.getOrThrow(everyTypeTable)
+    expect(shape(definition)).toEqual(shape(builder.definition))
+    expect(layoutOf(definition)).toEqual(layoutOf(builder.definition))
+    expect(definition.objectType).toBe(builder.definition.objectType)
+    expect(definition.derived).toEqual(builder.definition.derived)
+    expect(resolved(fromFields)).toEqual(resolved(builder))
+    for (const row of Result.getOrThrow(everyTypeRows)) {
+      expect(drawn(fromFields, row)).toEqual(drawn(builder, row))
+    }
+  })
+})
+
+layer(scratchItemsLayer)("the annotated Items view", (it) => {
+  it.effect(
+    "draws both sample files with the builder's headings, format rules and offers",
+    Effect.fnUntraced(function* () {
+      const definition = Result.getOrThrow(definitionFromAnnotations(AnnotatedItemRow, itemsTableKeep))
+      const metadata = Result.getOrThrow(
+        Metadata.fromSchema(AnnotatedItemRow, experimentKit.valueTypes, {
+          primaryKey: "id",
+          titleProperty: "name",
+          omit: ["stocking"]
+        })
+      )
+      const fromFields = materialize(definition, metadata, experimentKit)
+      const builder = Result.getOrThrow(itemsTable)
+      expect(shape(definition)).toEqual(shape(builder.definition))
+      expect(layoutOf(definition)).toEqual(layoutOf(builder.definition))
+      expect(definition.objectType).toBe("@inventory/scratchpad/AnnotatedItemRow")
+      expect(definition.derived).toEqual([])
+      expect(builder.definition.derived).toEqual(itemsDerived.entries)
+      expect(resolved(fromFields)).toEqual(resolved(builder))
+      expect(
+        A.map(
+          A.filter(fromFields.columns, ({ property }) => property.name === "sku" || property.name === "uom"),
+          ({ label }) => label
+        )
+      ).toEqual(["SKU", "UoM"])
+
+      const api = yield* ScratchItemsApi.clientInProcess
+      const counts = yield* Effect.forEach(
+        fileSamples,
+        (sample) =>
+          api.ScratchItems.entries({ sample }).pipe(
+            Stream.runCollect,
+            Effect.map((rows) => {
+              for (const stored of rows) {
+                const row = itemsDerived.row(stored)
+                expect(drawn(fromFields, AnnotatedItemRow.make(row))).toEqual(drawn(builder, row))
+              }
+              return rows.length
+            })
+          ),
+        { concurrency: 1 }
+      )
+      expect(counts).toEqual([155, 25])
+    })
+  )
+})

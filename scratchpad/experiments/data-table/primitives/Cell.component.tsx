@@ -23,7 +23,15 @@ import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavi
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { isBlank } from "../table/Order.rules.ts"
-import { formatDecimal, formatFloat, formatMoney, formatMoneyTotal, formatWhole, itemCountSentence, mismatchSentence } from "./CellFormat.rules.ts"
+import {
+  formatDecimal,
+  formatFloat,
+  formatMoney,
+  formatMoneyTotal,
+  formatWhole,
+  itemCountSentence,
+  mismatchSentence
+} from "./CellFormat.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 
 // A cell's text with that text on hover, as today's held list sets a plain-text cell: a column cut short still says
@@ -35,7 +43,8 @@ const NumberCell = (props: CellProps<number | bigint>) => <TitledText text={form
 const FloatCell = (props: CellProps<number>) => <TitledText text={formatFloat(props.value)} />
 
 // An empty text is blank to the whole interpreter (R5, `isBlank`): the cell says it as one, as "is empty" finds it.
-const TextCell = (props: CellProps<string>) => (isBlank(O.some(props.value)) ? <NotSet /> : <TitledText text={props.value} />)
+const TextCell = (props: CellProps<string>) =>
+  isBlank(O.some(props.value)) ? <NotSet /> : <TitledText text={props.value} />
 
 const DecimalCell = (props: CellProps<BigDecimal.BigDecimal>) => <TitledText text={formatDecimal(props.value)} />
 

@@ -61,12 +61,23 @@ const columnsOf = (rows: ReadonlyArray<ItemRow>): Array<ColumnDef<DataTableFeatu
     id: "category",
     meta: {
       label: labels.category,
-      options: optionsOf(rows, (row) => row.category, (value) => categoryWords[value as keyof typeof categoryWords])
+      options: optionsOf(
+        rows,
+        (row) => row.category,
+        (value) => categoryWords[value as keyof typeof categoryWords]
+      )
     }
   }),
   col.accessor((row): unknown => row.uom, {
     id: "uom",
-    meta: { label: labels.uom, options: optionsOf(rows, (row) => row.uom, (value) => value) }
+    meta: {
+      label: labels.uom,
+      options: optionsOf(
+        rows,
+        (row) => row.uom,
+        (value) => value
+      )
+    }
   }),
   col.accessor((row): unknown => BigDecimal.toNumberUnsafe(row.unitCost), {
     id: "unitCost",
@@ -115,9 +126,13 @@ export const TodaysMenus = () => {
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 sm:px-9" role="group" aria-label="Today's menus">
       {O.getOrNull(
-        O.map(column("quantityOnHand"), (found) => <DataTableSliderFilter column={found} title={labels.quantityOnHand} />)
+        O.map(column("quantityOnHand"), (found) => (
+          <DataTableSliderFilter column={found} title={labels.quantityOnHand} />
+        ))
       )}
-      {O.getOrNull(O.map(column("unitCost"), (found) => <DataTableSliderFilter column={found} title={labels.unitCost} />))}
+      {O.getOrNull(
+        O.map(column("unitCost"), (found) => <DataTableSliderFilter column={found} title={labels.unitCost} />)
+      )}
       {O.getOrNull(
         O.map(column("firstReceivedOn"), (found) => (
           <DataTableDateFilter column={found} title={labels.firstReceivedOn} multiple />

@@ -403,14 +403,16 @@ const presetOf = (rule: ValueFormat): O.Option<DatetimePreset> =>
 export const checkFormatSibling: {
   (property: PropertyApiName, properties: PropertyTable): (sibling: PropertyApiName) => ReadonlyArray<FormatViolation>
   (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation>
-} = dual(3, (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation> =>
-  O.match(R.get(properties, sibling), {
-    onNone: () => [SiblingMissing.make({ property, sibling })],
-    onSome: (definition) =>
-      definition.dataType.type === "String"
-        ? []
-        : [SiblingNotText.make({ property, sibling, siblingType: definition.dataType.type })]
-  })
+} = dual(
+  3,
+  (sibling: PropertyApiName, property: PropertyApiName, properties: PropertyTable): ReadonlyArray<FormatViolation> =>
+    O.match(R.get(properties, sibling), {
+      onNone: () => [SiblingMissing.make({ property, sibling })],
+      onSome: (definition) =>
+        definition.dataType.type === "String"
+          ? []
+          : [SiblingNotText.make({ property, sibling, siblingType: definition.dataType.type })]
+    })
 )
 
 /**
@@ -454,7 +456,10 @@ export const checkFormat: {
           ]
         : []
     const preset: ReadonlyArray<FormatViolation> = O.match(
-      O.filter(presetOf(rule), (found) => A.contains(kinds, rule.type) && !A.contains(allowedDatetimePresets[tag], found)),
+      O.filter(
+        presetOf(rule),
+        (found) => A.contains(kinds, rule.type) && !A.contains(allowedDatetimePresets[tag], found)
+      ),
       {
         onNone: () => [],
         onSome: (found) => [

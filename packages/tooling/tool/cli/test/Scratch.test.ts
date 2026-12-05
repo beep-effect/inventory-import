@@ -163,7 +163,7 @@ describe("scratch", () => {
           const lines = yield* said(scratchNew({ name: "stock-count", template: "service", question: "" }))
           const text = yield* read("scratchpad/experiments/stock-count/NOTE.md")
           const code = yield* read("scratchpad/experiments/stock-count/StockCount.ts")
-          const test = yield* there("scratchpad/experiments/stock-count/StockCount.test.ts")
+          const test = yield* there("scratchpad/experiments/stock-count/test/StockCount.test.ts")
           const installed = yield* there("installed")
           const again = yield* Effect.flip(scratchNew({ name: "stock-count", template: "probe", question: "" }))
           return { lines, text, code, test, installed, again: again.message }
@@ -433,9 +433,10 @@ describe("scratch", () => {
           {
             "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "verify", libraries: "" }),
             "scratchpad/experiments/shelf/Shelf.aggregate.ts": `${line}\nexport const decide = 1\n`,
+            "scratchpad/experiments/shelf/Stray.test.tsx": "export {}\n",
             "scratchpad/experiments/shelf/Shelf.decision.ts": `// first\n${line}\n`,
             "scratchpad/experiments/shelf/Shelf.ts": `${line}\n`,
-            "scratchpad/experiments/shelf/Shelf.test.ts": `// ${diagnosticDirective} floatingEffect:off\n`
+            "scratchpad/experiments/shelf/test/Shelf.test.ts": `// ${diagnosticDirective} floatingEffect:off\n`
           },
           {}
         ),
@@ -443,11 +444,12 @@ describe("scratch", () => {
       )
       const refused = `turns an Effect diagnostic off. No file may: remove the line and fix what the diagnostic then says (an event or a rejection is built with \`.make\`, which the prover reads)`
       expect(result).toEqual([
-        "err: scratch:check FAIL  4 problems",
+        "err: scratch:check FAIL  5 problems",
+        "err:   scratchpad/experiments/shelf/Stray.test.tsx: put this test under the experiment's test/ folder",
         `err:   scratchpad/experiments/shelf/Shelf.aggregate.ts:1: ${refused}`,
         `err:   scratchpad/experiments/shelf/Shelf.decision.ts:2: ${refused}`,
-        `err:   scratchpad/experiments/shelf/Shelf.test.ts:1: ${refused}`,
         `err:   scratchpad/experiments/shelf/Shelf.ts:1: ${refused}`,
+        `err:   scratchpad/experiments/shelf/test/Shelf.test.ts:1: ${refused}`,
         "out: scratch:check OK  the scratchpad's configuration and 1 experiment pass the type-checker and the Effect diagnostics"
       ])
     })
@@ -703,7 +705,7 @@ describe("scratch", () => {
           {
             "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "service", libraries: "" }),
             "scratchpad/experiments/shelf/Shelf.ts": "/** @effect-leakable-service */\nexport class Database {}\n",
-            "scratchpad/experiments/shelf/Strip.test.ts": `const sample = "// ${ignore}\\nfoo()"\n/** Replaces ${ignore}. */\n`
+            "scratchpad/experiments/shelf/test/Strip.test.ts": `const sample = "// ${ignore}\\nfoo()"\n/** Replaces ${ignore}. */\n`
           },
           {}
         ),
@@ -762,7 +764,7 @@ describe("scratch", () => {
           {
             "scratchpad/experiments/shelf/NOTE.md": note("2026-11-22", { template: "probe", libraries: "" }),
             "scratchpad/experiments/shelf/Shelf.ts": `export const count = 1\n// ${ignore}\ncount()\n`,
-            "scratchpad/experiments/shelf/Shelf.test.ts": `// @TS-Ignore\nexport const size = 1\n`,
+            "scratchpad/experiments/shelf/test/Shelf.test.ts": `// @TS-Ignore\nexport const size = 1\n`,
             "scratchpad/experiments/shelf/Wrong.ts": `// ${expectError}\nexport const wrong: number = "one"\n`
           },
           {}
@@ -772,8 +774,8 @@ describe("scratch", () => {
       const refused = `names \`${ignore}\`, which hides a type error on the next line and keeps hiding it after the code is fixed. Fix the error, or, where the experiment shows that a wrong call does not compile, write \`${expectError}\`, which fails by itself once the error is gone`
       expect(result).toEqual([
         "err: scratch:check FAIL  2 problems",
-        `err:   scratchpad/experiments/shelf/Shelf.test.ts:1: ${refused}`,
         `err:   scratchpad/experiments/shelf/Shelf.ts:2: ${refused}`,
+        `err:   scratchpad/experiments/shelf/test/Shelf.test.ts:1: ${refused}`,
         "out: scratch:check OK  the scratchpad's configuration and 1 experiment pass the type-checker and the Effect diagnostics"
       ])
     })
@@ -834,7 +836,7 @@ describe("scratch", () => {
               libraries: "zod, date-fns"
             }),
             "scratchpad/experiments/dates/Dates.ts": "",
-            "scratchpad/experiments/dates/Dates.test.ts": "",
+            "scratchpad/experiments/dates/test/Dates.test.ts": "",
             "scratchpad/experiments/other/NOTE.md": note("2026-11-21", { template: "probe", libraries: "zod" }),
             "packages/kernel/src/Dates.ts": ""
           },

@@ -16,9 +16,17 @@ import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { Day } from "../core/Value/Value.model.ts"
 import { $I } from "../internal/identity.ts"
-import { annotateOptionalColumn, ColumnAnnotation, tableAnnotationFor } from "../table/TableAnnotations.ts"
+import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "../table/TableAnnotations.ts"
 import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "../table/TableDefinition.ts"
-import { inDollars, inItsUnit, inUom, itemsColumnOrder, itemsFlagParameters, itemsOpening, laidOut } from "./ItemTableSettings.data.ts"
+import {
+  inDollars,
+  inItsUnit,
+  inUom,
+  itemsColumnOrder,
+  itemsFlagParameters,
+  itemsOpening,
+  laidOut
+} from "./ItemTableSettings.data.ts"
 
 const itemColumn = (
   column: ColumnId,
@@ -48,16 +56,16 @@ const fields = S.Struct({
   quantityOnHand: StoredItem.fields.quantityOnHand.annotateKey(itemColumn("quantityOnHand", {}, quantity)),
   reorderPoint: StoredItem.fields.reorderPoint.annotateKey(itemColumn("reorderPoint", {}, quantity)),
   isActive: S.Boolean.annotateKey(itemColumn("isActive", activeFlag, { parameters: itemsFlagParameters.isActive })),
-  lotTracked: StoredItem.fields.lotTracked.annotateKey(itemColumn("lotTracked", activeFlag, {
-    parameters: itemsFlagParameters.lotTracked
-  })),
+  lotTracked: StoredItem.fields.lotTracked.annotateKey(
+    itemColumn("lotTracked", activeFlag, {
+      parameters: itemsFlagParameters.lotTracked
+    })
+  ),
   tags: StoredItem.fields.tags.annotateKey(
     itemColumn("tags", { plainHeading: true, listed: true }, { drawing: cell("CommaList") })
   ),
   firstReceivedOn: StoredItem.fields.firstReceivedOn.annotateKey(itemColumn("firstReceivedOn")),
-  discontinuedOn: Day.pipe(
-    annotateOptionalColumn(itemColumn("discontinuedOn", { plainHeading: true }))
-  ),
+  discontinuedOn: Day.pipe(annotateOptionalColumn(itemColumn("discontinuedOn", { plainHeading: true }))),
   dimensions: StoredItem.fields.dimensions.annotateKey(itemColumn("dimensions", { plainHeading: true })),
   vendors: StoredItem.fields.vendors.annotateKey(
     itemColumn("vendors", { plainHeading: true }, { drawing: cell("VendorNames") })
@@ -71,20 +79,22 @@ const fields = S.Struct({
  * @category models
  */
 export class AnnotatedItemRow extends S.Opaque<AnnotatedItemRow, { readonly brand: unique symbol }>()(
-  fields.pipe($I.annotate("AnnotatedItemRow", {
-    description: "A stored item with the scratch view's Active and Discontinued fields.",
-    dataTable: tableAnnotationFor(fields)({
-      columns: itemsColumnOrder,
-      opening: TableOpening.make({
-        order: A.map(itemsOpening.order, ({ property, direction }) =>
-          PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })
-        ),
-        quickFacets: A.map(itemsOpening.quickFacets, (name) => PropertyApiName.make(name)),
-        rangeFilters: A.map(itemsOpening.rangeFilters, (name) => PropertyApiName.make(name)),
-        alwaysShown: A.map(itemsOpening.alwaysShown, (name) => PropertyApiName.make(name))
+  fields.pipe(
+    $I.annotate("AnnotatedItemRow", {
+      description: "A stored item with the scratch view's Active and Discontinued fields.",
+      dataTable: tableAnnotationFor(fields)({
+        columns: itemsColumnOrder,
+        opening: TableOpening.make({
+          order: A.map(itemsOpening.order, ({ property, direction }) =>
+            PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })
+          ),
+          quickFacets: A.map(itemsOpening.quickFacets, (name) => PropertyApiName.make(name)),
+          rangeFilters: A.map(itemsOpening.rangeFilters, (name) => PropertyApiName.make(name)),
+          alwaysShown: A.map(itemsOpening.alwaysShown, (name) => PropertyApiName.make(name))
+        })
       })
     })
-  }))
+  )
 ) {}
 
 /** Encoded forms of {@link AnnotatedItemRow}. */

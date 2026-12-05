@@ -19,7 +19,16 @@ import { $I } from "../internal/identity.ts"
  *
  * @category models
  */
-export const HeadingEntry = LiteralKit(["Sort", "Hide", "Format", "GroupBy", "MoveLeft", "MoveRight", "Pin", "Unpin"]).pipe(
+export const HeadingEntry = LiteralKit([
+  "Sort",
+  "Hide",
+  "Format",
+  "GroupBy",
+  "MoveLeft",
+  "MoveRight",
+  "Pin",
+  "Unpin"
+]).pipe(
   $I.annotate("HeadingEntry", {
     description: "One entry of a heading's menu: Sort, Hide, Format, Group by, Move left, Move right, Pin or Unpin."
   })
@@ -112,10 +121,8 @@ export const movesWithItsMenu = (facts: HeadingFacts): boolean =>
  *
  * @category predicates
  */
-export const resizable = (heading: {
-  readonly ofTheView: boolean
-  readonly facts: O.Option<HeadingFacts>
-}): boolean => heading.ofTheView
+export const resizable = (heading: { readonly ofTheView: boolean; readonly facts: O.Option<HeadingFacts> }): boolean =>
+  heading.ofTheView
 
 const offered: { readonly [Entry in HeadingEntry]: (facts: HeadingFacts) => boolean } = {
   Sort: sorts,

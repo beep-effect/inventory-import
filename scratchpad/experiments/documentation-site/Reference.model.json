@@ -128,7 +128,10 @@
           "moduleName": "Import/values/SavedDecisions.value",
           "apiName": "decisionOfRow",
           "signature": "export const decisionOfRow: {\n  (rowId: string): (decisions: SavedDecisions) => RowDecision\n  (decisions: SavedDecisions, rowId: string): RowDecision\n}",
-          "source": { "file": "packages/catalog/contract/src/Import/values/SavedDecisions.value.ts", "range": [33, 38] },
+          "source": {
+            "file": "packages/catalog/contract/src/Import/values/SavedDecisions.value.ts",
+            "range": [33, 38]
+          },
           "description": {
             "short": "A row's decision in a draft: a row the draft does not name has decided nothing.",
             "whenToUse": null,

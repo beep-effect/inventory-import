@@ -9,7 +9,6 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-
 /**
  * Behavior of aggregations: the metric-name convention, the regrouped view of a result row, and constructors.
  *

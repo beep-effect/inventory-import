@@ -11,14 +11,14 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { todayOf } from "./DayOnInstant.rules.ts"
+import { facetBounds, facetValues } from "./Facet.rules.ts"
 import type { Facet } from "./Facet.ts"
 import { FacetRequest } from "./Facet.ts"
-import { facetBounds, facetValues } from "./Facet.rules.ts"
 import type { HeldOptions, TableRows } from "./Interpret.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import { QueryRefused } from "./QueryRefused.ts"
-import { todayOf } from "./DayOnInstant.rules.ts"
 import { resolveWithin, withinFilter } from "./RelativeRange.rules.ts"
 import { summarize } from "./Summary.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
@@ -68,25 +68,27 @@ export const TableSource = {
       // A facet reads the chips' own tree, so the ranges stay out of it: each is ANDed outside, the facet's own
       // column's range left out as its own chips are.
       facets: (query, requests) =>
-        Effect.map(DateTime.now, (now) => todayOf(now)).pipe(Effect.flatMap((today) => {
-          const heldFor = (property: PropertyApiName) => ({
-            rows,
-            metadata,
-            options,
-            within: O.getOrUndefined(withinFilter(query, metadata, today, O.some(property)))
-          })
-          const results = A.map(
-            requests,
-            FacetRequest.match({
-              Values: (request) => facetValues(heldFor(request.property), query, request),
-              Bounds: ({ property }) => facetBounds(heldFor(property), query, property)
+        Effect.map(DateTime.now, (now) => todayOf(now)).pipe(
+          Effect.flatMap((today) => {
+            const heldFor = (property: PropertyApiName) => ({
+              rows,
+              metadata,
+              options,
+              within: O.getOrUndefined(withinFilter(query, metadata, today, O.some(property)))
             })
-          )
-          const refused = A.flatten(A.getFailures(results))
-          return A.isReadonlyArrayNonEmpty(refused)
-            ? Effect.fail(QueryRefused.make({ reasons: refused }))
-            : Effect.succeed(A.getSuccesses(results))
-        })),
+            const results = A.map(
+              requests,
+              FacetRequest.match({
+                Values: (request) => facetValues(heldFor(request.property), query, request),
+                Bounds: ({ property }) => facetBounds(heldFor(property), query, property)
+              })
+            )
+            const refused = A.flatten(A.getFailures(results))
+            return A.isReadonlyArrayNonEmpty(refused)
+              ? Effect.fail(QueryRefused.make({ reasons: refused }))
+              : Effect.succeed(A.getSuccesses(results))
+          })
+        ),
       summary: (query, request) =>
         Effect.flatMap(resolved(query), (found) =>
           Effect.fromResult(

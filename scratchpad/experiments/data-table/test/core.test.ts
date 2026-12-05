@@ -1,0 +1,259 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { Aggregation, DataType, Filter, Identifier, ObjectType, Ordering, Property, Value } from "../index.ts"
+
+const name = Identifier.PropertyApiName.make("name")
+const quantity = Identifier.PropertyApiName.make("quantity")
+const price = Identifier.PropertyApiName.make("price")
+const receivedAt = Identifier.PropertyApiName.make("receivedAt")
+const active = Identifier.PropertyApiName.make("active")
+
+const string = DataType.StringType.make({})
+const integer = DataType.IntegerType.make({})
+const decimal = DataType.DecimalType.make({})
+const timestamp = DataType.TimestampType.make({})
+const boolean = DataType.BooleanType.make({})
+
+const item = ObjectType.ObjectType.make({
+  apiName: Identifier.ObjectTypeApiName.make("Item"),
+  displayName: "Item",
+  primaryKey: name,
+  titleProperty: name,
+  properties: {
+    [name]: Property.PropertyDefinition.make({ dataType: string }),
+    [quantity]: Property.PropertyDefinition.make({ dataType: integer }),
+    [price]: Property.PropertyDefinition.make({ dataType: decimal }),
+    [receivedAt]: Property.PropertyDefinition.make({ dataType: timestamp }),
+    [active]: Property.PropertyDefinition.make({ dataType: boolean })
+  }
+})
+
+describe("table query policies", () => {
+  it("accepts a legal filter and reports an illegal operator and an undeclared property", () => {
+    expect(
+      Filter.checkFilter(Filter.every([Filter.eq(name, "Washer"), Filter.gt(quantity, 1)]), item.properties)
+    ).toEqual([])
+
+    const unknown = Identifier.PropertyApiName.make("unknown")
+    const findings = Filter.checkFilter(
+      Filter.every([Filter.gt(active, true), Filter.eq(unknown, "x")]),
+      item.properties
+    )
+    expect(findings).toEqual([
+      Filter.OperatorNotAllowed.make({
+        property: Property.PropertyByName.make({ apiName: active }),
+        operator: "Gt",
+        propertyType: "Boolean",
+        allowed: ["Eq", "In", "IsNull"]
+      }),
+      Filter.UnknownProperty.make({
+        property: Property.PropertyByName.make({ apiName: unknown }),
+        operator: "Eq"
+      })
+    ])
+  })
+
+  const identityOperators = ["Eq", "In", "IsNull"]
+  const orderedOperators = ["Eq", "In", "IsNull", "Lt", "Gt", "Lte", "Gte"]
+  const textOperators = [...orderedOperators, "ContainsText", "StartsWith", "EndsWith"]
+  const distinct = ["Filled", "ExactDistinct"]
+  const numericMetrics = ["Filled", "ExactDistinct", "Sum", "Avg", "Min", "Max", "Percentile"]
+
+  it.each([
+    { property: name, operators: textOperators, metrics: distinct, operands: ["Text"] },
+    { property: quantity, operators: orderedOperators, metrics: numericMetrics, operands: ["Number"] },
+    { property: price, operators: orderedOperators, metrics: numericMetrics, operands: ["Text", "Number"] },
+    {
+      property: receivedAt,
+      operators: orderedOperators,
+      metrics: ["Filled", "ExactDistinct", "Min", "Max"],
+      operands: ["Text"]
+    },
+    { property: active, operators: identityOperators, metrics: distinct, operands: ["Boolean"] }
+  ])("reports capabilities for $property", ({ property, operators, metrics, operands }) => {
+    const definition = O.getOrThrow(ObjectType.ObjectType.property(item, property))
+    expect(Filter.operatorsOf(definition.dataType)).toEqual(operators)
+    expect(Filter.operandsOf(definition.dataType)).toEqual(operands)
+    expect(Aggregation.metricsFor(definition.dataType)).toEqual(metrics)
+    expect(Aggregation.groupingsFor(definition.dataType)).toEqual(["Exact"])
+  })
+
+  it("allows the three text leaves on text only, with a text operand", () => {
+    const leaves = [Filter.containsText, Filter.startsWith, Filter.endsWith]
+    expect(A.flatMap(leaves, (leaf) => Filter.checkFilter(leaf(name, "wash"), item.properties))).toEqual([])
+    const refused = A.flatMap([quantity, receivedAt], (property) =>
+      A.flatMap(leaves, (leaf) => Filter.checkFilter(leaf(property, "1"), item.properties))
+    )
+    expect(A.map(refused, (violation) => [violation.type, violation.operator])).toEqual([
+      ["OperatorNotAllowed", "ContainsText"],
+      ["OperatorNotAllowed", "StartsWith"],
+      ["OperatorNotAllowed", "EndsWith"],
+      ["OperatorNotAllowed", "ContainsText"],
+      ["OperatorNotAllowed", "StartsWith"],
+      ["OperatorNotAllowed", "EndsWith"]
+    ])
+    expect(A.map(Filter.checkFilter(Filter.containsText(name, 3), item.properties), (found) => found.type)).toEqual([
+      "OperandMismatch"
+    ])
+    expect(Filter.operandsOf(string)).toEqual(["Text"])
+  })
+
+  it("lets a text list match its elements with the text leaves", () => {
+    const list = Property.ArrayType.make({ elementType: string })
+    const operators = Filter.operatorsOf(list)
+    const wanted = ["ContainsText", "StartsWith", "EndsWith", "Contains"]
+    expect(A.every(wanted, (operator) => A.contains(operators, operator))).toBe(true)
+  })
+
+  it("sorts on every scalar and refuses a list, a group of fields and an undeclared property", () => {
+    const tags = Identifier.PropertyApiName.make("tags")
+    const unknown = Identifier.PropertyApiName.make("unknown")
+    const properties = {
+      ...item.properties,
+      [tags]: Property.PropertyDefinition.make({ dataType: Property.ArrayType.make({ elementType: string }) })
+    }
+    const key = (property: Identifier.PropertyApiName) => Ordering.PropertyOrdering.make({ property })
+    const scalars = [key(name), key(quantity), key(price), key(receivedAt), key(active)]
+    expect(Ordering.checkOrdering(scalars, properties)).toEqual([])
+    expect(Ordering.checkOrdering([key(tags), key(unknown)], properties)).toEqual([
+      Ordering.NotOrderable.make({ property: tags, propertyType: "Array" }),
+      Ordering.UnknownSortProperty.make({ property: unknown })
+    ])
+    expect([Ordering.orderable.Array, Ordering.orderable.Struct, Ordering.orderable.Timestamp]).toEqual([
+      false,
+      false,
+      true
+    ])
+  })
+
+  it("accepts exact grouping and numeric metrics and reports a sum over a string", () => {
+    const grouping = Aggregation.exact(active, {})
+    expect(
+      Aggregation.checkAggregation(
+        Aggregation.AggregateRequest.make({
+          aggregations: [Aggregation.count(), Aggregation.sum(price)],
+          groupBy: [grouping]
+        }),
+        item.properties
+      )
+    ).toEqual([])
+
+    const findings = Aggregation.checkAggregation(
+      Aggregation.AggregateRequest.make({ aggregations: [Aggregation.sum(name)] }),
+      item.properties
+    )
+    expect(A.map(findings, (finding) => finding.type)).toEqual(["MetricNotAllowed"])
+  })
+})
+
+it.effect(
+  "encodes a filter and ordering with one property key",
+  Effect.fnUntraced(function* () {
+    const filter = Filter.not(Filter.eq(name, "Washer"))
+    const encoded = yield* S.encodeEffect(Filter.ObjectFilter)(filter)
+    expect(encoded).toEqual({
+      type: "Not",
+      filter: { type: "Eq", property: { type: "Property", apiName: name }, value: "Washer" }
+    })
+    const decoded = yield* S.decodeEffect(Filter.ObjectFilter)(encoded)
+    expect(decoded).toEqual(filter)
+
+    const ordering = Ordering.OrderByFields.make({
+      fields: [Ordering.PropertyOrdering.make({ property: name, direction: O.some("Asc") })]
+    })
+    const order = yield* S.encodeEffect(Ordering.OrderByFields)(ordering)
+    expect(order).toEqual({ type: "Fields", fields: [{ property: name, direction: "Asc" }] })
+  })
+)
+
+it("regroups the metrics named by the aggregation builders", () => {
+  const metric = Aggregation.sum(price)
+  const metricName = O.getOrThrow(metric.name)
+  const key = O.getOrThrow(Aggregation.metricKeyOf(metric))
+  const row = Aggregation.AggregationRow.make({
+    group: {},
+    metrics: [Aggregation.MetricResult.make({ name: metricName, value: O.some("25.50") })]
+  })
+  expect(Aggregation.metricValue(Aggregation.regroupMetrics(row), key)).toEqual(O.some("25.50"))
+})
+
+const field = Property.StructFieldType.make({
+  apiName: Identifier.StructFieldApiName.make("quantity"),
+  dataType: integer
+})
+
+const examples: ReadonlyArray<{ readonly type: Property.PropertyType; readonly encoded: unknown }> = [
+  { type: boolean, encoded: true },
+  { type: DataType.ByteType.make({}), encoded: -128 },
+  { type: DataType.ShortType.make({}), encoded: 32767 },
+  { type: integer, encoded: 2147483647 },
+  { type: DataType.LongType.make({}), encoded: "9007199254740993" },
+  { type: DataType.FloatType.make({}), encoded: 1.25 },
+  { type: DataType.DoubleType.make({}), encoded: 1e100 },
+  { type: decimal, encoded: "9007199254740993.125" },
+  { type: string, encoded: "Washer" },
+  { type: DataType.DateType.make({}), encoded: "2024-02-29" },
+  { type: timestamp, encoded: "2024-02-29T12:00:00.000Z" },
+  { type: Property.ArrayType.make({ elementType: integer }), encoded: [1, 2, 3] },
+  { type: Property.StructType.make({ fields: [field] }), encoded: { quantity: 7 } }
+]
+
+A.forEach(examples, ({ type, encoded }) => {
+  it.effect(
+    `round-trips a ${type.type} value`,
+    Effect.fnUntraced(function* () {
+      const codec = Property.valueCodec(type)
+      const decoded = yield* S.decodeUnknownEffect(codec)(encoded)
+      const roundTripped = yield* S.encodeEffect(codec)(decoded)
+      expect(roundTripped).toEqual(encoded)
+    })
+  )
+})
+
+describe("the codecs the table reads", () => {
+  it("decodes a date to the same day string and refuses a day that never happened", () => {
+    expect(S.decodeOption(Value.DateValue)("2024-06-19")).toEqual(O.some("2024-06-19"))
+    expect(O.isNone(S.decodeOption(Value.DateValue)("2023-02-30"))).toBe(true)
+  })
+
+  it("holds an integer to a safe integer, not to 32 bits", () => {
+    expect(S.decodeOption(Value.IntegerValue)(2 ** 40)).toEqual(O.some(2 ** 40))
+    expect(O.isNone(S.decodeOption(Value.IntegerValue)(1.5))).toBe(true)
+  })
+
+  it("holds each guard to its own tag", () => {
+    const instant = DateTime.makeUnsafe("2024-06-19T12:00:00.000Z")
+    expect([Value.isValue.Integer(2 ** 40), Value.isValue.Integer(1.5)]).toEqual([true, false])
+    expect([Value.isValue.Byte(127), Value.isValue.Byte(128)]).toEqual([true, false])
+    expect([Value.isValue.Date("2024-06-19"), Value.isValue.Date("SHH-9574")]).toEqual([true, false])
+    expect([Value.isValue.Timestamp(instant), Value.isValue.Timestamp("2024-06-19T12:00:00.000Z")]).toEqual([
+      true,
+      false
+    ])
+    expect([Value.isValue.Long(BigInt(1)), Value.isValue.Long(1)]).toEqual([true, false])
+    expect([Value.isValue.Decimal(BigDecimal.fromStringUnsafe("1.005")), Value.isValue.Decimal("1.005")]).toEqual([
+      true,
+      false
+    ])
+    expect([Value.isValue.Array([1, 2]), Value.isValue.Array("12")]).toEqual([true, false])
+    expect([
+      Value.isValue.Struct({ length: 1 }),
+      Value.isValue.Struct([]),
+      Value.isValue.Struct(BigDecimal.fromStringUnsafe("1")),
+      Value.isValue.Struct(instant),
+      Value.isValue.Struct(O.some(1))
+    ]).toEqual([true, false, false, false, false])
+  })
+
+  it("gives a property Required and no options unless it says otherwise", () => {
+    const definition = Property.PropertyDefinition.make({ dataType: string })
+    expect([definition.presence, O.isNone(definition.options)]).toEqual(["Required", true])
+    expect(Property.StructFieldType.make({ apiName: field.apiName, dataType: integer }).presence).toBe("Required")
+  })
+})

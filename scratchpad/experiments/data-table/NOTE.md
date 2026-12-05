@@ -17,7 +17,7 @@ Slice 2's own controls named below were deleted in step A; its pure rules stay.
 
 - `bun run beep scratch test data-table`: the port's core, the adapter, the kit and resolution, the formatting, and
   every sample row drawn through the derived table.
-- `bun run beep scratch check`: the type-checker with the Effect diagnostics. `table/Table.types.ts` holds the
+- `bun run beep scratch check`: the type-checker with the Effect diagnostics. `test/table/Table.types.ts` holds the
   type-level attacks (`@ts-expect-error` lines); only this check reads it.
 - `bun run beep scratch serve`, then open `/experiments/data-table/` at the address Vite prints (5273, or the next
   free port).

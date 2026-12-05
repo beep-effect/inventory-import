@@ -47,8 +47,8 @@ import {
   SortableOverlay
 } from "@inventory/ui/components/sortable"
 
-import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
+import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
 
 const SORT_SHORTCUT_KEY = "s"
 

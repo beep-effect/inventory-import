@@ -10,13 +10,13 @@
  */
 import * as S from "effect/Schema"
 
-import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 
 import { allowedGroupings, allowedMetrics } from "../core/Aggregation/Aggregation.policy.ts"
+import { DatetimeFormat, PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import * as Cell from "../primitives/Cell.component.tsx"
 import { cellWords } from "../primitives/CellWords.data.ts"
-import { DatetimeFormat, PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import { asANumber, asMoney, inReadersZone } from "../table/FormatChoice.rules.ts"
 import { Kit } from "../table/Kit.ts"
 import { NamedCell } from "../table/NamedCell.ts"
@@ -84,7 +84,12 @@ export const floorKit = Kit.byDataType({
     metrics: allowedMetrics.Timestamp,
     groupings: allowedGroupings.Timestamp
   },
-  Array: { cell: Cell.Tag, filters: ["Contains", "Blank"], metrics: allowedMetrics.Array, groupings: allowedGroupings.Array },
+  Array: {
+    cell: Cell.Tag,
+    filters: ["Contains", "Blank"],
+    metrics: allowedMetrics.Array,
+    groupings: allowedGroupings.Array
+  },
   Struct: { cell: Cell.Fields, ...fielded }
 })
 

@@ -146,7 +146,6 @@ export const NoValueOperator = ConditionOperator.pick(["IsNotSet", "IsSet"]).pip
  */
 export type NoValueOperator = typeof NoValueOperator.Type
 
-
 /**
  * The operators that take one value.
  *
@@ -172,7 +171,6 @@ export const OneValueOperator = ConditionOperator.pick([
  */
 export type OneValueOperator = typeof OneValueOperator.Type
 
-
 /**
  * The operators that take both ends of a range.
  *
@@ -189,13 +187,18 @@ export const TwoValueOperator = ConditionOperator.pick(["Between"]).pipe(
  */
 export type TwoValueOperator = typeof TwoValueOperator.Type
 
-
 /**
  * The operators that take one or more values chosen from a list.
  *
  * @category models
  */
-export const SeveralValueOperator = ConditionOperator.pick(["IsAnyOf", "IsNoneOf", "HasAnyOf", "HasAllOf", "HasNoneOf"]).pipe(
+export const SeveralValueOperator = ConditionOperator.pick([
+  "IsAnyOf",
+  "IsNoneOf",
+  "HasAnyOf",
+  "HasAllOf",
+  "HasNoneOf"
+]).pipe(
   $I.annotate("SeveralValueOperator", {
     description: "A filter condition's operator that takes one or more values chosen from a list."
   })

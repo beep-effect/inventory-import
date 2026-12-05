@@ -31,8 +31,8 @@ import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
 import type { HeldField } from "./Classify.rules.ts"
 import { classify, classifyStructFields } from "./Classify.rules.ts"
 import type { PropertyDescription } from "./Metadata.ts"
-import { CellProblem } from "./NamedCell.ts"
 import type { NamedCell } from "./NamedCell.ts"
+import { CellProblem } from "./NamedCell.ts"
 import type { FilterInputOf, Offers } from "./Offers.ts"
 import { filterInputsFor } from "./Offers.ts"
 import { CellName } from "./TableDefinition.ts"
@@ -389,34 +389,34 @@ const register = (
   return A.match(refused, {
     onNonEmpty: (fields) => Result.fail(fields),
     onEmpty: () =>
-      Result.map(
-        Result.all({ value, reads }),
-        ({ value: classified, reads }) => {
-          const expected: string = O.getOrElse(identifier, () => classified.dataType.type)
-          return new CellEntry(
-            name,
-            classified.dataType,
-            classified.valueType,
-            A.map(reads, ({ apiName, dataType, presence }) => ({
-              field: PropertyApiName.make(apiName),
-              type: dataType,
-              presence,
-              held: O.match(A.findFirst(cell.reads.propertySignatures, (signature) => signature.name === apiName), {
+      Result.map(Result.all({ value, reads }), ({ value: classified, reads }) => {
+        const expected: string = O.getOrElse(identifier, () => classified.dataType.type)
+        return new CellEntry(
+          name,
+          classified.dataType,
+          classified.valueType,
+          A.map(reads, ({ apiName, dataType, presence }) => ({
+            field: PropertyApiName.make(apiName),
+            type: dataType,
+            presence,
+            held: O.match(
+              A.findFirst(cell.reads.propertySignatures, (signature) => signature.name === apiName),
+              {
                 onNone: (): HeldField => "Unknown",
                 onSome: ({ type }) => type
-              })
-            })),
-            (drawn, property, row) =>
-              isValueOf(property.definition.dataType)(drawn)
-                ? O.match(cell.element(drawn, property, row), {
-                    onNone: () => Drawn.Mismatch({ expected }),
-                    onSome: (element) => Drawn.Shown({ element })
-                  })
-                : Drawn.Mismatch({ expected }),
-            cell.words
-          )
-        }
-      )
+              }
+            )
+          })),
+          (drawn, property, row) =>
+            isValueOf(property.definition.dataType)(drawn)
+              ? O.match(cell.element(drawn, property, row), {
+                  onNone: () => Drawn.Mismatch({ expected }),
+                  onSome: (element) => Drawn.Shown({ element })
+                })
+              : Drawn.Mismatch({ expected }),
+          cell.words
+        )
+      })
   })
 }
 
@@ -521,23 +521,21 @@ export class Kit<Cells extends CellsShape = {}> {
   static readonly byValueType: {
     (entries: ReadonlyArray<ValueEntry>): <Cells extends CellsShape>(kit: Kit<Cells>) => Kit<Cells>
     <Cells extends CellsShape>(kit: Kit<Cells>, entries: ReadonlyArray<ValueEntry>): Kit<Cells>
-  } = dual(
-    2,
-    <Cells extends CellsShape>(kit: Kit<Cells>, entries: ReadonlyArray<ValueEntry>): Kit<Cells> =>
-      A.reduce(entries, kit, (acc, entry) => {
-        const added = ValueTypes.add(acc.valueTypes, entry.type)
-        const byValueType = O.match(entry.type.identity, {
-          onNone: () => acc.byValueType,
-          onSome: (identity) => (added.taken ? HashMap.set(acc.byValueType, identity, entry) : acc.byValueType)
-        })
-        return new Kit<Cells>(
-          acc.byDataType,
-          byValueType,
-          added.valueTypes,
-          acc.cells,
-          added.taken ? A.appendAll(acc.#entryProblems, entry.problems) : acc.#entryProblems
-        )
+  } = dual(2, <Cells extends CellsShape>(kit: Kit<Cells>, entries: ReadonlyArray<ValueEntry>): Kit<Cells> =>
+    A.reduce(entries, kit, (acc, entry) => {
+      const added = ValueTypes.add(acc.valueTypes, entry.type)
+      const byValueType = O.match(entry.type.identity, {
+        onNone: () => acc.byValueType,
+        onSome: (identity) => (added.taken ? HashMap.set(acc.byValueType, identity, entry) : acc.byValueType)
       })
+      return new Kit<Cells>(
+        acc.byDataType,
+        byValueType,
+        added.valueTypes,
+        acc.cells,
+        added.taken ? A.appendAll(acc.#entryProblems, entry.problems) : acc.#entryProblems
+      )
+    })
   )
 
   /**

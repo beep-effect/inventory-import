@@ -12,7 +12,6 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import type { PropertySpec, RowOf } from "./Metadata.ts"
-
 import type { DerivedProperty } from "./TableDefinition.ts"
 
 /**
@@ -40,8 +39,6 @@ export interface Derived<Source, Properties extends { readonly [name: string]: P
 export const readByDerived: {
   (path: ReadonlyArray<string>): (derived: { readonly reads: ReadonlyArray<string> }) => boolean
   (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean
-} = dual(
-  2,
-  (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean =>
-    O.exists(A.head(path), (field) => A.contains(derived.reads, field))
+} = dual(2, (derived: { readonly reads: ReadonlyArray<string> }, path: ReadonlyArray<string>): boolean =>
+  O.exists(A.head(path), (field) => A.contains(derived.reads, field))
 )

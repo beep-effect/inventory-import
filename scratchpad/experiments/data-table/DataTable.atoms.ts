@@ -15,10 +15,10 @@ import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import { ItemsSource } from "./source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { TableKeep } from "./table/TableAddress.ts"
-import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
+import { TableKeep } from "./table/TableAddress.ts"
 import { keptQuery } from "./table/TableKeep.atoms.ts"
+import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { TableSource } from "./table/TableSource.ts"
 import type { TableView } from "./table/TableView.ts"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
@@ -58,7 +58,10 @@ export const itemsKeep = itemsTable.pipe(
   Atom.keepAlive
 )
 
-const openingOrder = Result.match(itemsTable, { onFailure: () => [], onSuccess: ({ definition }) => definition.opening.order })
+const openingOrder = Result.match(itemsTable, {
+  onFailure: () => [],
+  onSuccess: ({ definition }) => definition.opening.order
+})
 const facetRequests = Result.match(itemsTable, { onFailure: () => [], onSuccess: facetRequestsOf })
 
 const keptItems = keptQuery(itemsKeep, {

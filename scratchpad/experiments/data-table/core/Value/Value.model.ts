@@ -24,14 +24,11 @@ import { $I } from "../../internal/identity.ts"
 // The string member is gated by a decimal grammar: JavaScript's own number coercion would also accept
 // the empty string (as 0), surrounding whitespace and hexadecimal, octal and binary literals.
 const DecimalNumberText = S.String.check(
-  S.isPattern(
-    /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/,
-    {
-      title: "Decimal number text",
-      description: "A base-10 number: optional sign, digits with an optional fraction, optional exponent.",
-      message: "Expected a base-10 number such as 31, -2.5 or 1e3"
-    }
-  )
+  S.isPattern(/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/, {
+    title: "Decimal number text",
+    description: "A base-10 number: optional sign, digits with an optional fraction, optional exponent.",
+    message: "Expected a base-10 number such as 31, -2.5 or 1e3"
+  })
 )
 
 const acceptingNumericString = <Numeric extends S.Codec<number, number>>(numeric: Numeric) =>
@@ -455,14 +452,11 @@ const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
 // The wire form of a decimal is a plain decimal string: no exponent. That also bounds the scale by the
 // length of the text, so re-encoding can never be asked to write an astronomically long number.
 const PlainDecimalText = S.String.check(
-  S.isPattern(
-    /^-?(?:\d+(?:\.\d*)?|\.\d+)$/,
-    {
-      title: "Plain decimal text",
-      description: "A base-10 number written out in full: optional sign, digits, optional fraction, no exponent.",
-      message: "Expected a plain decimal number such as 2.718281828"
-    }
-  )
+  S.isPattern(/^-?(?:\d+(?:\.\d*)?|\.\d+)$/, {
+    title: "Plain decimal text",
+    description: "A base-10 number written out in full: optional sign, digits, optional fraction, no exponent.",
+    message: "Expected a plain decimal number such as 2.718281828"
+  })
 )
 
 /**
@@ -473,14 +467,11 @@ const PlainDecimalText = S.String.check(
 export const maximumDecimalScale = 4096
 
 const BoundedDecimal = S.BigDecimal.check(
-  S.makeFilter(
-    ({ scale }) => scale <= maximumDecimalScale && scale >= -maximumDecimalScale,
-    {
-      title: "Bounded decimal scale",
-      description: "A decimal whose scale is small enough to be written out in full.",
-      message: "Expected a decimal whose scale is within 4096 digits"
-    }
-  )
+  S.makeFilter(({ scale }) => scale <= maximumDecimalScale && scale >= -maximumDecimalScale, {
+    title: "Bounded decimal scale",
+    description: "A decimal whose scale is small enough to be written out in full.",
+    message: "Expected a decimal whose scale is within 4096 digits"
+  })
 )
 
 const DecimalFromText = PlainDecimalText.pipe(
@@ -728,23 +719,17 @@ const hasRealCalendarDay: (text: string) => boolean = flow(
  * @since 0.0.0
  */
 export const TimestampValue = S.String.check(
-  S.isPattern(
-    /^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/,
-    {
-      title: "ISO 8601 instant",
-      description:
-        "An ISO 8601 extended date-time with a time zone designator; years beyond 9999 use the signed six-digit form.",
-      message: "Expected an ISO 8601 instant such as 2021-01-04T05:00:00Z"
-    }
-  ),
-  S.makeFilter(
-    hasRealCalendarDay,
-    {
-      title: "Calendar day of an instant",
-      description: "The date part names a day that exists in its month and year.",
-      message: "Expected the date part of the instant to be a day that exists in its month"
-    }
-  )
+  S.isPattern(/^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/, {
+    title: "ISO 8601 instant",
+    description:
+      "An ISO 8601 extended date-time with a time zone designator; years beyond 9999 use the signed six-digit form.",
+    message: "Expected an ISO 8601 instant such as 2021-01-04T05:00:00Z"
+  }),
+  S.makeFilter(hasRealCalendarDay, {
+    title: "Calendar day of an instant",
+    description: "The date part names a day that exists in its month and year.",
+    message: "Expected the date part of the instant to be a day that exists in its month"
+  })
 ).pipe(
   S.decodeTo(S.DateTimeUtcFromString),
   $I.annotate("TimestampValue", {

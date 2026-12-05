@@ -31,7 +31,6 @@ import {
   FacetedTrigger
 } from "@inventory/ui/components/faceted"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import {
   Sortable,
   SortableContent,
@@ -39,6 +38,7 @@ import {
   SortableItemHandle,
   SortableOverlay
 } from "@inventory/ui/components/sortable"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { groupIconAlone } from "./GroupMenu.rules.ts"
@@ -95,23 +95,28 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   const content = () => document.getElementById(contentId)
 
   function onAdd() {
-    O.match(A.head(columns), { onNone: () => undefined, onSome: (column) => props.onChange(A.append(props.keys, column.id)) })
+    O.match(A.head(columns), {
+      onNone: () => undefined,
+      onSome: (column) => props.onChange(A.append(props.keys, column.id))
+    })
   }
 
   function onRemove(key: string) {
     const left = A.filter(props.keys, (item) => item !== key)
     // The next grouping's Remove (the one before when the last went), else "Add grouping".
     const next = O.orElse(
-      O.flatMap(A.findFirstIndex(props.keys, (item) => item === key), (at) => A.get(left, at)),
+      O.flatMap(
+        A.findFirstIndex(props.keys, (item) => item === key),
+        (at) => A.get(left, at)
+      ),
       () => A.last(left)
     )
     props.onChange(left)
     focusAfterDraw(
       content(),
-      A.appendAll(
-        O.match(next, { onNone: () => [], onSome: (found) => [`[aria-label="${removeLabel(found)}"]`] }),
-        ["[data-group-add]"]
-      )
+      A.appendAll(O.match(next, { onNone: () => [], onSome: (found) => [`[aria-label="${removeLabel(found)}"]`] }), [
+        "[data-group-add]"
+      ])
     )
   }
 
@@ -121,7 +126,11 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   }
 
   return (
-    <Sortable<string> value={A.fromIterable(props.keys)} onValueChange={props.onChange} getItemValue={(item: string) => item}>
+    <Sortable<string>
+      value={A.fromIterable(props.keys)}
+      onValueChange={props.onChange}
+      getItemValue={(item: string) => item}
+    >
       <Popover open={open} onOpenChange={setOpen}>
         {grouped ? (
           <PopoverTrigger asChild>
@@ -281,7 +290,10 @@ const GroupItem = (props: GroupItemProps) => {
         >
           <Trash2 />
         </Button>
-        <SortableItemHandle aria-label={`${groupWords.reorder.before} ${props.label} ${groupWords.reorder.after}`} asChild>
+        <SortableItemHandle
+          aria-label={`${groupWords.reorder.before} ${props.label} ${groupWords.reorder.after}`}
+          asChild
+        >
           <Button variant="outline" size="icon" className="shrink-0">
             <GripVertical />
           </Button>

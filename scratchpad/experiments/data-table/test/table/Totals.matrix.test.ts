@@ -1,0 +1,96 @@
+/**
+ * One row a data type: the calculations the "Every type" column of it offers in the totals row, the row count first,
+ * then its policy row (`allowedMetrics`, read from the port's core) with the percentile as the median; and each of
+ * them worked out over the table's rows by the held source and drawn, never refused and never drawn as a mismatch.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+
+import {
+  everyTypeMetadata,
+  everyTypeRows,
+  everyTypeSearch,
+  everyTypeTable,
+  everyTypeWords
+} from "../../EveryType.data.tsx"
+import { allowedMetrics } from "../../core/Aggregation/Aggregation.policy.ts"
+import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
+import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { TableQuery } from "../../table/TableQuery.ts"
+import { TableSource } from "../../table/TableSource.ts"
+import { calculationsOf, unitSiblingOf } from "../../table/TotalChoice.rules.ts"
+import type { Calculation } from "../../table/Totals.ts"
+import { SummaryRequest, TotalRequest, TotalValue } from "../../table/Totals.ts"
+
+const table = Result.getOrThrow(everyTypeTable)
+const source = TableSource.held(Result.getOrThrow(everyTypeRows), Result.getOrThrow(everyTypeMetadata), {
+  locale: "en",
+  search: everyTypeSearch,
+  words: everyTypeWords
+})
+
+const columnOf = (type: PropertyTypeKind) =>
+  O.getOrThrow(A.findFirst(table.columns, (column) => column.property.definition.dataType.type === type))
+
+const counts = ["Count", "Filled", "ExactDistinct"] as const
+const numbers = [...counts, "Sum", "Avg", "Min", "Max", "Median"] as const
+
+// What each type's menu lists, as the screen lists it.
+const matrix: ReadonlyArray<readonly [PropertyTypeKind, ReadonlyArray<Calculation>]> = [
+  ["Boolean", counts],
+  ["Byte", numbers],
+  ["Short", numbers],
+  ["Integer", numbers],
+  ["Long", numbers],
+  ["Float", numbers],
+  ["Double", numbers],
+  ["Decimal", numbers],
+  ["String", counts],
+  ["Date", [...counts, "Min", "Max", "Median"]],
+  ["Timestamp", [...counts, "Min", "Max"]],
+  ["Array", counts],
+  ["Struct", counts]
+]
+
+describe("each data type's calculations in the totals row of the Every type table", () => {
+  it("has one row for each of the thirteen data types", () => {
+    expect(A.map(matrix, ([type]) => type)).toEqual(R.keys(allowedMetrics))
+  })
+
+  it.each(matrix)("%s offers the row count, then its policy row, in order", (type, listed) => {
+    const offered = calculationsOf(columnOf(type).metrics)
+    expect(offered).toEqual(listed)
+    expect(offered).toEqual(calculationsOf(allowedMetrics[type]))
+  })
+
+  it.effect.each(matrix)(
+    "%s works out every calculation it offers and draws each value",
+    Effect.fnUntraced(function* ([type, listed]) {
+      const column = columnOf(type)
+      const property = PropertyApiName.make(column.property.name)
+      const unit = O.flatMap(column.format, unitSiblingOf)
+      const summary = yield* source.summary(
+        TableQuery.make({}),
+        SummaryRequest.make({
+          totals: A.map(listed, (calculation) => TotalRequest.make({ property, calculation, unit })),
+          coverage: [property]
+        })
+      )
+      expect(A.map(summary.totals, (total) => total.calculation)).toEqual(listed)
+      const drawn = A.getSomes(
+        A.map(summary.totals, (total) =>
+          TotalValue.guards.Value(total.result)
+            ? O.some(column.drawTotal(total.result.value, total.result.as, O.none(), total.result.unit)._tag)
+            : O.none()
+        )
+      )
+      expect([type, drawn]).toEqual([type, A.map(drawn, () => "Shown")])
+      expect(A.every(summary.totals, (total) => !TotalValue.guards.OutOfRange(total.result))).toBe(true)
+      expect(summary.coverage[0]?.filled).toBeLessThanOrEqual(summary.rows)
+    })
+  )
+})

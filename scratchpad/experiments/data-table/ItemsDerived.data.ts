@@ -7,8 +7,8 @@
  */
 import * as O from "effect/Option"
 
-import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 import { catalogDayOf } from "./kit/CatalogValueTypes.data.ts"
 import { Derivation, Derivations } from "./table/Derivation.ts"
@@ -19,17 +19,11 @@ import { Derivation, Derivations } from "./table/Derivation.ts"
 
 /** The computations of the two properties Items reads from its stored row. */
 export const itemsDerivations = Derivations.make({
-  ItemIsActive: Derivation.of(
-    StoredItem,
-    { dataType: "Boolean", presence: "Required" },
-    ["stocking"],
-    (item) => isActive(item.stocking)
+  ItemIsActive: Derivation.of(StoredItem, { dataType: "Boolean", presence: "Required" }, ["stocking"], (item) =>
+    isActive(item.stocking)
   ),
-  ItemDiscontinuedOn: Derivation.of(
-    StoredItem,
-    { dataType: "Date", presence: "Optional" },
-    ["stocking"],
-    (item) => O.flatMap(discontinuedOn(item.stocking), catalogDayOf)
+  ItemDiscontinuedOn: Derivation.of(StoredItem, { dataType: "Date", presence: "Optional" }, ["stocking"], (item) =>
+    O.flatMap(discontinuedOn(item.stocking), catalogDayOf)
   )
 })
 

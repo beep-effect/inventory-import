@@ -489,8 +489,6 @@
       ],
       "outputs": []
     },
-    // Every file but the scratchpad's: the formatter leaves it alone (.oxfmtrc.json), and an experiment that is not
-    // formatted, or does not parse, fails nothing here.
     "format:check": {
       "inputs": [
         "$TURBO_ROOT$/**",
@@ -503,7 +501,6 @@
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
-        "!$TURBO_ROOT$/scratchpad/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
       ],

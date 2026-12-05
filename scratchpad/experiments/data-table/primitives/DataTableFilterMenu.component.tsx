@@ -55,13 +55,13 @@ import {
 
 import type { ConditionKind, ConditionOperator, Join } from "../table/Condition.ts"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "../table/Condition.ts"
+import { draftOf, textsFor } from "../table/FilterMenu.rules.ts"
 import type { FilterMenuRow } from "../table/FilterMenu.ts"
 import type { RowDraft } from "../table/FilterMenu.ts"
-import { draftOf, textsFor } from "../table/FilterMenu.rules.ts"
+import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
 import { readerLocale } from "./ReaderLocale.atoms.ts"
-import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 
 const FILTER_SHORTCUT_KEY = "f"
 
@@ -659,7 +659,15 @@ function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }:
   )
 }
 
-function BooleanFilterValue({ filterKey, draft, column, inputId, open, onOpenChange, onFilterUpdate }: FilterValueInputProps) {
+function BooleanFilterValue({
+  filterKey,
+  draft,
+  column,
+  inputId,
+  open,
+  onOpenChange,
+  onFilterUpdate
+}: FilterValueInputProps) {
   const listboxId = `${inputId}-listbox`
 
   return (
@@ -690,7 +698,15 @@ function BooleanFilterValue({ filterKey, draft, column, inputId, open, onOpenCha
   )
 }
 
-function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChange, onFilterUpdate }: FilterValueInputProps) {
+function SelectFilterValue({
+  filterKey,
+  draft,
+  column,
+  inputId,
+  open,
+  onOpenChange,
+  onFilterUpdate
+}: FilterValueInputProps) {
   const dir = useDirection()
   const listboxId = `${inputId}-listbox`
   const multiple = isSeveral(draft.operator)
@@ -722,7 +738,9 @@ function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChan
   const options = A.map(column.options, (option) => (
     <FacetedItem key={option.value} value={option.value}>
       <bdi className="flex-1 truncate">{option.label}</bdi>
-      <FacetedItemIndicator>{option.count === undefined ? undefined : option.count.toLocaleString()}</FacetedItemIndicator>
+      <FacetedItemIndicator>
+        {option.count === undefined ? undefined : option.count.toLocaleString()}
+      </FacetedItemIndicator>
     </FacetedItem>
   ))
 
@@ -752,7 +770,15 @@ function SelectFilterValue({ filterKey, draft, column, inputId, open, onOpenChan
   )
 }
 
-function DateFilterValue({ filterKey, draft, column, inputId, open, onOpenChange, onFilterUpdate }: FilterValueInputProps) {
+function DateFilterValue({
+  filterKey,
+  draft,
+  column,
+  inputId,
+  open,
+  onOpenChange,
+  onFilterUpdate
+}: FilterValueInputProps) {
   const dir = useDirection()
   const locale = useAtomValue(readerLocale)
   const listboxId = `${inputId}-listbox`

@@ -23,8 +23,8 @@ import { operandCodec } from "../core/Property/Property.behavior.ts"
 import { PropertyByName } from "../core/Property/Property.model.ts"
 import { sameInItsUnit } from "./Calculate.rules.ts"
 import type { Held } from "./Facet.rules.ts"
-import { GroupedValue } from "./Group.ts"
 import type { GroupLevel, GroupPath } from "./Group.ts"
+import { GroupedValue } from "./Group.ts"
 import type { PropertyReader } from "./Metadata.ts"
 import { groupOrder, isBlankFor, sortable } from "./Order.rules.ts"
 import type { Refusal } from "./QueryRefused.ts"
@@ -53,7 +53,10 @@ export const groups = (column: { readonly groupings: ReadonlyArray<GroupByKind> 
  * @category getters
  */
 export const groupableColumns = (
-  columns: ReadonlyArray<{ readonly property: { readonly name: string }; readonly groupings: ReadonlyArray<GroupByKind> }>
+  columns: ReadonlyArray<{
+    readonly property: { readonly name: string }
+    readonly groupings: ReadonlyArray<GroupByKind>
+  }>
 ): ReadonlyArray<string> => A.map(A.filter(columns, groups), (column) => column.property.name)
 
 // -----------------------------------------------------------------------------
@@ -180,7 +183,12 @@ interface Bucket<Row> {
 // (decisions/2026-12-04-a-quantity-groups-by-its-value-and-unit.md, `sameInItsUnit` in `Calculate.rules.ts`, which
 // Distinct reads too), so 10 EA and 10 BX are two groups, each a quantity in one unit, and their subtotals add like
 // with like.
-const sameBucket = <Row>(level: LevelReader<Row>, bucket: Bucket<Row>, value: O.Option<unknown>, unit: O.Option<string>) =>
+const sameBucket = <Row>(
+  level: LevelReader<Row>,
+  bucket: Bucket<Row>,
+  value: O.Option<unknown>,
+  unit: O.Option<string>
+) =>
   O.isNone(bucket.value)
     ? O.isNone(value)
     : O.isSome(value) &&
@@ -223,7 +231,8 @@ const keyOf = <Row>(level: LevelReader<Row>, bucket: Bucket<Row>): GroupedValue 
     onSome: (value) =>
       O.match(level.encode(value), {
         onNone: () => GroupedValue.cases.NotSet.make({}),
-        onSome: (key) => (GroupedValue.guards.Value(key) ? GroupedValue.cases.Value.make({ ...key, unit: bucket.unit }) : key)
+        onSome: (key) =>
+          GroupedValue.guards.Value(key) ? GroupedValue.cases.Value.make({ ...key, unit: bucket.unit }) : key
       })
   })
 

@@ -10,8 +10,8 @@ tags: [tooling, experiments, scratchpad]
 `scratchpad/` is a folder beside the workspaces, not one of them, that can import every package of the repository:
 bun keeps one `node_modules` at the root, which holds every package and every library, and an experiment imports
 them from there. An idea is tried there in a
-folder of its own, with a test. The build never reads an experiment, `bun run check` reads one only for what must
-never be committed (a key, a home path) and for an import of it, and a broken experiment fails no check. What does
+folder of its own, with its tests under `test/` mirroring the source subfolders. The build never reads an experiment, `bun run check` reads one only for what must
+never be committed (a key, a home path), for an import of it, and for formatting. What does
 read the scratchpad today is listed at the end of this page. The price of that freedom is that an experiment ends: its code graduates into a
 package, where every rule applies, or it is dropped, and one line of what it taught stays.
 
@@ -129,9 +129,8 @@ import the packages, and `bun run beep scratch list` shows that it is still ther
 
 - **It is no workspace** (decision "the scratchpad", its install): the root's `bun install`, on CI and in a deploy,
   never installs anything of it, and a new package is importable from it as soon as `bun install` has run at the root.
-- **`bun run check` reads it for three things only:** an import of it from anywhere else (`boundaries:check`), a key
-  (`keys:check`) and a home path or a private folder (`private-paths:check`). No other check, the formatter included,
-  reads it, and an edit inside an experiment changes the cache key of those three tasks only.
+- **`bun run check` reads it for:** an import of it from anywhere else (`boundaries:check`), a key
+  (`keys:check`) and a home path or a private folder (`private-paths:check`). The repository formatter also checks experiment files.
 - **Its configuration is the CLI's** (`packages/tooling/tool/cli/src/commands/Scratch/ScratchFiles.data.ts`):
   `bun run beep scratch new` writes a file that is missing, `bun run beep scratch check` names one that differs, and the CLI's slow test of the
   templates builds its scratchpad from those texts, so CI reads nothing of this folder.

@@ -17,7 +17,7 @@ import { Day } from "../core/Value/Value.model.ts"
 import { RecursiveArraySizeHint } from "../core/internal/RecursionHint.ts"
 import { $I } from "../internal/identity.ts"
 import { RowCount } from "./Facet.ts"
-import { GroupedValue, GroupLevel } from "./Group.ts"
+import { GroupLevel, GroupedValue } from "./Group.ts"
 
 /**
  * A calculation of the totals row: the port's metrics as they are (`Count`, `Sum`, `Avg`, `Min`, `Max`,
@@ -27,7 +27,9 @@ import { GroupedValue, GroupLevel } from "./Group.ts"
  * @category models
  */
 export const Calculation = LiteralKit([...AggregationKind.omit(["Percentile"]).literals, "Median"] as const).pipe(
-  $I.annotate("Calculation", { description: "A calculation of the totals row: one of the port's metrics, or the median." })
+  $I.annotate("Calculation", {
+    description: "A calculation of the totals row: one of the port's metrics, or the median."
+  })
 )
 
 /**
@@ -130,7 +132,9 @@ export class TotalRequest extends S.Opaque<TotalRequest, { readonly brand: uniqu
     property: PropertyApiName.annotateKey({ description: "The column worked out." }),
     calculation: Calculation.annotateKey({ description: "The calculation chosen under it." }),
     unit: S.OptionFromOptionalKey(PropertyApiName).pipe(
-      S.annotateKey({ description: "The sibling the column's own format reads its unit from; none when it reads none." }),
+      S.annotateKey({
+        description: "The sibling the column's own format reads its unit from; none when it reads none."
+      }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("TotalRequest", { description: "One calculation a screen asks a source to work out." }))

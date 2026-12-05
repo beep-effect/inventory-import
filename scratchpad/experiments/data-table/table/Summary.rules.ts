@@ -13,15 +13,15 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { AggregateRequest } from "../core/Aggregation/Aggregation.model.ts"
-import type { Aggregation, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
 import { avg, exactDistinct, filled, max, median, min, sum } from "../core/Aggregation/Aggregation.behavior.ts"
+import type { Aggregation, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
+import { AggregateRequest } from "../core/Aggregation/Aggregation.model.ts"
 import { MetricNotAllowed, allowedMetrics, checkAggregation } from "../core/Aggregation/Aggregation.policy.ts"
 import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { PropertyByName } from "../core/Property/Property.model.ts"
-import { calculate, coverageOf } from "./Calculate.rules.ts"
 import type { TotalCell } from "./Calculate.rules.ts"
+import { calculate, coverageOf } from "./Calculate.rules.ts"
 import type { Held } from "./Facet.rules.ts"
 import { groupTree, levelReader } from "./Group.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
@@ -29,8 +29,8 @@ import type { PropertyReader } from "./Metadata.ts"
 import type { Refusal } from "./QueryRefused.ts"
 import { TableQuery } from "./TableQuery.ts"
 import type { Calculation } from "./Totals.ts"
-import { ColumnCoverage, ColumnTotal, TableSummary } from "./Totals.ts"
 import type { SummaryRequest, TotalRequest } from "./Totals.ts"
+import { ColumnCoverage, ColumnTotal, TableSummary } from "./Totals.ts"
 
 type Summed<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
 
@@ -98,25 +98,24 @@ const totalOf = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, request: TotalR
       const unitReader = O.flatMap(request.unit, (unit) => readerOf(held, unit))
       if (A.isReadonlyArrayNonEmpty(refused)) return Result.fail(refused)
       if (O.isSome(request.unit) && O.isNone(unitReader)) return Result.fail(unknownProperty(request.unit.value))
-      const cells = A.map(
-        rows,
-        (row): TotalCell => ({
-          value: reader.value(row),
-          unit: O.flatMap(unitReader, (sibling) => textOf(sibling.value(row)))
-        })
-      )
+      const cells = A.map(rows, (row): TotalCell => ({
+        value: reader.value(row),
+        unit: O.flatMap(unitReader, (sibling) => textOf(sibling.value(row)))
+      }))
       const result = calculate(
         cells,
         { type, readsUnit: O.isSome(unitReader), locale: held.options.locale },
         request.calculation
       )
-      return Result.succeed(
-        ColumnTotal.make({ property: request.property, calculation: request.calculation, result })
-      )
+      return Result.succeed(ColumnTotal.make({ property: request.property, calculation: request.calculation, result }))
     }
   })
 
-const coverageFor = <Row>(held: Held<Row>, rows: ReadonlyArray<Row>, property: PropertyApiName): Summed<ColumnCoverage> =>
+const coverageFor = <Row>(
+  held: Held<Row>,
+  rows: ReadonlyArray<Row>,
+  property: PropertyApiName
+): Summed<ColumnCoverage> =>
   O.match(readerOf(held, property), {
     onNone: () => Result.fail(unknownProperty(property)),
     onSome: (reader) =>
@@ -173,15 +172,13 @@ export const summarize: {
           ),
           () => ""
         )
-      const groups = Result.flatMap(
-        collect(A.map(request.groupBy, (level) => levelReader(held, level))),
-        (levels) =>
-          groupTree(
-            rows,
-            levels,
-            (groupRows) => collect(A.map(request.totals, (total) => totalOf(held, groupRows, total))),
-            keyOfRow
-          )
+      const groups = Result.flatMap(collect(A.map(request.groupBy, (level) => levelReader(held, level))), (levels) =>
+        groupTree(
+          rows,
+          levels,
+          (groupRows) => collect(A.map(request.totals, (total) => totalOf(held, groupRows, total))),
+          keyOfRow
+        )
       )
       // Every reason at once: a refused total, an unknown coverage column and a refused grouping are all said; a total
       // refused under the totals row is not said again for each group.

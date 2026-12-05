@@ -95,14 +95,11 @@ export declare namespace PageToken {
  * @since 0.0.0
  */
 export const PageSize = S.Int.check(
-  S.isGreaterThanOrEqualTo(
-    1,
-    {
-      title: "Page Size",
-      description: "A page size of at least one item.",
-      message: "Expected a page size of at least one item"
-    }
-  )
+  S.isGreaterThanOrEqualTo(1, {
+    title: "Page Size",
+    description: "A page size of at least one item.",
+    message: "Expected a page size of at least one item"
+  })
 ).pipe(
   $I.annotate("PageSize", {
     description: "Largest number of items a caller is willing to receive in one page."
@@ -172,14 +169,11 @@ export declare namespace PageSize {
  * @since 0.0.0
  */
 export const TotalCount = S.BigIntFromString.check(
-  S.isGreaterThanOrEqualToBigInt(
-    BigInt("0"),
-    {
-      title: "Total Count",
-      description: "A count of items that is zero or more.",
-      message: "Expected a total count of zero or more"
-    }
-  )
+  S.isGreaterThanOrEqualToBigInt(BigInt("0"), {
+    title: "Total Count",
+    description: "A count of items that is zero or more.",
+    message: "Expected a total count of zero or more"
+  })
 ).pipe(
   $I.annotate("TotalCount", {
     description: "Number of items across every page of a listing, carried on the wire as a decimal string."

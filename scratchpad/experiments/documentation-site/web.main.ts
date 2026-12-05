@@ -11,9 +11,9 @@ import * as Str from "effect/String"
 import * as HtmlHydrate from "effect/ui/html/HtmlHydrate"
 
 import model from "./Reference.model.json"
-import { ReferencePage } from "./ReferencePage.component.ts"
 import { pages, pathOf } from "./Reference.rules.ts"
 import { Reference } from "./Reference.schema.ts"
+import { ReferencePage } from "./ReferencePage.component.ts"
 
 const State = S.fromJsonString(S.Record(S.String, S.Unknown))
 

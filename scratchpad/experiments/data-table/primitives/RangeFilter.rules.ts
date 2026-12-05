@@ -35,9 +35,7 @@ export const getRangeStep: {
  *
  * @category rules
  */
-export const facetedRange = (
-  bounds: O.Option<readonly [number, number]>
-): O.Option<readonly [number, number]> =>
+export const facetedRange = (bounds: O.Option<readonly [number, number]>): O.Option<readonly [number, number]> =>
   O.map(bounds, ([min, max]) => (min === max ? ([min, min + 1] as const) : ([min, max] as const)))
 
 /**
@@ -56,7 +54,9 @@ export interface RangeFilterOptions {
  * @category rules
  */
 export const getRangeFilterBounds: {
-  (options: RangeFilterOptions): (values: readonly [string, string]) => readonly [number | undefined, number | undefined]
+  (
+    options: RangeFilterOptions
+  ): (values: readonly [string, string]) => readonly [number | undefined, number | undefined]
   (values: readonly [string, string], options: RangeFilterOptions): readonly [number | undefined, number | undefined]
 } = dual(
   2,

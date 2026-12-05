@@ -90,8 +90,7 @@ export const instantFilterOfDays: {
     const bound = (
       instant: (day: string) => O.Option<DateTime.Utc>,
       leaf: (property: PropertyApiName, operand: string) => ObjectFilter
-    ) =>
-      O.map(O.flatMap(first, instant), (at) => leaf(property, iso(at)))
+    ) => O.map(O.flatMap(first, instant), (at) => leaf(property, iso(at)))
     return ConditionOperator.matchOrElse(
       operator,
       {
@@ -109,9 +108,7 @@ export const instantFilterOfDays: {
               (start, end) => ({ start, end })
             ),
             O.filter(({ start, end }) => DateTime.toEpochMillis(start) <= DateTime.toEpochMillis(end)),
-            O.map(({ start, end }) =>
-              Filter.every([Filter.gte(property, iso(start)), Filter.lte(property, iso(end))])
-            )
+            O.map(({ start, end }) => Filter.every([Filter.gte(property, iso(start)), Filter.lte(property, iso(end))]))
           )
       },
       () => O.none<ObjectFilter>()
@@ -147,23 +144,22 @@ const endsDay = boundsDay(endOf)
  *
  * @category rules
  */
-export const daysOfInstantFilter = (
-  filter: ObjectFilter
-): O.Option<RowDraft> => {
+export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> => {
   const leaf = (
     operator: ConditionOperator,
     found: Filter.PropertyFilter & { readonly value: unknown },
     day: (value: unknown) => O.Option<string>
   ): O.Option<RowDraft> =>
-    O.flatMap(nameOf(found), (property) => O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) })))
+    O.flatMap(nameOf(found), (property) =>
+      O.map(day(found.value), (text) => ({ property, operator, texts: A.of(text) }))
+    )
   // "is" a day: from its start to the start of the next; "between": from a start to an end.
   const range = (filters: ReadonlyArray<ObjectFilter>): O.Option<RowDraft> => {
     const [low, high] = filters
     if (filters.length !== 2 || low === undefined || high === undefined || !Filter.ObjectFilter.guards.Gte(low)) {
       return O.none()
     }
-    const onLow = (property: PropertyApiName) => (other: Filter.PropertyFilter) =>
-      O.contains(nameOf(other), property)
+    const onLow = (property: PropertyApiName) => (other: Filter.PropertyFilter) => O.contains(nameOf(other), property)
     return O.flatMap(nameOf(low), (property) =>
       O.flatMap(startsDay(low.value), (from) => {
         if (Filter.ObjectFilter.guards.Lt(high) && onLow(property)(high)) {

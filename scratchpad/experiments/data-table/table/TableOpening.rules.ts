@@ -24,10 +24,15 @@ export const layoutOf = (definition: TableDefinition): A.NonEmptyReadonlyArray<C
  */
 export const facetRequestsOf = <Row>(table: DefinedTable<Row>): ReadonlyArray<FacetRequest> => {
   const { columns, opening } = table.definition
-  const listed = A.map(A.filter(columns, (column) => column.opening.listed), (column) => column.property)
+  const listed = A.map(
+    A.filter(columns, (column) => column.opening.listed),
+    (column) => column.property
+  )
   const bounded = A.filter(opening.rangeFilters, (property) =>
-    A.some(table.columns, (column) =>
-      column.property.name === property && A.contains(NumericKind.literals, column.property.definition.dataType.type)
+    A.some(
+      table.columns,
+      (column) =>
+        column.property.name === property && A.contains(NumericKind.literals, column.property.definition.dataType.type)
     )
   )
   return A.appendAll(

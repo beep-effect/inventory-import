@@ -1,3 +1,4 @@
+import type { NonEmptyReadonlyArray } from "effect/Array"
 /**
  * A refused query's reasons beside the table, each in words. Today's table has no such note (the server refuses before
  * the table draws); the experiment keeps it, so a query its interpreter refuses is never shown as rows.
@@ -5,13 +6,12 @@
  * @packageDocumentation
  */
 import * as A from "effect/Array"
-import type { NonEmptyReadonlyArray } from "effect/Array"
 
 import type { Metadata } from "../table/Metadata.ts"
 import type { Refusal } from "../table/QueryRefused.ts"
+import { queryWords } from "./QueryWords.data.ts"
 import type { NamedColumn, SelectorLabel } from "./QueryWords.rules.ts"
 import { refusalSentence, selectorLabel } from "./QueryWords.rules.ts"
-import { queryWords } from "./QueryWords.data.ts"
 
 /**
  * What {@link RefusalNote} takes: the reasons, and the table that names their columns.

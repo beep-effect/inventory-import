@@ -35,25 +35,32 @@ export const Derivation = {
   ): Derivation<Source, Spec> => ({ source, spec, reads, get })
 }
 
-type Registrations = Readonly<Record<string, {
-  readonly source: S.Top
-  readonly reads: ReadonlyArray<string>
-  readonly spec: PropertySpec
-  readonly get: (row: never) => unknown
-}>>
+type Registrations = Readonly<
+  Record<
+    string,
+    {
+      readonly source: S.Top
+      readonly reads: ReadonlyArray<string>
+      readonly spec: PropertySpec
+      readonly get: (row: never) => unknown
+    }
+  >
+>
 type Names<Entries extends Registrations> = Readonly<Record<string, Extract<keyof Entries, string>>>
 type Selections = Readonly<Record<string, string>>
-type SourceOf<Entries extends Registrations, Pick extends Selections> =
-  [Entries[Extract<Pick[keyof Pick], keyof Entries>]["get"]] extends [(row: infer Source) => unknown]
-    ? Source & object
-    : never
+type SourceOf<Entries extends Registrations, Pick extends Selections> = [
+  Entries[Extract<Pick[keyof Pick], keyof Entries>]["get"]
+] extends [(row: infer Source) => unknown]
+  ? Source & object
+  : never
 type PropertiesOf<Entries extends Registrations, Pick extends Selections> = {
   readonly [K in keyof Pick]: Entries[Extract<Pick[K], keyof Entries>]["spec"]
 }
 
 const pick: {
   <const Entries extends Registrations, const Pick extends Names<Entries>>(
-    entries: Entries, names: Pick
+    entries: Entries,
+    names: Pick
   ): Derived<SourceOf<Entries, Pick>, PropertiesOf<Entries, Pick>>
   <const Pick extends Selections>(
     names: Pick
@@ -75,7 +82,9 @@ const pick: {
     // Properties and the contravariant Source, which is the intersection of the selected get inputs.
     const properties = R.map(selected, (entry) => entry.spec) as Properties
     const getters = R.map(selected, (entry) => entry.get) as Readonly<Record<string, (row: Source) => unknown>>
-    const reads = A.dedupe(A.flatMap(named, ([, name]) => registered(name).reads)) as unknown as ReadonlyArray<Extract<keyof Source, string>>
+    const reads = A.dedupe(A.flatMap(named, ([, name]) => registered(name).reads)) as unknown as ReadonlyArray<
+      Extract<keyof Source, string>
+    >
     return {
       properties,
       reads,

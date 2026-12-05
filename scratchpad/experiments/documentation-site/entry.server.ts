@@ -8,12 +8,13 @@ import * as S from "effect/Schema"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as HtmlServer from "effect/ui/html/HtmlServer"
+
 import { document } from "virtual:effect/ui/document"
 
 import model from "./Reference.model.json"
-import { ReferencePage } from "./ReferencePage.component.ts"
 import { pages, pathOf } from "./Reference.rules.ts"
 import { Reference } from "./Reference.schema.ts"
+import { ReferencePage } from "./ReferencePage.component.ts"
 
 const reference = S.decodeUnknownEffect(Reference)(model)
 

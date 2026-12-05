@@ -13,21 +13,21 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
 import * as Filter from "../core/Filter/index.ts"
 import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
 import { PropertyByName, PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
+import { Join } from "./Condition.ts"
 import { compileFilter } from "./Evaluate.rules.ts"
-import { Facet, FacetValue } from "./Facet.ts"
 import type { FacetRequest } from "./Facet.ts"
+import { Facet, FacetValue } from "./Facet.ts"
 import type { HeldOptions } from "./Interpret.rules.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import { byWords, isBlank, isBlankFor, sortable } from "./Order.rules.ts"
-import type { Refusal } from "./QueryRefused.ts"
-import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
-import { Join } from "./Condition.ts"
 import { conditionsOf, joinOf } from "./QueryEdit.rules.ts"
+import type { Refusal } from "./QueryRefused.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
 
@@ -183,7 +183,9 @@ export const facetValues: {
       const encode = S.encodeUnknownOption(operandCodec(type))
       // The values kept are listed in the order the column sorts by: a code by the words shown, a yes or no Yes first.
       const listOrder = PropertyType.guards.Boolean(type) ? valueOrder : byWords(own.order, property, type, options)
-      const listed = A.flatMap(A.sort(A.take(candidates, request.limit), listOrder), (value) => O.toArray(encode(value)))
+      const listed = A.flatMap(A.sort(A.take(candidates, request.limit), listOrder), (value) =>
+        O.toArray(encode(value))
+      )
       const count = counter(held, query)
       const leafOf = (value: ScalarValue): ObjectFilter =>
         isList ? Filter.contains(property, value) : Filter.eq(property, value)
@@ -221,47 +223,53 @@ export const facetValues: {
 export const facetBounds: {
   (query: TableQuery, property: PropertyApiName): <Row>(held: Held<Row>) => Counted<Facet>
   <Row>(held: Held<Row>, query: TableQuery, property: PropertyApiName): Counted<Facet>
-} = dual(3, <Row>({ rows, metadata, options, within }: Held<Row>, query: TableQuery, property: PropertyApiName): Counted<Facet> =>
-  O.match(readerOf(metadata, property), {
-    onNone: () => unknownProperty(property),
-    onSome: (reader) => {
-      const type = reader.definition.dataType
-      // Under "all" a range can show only rows the other conditions leave; under "any" a range ORed with them can
-      // bring in any searched row, so its ends are the whole column's.
-      const others = withoutProperty(query, property)
-      const chips = Join.match(joinOf(query), {
-        Or: () => O.none<ObjectFilter>(),
-        And: () => (A.isReadonlyArrayEmpty(others) ? O.none<ObjectFilter>() : O.some(Filter.every(others)))
-      })
-      const scope = within === undefined ? chips : O.some(O.match(chips, { onNone: () => within, onSome: (found) => keptWithin(found, within) }))
-      const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
-      const keep = O.match(scope, {
-        onNone: () => Result.succeed((_: Row): boolean => true),
-        onSome: (filter) => compileFilter(filter, metadata, options.locale)
-      })
-      return Result.map(keep, (test) => {
-        const kept = A.filter(rows, (row) => test(row) && searched(row))
-        const scalar = sortable(operandType(type), options.locale)
-        const is = O.match(scalar, { onNone: (): P.Predicate<unknown> => () => false, onSome: (found) => found.is })
-        const values = A.flatMap(kept, (row) =>
-          O.match(reader.value(row), {
-            onNone: A.empty<unknown>,
-            onSome: (value) => A.filter(elementsOf(value), (element) => !isBlankFor(is)(O.some(element)))
-          })
-        )
-        const blank = A.filter(kept, (row) => isBlankFor(is)(reader.value(row))).length
-        const encode = S.encodeUnknownOption(operandCodec(type))
-        const end = (pick: (order: Order.Order<unknown>) => (values: A.NonEmptyReadonlyArray<unknown>) => unknown) =>
-          pipe(
-            O.all({ found: scalar, nonEmpty: A.isReadonlyArrayNonEmpty(values) ? O.some(values) : O.none() }),
-            O.flatMap(({ found, nonEmpty }) => encode(pick(found.order)(nonEmpty)))
-          )
-        return Facet.cases.Bounds.make({
-          property,
-          min: end((order) => (found) => A.min(found, order)),
-          max: end((order) => (found) => A.max(found, order)),
-          blank
+} = dual(
+  3,
+  <Row>({ rows, metadata, options, within }: Held<Row>, query: TableQuery, property: PropertyApiName): Counted<Facet> =>
+    O.match(readerOf(metadata, property), {
+      onNone: () => unknownProperty(property),
+      onSome: (reader) => {
+        const type = reader.definition.dataType
+        // Under "all" a range can show only rows the other conditions leave; under "any" a range ORed with them can
+        // bring in any searched row, so its ends are the whole column's.
+        const others = withoutProperty(query, property)
+        const chips = Join.match(joinOf(query), {
+          Or: () => O.none<ObjectFilter>(),
+          And: () => (A.isReadonlyArrayEmpty(others) ? O.none<ObjectFilter>() : O.some(Filter.every(others)))
         })
-      })
-    }
-  }))
+        const scope =
+          within === undefined
+            ? chips
+            : O.some(O.match(chips, { onNone: () => within, onSome: (found) => keptWithin(found, within) }))
+        const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
+        const keep = O.match(scope, {
+          onNone: () => Result.succeed((_: Row): boolean => true),
+          onSome: (filter) => compileFilter(filter, metadata, options.locale)
+        })
+        return Result.map(keep, (test) => {
+          const kept = A.filter(rows, (row) => test(row) && searched(row))
+          const scalar = sortable(operandType(type), options.locale)
+          const is = O.match(scalar, { onNone: (): P.Predicate<unknown> => () => false, onSome: (found) => found.is })
+          const values = A.flatMap(kept, (row) =>
+            O.match(reader.value(row), {
+              onNone: A.empty<unknown>,
+              onSome: (value) => A.filter(elementsOf(value), (element) => !isBlankFor(is)(O.some(element)))
+            })
+          )
+          const blank = A.filter(kept, (row) => isBlankFor(is)(reader.value(row))).length
+          const encode = S.encodeUnknownOption(operandCodec(type))
+          const end = (pick: (order: Order.Order<unknown>) => (values: A.NonEmptyReadonlyArray<unknown>) => unknown) =>
+            pipe(
+              O.all({ found: scalar, nonEmpty: A.isReadonlyArrayNonEmpty(values) ? O.some(values) : O.none() }),
+              O.flatMap(({ found, nonEmpty }) => encode(pick(found.order)(nonEmpty)))
+            )
+          return Facet.cases.Bounds.make({
+            property,
+            min: end((order) => (found) => A.min(found, order)),
+            max: end((order) => (found) => A.max(found, order)),
+            blank
+          })
+        })
+      }
+    })
+)

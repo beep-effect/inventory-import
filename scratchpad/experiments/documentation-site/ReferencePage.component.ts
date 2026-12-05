@@ -17,7 +17,8 @@ import * as Button from "effect/ui/kit/Button"
 
 import { tokenClass, tokenize } from "./Highlight.rules.ts"
 import { jsonLdOf, origin, pagePath, sections } from "./Reference.rules.ts"
-import { type Api, type Example, PageProps, type Reference } from "./Reference.schema.ts"
+import type { Api, Example, Reference } from "./Reference.schema.ts"
+import { PageProps } from "./Reference.schema.ts"
 
 /** What the page holds: only the theme. Everything else is its props, the model's data. */
 export const PageModel = S.Struct({ dark: S.Boolean })
@@ -41,21 +42,19 @@ const apiOf = (reference: Reference, moduleName: string, apiName: string): O.Opt
   )
 
 const CodeBlock = <M>(h: Html.H<M>, code: string) =>
-  h.pre
-    .class("overflow-x-auto rounded-md border border-border bg-muted py-3 font-mono text-sm leading-6")
-    .children(
-      h.code.children(
-        A.map(tokenize(code), (line, index) =>
-          h.span
-            .key(String(index))
-            .class("block px-4")
-            .children(
-              A.map(line, (token) => h.span.class(tokenClass[token.kind]).children(token.text)),
-              "\n"
-            )
-        )
+  h.pre.class("overflow-x-auto rounded-md border border-border bg-muted py-3 font-mono text-sm leading-6").children(
+    h.code.children(
+      A.map(tokenize(code), (line, index) =>
+        h.span
+          .key(String(index))
+          .class("block px-4")
+          .children(
+            A.map(line, (token) => h.span.class(tokenClass[token.kind]).children(token.text)),
+            "\n"
+          )
       )
     )
+  )
 
 // Prose from the model is Markdown: `inline code` and paragraphs, rendered by effect/ui's own Markdown views.
 const Prose = <M>(h: Html.H<M>, text: string) =>
@@ -96,10 +95,16 @@ export const ReferencePage = Html.component({
     return [
       Head.title(`${props.apiName} · ${props.reference.package}`),
       HtmlHead.lang("en"),
-      HtmlHead.meta({ name: "description", content: O.match(api, { onNone: () => "", onSome: (found) => found.description.short }) }),
+      HtmlHead.meta({
+        name: "description",
+        content: O.match(api, { onNone: () => "", onSome: (found) => found.description.short })
+      }),
       HtmlHead.link({ rel: "canonical", href: origin + path }),
       HtmlHead.link({ rel: "alternate", type: "text/markdown", href: `${path}.md` }),
-      ...O.match(api, { onNone: () => [], onSome: (found) => [HtmlHead.jsonLd(jsonLdOf(found, props.reference.package))] }),
+      ...O.match(api, {
+        onNone: () => [],
+        onSome: (found) => [HtmlHead.jsonLd(jsonLdOf(found, props.reference.package))]
+      }),
       ...(model.dark ? [HtmlHead.htmlClass("dark")] : [])
     ]
   },
@@ -118,29 +123,30 @@ export const ReferencePage = Html.component({
           .class("border-r border-sidebar-border bg-sidebar p-4 text-sm text-sidebar-foreground")
           .children(
             h.p.class("mb-3 font-mono text-xs text-muted-foreground").children(reference.package),
-            h.ul
-              .class("flex flex-col gap-4")
-              .children(
-                A.map(reference.modules, (module) =>
-                  h.li.key(module.moduleName).children(
-                    h.p.class("mb-1 font-medium").children(module.moduleName),
-                    h.ul.children(
-                      A.map(module.apis, (entry) =>
-                        h.li.key(entry.apiName).children(
-                          h.a
-                            .attr("href", pagePath({ pkg: reference.package, moduleName: module.moduleName, apiName: entry.apiName }))
-                            .attr("aria-current", entry.apiName === apiName ? "page" : "false")
-                            .class(
-                              "block rounded px-2 py-1 font-mono text-xs hover:bg-sidebar-accent",
-                              entry.apiName === apiName ? "bg-sidebar-accent font-semibold" : "text-muted-foreground"
-                            )
-                            .children(entry.apiName)
-                        )
+            h.ul.class("flex flex-col gap-4").children(
+              A.map(reference.modules, (module) =>
+                h.li.key(module.moduleName).children(
+                  h.p.class("mb-1 font-medium").children(module.moduleName),
+                  h.ul.children(
+                    A.map(module.apis, (entry) =>
+                      h.li.key(entry.apiName).children(
+                        h.a
+                          .attr(
+                            "href",
+                            pagePath({ pkg: reference.package, moduleName: module.moduleName, apiName: entry.apiName })
+                          )
+                          .attr("aria-current", entry.apiName === apiName ? "page" : "false")
+                          .class(
+                            "block rounded px-2 py-1 font-mono text-xs hover:bg-sidebar-accent",
+                            entry.apiName === apiName ? "bg-sidebar-accent font-semibold" : "text-muted-foreground"
+                          )
+                          .children(entry.apiName)
                       )
                     )
                   )
                 )
               )
+            )
           ),
         // The API.
         h.main.class("flex max-w-3xl flex-col gap-8 px-10 py-8").children(
@@ -215,19 +221,26 @@ export const ReferencePage = Html.component({
             .children(`Source: ${api.source.file}:${api.source.range[0]}`)
         ),
         // Table of contents.
-        h.aside.attr("aria-label", "On this page").class("p-6 text-sm").children(
-          h.p.class("mb-2 font-medium").children("On this page"),
-          h.ul.class("flex flex-col gap-1").children(
-            A.map(toc, (section) =>
-              h.li.key(section.id).children(
-                h.a
-                  .attr("href", `#${section.id}`)
-                  .class("text-muted-foreground hover:text-foreground")
-                  .children(section.title)
+        h.aside
+          .attr("aria-label", "On this page")
+          .class("p-6 text-sm")
+          .children(
+            h.p.class("mb-2 font-medium").children("On this page"),
+            h.ul
+              .class("flex flex-col gap-1")
+              .children(
+                A.map(toc, (section) =>
+                  h.li
+                    .key(section.id)
+                    .children(
+                      h.a
+                        .attr("href", `#${section.id}`)
+                        .class("text-muted-foreground hover:text-foreground")
+                        .children(section.title)
+                    )
+                )
               )
-            )
           )
-        )
       )
   }
 })

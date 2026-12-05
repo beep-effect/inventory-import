@@ -21,7 +21,6 @@ import type * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
-import { Sortable, SortableContent, SortableItem, SortableItemHandle, SortableOverlay } from "@inventory/ui/components/sortable"
 import {
   Faceted,
   FacetedContent,
@@ -34,9 +33,16 @@ import {
   FacetedSeparator,
   FacetedTrigger
 } from "@inventory/ui/components/faceted"
+import {
+  Sortable,
+  SortableContent,
+  SortableItem,
+  SortableItemHandle,
+  SortableOverlay
+} from "@inventory/ui/components/sortable"
 
-import type { ColumnRun } from "../table/TableView.ts"
 import { stepInList } from "../table/TableView.rules.ts"
+import type { ColumnRun } from "../table/TableView.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
 import { viewListSaid, viewListSearch } from "./ViewList.atoms.ts"
@@ -108,7 +114,17 @@ const resetValue = "\u0000reset"
 // a column is lifted they are marked handled, so the list leaves them and the drag (listening on the window) takes
 // them; before, Space and Enter stop at the grip, since the drag starts only on a key nobody handled yet. A grip is no
 // Tab stop, but a click focuses it, and Space then lifts its column.
-const gripKeys: ReadonlyArray<string> = [" ", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Escape", "Home", "End"]
+const gripKeys: ReadonlyArray<string> = [
+  " ",
+  "Enter",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Escape",
+  "Home",
+  "End"
+]
 
 const keepFromList = (event: React.KeyboardEvent<HTMLButtonElement>) => {
   const lifted = event.currentTarget.hasAttribute("data-dragging")
@@ -124,11 +140,14 @@ const keepListOpen = (event: KeyboardEvent) => {
 
 // A column's label and its place among the listed columns, by its id.
 const placeOf = (columns: ReadonlyArray<ViewColumn>, id: string) =>
-  O.map(A.findFirstIndex(columns, (column) => column.id === id), (index) => ({
-    label: columns[index]!.label,
-    place: index + 1,
-    of: columns.length
-  }))
+  O.map(
+    A.findFirstIndex(columns, (column) => column.id === id),
+    (index) => ({
+      label: columns[index]!.label,
+      place: index + 1,
+      of: columns.length
+    })
+  )
 
 const sayOf = (
   columns: ReadonlyArray<ViewColumn>,
@@ -146,7 +165,13 @@ const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
   onDragStart: ({ active }: { readonly active: { readonly id: string | number } }) =>
     sayOf(columns, String(active.id), "lifted"),
   // Over its own place (as a drag begins, right after it is picked up) nothing is said, so the pick-up's words stand.
-  onDragOver: ({ active, over }: { readonly active: { readonly id: string | number }; readonly over: { readonly id: string | number } | null }) =>
+  onDragOver: ({
+    active,
+    over
+  }: {
+    readonly active: { readonly id: string | number }
+    readonly over: { readonly id: string | number } | null
+  }) =>
     over === null || over.id === active.id
       ? undefined
       : O.getOrElse(
@@ -155,7 +180,13 @@ const announcementsOf = (columns: ReadonlyArray<ViewColumn>) => ({
           ),
           () => undefined
         ),
-  onDragEnd: ({ active, over }: { readonly active: { readonly id: string | number }; readonly over: { readonly id: string | number } | null }) =>
+  onDragEnd: ({
+    active,
+    over
+  }: {
+    readonly active: { readonly id: string | number }
+    readonly over: { readonly id: string | number } | null
+  }) =>
     over === null
       ? sayOf(columns, String(active.id), "putBack")
       : O.getOrElse(
@@ -199,9 +230,7 @@ const ReorderedRun = (props: {
       const from = A.findFirstIndex(ids, (id) => id === String(event.active.id))
       const to = A.findFirstIndex(ids, (id) => event.over !== null && id === String(event.over.id))
       const moved = O.flatMap(O.all([from, to]), ([start, end]) =>
-        start === end
-          ? O.none()
-          : O.flatMap(A.get(ids, start), (id) => A.insertAt(A.remove(ids, start), end, id))
+        start === end ? O.none() : O.flatMap(A.get(ids, start), (id) => A.insertAt(A.remove(ids, start), end, id))
       )
       O.map(moved, props.onReorder)
     }}
@@ -270,8 +299,9 @@ const stepKey = (
   const id = highlighted?.getAttribute("data-column") ?? ""
   const by = event.key === "ArrowUp" ? -1 : 1
   O.map(
-    O.flatMap(A.findFirst(columns, (column) => column.id === id), (column) =>
-      O.map(placeOf(columns, column.id), (at) => [column, at] as const)
+    O.flatMap(
+      A.findFirst(columns, (column) => column.id === id),
+      (column) => O.map(placeOf(columns, column.id), (at) => [column, at] as const)
     ),
     ([column, at]) =>
       O.match(stepInList(columns, column.id, by), {
@@ -309,94 +339,94 @@ export const DataTableViewOptions = (props: DataTableViewOptionsProps) => {
     (column) => column.id
   )
   return (
-  <Faceted
-    multiple
-    value={A.appendAll(
-      shown,
-      A.appendAll(coverage?.on === true ? [coverageValue] : [], typeIcons?.on === true ? [typeIconsValue] : [])
-    )}
-    // Each opening starts with an empty search box, as the list did when it held its own.
-    onOpenChange={() => setSearch("")}
-  >
-    <FacetedTrigger asChild>
-      <Button aria-label={words.trigger} variant="outline" className="ms-auto">
-        <Settings2 className="text-muted-foreground" />
-        {words.view}
-      </Button>
-    </FacetedTrigger>
-    <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44" onEscapeKeyDown={keepListOpen}>
-      <FacetedInput
-        placeholder={words.search}
-        value={search}
-        onValueChange={setSearch}
-        onKeyDown={(event) => {
-          if (props.onReorder !== undefined) stepKey(event, props.columns, props.onReorder, say)
-        }}
-      />
-      {/* A search ranks the list by moving its options; emptying the box does not move them back, so the list is drawn
+    <Faceted
+      multiple
+      value={A.appendAll(
+        shown,
+        A.appendAll(coverage?.on === true ? [coverageValue] : [], typeIcons?.on === true ? [typeIconsValue] : [])
+      )}
+      // Each opening starts with an empty search box, as the list did when it held its own.
+      onOpenChange={() => setSearch("")}
+    >
+      <FacetedTrigger asChild>
+        <Button aria-label={words.trigger} variant="outline" className="ms-auto">
+          <Settings2 className="text-muted-foreground" />
+          {words.view}
+        </Button>
+      </FacetedTrigger>
+      <FacetedContent aria-label={words.dialog} dir={dir} align="end" className="w-44" onEscapeKeyDown={keepListOpen}>
+        <FacetedInput
+          placeholder={words.search}
+          value={search}
+          onValueChange={setSearch}
+          onKeyDown={(event) => {
+            if (props.onReorder !== undefined) stepKey(event, props.columns, props.onReorder, say)
+          }}
+        />
+        {/* A search ranks the list by moving its options; emptying the box does not move them back, so the list is drawn
           afresh then, in the table's order, and the option next to a column is the one Ctrl+Up or Ctrl+Down steps past. */}
-      <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
-        <FacetedEmpty>{words.empty}</FacetedEmpty>
-        {props.onReorder === undefined ? (
-          <FacetedGroup>
-            {A.map(props.columns, (column) => (
-              <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
-                <bdi className="truncate">{column.label}</bdi>
-                <FacetedItemIndicator />
-              </FacetedItem>
-            ))}
-          </FacetedGroup>
-        ) : (
-          <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
-        )}
-        {coverage === undefined && typeIcons === undefined ? null : (
-          <>
-            <FacetedSeparator />
+        <FacetedList key={rankedBySearch(search) ? "ranked" : "in-order"}>
+          <FacetedEmpty>{words.empty}</FacetedEmpty>
+          {props.onReorder === undefined ? (
             <FacetedGroup>
-              {coverage === undefined ? null : (
-                <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
-                  {coverage.label}
+              {A.map(props.columns, (column) => (
+                <FacetedItem key={column.id} value={column.id} onSelect={() => props.onToggle(column.id)}>
+                  <bdi className="truncate">{column.label}</bdi>
                   <FacetedItemIndicator />
                 </FacetedItem>
-              )}
-              {typeIcons === undefined ? null : (
-                <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
-                  {typeIcons.label}
-                  <FacetedItemIndicator />
+              ))}
+            </FacetedGroup>
+          ) : (
+            <ReorderedColumns columns={props.columns} onToggle={props.onToggle} onReorder={props.onReorder} />
+          )}
+          {coverage === undefined && typeIcons === undefined ? null : (
+            <>
+              <FacetedSeparator />
+              <FacetedGroup>
+                {coverage === undefined ? null : (
+                  <FacetedItem value={coverageValue} keywords={[coverage.label]} onSelect={coverage.onSwitch}>
+                    {coverage.label}
+                    <FacetedItemIndicator />
+                  </FacetedItem>
+                )}
+                {typeIcons === undefined ? null : (
+                  <FacetedItem value={typeIconsValue} keywords={[typeIcons.label]} onSelect={typeIcons.onSwitch}>
+                    {typeIcons.label}
+                    <FacetedItemIndicator />
+                  </FacetedItem>
+                )}
+              </FacetedGroup>
+            </>
+          )}
+          {props.onReset === undefined ? null : (
+            // The list's footer action, composed as `FacetedClear` draws Clear filters: apart, centred, and an action,
+            // so it says no ticked state.
+            <>
+              <FacetedSeparator />
+              <FacetedGroup>
+                <FacetedItem
+                  value={resetValue}
+                  keywords={[words.reset]}
+                  // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
+                  // column with the first highlighted, and the live region says what happened.
+                  onSelect={() => {
+                    setSearch("")
+                    say(columnWords.reset)
+                    props.onReset?.()
+                  }}
+                  aria-checked={undefined}
+                  className="justify-center text-center"
+                >
+                  {words.reset}
                 </FacetedItem>
-              )}
-            </FacetedGroup>
-          </>
-        )}
-        {props.onReset === undefined ? null : (
-          // The list's footer action, composed as `FacetedClear` draws Clear filters: apart, centred, and an action,
-          // so it says no ticked state.
-          <>
-            <FacetedSeparator />
-            <FacetedGroup>
-              <FacetedItem
-                value={resetValue}
-                keywords={[words.reset]}
-                // The entry leaves the list once the columns are back: the search is emptied, so the list shows every
-                // column with the first highlighted, and the live region says what happened.
-                onSelect={() => {
-                  setSearch("")
-                  say(columnWords.reset)
-                  props.onReset?.()
-                }}
-                aria-checked={undefined}
-                className="justify-center text-center"
-              >
-                {words.reset}
-              </FacetedItem>
-            </FacetedGroup>
-          </>
-        )}
-      </FacetedList>
-      <div aria-live="polite" className="sr-only">
-        {said}
-      </div>
-    </FacetedContent>
-  </Faceted>
+              </FacetedGroup>
+            </>
+          )}
+        </FacetedList>
+        <div aria-live="polite" className="sr-only">
+          {said}
+        </div>
+      </FacetedContent>
+    </Faceted>
   )
 }

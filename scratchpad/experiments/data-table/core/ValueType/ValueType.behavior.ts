@@ -5,7 +5,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
-
 /**
  * Projection from a value type's constraints to schema checks.
  *
@@ -63,48 +62,35 @@ const compilePattern = O.liftThrowable((source: string) => new RegExp(source))
 
 const regexFilter = ({ pattern, partialMatch }: RegexConstraint): O.Option<SchemaAST.Filter<string>> =>
   O.map(compilePattern(partialMatch ? pattern : `^(?:${pattern})$`), (regExp) =>
-    S.isPattern(
-      regExp,
-      {
-        title: "Regex Constraint",
-        description: partialMatch
-          ? `Text that contains a match for the pattern ${pattern}.`
-          : `Text that matches the pattern ${pattern} from start to end.`,
-        message: `Expected text matching the pattern ${pattern}`
-      }
-    )
+    S.isPattern(regExp, {
+      title: "Regex Constraint",
+      description: partialMatch
+        ? `Text that contains a match for the pattern ${pattern}.`
+        : `Text that matches the pattern ${pattern} from start to end.`,
+      message: `Expected text matching the pattern ${pattern}`
+    })
   )
 
 const lengthFilter = ({ minimumLength, maximumLength }: LengthConstraint): O.Option<SchemaAST.Filter<string>> =>
   bounded(minimumLength, maximumLength, {
     atLeast: (shortest) =>
-      S.isMinLength(
-        shortest,
-        {
-          title: "Length Constraint",
-          description: `Text at least ${shortest} long.`,
-          message: `Expected text with a length of at least ${shortest}`
-        }
-      ),
+      S.isMinLength(shortest, {
+        title: "Length Constraint",
+        description: `Text at least ${shortest} long.`,
+        message: `Expected text with a length of at least ${shortest}`
+      }),
     atMost: (longest) =>
-      S.isMaxLength(
-        longest,
-        {
-          title: "Length Constraint",
-          description: `Text at most ${longest} long.`,
-          message: `Expected text with a length of at most ${longest}`
-        }
-      ),
+      S.isMaxLength(longest, {
+        title: "Length Constraint",
+        description: `Text at most ${longest} long.`,
+        message: `Expected text with a length of at most ${longest}`
+      }),
     between: (shortest, longest) =>
-      S.isBetweenLength(
-        shortest,
-        longest,
-        {
-          title: "Length Constraint",
-          description: `Text between ${shortest} and ${longest} long, both inclusive.`,
-          message: `Expected text with a length between ${shortest} and ${longest}`
-        }
-      )
+      S.isBetweenLength(shortest, longest, {
+        title: "Length Constraint",
+        description: `Text between ${shortest} and ${longest} long, both inclusive.`,
+        message: `Expected text with a length between ${shortest} and ${longest}`
+      })
   })
 
 // An absent bound stays absent; a stated bound that is not a JSON number cannot be compared exactly.
@@ -117,23 +103,17 @@ const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Op
   O.flatMap(O.all([numberBound(minimumValue), numberBound(maximumValue)]), ([minimum, maximum]) =>
     bounded(minimum, maximum, {
       atLeast: (least) =>
-        S.isGreaterThanOrEqualTo(
-          least,
-          {
-            title: "Value Range Constraint",
-            description: `A number of ${least} or more.`,
-            message: `Expected a number of ${least} or more`
-          }
-        ),
+        S.isGreaterThanOrEqualTo(least, {
+          title: "Value Range Constraint",
+          description: `A number of ${least} or more.`,
+          message: `Expected a number of ${least} or more`
+        }),
       atMost: (most) =>
-        S.isLessThanOrEqualTo(
-          most,
-          {
-            title: "Value Range Constraint",
-            description: `A number of ${most} or less.`,
-            message: `Expected a number of ${most} or less`
-          }
-        ),
+        S.isLessThanOrEqualTo(most, {
+          title: "Value Range Constraint",
+          description: `A number of ${most} or less.`,
+          message: `Expected a number of ${most} or less`
+        }),
       between: (least, most) =>
         S.isBetween(
           { minimum: least, maximum: most },
@@ -148,14 +128,11 @@ const rangeFilter = ({ minimumValue, maximumValue }: ValueRangeConstraint): O.Op
 
 const enumFilter = ({ options }: EnumConstraint): SchemaAST.Filter<unknown> => {
   const allowed = A.getSomes(options)
-  return S.makeFilter<unknown>(
-    (input) => A.some(allowed, Eq.equals(input)),
-    {
-      title: "Enum Constraint",
-      description: `One of ${A.length(allowed)} allowed values.`,
-      message: `Expected one of the ${A.length(allowed)} allowed values`
-    }
-  )
+  return S.makeFilter<unknown>((input) => A.some(allowed, Eq.equals(input)), {
+    title: "Enum Constraint",
+    description: `One of ${A.length(allowed)} allowed values.`,
+    message: `Expected one of the ${A.length(allowed)} allowed values`
+  })
 }
 
 /**

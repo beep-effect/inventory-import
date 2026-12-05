@@ -64,4 +64,5 @@ export const resizeKey: {
           ? O.some("Reset")
           : key === "F2" || key === "Escape"
             ? O.some("Leave")
-            : O.none())
+            : O.none()
+)

@@ -108,11 +108,11 @@ const probe = (slug: string): ReadonlyArray<TemplateFile> => {
       ])
     }),
     TemplateFile.make({
-      name: `${name}.test.ts`,
+      name: `test/${name}.test.ts`,
       text: lines([
         'import { describe, expect, it } from "@effect/vitest"',
         'import * as Effect from "effect/Effect"',
-        `import { askCanEdit, canEdit } from "./${name}.ts"`,
+        `import { askCanEdit, canEdit } from "../${name}.ts"`,
         "",
         `describe("${slug}", () => {`,
         '  it("answers as a plain function", () => {',
@@ -186,11 +186,11 @@ const service = (slug: string): ReadonlyArray<TemplateFile> => {
       ])
     }),
     TemplateFile.make({
-      name: `${name}.test.ts`,
+      name: `test/${name}.test.ts`,
       text: lines([
         'import { expect, layer } from "@effect/vitest"',
         'import * as Effect from "effect/Effect"',
-        `import { keepOnce, ${name} } from "./${name}.ts"`,
+        `import { keepOnce, ${name} } from "../${name}.ts"`,
         "",
         `layer(${name}.layerMemory)("${slug}", (it) => {`,
         '  it.effect("the first note under a name stands", () =>',
@@ -252,11 +252,11 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
       ])
     }),
     TemplateFile.make({
-      name: `${name}.test.ts`,
+      name: `test/${name}.test.ts`,
       text: lines([
         'import { describe, expect, it } from "@effect/vitest"',
         'import * as AtomRegistry from "effect/reactivity/AtomRegistry"',
-        `import { counted, said } from "./${name}.atoms.ts"`,
+        `import { counted, said } from "../${name}.atoms.ts"`,
         "",
         `describe("${slug}", () => {`,
         '  it("says what was counted", () => {',
@@ -420,7 +420,7 @@ const verify = (slug: string): ReadonlyArray<TemplateFile> => {
       ])
     }),
     TemplateFile.make({
-      name: `${name}.test.ts`,
+      name: `test/${name}.test.ts`,
       text: lines([
         "// A story runs the real model command by command; the proof holds every path through it to its rules.",
         "//",
@@ -438,7 +438,7 @@ const verify = (slug: string): ReadonlyArray<TemplateFile> => {
         'import { expect, layer } from "@effect/vitest"',
         'import * as A from "effect/Array"',
         'import * as Effect from "effect/Effect"',
-        `import { Counted, CountOne, Shelf, ShelfFull, ${name}Api, ${name}Model } from "./${name}.aggregate.ts"`,
+        `import { Counted, CountOne, Shelf, ShelfFull, ${name}Api, ${name}Model } from "../${name}.aggregate.ts"`,
         "",
         `const story = Story.make(${name}Model, {})`,
         'const shelf = Shelf.ref("a1")',
@@ -607,7 +607,7 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
       ])
     }),
     TemplateFile.make({
-      name: `${name}.test.ts`,
+      name: `test/${name}.test.ts`,
       text: lines([
         "// Two ways to run the model. A story runs it in memory command by command: the policy runs for real, and the",
         "// notifier is stubbed, so the story itself sees each call and answers it; a call it leaves unanswered fails it. The",
@@ -630,7 +630,7 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
         "  ShelfCount,",
         "  ShelfFull,",
         "  TellWhenFullLive",
-        `} from "./${name}.model.ts"`,
+        `} from "../${name}.model.ts"`,
         "",
         `const story = Story.make(${name}Model, { layer: TellWhenFullLive, stub: [Notifier] })`,
         'const shelf = Shelf.ref("a1")',
@@ -664,7 +664,7 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
         "",
         "/** What the notifier's twin was told, for the test to read. */",
         "class Told extends Context.Service<Told, Queue.Queue<{ readonly shelf: string; readonly key: string }>>()(",
-        `  "@inventory/scratchpad/experiments/${slug}/${name}.test/Told"`,
+        `  "@inventory/scratchpad/experiments/${slug}/test/${name}.test/Told"`,
         ") {",
         "  static readonly layer = Layer.effect(Told, Queue.unbounded<{ readonly shelf: string; readonly key: string }>())",
         "}",

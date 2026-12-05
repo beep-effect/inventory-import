@@ -9,6 +9,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import { GroupingNotAllowed, MetricNotAllowed } from "../core/Aggregation/Aggregation.policy.ts"
 import {
   EmptyCombinator,
   OperandMismatch,
@@ -16,7 +17,6 @@ import {
   PropertyOperator,
   UnknownProperty
 } from "../core/Filter/Filter.policy.ts"
-import { GroupingNotAllowed, MetricNotAllowed } from "../core/Aggregation/Aggregation.policy.ts"
 import { NotOrderable, UnknownSortProperty } from "../core/Ordering/Ordering.policy.ts"
 import { PropertySelector } from "../core/Property/Property.model.ts"
 import { ScalarValue } from "../core/Value/Value.model.ts"

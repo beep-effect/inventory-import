@@ -19,9 +19,9 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as React from "react"
 
 import type { BodyLineKind } from "../table/RowWindow.ts"
-import type { GridCell, GridFocus, GridLine, GridOutline } from "./GridMove.ts"
-import { GridIntent, GridLine as Line, GridState } from "./GridMove.ts"
 import { gridIntent, gridKeyOf, pageLines, revealDelta, settle } from "./GridMove.rules.ts"
+import type { GridCell, GridFocus, GridLine, GridOutline } from "./GridMove.ts"
+import { GridIntent, GridState, GridLine as Line } from "./GridMove.ts"
 import { getIsEditableTarget } from "./MenuKeys.rules.ts"
 
 /**
@@ -107,9 +107,19 @@ export const readOutline: {
   const lines = O.match(body, {
     onNone: () => A.getSomes(A.map(drawn, lineOf)),
     onSome: (all) => [
-      ...A.getSomes(A.map(A.filter(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading"), lineOf)),
+      ...A.getSomes(
+        A.map(
+          A.filter(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading"),
+          lineOf
+        )
+      ),
       ...(all.count > 0 ? A.makeBy(all.count, (index) => bodyLine(all, index)) : []),
-      ...A.getSomes(A.map(A.filter(drawn, (row) => row.getAttribute(gridMarks.kind) === "Totals"), lineOf))
+      ...A.getSomes(
+        A.map(
+          A.filter(drawn, (row) => row.getAttribute(gridMarks.kind) === "Totals"),
+          lineOf
+        )
+      )
     ]
   })
   const heading = A.findFirst(drawn, (row) => row.getAttribute(gridMarks.kind) === "Heading")
@@ -156,7 +166,10 @@ const cellAt = (
     O.flatMap(O.fromNullishOr(element.closest(lineSelector)), (row) =>
       region.contains(row)
         ? O.some({
-            cell: { line: row.getAttribute(gridMarks.line) ?? "", column: element.getAttribute(gridMarks.column) ?? "" },
+            cell: {
+              line: row.getAttribute(gridMarks.line) ?? "",
+              column: element.getAttribute(gridMarks.column) ?? ""
+            },
             element,
             group: row.getAttribute(gridMarks.kind) === "Group"
           })
@@ -363,7 +376,9 @@ export const gridRegion: {
       const target = event.target
       O.match(
         O.flatMap(target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none(), (at) =>
-          O.map(readOutline(region, O.none()), (outline) => settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 })))
+          O.map(readOutline(region, O.none()), (outline) =>
+            settle(outline, O.some({ cell: cellOf(at), line: 0, column: 0 }))
+          )
         ),
         {
           // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.
@@ -392,4 +407,3 @@ export const gridRegion: {
     }
   }
 })
-

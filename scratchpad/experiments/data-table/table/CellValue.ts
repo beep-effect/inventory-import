@@ -53,8 +53,6 @@ const toCellValue: { readonly [T in PropertyTypeKind]: (value: unknown) => O.Opt
 export const cellValue: {
   (value: unknown): (definition: PropertyDefinition) => O.Option<CellValue>
   (definition: PropertyDefinition, value: unknown): O.Option<CellValue>
-} = dual(
-  2,
-  (definition: PropertyDefinition, value: unknown): O.Option<CellValue> =>
-    toCellValue[definition.dataType.type](value)
+} = dual(2, (definition: PropertyDefinition, value: unknown): O.Option<CellValue> =>
+  toCellValue[definition.dataType.type](value)
 )

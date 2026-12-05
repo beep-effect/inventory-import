@@ -12,9 +12,9 @@ import * as Result from "effect/Result"
 import { checkOrdering } from "../core/Ordering/Ordering.policy.ts"
 import { compileFilter } from "./Evaluate.rules.ts"
 import type { Metadata } from "./Metadata.ts"
+import type { CodeWords } from "./Order.rules.ts"
 import { orderFor, sortRows } from "./Order.rules.ts"
 import { QueryRefused } from "./QueryRefused.ts"
-import type { CodeWords } from "./Order.rules.ts"
 import type { SearchColumn } from "./Search.rules.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
 import type { TableQuery } from "./TableQuery.ts"
@@ -63,30 +63,33 @@ export const interpret: {
     metadata: Metadata<Row>,
     options: HeldOptions<Row>
   ): Result.Result<TableRows<Row>, QueryRefused>
-} = dual(4, <Row>(
-  query: TableQuery,
-  rows: ReadonlyArray<Row>,
-  metadata: Metadata<Row>,
-  options: HeldOptions<Row>
-): Result.Result<TableRows<Row>, QueryRefused> => {
-  const filter = O.match(query.where, {
-    onNone: () => Result.succeed((): boolean => true),
-    onSome: (where) => compileFilter(where, metadata, options.locale)
-  })
-  const ordering = checkOrdering(query.orderBy, metadata.objectType.properties)
-  const run = (keep: (row: Row) => boolean): TableRows<Row> => {
-    const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
-    const kept = A.filter(rows, (row) => keep(row) && searched(row))
-    const ordered = A.isReadonlyArrayEmpty(query.orderBy)
-      ? kept
-      : sortRows(kept, orderFor(metadata, query.orderBy, options))
-    return { rows: ordered, matching: ordered.length, held: rows.length }
+} = dual(
+  4,
+  <Row>(
+    query: TableQuery,
+    rows: ReadonlyArray<Row>,
+    metadata: Metadata<Row>,
+    options: HeldOptions<Row>
+  ): Result.Result<TableRows<Row>, QueryRefused> => {
+    const filter = O.match(query.where, {
+      onNone: () => Result.succeed((): boolean => true),
+      onSome: (where) => compileFilter(where, metadata, options.locale)
+    })
+    const ordering = checkOrdering(query.orderBy, metadata.objectType.properties)
+    const run = (keep: (row: Row) => boolean): TableRows<Row> => {
+      const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
+      const kept = A.filter(rows, (row) => keep(row) && searched(row))
+      const ordered = A.isReadonlyArrayEmpty(query.orderBy)
+        ? kept
+        : sortRows(kept, orderFor(metadata, query.orderBy, options))
+      return { rows: ordered, matching: ordered.length, held: rows.length }
+    }
+    return Result.match(filter, {
+      onFailure: (reasons) => Result.fail(QueryRefused.make({ reasons: A.appendAll(reasons, ordering) })),
+      onSuccess: (keep) =>
+        A.isReadonlyArrayNonEmpty(ordering)
+          ? Result.fail(QueryRefused.make({ reasons: ordering }))
+          : Result.succeed(run(keep))
+    })
   }
-  return Result.match(filter, {
-    onFailure: (reasons) => Result.fail(QueryRefused.make({ reasons: A.appendAll(reasons, ordering) })),
-    onSuccess: (keep) =>
-      A.isReadonlyArrayNonEmpty(ordering)
-        ? Result.fail(QueryRefused.make({ reasons: ordering }))
-        : Result.succeed(run(keep))
-  })
-})
+)

@@ -2,7 +2,8 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import { thunkTrue } from "@beep/utils/thunk";
+
+import { thunkTrue } from "@beep/utils/thunk"
 
 import { $I } from "../../internal/identity.ts"
 

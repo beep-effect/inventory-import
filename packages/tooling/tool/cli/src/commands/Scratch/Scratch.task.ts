@@ -1131,13 +1131,22 @@ export const scratchCheck: {
           ) || O.contains(A.last(segments), "node_modules")
         )
       })
+      const misplaced = A.filter(
+        experiment.paths,
+        (path) => /\.(?:test\.tsx?|types\.ts)$/.test(path) && !Str.startsWith("test/")(path)
+      )
       return A.appendAll(
-        A.map(nested, (path) =>
-          problem(
-            `${where}/${path}`,
-            "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
+        [
+          ...A.map(misplaced, (path) =>
+            problem(`${where}/${path}`, "put this test under the experiment's test/ folder")
+          ),
+          ...A.map(nested, (path) =>
+            problem(
+              `${where}/${path}`,
+              "an experiment has no install of its own: a library goes in the scratchpad's package.json and is named in the experiment's NOTE.md (`libraries:`). Remove this"
+            )
           )
-        ),
+        ],
         O.isSome(experiment.note)
           ? []
           : [

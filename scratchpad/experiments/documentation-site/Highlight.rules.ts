@@ -16,8 +16,30 @@ export interface Token {
 }
 
 const keywords = HashSet.make(
-  "import", "from", "export", "const", "let", "type", "interface", "return", "function", "readonly", "as", "new",
-  "true", "false", "null", "undefined", "if", "else", "yield", "declare", "namespace", "typeof", "keyof", "extends"
+  "import",
+  "from",
+  "export",
+  "const",
+  "let",
+  "type",
+  "interface",
+  "return",
+  "function",
+  "readonly",
+  "as",
+  "new",
+  "true",
+  "false",
+  "null",
+  "undefined",
+  "if",
+  "else",
+  "yield",
+  "declare",
+  "namespace",
+  "typeof",
+  "keyof",
+  "extends"
 )
 
 const pattern =
@@ -38,7 +60,8 @@ export const tokenizeLine = (line: string): ReadonlyArray<Token> =>
   })
 
 /** Every line's tokens. */
-export const tokenize = (code: string): ReadonlyArray<ReadonlyArray<Token>> => A.map(Str.split("\n")(code), tokenizeLine)
+export const tokenize = (code: string): ReadonlyArray<ReadonlyArray<Token>> =>
+  A.map(Str.split("\n")(code), tokenizeLine)
 
 /** The class each kind is drawn with: theme tokens only, no palette colour. */
 export const tokenClass: Readonly<Record<TokenKind, string>> = {

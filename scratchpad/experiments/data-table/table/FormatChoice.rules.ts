@@ -11,26 +11,27 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
 import * as React from "react"
 
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
+import type { DatetimePreset, PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import {
-  allowedDatetimePresets,
-  checkFormat,
   DatetimeFormat,
   DatetimeTimezone,
   DurationFormatStyle,
   FormatInput,
-  formatValue,
   NumberFormat,
   NumberFormatOptions,
   NumberRatio,
   NumberScale,
-  siblingsOf,
-  ValueFormat
+  ValueFormat,
+  allowedDatetimePresets,
+  checkFormat,
+  formatValue,
+  siblingsOf
 } from "../core/ValueFormat/index.ts"
-import type { DatetimePreset, PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import { formatWords } from "../primitives/FormatWords.data.ts"
 import type { FormatParameters } from "./FormatChoice.ts"
 import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
@@ -100,7 +101,11 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
     )
   ),
   ...A.map(NumberRatio.literals, (ratioType) =>
-    choice(`Number.Ratio.${ratioType}`, formatWords.ratio[ratioType], inNumber(NumberFormat.cases.Ratio.make({ ratioType })))
+    choice(
+      `Number.Ratio.${ratioType}`,
+      formatWords.ratio[ratioType],
+      inNumber(NumberFormat.cases.Ratio.make({ ratioType }))
+    )
   ),
   ...A.flatMap(O.toArray(parameters.currency), (currencyCode) => [
     choice("Number.Currency", withSource(formatWords.currency, currencyCode), asMoney(currencyCode)),
@@ -125,7 +130,11 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
     )
   ),
   ...A.map(O.toArray(parameters.affix), (decoration) =>
-    choice("Number.Affix", formatWords.affix, inNumber(NumberFormat.cases.Affix.make({ decoration, baseFormatOptions: everyDigit })))
+    choice(
+      "Number.Affix",
+      formatWords.affix,
+      inNumber(NumberFormat.cases.Affix.make({ decoration, baseFormatOptions: everyDigit }))
+    )
   ),
   ...A.map(O.toArray(parameters.labels), (values) =>
     choice("Number.FixedValues", formatWords.labels, inNumber(NumberFormat.cases.FixedValues.make({ values })))
@@ -134,12 +143,16 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
     choice(
       "Number.Duration.HumanReadable",
       formatWords.duration,
-      inNumber(NumberFormat.cases.Duration.make({ formatStyle: DurationFormatStyle.cases.HumanReadable.make({}), inputUnit }))
+      inNumber(
+        NumberFormat.cases.Duration.make({ formatStyle: DurationFormatStyle.cases.HumanReadable.make({}), inputUnit })
+      )
     ),
     choice(
       "Number.Duration.Timecode",
       formatWords.timecode,
-      inNumber(NumberFormat.cases.Duration.make({ formatStyle: DurationFormatStyle.cases.Timecode.make({}), inputUnit }))
+      inNumber(
+        NumberFormat.cases.Duration.make({ formatStyle: DurationFormatStyle.cases.Timecode.make({}), inputUnit })
+      )
     )
   ])
 ]
@@ -165,7 +178,11 @@ const datetimeFormats = (
   ...A.map(
     parameters.patterns,
     (pattern) =>
-      [`Pattern.${pattern}`, `${formatWords.pattern} ${pattern}`, DatetimeFormat.cases.StringFormat.make({ pattern })] as const
+      [
+        `Pattern.${pattern}`,
+        `${formatWords.pattern} ${pattern}`,
+        DatetimeFormat.cases.StringFormat.make({ pattern })
+      ] as const
   )
 ]
 
@@ -186,7 +203,9 @@ const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoic
     ...A.map(readsTheZone(format) ? O.toArray(parameters.zone) : [], (zoneId) =>
       choice(
         `Timestamp.${id}.Zone`,
-        zoneId.type === "Constant" ? `${words}, ${formatWords.inZone} ${zoneId.value}` : `${words}, ${formatWords.inItsZone}`,
+        zoneId.type === "Constant"
+          ? `${words}, ${formatWords.inZone} ${zoneId.value}`
+          : `${words}, ${formatWords.inItsZone}`,
         ValueFormat.cases.Timestamp.make({ format, displayTimezone: DatetimeTimezone.cases.Static.make({ zoneId }) })
       )
     )
@@ -238,9 +257,7 @@ export const formatChoicesFor: {
               ? []
               : numberChoices(parameters)
     const name = PropertyApiName.make(property.name)
-    return A.filter(candidates, (found) =>
-      A.isReadonlyArrayEmpty(checkFormat(found.rule, { name, type }, properties))
-    )
+    return A.filter(candidates, (found) => A.isReadonlyArrayEmpty(checkFormat(found.rule, { name, type }, properties)))
   }
 )
 
@@ -249,7 +266,10 @@ const oneOfTheUnit = FormatInput.cases.Number.make({ value: BigDecimal.fromBigIn
 const figureOf = (text: string): O.Option<number> =>
   O.map(O.fromNullishOr(/-?\d[\d,]*(?:\.\d+)?/.exec(text)), ([found]) => Number(Str.replaceAll(",", "")(found)))
 const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
-  O.flatMap(Result.getSuccess(formatValue(oneOfTheUnit, rule, { ...readerSettings(), sibling: () => O.none() })), figureOf)
+  O.flatMap(
+    Result.getSuccess(formatValue(oneOfTheUnit, rule, { ...readerSettings(), sibling: () => O.none() })),
+    figureOf
+  )
 
 // explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
 // whose own format reads a unit from a sibling lists only the choices that keep that unit.
@@ -265,12 +285,10 @@ const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
 export const keptInItsUnit: {
   (own: O.Option<ValueFormat>): (choices: ReadonlyArray<FormatChoice>) => ReadonlyArray<FormatChoice>
   (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice>
-} = dual(
-  2,
-  (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice> =>
-    O.isNone(O.flatMap(own, unitSiblingOf))
-      ? choices
-      : A.filter(choices, (found) => O.exists(figureDrawnBy(found.rule), (figure) => Math.abs(figure) <= 1))
+} = dual(2, (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice> =>
+  O.isNone(O.flatMap(own, unitSiblingOf))
+    ? choices
+    : A.filter(choices, (found) => O.exists(figureDrawnBy(found.rule), (figure) => Math.abs(figure) <= 1))
 )
 
 /**
@@ -291,10 +309,8 @@ export const columnFormats = (
 export const choiceOf: {
   (id: FormatChoiceId): (choices: ReadonlyArray<FormatChoice>) => O.Option<FormatChoice>
   (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice>
-} = dual(
-  2,
-  (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice> =>
-    A.findFirst(choices, (found) => found.id === id)
+} = dual(2, (choices: ReadonlyArray<FormatChoice>, id: FormatChoiceId): O.Option<FormatChoice> =>
+  A.findFirst(choices, (found) => found.id === id)
 )
 
 // A group of a column is keyed on its value and its unit
@@ -329,26 +345,24 @@ const wordsOfRule = (rule: ValueFormat): O.Option<(value: unknown) => O.Option<s
 export const withFormat: {
   (id: O.Option<FormatChoiceId>): <Row>(column: ResolvedColumn<Row>) => ResolvedColumn<Row>
   <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row>
-} = dual(
-  2,
-  <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row> =>
-    O.match(
-      O.flatMap(id, (found) => choiceOf(column.formats, found)),
-      {
-        onNone: () => column,
-        onSome: (choice) => ({
-          ...column,
-          draw: (row: Row) => column.drawAs(row, choice.rule),
-          drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
-          drawValue: (value, _rule, unit) =>
-            namingUnit(
-              column.drawValue(value, O.some(choice.rule), unit),
-              A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
-            ),
-          words: O.orElse(wordsOfRule(choice.rule), () => column.words)
-        })
-      }
-    )
+} = dual(2, <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row> =>
+  O.match(
+    O.flatMap(id, (found) => choiceOf(column.formats, found)),
+    {
+      onNone: () => column,
+      onSome: (choice) => ({
+        ...column,
+        draw: (row: Row) => column.drawAs(row, choice.rule),
+        drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
+        drawValue: (value, _rule, unit) =>
+          namingUnit(
+            column.drawValue(value, O.some(choice.rule), unit),
+            A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
+          ),
+        words: O.orElse(wordsOfRule(choice.rule), () => column.words)
+      })
+    }
+  )
 )
 
 /**
@@ -360,18 +374,16 @@ export const withFormat: {
 export const withFormats: {
   (view: TableView): <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>) => ReadonlyArray<ResolvedColumn<Row>>
   <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>>
-} = dual(
-  2,
-  <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>> =>
-    A.map(columns, (column) =>
-      withFormat(
-        column,
-        O.flatMap(
-          A.findFirst(view.columns, (viewed) => viewed.property === column.property.name),
-          (viewed) => viewed.format
-        )
+} = dual(2, <Row>(columns: ReadonlyArray<ResolvedColumn<Row>>, view: TableView): ReadonlyArray<ResolvedColumn<Row>> =>
+  A.map(columns, (column) =>
+    withFormat(
+      column,
+      O.flatMap(
+        A.findFirst(view.columns, (viewed) => viewed.property === column.property.name),
+        (viewed) => viewed.format
       )
     )
+  )
 )
 
 /**

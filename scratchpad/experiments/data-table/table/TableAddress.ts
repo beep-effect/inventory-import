@@ -1,3 +1,5 @@
+import * as S from "effect/Schema"
+
 /**
  * Where a table keeps what the person asked of it and how they look at it: in the page's address (so a reload or a
  * copied link shows the same rows), or in atoms of its own (a table beside another on its page, which would write the
@@ -6,7 +8,6 @@
  * @packageDocumentation
  */
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
 
@@ -140,9 +141,7 @@ export const ViewKey = LiteralKit([
   "closed",
   "order",
   "width"
-]).pipe(
-  $I.annotate("ViewKey", { description: "A key of the address a table's view writes." })
-)
+]).pipe($I.annotate("ViewKey", { description: "A key of the address a table's view writes." }))
 
 /**
  * Runtime type of {@link ViewKey}.

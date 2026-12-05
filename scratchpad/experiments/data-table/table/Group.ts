@@ -95,7 +95,9 @@ export class GroupLevel extends S.Opaque<GroupLevel, { readonly brand: unique sy
   S.Struct({
     property: PropertyApiName.annotateKey({ description: "The column the rows are grouped by." }),
     unit: S.OptionFromOptionalKey(PropertyApiName).pipe(
-      S.annotateKey({ description: "The sibling the column's own format reads its unit from; none when it reads none." }),
+      S.annotateKey({
+        description: "The sibling the column's own format reads its unit from; none when it reads none."
+      }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("GroupLevel", { description: "One level a screen asks a source to group rows by." }))

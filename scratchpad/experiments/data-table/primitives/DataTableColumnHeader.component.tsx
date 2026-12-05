@@ -16,8 +16,19 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { cn } from "cn"
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, ChevronsUpDown, EyeOff, ListTree, Pin, PinOff, Type } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  ChevronsUpDown,
+  EyeOff,
+  ListTree,
+  Pin,
+  PinOff,
+  Type
+} from "lucide-react"
 import type * as React from "react"
 
 import {

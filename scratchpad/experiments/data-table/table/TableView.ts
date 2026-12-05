@@ -129,7 +129,9 @@ export class ColumnView extends S.Opaque<ColumnView, { readonly brand: unique sy
       S.withConstructorDefault(Effect.succeedNone)
     ),
     total: S.OptionFromOptionalKey(Calculation).pipe(
-      S.annotateKey({ description: "The calculation chosen under the column in the totals row; none when nothing is." }),
+      S.annotateKey({
+        description: "The calculation chosen under the column in the totals row; none when nothing is."
+      }),
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe($I.annotate("ColumnView", { description: "One column as the person sees it." }))
@@ -166,14 +168,11 @@ const eachOnce = S.makeFilter(
   }
 )
 
-const groupedOnce = S.makeFilter(
-  (names: ReadonlyArray<PropertyApiName>) => A.dedupe(names).length === names.length,
-  {
-    title: "Each grouping once",
-    description: "A view groups by each property at most once.",
-    message: "A view groups by a property twice"
-  }
-)
+const groupedOnce = S.makeFilter((names: ReadonlyArray<PropertyApiName>) => A.dedupe(names).length === names.length, {
+  title: "Each grouping once",
+  description: "A view groups by each property at most once.",
+  message: "A view groups by a property twice"
+})
 
 /**
  * A table's view: its columns in display order, each property at most once, whether the coverage line under the

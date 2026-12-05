@@ -17,28 +17,22 @@ import * as Str from "effect/String"
 import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
 import * as Filter from "../core/Filter/index.ts"
 import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
+import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
 import type { PropertyDefinition } from "../core/Property/Property.model.ts"
 import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
 import type { ScalarValue } from "../core/Value/Value.model.ts"
-import {
-  Condition,
-  NoValueOperator,
-  OneValueOperator,
-  SeveralValueOperator,
-  TwoValueOperator
-} from "./Condition.ts"
 import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
+import { Condition, NoValueOperator, OneValueOperator, SeveralValueOperator, TwoValueOperator } from "./Condition.ts"
 import { daysOfInstantFilter, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import { FacetChoice } from "./Facet.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { FilterInput } from "./Offers.ts"
 import { sortable } from "./Order.rules.ts"
-import type { ResolvedColumn } from "./Resolve.ts"
 import type { RelativeRange } from "./RelativeRange.ts"
 import { WithinRange } from "./RelativeRange.ts"
+import type { ResolvedColumn } from "./Resolve.ts"
 import { TableQuery } from "./TableQuery.ts"
 
 type ObjectFilter = Filter.ObjectFilter
@@ -160,10 +154,11 @@ const containsAll = (
   const named = A.flatMap(leaves, (leaf) => O.toArray(byName(leaf)))
   const names = A.dedupe(named)
   const values = A.map(leaves, (leaf) => leaf.value)
-  return filters.length >= least && leaves.length === filters.length && named.length === leaves.length && names.length === 1
-    ? O.flatMap(A.head(leaves), (leaf) =>
-        A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()
-      )
+  return filters.length >= least &&
+    leaves.length === filters.length &&
+    named.length === leaves.length &&
+    names.length === 1
+    ? O.flatMap(A.head(leaves), (leaf) => (A.isReadonlyArrayNonEmpty(values) ? O.some({ leaf, values }) : O.none()))
     : O.none()
 }
 
@@ -206,7 +201,7 @@ export const fromFilter: {
               : O.flatMap(contained(inner), ({ leaf, values }) => several(leaf, "HasNoneOf", values)),
       And: ({ filters }) =>
         O.orElse(
-          O.flatMap(containsAll(filters, 1),({ leaf, values }) => several(leaf, "HasAllOf", values)),
+          O.flatMap(containsAll(filters, 1), ({ leaf, values }) => several(leaf, "HasAllOf", values)),
           () =>
             pipe(
               O.zipWith(A.get(filters, 0), A.get(filters, 1), (low, high) => ({ low, high })),
@@ -258,9 +253,7 @@ export const joinOf = (query: TableQuery): Join => (O.exists(query.where, isOr) 
 // the chips coming and going; with none it is no filter, so an empty `And` (refused by the port) never arises.
 const withChips = (query: TableQuery, join: Join, chips: ReadonlyArray<ObjectFilter>): TableQuery =>
   withParts(query, {
-    where: A.isReadonlyArrayEmpty(chips)
-      ? O.none()
-      : O.some(join === "Or" ? Filter.some(chips) : Filter.every(chips))
+    where: A.isReadonlyArrayEmpty(chips) ? O.none() : O.some(join === "Or" ? Filter.some(chips) : Filter.every(chips))
   })
 
 /**
@@ -271,10 +264,8 @@ const withChips = (query: TableQuery, join: Join, chips: ReadonlyArray<ObjectFil
 export const addCondition: {
   (filter: ObjectFilter): (query: TableQuery) => TableQuery
   (query: TableQuery, filter: ObjectFilter): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, filter: ObjectFilter): TableQuery =>
-    withChips(query, joinOf(query), A.append(conditionsOf(query), filter))
+} = dual(2, (query: TableQuery, filter: ObjectFilter): TableQuery =>
+  withChips(query, joinOf(query), A.append(conditionsOf(query), filter))
 )
 
 /**
@@ -285,13 +276,11 @@ export const addCondition: {
 export const replaceCondition: {
   (index: number, filter: ObjectFilter): (query: TableQuery) => TableQuery
   (query: TableQuery, index: number, filter: ObjectFilter): TableQuery
-} = dual(
-  3,
-  (query: TableQuery, index: number, filter: ObjectFilter): TableQuery =>
-    O.match(A.replace(conditionsOf(query), index, filter), {
-      onNone: () => query,
-      onSome: (chips) => withChips(query, joinOf(query), chips)
-    })
+} = dual(3, (query: TableQuery, index: number, filter: ObjectFilter): TableQuery =>
+  O.match(A.replace(conditionsOf(query), index, filter), {
+    onNone: () => query,
+    onSome: (chips) => withChips(query, joinOf(query), chips)
+  })
 )
 
 /**
@@ -302,10 +291,8 @@ export const replaceCondition: {
 export const removeCondition: {
   (index: number): (query: TableQuery) => TableQuery
   (query: TableQuery, index: number): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, index: number): TableQuery =>
-    withChips(query, joinOf(query), A.remove(conditionsOf(query), index))
+} = dual(2, (query: TableQuery, index: number): TableQuery =>
+  withChips(query, joinOf(query), A.remove(conditionsOf(query), index))
 )
 
 /**
@@ -344,8 +331,7 @@ export const clearFilters = (query: TableQuery): TableQuery => withParts(query, 
  *
  * @category rules
  */
-export const clearAll = (query: TableQuery): TableQuery =>
-  withParts(query, { where: O.none(), search: "", within: [] })
+export const clearAll = (query: TableQuery): TableQuery => withParts(query, { where: O.none(), search: "", within: [] })
 
 // -----------------------------------------------------------------------------
 // The quick facets
@@ -353,8 +339,10 @@ export const clearAll = (query: TableQuery): TableQuery =>
 
 const nothingChosen = FacetChoice.make({ values: [], blank: false })
 
-const isOn = (property: PropertyApiName) => (filter: Filter.PropertyFilter): boolean =>
-  O.contains(byName(filter), property)
+const isOn =
+  (property: PropertyApiName) =>
+  (filter: Filter.PropertyFilter): boolean =>
+    O.contains(byName(filter), property)
 
 // The condition a quick facet writes, read back: an `In` of the values ticked, `IsNull` for "Not set" alone, or an
 // `Or` of the two. Any other shape on the property (a filter menu's "is none of") is not the facet's.
@@ -410,7 +398,12 @@ export const tickedChoice: {
   (chosen: FacetChoice, listed: ReadonlyArray<ScalarValue>, keys: ReadonlyArray<string>, notSetKey: string): FacetChoice
 } = dual(
   4,
-  (chosen: FacetChoice, listed: ReadonlyArray<ScalarValue>, keys: ReadonlyArray<string>, notSetKey: string): FacetChoice =>
+  (
+    chosen: FacetChoice,
+    listed: ReadonlyArray<ScalarValue>,
+    keys: ReadonlyArray<string>,
+    notSetKey: string
+  ): FacetChoice =>
     FacetChoice.make({
       values: A.filter(
         A.dedupeWith(A.appendAll(chosen.values, listed), (one, other) => String(one) === String(other)),
@@ -567,9 +560,8 @@ export const setRangeOf: {
     return O.match(range, {
       onNone: () => Result.succeed(setRange(query, property, O.none())),
       onSome: ([from, to]) =>
-        Result.map(
-          Result.all([operandOf(column, String(from)), operandOf(column, String(to))]),
-          ([start, end]) => setRange(query, property, O.some([start, end] as const))
+        Result.map(Result.all([operandOf(column, String(from)), operandOf(column, String(to))]), ([start, end]) =>
+          setRange(query, property, O.some([start, end] as const))
         )
     })
   }
@@ -583,9 +575,9 @@ const dayOperators: ReadonlyArray<ConditionOperator> = ["Is", "Between"]
  * @category rules
  */
 export const daysChosen: {
-  (property: PropertyApiName): (
-    query: TableQuery
-  ) => O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
+  (
+    property: PropertyApiName
+  ): (query: TableQuery) => O.Option<{ readonly from: ScalarValue; readonly to: O.Option<ScalarValue> }>
   (
     query: TableQuery,
     property: PropertyApiName
@@ -696,9 +688,7 @@ const instantDaysOwned = (
  * @category rules
  */
 export const instantDaysChosen: {
-  (property: PropertyApiName): (
-    query: TableQuery
-  ) => O.Option<{ readonly from: string; readonly to: O.Option<string> }>
+  (property: PropertyApiName): (query: TableQuery) => O.Option<{ readonly from: string; readonly to: O.Option<string> }>
   (query: TableQuery, property: PropertyApiName): O.Option<{ readonly from: string; readonly to: O.Option<string> }>
 } = dual(2, (query: TableQuery, property: PropertyApiName) =>
   O.flatMap(instantDaysOwned(query, property), ({ days }) =>
@@ -770,8 +760,13 @@ const indexOf = (query: TableQuery, property: PropertyApiName): O.Option<number>
  * @category rules
  */
 export const sortPriority: {
-  (property: PropertyApiName): (query: TableQuery) => O.Option<{ readonly index: number; readonly direction: SortDirection }>
-  (query: TableQuery, property: PropertyApiName): O.Option<{ readonly index: number; readonly direction: SortDirection }>
+  (
+    property: PropertyApiName
+  ): (query: TableQuery) => O.Option<{ readonly index: number; readonly direction: SortDirection }>
+  (
+    query: TableQuery,
+    property: PropertyApiName
+  ): O.Option<{ readonly index: number; readonly direction: SortDirection }>
 } = dual(2, (query: TableQuery, property: PropertyApiName) =>
   O.flatMap(indexOf(query, property), (index) =>
     O.map(A.get(query.orderBy, index), (ordering) => ({ index, direction: directionOf(ordering) }))
@@ -788,17 +783,15 @@ export const sortPriority: {
 export const sortFirst: {
   (property: PropertyApiName, direction: SortDirection): (query: TableQuery) => TableQuery
   (query: TableQuery, property: PropertyApiName, direction: SortDirection): TableQuery
-} = dual(
-  3,
-  (query: TableQuery, property: PropertyApiName, direction: SortDirection): TableQuery =>
-    O.exists(sortPriority(query, property), (found) => found.direction === direction)
-      ? removeSortOf(query, property)
-      : withParts(query, {
-          orderBy: A.prepend(
-            A.filter(query.orderBy, (ordering) => ordering.property !== property),
-            key(property, direction)
-          )
-        })
+} = dual(3, (query: TableQuery, property: PropertyApiName, direction: SortDirection): TableQuery =>
+  O.exists(sortPriority(query, property), (found) => found.direction === direction)
+    ? removeSortOf(query, property)
+    : withParts(query, {
+        orderBy: A.prepend(
+          A.filter(query.orderBy, (ordering) => ordering.property !== property),
+          key(property, direction)
+        )
+      })
 )
 
 /**
@@ -809,12 +802,10 @@ export const sortFirst: {
 export const addSortKey: {
   (property: PropertyApiName): (query: TableQuery) => TableQuery
   (query: TableQuery, property: PropertyApiName): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, property: PropertyApiName): TableQuery =>
-    O.isSome(indexOf(query, property))
-      ? query
-      : withParts(query, { orderBy: A.append(query.orderBy, key(property, "Asc")) })
+} = dual(2, (query: TableQuery, property: PropertyApiName): TableQuery =>
+  O.isSome(indexOf(query, property))
+    ? query
+    : withParts(query, { orderBy: A.append(query.orderBy, key(property, "Asc")) })
 )
 
 /**
@@ -829,7 +820,10 @@ export const setOrderBy: {
 
 const sameOrder = (left: ReadonlyArray<PropertyOrdering>, right: ReadonlyArray<PropertyOrdering>): boolean =>
   left.length === right.length &&
-  A.every(A.zip(left, right), ([one, other]) => one.property === other.property && directionOf(one) === directionOf(other))
+  A.every(
+    A.zip(left, right),
+    ([one, other]) => one.property === other.property && directionOf(one) === directionOf(other)
+  )
 
 /**
  * The order the rows are shown in: the order chosen; else the table's own when nothing is searched (today's Items
@@ -841,10 +835,8 @@ const sameOrder = (left: ReadonlyArray<PropertyOrdering>, right: ReadonlyArray<P
 export const orderShown: {
   (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => ReadonlyArray<PropertyOrdering>
   (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): ReadonlyArray<PropertyOrdering>
-} = dual(
-  2,
-  (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): ReadonlyArray<PropertyOrdering> =>
-    A.isReadonlyArrayNonEmpty(query.orderBy) ? query.orderBy : Str.isEmpty(query.search) ? defaultOrder : A.empty()
+} = dual(2, (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): ReadonlyArray<PropertyOrdering> =>
+  A.isReadonlyArrayNonEmpty(query.orderBy) ? query.orderBy : Str.isEmpty(query.search) ? defaultOrder : A.empty()
 )
 
 /**
@@ -855,10 +847,8 @@ export const orderShown: {
 export const withOrderShown: {
   (defaultOrder: ReadonlyArray<PropertyOrdering>): (query: TableQuery) => TableQuery
   (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): TableQuery =>
-    withParts(query, { orderBy: orderShown(query, defaultOrder) })
+} = dual(2, (query: TableQuery, defaultOrder: ReadonlyArray<PropertyOrdering>): TableQuery =>
+  withParts(query, { orderBy: orderShown(query, defaultOrder) })
 )
 
 /**
@@ -931,14 +921,12 @@ export const updateSortKey: {
 export const reverseSortKey: {
   (index: number): (query: TableQuery) => TableQuery
   (query: TableQuery, index: number): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, index: number): TableQuery =>
-    withParts(query, {
-      orderBy: replaceAt(query.orderBy, index, (ordering) =>
-        key(ordering.property, directionOf(ordering) === "Asc" ? "Desc" : "Asc")
-      )
-    })
+} = dual(2, (query: TableQuery, index: number): TableQuery =>
+  withParts(query, {
+    orderBy: replaceAt(query.orderBy, index, (ordering) =>
+      key(ordering.property, directionOf(ordering) === "Asc" ? "Desc" : "Asc")
+    )
+  })
 )
 
 /**
@@ -949,9 +937,8 @@ export const reverseSortKey: {
 export const removeSortKey: {
   (index: number): (query: TableQuery) => TableQuery
   (query: TableQuery, index: number): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, index: number): TableQuery => withParts(query, { orderBy: A.remove(query.orderBy, index) })
+} = dual(2, (query: TableQuery, index: number): TableQuery =>
+  withParts(query, { orderBy: A.remove(query.orderBy, index) })
 )
 
 /**
@@ -962,10 +949,8 @@ export const removeSortKey: {
 export const removeSortOf: {
   (property: PropertyApiName): (query: TableQuery) => TableQuery
   (query: TableQuery, property: PropertyApiName): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, property: PropertyApiName): TableQuery =>
-    withParts(query, { orderBy: A.filter(query.orderBy, (ordering) => ordering.property !== property) })
+} = dual(2, (query: TableQuery, property: PropertyApiName): TableQuery =>
+  withParts(query, { orderBy: A.filter(query.orderBy, (ordering) => ordering.property !== property) })
 )
 
 /**
@@ -977,14 +962,11 @@ export const removeSortOf: {
 export const cycleSort: {
   (property: PropertyApiName): (query: TableQuery) => TableQuery
   (query: TableQuery, property: PropertyApiName): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, property: PropertyApiName): TableQuery =>
-    O.match(sortPriority(query, property), {
-      onNone: () => addSortKey(query, property),
-      onSome: ({ index, direction }) =>
-        direction === "Asc" ? reverseSortKey(query, index) : removeSortKey(query, index)
-    })
+} = dual(2, (query: TableQuery, property: PropertyApiName): TableQuery =>
+  O.match(sortPriority(query, property), {
+    onNone: () => addSortKey(query, property),
+    onSome: ({ index, direction }) => (direction === "Asc" ? reverseSortKey(query, index) : removeSortKey(query, index))
+  })
 )
 
 // -----------------------------------------------------------------------------
@@ -1001,9 +983,8 @@ const searchLimit = 200
 export const setSearch: {
   (text: string): (query: TableQuery) => TableQuery
   (query: TableQuery, text: string): TableQuery
-} = dual(
-  2,
-  (query: TableQuery, text: string): TableQuery => withParts(query, { search: Str.takeLeft(text, searchLimit) })
+} = dual(2, (query: TableQuery, text: string): TableQuery =>
+  withParts(query, { search: Str.takeLeft(text, searchLimit) })
 )
 
 // -----------------------------------------------------------------------------
@@ -1091,11 +1072,16 @@ export const operatorsFor = (
  * @category rules
  */
 export const operatorsAs: {
-  (kind: ConditionKind): (column: Pick<ResolvedColumn<never>, "filters" | "property">) => ReadonlyArray<ConditionOperator>
+  (
+    kind: ConditionKind
+  ): (column: Pick<ResolvedColumn<never>, "filters" | "property">) => ReadonlyArray<ConditionOperator>
   (column: Pick<ResolvedColumn<never>, "filters" | "property">, kind: ConditionKind): ReadonlyArray<ConditionOperator>
 } = dual(
   2,
-  (column: Pick<ResolvedColumn<never>, "filters" | "property">, kind: ConditionKind): ReadonlyArray<ConditionOperator> =>
+  (
+    column: Pick<ResolvedColumn<never>, "filters" | "property">,
+    kind: ConditionKind
+  ): ReadonlyArray<ConditionOperator> =>
     A.filter(operatorOrder[kind], (operator: ConditionOperator) =>
       A.some(inputsFor[operator], (input) => A.contains(column.filters, input))
     )
@@ -1215,8 +1201,12 @@ export const conditionOfDraft: {
     const property = PropertyApiName.make(column.property.name)
     // The value typed at a place, read as the column's data type; a missing one is empty text, which no column reads.
     const at = (index: number) =>
-      Result.mapError(operandOf(column, O.getOrElse(A.get(typed, index), () => "")), (kind) =>
-        DraftProblem.Unreadable({ kind, index })
+      Result.mapError(
+        operandOf(
+          column,
+          O.getOrElse(A.get(typed, index), () => "")
+        ),
+        (kind) => DraftProblem.Unreadable({ kind, index })
       )
     const isEmptyAt = (index: number) => O.match(A.get(typed, index), { onNone: () => true, onSome: isBlankText })
     if (isNoValue(operator)) {
@@ -1257,11 +1247,9 @@ export const conditionOfDraft: {
 export const applyCondition: {
   (editing: O.Option<number>, filter: ObjectFilter): (query: TableQuery) => TableQuery
   (query: TableQuery, editing: O.Option<number>, filter: ObjectFilter): TableQuery
-} = dual(
-  3,
-  (query: TableQuery, editing: O.Option<number>, filter: ObjectFilter): TableQuery =>
-    O.match(editing, {
-      onNone: () => addCondition(query, filter),
-      onSome: (index) => replaceCondition(query, index, filter)
-    })
+} = dual(3, (query: TableQuery, editing: O.Option<number>, filter: ObjectFilter): TableQuery =>
+  O.match(editing, {
+    onNone: () => addCondition(query, filter),
+    onSome: (index) => replaceCondition(query, index, filter)
+  })
 )
