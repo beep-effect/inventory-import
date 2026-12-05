@@ -28,7 +28,8 @@ branch). Step 2 stays at doing: its kill test is a measurement on the host, and 
 - **The release.** The folder and the ref are removed when the hook's scope closes, on a pass, a failure or an
   interruption. For `ci`, `check` and `pr`, `bin.main.ts` turns `SIGHUP` into `SIGTERM` so a closed terminal runs the
   finalizers too, unless the process ignores `SIGHUP` (bit 0 of `SigIgn` in its `/proc` status, as `nohup` leaves
-  it): a listener would replace that and end a run meant to outlive its terminal.
+  it): a listener would replace that and end a run meant to outlive its terminal. (Only `nohup bun <entry>` leaves it
+  so; `nohup bun run` does not: see kill test 5 below.)
 - **The sweep.** Each hook and preflight sweeps at its start and prints
   `CLEANED <n> leftovers of pushes whose process is gone: <f> folders, <r> refs`, then a `KEPT` line naming each lease
   it could not judge and each folder or ref it could not remove. A lease is dead when its folder is in this machine's
@@ -103,10 +104,11 @@ Run on 2026-12-05 from this branch merged with `main`, one at a time, under the 
 
 So a killed hook leaves no folder and no ref past the next start, and a hook that is told to stop leaves no process.
 A hook killed outright leaves one step's processes running until that step ends, in a lease folder the next start may
-sweep from under them. That is the case the process mark and the reap by mark are for, and they are owed.
+sweep from under them. That is the case the process mark and the reap by mark are for, and they are owed. (Answered
+by the guard below, with no mark.)
 
 Not run yet: a preflight to its PASS line with a browser journey under the lease's `tmp` (kill test 6), and the same
-under `nohup` (kill test 5).
+under `nohup` (kill test 5). (Kill test 5 has since been shown false: see its note below.)
 
 ## The kill test, to run on the host
 
@@ -139,8 +141,8 @@ process now acts for it.
 
 - **A guard per guarded child.** `bun run beep guard`, a light group of the CLI that loads only the process table,
   the sender of signals and its command, is started by the CLI beside each child it guards: every child of the check
-  runner (turbo, `check run -- <command>`) and every step of the hook (`runPrePushStep`). Short helper calls (`git`,
-  `du`, `find`, `bun install`) are not guarded.
+  runner (turbo, `check run -- <command>`) and every step of the hook (`runPrePushStep`). The hook's short helper
+  calls (`git`, `du`, `find`, `--version`) are not guarded, and neither are its longer calls outside a step (below).
 - **Its order.** The owner writes `GuardOrder` as flags: its own identity and the child's (pid and start ticks, so a
   reused pid is told apart), the child's stop signal (`SIGINT` for turbo, `SIGTERM` for a step) and its grace (20 and
   40 seconds, the ones the spawn sites already pass to `forceKillAfter`).
@@ -150,20 +152,23 @@ process now acts for it.
   still sits in it) or to the orphans left, waits the grace, then sends `SIGKILL` to the group and to each recorded
   process in three rounds 200 milliseconds apart. Each signal goes only to a process whose stat, re-read that moment,
   still has its recorded start and is not a zombie. It stops with status 0 once nothing of the run is left
-  (`RunEnded`) or its rounds are spent (`KillsSent`), and fails with status 1 when it cannot read `/proc`. An owner
-  `/proc` cannot prove dead (hidepid) is waited on, never signalled for.
+  (`RunEnded`) or its rounds are spent (`KillsSent`), and fails with status 1 only when it cannot read its own stat at
+  its start. A poll that cannot list `/proc` sends nothing: while the owner lives it waits for a poll that can, and
+  once the grace is over it goes on to its kill rounds, which a blind poll still counts, so a guard that has begun
+  to end a run always stops. An owner `/proc` cannot prove dead (hidepid) is waited on, never signalled for.
 - **Its start.** The owner spawns it detached, in its own group, with `cwd` `/`, no standard streams, only `HOME` and
   `PATH` in its environment (none of the hook's variables), and unrefs its handle at once, so the spawner never
-  signals its number after its exit. The child's scope and the guard's are forked from one sequential scope in that
-  order, so on a normal end or Ctrl-C the child is stopped with its grace while the guard still watches a live owner,
-  then the owner ends the guard with `SIGTERM` if it is still running. A guard that ends early with a failure is said
-  in one line on standard error, and the run goes on unguarded.
+  signals its number after its exit. The guard's scope is forked first and the child's second from one sequential
+  scope, which closes the child's first, so on a normal end or Ctrl-C the child is stopped with its grace while the
+  guard still watches a live owner, then the owner ends the guard with `SIGTERM` if it is still running. A guard that
+  ends early with a failure (a status, or a signal) is said in one line on standard error, naming the child's whole
+  command, and the run goes on unguarded. A `/proc` that cannot read the owner's own stat is said once per process;
+  a host with no `/proc` (not Linux) is said nothing.
 - **Where it is provided.** `RunGuard` is reached by `Effect.serviceOption`, and provided in the `check`, `ci` and
   `pr` groups and the whole tree; a group that does not provide it runs its children unguarded, as before.
 - **The three mends.** The tmpfs refusal names the setting (`XDG_CACHE_HOME`) as its path, so the folder is said
   absolute or under `~/`; `docs/publication.md` and the comment in `bin.main.ts` say that `nohup bun run` does not
-  keep the hangup ignored and that `setsid` or `systemd-run --user` lets a preflight outlive its terminal; and this
-  section.
+  keep the hangup ignored and that `setsid` lets a preflight outlive its terminal; and this section.
 
 ### What was not built
 
@@ -177,7 +182,11 @@ process now acts for it.
 - **What stays uncovered.** The milliseconds between a child's spawn and its guard's start; a guard itself killed; a
   process forked into a group of its own between a kill round's reading and its parent's `SIGKILL`; a daemon that
   double-forks into its own session before a poll sees it; the instant between a re-read and its `kill` (no
-  `pidfd_send_signal` in Bun).
+  `pidfd_send_signal` in Bun); a guard whose `/proc` cannot be listed from the owner's death on, which waits without
+  sending anything until a poll can list it.
+- **The hook's calls outside a step.** The clone's `bun install --frozen-lockfile` (a long call whose output streams
+  to the terminal), `beep check profile` and the clone's `git` calls have no guard: a `kill -9` during one leaves that
+  call to run to its end, as before.
 - No process mark, no change to a `turbo.json` or a `package.json` script, and nothing that changes the environment
   a turbo task sees.
 
@@ -185,7 +194,7 @@ process now acts for it.
 
 Nothing: no test, type check, law, hook or guard against real processes. The new tests
 (`packages/tooling/tool/cli/test/RunGuard.test.ts`, `RunGuard.property.test.ts`), the changed
-`ProcessTable.test.ts` and `PrePushLeases.test.ts`, the type check, the laws, the reviewed-docs hashes and the
+`ProcessTable.test.ts`, `PrePushLeases.test.ts` and `CheckRunner.test.ts`, the type check, the laws, the reviewed-docs hashes and the
 start-up budgets run first in CI. The guard's tests drive its poll over an in-memory process table, since the test
 clock moves no real reading of `/proc`. The guard's memory and processor time are unmeasured until host step 1.
 
