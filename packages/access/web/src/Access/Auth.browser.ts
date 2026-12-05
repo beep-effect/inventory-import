@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { betterAuthClient } from "@beep/better-auth/Client"
+import { betterAuthClient, signInSocial as startSocial } from "@beep/better-auth/Client"
 import type { BetterAuthClientNotLoaded, BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { ChallengeResponse } from "@beep/better-auth/ClientSchema"
 
@@ -27,6 +27,9 @@ const asChunk = <A>(
 
 const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>) =>
   asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
+
+/** Starts Google or Microsoft sign-in, sending the page's challenge when the site shows one. */
+export const signInSocial = (provider: "google" | "microsoft") => protectedRequest(startSocial(provider))
 
 /**
  * The page's Better Auth client, for the access screens.

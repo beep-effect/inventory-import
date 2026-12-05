@@ -274,15 +274,14 @@ export declare namespace ClientAnswer {
  *
  * **Details**
  *
- * Email-and-password sign-in and sign-up use `email`. An emailed code uses `email-otp`.
- * The names are the plugin's own (`defaultResolveMethod` at v1.7.29). A method added later (a passkey, Google) joins
- * this list under the plugin's name for it; a name not listed decodes to none, so a cookie written by a method the
- * page does not offer marks nothing.
+ * Email-and-password sign-in and sign-up use `email`. An emailed code uses `email-otp`. Google and Microsoft use the
+ * provider ids. The names are the plugin's own (`defaultResolveMethod` at v1.7.29). A name not listed decodes to none,
+ * so a cookie written by a method the page does not offer marks nothing.
  *
  * @category models
  */
 // literal-case: Better Auth's names for its sign-in methods
-export const LoginMethod = LiteralKit(["email", "email-otp"]).pipe(
+export const LoginMethod = LiteralKit(["email", "email-otp", "google", "microsoft"]).pipe(
   $I.annotate("LoginMethod", {
     description: "A way of signing in, by the name Better Auth's Last Login Method plugin gives it"
   })
@@ -296,7 +295,7 @@ export declare namespace LoginMethod {
    *
    * @category models
    */
-  export type Encoded = "email" | "email-otp"
+  export type Encoded = "email" | "email-otp" | "google" | "microsoft"
 }
 
 /**
