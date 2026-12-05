@@ -1,0 +1,96 @@
+name: Check-footprint installed-type and ledger law proof
+on:
+  push:
+    branches: [check-footprint/proof-promises]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 742e49eccf931d6bf948d2632752836004735ce0
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Record the tested revision and compare real runs
+        env:
+          TURBO_CACHE: local:rw
+        run: |
+          proof="$RUNNER_TEMP/step9-results"
+          mkdir -p "$proof"
+          git rev-parse HEAD HEAD^1 | tee "$proof/revisions.txt"
+          export LEDGER_BASE="$(git rev-parse HEAD^1)"
+          export TURBO_CACHE_DIR="$RUNNER_TEMP/step9-cache"
+
+          measure() {
+            local label="$1"
+            shift
+            bunx --no-install turbo run "$@" --summarize --concurrency=1 | tee "$proof/$label.log"
+            local summary
+            summary=$(ls -t .turbo/runs/*.json | head -1)
+            cp "$summary" "$proof/$label.json"
+          }
+
+          promises='@beep/repo-cli#promises:check'
+          ledger='@beep/repo-cli#ledger-laws:check'
+          measure cold "$promises" "$ledger"
+          measure warm "$promises" "$ledger"
+
+          # Change one installed version together with its public type surface. Replace
+          # the manifest by rename so the runner's package-store inode stays untouched.
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          root = Path("node_modules/effect").resolve()
+          manifest = root / "package.json"
+          package = json.loads(manifest.read_text())
+          package["version"] += "-check-footprint"
+          package["exports"]["./check-footprint-proof"] = {
+              "types": "./check-footprint-proof.d.ts"
+          }
+          with (root / "check-footprint-proof.d.ts").open("x") as declaration:
+              declaration.write("export type ChangedInstalledType = true;\n")
+          replacement = root / "package.json.step9"
+          with replacement.open("x") as out:
+              json.dump(package, out, indent=2)
+          os.replace(replacement, manifest)
+          PY
+          measure changed "$promises"
+
+          python3 - "$proof" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          folder = Path(sys.argv[1])
+          def result(label, name):
+              tasks = json.loads((folder / (label + ".json")).read_text())["tasks"]
+              task, = [t for t in tasks if t["taskId"] == "@beep/repo-cli#" + name]
+              return task["hash"], task["cache"]["status"]
+
+          promises = [result(label, "promises:check") for label in ("cold", "warm", "changed")]
+          ledger = [result(label, "ledger-laws:check") for label in ("cold", "warm")]
+          print({"promises": promises, "ledger": ledger}, flush=True)
+          assert [status for _, status in promises] == ["MISS", "HIT", "MISS"]
+          assert promises[0][0] == promises[1][0] != promises[2][0]
+          assert ledger[0][0] == ledger[1][0]
+          assert all(status != "HIT" for _, status in ledger)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: step9-task-summaries
+          path: ${{ runner.temp }}/step9-results
+          if-no-files-found: error
