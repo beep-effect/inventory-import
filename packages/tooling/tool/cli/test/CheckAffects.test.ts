@@ -31,7 +31,9 @@ import {
 } from "../src/commands/Check/CheckAffects.schema.ts"
 import { workspacePackages } from "../src/commands/Check/CheckChange.task.ts"
 import { JobRule, ProfilePackage, jobs } from "../src/commands/Check/CheckProfile.schema.ts"
+import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
+import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
@@ -236,7 +238,8 @@ const runRoot = Effect.gen(function* () {
     CheckedOutLive,
     AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
     Deflate.layer,
-    RefusingProxy.layer
+    RefusingProxy.layer,
+    LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer))
   ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),
