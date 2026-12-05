@@ -1,4 +1,4 @@
-name: Verify dead-code cleanup and trace remaining test helpers
+name: Measure duplicated CLI law code on both revisions
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -10,10 +10,14 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [986afdcc74d265a616fff4df99beb824b854548e, 28657ebd7be40f0c7e2b441984bb90ca81a21d87]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b1a0e9fa24218d5edf1ea2072feae41d1c3cd58e
+          ref: ${{ matrix.source }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,28 +27,13 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
-      - run: bunx fallow dead-code --no-cache --format json --quiet > "$RUNNER_TEMP/dead.json" || test "$?" -eq 1
-      - run: bunx fallow dead-code --trace packages/catalog/domain/test/support.ts:runsOf --quiet --format json > "$RUNNER_TEMP/runsOf.json" || test "$?" -eq 1
-      - run: bunx fallow dead-code --trace packages/catalog/domain/test/support.ts:removePress --quiet --format json > "$RUNNER_TEMP/removePress.json" || test "$?" -eq 1
-      - run: bunx fallow dead-code --trace packages/catalog/web/test/support/TabIdentity.schema.ts:TabIdentity --quiet --format json > "$RUNNER_TEMP/TabIdentity.json" || test "$?" -eq 1
-      - run: bunx fallow dead-code --trace packages/catalog/web/test/support/webLocks.adapter.ts:makeWebLocks --quiet --format json > "$RUNNER_TEMP/makeWebLocks.json" || test "$?" -eq 1
-      - run: bunx fallow dead-code --trace packages/review/src/Row/EditForm.component.tsx:EditForm --quiet --format json > "$RUNNER_TEMP/EditForm.json" || test "$?" -eq 1
+      - run: bunx fallow dupes --no-cache --format json --quiet > "$RUNNER_TEMP/dupes.json" || test "$?" -eq 1
+      - run: bunx fallow health --complexity --max-cyclomatic 7 --max-cognitive 10 --max-crap 30 --no-cache --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
         with:
-          name: dead-code-after
+          name: laws-${{ matrix.source }}
           path: |
-            ${{ runner.temp }}/dead.json
-            ${{ runner.temp }}/runsOf.json
-            ${{ runner.temp }}/removePress.json
-            ${{ runner.temp }}/TabIdentity.json
-            ${{ runner.temp }}/makeWebLocks.json
-            ${{ runner.temp }}/EditForm.json
-      - working-directory: packages/catalog/contract
-        run: bun run test
-      - working-directory: packages/usage/domain
-        run: bun run test
-      - working-directory: packages/ontology
-        run: bun run test test/Commands.test.ts
-      - working-directory: packages/review
-        run: bun run test
+            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/health.json
+      - working-directory: packages/tooling/tool/cli
+        run: bun run test test/AtomBuilds.test.ts test/AtomNames.test.ts test/ComponentNames.test.ts test/EventProps.test.ts test/LiteralCase.test.ts test/ModuleFolders.test.ts test/OrDie.test.ts test/Promises.test.ts test/PropsTypes.test.ts test/Try.test.ts test/Unchecked.test.ts test/Unions.test.ts test/Waits.test.ts test/Words.test.ts
