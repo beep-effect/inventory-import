@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { BrowserContext } from "playwright-core"
@@ -66,7 +67,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
 }): Effect.fn.Return<
   { readonly receipt: string; readonly result: A },
   E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | R
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
 > {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
