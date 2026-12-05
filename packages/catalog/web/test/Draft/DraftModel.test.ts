@@ -613,6 +613,18 @@ it.effect(
   })
 )
 
+it.each([{ opening: 1 }, { madeOn: 1 }, { saw: 1 }, { sawUndone: 1 }, { sawGroup: 1 }, { redoes: O.some(1) }])(
+  "keeps the row guard captured by a different view or a history redo (%o)",
+  (changed) => {
+    const first = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const next = QueuedReviewAct.make({
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      command: DecideRow.Command.make({ ...press, ...changed })
+    })
+    expect(waitingReviewPress([ActSent.make({ act: first })], next)).toEqual(ActWaiting.make({ act: next }))
+  }
+)
+
 it("a receipt advances only the waiting press linked to it, even after restoring the queue", () => {
   const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
   const later = QueuedReviewAct.make({

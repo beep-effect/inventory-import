@@ -523,10 +523,7 @@ const runQueue = apiRuntime.fn<Input>()(
           yield* lock.withPermit(
             Effect.suspend(() => {
               const current = queueIn({ registry, key })
-              const entry = RunRequest.guards.Press(request)
-                ? waitingReviewPress(current, act.value)
-                : ActWaiting.make({ act: act.value })
-              const queue = A.append(current, entry)
+              const queue = A.append(current, waitingReviewPress(current, act.value))
               return keep({ key, registry, queue }).pipe(
                 Effect.tapError(() => Effect.sync(() => remember({ registry, key, queue })))
               )

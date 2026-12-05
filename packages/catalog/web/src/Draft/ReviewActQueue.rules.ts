@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
@@ -19,6 +20,13 @@ import { ReviewActSend } from "./values/ReviewActSend.value.ts"
 const isRow = QueuedCommand.guards.DecideRow
 const targetsRow = QueuedCommand.isAnyOf(["DecideRow", "UndoRowStep"])
 const pending = ReviewActEntry.isAnyOf(["Waiting", "Sent"])
+const sameRowView = Equivalence.Struct({
+  opening: Equivalence.Number,
+  madeOn: Equivalence.Number,
+  saw: Equivalence.Number,
+  sawUndone: Equivalence.Number,
+  sawGroup: Equivalence.Number
+})
 
 /** Link a new row press to the pending press it follows on the same view of that row. */
 export const waitingReviewPress: {
@@ -26,22 +34,14 @@ export const waitingReviewPress: {
   (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting
 } = dual(2, (queue: ReadonlyArray<ReviewActEntry>, act: QueuedReviewAct): ActWaiting => {
   const { command } = act
-  if (!isRow(command)) return ActWaiting.make({ act })
+  if (!isRow(command) || O.isSome(command.redoes)) return ActWaiting.make({ act })
   // A group command or an undo on this row breaks the sequence. Other rows can progress independently.
   const prior = A.findLast(queue, ({ act: { command: other } }) =>
     targetsRow(other) ? other.row === command.row : true
   )
   const follows = O.flatMap(prior, (entry) => {
     const previous = entry.act.command
-    return pending(entry) &&
-      isRow(previous) &&
-      previous.opening === command.opening &&
-      previous.madeOn === command.madeOn &&
-      previous.saw === command.saw &&
-      previous.sawUndone === command.sawUndone &&
-      previous.sawGroup === command.sawGroup
-      ? O.some(entry.act.commandId)
-      : O.none()
+    return pending(entry) && isRow(previous) && sameRowView(previous, command) ? O.some(entry.act.commandId) : O.none()
   })
   return ActWaiting.make({ act, follows })
 })
