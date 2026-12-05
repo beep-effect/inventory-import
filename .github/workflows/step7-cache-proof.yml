@@ -14,11 +14,11 @@ jobs:
     env:
       TURBO_CACHE_DIR: /tmp/step7-shared-cache
       CHROME_PATH: /usr/bin/google-chrome
-      BEEP_CHECK_LABEL: hosted-step7-6a3eb19c1
+      BEEP_CHECK_LABEL: hosted-step7-601493148
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6a3eb19c18ce6814a7cc71aaf67861af5c024ad3
+          ref: 6014931487185f5050e1eb685084255934d649e5
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -34,7 +34,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Pin the current main for both the seed and the hook
-        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main && git branch --force main 8f07761fd42adc5226957db0d403599ce151c9d2
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main && git branch --force main 80e13832c27a97b97ad48e7ca3e03eee6995c7cf
       - name: Prepare the exact prospective tree for the cache seed
         run: git worktree add --detach "$RUNNER_TEMP/step7-seed" "$(git -c user.name=CI -c user.email=ci@localhost commit-tree "$(git merge-tree --write-tree main HEAD)" -p main -p HEAD -m 'Prospective PR merge')"
       - run: mkdir -p "$RUNNER_TEMP/step7-evidence" "$TURBO_CACHE_DIR"
