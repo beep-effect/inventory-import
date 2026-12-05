@@ -115,7 +115,7 @@ export const shortTypeText = (text: string): string => {
 }
 
 const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> =>
-  O.map(O.filter(O.some(encoded), S.is(WireType)), wireSliceOf)
+  O.some(encoded).pipe(O.filter(S.is(WireType)), O.map(wireSliceOf))
 
 /**
  * The slice an index entry renders into, or none for a combinator outside the

@@ -376,7 +376,9 @@ export const vendorCheck = Effect.fn("VendorCheck.vendorCheck")(function* (
 
       const own = yield* repo.json(ExportsOnly)(repo.join(dir, "package.json"))
       // Compared as written, since key order matters; a package.json with no exports key differs from any record.
-      const ownExports = yield* Effect.transposeOption(O.map(own.exports, asJson)).pipe(
+      const ownExports = yield* own.exports.pipe(
+        O.map(asJson),
+        Effect.transposeOption,
         Effect.catchTag("SchemaError", () =>
           Effect.die(Unencodable.make({ message: "the package's own exports did not encode" }))
         )

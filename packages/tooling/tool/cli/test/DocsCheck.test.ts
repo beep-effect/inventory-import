@@ -152,7 +152,7 @@ const runCommand =
               : repo.run(command, args, options)
           )
         )
-        const prFixtures = yield* Layer.build(Layer.merge(githubFixtureLayer, sessionFixtureLayer))
+        const prFixtures = yield* githubFixtureLayer.pipe(Layer.merge(sessionFixtureLayer), Layer.build)
         const cli = (words: ReadonlyArray<string>) =>
           beep(words).pipe(Effect.provideContext(runner), Effect.provideContext(prFixtures))
         yield* cli(["docs", "commands", "--write"])

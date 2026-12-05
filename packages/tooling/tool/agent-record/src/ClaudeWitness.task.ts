@@ -409,7 +409,7 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
     if (isAssistant(line)) {
       const usage = readUsage(msg?.usage)
       if (msg === undefined || O.isNone(usage)) unread(`turn ${turn}: model usage missing`)
-      else if (msg.id === undefined || O.contains(turn)(HashMap.get(modelCalls, msg.id))) {
+      else if (msg.id === undefined || modelCalls.pipe(HashMap.get(msg.id), O.contains(turn))) {
         MutableList.append(
           rows,
           WitnessModelCall.make({

@@ -249,7 +249,10 @@ const lettingGo = (
       registry.set(waitingAtOf(keyOf(owner, id, tab)), O.none())
       takingGone(otherTabs(owner, id, tab), (entry) =>
         takeEntry(registry, entry.key, (stored) =>
-          O.map(toWaiting(stored), (kept) => gone({ owner, named: decisionsIn(kept), fileName: fileNameOf(stored) }))
+          stored.pipe(
+            toWaiting,
+            O.map((kept) => gone({ owner, named: decisionsIn(kept), fileName: fileNameOf(stored) }))
+          )
         )
       )
     }
@@ -337,7 +340,7 @@ export const entriesOfThisTab = (input: {
           ? O.some({
               key,
               id,
-              sends: O.exists(toWaiting(registry.get(waitingAtOf(key))), sends),
+              sends: registry.get(waitingAtOf(key)).pipe(toWaiting, O.exists(sends)),
               own: Str.startsWith(own)(key)
             })
           : O.none()

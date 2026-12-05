@@ -96,9 +96,9 @@ export const handNarrowings = (program: Node): ReadonlyArray<number> =>
           const expected =
             O.match(memberNames(callee), { onNone: () => false, onSome: ({ name }) => name === "toBe" }) &&
             A.match(args, { onEmpty: () => false, onNonEmpty: (all) => isBooleanLiteral(A.headNonEmpty(all)) }) &&
-            O.match(
-              O.flatMap(child(callee, "object"), (object) => callOf(unwrapped(object))),
-              {
+            child(callee, "object").pipe(
+              O.flatMap((object) => callOf(unwrapped(object))),
+              O.match({
                 onNone: () => false,
                 onSome: (inner) =>
                   inner.callee.type === syntaxNodeTypes.Identifier &&
@@ -108,7 +108,7 @@ export const handNarrowings = (program: Node): ReadonlyArray<number> =>
                     onSome: (first) =>
                       isGuardCall({ node: first, modules: expectedModules, guarded: Str.startsWith("is") })
                   })
-              }
+              })
             )
           return asserted || expected ? O.some(true) : O.none()
         })

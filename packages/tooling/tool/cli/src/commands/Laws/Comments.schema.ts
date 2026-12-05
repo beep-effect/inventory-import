@@ -42,10 +42,13 @@ export declare namespace GovernsEntry {
 const entryOf = (written: string): GovernsEntry.Encoded =>
   pipe(Str.split("#")(written), (parts) => {
     const file = O.getOrElse(A.head(parts), () => written)
-    return O.match(O.filter(A.get(parts, 1), Str.isNonEmpty), {
-      onNone: (): GovernsEntry.Encoded => ({ file }),
-      onSome: (declaration): GovernsEntry.Encoded => ({ file, declaration })
-    })
+    return A.get(parts, 1).pipe(
+      O.filter(Str.isNonEmpty),
+      O.match({
+        onNone: (): GovernsEntry.Encoded => ({ file }),
+        onSome: (declaration): GovernsEntry.Encoded => ({ file, declaration })
+      })
+    )
   })
 
 /** An entry written back: its file, and `#` with its declaration when it names one. */

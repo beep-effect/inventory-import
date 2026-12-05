@@ -24,7 +24,11 @@ export const docsLoopCommand = Command.make(
   { package: Argument.String("package").pipe(Argument.withDescription("The workspace name or folder to review")) },
   ({ package: pkg }) =>
     runDocLoop(pkg).pipe(
-      (run) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(run, extractor)),
+      (run) =>
+        DocExtractorLive.pipe(
+          Layer.build,
+          Effect.flatMap((extractor) => Effect.provideContext(run, extractor))
+        ),
       Effect.flatMap((lines) => Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true }))
     )
 ).pipe(

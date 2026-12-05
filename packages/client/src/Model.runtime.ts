@@ -375,7 +375,7 @@ export const makeModelAtoms: {
       })
       registry.update(owed, (now) =>
         A.appendAll(
-          A.filter(now, (one) => Duration.isLessThan(DateTime.distance(one.at, at), keepUnwatched)),
+          A.filter(now, (one) => one.at.pipe(DateTime.distance(at), Duration.isLessThan(keepUnwatched))),
           receipts
         )
       )
@@ -421,12 +421,12 @@ export const makeModelAtoms: {
                         Effect.sync(() =>
                           // Answered for somebody who has left (another organization or account): its receipt is
                           // not kept among the new member's, and the reads on screen, theirs now, are not asked again.
-                          O.map(
-                            O.filter(options.reactivityKeys, () => sameMemberKey(registry.get(memberKey), pressedAs)),
-                            (keys) => {
+                          options.reactivityKeys.pipe(
+                            O.filter(() => sameMemberKey(registry.get(memberKey), pressedAs)),
+                            O.map((keys) => {
                               keepReceipt(registry, { keys, answer, at })
                               invalidate(keys)
-                            }
+                            })
                           )
                         )
                       )
@@ -512,7 +512,9 @@ export const makeModelAtoms: {
       watchOne((who) => {
         // Fresh, built for this read: without it the stream keeps the client the page's layer built, at the address
         // every member shares.
-        const reading = Stream.unwrap(Effect.map(client, (c) => self(c, key))).pipe(
+        const reading = client.pipe(
+          Effect.map((c) => self(c, key)),
+          Stream.unwrap,
           Stream.provide(Layer.fresh(live.liveClient(who)))
         )
         return reading.pipe(
@@ -653,15 +655,17 @@ export const makeModelAtoms: {
       ): void => {
         // Only a key the screen holds is read: reading one it does not would open its watch for nothing.
         if (!registry.getNodes().has(shown(key))) return
-        O.map(
-          O.flatMap(AsyncResult.value(registry.get(shown(key))), (snapshot) =>
+        registry.get(shown(key)).pipe(
+          AsyncResult.value,
+          O.flatMap((snapshot) =>
             made(snapshot, snapshot.cursor + A.reduce(registry.get(live(key)), 0, (sum, change) => sum + change.events))
           ),
-          (change) =>
+          O.map((change) =>
             registry.update(
               changes(key),
               A.append({ ...change, member: registry.get(memberKey), committed: [], eventSeq: O.none() })
             )
+          )
         )
       }
     )

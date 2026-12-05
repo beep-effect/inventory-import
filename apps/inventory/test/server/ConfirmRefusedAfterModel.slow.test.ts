@@ -61,13 +61,16 @@ const Around = Layer.effect(
       Effect.suspend(() =>
         MutableRef.get(itemsKeepChanging)
           ? Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
-          : O.match(MutableRef.get(beforeCommit), {
-              onNone: () => inner.commit(write),
-              onSome: (run) => {
-                MutableRef.set(beforeCommit, O.none())
-                return Effect.andThen(run(inner), inner.commit(write))
-              }
-            })
+          : beforeCommit.pipe(
+              MutableRef.get,
+              O.match({
+                onNone: () => inner.commit(write),
+                onSome: (run) => {
+                  MutableRef.set(beforeCommit, O.none())
+                  return Effect.andThen(run(inner), inner.commit(write))
+                }
+              })
+            )
       )
     const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = inner.findUpload

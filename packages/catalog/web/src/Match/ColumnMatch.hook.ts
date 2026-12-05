@@ -39,7 +39,10 @@ export function useColumnMatch({ id, table }: { readonly id: ImportId; readonly 
     toastCause(cause, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
   }
   const head = StagedHead.make(table)
-  const open = O.flatMap(AsyncResult.value(live), ({ state }) => O.liftPredicate(state, S.is(Open)))
+  const open = live.pipe(
+    AsyncResult.value,
+    O.flatMap(({ state }) => O.liftPredicate(state, S.is(Open)))
+  )
   const matching = sending || A.isReadonlyArrayNonEmpty(pending)
 
   const match = ({

@@ -105,7 +105,10 @@ const deploys = ["preview", "staging", "production"] as const
  */
 const statedWait = (source: string) =>
   O.flatMap(Str.match(/export const backfillWait = Duration\.minutes\((\d+)\)/)(source), (found) =>
-    O.map(O.flatMap(O.fromUndefinedOr(found[1]), Num.parse), (minutes) => minutes * 60)
+    O.fromUndefinedOr(found[1]).pipe(
+      O.flatMap(Num.parse),
+      O.map((minutes) => minutes * 60)
+    )
   )
 
 /** For each deploy job, whether its limit is longer than the wait; none for a job not there or a wait not stated. */
@@ -114,9 +117,9 @@ const againstTheWait: {
   (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>>
 } = dual(2, (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>> =>
   A.map(deploys, (name) =>
-    O.map(
-      O.zipWith(R.get(jobs, name), wait, (job, seconds) => job["timeout-minutes"] * 60 > seconds),
-      (longer) => `${name}: ${longer ? "longer than the wait" : "cut off first"}`
+    R.get(jobs, name).pipe(
+      O.zipWith(wait, (job, seconds) => job["timeout-minutes"] * 60 > seconds),
+      O.map((longer) => `${name}: ${longer ? "longer than the wait" : "cut off first"}`)
     )
   )
 )
@@ -304,14 +307,14 @@ layer(here)("the deploy workflow", (it) => {
         (name: string): (job: string) => string
         (job: string, name: string): string
       } = dual(2, (job: string, name: string) =>
-        O.getOrElse(
-          O.flatMap(R.get(jobs, job), (one) =>
+        R.get(jobs, job).pipe(
+          O.flatMap((one) =>
             O.flatMap(
               A.findFirst(one.steps, (step) => step.name === name),
               (step) => O.fromUndefinedOr(step.run)
             )
           ),
-          () => "no such step"
+          O.getOrElse(() => "no such step")
         )
       )
       expect({
@@ -361,10 +364,9 @@ layer(here)("the deploy workflow", (it) => {
         production: [{ ref: "${{ github.event.workflow_run.head_sha }}" }]
       })
       // The guard is told the branch and the commit as values, and writes the tag as its step's output.
-      const verify = O.getOrThrow(
-        O.flatMap(R.get(jobs, "release-tag"), (job) =>
-          A.findFirst(job.steps, (step) => step.name === "Refuse a release that is not one")
-        )
+      const verify = R.get(jobs, "release-tag").pipe(
+        O.flatMap((job) => A.findFirst(job.steps, (step) => step.name === "Refuse a release that is not one")),
+        O.getOrThrow
       )
       expect({ id: verify.id, env: verify.env }).toEqual({
         id: "verify",

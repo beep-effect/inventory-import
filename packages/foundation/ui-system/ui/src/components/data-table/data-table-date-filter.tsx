@@ -179,8 +179,9 @@ function parseAsDate(timestamp: number | string | undefined): Date | undefined {
     return undefined
   const numericTimestamp = typeof timestamp === "string" ? Number(timestamp) : timestamp
   // An invalid time (NaN included) is None, as `new Date` gave an Invalid Date.
-  return O.getOrUndefined(
-    O.map(S.decodeOption(S.DateTimeUtcFromMillis)(Math.trunc(numericTimestamp)), DateTime.toDateUtc)
+  return S.decodeOption(S.DateTimeUtcFromMillis)(Math.trunc(numericTimestamp)).pipe(
+    O.map(DateTime.toDateUtc),
+    O.getOrUndefined
   )
 }
 

@@ -52,7 +52,11 @@ const walk: {
 export const sourceOf = (node: Node): O.Option<string> =>
   O.flatMap(child(node, "source"), (source) => text(source, "value"))
 /** The name an import specifier binds. */
-export const localOf = (specifier: Node): string => O.getOrElse(O.map(child(specifier, "local"), nameOf), () => "")
+export const localOf = (specifier: Node): string =>
+  child(specifier, "local").pipe(
+    O.map(nameOf),
+    O.getOrElse(() => "")
+  )
 
 /** What one import declaration binds. */
 export const specifiersOf = (declaration: Node): ReadonlyArray<BoundName> =>
@@ -329,9 +333,9 @@ export const repairCode =
       const others = A.flatMap(modules, (other) => (other.path === entry.path ? [] : other.locals))
       const kept = A.findFirst(names, (name) => A.contains(entry.locals, name))
       const free = A.findFirst(names, (name) => !A.contains(bound, name) && !A.contains(others, name))
-      const final = O.getOrElse(
-        O.orElse(kept, () => free),
-        () => entry.locals[0] ?? ""
+      const final = kept.pipe(
+        O.orElse(() => free),
+        O.getOrElse(() => entry.locals[0] ?? "")
       )
       return { ...entry, final }
     })

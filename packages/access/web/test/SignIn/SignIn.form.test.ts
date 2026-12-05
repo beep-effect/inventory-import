@@ -631,7 +631,10 @@ describe("signing up, through a stand-in for Better Auth", () => {
           )
         )
       ).toBe(true)
-      const organization = O.map(O.filter(A.get(asked, 1), Asked.guards.CreateOrganization), ({ sent }) => sent)
+      const organization = A.get(asked, 1).pipe(
+        O.filter(Asked.guards.CreateOrganization),
+        O.map(({ sent }) => sent)
+      )
       assertSome(
         O.map(organization, (sent) => sent.name),
         "Lindqvist Tools"
@@ -1308,7 +1311,10 @@ describe("the first organization's name, read as sign-up reads it", () => {
       )
       assertFailure(result, OrganizationNameRefused.make({ message: "Give the organization a name." }))
       assertSome(
-        O.map(refusalOf(registry.get(createOrganization)), (said) => said.sentence),
+        registry.get(createOrganization).pipe(
+          refusalOf,
+          O.map((said) => said.sentence)
+        ),
         "Give the organization a name."
       )
       expect(providerCreate).not.toHaveBeenCalled()

@@ -210,7 +210,7 @@ export const asCatalogServerCall: {
     )
     const acting = (actor: CatalogActor.Actor): CatalogActor.Actor =>
       ActingAgent.match(agent, { Suggestions: () => asSuggester(actor) })
-    return yield* asCatalogMember(Effect.updateService(self, CatalogActor.CurrentActor, acting), headers)
+    return yield* self.pipe(Effect.updateService(CatalogActor.CurrentActor, acting), asCatalogMember(headers))
   })
 )
 

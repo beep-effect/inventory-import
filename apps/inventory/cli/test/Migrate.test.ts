@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
@@ -158,7 +159,7 @@ const withTwinRows = (input: {
   return (args: ReadonlyArray<string>) => {
     if (!isTwinRows(args)) return input.answers(args)
     const first = MutableRef.get(asked) === 0
-    MutableRef.update(asked, (n) => n + 1)
+    MutableRef.update(asked, Num.increment)
     return first ? input.before : O.getOrElse(O.fromUndefinedOr(input.after), () => addedNone)
   }
 }

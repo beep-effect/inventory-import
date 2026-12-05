@@ -109,7 +109,7 @@ export const tallySpelling =
     MutableHashMap.set(
       tally,
       spelling,
-      O.match(MutableHashMap.get(tally, spelling), { onNone: () => 1, onSome: (count) => count + 1 })
+      tally.pipe(MutableHashMap.get(spelling), O.match({ onNone: () => 1, onSome: (count) => count + 1 }))
     )
   }
 
@@ -117,12 +117,9 @@ export const tallySpelling =
 export const mostSpelled =
   (tally: SpellingTally) =>
   (fallback: string): string =>
-    O.match(
-      A.head(
-        A.sort(
-          A.fromIterable(tally),
-          Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count)
-        )
-      ),
-      { onNone: () => fallback, onSome: ([spelling]) => spelling }
+    tally.pipe(
+      A.fromIterable,
+      A.sort(Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count)),
+      A.head,
+      O.match({ onNone: () => fallback, onSome: ([spelling]) => spelling })
     )

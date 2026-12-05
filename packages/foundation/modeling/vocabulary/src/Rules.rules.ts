@@ -283,7 +283,10 @@ const gistAncestors: {
     Filter.fromPredicateOption((cls) => O.flatMap(R.get(vocabulary.classes, cls), gistParentName))
   )
   const gistParent = (name: string): ReadonlyArray<string> =>
-    A.fromOption(O.flatMap(R.get(vocabulary.gist.classes, name), (gist) => gist.parent))
+    R.get(vocabulary.gist.classes, name).pipe(
+      O.flatMap((gist) => gist.parent),
+      A.fromOption
+    )
   return HashSet.fromIterable(A.flatMap(named, (name) => [name, ...A.fromIterable(reached(name, gistParent))]))
 })
 
@@ -356,7 +359,7 @@ const c4: {
   const fromEntries = A.flatMap(exceptions, (entry) => {
     const repeated = MutableHashMap.has(firstExceptions, entry.class)
     if (!repeated) MutableHashMap.set(firstExceptions, entry.class, entry)
-    const parentless = O.isSome(O.flatMap(R.get(vocabulary.classes, entry.class), noParentReason))
+    const parentless = R.get(vocabulary.classes, entry.class).pipe(O.flatMap(noParentReason), O.isSome)
     return [
       ...(repeated ? [finding("C4", "Exception", entry.class, "The exception list names this class twice.")] : []),
       ...(parentless
@@ -375,13 +378,16 @@ const c4: {
     O.match(noParentReason(term), {
       onNone: () => [],
       onSome: (reason) =>
-        O.match(MutableHashMap.get(firstExceptions, key), {
-          onNone: () => [finding("C4", "Class", key, "It has no parent and no entry on the exception list.")],
-          onSome: (entry) =>
-            equivalentDefinition(entry.reason, reason)
-              ? []
-              : [finding("C4", "Class", key, "Its reason differs from its entry on the exception list.")]
-        })
+        firstExceptions.pipe(
+          MutableHashMap.get(key),
+          O.match({
+            onNone: () => [finding("C4", "Class", key, "It has no parent and no entry on the exception list.")],
+            onSome: (entry) =>
+              equivalentDefinition(entry.reason, reason)
+                ? []
+                : [finding("C4", "Class", key, "Its reason differs from its entry on the exception list.")]
+          })
+        )
     })
   )
   return A.appendAll(fromClasses, fromEntries)
@@ -413,10 +419,13 @@ const gistCycleMembers = (vocabulary: Vocabulary): HashSet.HashSet<string> => {
     }
     // The walk came back to a class of its own path: that class and every class after it on the path form the cycle.
     if (O.isSome(current)) {
-      O.match(MutableHashMap.get(onPath, current.value), {
-        onNone: () => undefined,
-        onSome: (from) => A.forEach(A.drop(path, from), (name) => MutableHashSet.add(onCycle, name))
-      })
+      onPath.pipe(
+        MutableHashMap.get(current.value),
+        O.match({
+          onNone: () => undefined,
+          onSome: (from) => A.forEach(A.drop(path, from), (name) => MutableHashSet.add(onCycle, name))
+        })
+      )
     }
     A.forEach(path, (name) => MutableHashSet.add(classified, name))
   })
@@ -833,12 +842,12 @@ type Retirable = { readonly deprecation: O.Option<Deprecation> }
 const successorOf =
   <T extends Retirable>(table: Readonly<Record<string, T>>) =>
   (key: string): ReadonlyArray<string> =>
-    A.fromOption(
-      O.flatMap(
-        O.flatMap(R.get(table, key), (term) => term.deprecation),
-        (retired) =>
-          Deprecation.matchOrElse(retired, { Replaced: ({ replacedBy }) => O.some(replacedBy) }, () => O.none<string>())
-      )
+    R.get(table, key).pipe(
+      O.flatMap((term) => term.deprecation),
+      O.flatMap((retired) =>
+        Deprecation.matchOrElse(retired, { Replaced: ({ replacedBy }) => O.some(replacedBy) }, () => O.none<string>())
+      ),
+      A.fromOption
     )
 
 /** The retirement findings of one table: a successor of the same table, no cycle of successors, a version not ahead. */
@@ -985,18 +994,16 @@ const designationOf: {
   (key: string): (vocabulary: Vocabulary) => PropertyDesignation
   (vocabulary: Vocabulary, key: string): PropertyDesignation
 } = dual(2, (vocabulary: Vocabulary, key: string): PropertyDesignation =>
-  O.match(
-    O.orElse(
-      O.map(R.get(vocabulary.objectProperties, key), (term) => term.designation),
-      () => O.map(R.get(vocabulary.datatypeProperties, key), (term) => term.designation)
-    ),
-    {
+  R.get(vocabulary.objectProperties, key).pipe(
+    O.map((term) => term.designation),
+    O.orElse(() => O.map(R.get(vocabulary.datatypeProperties, key), (term) => term.designation)),
+    O.match({
       onNone: () => PropertyDesignation.Unknown(),
       onSome: O.match({
         onNone: () => PropertyDesignation.Plain(),
         onSome: (designation) => PropertyDesignation.Designated({ designation })
       })
-    }
+    })
   )
 )
 

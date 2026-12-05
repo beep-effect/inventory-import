@@ -92,7 +92,10 @@ const proseTargets = Effect.fn("Docs.loopProseTargets")(function* (
     prose,
     Effect.fnUntraced(function* (comment): Effect.fn.Return<DocReviewTarget> {
       const key = `${comment.text}\u0000${comment.fingerprint}`
-      const ordinal = O.getOrElse(MutableHashMap.get(occurrences, key), () => 0)
+      const ordinal = occurrences.pipe(
+        MutableHashMap.get(key),
+        O.getOrElse(() => 0)
+      )
       MutableHashMap.set(occurrences, key, ordinal + 1)
       const id = yield* repo.sha256(encoder.encode(`${file}\u0000${key}\u0000${ordinal}`))
       return { id, file, kind: comment.kind, text: comment.text, line: comment.line, code: comment.code }
@@ -308,16 +311,19 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
       const target = MutableHashMap.get(docsById, id)
       const module = R.get(sources, record.file)
       if (O.isNone(target) || O.isNone(module)) continue
-      const chunks = O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>)
+      const chunks = chunksById.pipe(MutableHashMap.get(id), O.getOrElse(A.empty<string>))
       const written = Str.slice(record.range[0], record.range[1])(module.value.source)
       const covered = A.map(record.segments, ({ file, text }) => `${file}\n${text}`)
       MutableHashMap.set(chunksById, id, A.dedupe([...chunks, `${record.file}\n${written}`, ...covered]))
     }
   }
-  const docTargets = A.map(A.fromIterable(docsById), ([id, target]) => ({
-    ...target,
-    code: A.join(O.getOrElse(MutableHashMap.get(chunksById, id), A.empty<string>), "\n\n")
-  }))
+  const docTargets = docsById.pipe(
+    A.fromIterable,
+    A.map(([id, target]) => ({
+      ...target,
+      code: chunksById.pipe(MutableHashMap.get(id), O.getOrElse(A.empty<string>), A.join("\n\n"))
+    }))
+  )
   const targets = [...docTargets, ...A.filter(prose, (target) => !A.contains(already, target.id))]
   if (A.isReadonlyArrayEmpty(targets)) return [`${pkg.name}: no documentation findings to review.`]
 
@@ -367,9 +373,9 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (
   )
   const sourceEdits = A.map(edits, ({ file, next }) => ({
     file,
-    before: O.getOrElse(
-      O.map(R.get(sources, file), (module) => module.source),
-      () => ""
+    before: R.get(sources, file).pipe(
+      O.map((module) => module.source),
+      O.getOrElse(() => "")
     ),
     content: next
   }))

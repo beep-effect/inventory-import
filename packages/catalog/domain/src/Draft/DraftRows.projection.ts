@@ -192,29 +192,30 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
     byMatching
   )
   const columnsAt = A.filterMap(matched, (fact) =>
-    kept(
-      O.map(readColumns(fact.columns), (columns) =>
-        MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })
-      )
+    readColumns(fact.columns).pipe(
+      O.map((columns) => MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })),
+      kept
     )
   )
   // A row that holds no decision after its last act has nothing of its own.
-  const own = A.filterMap(R.values(latestOwn(facts)), (fact) =>
-    kept(
-      O.flatMap(fact.holds, (change) =>
+  const own = A.filterMap(R.values(latestOwn(facts)), (fact) => {
+    const holds: O.Option<number> = fact.holds
+    return holds.pipe(
+      O.flatMap((change) =>
         O.map(
           readFlags(fact.flags),
           (decision) => [fact.row, { made: { change, madeOn: fact.madeOn, decision }, by: fact.by }] as const
         )
-      )
+      ),
+      kept
     )
-  )
+  })
   const undone = undoneOf(facts)
   const groups = A.filterMap(
     A.dedupeWith(groupOf(facts), (a, b) => a.step === b.step),
     (fact) =>
-      kept(
-        O.zipWith(readPatches(fact.patch), readRows(fact.rows), (patches, rows): GroupKnown => ({
+      readPatches(fact.patch).pipe(
+        O.zipWith(readRows(fact.rows), (patches, rows): GroupKnown => ({
           step: fact.step,
           by: fact.by,
           change: fact.change,
@@ -226,7 +227,8 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
             (latest, one) => Math.max(latest, one.change)
           ),
           parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }))
-        }))
+        })),
+        kept
       )
   )
   return { columnsAt, own: R.fromEntries(own), groups }
@@ -590,9 +592,9 @@ const shapedBy: {
       !O.exists(own, (mine) => group.change <= mine.made.change) &&
       A.some(group.parts, (part) => A.contains(part.rows, row))
   )
-  return O.orElse(
-    O.map(A.last(A.sort(over, byChange)), (group) => ({ holds: group.change, by: group.by })),
-    () => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by }))
+  return A.last(A.sort(over, byChange)).pipe(
+    O.map((group) => ({ holds: group.change, by: group.by })),
+    O.orElse(() => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by })))
   )
 })
 
@@ -637,12 +639,12 @@ const matchedLineOf = (input: {
       after: readColumns(match.columns)
     }),
     ({ id, by, before, after }) => {
-      const byName = O.match(
-        O.orElse(match.byName, () => R.get(input.names, by)),
-        {
+      const byName = match.byName.pipe(
+        O.orElse(() => R.get(input.names, by)),
+        O.match({
           onNone: () => formerMember,
           onSome: (name) => name
-        }
+        })
       )
       const line = matchedLine({
         fileName: fileSays(input.compared).fileName,

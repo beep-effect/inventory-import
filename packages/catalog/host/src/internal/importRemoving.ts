@@ -161,7 +161,7 @@ export const removingOf = Effect.fnUntraced(function* (
           removeDraft(scope)
         ])
         // The last statement returns the import's id only when this batch was the one that removed it.
-        return O.isSome(O.flatMap(A.last(answers), A.last))
+        return A.last(answers).pipe(O.flatMap(A.last), O.isSome)
       },
       storageRefused({ step: "Imports.remove", during: "Write" })
     )

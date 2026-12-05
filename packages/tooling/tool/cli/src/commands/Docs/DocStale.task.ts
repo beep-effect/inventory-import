@@ -197,7 +197,7 @@ const historicalBaseline = (input: {
     return moved
   })
   const headOf = (graph: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> =>
-    O.toArray(O.flatMap(A.head(graph), A.head))
+    A.head(graph).pipe(O.flatMap(A.head), O.toArray)
   let staged = O.none<MutableHashMap.MutableHashMap<string, string>>()
   return Effect.fn("Docs.historicalBaseline")(function* (input: {
     readonly source: FingerprintSource
@@ -209,9 +209,9 @@ const historicalBaseline = (input: {
       const moves = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
       staged = O.some(moves)
     }
-    let file = O.getOrElse(
-      O.flatMap(staged, (paths) => MutableHashMap.get(paths, source.file)),
-      () => source.file
+    let file = staged.pipe(
+      O.flatMap((paths) => MutableHashMap.get(paths, source.file)),
+      O.getOrElse(() => source.file)
     )
     let graph = yield* readGraph({ start: head, file })
     let pending = headOf(graph)
@@ -230,7 +230,7 @@ const historicalBaseline = (input: {
       }
       baseline = O.some(found.value.code)
       const node = A.findFirst(graph, (row) => row[0] === commit)
-      pending = O.getOrElse(O.map(node, A.drop(1)), A.empty<string>)
+      pending = node.pipe(O.map(A.drop(1)), O.getOrElse(A.empty<string>))
       if (A.isReadonlyArrayEmpty(pending)) {
         const previous = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${commit}^`])
         if (previous.code !== 0) break
@@ -322,7 +322,7 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
       const savedAt = (file: string) => {
         const id =
           file === source.file ? source.id : Str.replace(`:${moduleAt(source.file)}.`, `:${moduleAt(file)}.`)(source.id)
-        return O.map(O.filter(R.get(ledger.exports, id), Str.endsWith(`:${block}`)), Str.slice(0, 64))
+        return R.get(ledger.exports, id).pipe(O.filter(Str.endsWith(`:${block}`)), O.map(Str.slice(0, 64)))
       }
       const savedCode = savedAt(source.file)
       const previous = yield* seed ||

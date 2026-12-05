@@ -55,8 +55,9 @@ export const resolveIdentifier = (input: {
   const target = DocumentIdentifier.guards.Step(id) ? `goals/${id.slug}/PLAN.md` : path
   let line = O.none<number>()
   if (DocumentIdentifier.guards.Step(id)) {
-    const rows = O.flatMap(HashMap.get(byPath, target), (plan) =>
-      O.contains(plan.type, "Plan") ? R.get(plan.steps, id.number) : O.none()
+    const rows = byPath.pipe(
+      HashMap.get(target),
+      O.flatMap((plan) => (O.contains(plan.type, "Plan") ? R.get(plan.steps, id.number) : O.none()))
     )
     if (O.isNone(rows)) return missing(`goal exists but has no step ${id.number} in ${target}`)
     if (rows.value.length > 1)

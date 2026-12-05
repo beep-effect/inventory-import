@@ -211,8 +211,8 @@ const getIsSameDay: {
   if (O.isNone(cell) || O.isNone(target)) return false
   const at = cell.value
   return (
-    O.exists(dayBound(target.value, true), DateTime.isLessThanOrEqualTo(at)) &&
-    O.exists(dayBound(target.value, false), DateTime.isGreaterThanOrEqualTo(at))
+    target.value.pipe(dayBound(true), O.exists(DateTime.isLessThanOrEqualTo(at))) &&
+    target.value.pipe(dayBound(false), O.exists(DateTime.isGreaterThanOrEqualTo(at)))
   )
 })
 
@@ -282,8 +282,9 @@ const getIsBetween: {
     const at = cell.value
     return (
       (!hasStart ||
-        O.exists(O.flatMap(parseFilterInstant(rawStart), dayBound(true)), DateTime.isLessThanOrEqualTo(at))) &&
-      (!hasEnd || O.exists(O.flatMap(parseFilterInstant(rawEnd), dayBound(false)), DateTime.isGreaterThanOrEqualTo(at)))
+        parseFilterInstant(rawStart).pipe(O.flatMap(dayBound(true)), O.exists(DateTime.isLessThanOrEqualTo(at)))) &&
+      (!hasEnd ||
+        parseFilterInstant(rawEnd).pipe(O.flatMap(dayBound(false)), O.exists(DateTime.isGreaterThanOrEqualTo(at))))
     )
   }
 
@@ -374,10 +375,13 @@ const getFilteredRowModel: {
       MutableHashMap.set(
         testsByColumn,
         filter.id,
-        O.match(MutableHashMap.get(testsByColumn, filter.id), {
-          onNone: () => [test],
-          onSome: (tests) => [...tests, test]
-        })
+        testsByColumn.pipe(
+          MutableHashMap.get(filter.id),
+          O.match({
+            onNone: () => [test],
+            onSome: (tests) => [...tests, test]
+          })
+        )
       )
     }
 

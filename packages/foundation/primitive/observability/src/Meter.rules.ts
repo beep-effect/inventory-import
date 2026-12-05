@@ -30,7 +30,7 @@ export const put: {
 } = dual(
   3,
   <Input, State>(self: Metric.Metric<Input, State>, labels: MetricLabels, value: Input): Effect.Effect<void> =>
-    Metric.update(Metric.withAttributes(self, labels), value)
+    self.pipe(Metric.withAttributes(labels), Metric.update(value))
 )
 
 /**
@@ -49,5 +49,5 @@ export const read: {
   (labels: MetricLabels): <Input, State>(self: Metric.Metric<Input, State>) => Effect.Effect<State>
   <Input, State>(self: Metric.Metric<Input, State>, labels: MetricLabels): Effect.Effect<State>
 } = dual(2, <Input, State>(self: Metric.Metric<Input, State>, labels: MetricLabels): Effect.Effect<State> =>
-  Metric.value(Metric.withAttributes(self, labels))
+  self.pipe(Metric.withAttributes(labels), Metric.value)
 )

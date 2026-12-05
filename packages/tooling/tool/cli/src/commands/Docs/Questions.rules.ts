@@ -56,7 +56,7 @@ export const packetPaths = (input: {
   const external = A.flatMap(graph.edges, (edge) =>
     Edge.guards.Field(edge) &&
     O.contains(targetGoal(edge), goal) &&
-    O.exists(HashMap.get(graph.documents, edge.from), isDecision)
+    graph.documents.pipe(HashMap.get(edge.from), O.exists(isDecision))
       ? [edge.from]
       : []
   )
@@ -92,14 +92,14 @@ export const packetProblems = (input: {
 /** Explicit citations in an active goal’s specification or plan to a superseded decision. */
 export const supersededDependencies = (graph: DocumentGraph): ReadonlyArray<string> => {
   const superseded = (path: string) =>
-    O.exists(
-      HashMap.get(graph.documents, path),
-      (doc) => isDecision(doc) && hasValue({ doc, key: "state", value: "superseded" })
+    graph.documents.pipe(
+      HashMap.get(path),
+      O.exists((doc) => isDecision(doc) && hasValue({ doc, key: "state", value: "superseded" }))
     )
   const active = (goal: string) =>
-    O.exists(
-      HashMap.get(graph.documents, goal + "/SPEC.md"),
-      (doc) => O.contains(doc.type, "Goal") && hasValue({ doc, key: "status", value: "active" })
+    graph.documents.pipe(
+      HashMap.get(goal + "/SPEC.md"),
+      O.exists((doc) => O.contains(doc.type, "Goal") && hasValue({ doc, key: "status", value: "active" }))
     )
   return sorted(
     A.flatMap(graph.edges, (edge) =>
@@ -121,10 +121,11 @@ export const productCitations = (graph: DocumentGraph): ReadonlyArray<string> =>
       const goals = sorted(
         A.flatMap(doc.links, ({ target }) => {
           if (!LinkTarget.isAnyOf(["Document", "File"])(target)) return []
-          return A.fromOption(
-            O.filter(goalFolder(target.path), (goal) =>
-              O.exists(HashMap.get(graph.documents, goal + "/SPEC.md"), (spec) => O.contains(spec.type, "Goal"))
-            )
+          return goalFolder(target.path).pipe(
+            O.filter((goal) =>
+              graph.documents.pipe(HashMap.get(goal + "/SPEC.md"), O.exists(spec => O.contains(spec.type, "Goal")))
+            ),
+            A.fromOption
           )
         })
       )

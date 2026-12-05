@@ -80,9 +80,9 @@ export function UploadStep(props: UploadStepProps) {
   const openImports = resultOf(openRead)
   const askOpenAgain = useAtomRefresh(openImportsRead)
   const open = openImports.data
-  const views = O.match(
-    O.map(open, (data) => data.views),
-    { onNone: A.empty, onSome: (views) => views }
+  const views = open.pipe(
+    O.map((data) => data.views),
+    O.match({ onNone: A.empty, onSome: (views) => views })
   )
   const busy = UploadState.isBusy(state)
 
@@ -211,9 +211,9 @@ export function UploadStep(props: UploadStepProps) {
             // the place of the offer to continue, which would only fail the same way until the page is reloaded.
             <NewerVersion />
           ) : null}
-          {O.match(
-            O.filter(stopped, () => offered && !outdated),
-            {
+          {stopped.pipe(
+            O.filter(() => offered && !outdated),
+            O.match({
               onNone: () => null,
               onSome: ({ file: stopped }) => (
                 <Item variant="outline" className="flex-wrap">
@@ -235,7 +235,7 @@ export function UploadStep(props: UploadStepProps) {
                   </ItemActions>
                 </Item>
               )
-            }
+            })
           )}
           {A.isReadonlyArrayEmpty(views) ? null : (
             <ul aria-label="Files not imported yet" className="flex flex-col gap-2">
@@ -368,9 +368,9 @@ export function UploadStep(props: UploadStepProps) {
               </Alert>
             )
           })}
-          {O.match(
-            O.orElse(problem, () => O.map(failed, (failure) => failure.message)),
-            {
+          {problem.pipe(
+            O.orElse(() => O.map(failed, (failure) => failure.message)),
+            O.match({
               onNone: () => null,
               onSome: (message) => (
                 <Alert variant="destructive">
@@ -382,7 +382,7 @@ export function UploadStep(props: UploadStepProps) {
                   <AlertDescription>{message}</AlertDescription>
                 </Alert>
               )
-            }
+            })
           )}
         </div>
         <PastImportsShort />

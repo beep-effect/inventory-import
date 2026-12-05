@@ -28,7 +28,7 @@ export const codexParserVersion = ParserVersion.make("codex@2")
 
 const unknown = UnknownSetting.make({})
 const recorded = (value: O.Option<string>) =>
-  O.match(O.filter(value, Str.isNonEmpty), { onNone: () => unknown, onSome: (value) => KnownText.make({ value }) })
+  value.pipe(O.filter(Str.isNonEmpty), O.match({ onNone: () => unknown, onSome: (value) => KnownText.make({ value }) }))
 
 const readPage = S.decodeUnknownOption(CodexPage)
 
@@ -65,11 +65,13 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         }
         return O.none()
       }
-      const page = O.filter(
-        O.flatMap(text, readPage),
-        (value) =>
-          codexThreadOf(part.segment.file) === value.thread.id &&
-          A.every(value.rows, (row) => (row.thread_id ?? row.id ?? row.parent_thread_id) === value.thread.id)
+      const page = text.pipe(
+        O.flatMap(readPage),
+        O.filter(
+          (value) =>
+            codexThreadOf(part.segment.file) === value.thread.id &&
+            A.every(value.rows, (row) => (row.thread_id ?? row.id ?? row.parent_thread_id) === value.thread.id)
+        )
       )
       if (O.isNone(page))
         addUnread(part)(

@@ -181,9 +181,10 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
       (A.isReadonlyArrayNonEmpty(packets) && !A.contains(wanted, folderOf(one.file)))
     )
       continue
-    const edges = A.filter(
-      O.getOrElse(R.get(byTarget, one.file), () => []),
-      (edge) => !A.some(refused, (finding) => finding.file === edge.by)
+    const edges = R.get(byTarget, one.file).pipe(
+      O.toArray,
+      A.flatten,
+      A.filter((edge) => !A.some(refused, (finding) => finding.file === edge.by))
     )
     const active = A.filter(edges, (edge) => !edge.superseded)
     const superseded = A.filter(edges, (edge) => edge.superseded)

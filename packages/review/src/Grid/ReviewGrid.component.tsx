@@ -63,30 +63,33 @@ function MatchSelect(props: {
 }) {
   const say = useControls()
   const c = RegionControl.cases
-  return O.match(O.filter(props.column.match, isColumnMatchUnmatched), {
-    onNone: () => null,
-    onSome: (match) => (
-      <NativeSelect
-        size="sm"
-        id={`review-match-${props.column.id}`}
-        aria-label={say(c.FileColumnFor.make({ field: props.column.label }))}
-        defaultValue=""
-        className="w-full"
-        onChange={(event) => {
-          if (Str.isNonEmpty(event.target.value)) props.onMatch(props.column.id, event.target.value)
-        }}
-      >
-        <NativeSelectOption value="" disabled>
-          {say(c.MatchColumn.make({ field: props.column.label }))}
-        </NativeSelectOption>
-        {A.map(match.candidates, (candidate) => (
-          <NativeSelectOption key={candidate.source} value={candidate.source}>
-            {candidate.source} ({A.join(candidate.samples, ", ")})
+  return props.column.match.pipe(
+    O.filter(isColumnMatchUnmatched),
+    O.match({
+      onNone: () => null,
+      onSome: (match) => (
+        <NativeSelect
+          size="sm"
+          id={`review-match-${props.column.id}`}
+          aria-label={say(c.FileColumnFor.make({ field: props.column.label }))}
+          defaultValue=""
+          className="w-full"
+          onChange={(event) => {
+            if (Str.isNonEmpty(event.target.value)) props.onMatch(props.column.id, event.target.value)
+          }}
+        >
+          <NativeSelectOption value="" disabled>
+            {say(c.MatchColumn.make({ field: props.column.label }))}
           </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    )
-  })
+          {A.map(match.candidates, (candidate) => (
+            <NativeSelectOption key={candidate.source} value={candidate.source}>
+              {candidate.source} ({A.join(candidate.samples, ", ")})
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      )
+    })
+  )
 }
 
 /** What `ReviewGrid` draws from: the one table instance, its states and the caller's cell form. */
@@ -323,9 +326,9 @@ export function ReviewGrid(props: ReviewGridProps) {
                   Row: ({ view }) => {
                     // The headings a row sits under: its kind's, and the nearest group above it when it lists the row.
                     const above = O.flatten(A.get(headings, item.index))
-                    const group = O.filter(
-                      O.flatMap(above, (above) => above.group),
-                      (group) => A.contains(group.rowIds, view.row.id)
+                    const group = above.pipe(
+                      O.flatMap((above) => above.group),
+                      O.filter((group) => A.contains(group.rowIds, view.row.id))
                     )
                     return (
                       <GridRow

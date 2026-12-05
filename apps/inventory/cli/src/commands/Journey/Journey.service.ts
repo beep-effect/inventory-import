@@ -83,7 +83,12 @@ export const waitForServer = Effect.fn("Journey.waitForServer")(function* (input
             onSome: (origin) => Deferred.succeed(ready, origin).pipe(Effect.asVoid)
           })
         ),
-        Effect.when(Effect.map(Deferred.isDone(ready), (done) => !done))
+        Effect.when(
+          ready.pipe(
+            Deferred.isDone,
+            Effect.map((done) => !done)
+          )
+        )
       )
     ),
     Effect.forkScoped

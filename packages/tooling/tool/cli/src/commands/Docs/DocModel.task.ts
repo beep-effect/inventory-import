@@ -303,7 +303,10 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   }
   const present = yield* repo.exists(path)
   const written = present ? yield* Effect.asSome(repo.text(path)) : O.none<string>()
-  const stored = O.filter(O.flatMap(written, S.decodeOption(Stored)), ({ inputHash }) => inputHash === hash)
+  const stored = written.pipe(
+    O.flatMap(S.decodeOption(Stored)),
+    O.filter(({ inputHash }) => inputHash === hash)
+  )
   if (O.isSome(stored) && !options.force) {
     return [ModelFinding.cases.Current.make({ output })]
   }

@@ -69,8 +69,10 @@ export const tagOf = (error: unknown): O.Option<string> =>
 
 /** The tag of what a cause holds: its typed failure's, else its first defect's. */
 const tagOfCause = (cause: Cause.Cause<unknown>): O.Option<string> =>
-  O.orElse(O.flatMap(Cause.findErrorOption(cause), tagOf), () =>
-    cause.pipe(Cause.findDefect, Result.getSuccess, O.flatMap(tagOf))
+  cause.pipe(
+    Cause.findErrorOption,
+    O.flatMap(tagOf),
+    O.orElse(() => cause.pipe(Cause.findDefect, Result.getSuccess, O.flatMap(tagOf)))
   )
 
 const isLogKey = S.is(LogKey)
@@ -101,7 +103,10 @@ export const exportedLogger = (logger: Logger.Logger<unknown, void>): Logger.Log
 
 /** The trace id of the span a fiber runs in, and none where it runs in no span: never a made-up id. */
 const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
-  O.flatMap(Context.getOption(fiber.context, Tracer.ParentSpan), (span) => S.decodeOption(TraceId)(span.traceId))
+  fiber.context.pipe(
+    Context.getOption(Tracer.ParentSpan),
+    O.flatMap((span) => S.decodeOption(TraceId)(span.traceId))
+  )
 
 /**
  * One console line for a Warn, Error or Fatal log, and nothing for a lower level: the message's own words (a part
@@ -121,7 +126,10 @@ export const quietConsole = Logger.make<unknown, void>((options) => {
     A.getSomes([
       O.some(A.join(words, " ")),
       O.map(tag, (tag) => `(${tag})`),
-      O.map(referenceOf(options.fiber), (reference) => `Reference ${reference}`)
+      options.fiber.pipe(
+        referenceOf,
+        O.map((reference) => `Reference ${reference}`)
+      )
     ]),
     " "
   )

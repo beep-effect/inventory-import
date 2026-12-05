@@ -310,7 +310,7 @@ export const tableStateFromAddress: {
     for (const key of R.keys(parsers)) MutableHashMap.set(keyOf, urlKeys[key] ?? key, key)
     const next: Record<string, unknown> = {}
     for (const name of params.keys()) {
-      const key = O.getOrUndefined(MutableHashMap.get(keyOf, name))
+      const key = keyOf.pipe(MutableHashMap.get(name), O.getOrUndefined)
       if (key === undefined || R.has(next, key)) continue
       const value = parseKept(parsers[key] as AnyParser, params.getAll(name))
       // Text the parser cannot read is as good as absent: the default stands.

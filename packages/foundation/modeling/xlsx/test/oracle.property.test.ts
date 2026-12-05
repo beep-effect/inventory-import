@@ -207,9 +207,9 @@ const workbookCells = (sheet: XlsxWorkbook["sheets"][number]) =>
 
 // SheetJS dense mode leaves holes at row and column offsets. Keep the offsets when removing the holes.
 const sheetJsCells = (sheet: WorkSheet | undefined) =>
-  O.match(
-    O.flatMap(O.fromUndefinedOr(sheet), (found) => O.fromUndefinedOr(found["!data"])),
-    {
+  O.fromUndefinedOr(sheet).pipe(
+    O.flatMap((found) => O.fromUndefinedOr(found["!data"])),
+    O.match({
       onNone: A.empty,
       onSome: (data) =>
         A.flatMap([...data], (row, index) =>
@@ -217,14 +217,11 @@ const sheetJsCells = (sheet: WorkSheet | undefined) =>
             onNone: A.empty,
             onSome: (cells) =>
               A.filterMap([...cells], (cell, column) =>
-                Result.map(
-                  Result.fromOption(fromSheetJs(cell), constUndefined),
-                  (payload) => [index + 1, column, ...payload] as const
-                )
+                fromSheetJs(cell).pipe(Result.fromOption(constUndefined), Result.map(payload => [index + 1, column, ...payload] as const))
               )
           })
         )
-    }
+    })
   )
 
 const large = XlsxReadOptions.make({ limits: XlsxLimits.make({}) })
@@ -343,9 +340,9 @@ describe("the package reads what SheetJS writes", () => {
           A.forEach(cells, (cell, column) => {
             if (cell.kind !== "Date") return
             const row = A.findFirst(sheet.rows, (row) => row.number === r + 1)
-            const value = O.map(
-              O.flatMap(row, ({ cells }) => A.findFirst(cells, (cell) => cell.column === column)),
-              (cell) => cell.value
+            const value = row.pipe(
+              O.flatMap(({ cells }) => A.findFirst(cells, (cell) => cell.column === column)),
+              O.map((cell) => cell.value)
             )
             expect(value).toEqual(O.some(XlsxDate.make({ serial: cell.day })))
           })

@@ -328,13 +328,10 @@ export const patchKeyText = (target: PatchTarget.Encoded): string => `${target.p
 export const PatchKey = S.String.pipe(
   S.decodeTo(S.toType(PatchTarget), {
     decode: SchemaGetter.transformEffect((key: string) =>
-      Effect.mapError(
-        Effect.fromOption(
-          O.flatMap(Str.match(/^(@?[^@]+)@([\s\S]*)$/)(key), (found) =>
-            O.map(O.all({ package: A.get(found, 1), appliesTo: A.get(found, 2) }), PatchTarget.make)
-          )
-        ),
-        () => new SchemaIssue.InvalidValue({ message: "no package@resolution" }, O.some(key))
+      Str.match(/^(@?[^@]+)@([\s\S]*)$/)(key).pipe(
+        O.flatMap((found) => O.map(O.all({ package: A.get(found, 1), appliesTo: A.get(found, 2) }), PatchTarget.make)),
+        Effect.fromOption,
+        Effect.mapError(() => new SchemaIssue.InvalidValue({ message: "no package@resolution" }, O.some(key)))
       )
     ),
     encode: SchemaGetter.transform(patchKeyText)

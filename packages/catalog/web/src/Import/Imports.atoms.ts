@@ -158,7 +158,10 @@ export const importReviewOf = perKey((id: ImportId) =>
     (client, get, atLeast) => {
       const shown = importMatching.shown(id)
       const position = get.registry.getNodes().has(shown)
-        ? O.flatMap(AsyncResult.value(get.registry.get(shown)), (snapshot) => O.fromNullOr(snapshot.position))
+        ? get.registry.get(shown).pipe(
+            AsyncResult.value,
+            O.flatMap((snapshot) => O.fromNullOr(snapshot.position))
+          )
         : O.none()
       const visible = O.match(position, {
         onNone: () => atLeast,
@@ -182,8 +185,9 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
         importMatching.shown(id),
         (reported) => {
           if (A.isReadonlyArrayNonEmpty(get.registry.get(importMatching.pending(id)))) return
-          const matching = O.flatMap(AsyncResult.value(reported), ({ state }) =>
-            O.map(O.liftPredicate(state, S.is(Open)), (open) => open.matching)
+          const matching = reported.pipe(
+            AsyncResult.value,
+            O.flatMap(({ state }) => O.map(O.liftPredicate(state, S.is(Open)), (open) => open.matching))
           )
           O.map(matching, (next) => {
             if (O.exists(last, (previous) => previous === next)) return

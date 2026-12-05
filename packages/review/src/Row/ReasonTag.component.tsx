@@ -22,9 +22,9 @@ export type ReasonTagProps = {
 
 /** The reason a row needs the person: an icon and three words at most. Never colour alone. */
 export function ReasonTag(props: ReasonTagProps) {
-  const blocker = O.contains(
-    O.orElse(props.tone, () => O.map(props.kind, (kind) => kind.tone)),
-    "Blocker"
+  const blocker = props.tone.pipe(
+    O.orElse(() => O.map(props.kind, (kind) => kind.tone)),
+    O.contains("Blocker")
   )
   return (
     <StatusPill

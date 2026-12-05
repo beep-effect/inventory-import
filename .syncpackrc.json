@@ -105,6 +105,7 @@
         "@shadcn/react",
         "@tanstack/react-table",
         "@tanstack/react-virtual",
+        "@types/bun",
         "@types/node",
         "@types/pg",
         "@types/react",

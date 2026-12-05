@@ -76,20 +76,23 @@ export const watchOne = <A, E, R>(
       member: O.Option<MemberKey>,
       who: O.Option<Member>
     ): { readonly read: Watched<A, E>; readonly back: Atom.Atom<void> } =>
-      O.match(MutableHashMap.get(perMember, member), {
-        onSome: (made) => made,
-        onNone: () => {
-          const read: Watched<A, E> = apiRuntime.atom(open(who)).pipe(Atom.setIdleTTL(Duration.zero))
-          const back = askedAgainWhenBack({
-            read,
-            askAgain: (registry) => registry.refresh(read),
-            mayPass: liveReadMayPass
-          })
-          const made = { read, back }
-          MutableHashMap.set(perMember, member, made)
-          return made
-        }
-      })
+      perMember.pipe(
+        MutableHashMap.get(member),
+        O.match({
+          onSome: (made) => made,
+          onNone: () => {
+            const read: Watched<A, E> = apiRuntime.atom(open(who)).pipe(Atom.setIdleTTL(Duration.zero))
+            const back = askedAgainWhenBack({
+              read,
+              askAgain: (registry) => registry.refresh(read),
+              mayPass: liveReadMayPass
+            })
+            const made = { read, back }
+            MutableHashMap.set(perMember, member, made)
+            return made
+          }
+        })
+      )
   )
   // The member it last read for, so a refresh of this atom reaches the watch it shows.
   let shown = { member: O.none<MemberKey>(), who: O.none<Member>() }
@@ -107,7 +110,13 @@ export const watchOne = <A, E, R>(
       // When this is let go (the screen left, or the member changed), it is kept for the same member and let go for
       // another, unless `forgetReads` or a change of member let it go meanwhile: then nothing is.
       get.addFinalizer(() => {
-        if (!O.exists(MutableHashMap.get(perMember, member), (now) => now.read === read)) return
+        if (
+          !perMember.pipe(
+            MutableHashMap.get(member),
+            O.exists((now) => now.read === read)
+          )
+        )
+          return
         if (get.registry.getNodes().has(read)) holds.left(get.registry, member, read)
         else MutableHashMap.remove(perMember, member)
       })

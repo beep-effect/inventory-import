@@ -195,9 +195,9 @@ const fieldOf: {
   (held: Held, key: string): Held
 } = dual(2, (held: Held, key: string): Held =>
   isFields(held)
-    ? O.getOrElse(
-        O.orElse(R.get(held.fields, key), () => R.get(held.fields, anyPlace)),
-        (): Held => neither
+    ? R.get(held.fields, key).pipe(
+        O.orElse(() => R.get(held.fields, anyPlace)),
+        O.getOrElse((): Held => neither)
       )
     : neither
 )
@@ -345,8 +345,9 @@ const heldBy: {
   let here: Env | undefined = env
   while (here !== undefined && tick({})) {
     const at = here.at
-    const bound = O.flatMap(MutableHashMap.get(here.names.bound, name), (all) =>
-      A.findLast(all, (each) => each.from <= at)
+    const bound = here.names.bound.pipe(
+      MutableHashMap.get(name),
+      O.flatMap((all) => A.findLast(all, (each) => each.from <= at))
     )
     if (O.isSome(bound)) {
       const start = here.start ?? here
@@ -386,7 +387,7 @@ const nextLink = (node: Node): Node | undefined => {
           : node.type === "ConditionalExpression"
             ? "alternate"
             : ""
-  return O.getOrUndefined(O.map(child(node, key), unwrapped))
+  return child(node, key).pipe(O.map(unwrapped), O.getOrUndefined)
 }
 
 /**
@@ -485,9 +486,9 @@ const carriesNow: {
 /** True for a template with no words of its own: `${x._tag}`, `${a}${b}`. */
 const isBareTemplate = (template: Node): boolean =>
   A.every(nodes(template["quasis"]), (quasi) =>
-    O.exists(
-      O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) => O.liftPredicate(value["raw"], P.isString)),
-      Str.isEmpty
+    O.liftPredicate(quasi["value"], P.isObject).pipe(
+      O.flatMap((value) => O.liftPredicate(value["raw"], P.isString)),
+      O.exists(Str.isEmpty)
     )
   )
 
@@ -506,16 +507,19 @@ const calledAs = (callee: Node): string =>
 /** True for a call that joins a list into words: `A.join(list, ", ")`, `list.join(", ")`. */
 const isJoin = (node: Node): boolean =>
   typeIs(node, ["CallExpression", "NewExpression"]) &&
-  O.exists(O.map(child(node, "callee"), unwrapped), (callee) => calledAs(callee) === "join")
+  child(node, "callee").pipe(
+    O.map(unwrapped),
+    O.exists((callee) => calledAs(callee) === "join")
+  )
 
 /** The list a join joins: what the method is called on (`list.join(…)`), or the first argument (`A.join(list, …)`). */
 const joinedLists = (join: Node): ReadonlyArray<Node> =>
   A.appendAll(
-    O.toArray(
-      O.flatMap(
-        O.filter(O.map(child(join, "callee"), unwrapped), (callee) => callee.type === "MemberExpression"),
-        (callee) => child(callee, "object")
-      )
+    child(join, "callee").pipe(
+      O.map(unwrapped),
+      O.filter((callee) => callee.type === "MemberExpression"),
+      O.flatMap((callee) => child(callee, "object")),
+      O.toArray
     ),
     A.take(nodes(join["arguments"]), 1)
   )
@@ -731,17 +735,20 @@ const assigned: {
   (env: Env): (assignment: Node) => ReadonlyArray<readonly [string, Held]>
   (assignment: Node, env: Env): ReadonlyArray<readonly [string, Held]>
 } = dual(2, (assignment: Node, env: Env): ReadonlyArray<readonly [string, Held]> =>
-  O.match(O.map(child(assignment, "left"), unwrapped), {
-    onNone: () => [],
-    onSome: (left) => {
-      if (!typeIs(left, ["Identifier", "ArrayPattern", "ObjectPattern"])) return []
-      const held = O.match(child(assignment, "right"), {
-        onNone: (): Held => neither,
-        onSome: (right) => heldOf(right, env)
-      })
-      return A.filter(namesIn(left, held), ([, each]) => !Held.$is("Neither")(each))
-    }
-  })
+  child(assignment, "left").pipe(
+    O.map(unwrapped),
+    O.match({
+      onNone: () => [],
+      onSome: (left) => {
+        if (!typeIs(left, ["Identifier", "ArrayPattern", "ObjectPattern"])) return []
+        const held = O.match(child(assignment, "right"), {
+          onNone: (): Held => neither,
+          onSome: (right) => heldOf(right, env)
+        })
+        return A.filter(namesIn(left, held), ([, each]) => !Held.$is("Neither")(each))
+      }
+    })
+  )
 )
 
 /**
@@ -790,7 +797,7 @@ const namesOf: {
     (name: string, bound: Bound): void
   } = dual(2, (name: string, bound: Bound): void => {
     tick({})
-    const all = O.getOrUndefined(MutableHashMap.get(names.bound, name))
+    const all = names.bound.pipe(MutableHashMap.get(name), O.getOrUndefined)
     if (all === undefined) MutableHashMap.set(names.bound, name, [bound])
     else MutableHashMap.set(names.bound, name, [...all, bound])
   })
@@ -1011,21 +1018,27 @@ const placesIn: {
       }
       // What an expectation compares: the value `expect` is handed (its second argument is the message said when it
       // fails), and every value a matcher of it is handed.
-      const compared = O.match(O.map(child(node, "callee"), unwrapped), {
-        onNone: () => [],
-        onSome: (callee) =>
-          callee.type === syntaxNodeTypes.Identifier && nameOf(callee) === "expect"
-            ? A.flatMap(A.take(nodes(node["arguments"]), 1), spread)
-            : isExpectation(callee)
-              ? handed
-              : []
-      })
+      const compared = child(node, "callee").pipe(
+        O.map(unwrapped),
+        O.match({
+          onNone: () => [],
+          onSome: (callee) =>
+            callee.type === syntaxNodeTypes.Identifier && nameOf(callee) === "expect"
+              ? A.flatMap(A.take(nodes(node["arguments"]), 1), spread)
+              : isExpectation(callee)
+                ? handed
+                : []
+        })
+      )
       for (const argument of compared) {
         if (namesTag(argument, here))
           found.push(ByHand.make({ line: lineAt(argument.start), how: HowKind.Enum.Argument }))
       }
       // A method of the tag itself: `x._tag.startsWith("Sav")`.
-      const method = O.filter(O.map(child(node, "callee"), unwrapped), (callee) => callee.type === "MemberExpression")
+      const method = child(node, "callee").pipe(
+        O.map(unwrapped),
+        O.filter((callee) => callee.type === "MemberExpression")
+      )
       if (O.exists(method, (callee) => O.exists(child(callee, "object"), carries))) {
         found.push(ByHand.make({ line: lineAt(node.start), how: HowKind.Enum.Method }))
       }

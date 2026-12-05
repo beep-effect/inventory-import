@@ -109,10 +109,13 @@ const lawRowsOf = (root: Command.Command.Any): ReadonlyArray<LawRow> =>
  * @returns `self`, given the corpus.
  */
 const withCorpus = <A, E, R>(self: Effect.Effect<A, E, R | Corpus>) =>
-  Effect.flatMap(Layer.build(CorpusLive), (corpus) => Effect.provideContext(self, corpus))
+  CorpusLive.pipe(
+    Layer.build,
+    Effect.flatMap((corpus) => Effect.provideContext(self, corpus))
+  )
 
 const glossaryCommand = Command.make("glossary", { write: writeGlossary }, ({ write }) =>
-  withCorpus(Effect.flatMap(docsGlossary(write), emit(identity)))
+  docsGlossary(write).pipe(Effect.flatMap(emit(identity)), withCorpus)
 ).pipe(
   Command.withShortDescription("Check or regenerate the glossary from the term files"),
   Command.withDescription(
@@ -122,7 +125,7 @@ const glossaryCommand = Command.make("glossary", { write: writeGlossary }, ({ wr
 )
 
 const migrateGlossaryCommand = Command.make("migrate-glossary", { write: writeGlossary }, ({ write }) =>
-  withCorpus(Effect.flatMap(migrateGlossary(write), emit(identity)))
+  migrateGlossary(write).pipe(Effect.flatMap(emit(identity)), withCorpus)
 ).pipe(
   Command.withShortDescription("Migrate the 48 trade entries to individual term files"),
   Command.withDescription(
@@ -138,9 +141,12 @@ const migrateGlossaryCommand = Command.make("migrate-glossary", { write: writeGl
  * @returns The page's findings and the help's, printed.
  */
 const pageAndHelp = (root: Command.Command.Any) =>
-  Effect.flatMap(helpTargets(root), (targets) =>
-    Effect.flatMap(commandsPage({ targets, write: false }), emit(commandsPageSentence)).pipe(
-      Effect.andThen(emit(helpSentence)(helpFindings(A.map(targets, (target) => target.tree))))
+  root.pipe(
+    helpTargets,
+    Effect.flatMap((targets) =>
+      Effect.flatMap(commandsPage({ targets, write: false }), emit(commandsPageSentence)).pipe(
+        Effect.andThen(emit(helpSentence)(helpFindings(A.map(targets, (target) => target.tree))))
+      )
     )
   )
 
@@ -255,9 +261,10 @@ const docsCheckCommand = (root: () => Command.Command.Any) =>
  */
 const docsCommandsCommand = (root: () => Command.Command.Any) =>
   Command.make("commands", { write }, (flags) =>
-    Effect.flatMap(
-      Effect.flatMap(helpTargets(root()), (targets) => commandsPage({ targets, write: flags.write })),
-      emit(commandsPageSentence)
+    root().pipe(
+      helpTargets,
+      Effect.flatMap((targets) => commandsPage({ targets, write: flags.write })),
+      Effect.flatMap(emit(commandsPageSentence))
     )
   ).pipe(
     Command.withShortDescription("docs/commands.md is what the CLIs' help makes of it; --write writes it"),
@@ -299,11 +306,11 @@ const docsMapCommand = (root: () => Command.Command.Any) =>
  * nothing (goals/documents-graph, step 1); `docs check` refuses the two lists.
  */
 const docsGraphCommand = Command.make("graph", {}, () =>
-  withCorpus(
-    Effect.flatMap(docsGraph(), emit(graphSentence)).pipe(
-      Effect.andThen(fieldReport({ check: false })),
-      Effect.andThen(graphQuestions(false))
-    )
+  docsGraph().pipe(
+    Effect.flatMap(emit(graphSentence)),
+    Effect.andThen(fieldReport({ check: false })),
+    Effect.andThen(graphQuestions(false)),
+    withCorpus
   )
 ).pipe(
   Command.withShortDescription(
@@ -325,7 +332,7 @@ const docsLinksCommand = Command.make(
     const key = S.decodeOption(DocumentIdentifier)(identifier)
     if (O.exists(key, DocumentIdentifier.guards.Term)) return withCorpus(docsTermLinks(identifier))
     if (O.exists(key, DocumentIdentifier.guards.Exploration))
-      return withCorpus(Effect.flatMap(docsPacketLinks(identifier), emit(identity)))
+      return docsPacketLinks(identifier).pipe(Effect.flatMap(emit(identity)), withCorpus)
     return emit(identity<Line>)([err("docs links: expected explorations/<slug> or terms/<slug>")])
   }
 ).pipe(
@@ -347,7 +354,7 @@ const migratePacketGoalsCommand = Command.make(
       Flag.withDefault(false)
     )
   },
-  ({ write }) => withCorpus(Effect.flatMap(docsMigratePacketGoals(write), emit(identity)))
+  ({ write }) => docsMigratePacketGoals(write).pipe(Effect.flatMap(emit(identity)), withCorpus)
 ).pipe(
   Command.withShortDescription("Move exploration goal lists and opening records"),
   Command.withDescription(
@@ -457,13 +464,7 @@ const migrateOriginsCommand = Command.make(
       Flag.withDefault(false)
     )
   },
-  ({ write }) =>
-    withCorpus(
-      Effect.flatMap(
-        docsMigrateOrigins(write),
-        emit((line) => line)
-      )
-    )
+  ({ write }) => docsMigrateOrigins(write).pipe(Effect.flatMap(emit((line) => line)), withCorpus)
 ).pipe(
   Command.withShortDescription(
     "Split goal predecessors, rename reference and note subjects, and remove redundant origins"
@@ -492,7 +493,7 @@ const docsRetypeCommand = Command.make(
       Flag.withDescription("The type they become: one of the sixteen a schema declares")
     )
   },
-  (flags) => withCorpus(Effect.flatMap(docsRetype({ from: flags.from, to: flags.to }), emit(retypeSentence)))
+  (flags) => docsRetype({ from: flags.from, to: flags.to }).pipe(Effect.flatMap(emit(retypeSentence)), withCorpus)
 ).pipe(
   Command.withShortDescription(
     "Rewrite the YAML type value in every document matching --from to the declared type --to and print each change"

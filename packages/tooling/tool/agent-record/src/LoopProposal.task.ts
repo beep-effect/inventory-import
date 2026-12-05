@@ -97,8 +97,8 @@ export const assessLoop = (input: {
   const distinct = A.filter(
     candidates,
     (candidate) =>
-      O.isSome(O.flatMap(R.get(bySession, sessionId(candidate.session)), only)) &&
-      O.isSome(O.flatMap(R.get(byMerge, candidate.merge), only))
+      R.get(bySession, sessionId(candidate.session)).pipe(O.flatMap(only), O.isSome) &&
+      R.get(byMerge, candidate.merge).pipe(O.flatMap(only), O.isSome)
   )
   const assessed = pipe(
     distinct,
@@ -130,7 +130,7 @@ export const assessLoop = (input: {
     A.sort(DateTime.Order)
   )
   const spanDays = O.all({ first: A.head(times), last: A.last(times) }).pipe(
-    O.map(({ first, last }) => Math.floor(Duration.toDays(DateTime.distance(first, last)))),
+    O.map(({ first, last }) => Math.floor(first.pipe(DateTime.distance(last), Duration.toDays))),
     O.getOrElse(() => 0)
   )
   const reworked = A.countBy(matching, (row) => row.failure === "Reworked")
@@ -151,7 +151,7 @@ export const assessLoop = (input: {
           reverted,
           notJudged,
           spanDays,
-          settleBy: DateTime.formatIsoDateUtc(DateTime.addDuration(input.now, Duration.days(31)))
+          settleBy: input.now.pipe(DateTime.addDuration(Duration.days(31)), DateTime.formatIsoDateUtc)
         })
   return { sessionsRead, candidatesRead: candidates.length, reworked, reverted, notJudged, spanDays, proposal }
 }

@@ -418,7 +418,10 @@ it.effect(
     const takenIn = yield* readAt(4)
     expect(flagsOf(fold(takenIn))).toEqual({})
     assertSome(
-      O.map(O.flatten(A.get(live.expected, 4)), () => true),
+      A.get(live.expected, 4).pipe(
+        O.flatten,
+        O.map(() => true)
+      ),
       true
     )
     expect(apart).toEqual([])

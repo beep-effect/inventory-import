@@ -153,8 +153,8 @@ const usedSourcesOnly = (): Plugin => ({
     // Vite calls this hook and awaits it, so the walk runs here, at the edge, as an Effect run as a Promise (decision
     // 2026-11-29, explorations/ideal-architecture/decisions). A file the walk could not follow fails it with
     // `SourcesUnreachable`, and the build stops on it.
-    return Effect.runPromise(
-      Effect.flatMap(ReachableSources, (walk) =>
+    const walkSources = ReachableSources.pipe(
+      Effect.flatMap((walk) =>
         walk.reachable(
           Walk.make({
             entry: `${web}/web.main.tsx`,
@@ -164,20 +164,19 @@ const usedSourcesOnly = (): Plugin => ({
             except: developmentPages
           })
         )
-      ).pipe(
-        Effect.map((files) => {
-          const sources = A.join(
-            A.map(files, (file) => `@source "${file}";`),
-            "\n"
-          )
-          const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
-          return Str.replace('@source "./";', sources)(narrowed)
-        }),
-        // Rollup's own way for a plugin to fail, as for the stylesheet above: it names the plugin and the file.
-        Effect.catchTag("SourcesUnreachable", (unreachable) => Effect.sync(() => this.error(unreachable.message))),
-        Effect.provide(walkOnDisk)
-      )
+      ),
+      Effect.map((files) => {
+        const sources = A.join(
+          A.map(files, (file) => `@source "${file}";`),
+          "\n"
+        )
+        const narrowed = Str.replace(/^@source "\.\.\/\.\.\/\.\.\/\.\.\/packages\/[^"]+";\n/gm, "")(code)
+        return Str.replace('@source "./";', sources)(narrowed)
+      }),
+      // Rollup's own way for a plugin to fail, as for the stylesheet above: it names the plugin and the file.
+      Effect.catchTag("SourcesUnreachable", (unreachable) => Effect.sync(() => this.error(unreachable.message)))
     )
+    return walkSources.pipe(Effect.provide(walkOnDisk), Effect.runPromise)
   }
 })
 

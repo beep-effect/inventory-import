@@ -314,7 +314,7 @@ export const foldRow: {
   A.reduce(
     patchesOver(instances, row),
     O.map(R.get(instances.own, row), (own) => own.decision),
-    (decision, patch) => O.some(applyPatch(decision, patch))
+    (decision, patch) => decision.pipe(applyPatch(patch), O.some)
   )
 )
 
@@ -371,7 +371,7 @@ export const fold = (instances: Instances): SavedDecisions => {
     for (const part of group.parts) {
       for (const row of HashSet.fromIterable(part.rows)) {
         if (decidedSince(instances, row, group)) continue
-        MutableHashMap.set(decisions, row, applyPatch(MutableHashMap.get(decisions, row), part.patch))
+        MutableHashMap.set(decisions, row, decisions.pipe(MutableHashMap.get(row), applyPatch(part.patch)))
       }
     }
   }

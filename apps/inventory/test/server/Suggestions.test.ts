@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -185,9 +186,9 @@ layer(AnswererOpenRouter.pipe(Layer.provide(OpenRouterTest.off("NoKey", ModelId.
         const proposed = yield* propose({
           source,
           fileName: "items_messy.csv",
-          take: Effect.as(
-            Ref.update(taken, (n) => n + 1),
-            AllowanceAnswer.cases.Taken.make({})
+          take: taken.pipe(
+            Ref.update(Num.increment),
+            Effect.as(AllowanceAnswer.cases.Taken.make({}))
           )
         })
         expect(SuggestionAnswer.guards.Rules(proposed.answeredBy)).toBe(true)
@@ -235,9 +236,9 @@ layer(AnswererOpenRouter.pipe(Layer.provide(scripted.layer)))("with a model", (i
       const proposed = yield* propose({
         source,
         fileName: "items_messy.csv",
-        take: Effect.as(
-          Ref.update(taken, (n) => n + 1),
-          AllowanceAnswer.cases.Taken.make({})
+        take: taken.pipe(
+          Ref.update(Num.increment),
+          Effect.as(AllowanceAnswer.cases.Taken.make({}))
         )
       })
       expect([SuggestionAnswer.guards.Model(proposed.answeredBy), yield* Ref.get(taken)]).toEqual([true, 1])

@@ -99,10 +99,13 @@ const world = Effect.fnUntraced(function* (
   // runtime for the test, so the runtime is swept with the rest, as `registryOnTestClock` would not let it be.
   const registry = holdsRuntime
     ? yield* registryOnTestClock({ api: layer, initialValues: [], idleTTL: O.some(idle) })
-    : yield* Effect.flatMap(onTestClock(layer), (api) =>
-        Effect.acquireRelease(
-          Effect.sync(() => AtomRegistry.make({ initialValues: [provideApi(api)], defaultIdleTTL: idle })),
-          (registry) => Effect.sync(() => registry.dispose())
+    : yield* layer.pipe(
+        onTestClock,
+        Effect.flatMap((api) =>
+          Effect.acquireRelease(
+            Effect.sync(() => AtomRegistry.make({ initialValues: [provideApi(api)], defaultIdleTTL: idle })),
+            (registry) => Effect.sync(() => registry.dispose())
+          )
         )
       )
   const seen = (atom: Query<string, never>) => registry.get(atom).pipe(AsyncResult.value, assertedValue)

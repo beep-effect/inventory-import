@@ -99,7 +99,7 @@ const inputsOf: {
     return [{ ...fact, targets, redoes }]
   })
   const byChange = HashMap.fromIterable(A.map(inputs, (act) => [changeOf(act), act] as const))
-  return A.sort(HashMap.values(byChange), Order.mapInput(Order.Number, changeOf))
+  return byChange.pipe(HashMap.values, A.sort(Order.mapInput(Order.Number, changeOf)))
 })
 
 /**
@@ -151,9 +151,9 @@ export const decisionHistoryOf = ({
     (replay: Replay, act: Act): Replay
   } = dual(2, (replay: Replay, act: Act): Replay => {
     const actor = actorOf(act)
-    const named = O.filter(
-      O.flatMap(act.redoes, (change) => HashMap.get(replay.redo, change)),
-      (earlier) => actorOf(earlier) === actor && sameTarget(act, earlier)
+    const named = act.redoes.pipe(
+      O.flatMap((change) => HashMap.get(replay.redo, change)),
+      O.filter((earlier) => actorOf(earlier) === actor && sameTarget(act, earlier))
     )
     // An unknown, unavailable or mismatched Redo marker reads as a fresh decision.
     const redo = O.isSome(named)
@@ -175,12 +175,12 @@ export const decisionHistoryOf = ({
     }
     const current = HashMap.get(replay.rows, act.row)
     if (O.contains(act.holds, act.act)) {
-      const before = O.match(
-        O.map(current, (row) => row.state),
-        {
+      const before = current.pipe(
+        O.map((row) => row.state),
+        O.match({
           onNone: () => Row.definition.initial,
           onSome: identity
-        }
+        })
       )
       const state = RowDecided.evolve(
         before,
@@ -224,37 +224,40 @@ export const decisionHistoryOf = ({
     return { ...next, rows }
   })
 
-  return A.filterMap(HashMap.values(decisions), (act) => {
-    const change = changeOf(act)
-    const undoneAt = O.match(HashMap.get(undone, change), { onNone: () => notUndone, onSome: identity })
-    const fields = {
-      step: act.step,
-      label: act.label,
-      notice: act.notice,
-      change,
-      undone: undoneAt !== 0,
-      undoneAt,
-      redo: HashMap.has(redo, change)
-    }
-    if (!DraftFact.guards.Own(act)) {
+  return decisions.pipe(
+    HashMap.values,
+    A.filterMap((act) => {
+      const change = changeOf(act)
+      const undoneAt = undone.pipe(HashMap.get(change), O.match({ onNone: () => notUndone, onSome: identity }))
+      const fields = {
+        step: act.step,
+        label: act.label,
+        notice: act.notice,
+        change,
+        undone: undoneAt !== 0,
+        undoneAt,
+        redo: HashMap.has(redo, change)
+      }
+      if (!DraftFact.guards.Own(act)) {
+        return Result.succeed(
+          DecisionHistory.make({
+            by: act.by,
+            entry: DecisionStep.cases.Group.make({ ...fields, group: change, inForce: undoneAt === 0 }),
+            under: O.none()
+          })
+        )
+      }
+      if (O.isNone(readFlags(act.flags))) return Result.failVoid
+      const row = rows.pipe(HashMap.get(act.row), O.filter(row => row.state.change === change))
       return Result.succeed(
         DecisionHistory.make({
           by: act.by,
-          entry: DecisionStep.cases.Group.make({ ...fields, group: change, inForce: undoneAt === 0 }),
-          under: O.none()
+          entry: DecisionStep.cases.Row.make({ ...fields, row: act.row, flags: act.flags, inForce: O.isSome(row) }),
+          under: O.map(row, (history) =>
+            UndoLevel.make({ row: act.row, next: underOf(history), below: belowOf(history) })
+          )
         })
       )
-    }
-    if (O.isNone(readFlags(act.flags))) return Result.failVoid
-    const row = O.filter(HashMap.get(rows, act.row), (row) => row.state.change === change)
-    return Result.succeed(
-      DecisionHistory.make({
-        by: act.by,
-        entry: DecisionStep.cases.Row.make({ ...fields, row: act.row, flags: act.flags, inForce: O.isSome(row) }),
-        under: O.map(row, (history) =>
-          UndoLevel.make({ row: act.row, next: underOf(history), below: belowOf(history) })
-        )
-      })
-    )
-  })
+    })
+  )
 }

@@ -86,16 +86,19 @@ export const logSettings = (defaults: { readonly format: LogFormat }) =>
 export const traceOf = (
   fiber: Fiber.Fiber<unknown, unknown>
 ): { readonly trace_id?: string; readonly span_id?: string } =>
-  O.match(Context.getOption(fiber.context, Tracer.ParentSpan), {
-    onNone: () => ({}),
-    onSome: (span) => ({ trace_id: span.traceId, span_id: span.spanId })
-  })
+  fiber.context.pipe(
+    Context.getOption(Tracer.ParentSpan),
+    O.match({
+      onNone: () => ({}),
+      onSome: (span) => ({ trace_id: span.traceId, span_id: span.spanId })
+    })
+  )
 
 /** The ids as the two text formats write them, with the space before them; nothing outside a span. */
 const traceText = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<string> =>
-  O.map(
-    Context.getOption(fiber.context, Tracer.ParentSpan),
-    (span) => `trace_id=${span.traceId} span_id=${span.spanId}`
+  fiber.context.pipe(
+    Context.getOption(Tracer.ParentSpan),
+    O.map((span) => `trace_id=${span.traceId} span_id=${span.spanId}`)
   )
 
 /** One object per line, with the ids of the line's span. */
@@ -137,19 +140,25 @@ export const loggers: Record<LogFormat, Logger.Logger<unknown, void>> = R.map(
     pretty: Logger.make((options) =>
       pretty.log({
         ...options,
-        message: O.match(traceText(options.fiber), {
-          onNone: () => options.message,
-          onSome: (ids) => [...(A.isArray(options.message) ? options.message : [options.message]), ids]
-        })
+        message: options.fiber.pipe(
+          traceText,
+          O.match({
+            onNone: () => options.message,
+            onSome: (ids) => [...(A.isArray(options.message) ? options.message : [options.message]), ids]
+          })
+        )
       })
     ),
-    json: Logger.withConsoleLog(Logger.map(structured, Formatter.formatJson)),
+    json: structured.pipe(Logger.map(Formatter.formatJson), Logger.withConsoleLog),
     logfmt: Logger.withConsoleLog(
       Logger.make((options) =>
-        O.match(traceText(options.fiber), {
-          onNone: () => Logger.formatLogFmt.log(options),
-          onSome: (ids) => `${Logger.formatLogFmt.log(options)} ${ids}`
-        })
+        options.fiber.pipe(
+          traceText,
+          O.match({
+            onNone: () => Logger.formatLogFmt.log(options),
+            onSome: (ids) => `${Logger.formatLogFmt.log(options)} ${ids}`
+          })
+        )
       )
     ),
     structured: Logger.withConsoleLog(structured)
@@ -185,8 +194,11 @@ const shortName = (name: string): string =>
 
 /** The method and path of the request a fiber serves, when it serves one. */
 const requestOf = (context: Context.Context<never>) =>
-  O.flatMap(Context.getOption(context, HttpServerRequest.HttpServerRequest), (request) =>
-    O.map(HttpServerRequest.toURL(request), (url) => ({ method: request.method, path: url.pathname }))
+  context.pipe(
+    Context.getOption(HttpServerRequest.HttpServerRequest),
+    O.flatMap((request) =>
+      O.map(HttpServerRequest.toURL(request), (url) => ({ method: request.method, path: url.pathname }))
+    )
   )
 
 /** A trace id as OpenTelemetry writes one: 32 small hex digits. */
@@ -198,12 +210,11 @@ const isTraceId = S.is(TraceId)
 
 /** The trace id of the request a fiber serves, as the `reference` a defect's line carries; nothing where no span is. */
 const referenceOf = (context: Context.Context<never>): { readonly reference?: string } =>
-  O.match(
-    O.filter(
-      O.map(Context.getOption(context, Tracer.ParentSpan), (span) => span.traceId),
-      isTraceId
-    ),
-    { onNone: () => ({}), onSome: (reference) => ({ reference }) }
+  context.pipe(
+    Context.getOption(Tracer.ParentSpan),
+    O.map((span) => span.traceId),
+    O.filter(isTraceId),
+    O.match({ onNone: () => ({}), onSome: (reference) => ({ reference }) })
   )
 
 /**

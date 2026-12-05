@@ -425,10 +425,13 @@ const readChildren = (node: Node): ReadonlyArray<Node> => {
 /** Every variable declarator under a node, at any depth, with its name and its value. */
 const declaratorsIn = (node: Node): ReadonlyArray<{ readonly name: string; readonly init: unknown }> =>
   node.type === "VariableDeclarator"
-    ? A.prepend(O.match(child(node, "init"), { onNone: () => [], onSome: declaratorsIn }), {
-        name: O.match(child(node, "id"), { onNone: () => "", onSome: identifier }),
-        init: node["init"]
-      })
+    ? child(node, "init").pipe(
+        O.match({ onNone: () => [], onSome: declaratorsIn }),
+        A.prepend({
+          name: O.match(child(node, "id"), { onNone: () => "", onSome: identifier }),
+          init: node["init"]
+        })
+      )
     : A.flatMap(children(node), declaratorsIn)
 
 /**
@@ -498,12 +501,10 @@ export const atomBuildsOf = (input: {
   const written = (node: Node): string => Str.slice(node.start, node.end)(source)
   // The first `Atom.family` at a node or under it, in the order of the tree.
   const familyIn = (node: Node): O.Option<Node> =>
-    O.orElse(
-      O.map(
-        O.filter(builderOf(node), (builder) => builder.family),
-        (builder) => builder.node
-      ),
-      () => A.findFirst(A.map(readChildren(node), familyIn), O.isSome).pipe(O.flatten)
+    builderOf(node).pipe(
+      O.filter((builder) => builder.family),
+      O.map((builder) => builder.node),
+      O.orElse(() => A.findFirst(A.map(readChildren(node), familyIn), O.isSome).pipe(O.flatten))
     )
   // Every outermost build under a node, in the order of the tree: one that holds `Atom.family` outside perKey's
   // package names the `Atom.family`, the call that keys an atom.
@@ -531,9 +532,9 @@ export const atomBuildsOf = (input: {
   const families = (node: Node): ReadonlyArray<AtomBuildAt> =>
     bindsOnly(node)
       ? []
-      : O.match(
-          O.filter(builderOf(node), (builder) => builder.family),
-          {
+      : builderOf(node).pipe(
+          O.filter((builder) => builder.family),
+          O.match({
             onNone: () => A.flatMap(readChildren(node), families),
             onSome: (builder) => [
               AtomBuildAt.make({
@@ -542,7 +543,7 @@ export const atomBuildsOf = (input: {
                 fault: AtomBuildFault.Enum.Family
               })
             ]
-          }
+          })
         )
   const found = input.builds ? (input.family ? [] : A.flatMap(body, families)) : A.flatMap(body, outermost)
   return A.sort(found, byLine)

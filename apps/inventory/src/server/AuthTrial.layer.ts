@@ -66,9 +66,9 @@ export const trialSite = ({
           credential: Redacted.make(bindings.AUTH_SCIM_TOKEN),
           delivery
         })
-      : Layer.effect(
-          BetterAuth,
-          Effect.die(Invariant.make({ message: "The authentication trial is missing a required binding." }))
+      : Invariant.make({ message: "The authentication trial is missing a required binding." }).pipe(
+          Effect.die,
+          Layer.effect(BetterAuth)
         )
   const access: typeof AccessLive = (build) =>
     accessServices({ ...build, emailCode: O.isSome(delivery) }).pipe(

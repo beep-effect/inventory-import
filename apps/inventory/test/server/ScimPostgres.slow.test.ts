@@ -135,8 +135,9 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         readonly token: string
         readonly body?: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
-        const encoded = yield* Effect.transposeOption(
-          O.map(O.fromUndefinedOr(body), S.encodeEffect(S.fromJsonString(S.Unknown)))
+        const encoded = yield* O.fromUndefinedOr(body).pipe(
+          O.map(S.encodeEffect(S.fromJsonString(S.Unknown))),
+          Effect.transposeOption
         )
         return yield* site.serve(
           new Request(testOrigin + "/api/auth/scim/v2/" + resource, {

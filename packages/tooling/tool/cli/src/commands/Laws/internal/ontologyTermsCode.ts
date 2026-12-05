@@ -175,10 +175,13 @@ const textsOf: {
     if (node.type === "ConditionalExpression") return [...of("consequent"), ...of("alternate")]
     if (node.type === "BinaryExpression" && node["operator"] === "+") return joined([of("left"), of("right")])
     if (node.type === syntaxNodeTypes.Identifier) {
-      return O.match(O.flatMap(textAt(node, "name"), lookup), {
-        onNone: () => [],
-        onSome: (held) => textsOf(held, { lookup: lookup, depth: depth + 1 })
-      })
+      return textAt(node, "name").pipe(
+        O.flatMap(lookup),
+        O.match({
+          onNone: () => [],
+          onSome: (held) => textsOf(held, { lookup: lookup, depth: depth + 1 })
+        })
+      )
     }
     if (node.type === "TemplateLiteral") {
       const quasis = A.map(nodesAt(node, "quasis"), (quasi): ReadonlyArray<string> => {
@@ -386,21 +389,19 @@ const declared = (
     return A.filterMap(
       nodesAt(inner, "declarations"),
       Filter.fromPredicateOption((declarator) =>
-        O.map(
-          O.flatMap(nodeAt(declarator, "id"), (id) =>
-            id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : O.none()
-          ),
-          (name) => ({ name, node: declarator, constant: inner["kind"] === "const" })
+        nodeAt(declarator, "id").pipe(
+          O.flatMap((id) => (id.type === syntaxNodeTypes.Identifier ? textAt(id, "name") : O.none())),
+          O.map((name) => ({ name, node: declarator, constant: inner["kind"] === "const" }))
         )
       )
     )
   }
-  return O.match(
-    O.flatMap(nodeAt(inner, "id"), (id) => textAt(id, "name")),
-    {
+  return nodeAt(inner, "id").pipe(
+    O.flatMap((id) => textAt(id, "name")),
+    O.match({
       onNone: () => [],
       onSome: (name) => [{ name, node: inner, constant: false }]
-    }
+    })
   )
 }
 
@@ -470,11 +471,9 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
   const helperOf = (node: Node): O.Option<{ readonly helper: string; readonly from: string }> => {
     if (node.type === syntaxNodeTypes.Identifier) return O.flatMap(textAt(node, "name"), (name) => R.get(helpers, name))
     if (node.type !== "MemberExpression") return O.none()
-    const from = O.flatMap(
-      O.flatMap(nodeAt(node, "object"), (object) =>
-        object.type === syntaxNodeTypes.Identifier ? textAt(object, "name") : O.none()
-      ),
-      (name) => R.get(namespaces, name)
+    const from = nodeAt(node, "object").pipe(
+      O.flatMap((object) => (object.type === syntaxNodeTypes.Identifier ? textAt(object, "name") : O.none())),
+      O.flatMap((name) => R.get(namespaces, name))
     )
     const named = O.flatMap(nodeAt(node, "property"), (property) =>
       node["computed"] === true
@@ -482,9 +481,9 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
         : textAt(property, "name")
     )
     return O.flatMap(from, (module) =>
-      O.map(
-        O.filter(named, (name) => A.contains(tracked, name)),
-        (helper) => ({ helper, from: module })
+      named.pipe(
+        O.filter((name) => A.contains(tracked, name)),
+        O.map((helper) => ({ helper, from: module }))
       )
     )
   }
@@ -575,11 +574,9 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
       // `const { aboutClass: mark } = T` takes the helper out of its namespace under a name the law cannot follow.
       if (node.type === "VariableDeclarator") {
         const pattern = O.filter(nodeAt(node, "id"), (id) => id.type === "ObjectPattern")
-        const from = O.flatMap(
-          O.flatMap(nodeAt(node, "init"), (init) =>
-            bare(init).type === syntaxNodeTypes.Identifier ? textAt(bare(init), "name") : O.none()
-          ),
-          (name) => R.get(namespaces, name)
+        const from = nodeAt(node, "init").pipe(
+          O.flatMap((init) => (bare(init).type === syntaxNodeTypes.Identifier ? textAt(bare(init), "name") : O.none())),
+          O.flatMap((name) => R.get(namespaces, name))
         )
         if (O.isSome(pattern) && O.isSome(from)) {
           for (const property of nodesAt(pattern.value, "properties")) {
@@ -635,17 +632,20 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
             ? A.map(nodesAt(node, "arguments"), (given) => [AnnotationMode.Enum.AnnotateCall, given] as const)
             : []
           : node.type === "ClassDeclaration" || node.type === "ClassExpression"
-            ? O.match(O.map(nodeAt(node, "superClass"), bare), {
-                onNone: () => [],
-                onSome: (parent) =>
-                  parent.type === "CallExpression" &&
-                  O.exists(nodeAt(parent, "callee"), (callee) => bare(callee).type === "CallExpression")
-                    ? A.map(
-                        nodesAt(parent, "arguments"),
-                        (given) => [AnnotationMode.Enum.FactorySecond, given] as const
-                      )
-                    : []
-              })
+            ? nodeAt(node, "superClass").pipe(
+                O.map(bare),
+                O.match({
+                  onNone: () => [],
+                  onSome: (parent) =>
+                    parent.type === "CallExpression" &&
+                    O.exists(nodeAt(parent, "callee"), (callee) => bare(callee).type === "CallExpression")
+                      ? A.map(
+                          nodesAt(parent, "arguments"),
+                          (given) => [AnnotationMode.Enum.FactorySecond, given] as const
+                        )
+                      : []
+                })
+              )
             : []
       for (const [how, written] of annotated) {
         const given = bare(written)

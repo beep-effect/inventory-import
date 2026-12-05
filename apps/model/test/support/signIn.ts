@@ -31,8 +31,9 @@ export const siteSecret = "a-test-secret-the-stack-hands-both-workers"
 
 /** The settings the model's Worker reads its secret from, as its stack binds them: the secret, or none at all. */
 const settingsOf = (secret: O.Option<string>) =>
-  ConfigProvider.fromUnknown(
-    O.match(secret, { onNone: () => ({}), onSome: (BETTER_AUTH_SECRET) => ({ BETTER_AUTH_SECRET }) })
+  secret.pipe(
+    O.match({ onNone: () => ({}), onSome: (BETTER_AUTH_SECRET) => ({ BETTER_AUTH_SECRET }) }),
+    ConfigProvider.fromUnknown
   )
 
 /** An effect run with the model Worker's settings holding `secret`, or no secret at all. */

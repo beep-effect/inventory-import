@@ -182,7 +182,10 @@ const machine = Effect.gen(function* () {
     )
     const places = [
       // Resolved where the command runs: ROBOT runs this Java from its temporary folder.
-      ...A.fromOption(O.map(home, (where) => path.resolve(here, where, "bin", "java"))),
+      ...home.pipe(
+        O.map((where) => path.resolve(here, where, "bin", "java")),
+        A.fromOption
+      ),
       "java",
       ...A.map(A.sort(installed, Str.Order), (where) => path.join(vendorFolder, where, "bin", "java"))
     ]
@@ -228,18 +231,13 @@ const machine = Effect.gen(function* () {
       )
     // Written in a folder of this fetch's own beside its place, and moved there whole: a fetch that stops halfway
     // leaves no jar, two at once never share a file, and the scope removes the folder however the fetch ends.
-    yield* Effect.mapError(
-      Effect.scoped(
-        Effect.gen(function* () {
-          yield* fs.makeDirectory(folder, { recursive: true })
-          const staging = yield* fs.makeTempDirectoryScoped({ directory: folder, prefix: ".fetch-" })
-          const staged = path.join(staging, pin.file)
-          yield* fs.writeFile(staged, new Uint8Array(bytes))
-          yield* fs.rename(staged, jarFile)
-        })
-      ),
-      refused
-    )
+    yield* Effect.gen(function* () {
+      yield* fs.makeDirectory(folder, { recursive: true })
+      const staging = yield* fs.makeTempDirectoryScoped({ directory: folder, prefix: ".fetch-" })
+      const staged = path.join(staging, pin.file)
+      yield* fs.writeFile(staged, new Uint8Array(bytes))
+      yield* fs.rename(staged, jarFile)
+    }).pipe(Effect.scoped, Effect.mapError(refused))
   })
 
   const robot: MachineShape["robot"] = Effect.fn("reason.robot")(function* (

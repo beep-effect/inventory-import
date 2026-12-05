@@ -1078,7 +1078,10 @@ export const layerOf = ({
 }): O.Option<Layer> =>
   /(^|\/)apps\//.test(`${dir}/`)
     ? O.some<Layer>("app")
-    : O.orElse(O.flatMap(layer, S.decodeUnknownOption(Layer)), () => O.flatMap(family, (name) => R.get(families, name)))
+    : layer.pipe(
+        O.flatMap(S.decodeUnknownOption(Layer)),
+        O.orElse(() => O.flatMap(family, (name) => R.get(families, name)))
+      )
 
 /**
  * The first line of a file vendored from beep-effect, which `vendor check` holds to its upstream name and text. Such

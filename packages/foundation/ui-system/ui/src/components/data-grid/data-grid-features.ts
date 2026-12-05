@@ -10,7 +10,6 @@
  * @packageDocumentation
  */
 
-// Local change: `Effect` and `Result` carry grid actions' outcomes.
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
@@ -22,6 +21,8 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+// Local change: `Effect` and `Result` carry grid actions' outcomes.
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -831,14 +832,17 @@ const entryOf: {
   <K, V>(key: K, make: () => V): (map: MutableHashMap.MutableHashMap<K, V>) => V
   <K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V
 } = dual(3, <K, V>(map: MutableHashMap.MutableHashMap<K, V>, key: K, make: () => V): V =>
-  O.match(MutableHashMap.get(map, key), {
-    onNone: () => {
-      const made = make()
-      MutableHashMap.set(map, key, made)
-      return made
-    },
-    onSome: identity
-  })
+  map.pipe(
+    MutableHashMap.get(key),
+    O.match({
+      onNone: () => {
+        const made = make()
+        MutableHashMap.set(map, key, made)
+        return made
+      },
+      onSome: identity
+    })
+  )
 )
 
 const cellUpdateStores = new WeakMap<object, CellUpdateStore>()
@@ -1156,7 +1160,7 @@ const getDataIndex: {
     }
     rowIndexes.set(data, indexes)
   }
-  return O.match(MutableHashMap.get(indexes, rowId), { onNone: () => -1, onSome: identity })
+  return indexes.pipe(MutableHashMap.get(rowId), O.match({ onNone: () => -1, onSome: identity }))
 })
 
 const reportDataChange: {
@@ -1212,10 +1216,13 @@ const pushHistory: {
       MutableHashMap.set(
         byKey,
         key,
-        O.match(MutableHashMap.get(byKey, key), {
-          onNone: () => change,
-          onSome: (existing) => ({ ...existing, newValue: change.newValue })
-        })
+        byKey.pipe(
+          MutableHashMap.get(key),
+          O.match({
+            onNone: () => change,
+            onSome: (existing) => ({ ...existing, newValue: change.newValue })
+          })
+        )
       )
     }
     last.changes = byKey.pipe(
@@ -1583,9 +1590,9 @@ const updateCells: {
           store.commitTimer = null
           commitCellUpdates(table, store)
         },
-        O.getOrElse(
-          O.map(O.fromUndefinedOr(table.options.batchUpdateDelay), Duration.millis),
-          () => DEFAULT_BATCH_UPDATE_DELAY
+        O.fromUndefinedOr(table.options.batchUpdateDelay).pipe(
+          O.map(Duration.millis),
+          O.getOrElse(() => DEFAULT_BATCH_UPDATE_DELAY)
         )
       )
       return
@@ -1795,7 +1802,7 @@ const getNavigationTarget: {
       const step = toward === "pageright" ? HORIZONTAL_PAGE_SIZE : -HORIZONTAL_PAGE_SIZE
       return at(
         rowIndex,
-        dataColumnIds[Math.min(dataColumnIds.length - 1, Math.max(0, columnIndex + step))] ?? from.columnId
+        dataColumnIds[Num.clamp(columnIndex + step, { minimum: 0, maximum: dataColumnIds.length - 1 })] ?? from.columnId
       )
     }
     const tabbed = (toward: "tab" | "shift+tab"): Landing => {
@@ -2300,7 +2307,7 @@ const getPasteTarget: {
     let minColumn = Infinity
     let maxColumn = -Infinity
     for (const { rowId, columnId } of selectedCells) {
-      const rowIndex = O.match(MutableHashMap.get(rowIndexById, rowId), { onNone: () => -1, onSome: identity })
+      const rowIndex = rowIndexById.pipe(MutableHashMap.get(rowId), O.match({ onNone: () => -1, onSome: identity }))
       const columnIndex = O.getOrElse(
         A.findFirstIndex(dataColumnIds, (id) => id === columnId),
         () => -1
@@ -2453,10 +2460,13 @@ const dataGridSearchFeature: TableFeature = {
             MutableHashMap.set(
               matchesByRowId,
               rowId,
-              O.match(MutableHashMap.get(matchesByRowId, rowId), {
-                onNone: () => HashSet.make(columnId),
-                onSome: HashSet.add(columnId)
-              })
+              matchesByRowId.pipe(
+                MutableHashMap.get(rowId),
+                O.match({
+                  onNone: () => HashSet.make(columnId),
+                  onSome: HashSet.add(columnId)
+                })
+              )
             )
           }
           return matchesByRowId
@@ -2478,10 +2488,13 @@ const dataGridSearchFeature: TableFeature = {
     assignPrototypeAPIs("dataGridSearchFeature", prototype, table, {
       cell_getIsSearchMatch: {
         fn: (cell: DataGridCellInstance) =>
-          O.match(MutableHashMap.get(cell.table.getSearchMatchesByRowId(), cell.row.id), {
-            onNone: () => false,
-            onSome: HashSet.has(cell.column.id)
-          })
+          cell.table.getSearchMatchesByRowId().pipe(
+            MutableHashMap.get(cell.row.id),
+            O.match({
+              onNone: () => false,
+              onSome: HashSet.has(cell.column.id)
+            })
+          )
       },
       cell_getIsActiveSearchMatch: {
         fn: (cell: DataGridCellInstance) => {
@@ -2601,25 +2614,28 @@ const getSearchMatches: {
     const setKey = useBitmask ? mask : maskKey
     if (P.isNumber(setKey) ? setKey === 0 : Str.isEmpty(setKey)) continue
 
-    const columnSet = O.match(MutableHashMap.get(cache.columnSets, setKey), {
-      onNone: () => {
-        const columnIds = useBitmask
-          ? A.filter(dataColumnIds, (_, index) => (mask & (1 << index)) !== 0)
-          : pipe(
-              maskKey,
-              Str.slice(0, -1),
-              Str.split(","),
-              A.flatMap((index) => {
-                const columnId = dataColumnIds[Number(index)]
-                return columnId === undefined ? [] : [columnId]
-              })
-            )
-        const made: SearchColumnSet = { columnIds, set: HashSet.fromIterable(columnIds) }
-        MutableHashMap.set(cache.columnSets, setKey, made)
-        return made
-      },
-      onSome: identity
-    })
+    const columnSet = cache.columnSets.pipe(
+      MutableHashMap.get(setKey),
+      O.match({
+        onNone: () => {
+          const columnIds = useBitmask
+            ? A.filter(dataColumnIds, (_, index) => (mask & (1 << index)) !== 0)
+            : pipe(
+                maskKey,
+                Str.slice(0, -1),
+                Str.split(","),
+                A.flatMap((index) => {
+                  const columnId = dataColumnIds[Number(index)]
+                  return columnId === undefined ? [] : [columnId]
+                })
+              )
+          const made: SearchColumnSet = { columnIds, set: HashSet.fromIterable(columnIds) }
+          MutableHashMap.set(cache.columnSets, setKey, made)
+          return made
+        },
+        onSome: identity
+      })
+    )
     MutableHashMap.set(matchesByRowId, row.id, columnSet.set)
     matchedRows.push(rowIndex)
     rowKeys[rowIndex] = setKey
@@ -2730,13 +2746,13 @@ const dataGridPresenceFeature: TableFeature = {
             MutableHashMap.set(
               presenceByRowId,
               presence.rowId,
-              HashMap.set(
-                O.match(MutableHashMap.get(presenceByRowId, presence.rowId), {
+              presenceByRowId.pipe(
+                MutableHashMap.get(presence.rowId),
+                O.match({
                   onNone: () => HashMap.empty<string, CellPresence>(),
                   onSome: identity
                 }),
-                presence.columnId,
-                presence
+                HashMap.set(presence.columnId, presence)
               )
             )
           }
@@ -2750,15 +2766,13 @@ const dataGridPresenceFeature: TableFeature = {
     assignPrototypeAPIs("dataGridPresenceFeature", prototype, table, {
       cell_getPresence: {
         fn: (cell: DataGridCellInstance) =>
-          O.match(
-            O.flatMap(
-              MutableHashMap.get(cell.table.getCellPresenceByRowId(), cell.row.id),
-              HashMap.get(cell.column.id)
-            ),
-            {
+          cell.table.getCellPresenceByRowId().pipe(
+            MutableHashMap.get(cell.row.id),
+            O.flatMap(HashMap.get(cell.column.id)),
+            O.match({
               onNone: () => null,
               onSome: identity
-            }
+            })
           )
       }
     })

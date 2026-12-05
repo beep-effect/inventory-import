@@ -10,6 +10,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -121,8 +122,13 @@ const gate = Effect.fn("gate")(function* (run: {
   const checked = yield* Ref.make(A.empty<string>())
   const watched = yield* Ref.make(0)
   const nth = <T>(answers: { readonly list: ReadonlyArray<T>; readonly counter: Ref.Ref<number> }) =>
-    Ref.getAndUpdate(answers.counter, (n) => n + 1).pipe(
-      Effect.map((n) => O.getOrThrow(O.orElse(A.get(answers.list, n), () => A.last(answers.list))))
+    Ref.getAndUpdate(answers.counter, Num.increment).pipe(
+      Effect.map((n) =>
+        A.get(answers.list, n).pipe(
+          O.orElse(() => A.last(answers.list)),
+          O.getOrThrow
+        )
+      )
     )
   const answer = yield* mergeThroughGate({ number: world.target.number, wait, head: run.head }).pipe(
     Effect.map((said) => ({ accepted: true, said })),
@@ -134,9 +140,12 @@ const gate = Effect.fn("gate")(function* (run: {
         prRun: Effect.fn("prRun")(() => nth({ list: world.runs, counter: runs })),
         mainRun: Effect.succeed(world.mainRun),
         landing: Effect.fn("landing")(() =>
-          Effect.succeed(O.getOrElse(O.fromUndefinedOr(world.landing), (): MainLanding => "Direct"))
+          O.fromUndefinedOr(world.landing).pipe(
+            O.getOrElse((): MainLanding => "Direct"),
+            Effect.succeed
+          )
         ),
-        watch: Effect.fn("watch")(() => Ref.update(watched, (n) => n + 1)),
+        watch: Effect.fn("watch")(() => Ref.update(watched, Num.increment)),
         standing: Effect.fn("standing")(() =>
           Ref.get(stood).pipe(
             Effect.flatMap((n): Effect.Effect<QueueStanding, RepoError> =>

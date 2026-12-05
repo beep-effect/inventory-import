@@ -307,10 +307,13 @@ const tableFromText: {
 } = dual(
   2,
   Effect.fn("Csv.tableFromText")((text: string, options: CodecOptions) =>
-    Effect.mapBoth(Effect.fromResult(readText(text, options.read, WHOLE, noProgress)), {
-      onSuccess: (read) => read.table,
-      onFailure: (error) => issue(error, text)
-    })
+    readText(text, options.read, WHOLE, noProgress).pipe(
+      Effect.fromResult,
+      Effect.mapBoth({
+        onSuccess: (read) => read.table,
+        onFailure: (error) => issue(error, text)
+      })
+    )
   )
 )
 /**
@@ -493,10 +496,13 @@ export const fromBytes = (options: CsvCodecOptions): S.Codec<CsvTable, Uint8Arra
       CsvTable,
       SchemaTransformation.transformEffect({
         decode: (bytes: Uint8Array) =>
-          Effect.mapBoth(Effect.fromResult(readBytes(bytes, options.read, WHOLE, noProgress)), {
-            onSuccess: (read) => read.table,
-            onFailure: (error) => issue(error, bytes)
-          }),
+          readBytes(bytes, options.read, WHOLE, noProgress).pipe(
+            Effect.fromResult,
+            Effect.mapBoth({
+              onSuccess: (read) => read.table,
+              onFailure: (error) => issue(error, bytes)
+            })
+          ),
         encode: (table: CsvTable.Encoded) => Effect.succeed(encodeUtf8(writeTable({ table, options: options.write })))
       })
     )
@@ -515,8 +521,9 @@ export const recordsFromString = (options: CsvCodecOptions): S.Codec<ReadonlyArr
       SchemaTransformation.transformEffect({
         decode: (text: string) =>
           Effect.flatMap(tableFromText(text, options), (table) =>
-            Effect.mapError(Effect.fromResult(toHeaderRows(table)), (fatals) =>
-              issue(CsvParseError.make({ diagnostics: fatals }), text)
+            toHeaderRows(table).pipe(
+              Effect.fromResult,
+              Effect.mapError((fatals) => issue(CsvParseError.make({ diagnostics: fatals }), text))
             )
           ),
         encode: (rows: ReadonlyArray<CsvHeaderRow>) =>

@@ -254,7 +254,10 @@ describe("each failure of adding a person, where it can be repaired", () => {
       detail: AccessReason.cases.MemberRole.make({ role: "editor", organization: "Example Works", required: "admin" }),
       required: "admin"
     })
-    assertNone(O.flatMap(form.refusal(Cause.fail(forbidden)).form, (said) => said.reference))
+    form.refusal(Cause.fail(forbidden)).form.pipe(
+      O.flatMap((said) => said.reference),
+      assertNone
+    )
   })
 })
 

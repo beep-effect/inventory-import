@@ -36,7 +36,10 @@ const alone =
 const given =
   <ROut, LayerE, RIn>(layer: Layer.Layer<ROut, LayerE, RIn>) =>
   <A, E, R>(run: Effect.Effect<A, E, R>) =>
-    Effect.flatMap(Layer.build(layer), (context) => Effect.provideContext(run, context))
+    layer.pipe(
+      Layer.build,
+      Effect.flatMap((context) => Effect.provideContext(run, context))
+    )
 
 /** The repository, which every group but `hook` reads through. */
 const repo = Effect.promise(() => import("./Repo.service.ts"))
@@ -64,11 +67,9 @@ const recorderLayer = (loaded: Effect.Success<typeof recording>) =>
 /** Hands every word after the group to the CLI it names, with the repository given. */
 // literal-case: the Forwarded group words, typed on the command line
 const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =>
-  withRepo(
-    Effect.flatMap(
-      Effect.promise(() => import("./commands/Forward/Forward.task.ts")),
-      ({ forward }) => forward({ cli, args: A.drop(call.args, 1) })
-    )
+  Effect.promise(() => import("./commands/Forward/Forward.task.ts")).pipe(
+    Effect.flatMap(({ forward }) => forward({ cli, args: A.drop(call.args, 1) })),
+    withRepo
   )
 
 /**
@@ -131,12 +132,11 @@ const whole = (call: Call) =>
  * writes from every command.
  */
 const docsModel = (call: Call) =>
-  withRepo(
-    Effect.flatMap(
-      Effect.promise(() => import("./commands/Docs/DocsModel.command.ts")),
-      ({ docsModelCommand }) =>
-        alone(Command.make("docs").pipe(Command.withSubcommands(A.make(docsModelCommand))))(call)
-    )
+  Effect.promise(() => import("./commands/Docs/DocsModel.command.ts")).pipe(
+    Effect.flatMap(({ docsModelCommand }) =>
+      alone(Command.make("docs").pipe(Command.withSubcommands(A.make(docsModelCommand))))(call)
+    ),
+    withRepo
   )
 
 /** The groups, each by its name, loading its command and the services its commands use. */
@@ -190,47 +190,35 @@ const groups = {
         )(alone(loaded.ci.ciCommand)(call))
     ),
   "config-sync": (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/ConfigSync/ConfigSync.command.ts")),
-        ({ configSyncCommand }) => alone(configSyncCommand)(call)
-      )
+    Effect.promise(() => import("./commands/ConfigSync/ConfigSync.command.ts")).pipe(
+      Effect.flatMap(({ configSyncCommand }) => alone(configSyncCommand)(call)),
+      withRepo
     ),
   conflicts: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Conflicts/Conflicts.command.ts")),
-        ({ conflictsCommand }) => alone(conflictsCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Conflicts/Conflicts.command.ts")).pipe(
+      Effect.flatMap(({ conflictsCommand }) => alone(conflictsCommand)(call)),
+      withRepo
     ),
   "create-package": (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/CreatePackage/CreatePackage.command.ts")),
-        ({ createPackageCommand }) => alone(createPackageCommand)(call)
-      )
+    Effect.promise(() => import("./commands/CreatePackage/CreatePackage.command.ts")).pipe(
+      Effect.flatMap(({ createPackageCommand }) => alone(createPackageCommand)(call)),
+      withRepo
     ),
   decisions: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Decisions/Decisions.command.ts")),
-        ({ decisionsCommand }) => alone(decisionsCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Decisions/Decisions.command.ts")).pipe(
+      Effect.flatMap(({ decisionsCommand }) => alone(decisionsCommand)(call)),
+      withRepo
     ),
   deps: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Deps/Deps.command.ts")),
-        ({ depsCommand }) => alone(depsCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Deps/Deps.command.ts")).pipe(
+      Effect.flatMap(({ depsCommand }) => alone(depsCommand)(call)),
+      withRepo
     ),
   docs: (call: Call) => (O.contains(A.get(call.args, 1), "model") ? docsModel(call) : whole(call)),
   "effect-idioms": (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/EffectIdioms/EffectIdioms.command.ts")),
-        ({ effectIdiomsCommand }) => alone(effectIdiomsCommand)(call)
-      )
+    Effect.promise(() => import("./commands/EffectIdioms/EffectIdioms.command.ts")).pipe(
+      Effect.flatMap(({ effectIdiomsCommand }) => alone(effectIdiomsCommand)(call)),
+      withRepo
     ),
   goals: (call: Call) =>
     Effect.flatMap(
@@ -254,11 +242,9 @@ const groups = {
       ({ hookCommand }) => alone(hookCommand)(call)
     ),
   i18n: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/I18n/I18n.command.ts")),
-        ({ i18nCommand }) => alone(i18nCommand)(call)
-      )
+    Effect.promise(() => import("./commands/I18n/I18n.command.ts")).pipe(
+      Effect.flatMap(({ i18nCommand }) => alone(i18nCommand)(call)),
+      withRepo
     ),
   infra: (call: Call) =>
     Effect.flatMap(
@@ -309,11 +295,9 @@ const groups = {
         )(alone(loaded.leftovers.leftoversCommand)(call))
     ),
   lint: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Lint/Lint.command.ts")),
-        ({ lintCommand }) => alone(lintCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Lint/Lint.command.ts")).pipe(
+      Effect.flatMap(({ lintCommand }) => alone(lintCommand)(call)),
+      withRepo
     ),
   mutants: (call: Call) =>
     Effect.flatMap(
@@ -332,11 +316,9 @@ const groups = {
     ),
   ontology: forwarded("ontology"),
   patches: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Patches/Patches.command.ts")),
-        ({ patchesCommand }) => alone(patchesCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Patches/Patches.command.ts")).pipe(
+      Effect.flatMap(({ patchesCommand }) => alone(patchesCommand)(call)),
+      withRepo
     ),
   pr: (call: Call) =>
     Effect.flatMap(
@@ -365,46 +347,34 @@ const groups = {
         )(alone(loaded.pr.prCommand)(call))
     ),
   purge: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Purge/Purge.command.ts")),
-        ({ purgeCommand }) => alone(purgeCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Purge/Purge.command.ts")).pipe(
+      Effect.flatMap(({ purgeCommand }) => alone(purgeCommand)(call)),
+      withRepo
     ),
   push: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Pr/Push.command.ts")),
-        ({ pushCommand }) => alone(pushCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Pr/Push.command.ts")).pipe(
+      Effect.flatMap(({ pushCommand }) => alone(pushCommand)(call)),
+      withRepo
     ),
   quality: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Quality/Quality.command.ts")),
-        ({ qualityCommand }) => alone(qualityCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Quality/Quality.command.ts")).pipe(
+      Effect.flatMap(({ qualityCommand }) => alone(qualityCommand)(call)),
+      withRepo
     ),
   release: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Release/Release.command.ts")),
-        ({ releaseCommand }) => alone(releaseCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Release/Release.command.ts")).pipe(
+      Effect.flatMap(({ releaseCommand }) => alone(releaseCommand)(call)),
+      withRepo
     ),
   "schema-idioms": (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/SchemaIdioms/SchemaIdioms.command.ts")),
-        ({ schemaIdiomsCommand }) => alone(schemaIdiomsCommand)(call)
-      )
+    Effect.promise(() => import("./commands/SchemaIdioms/SchemaIdioms.command.ts")).pipe(
+      Effect.flatMap(({ schemaIdiomsCommand }) => alone(schemaIdiomsCommand)(call)),
+      withRepo
     ),
   scratch: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/Scratch/Scratch.command.ts")),
-        ({ scratchCommand }) => alone(scratchCommand)(call)
-      )
+    Effect.promise(() => import("./commands/Scratch/Scratch.command.ts")).pipe(
+      Effect.flatMap(({ scratchCommand }) => alone(scratchCommand)(call)),
+      withRepo
     ),
   secrets: (call: Call) =>
     Effect.flatMap(
@@ -418,11 +388,9 @@ const groups = {
       ({ command, services }) => given(services.secretCaptureLive)(alone(command.secretsCommand)(call))
     ),
   scripts: (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/RootScripts/RootScripts.command.ts")),
-        ({ scriptsCommand }) => alone(scriptsCommand)(call)
-      )
+    Effect.promise(() => import("./commands/RootScripts/RootScripts.command.ts")).pipe(
+      Effect.flatMap(({ scriptsCommand }) => alone(scriptsCommand)(call)),
+      withRepo
     ),
   vendor: (call: Call) =>
     Effect.flatMap(
@@ -447,11 +415,9 @@ const groups = {
         )(alone(loaded.vendor.vendorCommand)(call))
     ),
   "version-sync": (call: Call) =>
-    withRepo(
-      Effect.flatMap(
-        Effect.promise(() => import("./commands/VersionSync/VersionSync.command.ts")),
-        ({ versionSyncCommand }) => alone(versionSyncCommand)(call)
-      )
+    Effect.promise(() => import("./commands/VersionSync/VersionSync.command.ts")).pipe(
+      Effect.flatMap(({ versionSyncCommand }) => alone(versionSyncCommand)(call)),
+      withRepo
     )
 } satisfies Record<Group, unknown>
 
@@ -463,7 +429,10 @@ const isGroup = S.is(Group)
  * @category commands
  */
 export const run = (call: Call) =>
-  O.match(O.filter(A.head(call.args), isGroup), {
-    onNone: () => whole(call),
-    onSome: (group) => groups[group](call)
-  })
+  A.head(call.args).pipe(
+    O.filter(isGroup),
+    O.match({
+      onNone: () => whole(call),
+      onSome: (group) => groups[group](call)
+    })
+  )

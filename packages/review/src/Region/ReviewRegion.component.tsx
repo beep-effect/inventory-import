@@ -351,9 +351,9 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const embedded = O.isNone(standalone)
   const importNote = O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.importNote))
   // The caller's sums, when it gave any.
-  const totals = O.filter(
-    O.flatMap(standalone, (standalone) => O.fromUndefinedOr(standalone.totals)),
-    A.isReadonlyArrayNonEmpty
+  const totals = standalone.pipe(
+    O.flatMap((standalone) => O.fromUndefinedOr(standalone.totals)),
+    O.filter(A.isReadonlyArrayNonEmpty)
   )
   const importing = O.exists(standalone, (standalone) => standalone.importing === true)
   // Only a region on its own page imports: inside another page the page's own button does.
@@ -889,20 +889,20 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
                 heldLineFor(reader.words)(counts, words),
                 // The caller's sums are of the rows it will import, so they are said as that.
                 // With nothing to import there is nothing to add up.
-                ...A.fromOption(
-                  O.map(
-                    O.filter(totals, () => counts.ready > 0),
-                    (totals) =>
-                      say(
-                        c.ReadyTotal.make({
-                          count: counts.ready,
-                          totals: A.join(
-                            A.map(totals, (total) => `${total.label} ${total.value}`),
-                            ", "
-                          )
-                        })
-                      )
-                  )
+                ...totals.pipe(
+                  O.filter(() => counts.ready > 0),
+                  O.map((totals) =>
+                    say(
+                      c.ReadyTotal.make({
+                        count: counts.ready,
+                        totals: A.join(
+                          A.map(totals, (total) => `${total.label} ${total.value}`),
+                          ", "
+                        )
+                      })
+                    )
+                  ),
+                  A.fromOption
                 )
               ],
               Str.isNonEmpty

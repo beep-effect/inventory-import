@@ -84,15 +84,14 @@ const organizationName = "Prairie Hardware (test)"
 
 /** The library's count of the allowance's `TakeCall` with `outcome`, read from the metric registry. */
 const takeCalls = (outcome: string) =>
-  Effect.map(
-    Metric.value(
-      Metric.withAttributes(Domain.Telemetry.commands, {
-        "domain.aggregate": "Allowance",
-        "domain.command": "TakeCall",
-        "domain.outcome": outcome
-      })
-    ),
-    (state) => state.count
+  Domain.Telemetry.commands.pipe(
+    Metric.withAttributes({
+      "domain.aggregate": "Allowance",
+      "domain.command": "TakeCall",
+      "domain.outcome": outcome
+    }),
+    Metric.value,
+    Effect.map((state) => state.count)
   )
 
 const recordInto = (spans: Array<Tracer.NativeSpan>) =>

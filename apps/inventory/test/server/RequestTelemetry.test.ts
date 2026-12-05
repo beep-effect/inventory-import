@@ -1,3 +1,4 @@
+import * as Num from "effect/Number";
 import { expect, it } from "@effect/vitest"
 import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -71,12 +72,12 @@ const serving = (collector: O.Option<(scope: Scope.Scope) => Effect.Effect<Trace
           app: Layer.merge(app, time),
           telemetry: RequestTelemetry.layer.pipe(
             Layer.provide(
-              collecting(
+              collector.pipe(
                 O.map(
-                  collector,
                   (make) => (scope: Scope.Scope) =>
                     Effect.map(make(scope), (tracer) => ({ tracer, context: Context.empty() }))
-                )
+                ),
+                collecting
               )
             ),
             Layer.provide(settingsLayer(testSettings)),
@@ -122,7 +123,7 @@ it.live(
               spans.push(options.name)
               const end = span.end.bind(span)
               span.end = (endTime, exit) => {
-                MutableRef.update(ended, (count) => count + 1)
+                MutableRef.update(ended, Num.increment)
                 end(endTime, exit)
               }
               return span

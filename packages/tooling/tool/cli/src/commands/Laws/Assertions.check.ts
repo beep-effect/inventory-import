@@ -1060,7 +1060,10 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
   const before = O.getOrElse(joined.success, (): UnsafeApprovals => ({}))
   for (const [file, reasons] of R.toEntries(ledger)) {
     const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
+    const held = R.get(before, was).pipe(
+      O.getOrElse(() => ({})),
+      countsOf
+    )
     for (const [reason, approval] of R.toEntries(reasons)) {
       const wasCount = O.getOrElse(R.get(held, reason), () => 0)
       if (approval.count <= wasCount) continue
@@ -1126,7 +1129,10 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   if (total >= 15) problems.push(`unsafeAssert has ${total} calls: fewer than 15 are allowed`)
   for (const file of A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger)))) {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
-    const approved = countsOf(O.getOrElse(R.get(ledger, file), () => ({})))
+    const approved = R.get(ledger, file).pipe(
+      O.getOrElse(() => ({})),
+      countsOf
+    )
     if (R.size(approved) === 0 && R.has(ledger, file)) problems.push(`${file} has an empty unsafe approval: remove it`)
     for (const reason of A.dedupe(A.appendAll(R.keys(now), R.keys(approved)))) {
       const count = O.getOrElse(R.get(now, reason), () => 0)

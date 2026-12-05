@@ -54,7 +54,10 @@ const siteOf = (file: ts.SourceFile) => (node: ts.Node) => {
   const host = shared ? node : parent
   const at = host.getStart(file)
   const direct = declarationDoc(node)
-  const doc = O.getOrUndefined(O.orElse(direct, () => declarationDoc(parent)))
+  const doc = direct.pipe(
+    O.orElse(() => declarationDoc(parent)),
+    O.getOrUndefined
+  )
   const own = doc !== undefined && (!shared || doc.end > parent.getStart(file))
   const start = own ? doc.pos : at
   const indent =

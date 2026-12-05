@@ -145,14 +145,12 @@ describe("the experiment's table", () => {
   // decisions/2026-12-04-a-column-widens-for-its-headings-arrow.md
   it("lays Active and Lot tracked out at today's width plus the heading arrow's, every other column at today's", () => {
     expect(headingArrowWidth).toBe(22)
-    const laid = A.map(Result.getOrThrow(itemsLayout), (column) => [column.property, O.getOrElse(column.width, () => 0)] as const)
-    expect(laid).toEqual(
-      A.map(Result.getOrThrow(itemsLayout), (column) => {
-        const id = column.property as keyof typeof widths
-        const today = widths[id][0]
-        return [column.property, id === "isActive" || id === "lotTracked" ? today + headingArrowWidth : today] as const
-      })
-    )
+    const laid = itemsLayout.pipe(Result.getOrThrow, A.map(column => [column.property, O.getOrElse(column.width, () => 0)] as const))
+    expect(laid).toEqual(itemsLayout.pipe(Result.getOrThrow, A.map(column => {
+    const id = column.property as keyof typeof widths;
+    const today = widths[id][0];
+    return [column.property, id === "isActive" || id === "lotTracked" ? today + headingArrowWidth : today] as const;
+})))
     expect(A.filter(laid, ([property]) => property === "isActive" || property === "lotTracked")).toEqual([
       ["isActive", 98],
       ["lotTracked", 122]
@@ -206,13 +204,7 @@ describe("the experiment's table", () => {
       )
     ).toEqual(["tags", "dimensions", "vendors"])
     const wordsOf = (name: string, value: unknown) =>
-      O.flatMap(
-        O.flatMap(
-          A.findFirst(columns, (column) => column.property.name === name),
-          (column) => column.words
-        ),
-        (say) => say(value)
-      )
+      A.findFirst(columns, column => column.property.name === name).pipe(O.flatMap(column => column.words), O.flatMap(say => say(value)))
     // A text that is not one of the category's codes has no owner's words: it is said as typed, never "undefined".
     expect([
       wordsOf("category", "RawMaterials"),
@@ -240,23 +232,21 @@ layer(scratchItemsLayer)("every sample row", (it) => {
     Effect.fnUntraced(function* () {
       const api = yield* ScratchItemsApi.clientInProcess
       const counts = yield* Effect.forEach(fileSamples, (sample) =>
-        Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) => {
-          const rows = A.map(stored, itemsDerived.row)
-          const drawn = A.flatMap(rows, (row) =>
-            A.map(columns, (column) => ({ name: column.property.name, tag: column.draw(row)._tag }))
-          )
-          const blank = A.filter(drawn, (cell) => cell.tag === "Blank")
-          return {
-            sample,
-            rows: rows.length,
-            Shown: A.filter(drawn, (cell) => cell.tag === "Shown").length,
-            Blank: blank.length,
-            Missing: A.filter(drawn, (cell) => cell.tag === "Missing").length,
-            Mismatch: A.filter(drawn, (cell) => cell.tag === "Mismatch").length,
-            Refused: A.filter(drawn, (cell) => cell.tag === "Refused").length,
-            blankColumns: A.sort(A.dedupe(A.map(blank, (cell) => cell.name)), Str.Order)
-          }
-        }),
+        api.ScratchItems.entries({ sample }).pipe(Stream.runCollect, Effect.map(stored => {
+    const rows = A.map(stored, itemsDerived.row);
+    const drawn = A.flatMap(rows, row => A.map(columns, column => ({ name: column.property.name, tag: column.draw(row)._tag })));
+    const blank = A.filter(drawn, cell => cell.tag === "Blank");
+    return {
+        sample,
+        rows: rows.length,
+        Shown: A.filter(drawn, cell => cell.tag === "Shown").length,
+        Blank: blank.length,
+        Missing: A.filter(drawn, cell => cell.tag === "Missing").length,
+        Mismatch: A.filter(drawn, cell => cell.tag === "Mismatch").length,
+        Refused: A.filter(drawn, cell => cell.tag === "Refused").length,
+        blankColumns: A.sort(A.dedupe(A.map(blank, cell => cell.name)), Str.Order)
+    };
+})),
         { concurrency: 1 }
       )
       expect(counts).toEqual([
@@ -390,10 +380,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       const named = (name: string) => O.getOrThrow(A.findFirst(columns, (column) => column.property.name === name))
       const shown = (drawn: Drawn) => (drawn._tag === "Shown" ? textOf(drawn.element) : drawn._tag)
       const said = (column: ResolvedColumn<ItemRow>, value: boolean) =>
-        O.getOrElse(
-          O.flatMap(column.words, (say) => say(value)),
-          () => "no words"
-        )
+        column.words.pipe(O.flatMap(say => say(value)), O.getOrElse(() => "no words"))
       const words = FormatChoiceId.make("Boolean.Words")
       const read = (name: string) => {
         const column = named(name)
@@ -451,25 +438,23 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           }
         )
       const compared = yield* Effect.forEach(fileSamples, (sample) =>
-        Effect.map(Stream.runCollect(api.ScratchItems.entries({ sample })), (stored) =>
-          A.map(stored, (item) => {
-            const row = itemsDerived.row(item)
-            return {
-              active: [text("isActive", row), isActive(item.stocking) ? "Yes" : "No"],
-              // As today's ItemCellDiscontinued: the held instant written as its UTC day.
-              discontinued: [
-                text("discontinuedOn", row),
-                O.getOrElse(O.map(discontinuedOn(item.stocking), DateTime.formatIsoDateUtc), () => "Not set")
-              ],
-              // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
-              quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],
-              reorder: [
-                text("reorderPoint", row),
-                O.match(item.reorderPoint, { onNone: () => "Not set", onSome: (n) => `${formatWhole(n)} ${item.uom}` })
-              ]
-            }
-          })
-        ),
+        api.ScratchItems.entries({ sample }).pipe(Stream.runCollect, Effect.map(stored => A.map(stored, item => {
+    const row = itemsDerived.row(item);
+    return {
+        active: [text("isActive", row), isActive(item.stocking) ? "Yes" : "No"],
+        // As today's ItemCellDiscontinued: the held instant written as its UTC day.
+        discontinued: [
+            text("discontinuedOn", row),
+            discontinuedOn(item.stocking).pipe(O.map(DateTime.formatIsoDateUtc), O.getOrElse(() => "Not set"))
+        ],
+        // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
+        quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],
+        reorder: [
+            text("reorderPoint", row),
+            O.match(item.reorderPoint, { onNone: () => "Not set", onSome: n => `${formatWhole(n)} ${item.uom}` })
+        ]
+    };
+}))),
         { concurrency: 1 }
       )
       const all = A.flatten(compared)

@@ -10,6 +10,8 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Column, RowData } from "@tanstack/react-table"
@@ -156,5 +158,6 @@ function getRangeFilterValues(value: string | string[]): [string, string] {
 }
 
 function getInputValue(value: string) {
-  return Str.isEmpty(value) || Number.isNaN(Number(value)) ? "" : value
+  if (Str.isEmpty(Str.trim(value))) return value
+  return Num.parse(value).pipe(O.filter((number) => !Number.isNaN(number)), O.isSome) ? value : ""
 }

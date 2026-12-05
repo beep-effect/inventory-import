@@ -24,11 +24,9 @@ export const revertedFiles = (histories: ReadonlyArray<FileHistory>): ReadonlyAr
   A.flatMap(histories, (history) =>
     Eq.equals(history.head, history.base)
       ? []
-      : O.toArray(
-          O.map(
-            A.findFirst(history.earlier, (copy) => O.exists(history.head, (head) => head === copy.before)),
-            (copy) => RevertedFile.make({ file: history.file, commit: copy.commit, subject: copy.subject })
-          )
+      : A.findFirst(history.earlier, (copy) => O.exists(history.head, (head) => head === copy.before)).pipe(
+          O.map((copy) => RevertedFile.make({ file: history.file, commit: copy.commit, subject: copy.subject })),
+          O.toArray
         )
   )
 

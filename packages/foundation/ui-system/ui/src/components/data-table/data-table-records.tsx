@@ -80,7 +80,7 @@ function configOf(shape: string) {
 }
 
 function configFor(shape: string) {
-  const kept = O.getOrUndefined(MutableHashMap.get(configs, shape))
+  const kept = configs.pipe(MutableHashMap.get(shape), O.getOrUndefined)
   if (kept !== undefined) return kept
   const made = configOf(shape)
   MutableHashMap.set(configs, shape, made)
@@ -196,7 +196,10 @@ export function RecordsTable<Row extends RowData>(props: {
           label={props.caption}
           empty={props.empty}
           blank={dual(2, (columnId: string, row: Row): boolean =>
-            O.exists(MutableHashMap.get(blanks, columnId), (blank) => blank?.(row) === true)
+            blanks.pipe(
+              MutableHashMap.get(columnId),
+              O.exists((blank) => blank?.(row) === true)
+            )
           )}
         />
         {props.rows.length > pageSizes[0] ? (

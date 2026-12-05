@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { describe, expect, layer } from "@effect/vitest"
 import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -99,9 +100,12 @@ const refusedAs: {
     effect: Effect.Effect<A, E, R>,
     kind: abstract new (...args: never) => unknown
   ): Effect.Effect<void, A, R> =>
-    Effect.map(Effect.flip(effect), (error) => {
-      expect(error).toBeInstanceOf(kind)
-    })
+    effect.pipe(
+      Effect.flip,
+      Effect.map((error) => {
+        expect(error).toBeInstanceOf(kind)
+      })
+    )
 )
 const lines = Effect.gen(function* () {
   const ref = yield* CatalogMemoryRef
@@ -581,7 +585,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
         Effect.fnUntraced(function* (
           ...[id, organizationId]: Parameters<ImportStoreShape["decisions"]>
         ): Effect.fn.Return<Effect.Success<ReturnType<ImportStoreShape["decisions"]>>, StorageUnavailable> {
-          const call = yield* Ref.updateAndGet(calls, (count) => count + 1)
+          const call = yield* Ref.updateAndGet(calls, Num.increment)
           if (call === 1 || (yield* Ref.get(alwaysRacing))) {
             const draft = yield* inner.find(id, organizationId)
             yield* inner.decide(
@@ -794,7 +798,7 @@ const Counting = Layer.sync(Answerer, () => {
       self: ModelQuestion,
       schema: Sc
     ): Effect.fn.Return<ModelAnswered<Sc["Type"]>> {
-      yield* Ref.update(asked, (n) => n + 1)
+      yield* Ref.update(asked, Num.increment)
       expect(self.prompt).toBe(
         'The table and its columns:\n{"table":"Items","searchable":false,"columns":[{"id":"name","label":"Name","type":"Text","sortable":true,"hideable":false,"operators":["iLike"],"values":[]},{"id":"unit","label":"Unit","type":"Select","sortable":true,"hideable":true,"operators":["inArray"],"values":["EA","KG"]}]}\n\nThe person asks: sort by name descending'
       )

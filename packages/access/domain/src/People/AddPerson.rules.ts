@@ -36,12 +36,13 @@ export const alreadyMember = (found: {
 }): AddPersonProblem =>
   AddPersonProblem.make({
     kind: "AlreadyMember",
-    problem: Redacted.make(
-      O.match(found.existing, {
+    problem: found.existing.pipe(
+      O.match({
         onNone: () => `${found.name} is already in ${found.organization}.`,
         onSome: (person) =>
           `${found.name} is already in ${found.organization} as ${person.role === "viewer" ? "a" : "an"} ${person.role}.`
-      })
+      }),
+      Redacted.make
     ),
     todo: "Change their role in the list instead."
   })

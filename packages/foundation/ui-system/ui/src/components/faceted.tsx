@@ -91,7 +91,7 @@ const getSelectedItems: {
   const labels = getLabels(items)
 
   return A.map(values, (value) => ({
-    label: O.match(HashMap.get(labels, value), { onNone: () => value, onSome: (label) => label }),
+    label: labels.pipe(HashMap.get(value), O.match({ onNone: () => value, onSome: (label) => label })),
     value
   }))
 })

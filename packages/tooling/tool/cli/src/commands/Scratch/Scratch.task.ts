@@ -501,27 +501,26 @@ const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated t
 export const EndedLogLine = S.String.pipe(
   S.decodeTo(S.toType(Ended), {
     decode: SchemaGetter.transformEffect((line: string) =>
-      Effect.mapError(
-        Effect.fromOption(
-          O.flatMap(Str.match(logLinePattern)(line), (match) =>
-            O.map(
-              O.all({
-                day: O.flatMap(A.get(match, 1), S.decodeOption(day)),
-                name: A.get(match, 2),
-                learned: A.get(match, 4)
-              }),
-              (said) =>
-                Ended.make({
-                  ...said,
-                  ending: O.match(O.flatMap(A.get(match, 3), O.fromUndefinedOr), {
-                    onNone: () => Ending.cases.Dropped.make({}),
-                    onSome: (to) => Ending.cases.Graduated.make({ to })
-                  })
-                })
-            )
+      Str.match(logLinePattern)(line).pipe(
+        O.flatMap((match) =>
+          O.map(
+            O.all({
+              day: O.flatMap(A.get(match, 1), S.decodeOption(day)),
+              name: A.get(match, 2),
+              learned: A.get(match, 4)
+            }),
+            (said) =>
+              Ended.make({
+                ...said,
+                ending: A.get(match, 3).pipe(O.flatMap(O.fromUndefinedOr), O.match({
+    onNone: () => Ending.cases.Dropped.make({}),
+    onSome: to => Ending.cases.Graduated.make({ to })
+}))
+              })
           )
         ),
-        () => new SchemaIssue.InvalidValue({ message: "no line of the log" }, O.some(line))
+        Effect.fromOption,
+        Effect.mapError(() => new SchemaIssue.InvalidValue({ message: "no line of the log" }, O.some(line)))
       )
     ),
     encode: SchemaGetter.transform(logLine)
@@ -564,7 +563,7 @@ export const scratchSentence: (finding: ScratchFinding) => Line = ScratchFinding
   Listed: ({ open }) => out(`scratch:list  ${plural(open, "experiment is", "experiments are")} open`),
   Open: ({ name: slug, template, started, days, files }) =>
     out(
-      `  open  ${slug} (${template}), since ${DateTime.formatIsoDateUtc(started)}: ${plural(Duration.toDays(days), "day", "days")}, ${plural(files, "file", "files")}`
+      `  open  ${slug} (${template}), since ${DateTime.formatIsoDateUtc(started)}: ${days.pipe(Duration.toDays, plural("day", "days"))}, ${plural(files, "file", "files")}`
     ),
   Warned: ({ name: slug, why }) =>
     out(

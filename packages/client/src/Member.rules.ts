@@ -23,7 +23,7 @@ export const keyOfMember = (who: O.Option<Member>): O.Option<MemberKey> => O.map
 export const memberOfAnswer = <Answer, Failed>(input: {
   readonly session: AsyncResult.AsyncResult<Answer, Failed>
   readonly memberOf: (answer: Answer) => O.Option<Member>
-}): O.Option<Member> => O.flatMap(AsyncResult.value(input.session), input.memberOf)
+}): O.Option<Member> => input.session.pipe(AsyncResult.value, O.flatMap(input.memberOf))
 
 /** True while a session has no answer that stands: being asked (again), or asked and not read. */
 export const askedOfAnswer = (session: AsyncResult.AsyncResult<unknown, unknown>): boolean =>
@@ -42,6 +42,6 @@ export const answeredFor = <Answer>(input: {
   readonly chosen: boolean
   readonly leave: () => void
 }): Effect.Effect<Answer> =>
-  O.isNone(input.before) || input.chosen || sameMemberKey(keyOfMember(input.before), keyOfMember(input.after))
+  O.isNone(input.before) || input.chosen || input.before.pipe(keyOfMember, sameMemberKey(keyOfMember(input.after)))
     ? Effect.succeed(input.answer)
     : Effect.sync(input.leave).pipe(Effect.andThen(Effect.never))

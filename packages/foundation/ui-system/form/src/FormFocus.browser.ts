@@ -35,8 +35,8 @@ export const drawnIn: {
  */
 export const focusFirstMarked = (form: object): void => {
   ReactDOM.flushSync(() => undefined)
-  O.map(
-    O.flatMap(O.fromUndefinedOr(firstMarkedOf.get(form)), (firstMarked) => firstMarked()),
-    (box) => box.focus()
+  O.fromUndefinedOr(firstMarkedOf.get(form)).pipe(
+    O.flatMap((firstMarked) => firstMarked()),
+    O.map((box) => box.focus())
   )
 }

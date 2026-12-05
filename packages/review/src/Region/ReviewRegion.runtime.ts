@@ -293,15 +293,18 @@ const facetsOf: {
         const value = text.value
         const key = keyOf(value)
         if (Str.isEmpty(key)) continue
-        const entry = O.match(MutableHashMap.get(found, key), {
-          onNone: () => ({
-            n: FacetStart.make({}).n,
-            values: MutableHashSet.empty<string>(),
-            // A fresh tally for each choice.
-            spellings: MutableHashMap.empty<string, number>()
-          }),
-          onSome: identity
-        })
+        const entry = found.pipe(
+          MutableHashMap.get(key),
+          O.match({
+            onNone: () => ({
+              n: FacetStart.make({}).n,
+              values: MutableHashSet.empty<string>(),
+              // A fresh tally for each choice.
+              spellings: MutableHashMap.empty<string, number>()
+            }),
+            onSome: identity
+          })
+        )
         MutableHashSet.add(entry.values, value)
         tallySpelling(entry.spellings)(ReviewText.comparison(value))
         MutableHashMap.set(found, key, entry)
@@ -310,9 +313,12 @@ const facetsOf: {
         const text = TotalCells.text(view.cells, column.id)
         if (O.isNone(text)) continue
         const key = keyOf(text.value)
-        O.map(MutableHashMap.get(found, key), (entry) => {
-          MutableHashMap.set(found, key, { ...entry, n: entry.n + 1 })
-        })
+        found.pipe(
+          MutableHashMap.get(key),
+          O.map((entry) => {
+            MutableHashMap.set(found, key, { ...entry, n: entry.n + 1 })
+          })
+        )
       }
       const options = pipe(
         A.fromIterable(found),
@@ -332,9 +338,9 @@ const facetsOf: {
         )
       )
       // A choice whose value is no longer in the file (the person fixed the last row that had it) is dropped.
-      const picked = A.filter(
-        O.match(R.get(facetPicked, column.id), { onNone: A.empty<string>, onSome: identity }),
-        (key) => MutableHashMap.has(found, key)
+      const picked = R.get(facetPicked, column.id).pipe(
+        O.match({ onNone: A.empty<string>, onSome: identity }),
+        A.filter((key) => MutableHashMap.has(found, key))
       )
       return { column, options, picked }
     })
@@ -407,12 +413,9 @@ export const makeRegion: {
     const list = get(work)
     const chosen = O.filter(get(kind), (chosen) => A.some(list, (item) => item.kind.id === chosen))
     return O.orElse(chosen, () =>
-      O.map(
-        O.orElse(
-          A.findFirst(list, (item) => item.left > 0),
-          () => A.head(list)
-        ),
-        (item) => item.kind.id
+      A.findFirst(list, (item) => item.left > 0).pipe(
+        O.orElse(() => A.head(list)),
+        O.map((item) => item.kind.id)
       )
     )
   })
@@ -479,12 +482,15 @@ export const makeRegion: {
     const stillInGroup = A.filterMap(
       R.toEntries(before),
       Filter.fromPredicateOption(([groupId, rows]) =>
-        O.flatMap(HashMap.get(groups, groupId), (members) => {
-          const memberIds = HashSet.fromIterable(members)
-          const kept = A.filter(rows, (rowId) => HashSet.has(memberIds, rowId))
-          if (A.isReadonlyArrayEmpty(kept)) return O.none()
-          return O.some([groupId, kept.length === rows.length ? rows : kept] as const)
-        })
+        groups.pipe(
+          HashMap.get(groupId),
+          O.flatMap((members) => {
+            const memberIds = HashSet.fromIterable(members)
+            const kept = A.filter(rows, (rowId) => HashSet.has(memberIds, rowId))
+            if (A.isReadonlyArrayEmpty(kept)) return O.none()
+            return O.some([groupId, kept.length === rows.length ? rows : kept] as const)
+          })
+        )
       )
     )
     return stillInGroup.length === R.size(before) && A.every(stillInGroup, ([id, rows]) => rows === before[id])

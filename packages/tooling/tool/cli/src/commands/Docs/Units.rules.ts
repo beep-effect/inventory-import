@@ -48,7 +48,11 @@ const addresses = (input: {
       kind: "Step",
       parent: O.some(packet),
       row: O.fromUndefinedOr(lines[line - 1]),
-      state: O.map(O.filter(HashMap.get(cells, line), holds), (value) => Str.split(value, " ")[0])
+      state: cells.pipe(
+        HashMap.get(line),
+        O.filter(holds),
+        O.map((value) => Str.split(value, " ")[0])
+      )
     }))
   }
   const origin = A.findFirst(

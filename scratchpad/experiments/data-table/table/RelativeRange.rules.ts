@@ -35,13 +35,13 @@ const written = (at: DateTime.Utc): string => DateTime.formatIsoDateUtc(at)
 // Each quick choice counts today, and This month and This year are the whole month and year, as
 // decisions/2026-12-04-a-quick-range-counts-today-and-the-whole-month.md says.
 const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => RangeDays } = {
-  Last7Days: (today) => ({ from: written(DateTime.subtract(today, { days: 6 })), to: written(today) }),
-  Last30Days: (today) => ({ from: written(DateTime.subtract(today, { days: 29 })), to: written(today) }),
+  Last7Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 6 }), written), to: written(today) }),
+  Last30Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 29 }), written), to: written(today) }),
   ThisMonth: (today) => ({
-    from: written(DateTime.startOf(today, "month")),
-    to: written(DateTime.endOf(today, "month"))
+    from: today.pipe(DateTime.startOf("month"), written),
+    to: today.pipe(DateTime.endOf("month"), written)
   }),
-  ThisYear: (today) => ({ from: written(DateTime.startOf(today, "year")), to: written(DateTime.endOf(today, "year")) })
+  ThisYear: (today) => ({ from: today.pipe(DateTime.startOf("year"), written), to: today.pipe(DateTime.endOf("year"), written) })
 }
 
 /**
@@ -61,17 +61,9 @@ const rangeFilter = <Row>(metadata: Metadata<Row>, today: string, { property, ra
     A.findFirst(metadata.ordered, (reader) => reader.name === property),
     (reader) => reader.definition.dataType
   )
-  return O.getOrElse(
-    O.flatMap(type, (found) =>
-      PropertyType.guards.Timestamp(found)
-        ? instantFilterOfDays(property, "Between", [days.from, days.to])
-        : PropertyType.guards.Date(found)
-          ? O.some(Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)]))
-          : O.none()
-    ),
-    // Nothing is both before and after the same day: the range keeps no row.
-    () => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])
-  )
+  return type.pipe(O.flatMap(found => PropertyType.guards.Timestamp(found) ? instantFilterOfDays(property, "Between", [days.from, days.to]) : PropertyType.guards.Date(found) ? O.some(Filter.every([Filter.gte(property, days.from), Filter.lte(property, days.to)])) : O.none()), O.getOrElse(
+// Nothing is both before and after the same day: the range keeps no row.
+() => Filter.every([Filter.lt(property, days.from), Filter.gt(property, days.from)])))
 }
 
 /**

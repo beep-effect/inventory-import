@@ -85,7 +85,7 @@ ledger rises once for a new rule").
 | `comment-paths:check` | No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`) |
 | `component-names:check` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
 | `config-sync:check` | Write the configuration that follows from the workspaces: syncpack's sources and its list of the catalog's names, tsconfig references, each package's scripts, the paths that depend on a package's depth; say when a root task of `turbo.json` has no script, when an entry of the catalog that `.syncpackrc.json` pins exact is written as a range, and when `drizzle-kit` is not at `drizzle-orm`'s version or `@better-auth/drizzle-adapter` or `@better-auth/core` not at `better-auth`'s; and install when it wrote a package.json. `config-sync:check` (`--check`) only compares, `-- --dry-run` lists what would be written. |
-| `configs:check` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
+| `configs:check` | Type-check the root configuration files and verify Effect diagnostics across the repository |
 | `conflict-markers:check` | No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
 | `cycles:check` | Check for circular imports with Oxlint |
 | `decision-pointers:check` | Each `decision: <slug>` line in a comment names one file of a `decisions/` folder whose `governs:` list names the file or its declaration, and every `governs:` entry resolves (`docs/laws.md`) |
@@ -366,7 +366,7 @@ The repository's rules over its own source
 | `bun run beep laws comment-ledgers` | Writes the ledger of each comment law (provenance, comment-paths, decision-pointers, hazards) from what it finds, again on each run until main holds it; a ledger on main only falls (`docs/laws.md`) |
 | `bun run beep laws comment-paths` | No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}`, but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
-| `bun run beep laws configs` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) |
+| `bun run beep laws configs` | Type-check the root configuration files and verify Effect diagnostics across the repository |
 | `bun run beep laws conflict-markers` | No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
 | `bun run beep laws cycles` | Check for circular imports with Oxlint |
 | `bun run beep laws decision-pointers` | Each `decision: <slug>` line in a comment names one file of a `decisions/` folder whose `governs:` list names the file or its declaration, and every `governs:` entry resolves (`docs/laws.md`) |

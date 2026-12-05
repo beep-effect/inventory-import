@@ -171,24 +171,24 @@ export const scriptsSection = (options: {
     heading: options.source.heading,
     before: options.source.before,
     columns: ["Script", "What it does"],
-    rows: A.sort(
-      A.map(
-        R.toEntries(O.getOrElse(R.get(options.manifests, options.source.folder), R.empty<string, string>)),
-        ([name, line]) =>
-          PageRow.make({
-            command: `\`${options.source.run} ${name}\``,
-            does: doesOf({
+    rows: R.get(options.manifests, options.source.folder).pipe(
+      O.getOrElse(R.empty<string, string>),
+      R.toEntries,
+      A.map(([name, line]) =>
+        PageRow.make({
+          command: `\`${options.source.run} ${name}\``,
+          does: doesOf({
+            line,
+            runs: lineRuns({
               line,
-              runs: lineRuns({
-                line,
-                folder: options.source.folder,
-                targets: options.targets,
-                manifests: options.manifests
-              })
+              folder: options.source.folder,
+              targets: options.targets,
+              manifests: options.manifests
             })
           })
+        })
       ),
-      byCommand
+      A.sort(byCommand)
     ),
     after: options.source.after
   })

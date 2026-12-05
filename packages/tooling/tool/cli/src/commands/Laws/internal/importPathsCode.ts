@@ -54,11 +54,14 @@ export const asOwner = (workspace: {
   readonly dir: string
   readonly manifest: { readonly name: O.Option<string>; readonly exports: Readonly<Record<string, unknown>> }
 }): ReadonlyArray<Owner> =>
-  A.map(O.toArray(workspace.manifest.name), (name) => ({
-    name,
-    dir: workspace.dir,
-    exports: workspace.manifest.exports
-  }))
+  workspace.manifest.name.pipe(
+    O.toArray,
+    A.map((name) => ({
+      name,
+      dir: workspace.dir,
+      exports: workspace.manifest.exports
+    }))
+  )
 
 /** What the rules read besides the file: the packages, the files there are, and the app's web code. */
 export interface Layout {
@@ -169,9 +172,9 @@ const exportedAs: {
     })
   })
   const backToFile = (key: string) =>
-    O.exists(
-      O.flatMap(resolveExport({ exports: owner.exports, subpath: key }), targetPath),
-      (written) => normalize(`${owner.dir}/${written}`) === file
+    resolveExport({ exports: owner.exports, subpath: key }).pipe(
+      O.flatMap(targetPath),
+      O.exists((written) => normalize(`${owner.dir}/${written}`) === file)
     )
   return O.map(
     A.head(
@@ -206,12 +209,9 @@ const fileOfName: {
   (specifier: string): (owner: Owner) => O.Option<string>
   (owner: Owner, specifier: string): O.Option<string>
 } = dual(2, (owner: Owner, specifier: string): O.Option<string> =>
-  O.map(
-    O.flatMap(
-      resolveExport({ exports: owner.exports, subpath: `.${Str.slice(owner.name.length)(specifier)}` }),
-      targetPath
-    ),
-    (written) => normalize(`${owner.dir}/${written}`)
+  resolveExport({ exports: owner.exports, subpath: `.${Str.slice(owner.name.length)(specifier)}` }).pipe(
+    O.flatMap(targetPath),
+    O.map((written) => normalize(`${owner.dir}/${written}`))
   )
 )
 
@@ -231,10 +231,13 @@ const testFault: {
   (file: string, layout: Layout, owner: Owner, specifier: string): PathFault
 } = dual(4, (file: string, layout: Layout, owner: Owner, specifier: string): PathFault =>
   Str.startsWith(`${owner.dir}/test/`)(file) && isRelative(specifier)
-    ? O.flatMap(O.filter(fileOf(specifier, layout, file), Str.startsWith(`${owner.dir}/src/`)), (target) =>
-        O.map(
-          exportedAs(owner, target),
-          (name) => [ImportFault.cases.TestRelative.make({ source: specifier, write: name }), name] as const
+    ? fileOf(specifier, layout, file).pipe(
+        O.filter(Str.startsWith(`${owner.dir}/src/`)),
+        O.flatMap((target) =>
+          O.map(
+            exportedAs(owner, target),
+            (name) => [ImportFault.cases.TestRelative.make({ source: specifier, write: name }), name] as const
+          )
         )
       )
     : O.none()
@@ -247,9 +250,9 @@ const ownNameFault: {
 } = dual(4, (layout: Layout, owner: Owner, file: string, specifier: string): PathFault => {
   if (!Str.startsWith(`${owner.dir}/src/`)(file) || !isOwnName(owner, specifier)) return O.none()
   if (A.some(layout.aliased, (folder) => Str.startsWith(folder)(file))) return O.none()
-  const write = O.getOrElse(
-    O.map(fileOfName(owner, specifier), (target) => relativeTo(dirOf(file), target)),
-    () => ""
+  const write = fileOfName(owner, specifier).pipe(
+    O.map((target) => relativeTo(dirOf(file), target)),
+    O.getOrElse(() => "")
   )
   return O.some([ImportFault.cases.OwnName.make({ source: specifier, write }), write] as const)
 })

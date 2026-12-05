@@ -90,8 +90,9 @@ const normalizeStoredConversation = (value: unknown): unknown =>
     : value
 
 const decode = (text: string): O.Option<Conversation> =>
-  O.flatMap(O.map(decodeJson(text), normalizeStoredConversation), (saved) =>
-    O.orElse(decodeV2(saved), () => decodeV1(saved))
+  decodeJson(text).pipe(
+    O.map(normalizeStoredConversation),
+    O.flatMap((saved) => O.orElse(decodeV2(saved), () => decodeV1(saved)))
   )
 const encode = S.encodeOption(S.fromJsonString(Conversation))
 
@@ -101,18 +102,15 @@ const conversations = progressStorage(browserStorage(() => localStorage))
 /** Reads the conversation, converting a version 1 one and dropping one that decodes as neither. */
 export const readConversation = (key: string): Conversation =>
   // A private window or a refused store: the conversation starts empty, and the table still works.
-  O.match(
-    O.flatten(
-      conversations.attempt((storage) => {
-        const text = storageText(key)(storage)
-        if (O.isNone(text)) return O.none()
-        const found = decode(text.value)
-        if (O.isNone(found)) storage.removeItem(key)
-        return found
-      })
-    ),
-    { onNone: () => emptyConversation, onSome: identity }
-  )
+  conversations
+    .attempt((storage) => {
+      const text = storageText(key)(storage)
+      if (O.isNone(text)) return O.none()
+      const found = decode(text.value)
+      if (O.isNone(found)) storage.removeItem(key)
+      return found
+    })
+    .pipe(O.flatten, O.match({ onNone: () => emptyConversation, onSome: identity }))
 
 /** Writes the conversation. A refusal (a private window, a full disk) is ignored: only the refresh loses it. */
 export const writeConversation: {

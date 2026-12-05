@@ -116,7 +116,10 @@ const readPackage = Effect.fn("Internals.readPackage")(function* (
     { concurrency: 1 }
   )
   const exact = A.flatMap(
-    R.toEntries(O.getOrElse(field.exports, (): Readonly<Record<string, unknown>> => ({}))),
+    field.exports.pipe(
+      O.getOrElse((): Readonly<Record<string, unknown>> => ({})),
+      R.toEntries
+    ),
     ([key, value]) =>
       Str.includes("*")(key) ? [] : A.map(A.filter(targetsOf(value), P.isString), (target) => ({ key, target }))
   )
@@ -173,7 +176,10 @@ const workspaceLine = (pkg: PackageRead): InternalsFinding => {
   const denied = O.map(entries, (all) => A.length(A.filter(all, ([, value]) => P.isNull(value))))
   return InternalsFinding.cases.Workspace.make({
     dir: pkg.dir,
-    keys: O.getOrElse(O.map(entries, A.length), () => -1),
+    keys: entries.pipe(
+      O.map(A.length),
+      O.getOrElse(() => -1)
+    ),
     wild: O.getOrElse(wild, () => 0),
     denied: O.getOrElse(denied, () => 0),
     ...classCounts(pkg.files)

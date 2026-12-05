@@ -139,28 +139,35 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
       const found = O.filter(R.get(data.nodeParts, partUid), (part) => part.rendered > 0)
       if (O.isNone(found)) return
       const part: Sizes = found.value
-      const chunk = O.match(MutableHashMap.get(chunks, name), {
-        onNone: (): Chunk => ({ ...nothing, owners: MutableHashMap.empty() }),
-        onSome: (known) => known
-      })
+      const chunk = chunks.pipe(
+        MutableHashMap.get(name),
+        O.match({
+          onNone: (): Chunk => ({ ...nothing, owners: MutableHashMap.empty() }),
+          onSome: (known) => known
+        })
+      )
       const owner = ownerOf(meta.id)
-      const sum = O.match(MutableHashMap.get(chunk.owners, owner), { onNone: () => nothing, onSome: (known) => known })
+      const sum = chunk.owners.pipe(
+        MutableHashMap.get(owner),
+        O.match({ onNone: () => nothing, onSome: (known) => known })
+      )
       MutableHashMap.set(chunk.owners, owner, added(sum, part))
       MutableHashMap.set(chunks, name, { ...added(chunk, part), owners: chunk.owners })
     })
   )
-  const rows = A.sort(
-    A.filter(A.fromIterable(chunks), ([name, chunk]) => Str.includes(input.filter)(name) && chunk.rendered > 2048),
-    largestFirst<string>()
+  const rows = chunks.pipe(
+    A.fromIterable,
+    A.filter(([name, chunk]) => Str.includes(input.filter)(name) && chunk.rendered > 2048),
+    A.sort(largestFirst<string>())
   )
   return [
     ...A.map(rows, ([name, chunk]) => {
-      const owners = A.join(
-        A.map(
-          A.take(A.sort(A.fromIterable(chunk.owners), largestFirst<string>()), 8),
-          ([owner, sum]) => `${owner} ${kb(sum.rendered)}`
-        ),
-        ", "
+      const owners = chunk.owners.pipe(
+        A.fromIterable,
+        A.sort(largestFirst<string>()),
+        A.take(8),
+        A.map(([owner, sum]) => `${owner} ${kb(sum.rendered)}`),
+        A.join(", ")
       )
       return `${name}  ${kb(chunk.rendered)} (brotli ${kb(chunk.brotli)}): ${owners}`
     }),

@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -169,7 +170,8 @@ describe("progress", () => {
     ({ saved, rows }) => {
       const { done, total } = saving({ rowsSaved: saved, rows })
       expect(total).toEqual(O.some(rows))
-      expect(done).toBe(Math.max(0, Math.min(saved, rows)))
+      const accountedFor = Math.min(saved, rows)
+      expect(done).toBe(Math.max(0, accountedFor))
     }
   )
 
@@ -216,7 +218,7 @@ describe("progress", () => {
       acknowledged: S.Array(S.Int.check(S.isBetween({ minimum: 0, maximum: 11 }))).check(S.isMaxLength(40))
     },
     ({ sizes, acknowledged }) => {
-      const rows = A.reduce(sizes, 0, (a, b) => a + b)
+      const rows = Num.sumAll(sizes)
       const seen = A.filter(acknowledged, (seq) => seq < sizes.length)
       expect(savedRows({ chunkSizes: sizes, acknowledged: seen })).toBeLessThanOrEqual(rows)
       // Every piece acknowledged, in any order and any number of times: exactly the file's rows.

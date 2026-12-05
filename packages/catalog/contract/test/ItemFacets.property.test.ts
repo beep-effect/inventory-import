@@ -59,20 +59,14 @@ const noRange: Range = { min: O.none(), max: O.none() }
  * there are two, or one entry's count cut in two. None when the list has neither (fewer than two items in it).
  */
 const doubled = (listed: Listed): O.Option<Listed> =>
-  O.orElse(
-    O.map(O.all([A.get(listed, 0), A.get(listed, 1)]), ([first, second]): Listed => [
-      first,
-      { value: first.value, count: second.count },
-      ...A.drop(listed, 2)
-    ]),
-    () =>
-      O.map(
-        O.filter(A.head(listed), (first) => first.count >= 2),
-        (first): Listed => [
-          { value: first.value, count: 1 },
-          { value: first.value, count: first.count - 1 }
-        ]
-      )
+  O.all([A.get(listed, 0), A.get(listed, 1)]).pipe(
+    O.map(([first, second]): Listed => [first, { value: first.value, count: second.count }, ...A.drop(listed, 2)]),
+    O.orElse(() =>
+      A.head(listed).pipe(O.filter(first => first.count >= 2), O.map((first): Listed => [
+    { value: first.value, count: 1 },
+    { value: first.value, count: first.count - 1 }
+]))
+    )
   )
 
 describe("what the Items filters offer", () => {

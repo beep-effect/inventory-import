@@ -147,7 +147,9 @@ const written = Effect.fnUntraced(function* ({
         { onNone: () => Effect.failCause(cause), onSome: Effect.succeedSome }
       )
     ),
-    Effect.ensuring(Effect.orDie(Effect.retry(sql.unsafe(`DELETE FROM ${quotedName(target.table)}`), { times: 2 })))
+    Effect.ensuring(
+      sql.unsafe(`DELETE FROM ${quotedName(target.table)}`).pipe(Effect.retry({ times: 2 }), Effect.orDie)
+    )
   )
 })
 

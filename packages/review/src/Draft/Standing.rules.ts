@@ -77,16 +77,16 @@ const viewUntouched: {
   (fixable: Fixable, columns: ReadonlyArray<ReviewColumn>): (row: ReviewRow) => RowView
   (row: ReviewRow, fixable: Fixable, columns: ReadonlyArray<ReviewColumn>): RowView
 } = dual(3, (row: ReviewRow, fixable: Fixable, columns: ReadonlyArray<ReviewColumn>): RowView =>
-  O.match(
-    O.filter(O.fromUndefinedOr(untouched.get(row)), (known) => known.fixable === fixable && known.columns === columns),
-    {
+  O.fromUndefinedOr(untouched.get(row)).pipe(
+    O.filter((known) => known.fixable === fixable && known.columns === columns),
+    O.match({
       onSome: (known) => known.view,
       onNone: () => {
         const view = build(row, O.none(), undecidedRivals, O.none(), fixable, false, columns)
         untouched.set(row, { columns, fixable, view })
         return view
       }
-    }
+    })
   )
 )
 
@@ -156,7 +156,7 @@ const rowChanges = (input: {
   }
   const settled = (problem: Problem): Problem =>
     rejects && O.exists(Problem.fixOf(problem), reverted) ? Problem.withoutFix(problem) : problem
-  const open = A.map(O.toArray(ReviewRow.problemOf(row)), settled)
+  const open = ReviewRow.problemOf(row).pipe(O.toArray, A.map(settled))
   for (const fix of row.applied) {
     if (reverted(fix)) {
       open.push(
@@ -208,9 +208,9 @@ const resolveRivals = (
   const column = Problem.columnOf(candidate)
   const standings = A.map(named, (id) => [id, rivals.standing(id, column)] as const)
   const keptRival = A.findFirst(standings, ([, standing]) => Standing.is.Kept(standing))
-  const keeper = O.orElse(
-    O.map(keptRival, ([id]) => id),
-    () => O.flatMap(ReviewRow.leftOutOf(row), () => A.head(named))
+  const keeper = keptRival.pipe(
+    O.map(([id]) => id),
+    O.orElse(() => O.flatMap(ReviewRow.leftOutOf(row), () => A.head(named)))
   )
   if (!ReviewDecision.protectsRival(decision) && O.isSome(keeper)) return { keeper, problem: O.none<Problem>() }
 
@@ -257,9 +257,9 @@ const recheckedProblem = (input: {
   const { changes, row, recheck, problem } = input
   if (!changes.typed || O.isNone(recheck)) return O.map(problem, changes.settled)
   const checked = recheck.value({ row, cells: changes.written })
-  return O.map(
-    O.orElse(checked, () => O.filter(problem, (issue) => O.isSome(issue.rivals))),
-    changes.settled
+  return checked.pipe(
+    O.orElse(() => O.filter(problem, (issue) => O.isSome(issue.rivals))),
+    O.map(changes.settled)
   )
 }
 
@@ -374,8 +374,9 @@ export function viewRows(input: {
   // Read once into a record, then looked up per row: at 50,000 rows a HashMap lookup per row (twice per decision
   // press, once in `act` and once for the screen) made a press measurably slower. Row ids are the region's own. Each
   // decision is wrapped once here, so a row with none is the one shared `none` and no row allocates on its lookup.
-  const byRow: Readonly<Record<string, O.Option<ReviewDecision>>> = R.fromEntries(
-    HashMap.map(decisions, (decision) => O.some(decision))
+  const byRow: Readonly<Record<string, O.Option<ReviewDecision>>> = decisions.pipe(
+    HashMap.map((decision) => O.some(decision)),
+    R.fromEntries
   )
   // Missing decisions remain None; existing wrapped decisions are reused without copying.
   Object.setPrototypeOf(byRow, null)
@@ -413,7 +414,7 @@ export function viewRows(input: {
     for (const [rowId, decision] of decisions) {
       if (!isKept(decision.place)) continue
       anyKept = true
-      const problem = O.flatMap(MutableHashMap.get(indexed(), rowId), ReviewRow.problemOf)
+      const problem = indexed().pipe(MutableHashMap.get(rowId), O.flatMap(ReviewRow.problemOf))
       if (O.isNone(problem) || O.isNone(problem.value.rivals)) continue
       const column = Problem.columnOf(problem.value)
       if (O.exists(column, (column) => R.has(decision.edits, column))) continue
@@ -425,9 +426,9 @@ export function viewRows(input: {
     if (anyKept)
       for (const row of input.rows) {
         if (!RowStanding.guards.LeftOut(row.standing)) continue
-        const kept = O.flatMap(
-          O.flatMap(row.standing.problem, (problem) => problem.rivals),
-          A.head
+        const kept = row.standing.problem.pipe(
+          O.flatMap((problem) => problem.rivals),
+          O.flatMap(A.head)
         )
         if (O.isSome(kept)) MutableHashSet.add(keeping, kept.value)
       }
@@ -436,7 +437,8 @@ export function viewRows(input: {
     keeperOf: (rowId) => MutableHashMap.get(keptOver, rowId),
     standing,
     keeps: (rowId) => MutableHashSet.has(keeping, rowId),
-    name: (rowId) => O.match(MutableHashMap.get(indexed(), rowId), { onNone: () => rowId, onSome: ReviewRow.nameOf })
+    name: (rowId) =>
+      indexed().pipe(MutableHashMap.get(rowId), O.match({ onNone: () => rowId, onSome: ReviewRow.nameOf }))
   }
   return A.map(input.rows, (row) => {
     const decision = none ? noDecision : decisionOf(row.id)

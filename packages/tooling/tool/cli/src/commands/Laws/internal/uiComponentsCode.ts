@@ -267,9 +267,9 @@ const drawnIn = (program: Node): ReadonlyArray<string> =>
   A.dedupe(
     A.filterMap(nodesOf(program), (node) =>
       node.type === "JSXOpeningElement"
-        ? O.match(
-            O.filter(child(node, "name"), (name) => name.type === "JSXIdentifier"),
-            { onNone: () => Result.failVoid, onSome: (name) => Result.succeed(nameOf(name)) }
+        ? child(node, "name").pipe(
+            O.filter((name) => name.type === "JSXIdentifier"),
+            O.match({ onNone: () => Result.failVoid, onSome: (name) => Result.succeed(nameOf(name)) })
           )
         : Result.failVoid
     )
@@ -363,9 +363,9 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
   /** A function's first parameter's type node, or, for `forwardRef<Ref, Props>`, its second type argument when it has none. */
   const propsNodeOf = ({ fn, call }: { readonly fn: Node; readonly call: O.Option<Node> }): O.Option<Node> => {
     const written = O.flatMap(A.head(nodes(fn["params"])), annotationOf)
-    const fromRef = O.flatMap(
-      O.filter(call, (made) => O.contains(wrapperOf(made), "forwardRef")),
-      (made) => O.flatMap(child(made, "typeArguments"), (args) => A.get(nodes(args["params"]), 1))
+    const fromRef = call.pipe(
+      O.filter((made) => O.contains(wrapperOf(made), "forwardRef")),
+      O.flatMap((made) => O.flatMap(child(made, "typeArguments"), (args) => A.get(nodes(args["params"]), 1)))
     )
     return O.orElse(written, () => fromRef)
   }
@@ -405,16 +405,16 @@ const declarationsOf = ({ source, drawn }: { readonly source: string; readonly d
     const wrapped =
       value.type === "CallExpression"
         ? O.flatMap(wrapperOf(value), (wrapper) =>
-            O.map(
-              O.filter(A.head(nodes(value["arguments"])), (fn) => isFunction(fn) && isComponent({ fn, name, top })),
-              (fn): Declared => ({
+            A.head(nodes(value["arguments"])).pipe(
+              O.filter((fn) => isFunction(fn) && isComponent({ fn, name, top })),
+              O.map((fn): Declared => ({
                 name,
                 declared: wrapper,
                 start: declarator.start,
                 props: propsOf({ fn, call: O.some(value) }),
                 propsNode: propsNodeOf({ fn, call: O.some(value) }),
                 inline
-              })
+              }))
             )
           )
         : O.none()

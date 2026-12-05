@@ -67,7 +67,10 @@ export const stringValueOf = (node: Node): O.Option<string> => O.map(decodeStrin
 
 /** A module specifier's text, or "" when the node holds none. */
 export const sourceOf = (statement: Node): string =>
-  O.getOrElse(O.flatMap(child(statement, "source"), stringValueOf), () => "")
+  child(statement, "source").pipe(
+    O.flatMap(stringValueOf),
+    O.getOrElse(() => "")
+  )
 
 /** A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`). */
 export const specifierName = (node: O.Option<Node>): string =>
@@ -638,12 +641,12 @@ export const readStatements = <Form>(input: {
       const module = O.isNone(asTs.failed)
         ? O.some(asTs)
         : O.liftPredicate(parsedAs({ file: "example.tsx", source: example.code }), (read) => O.isNone(read.failed))
-      const statements = O.match(
-        O.flatMap(module, (read) => read.program),
-        {
+      const statements = module.pipe(
+        O.flatMap((read) => read.program),
+        O.match({
           onNone: () => find.inScan(example.code),
           onSome: (program) => find.inTree(program)
-        }
+        })
       )
       for (const { at, form } of statements) found.push({ line: lineOf(at), form, inExample: true })
     }

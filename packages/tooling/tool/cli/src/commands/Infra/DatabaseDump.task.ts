@@ -443,8 +443,8 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       )
     )
   if (!O.exists(exported, (code) => code === 0)) {
-    return yield* unfinished(
-      O.match(exported, {
+    return yield* exported.pipe(
+      O.match({
         onNone: () => ({
           removed: `The export was stopped after ${Duration.toMinutes(exportLimit)} minutes and its file removed. No dump was taken.`,
           why: `The export was stopped after ${Duration.toMinutes(exportLimit)} minutes`
@@ -453,7 +453,8 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
           removed: `wrangler ended with ${code} and the unfinished file was removed. No dump was taken.`,
           why: `wrangler ended with ${code}`
         })
-      })
+      }),
+      unfinished
     )
   }
   yield* fs.chmod(file, 0o600).pipe(

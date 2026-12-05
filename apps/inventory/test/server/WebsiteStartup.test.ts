@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -22,7 +23,7 @@ describe("Website startup", () => {
     "builds on the first request and keeps the app for a later request",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const builds = yield* Ref.make(0)
-      const fetch = makeFetch(Ref.update(builds, (count) => count + 1).pipe(Effect.as(answer)))
+      const fetch = makeFetch(Ref.update(builds, Num.increment).pipe(Effect.as(answer)))
 
       const before = yield* Ref.get(builds)
       expect(before).toBe(0)
@@ -44,7 +45,7 @@ describe("Website startup", () => {
       const started = yield* Deferred.make<void>()
       const finish = yield* Deferred.make<void>()
       const fetch = makeFetch(
-        Ref.update(builds, (count) => count + 1).pipe(
+        Ref.update(builds, Num.increment).pipe(
           Effect.andThen(Deferred.succeed(started, undefined)),
           Effect.andThen(Deferred.await(finish)),
           Effect.as(answer)
@@ -69,7 +70,7 @@ describe("Website startup", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const builds = yield* Ref.make(0)
       const fetch = makeFetch(
-        Ref.updateAndGet(builds, (count) => count + 1).pipe(
+        Ref.updateAndGet(builds, Num.increment).pipe(
           Effect.flatMap((attempt) =>
             attempt === 1 ? Effect.die(Invariant.make({ message: "Website build failed" })) : Effect.succeed(answer)
           )

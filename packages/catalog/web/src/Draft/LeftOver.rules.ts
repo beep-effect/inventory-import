@@ -87,9 +87,9 @@ const decided: {
 const decisionSentenceFor =
   (words: WordsShape) =>
   (change: O.Option<RowDecision>): string =>
-    O.match(
-      O.filter(change, (decision) => !Eq.equals(decision, decisionFromFlags({}))),
-      { onNone: () => words.say(c.NoDecision.make({}), reviewScreen), onSome: decided(words) }
+    change.pipe(
+      O.filter((decision) => !Eq.equals(decision, decisionFromFlags({}))),
+      O.match({ onNone: () => words.say(c.NoDecision.make({}), reviewScreen), onSome: decided(words) })
     )
 
 /** Explain a row’s decision in English. */
@@ -202,12 +202,10 @@ export const lineSentence = (input: {
   }
   const here = A.findFirst(sides, (side) => side.here)
   // A closed tab's decision that is this tab's too (on the line, or on its way) is read once, as this tab's.
-  const mine = O.orElse(
-    O.map(
-      O.filter(here, (own) => Side.isGood(own)),
-      (own) => own.decision
-    ),
-    () => going
+  const mine = here.pipe(
+    O.filter((own) => Side.isGood(own)),
+    O.map((own) => own.decision),
+    O.orElse(() => going)
   )
   const closed = A.filter(
     sides,

@@ -196,9 +196,9 @@ const structuredReview = Effect.fn("DocLoop.structuredReview")(function* (call: 
   // Claude may return a JSON error alongside a nonzero exit.
   const envelope = readEnvelope(answer.stdout)
   if (answer.code !== 0 || O.exists(envelope, (received) => received.is_error || received.subtype !== "success")) {
-    const failure = O.getOrElse(
-      O.map(envelope, (received) => O.getOrElse(received.result, () => received.subtype)),
-      () => diagnostic
+    const failure = envelope.pipe(
+      O.map((received) => O.getOrElse(received.result, () => received.subtype)),
+      O.getOrElse(() => diagnostic)
     )
     return yield* unavailable(
       `The ${call.purpose} failed (Claude Code exit ${answer.code}). ${Str.slice(0, 1000)(failure)}`

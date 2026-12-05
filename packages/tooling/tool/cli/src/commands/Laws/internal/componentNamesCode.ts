@@ -223,12 +223,9 @@ const screenFaults = ({
 }): ReadonlyArray<ComponentNamesAt> => {
   if (A.isReadonlyArrayEmpty(components)) return [ComponentNamesAt.Missing({ line: 1 })]
   // The screen's one component is the one named for the stem; failing that the first it exports, failing that its first.
-  const one = O.orElse(
-    O.orElse(
-      A.findFirst(components, (component) => component.name === stem),
-      () => A.findFirst(components, (component) => A.isReadonlyArrayNonEmpty(component.exports))
-    ),
-    () => A.head(components)
+  const one = A.findFirst(components, (component) => component.name === stem).pipe(
+    O.orElse(() => A.findFirst(components, (component) => A.isReadonlyArrayNonEmpty(component.exports))),
+    O.orElse(() => A.head(components))
   )
   return A.flatMap(components, (component): ReadonlyArray<ComponentNamesAt> => {
     if (!O.exists(one, (chosen) => chosen === component)) return [secondOf(component)]

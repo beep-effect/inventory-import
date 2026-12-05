@@ -28,6 +28,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -293,7 +294,7 @@ export const decisionAgainstMain = (input: {
         FreezeFinding.cases.BodyChanged.make({
           file,
           base,
-          line: now.first + Math.min(index, Math.max(A.length(now.lines) - 1, 0)),
+          line: now.first + Num.clamp(A.length(now.lines) - 1, { minimum: 0, maximum: index }),
           text: O.getOrElse(shown, () => "")
         })
       ]

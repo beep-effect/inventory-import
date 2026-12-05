@@ -158,26 +158,26 @@ const stylesOf = Effect.fnUntraced(function* (input: {
   const formatOf = (id: number): StyleFormat => {
     const known = MutableHashMap.get(formats, id)
     if (O.isSome(known)) return known.value
-    const format = O.orElse(
-      O.map(HashMap.get(codes, id), (code) => XlsxNumberFormat.make({ id, code })),
-      () => XlsxNumberFormat.builtin(id)
+    const format = codes.pipe(
+      HashMap.get(id),
+      O.map((code) => XlsxNumberFormat.make({ id, code })),
+      O.orElse(() => XlsxNumberFormat.builtin(id))
     )
-    const made = O.getOrElse(O.map(format, styleOf), () =>
-      id === 0 ? generalStyle : styleOf(XlsxNumberFormat.make({ id }))
+    const made = format.pipe(
+      O.map(styleOf),
+      O.getOrElse(() => (id === 0 ? generalStyle : styleOf(XlsxNumberFormat.make({ id }))))
     )
     MutableHashMap.set(formats, id, made)
     return made
   }
   const cellXfs = child({ of: root, name: "cellXfs" })
-  const styles = A.map(
-    O.getOrElse(
-      O.map(cellXfs, (of) => children({ of, name: "xf" })),
-      A.empty
-    ),
-    (xf) => {
+  const styles = cellXfs.pipe(
+    O.map((of) => children({ of, name: "xf" })),
+    O.getOrElse(A.empty),
+    A.map((xf) => {
       const id = Number(xf.attributes["numFmtId"] ?? "0")
-      return Number.isInteger(id) && id >= 0 && id <= 65_535 ? formatOf(id) : generalStyle
-    }
+      return Number.isInteger(id) && id >= 0 && id <= 65535 ? formatOf(id) : generalStyle
+    })
   )
   const countOf = (name: string): number => {
     const element = child({ of: root, name })
@@ -368,12 +368,9 @@ export const open = Effect.fnUntraced(function* (input: {
   }
   const links: ReadonlyArray<Relationship> = yield* relationships(workbookPath)
   const pathOfKind = (kind: string): O.Option<string> =>
-    O.filter(
-      O.map(
-        A.findFirst(links, (r) => endsWith(r.type, kind)),
-        (r) => r.path
-      ),
-      (path) => MutableHashSet.has(present, path)
+    A.findFirst(links, (r) => endsWith(r.type, kind)).pipe(
+      O.map((r) => r.path),
+      O.filter((path) => MutableHashSet.has(present, path))
     )
   const stylesPath = pathOfKind("styles")
   const stringsPath = pathOfKind("sharedStrings")
@@ -403,9 +400,9 @@ export const open = Effect.fnUntraced(function* (input: {
   const sheets: Array<SheetEntry> = []
   const names = MutableHashSet.empty<O.Option<XlsxSheetNameKey>>()
   const read = MutableHashSet.make(workbookPath, ...O.toArray(stylesPath), ...O.toArray(stringsPath))
-  for (const sheet of O.getOrElse(
-    O.map(listed, (of) => children({ of, name: "sheet" })),
-    A.empty
+  for (const sheet of listed.pipe(
+    O.map((of) => children({ of, name: "sheet" })),
+    O.getOrElse(A.empty)
   )) {
     const id = attribute({ attributes: sheet.attributes, name: "id" })
     const link = O.flatMap(id, (value) => A.findFirst(links, (r) => r.id === value))

@@ -274,9 +274,9 @@ export const parseFailure = (
   errors: ReadonlyArray<{ readonly message: string; readonly labels: ReadonlyArray<{ readonly start: number }> }>
 ): O.Option<Stopped> =>
   O.map(A.head(errors), (first) => ({
-    at: O.getOrElse(
-      O.map(A.head(first.labels), (label) => label.start),
-      () => 0
+    at: A.head(first.labels).pipe(
+      O.map((label) => label.start),
+      O.getOrElse(() => 0)
     ),
     unread: Unread.cases.Unparsed.make({ message: first.message })
   }))

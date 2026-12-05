@@ -20,12 +20,15 @@ import * as O from "effect/Option"
 export const perKey = <K, A>(make: (key: K) => A): ((key: K) => A) => {
   const made = MutableHashMap.empty<K, A>()
   return (key) =>
-    O.match(MutableHashMap.get(made, key), {
-      onSome: (made) => made,
-      onNone: () => {
-        const atom = make(key)
-        MutableHashMap.set(made, key, atom)
-        return atom
-      }
-    })
+    made.pipe(
+      MutableHashMap.get(key),
+      O.match({
+        onSome: (made) => made,
+        onNone: () => {
+          const atom = make(key)
+          MutableHashMap.set(made, key, atom)
+          return atom
+        }
+      })
+    )
 }

@@ -329,19 +329,22 @@ const tree = {
 
 const extracted = inTree(
   tree,
-  Effect.flatMap(Layer.build(DocExtractorLive), (built) =>
-    Effect.provideContext(
-      Effect.gen(function* () {
-        yield* onMain()
-        const extractor = yield* DocExtractor
-        const packages = yield* extractor.packages
-        const model = yield* extractor.model({
-          packages: A.filter(packages, (pkg) => pkg.dir === "packages/fixture"),
-          generatedAt: O.none()
-        })
-        return yield* S.encodeEffect(DocModel)(model).pipe(Effect.orDie)
-      }),
-      built
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((built) =>
+      Effect.provideContext(
+        Effect.gen(function* () {
+          yield* onMain()
+          const extractor = yield* DocExtractor
+          const packages = yield* extractor.packages
+          const model = yield* extractor.model({
+            packages: A.filter(packages, (pkg) => pkg.dir === "packages/fixture"),
+            generatedAt: O.none()
+          })
+          return yield* S.encodeEffect(DocModel)(model).pipe(Effect.orDie)
+        }),
+        built
+      )
     )
   )
 )

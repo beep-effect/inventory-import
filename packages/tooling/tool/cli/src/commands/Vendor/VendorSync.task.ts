@@ -394,9 +394,9 @@ export const vendorSync: {
     /** The file a `@beep/...` specifier names: none for a package that is not the kit's, a failure for a miss. */
     const resolveSpecifier = (specifier: string): Effect.Effect<O.Option<Chosen>, RepoError> => {
       // A kit package's specifier: its name, and the export subpath the path inside it names (`.` for none).
-      const kit = O.filter(
-        O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.Package),
-        ({ name }) => Str.startsWith("@beep/")(name) && R.has(byName, name)
+      const kit = readModuleSpecifier(specifier).pipe(
+        O.filter(ModuleSpecifierParts.guards.Package),
+        O.filter(({ name }) => Str.startsWith("@beep/")(name) && R.has(byName, name))
       )
       if (O.isNone(kit)) return Effect.succeedNone
       const pkg = kit.value.name
@@ -616,14 +616,13 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
       )
       const manifest = yield* repo.json(ExportsOnly)(repo.join(target, "package.json"))
       const targets = A.map(paths, (path) => `./${path}`)
-      const exports = A.filter(
-        R.toEntries(
-          O.match(manifest.exports, {
-            onNone: () => R.empty<string, unknown>(),
-            onSome: (map): Readonly<Record<string, unknown>> => (P.isObject(map) && !A.isArray(map) ? map : R.empty())
-          })
-        ),
-        (entry): entry is [string, string] => P.isString(entry[1]) && A.contains(targets, entry[1])
+      const exports = manifest.exports.pipe(
+        O.match({
+          onNone: () => R.empty<string, unknown>(),
+          onSome: (map): Readonly<Record<string, unknown>> => (P.isObject(map) && !A.isArray(map) ? map : R.empty())
+        }),
+        R.toEntries,
+        A.filter((entry): entry is [string, string] => P.isString(entry[1]) && A.contains(targets, entry[1]))
       )
       return { files, exports }
     })

@@ -428,7 +428,8 @@ function DataGridViewport<TData extends RowData>({
         const viewportHeight = rowVirtualizerRef.current?.scrollRect?.height ?? 0
         const visibleCount = viewportHeight > 0 ? Math.ceil(viewportHeight / rowSize) + 1 : endIndex - startIndex + 1
         const total = Math.min(count, visibleCount + overscan * 2)
-        const start = Math.max(0, Math.min(startIndex - before, count - total))
+        const lastStart = Math.min(startIndex - before, count - total)
+        const start = Math.max(0, lastStart)
         const indexes: number[] = []
         for (let index = start; index < start + total; index++) {
           indexes.push(index)

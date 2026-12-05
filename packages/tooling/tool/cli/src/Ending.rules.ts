@@ -61,4 +61,4 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
  * @example program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReporting: true }))
  */
 export const sayEnding = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
-  O.match(endingText(cause), { onNone: () => Effect.void, onSome: (text) => Console.error(text) })
+  cause.pipe(endingText, O.match({ onNone: () => Effect.void, onSome: (text) => Console.error(text) }))

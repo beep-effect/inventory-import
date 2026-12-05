@@ -18,9 +18,16 @@ review findings. The [Fallow goal](../goals/fallow-burndown/SPEC.md) records the
 
 ## What the type-check enforces
 
-One profile for the whole repository: the root `tsconfig.base.json`, beep-effect's compiler flags and Effect
-language-service severities copied verbatim (the source commit is in its header comment). Every Effect diagnostic is
-an error and suggestions fail the exit code too. Every package extends it, with no exception and no `overrides`.
+The workspace shares the compiler and Effect diagnostics profile in `tsconfig.base.json`. The pinned Effect
+compiler's schema supplies the rule inventory. The shared profile declares every current rule and gives errors to
+all but the five documented settings for API stability and competing import styles. Every TypeScript project with
+sources inherits the profile with its diagnostics enabled and its override list empty.
+
+`bun run beep laws configs` type-checks the root configuration project and runs Effect diagnostics for the whole
+repository. It compares the files each project actually checked with the TypeScript paths visible to Git, including
+scratch experiments, agent skill scripts, tests and new packages. The CI root laws run it on every change, including
+a change to a project file alone. Add a project with a relative `extends` path to the shared profile or an existing
+project that already inherits it when adding TypeScript in a new folder.
 
 Stage D, every rule off for the vendored components and hooks (`packages/foundation/ui-system/ui/src/components`,
 `packages/foundation/ui-system/ui/src/hooks`), ended on 2026-11-30 (Benjamin,

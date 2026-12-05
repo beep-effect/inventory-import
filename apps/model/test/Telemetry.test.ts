@@ -88,14 +88,16 @@ const boundBy = Effect.fnUntraced(
     })
     yield* layer.pipe(Layer.build, Effect.scoped, Effect.provideService(RuntimeContext, context))
     const outputs = yield* Ref.get(bound)
-    const resolved = yield* Effect.forEach(
-      HashMap.toEntries(outputs),
-      ([key, output]) =>
-        Output.evaluate<unknown, never>(output, {}).pipe(
-          Effect.flatMap(S.decodeUnknownEffect(BoundFromScalar)),
-          Effect.map((value): readonly [string, Bound] => [key, value])
-        ),
-      { concurrency: 1 }
+    const resolved = yield* outputs.pipe(
+      HashMap.toEntries,
+      Effect.forEach(
+        ([key, output]) =>
+          Output.evaluate<unknown, never>(output, {}).pipe(
+            Effect.flatMap(S.decodeUnknownEffect(BoundFromScalar)),
+            Effect.map((value): readonly [string, Bound] => [key, value])
+          ),
+        { concurrency: 1 }
+      )
     )
     return HashMap.fromIterable(resolved)
   },

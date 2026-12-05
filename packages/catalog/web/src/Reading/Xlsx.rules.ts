@@ -212,10 +212,13 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
             !XlsxFormatKind.guards.General(XlsxNumberFormat.kind(cell.format))
           ) {
             const code = cell.format.code
-            O.match(MutableHashMap.get(notShown, code), {
-              onNone: () => MutableHashMap.set(notShown, code, 1),
-              onSome: (count) => MutableHashMap.set(notShown, code, count + 1)
-            })
+            notShown.pipe(
+              MutableHashMap.get(code),
+              O.match({
+                onNone: () => MutableHashMap.set(notShown, code, 1),
+                onSome: (count) => MutableHashMap.set(notShown, code, count + 1)
+              })
+            )
           }
         }
         return cells

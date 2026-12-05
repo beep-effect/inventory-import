@@ -560,14 +560,17 @@ const notationFindings: {
 } = dual(
   4,
   (ast: SchemaAST.AST, context: Context, entry: string, field: O.Option<string>): ReadonlyArray<PointerFinding> =>
-    O.match(O.flatMap(schemaTermOf(ast), context.local), {
-      onNone: () => [],
-      onSome: (local) =>
-        O.match(R.get(context.vocabulary.schemes, local), {
-          onNone: () => [],
-          onSome: (scheme) => schemeNotationFindings(scheme, local, ast, literalsOf(ast), entry, field)
-        })
-    })
+    schemaTermOf(ast).pipe(
+      O.flatMap(context.local),
+      O.match({
+        onNone: () => [],
+        onSome: (local) =>
+          O.match(R.get(context.vocabulary.schemes, local), {
+            onNone: () => [],
+            onSome: (scheme) => schemeNotationFindings(scheme, local, ast, literalsOf(ast), entry, field)
+          })
+      })
+    )
 )
 
 /** P7 on one path: section 4.3's rule, read from the record's class down the path. */
@@ -662,7 +665,10 @@ const pathFindings: {
       ? []
       : [bad(`${last.property}'s domain does not fit ${parent}`)]
     const literals = literalsOf(field.ast)
-    const pointed = O.flatMap(O.flatMap(schemaTermOf(field.ast), context.local), (local) => schemeOf(vocabulary, local))
+    const pointed = schemaTermOf(field.ast).pipe(
+      O.flatMap(context.local),
+      O.flatMap((local) => schemeOf(vocabulary, local))
+    )
     if (Property.guards.Datatype(property)) {
       // Case (a): a literal of the datatype, from a field that is no union of literals.
       const valueFindings = O.isSome(literals)
@@ -678,14 +684,12 @@ const pathFindings: {
         O.isSome(pointed) &&
         O.isSome(literals) &&
         A.every(literals.value, (literal) =>
-          O.match(
-            O.flatMap(R.get(vocabulary.schemes, pointed.value), (scheme) =>
-              R.get(scheme.concepts, notationOf(literal, field.ast))
-            ),
-            {
+          R.get(vocabulary.schemes, pointed.value).pipe(
+            O.flatMap((scheme) => R.get(scheme.concepts, notationOf(literal, field.ast))),
+            O.match({
               onNone: () => false,
               onSome: (concept) => O.isSome(concept.alsoInstanceOf) && concept.alsoInstanceOf.value === range.key
-            }
+            })
           )
         )
     })
@@ -727,7 +731,10 @@ const recordFindings: {
 } = dual(3, (schema: S.Top, context: Context, entry: string): ReadonlyArray<PointerFinding> => {
   const { vocabulary } = context
   const none = O.none<string>()
-  const own = O.flatMap(O.flatMap(schemaTermOf(schema.ast), context.local), (local) => classOf(vocabulary, local))
+  const own = schemaTermOf(schema.ast).pipe(
+    O.flatMap(context.local),
+    O.flatMap((local) => classOf(vocabulary, local))
+  )
   if (O.isNone(own)) {
     return [finding(entry, "P2", none, "the record's schema annotations name no class of the vocabulary")]
   }
@@ -1017,10 +1024,7 @@ const propertiesNamed: {
   (context: Context): (schema: S.Top) => ReadonlyArray<string>
   (schema: S.Top, context: Context): ReadonlyArray<string>
 } = dual(2, (schema: S.Top, context: Context): ReadonlyArray<string> =>
-  A.filterMap(
-    marksNamed(schema),
-    Filter.fromPredicateOption((curie) => context.local(curie))
-  )
+  schema.pipe(marksNamed, A.filterMap(Filter.fromPredicateOption((curie) => context.local(curie))))
 )
 
 /** P12: the collection is an array whose one element is the named variant itself. */
@@ -1033,10 +1037,13 @@ const collectionFindings: {
   const spelling = encodeCollectionReference(entry.of)
   // The element is resolved from the class's own variants, not from Enrolled.data.ts's table, which only P10 reads.
   const element = O.flatMap(R.get(context.enrolled, ownerKey), (owner) =>
-    O.flatMap(ownVariants(owner), (own) =>
-      O.map(
-        A.findFirst(own, ([name]) => name === variant),
-        ([, schema]) => schema
+    owner.pipe(
+      ownVariants,
+      O.flatMap((own) =>
+        O.map(
+          A.findFirst(own, ([name]) => name === variant),
+          ([, schema]) => schema
+        )
       )
     )
   )

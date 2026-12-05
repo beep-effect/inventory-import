@@ -1,6 +1,6 @@
 /**
  * The scratchpad's own configuration, kept here: `scratch new` writes a file that is missing, `scratch check` names one
- * that differs, and the slow test of the templates builds its scratchpad from these texts. So CI reads nothing of the
+ * that differs, and the slow test of the templates builds its scratchpad from these texts. The diagnostics gate also checks the
  * scratchpad (decision "the scratchpad", 2026-11-22, its install: out of the workspaces, its own lock). The
  * package.json is written only when missing: an experiment's libraries change it afterwards.
  *
@@ -45,8 +45,8 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
     text: lines([
       "{",
       "  // One project for every experiment: the repository's profile with nothing turned off, so the type-checker and the",
-      "  // Effect diagnostics say of an experiment what they would say of a package. Nothing but `bun run beep scratch check`",
-      "  // reads it. An experiment may draw a screen, so the browser's types and JSX are on. The scratchpad's own configuration",
+      "  // Effect diagnostics say of an experiment what they would say of a package. Both the configs law and `bun run beep scratch check`",
+      "  // read it. An experiment may draw a screen, so the browser's types and JSX are on. The scratchpad's own configuration",
       "  // files are in it too: the experiments' isolation (their port, their cache) rests on them.",
       '  "extends": "../tsconfig.base.json",',
       '  "$schema": "../node_modules/@effect/tsgo/schema.json",',

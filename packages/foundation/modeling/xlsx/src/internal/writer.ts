@@ -12,6 +12,7 @@ import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -70,9 +71,11 @@ const escaped: {
     else if (cell) {
       const next = O.getOrElse(Str.charCodeAt(text, i + 1), () => 0)
       const previous = i === 0 ? 0 : O.getOrElse(Str.charCodeAt(text, i - 1), () => 0)
-      const high = unit >= 0xd800 && unit <= 0xdbff
-      const low = unit >= 0xdc00 && unit <= 0xdfff
-      const lone = (high && !(next >= 0xdc00 && next <= 0xdfff)) || (low && !(previous >= 0xd800 && previous <= 0xdbff))
+      const high = Num.between(unit, { minimum: 0xd800, maximum: 0xdbff })
+      const low = Num.between(unit, { minimum: 0xdc00, maximum: 0xdfff })
+      const lone =
+        (high && !Num.between(next, { minimum: 0xdc00, maximum: 0xdfff })) ||
+        (low && !Num.between(previous, { minimum: 0xd800, maximum: 0xdbff }))
       if ((unit < 0x20 && unit !== 0x09 && unit !== 0x0a) || unit === 0xfffe || unit === 0xffff || lone) {
         out += `_x${hex(unit)}_`
       } else if (letter === "_" && escapeStartsAt(text, i)) out += "_x005F_"
@@ -162,7 +165,11 @@ export const partsOf = (
       }
     }
   }
-  const styleOf = (id: number): number => O.getOrElse(MutableHashMap.get(styles, id), () => 0)
+  const styleOf = (id: number): number =>
+    styles.pipe(
+      MutableHashMap.get(id),
+      O.getOrElse(() => 0)
+    )
   const custom = A.filter(formats, (format) => format.id >= FIRST_CUSTOM_FORMAT)
   const numFmts = A.isReadonlyArrayEmpty(custom)
     ? ""

@@ -48,10 +48,13 @@ it.each([31, 32])("finds and highlights matches across %s columns", (count) => {
   const end = { rowId: "1", columnId: last }
   const highlights = () =>
     A.sortWith(
-      A.map(A.fromIterable(table.getSearchMatchesByRowId()), ([id, columns]) => ({
-        id,
-        columns: A.sort(columns, Order.String)
-      })),
+      table.getSearchMatchesByRowId().pipe(
+        A.fromIterable,
+        A.map(([id, columns]) => ({
+          id,
+          columns: A.sort(columns, Order.String)
+        }))
+      ),
       (row: { readonly id: string }) => row.id,
       Order.String
     )
@@ -114,7 +117,7 @@ it.each([31, 32])("moves the match and highlight after a committed edit across %
     enableSearch: true,
     onDataChange: dual(2, (data: EditRow[], _details: DataChangeDetails<EditRow>): void => onDataChange(data))
   })
-  const highlights = () => O.map(MutableHashMap.get(table.getSearchMatchesByRowId(), "0"), A.fromIterable)
+  const highlights = () => table.getSearchMatchesByRowId().pipe(MutableHashMap.get("0"), O.map(A.fromIterable))
   table.openSearch()
   table.setSearchQuery("brass")
   expect(table.getSearchMatches()).toEqual([{ rowId: "0", columnId: "first" }])

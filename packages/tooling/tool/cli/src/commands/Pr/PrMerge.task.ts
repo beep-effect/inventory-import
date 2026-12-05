@@ -132,13 +132,14 @@ export const mergeThroughGate = Effect.fn("Pr.merge")(function* (request: {
       Merged: (merged): Effect.Effect<string, RepoError> =>
         Effect.succeed(`pr merge: #${target.number} merged at ${short(merged.commit)}.`),
       Queued: (queued): Effect.Effect<string, RepoError> =>
-        Effect.succeed(
-          O.match(queued.position, {
+        queued.position.pipe(
+          O.match({
             onNone: () =>
               `pr merge: Submitted #${target.number} at head ${short(target.head)}. GitHub still shows it open. Check the merge queue for the result.`,
             onSome: (position) =>
               `pr merge: #${target.number} is in the merge queue at place ${position}, at head ${short(target.head)}: the queue checks it merged with main before it lands. Check the merge queue for the result.`
-          })
+          }),
+          Effect.succeed
         ),
       HeadMoved: (moved): Effect.Effect<string, RepoError> =>
         Effect.fail(pushedSince({ number: target.number, now: moved.head, named: target.head }))

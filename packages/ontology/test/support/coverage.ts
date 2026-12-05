@@ -103,10 +103,9 @@ export const coverageRows = (text: string): ReadonlyArray<Row> =>
     A.filter(sectionLines(text), (line) => Str.startsWith("| `")(line)),
     (line: string) => {
       const cells = Str.split(Str.slice(2, -2)(line), " | ")
-      return A.fromOption(
-        O.map(S.decodeUnknownOption(Cells, { onExcessProperty: "error" })(cells), ([types, field, placedAs]) =>
-          Row.make([namesIn(types), field, namesIn(field), placedAs])
-        )
+      return S.decodeUnknownOption(Cells, { onExcessProperty: "error" })(cells).pipe(
+        O.map(([types, field, placedAs]) => Row.make([namesIn(types), field, namesIn(field), placedAs])),
+        A.fromOption
       )
     }
   )
@@ -117,11 +116,9 @@ export const coverageRows = (text: string): ReadonlyArray<Row> =>
  * other side (`Company.contacts`, `Organization.members`), so neither field has a property of its own.
  */
 const placementOf = (placedAs: string): string =>
-  O.match(
-    O.flatMap(Str.match(/^(?:as `[^`]+`: )?(no term|no property|no path|unplaced|later)/)(placedAs), (found) =>
-      A.get(found, 1)
-    ),
-    { onNone: () => "placed", onSome: (kind) => kind }
+  Str.match(/^(?:as `[^`]+`: )?(no term|no property|no path|unplaced|later)/)(placedAs).pipe(
+    O.flatMap((found) => A.get(found, 1)),
+    O.match({ onNone: () => "placed", onSome: (kind) => kind })
   )
 
 /**
@@ -171,9 +168,9 @@ export const coverageFaults = (input: {
   ])
   const schemes = HashSet.fromIterable(R.keys(vocabulary.schemes))
   const concepts = A.flatMap(R.values(vocabulary.schemes), (scheme) => R.keys(scheme.concepts))
-  const terms = HashSet.union(
-    HashSet.union(classes, properties),
-    HashSet.union(schemes, HashSet.fromIterable(concepts))
+  const terms = classes.pipe(
+    HashSet.union(properties),
+    HashSet.union(HashSet.union(schemes, HashSet.fromIterable(concepts)))
   )
   const isTerm = (name: string) => HashSet.has(terms, name)
   // Every Sutton field the table has a row for, as `Type.field`: what a dotted name in a "Placed as" cell may name.

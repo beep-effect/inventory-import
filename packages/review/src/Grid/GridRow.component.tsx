@@ -205,24 +205,18 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
       ? O.none<ReviewColumn>()
       : A.findFirst(props.allColumns, (column) => O.contains(subject, column.id))
   const bad =
-    O.contains(
-      O.orElse(
-        O.flatMap(shownProblem, (problem) => problem.tone),
-        () => O.map(kind, (kind) => kind.tone)
-      ),
-      "Blocker"
+    shownProblem.pipe(
+      O.flatMap((problem) => problem.tone),
+      O.orElse(() => O.map(kind, (kind) => kind.tone)),
+      O.contains("Blocker")
     ) && !subjectEmpty
   // A row left out for a kept row still offers that row side by side, and a new value for what the two share.
   const offered = props.readOnly ? O.none() : rivalOf(view)
-  const rival = O.flatMap(
-    O.flatMap(
-      O.flatMap(
-        O.orElse(problem, () => offered),
-        (problem) => problem.rivals
-      ),
-      A.head
-    ),
-    actions.peek
+  const rival = problem.pipe(
+    O.orElse(() => offered),
+    O.flatMap((problem) => problem.rivals),
+    O.flatMap(A.head),
+    O.flatMap(actions.peek)
   )
   const firstAction = { "data-first-action": "" }
   // With the caller's own answer for this row, "Leave out" becomes "Other answers": typing, leaving out, the caller's.
@@ -266,15 +260,15 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                 close()
                 actions.accept(view.row.id)
               },
-              all: O.map(
-                O.filter(props.group, (group) => group.rowIds.length >= 2),
-                (group) => ({
+              all: props.group.pipe(
+                O.filter((group) => group.rowIds.length >= 2),
+                O.map((group) => ({
                   count: group.rowIds.length,
                   onAccept: () => {
                     close()
                     props.groupActions.accept(group.id)
                   }
-                })
+                }))
               ),
               onPick: (picked) => {
                 close()
@@ -425,10 +419,13 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
     (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode
   } = dual(3, (asked: O.Option<Problem>, subject: string, guess: O.Option<Fix>): React.ReactNode => {
     if (O.isNone(asked)) return null
-    const label = O.match(HashMap.get(props.labels, subject), {
-      onNone: () => subject,
-      onSome: (label) => label
-    })
+    const label = props.labels.pipe(
+      HashMap.get(subject),
+      O.match({
+        onNone: () => subject,
+        onSome: (label) => label
+      })
+    )
     const own = O.flatMap(props.cellEditor, (editor) =>
       editor({
         row: view.row,
@@ -463,8 +460,8 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
             // A pick with no default: every choice is the same outline button, in the caller's order; a suggestion says so
             // in words and is not chosen for the person.
             const only = Problem.singleChoice(problem.value)
-            return O.some(
-              O.match(only, {
+            return only.pipe(
+              O.match({
                 onSome: (only) => (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -511,7 +508,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                                 actions.edit(view.row.id, column, pick.value)
                               }}
                             >
-                              {/* A suggestion's reason can be long: it wraps inside its button, never past the panel. */}
+                              /* A suggestion's reason can be long: it wraps inside its button, never past the panel. */
                               <span className="py-1.5 whitespace-normal">{Choice.buttonText(pick)}</span>
                             </Button>
                           ))}
@@ -520,10 +517,11 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                     )}
                   </Overlay>
                 )
-              })
+              }),
+              O.some
             )
           },
-          Guess: ({ column, fix }) => O.fromNullOr(typeIt(problem, column, O.some(fix))),
+          Guess: ({ column, fix }) => problem.pipe(typeIt(column, O.some(fix)), O.fromNullOr),
           Choose: ({ fix, choices }) =>
             O.some(
               <ButtonGroup aria-label={say(c.ChooseFor.make({ name }))} className="min-w-32 shrink">
@@ -553,7 +551,7 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                 onSelect={() => actions.accept(view.row.id)}
               />
             ),
-          Type: ({ column }) => O.fromNullOr(typeIt(problem, column, O.none())),
+          Type: ({ column }) => problem.pipe(typeIt(column, O.none()), O.fromNullOr),
           None: () => O.none()
         })
 
@@ -678,10 +676,13 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
         {props.readOnly || RowView.isAnyOf(["Stored", "Cannot"])(view) ? null : O.isSome(leftOutReasonOf(view)) ? (
           <span className="flex items-center justify-end gap-1">
             {compare}
-            {O.match(O.flatMap(offered, Problem.columnOf), {
-              onNone: () => null,
-              onSome: (column) => typeIt(offered, column, O.none())
-            })}
+            {offered.pipe(
+              O.flatMap(Problem.columnOf),
+              O.match({
+                onNone: () => null,
+                onSome: (column) => typeIt(offered, column, O.none())
+              })
+            )}
           </span>
         ) : (
           <span className="flex items-center justify-end gap-1">
@@ -725,10 +726,13 @@ export const GridRow = React.memo(function GridRow(props: GridRowProps) {
                               onSome: (present) => (
                                 <EditForm
                                   key="type"
-                                  label={O.match(HashMap.get(props.labels, present), {
-                                    onNone: () => present,
-                                    onSome: (label) => label
-                                  })}
+                                  label={props.labels.pipe(
+                                    HashMap.get(present),
+                                    O.match({
+                                      onNone: () => present,
+                                      onSome: (label) => label
+                                    })
+                                  )}
                                   size="sm"
                                   value=""
                                   onSave={(next) => {

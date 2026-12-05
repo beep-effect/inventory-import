@@ -91,8 +91,8 @@ const inFiles: {
 } = dual(
   2,
   <A>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<A>): Effect.Effect<A, FileNotKept> =>
-    Effect.scoped(
-      Effect.flatMap(openFiles, (db) =>
+    openFiles.pipe(
+      Effect.flatMap((db) =>
         Effect.callback<A, FileNotKept>((resume) => {
           const started = O.liftThrowable(() => {
             const transaction = db.transaction(files, mode)
@@ -120,7 +120,8 @@ const inFiles: {
             if (!finished) O.liftThrowable(() => transaction.abort())()
           })
         })
-      )
+      ),
+      Effect.scoped
     )
 )
 

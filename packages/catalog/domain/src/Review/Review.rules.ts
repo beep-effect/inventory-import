@@ -14,6 +14,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -149,17 +150,20 @@ export const ruleFixes: RuleFixMode = "Apply"
  * @category formatting
  */
 export const rowPlace = (input: { readonly rowNumber: number; readonly label: O.Option<string> }): string =>
-  O.match(O.filter(input.label, Str.isNonEmpty), {
-    onNone: () => `${input.rowNumber}`,
-    onSome: (label) => `${input.rowNumber} · ${label}`
-  })
+  input.label.pipe(
+    O.filter(Str.isNonEmpty),
+    O.match({
+      onNone: () => `${input.rowNumber}`,
+      onSome: (label) => `${input.rowNumber} · ${label}`
+    })
+  )
 
 /** Where an item of the file is, for a sentence: its row, and its word when its row holds several. */
 const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowPart> }) => ({
   rowNumber: row.rowNumber,
-  label: O.filter(
-    O.map(row.part, (part) => part.label),
-    Str.isNonEmpty
+  label: row.part.pipe(
+    O.map((part) => part.label),
+    O.filter(Str.isNonEmpty)
   )
 })
 
@@ -1278,8 +1282,8 @@ export const review = (input: {
             : O.match(entry.item, { onNone: () => Standing.Waiting(), onSome: (item) => Standing.Ready({ item }) })
     const reason = Standing.$match(standing, {
       Out: () =>
-        O.some(
-          O.match(keeper, {
+        keeper.pipe(
+          O.match({
             onNone: () => RowReason.cases.LeftOut.make({}),
             onSome: (kept) =>
               leftOutForKept({
@@ -1287,7 +1291,8 @@ export const review = (input: {
                 kept: RowLocation.make(placeOf(kept.row)),
                 copy: sameValues(entry.values, kept.values)
               })
-          })
+          }),
+          O.some
         ),
       Already: () =>
         O.some(
@@ -1299,9 +1304,9 @@ export const review = (input: {
         ),
       // A row that waits with no problem left still has a reason: one that does not read as an item.
       Waiting: () =>
-        O.orElse(
-          O.map(A.head(problems), (problem) => problem.reason),
-          () => O.some(unreadReason)
+        A.head(problems).pipe(
+          O.map((problem) => problem.reason),
+          O.orElse(() => O.some(unreadReason))
         ),
       Ready: () => O.none()
     })
@@ -1372,7 +1377,7 @@ export const review = (input: {
     },
     fixed: {
       rows: A.countBy(byRule, (cells) => cells > 0),
-      cells: A.reduce(byRule, 0, (total, cells) => total + cells)
+      cells: Num.sumAll(byRule)
     },
     sums: {
       fileStockValue: stockValue(rows),
@@ -1414,12 +1419,11 @@ export const recheckRow = (input: {
       const text = O.match(R.get(row.values, field), { onNone: () => emptyText, onSome: identity })
       return text === known.value.file[field] ? text : canonical(field, text)
     })
-    const rivals = A.map(
-      A.filter(
-        O.match(R.get(byKey, `sku:${skuKey({ sku: values.sku })}`), { onNone: A.empty, onSome: identity }),
-        (other) => other.id !== row.id
-      ),
-      (other) => ({ id: other.id, place: placeOf(other), same: sameValues(values, other.file) })
+    const rivals = R.get(byKey, `sku:${skuKey({ sku: values.sku })}`).pipe(
+      O.toArray,
+      A.flatten,
+      A.filter((other) => other.id !== row.id),
+      A.map((other) => ({ id: other.id, place: placeOf(other), same: sameValues(values, other.file) }))
     )
     return A.head(problemsOf(known.value, ctx, values, rivals, O.none()))
   }

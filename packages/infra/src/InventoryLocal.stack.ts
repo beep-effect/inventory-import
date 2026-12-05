@@ -114,7 +114,7 @@ export const devState = Layer.effect(
   State,
   Effect.gen(function* () {
     const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
-    return yield* Effect.cached(Effect.provideContext(devStateOf, context))
+    return yield* devStateOf.pipe(Effect.provideContext(context), Effect.cached)
   })
 )
 
@@ -165,9 +165,9 @@ const linkedWorktree = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const root = path.resolve(import.meta.dirname, "../../..")
   const git = yield* Effect.option(fs.stat(path.join(root, ".git")))
-  return O.as(
-    O.filter(git, (entry) => entry.type === "File"),
-    root
+  return git.pipe(
+    O.filter((entry) => entry.type === "File"),
+    O.as(root)
   )
 })
 

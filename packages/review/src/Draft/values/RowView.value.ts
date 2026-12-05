@@ -119,9 +119,9 @@ export const proposedMark: {
   (column: O.Option<ColumnKey>): (view: RowView) => O.Option<CellMark.Proposed>
   (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed>
 } = dual(2, (view: RowView, column: O.Option<ColumnKey>): O.Option<CellMark.Proposed> =>
-  O.filter(
-    O.flatMap(column, (key) => R.get(view.marks, key)),
-    CellMark.guards.Proposed
+  column.pipe(
+    O.flatMap((key) => R.get(view.marks, key)),
+    O.filter(CellMark.guards.Proposed)
   )
 )
 

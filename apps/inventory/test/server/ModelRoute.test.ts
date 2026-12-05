@@ -13,6 +13,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { expect, layer } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -83,7 +84,7 @@ const RecordingModels = Layer.sync(Models, () => {
 const CountingSessions = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
     function* (): Effect.fn.Return<SessionVerdict, NotSignedIn> {
-      MutableRef.update(lookups, (n) => n + 1)
+      MutableRef.update(lookups, Num.increment)
       if (!MutableRef.get(someoneSignedIn))
         return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       const at = yield* DateTime.now

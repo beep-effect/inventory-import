@@ -217,15 +217,21 @@ const selectRowState: {
       editingColumnId: editingCell?.rowId === rowId ? editingCell.columnId : null,
       cellSelectionKey:
         !isRowSelected && getHasKeys(state.rowSelection) ? "" : getRowCellSelectionKey(cellSelectionBounds, rowIndex),
-      searchMatchColumns: O.match(MutableHashMap.get(table.getSearchMatchesByRowId(), rowId), {
-        onNone: () => null,
-        onSome: identity
-      }),
+      searchMatchColumns: table.getSearchMatchesByRowId().pipe(
+        MutableHashMap.get(rowId),
+        O.match({
+          onNone: () => null,
+          onSome: identity
+        })
+      ),
       activeSearchColumnId: activeSearchMatch?.rowId === rowId ? activeSearchMatch.columnId : null,
-      presenceColumns: O.match(MutableHashMap.get(table.getCellPresenceByRowId(), rowId), {
-        onNone: () => null,
-        onSome: identity
-      }),
+      presenceColumns: table.getCellPresenceByRowId().pipe(
+        MutableHashMap.get(rowId),
+        O.match({
+          onNone: () => null,
+          onSome: identity
+        })
+      ),
       isRowSelected
     }
   }
@@ -345,7 +351,7 @@ function DataGridRowContent<TData extends RowData>({
             presence={
               presenceColumns === null
                 ? null
-                : O.match(HashMap.get(presenceColumns, columnId), { onNone: () => null, onSome: identity })
+                : presenceColumns.pipe(HashMap.get(columnId), O.match({ onNone: () => null, onSome: identity }))
             }
             readOnly={HashSet.has(readOnlyColumnIds, columnId)}
             pinned={pinned}

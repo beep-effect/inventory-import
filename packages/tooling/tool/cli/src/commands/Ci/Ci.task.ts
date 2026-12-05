@@ -226,7 +226,7 @@ export const ledgerBaseStep = Effect.fn("Ci.ledgerBase")(function* (): Effect.fn
     onSome: (name) => github.passingPushHeads({ branch: name, limit: name === "main" ? 20 : 1 })
   }).pipe(
     Effect.catch((error) =>
-      Effect.andThen(Effect.andThen(Console.error(error.message), Console.log(ghWarning)), Effect.succeed([]))
+      Console.error(error.message).pipe(Effect.andThen(Console.log(ghWarning)), Effect.andThen(Effect.succeed([])))
     )
   )
   const files = yield* treeFiles("HEAD")

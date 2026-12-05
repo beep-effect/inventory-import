@@ -428,8 +428,9 @@ layer(App)("the API over HTTP", (it) => {
             ["/api/v1/assistant/view", "post"]
           ] as const,
           ([path, method]) =>
-            O.exists(O.flatMap(R.get(spec.paths, path), R.get(method)), (operation) =>
-              R.has(operation.responses, "400")
+            R.get(spec.paths, path).pipe(
+              O.flatMap(R.get(method)),
+              O.exists((operation) => R.has(operation.responses, "400"))
             )
         )
       ).toEqual([false, true])

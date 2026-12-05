@@ -223,22 +223,11 @@
       ],
       "outputs": []
     },
-    // The root's own .ts files and each package's vitest.config.ts type-check (tsconfig.config.json). Only the
-    // linter of `deprecated:check` reads that project otherwise, and an import that does not resolve there would
-    // hide a deprecated call.
+    // Type-check the configuration sources and verify every Git-visible TypeScript file has an Effect diagnostics
+    // project. The file inventory depends on Git's index and ignore rules, so a cached pass cannot prove coverage.
     "configs:check": {
       "dependsOn": ["@inventory/patches#patches:installed"],
-      "inputs": [
-        "$TURBO_ROOT$/tsconfig.config.json",
-        "$TURBO_ROOT$/tsconfig.base.json",
-        "$TURBO_ROOT$/*.ts",
-        "$TURBO_ROOT$/packages/**/*.{ts,tsx}",
-        "$TURBO_ROOT$/packages/**/package.json",
-        "!$TURBO_ROOT$/packages/**/{node_modules,dist}/**",
-        "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/bun.lock",
-        "$TURBO_ROOT$/turbo.json"
-      ],
+      "cache": false,
       "outputs": []
     },
     // Scan git-visible text for unresolved conflict markers. Every file is an input.
@@ -1168,10 +1157,11 @@
       ],
       "outputs": []
     },
-    // This package's fast tests read the lint profiles, manifests and sources below besides its own files.
+    // This package's fast tests read the compiler and lint profiles, manifests and sources below besides its own files.
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
         "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",

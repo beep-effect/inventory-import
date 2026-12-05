@@ -364,7 +364,10 @@ describe("the codecs", () => {
   it.effect(
     "one sheet's rows under its first row's headings, through a row schema",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxParseError> {
-      const codec = Xlsx.bind(Xlsx.sheetFromBytes(Item, { sheet: "Items", header: "First" }, XlsxCodecOptions.default))
+      const codec = Item.pipe(
+        Xlsx.sheetFromBytes({ sheet: "Items", header: "First" }, XlsxCodecOptions.default),
+        Xlsx.bind
+      )
       const items = [
         Item.make({
           SKU: XlsxText.make({ text: "BRK-040" }),
@@ -412,7 +415,7 @@ describe("the codecs", () => {
       const input = { sheet: "Items", header: "First" } as const
       const options = XlsxCodecOptions.default
       const records = Xlsx.bind(Xlsx.recordsFromBytes(input, options))
-      const items = Xlsx.bind(Xlsx.sheetFromBytes(Item, input, options))
+      const items = Item.pipe(Xlsx.sheetFromBytes(input, options), Xlsx.bind)
       const bytes = yield* records.encode([
         {
           SKU: XlsxText.make({ text: "BRK-040" }),

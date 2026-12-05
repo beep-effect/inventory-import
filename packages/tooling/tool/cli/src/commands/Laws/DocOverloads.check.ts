@@ -355,7 +355,10 @@ export const memberOverloads = (input: {
             form,
             arity: call.getParameters().length,
             offset: declaration?.getSourceFile() === source ? declaration.getStart() : member.getStart(),
-            lead: O.getOrNull(O.flatMap(block, (b) => O.fromNullishOr(b.description.lead))),
+            lead: block.pipe(
+              O.flatMap((b) => O.fromNullishOr(b.description.lead)),
+              O.getOrNull
+            ),
             examples: O.match(block, { onSome: (b) => b.examples, onNone: () => [] })
           }
         })
@@ -370,7 +373,10 @@ export const memberOverloads = (input: {
             ? { moduleName, path: [...namespace, owner, name] }
             : { moduleName, path: [...namespace, owner], instanceMember: name },
           offset: member.getStart(),
-          lead: O.getOrNull(O.flatMap(shared, (b) => O.fromNullishOr(b.description.lead))),
+          lead: shared.pipe(
+            O.flatMap((b) => O.fromNullishOr(b.description.lead)),
+            O.getOrNull
+          ),
           signatures,
           requireForms: true
         })

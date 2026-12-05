@@ -239,12 +239,10 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
     HashMap.set(
       map,
       claim.by,
-      A.append(
-        pipe(
-          HashMap.get(map, claim.by),
-          O.getOrElse(() => A.empty<string>())
-        ),
-        claim.old
+      map.pipe(
+        HashMap.get(claim.by),
+        O.getOrElse(() => A.empty<string>()),
+        A.append(claim.old)
       )
     )
   )

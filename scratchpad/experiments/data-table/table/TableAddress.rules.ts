@@ -296,17 +296,10 @@ const conditionOfText = (
   // A value read as the column's data type, and one of its codes where the property lists them.
   const codes = column.property.definition.options
   const read = (typed: string): Result.Result<ScalarValue, string> =>
-    Result.flatMap(
-      Result.mapError(operandOf(column, typed), (kind) => `${column.property.name}: "${typed}" is not ${aKind(kind)}`),
-      (value) =>
-        O.match(codes, {
-          onNone: () => Result.succeed(value),
-          onSome: (listed) =>
-            A.contains(listed, value)
-              ? Result.succeed(value)
-              : Result.fail(`${column.property.name}: "${typed}" is not one of its values`)
-        })
-    )
+    operandOf(column, typed).pipe(Result.mapError(kind => `${column.property.name}: "${typed}" is not ${aKind(kind)}`), Result.flatMap(value => O.match(codes, {
+    onNone: () => Result.succeed(value),
+    onSome: listed => A.contains(listed, value) ? Result.succeed(value) : Result.fail(`${column.property.name}: "${typed}" is not one of its values`)
+})))
   if (isNoValue(operator)) {
     return O.isNone(rest)
       ? Result.succeed(Condition.cases.None.make({ property, operator }))
@@ -354,7 +347,7 @@ const encodeFilterJson = S.encodeResult(FilterJson)
 const decodeFilterJson = S.decodeUnknownResult(FilterJson)
 
 const filterText = (filter: ObjectFilter): O.Option<string> =>
-  O.map(Result.getSuccess(encodeFilterJson(filter)), (json) => Base64Url.encode(json))
+  encodeFilterJson(filter).pipe(Result.getSuccess, O.map(json => Base64Url.encode(json)))
 
 // The longest `where` read: today's keys are short, and a longer one is refused before it is decoded, so no nesting
 // can run the decoder out of stack.
@@ -499,7 +492,7 @@ const writeCompact = (query: TableQuery, options: QueryAddressOptions, compactSo
           keyOf(options.prefix, "sort"),
           compactSort
             ? sortText(query.orderBy)
-            : O.getOrElse(Result.getSuccess(encodeOrderingJson(query.orderBy)), () => "[]")
+            : encodeOrderingJson(query.orderBy).pipe(Result.getSuccess, O.getOrElse(() => "[]"))
         ]
       ]
   const search: ReadonlyArray<AddressEntry> = Str.isEmpty(query.search)
@@ -568,7 +561,7 @@ export const readQuery: {
       A.findFirst(options.columns, (column) => keyOf(options.prefix, column.property.name) === key),
       {
         onNone: () => Result.failVoid,
-        onSome: (column) => Result.succeed(Result.map(conditionOfText(column, text), toFilter))
+        onSome: (column) => conditionOfText(column, text).pipe(Result.map(toFilter), Result.succeed)
       }
     )
   )
@@ -601,7 +594,7 @@ export const readQuery: {
     onSome: (text) => A.map(readList(text), (item) => withinOfText(item, options))
   })
   const ranges = A.dedupeWith(A.getSuccesses(within), (a, b) => a.property === b.property)
-  const joined = O.getOrElse(O.flatMap(join, Result.getSuccess), () => "And" as const)
+  const joined = join.pipe(O.flatMap(Result.getSuccess), O.getOrElse(() => "And" as const))
   const fromWhole = O.flatMap(whole, Result.getSuccess)
   const read = A.getSuccesses(chips)
   const where: O.Option<ObjectFilter> = O.match(fromWhole, {
@@ -620,12 +613,12 @@ export const readQuery: {
       )
     : []
   const failure = <A>(found: O.Option<Result.Result<A, string>>): ReadonlyArray<string> =>
-    O.match(O.flatMap(found, Result.getFailure), { onNone: () => [], onSome: A.of })
+    found.pipe(O.flatMap(Result.getFailure), O.match({ onNone: () => [], onSome: A.of }))
   return {
     value: TableQuery.make({
       where,
-      orderBy: O.getOrElse(O.flatMap(sort, Result.getSuccess), () => []),
-      search: O.getOrElse(O.flatMap(search, Result.getSuccess), () => ""),
+      orderBy: sort.pipe(O.flatMap(Result.getSuccess), O.getOrElse(() => [])),
+      search: search.pipe(O.flatMap(Result.getSuccess), O.getOrElse(() => "")),
       within: ranges
     }),
     refused: A.flatten([
@@ -690,11 +683,11 @@ const pinsOf = (view: TableView): ReadonlyArray<string> =>
 
 // Each formatted column as `<column>.<choice id>`; an id holds dots of its own, so it is read back at the first one.
 const formatsOf = (view: TableView): ReadonlyArray<string> =>
-  A.flatMap(view.columns, (column) => A.map(O.toArray(column.format), (id) => `${column.property}.${id}`))
+  A.flatMap(view.columns, (column) => column.format.pipe(O.toArray, A.map(id => `${column.property}.${id}`)))
 
 // Each column with a calculation under it as `<column>.<calculation>` (`unitCost.Sum`).
 const totalsOf = (view: TableView): ReadonlyArray<string> =>
-  A.flatMap(view.columns, (column) => A.map(O.toArray(column.total), (total) => `${column.property}.${total}`))
+  A.flatMap(view.columns, (column) => column.total.pipe(O.toArray, A.map(total => `${column.property}.${total}`)))
 
 /** The `coverage` key's one value: the coverage line is on. */
 const coverageOn = "on"
@@ -732,13 +725,7 @@ const orderFromPins = (view: TableView, base: TableView): ReadonlyArray<string> 
         columns: A.map(base.columns, (column) =>
           ColumnView.make({
             ...column,
-            pin: O.getOrElse(
-              O.map(
-                A.findFirst(view.columns, (found) => found.property === column.property),
-                (found) => found.pin
-              ),
-              () => column.pin
-            )
+            pin: A.findFirst(view.columns, found => found.property === column.property).pipe(O.map(found => found.pin), O.getOrElse(() => column.pin))
           })
         )
       })
@@ -852,9 +839,7 @@ export const readView: {
   const known = (name: string) => A.some(options.base.columns, (column) => column.property === name)
   // `hide` names every hidden column; `show` the columns shown that the table opened hidden.
   const shown = O.map(at("show"), namesOf)
-  const hidden = O.orElse(O.map(at("hide"), namesOf), () =>
-    O.map(shown, (names) => A.filter(hiddenOf(options.base), (name) => !A.contains(names, name)))
-  )
+  const hidden = at("hide").pipe(O.map(namesOf), O.orElse(() => O.map(shown, names => A.filter(hiddenOf(options.base), name => !A.contains(names, name)))))
   // Decided (a link cannot pin a column to the end): `<column>.end` is refused with a note, unless the table's own
   // definition holds that column at the end, which the address then only repeats; `<column>.start` of such a column
   // cannot move it, so it is refused with a note too.
@@ -972,10 +957,7 @@ export const readView: {
       ),
       A.filter(options.base.columns, (column) => !A.contains(names, column.property))
     )
-  const ordered: A.NonEmptyReadonlyArray<ColumnView> = O.getOrElse(
-    O.filter(O.map(O.map(ordering, A.getSuccesses), named), A.isReadonlyArrayNonEmpty),
-    () => options.base.columns
-  )
+  const ordered: A.NonEmptyReadonlyArray<ColumnView> = ordering.pipe(O.map(A.getSuccesses), O.map(named), O.filter(A.isReadonlyArrayNonEmpty), O.getOrElse(() => options.base.columns))
   const isWidth = S.is(ColumnWidth)
   const sizes = O.map(at("width"), (text) =>
     A.map(namesOf(text), (part, index): Result.Result<readonly [string, ColumnWidth], string> => {
@@ -999,13 +981,7 @@ export const readView: {
       width: O.match(sized, {
         onNone: () => column.width,
         onSome: (found) =>
-          O.orElse(
-            O.map(
-              A.findFirst(found, ([name]) => name === column.property),
-              ([, pixels]) => pixels
-            ),
-            () => column.width
-          )
+          A.findFirst(found, ([name]) => name === column.property).pipe(O.map(([, pixels]) => pixels), O.orElse(() => column.width))
       })
     })
   )
@@ -1022,13 +998,7 @@ export const readView: {
           pin: O.match(pinned, {
             onNone: () => column.pin,
             onSome: (found) =>
-              ColumnPin.is.End(column.pin) ? column.pin : O.getOrElse(
-                O.map(
-                  A.findFirst(found, ([name]) => name === column.property),
-                  ([, pin]) => pin
-                ),
-                (): ColumnPin => "None"
-              )
+              ColumnPin.is.End(column.pin) ? column.pin : A.findFirst(found, ([name]) => name === column.property).pipe(O.map(([, pin]) => pin), O.getOrElse((): ColumnPin => "None"))
           }),
           format: O.match(formatted, {
             onNone: () => column.format,
@@ -1048,8 +1018,8 @@ export const readView: {
           })
         })
       ),
-      coverage: O.match(O.flatMap(coverage, O.getSuccess), { onNone: () => options.base.coverage, onSome: (on) => on }),
-      typeIcons: O.match(O.flatMap(icons, O.getSuccess), { onNone: () => options.base.typeIcons, onSome: (on) => on }),
+      coverage: coverage.pipe(O.flatMap(O.getSuccess), O.match({ onNone: () => options.base.coverage, onSome: on => on })),
+      typeIcons: icons.pipe(O.flatMap(O.getSuccess), O.match({ onNone: () => options.base.typeIcons, onSome: on => on })),
       groupBy: O.getOrElse(grouped, () => options.base.groupBy),
       closed: O.getOrElse(closed, () => options.base.closed)
       })

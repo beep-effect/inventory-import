@@ -171,11 +171,14 @@ export const fillSpanish = Effect.fn("I18n.fillSpanish")(function* (
   const context = yield* Layer.build(layer)
   yield* translate({ rows, terms }).pipe(Effect.provideContext(context))
   yield* publishTranslations({
-    files: A.map(A.fromIterable(files), ([path, row]) => ({
-      path,
-      original: row.original,
-      translated: row.file.getFullText()
-    })),
+    files: files.pipe(
+      A.fromIterable,
+      A.map(([path, row]) => ({
+        path,
+        original: row.original,
+        translated: row.file.getFullText()
+      }))
+    ),
     sources: A.dedupe(A.flatMap(rows, (row) => row.sources))
   })
   yield* Console.log(`Filled ${rows.length} Spanish entries in ${HashMap.size(files)} files.`)

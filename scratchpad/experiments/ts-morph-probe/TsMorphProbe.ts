@@ -13,9 +13,11 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
 import * as Str from "effect/String"
-import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
-import { dirname, join, relative } from "node:path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as S from "effect/Schema"
+
+import { dirname, join, relative } from "@beep/utils/Path"
 import type { Node as MorphNode, SourceFile } from "ts-morph"
 import { Node, Project, ts } from "ts-morph"
 
@@ -85,34 +87,27 @@ const ownSources = PathFilter.select([
 
 const isOwnSource = (file: string): boolean => !PathFilter.excludes(ownSources, file)
 
-const gitFiles = (root: string, pathspec: ReadonlyArray<string>): ReadonlyArray<string> =>
-  pipe(
-    execFileSync("git", ["-C", root, "ls-files", "--", ...pathspec], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
-    Str.split("\n"),
-    A.filter(Str.isNonEmpty)
-  )
-
 /** The packages under `packages/` and `apps/`: every folder with a `package.json` and a `tsconfig.json`. */
-const packageDirs = (root: string): ReadonlyArray<string> =>
+const packageDirs = (root: string, files: ReadonlyArray<string>): ReadonlyArray<string> =>
   pipe(
-    gitFiles(root, ["packages/**/package.json", "apps/**/package.json"]),
+    A.filter(files, (file) => /^(packages|apps)\/.+\/package\.json$/.test(file)),
     A.map(dirname),
-    A.filter((dir) => existsSync(join(root, dir, "tsconfig.json"))),
+    A.filter((dir) => ts.sys.fileExists(join(root, dir, "tsconfig.json"))),
     A.sort((a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0))
   )
 
-interface VendorManifest {
-  readonly files?: ReadonlyArray<{ readonly path: string }>
-}
+const vendorManifest = S.Struct({
+  files: S.Struct({ path: S.String }).pipe(S.Array, S.optionalKey)
+}).pipe(S.fromJsonString, S.decodeEffect)
+const packageVersion = S.Struct({ version: S.String }).pipe(S.fromJsonString, S.decodeEffect)
 
-const kitFiles = (root: string): ReadonlyArray<string> =>
-  pipe(
-    gitFiles(root, ["packages/**/vendor.json"]),
-    A.flatMap((manifest) => {
-      const parsed: VendorManifest = JSON.parse(readFileSync(join(root, manifest), "utf8"))
-      return A.map(parsed.files ?? [], (entry) => join(dirname(manifest), entry.path))
-    })
-  )
+const kitFiles = (root: string, files: ReadonlyArray<string>) => Effect.forEach(
+  A.filter(files, (file) => /^packages\/.+\/vendor\.json$/.test(file)),
+  (manifest: string) => vendorManifest(ts.sys.readFile(join(root, manifest)) ?? "").pipe(
+    Effect.map((parsed) => A.map(parsed.files ?? [], (entry) => join(dirname(manifest), entry.path)))
+  ),
+  { concurrency: 1 }
+).pipe(Effect.map(A.flatten))
 
 interface TsConfigShape {
   readonly references?: ReadonlyArray<{ readonly path: string }>
@@ -120,9 +115,9 @@ interface TsConfigShape {
 
 /** A tsconfig and every tsconfig it references, depth first, each once. */
 const projectConfigs = (configPath: string, seen: Array<string> = []): ReadonlyArray<string> => {
-  if (seen.includes(configPath) || !existsSync(configPath)) return []
+  if (seen.includes(configPath) || !ts.sys.fileExists(configPath)) return []
   seen.push(configPath)
-  const text = readFileSync(configPath, "utf8")
+  const text = ts.sys.readFile(configPath) ?? ""
   const parsed = ts.parseConfigFileTextToJson(configPath, text)
   const config: TsConfigShape = parsed.config ?? {}
   const references = A.flatMap(config.references ?? [], (reference) => {
@@ -276,22 +271,21 @@ const readFile = (file: SourceFile, project: Project, projectName: string, root:
       A.take(3),
       A.map(
         (diagnostic) =>
-          `TS${diagnostic.getCode()} line ${diagnostic.getLineNumber() ?? 0}: ${ts.flattenDiagnosticMessageText(diagnostic.getMessageText() as string | ts.DiagnosticMessageChain, " ").slice(0, 240)}`
+          `TS${diagnostic.getCode()} line ${diagnostic.getLineNumber() ?? 0}: ${Str.slice(ts.flattenDiagnosticMessageText(diagnostic.getMessageText() as string | ts.DiagnosticMessageChain, " "), 0, 240)}`
       )
     )
   }
 }
 
 /** Run the probe over the repository at `root`. */
-const probe = (root: string): Omit<ProbeResult, "millis"> => {
-  const kit = kitFiles(root)
-  const packages = packageDirs(root)
+const probe = (root: string, tracked: ReadonlyArray<string>, kit: ReadonlyArray<string>, tsMorph: string): Omit<ProbeResult, "millis"> => {
+  const packages = packageDirs(root, tracked)
   const readings: Array<FileReading> = []
   const failures: Array<FileFailure> = []
   let projects = 0
   let files = 0
   for (const dir of packages) {
-    const own = A.filter(gitFiles(root, [dir]), (file) => isOwnSource(file) && !kit.includes(file))
+    const own = A.filter(tracked, (file) => Str.startsWith(dir + "/")(file) && isOwnSource(file) && !kit.includes(file))
     // A file of a nested package belongs to that package, not to this one.
     const nested = A.filter(packages, (other) => other !== dir && Str.startsWith(`${dir}/`)(other))
     const mine = A.filter(own, (file) => !A.some(nested, (other) => Str.startsWith(`${other}/`)(file)))
@@ -325,7 +319,7 @@ const probe = (root: string): Omit<ProbeResult, "millis"> => {
   }
   return {
     typescript: ts.version,
-    tsMorph: JSON.parse(readFileSync(join(root, "node_modules/ts-morph/package.json"), "utf8")).version,
+    tsMorph,
     packages: packages.length,
     projects,
     files,
@@ -337,6 +331,13 @@ const probe = (root: string): Omit<ProbeResult, "millis"> => {
 
 /** The probe as an Effect, for the test. */
 export const runProbe = Effect.fn("TsMorphProbe.runProbe")(function* (root: string) {
-  const [elapsed, result] = yield* Effect.timed(Effect.sync(() => probe(root)))
+  const [elapsed, result] = yield* Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const listed = yield* spawner.string(ChildProcess.make("git", ["-C", root, "ls-files", "-z"]))
+    const tracked = Str.split(listed, "\0")
+    const kit = yield* kitFiles(root, tracked)
+    const manifest = yield* packageVersion(ts.sys.readFile(join(root, "node_modules/ts-morph/package.json")) ?? "")
+    return probe(root, tracked, kit, manifest.version)
+  }).pipe(Effect.timed)
   return { ...result, millis: Math.trunc(Duration.toMillis(elapsed)) }
 })

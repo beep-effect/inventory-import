@@ -289,10 +289,13 @@ export const hostSampleOf = (input: {
       swapTotalKib: yield* kib("SwapTotal"),
       swapFreeKib: yield* kib("SwapFree"),
       load1: yield* O.flatMap(A.head(Str.split(" ")(Str.trim(input.loadavg))), fraction),
-      ...O.match(O.flatMap(input.pressure, someAvg10), {
-        onNone: () => ({}),
-        onSome: (memoryPressure10) => ({ memoryPressure10 })
-      })
+      ...input.pressure.pipe(
+        O.flatMap(someAvg10),
+        O.match({
+          onNone: () => ({}),
+          onSome: (memoryPressure10) => ({ memoryPressure10 })
+        })
+      )
     })
   })
 
@@ -327,7 +330,10 @@ export const treeOf = (input: {
   while (A.isReadonlyArrayNonEmpty(generation) && tree.length < input.stats.length) {
     tree.push(...generation)
     generation = A.flatMap(generation, (stat) =>
-      O.getOrElse(MutableHashMap.get(children, stat.pid), (): ReadonlyArray<ProcStat> => [])
+      children.pipe(
+        MutableHashMap.get(stat.pid),
+        O.getOrElse((): ReadonlyArray<ProcStat> => [])
+      )
     )
   }
   return tree

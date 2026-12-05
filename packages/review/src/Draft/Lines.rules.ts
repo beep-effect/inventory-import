@@ -57,19 +57,22 @@ export function entries(input: {
   const byOwner = MutableHashMap.empty<string, Array<RowView>>()
   const unowned: Array<RowView> = []
   for (const view of input.list) {
-    O.match(MutableHashMap.get(owner, view.row.id), {
-      onNone: () => unowned.push(view),
-      onSome: (id) => {
-        const bucket = MutableHashMap.get(byOwner, id)
-        if (O.isSome(bucket)) bucket.value.push(view)
-        else MutableHashMap.set(byOwner, id, [view])
-      }
-    })
+    owner.pipe(
+      MutableHashMap.get(view.row.id),
+      O.match({
+        onNone: () => unowned.push(view),
+        onSome: (id) => {
+          const bucket = MutableHashMap.get(byOwner, id)
+          if (O.isSome(bucket)) bucket.value.push(view)
+          else MutableHashMap.set(byOwner, id, [view])
+        }
+      })
+    )
   }
   return [
     ...A.flatMap(input.groups, (group): ReadonlyArray<Entry> => [
       { type: "Group", group, applied: input.applied === true },
-      ...O.match(MutableHashMap.get(byOwner, group.id), { onNone: A.empty<Entry>, onSome: rows })
+      ...byOwner.pipe(MutableHashMap.get(group.id), O.match({ onNone: A.empty<Entry>, onSome: rows }))
     ]),
     ...rows(unowned)
   ]
@@ -96,7 +99,10 @@ export function sections(input: {
     const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
     const safe = A.map(
       A.filter(rows, (view) =>
-        O.exists(O.flatMap(openProblem(view), Problem.fixOf), (fix) => A.containsWith(sameFix)(view.row.applied, fix))
+        openProblem(view).pipe(
+          O.flatMap(Problem.fixOf),
+          O.exists((fix) => A.containsWith(sameFix)(view.row.applied, fix))
+        )
       ),
       (view) => view.row.id
     )

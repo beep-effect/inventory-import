@@ -84,7 +84,10 @@ const epoch = DateTime.makeUnsafe(0)
 
 /** The newest notice's time, with the epoch as the floor for older or empty records. */
 export const newest = (stored: NoticesKept): DateTime.Utc =>
-  A.reduce(listOf(stored), epoch, (latest, one) => DateTime.max(latest, one.at))
+  stored.pipe(
+    listOf,
+    A.reduce(epoch, (latest, one) => DateTime.max(latest, one.at))
+  )
 
 /**
  * A notice in words: what happened, and to which rows of which import.

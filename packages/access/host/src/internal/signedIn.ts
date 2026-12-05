@@ -52,7 +52,9 @@ export declare namespace SignedInUserFromAuthSession {
  * database, not of the request: it dies, as the brands' own constructors did.
  */
 export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option<SignedInUser>> =>
-  Effect.transposeOption(O.map(session, S.decodeEffect(SignedInUserFromAuthSession))).pipe(
+  session.pipe(
+    O.map(S.decodeEffect(SignedInUserFromAuthSession)),
+    Effect.transposeOption,
     Effect.catchTag("SchemaError", () =>
       Effect.die(Invariant.make({ message: "a decoded Better Auth session did not read as a signed-in user" }))
     )
@@ -69,10 +71,12 @@ export class RequestSession extends Context.Service<RequestSession, RequestSessi
 
 /** Other entry points, including model calls, still resolve their own session. */
 export const requestSession = (input: { readonly auth: BetterAuthShape; readonly headers: Headers }) =>
-  Effect.flatMap(
-    Effect.serviceOption(RequestSession),
-    O.match({
-      onNone: () => input.auth.session(input.headers),
-      onSome: ({ session }) => Effect.succeed(session)
-    })
+  RequestSession.pipe(
+    Effect.serviceOption,
+    Effect.flatMap(
+      O.match({
+        onNone: () => input.auth.session(input.headers),
+        onSome: ({ session }) => Effect.succeed(session)
+      })
+    )
   )

@@ -132,14 +132,18 @@ const importedName =
   (expression: ts.Expression): O.Option<Head> => {
     const node = unwrapped(expression)
     if (ts.isIdentifier(node)) {
-      return O.flatMap(MutableHashMap.get(imports, node.text), (imported) =>
-        O.map(imported.name, (name) => ({ module: imported.module, name }))
+      return imports.pipe(
+        MutableHashMap.get(node.text),
+        O.flatMap((imported) => O.map(imported.name, (name) => ({ module: imported.module, name })))
       )
     }
     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
       const member = node.name.text
-      return O.flatMap(MutableHashMap.get(imports, node.expression.text), (imported) =>
-        O.isNone(imported.name) ? O.some({ module: imported.module, name: member }) : O.none()
+      return imports.pipe(
+        MutableHashMap.get(node.expression.text),
+        O.flatMap((imported) =>
+          O.isNone(imported.name) ? O.some({ module: imported.module, name: member }) : O.none()
+        )
       )
     }
     return O.none()
@@ -190,20 +194,23 @@ const propertyTypes: ReadonlyArray<string> = ["Rule", "Asked", "Sometimes", "Inv
 const classRole =
   (imports: Imports) =>
   (heritage: O.Option<ts.Expression>): O.Option<DocCategory.Encoded> =>
-    O.flatMap(O.flatMap(heritage, chainHead(imports)), (head): O.Option<DocCategory.Encoded> => {
-      if (fromDomainKit(head)) {
-        if (head.name === "Rejection") return O.some("errors")
-        if (head.name === "RequestContext") return O.some("services")
-        return O.some("models")
-      }
-      if (isModule("effect/Context")(head) && (head.name === "Service" || head.name === "Reference")) {
-        return O.some("services")
-      }
-      if (Str.endsWith("RpcMiddleware")(head.module) && head.name === "Service") return O.some("services")
-      if (isModule("effect/Schema")(head)) return O.some(A.contains(errorClasses, head.name) ? "errors" : "models")
-      if (isModule("effect/Data")(head) && A.contains(errorClasses, head.name)) return O.some("errors")
-      return O.none()
-    })
+    heritage.pipe(
+      O.flatMap(chainHead(imports)),
+      O.flatMap((head): O.Option<DocCategory.Encoded> => {
+        if (fromDomainKit(head)) {
+          if (head.name === "Rejection") return O.some("errors")
+          if (head.name === "RequestContext") return O.some("services")
+          return O.some("models")
+        }
+        if (isModule("effect/Context")(head) && (head.name === "Service" || head.name === "Reference")) {
+          return O.some("services")
+        }
+        if (Str.endsWith("RpcMiddleware")(head.module) && head.name === "Service") return O.some("services")
+        if (isModule("effect/Schema")(head)) return O.some(A.contains(errorClasses, head.name) ? "errors" : "models")
+        if (isModule("effect/Data")(head) && A.contains(errorClasses, head.name)) return O.some("errors")
+        return O.none()
+      })
+    )
 
 // The last name of a type reference: `Layer` of `Layer.Layer<A>`, `Rule` of `Rule`.
 const typeReferenceName = (
@@ -224,15 +231,17 @@ const isLayerType =
     O.exists(typeReferenceName(type), (reference) =>
       O.match(reference.qualifier, {
         onNone: () =>
-          O.exists(
-            MutableHashMap.get(imports, reference.name),
-            (imported) => imported.module === "effect/Layer" && O.exists(imported.name, (name) => name === "Layer")
+          imports.pipe(
+            MutableHashMap.get(reference.name),
+            O.exists(
+              (imported) => imported.module === "effect/Layer" && O.exists(imported.name, (name) => name === "Layer")
+            )
           ),
         onSome: (qualifier) =>
           reference.name === "Layer" &&
-          O.exists(
-            MutableHashMap.get(imports, qualifier),
-            (imported) => imported.module === "effect/Layer" && O.isNone(imported.name)
+          imports.pipe(
+            MutableHashMap.get(qualifier),
+            O.exists((imported) => imported.module === "effect/Layer" && O.isNone(imported.name))
           )
       })
     )
@@ -370,7 +379,7 @@ export const facetsOf =
       )
       const base = O.flatMap(heritage, (clause) => O.map(A.head(clause.types), (type) => type.expression))
       const decided = classRole(imports)(base)
-      const schema = O.exists(O.flatMap(O.fromNullishOr(declaration.name), valueType(checker)), isSchemaType)
+      const schema = O.fromNullishOr(declaration.name).pipe(O.flatMap(valueType(checker)), O.exists(isSchemaType))
       return O.some({ form: "Class", role: O.isSome(decided) ? decided : schema ? O.some("models") : O.none() })
     }
     if (ts.isFunctionDeclaration(declaration)) return O.some({ form: "Function", role: O.none() })
@@ -480,15 +489,21 @@ export const overloadsOf =
     return A.map(classified, ({ signature, form }, index): DocOverload.Encoded => {
       const declaration = O.fromNullishOr(signature.getDeclaration())
       if (O.isSome(declaration)) input.readSignature?.(declaration.value)
-      const block = O.map(O.flatMap(declaration, ownBlock), (doc) =>
-        readScopedBlock({ raw: Str.slice(doc.pos, doc.end)(doc.getSourceFile().text), doc, moduleHeader: false })
+      const block = declaration.pipe(
+        O.flatMap(ownBlock),
+        O.map((doc) =>
+          readScopedBlock({ raw: Str.slice(doc.pos, doc.end)(doc.getSourceFile().text), doc, moduleHeader: false })
+        )
       )
       const here = O.filter(declaration, (node) => node.getSourceFile() === dual.file)
       return {
         index,
         form,
         signature: print(signature),
-        lead: O.getOrNull(O.flatMap(block, (read) => O.fromNullishOr(read.description.lead))),
+        lead: block.pipe(
+          O.flatMap((read) => O.fromNullishOr(read.description.lead)),
+          O.getOrNull
+        ),
         examples: O.match(block, { onNone: () => [], onSome: (read) => read.examples }),
         range: O.match(here, {
           onNone: () => dual.range,
@@ -545,12 +560,10 @@ const aboutOf = (expression: ts.Expression): O.Option<DocAbout.Encoded> => {
     A.findFirst(aboutHelpers, ([name]) => name === helper),
     ([, via]) =>
       O.flatMap(A.head(node.arguments), (argument) =>
-        O.map(
-          O.liftPredicate(
-            O.getOrElse(literalText(argument), () => collapsed(argument.getText())),
-            Str.isNonEmpty
-          ),
-          (term) => ({ via, term })
+        literalText(argument).pipe(
+          O.getOrElse(() => collapsed(argument.getText())),
+          O.liftPredicate(Str.isNonEmpty),
+          O.map((term) => ({ via, term }))
         )
       )
   )
@@ -723,11 +736,10 @@ const annotationsIn =
           ? O.flatMap(A.head(name.arguments), literalText)
           : literalText(first)
       })
-      return O.toArray(
-        O.map(
-          O.flatMap(place, (position) => argumentAnnotation(position)(node)),
-          (written) => (O.isSome(written.identifier) ? written : { ...written, identifier: named })
-        )
+      return place.pipe(
+        O.flatMap((position) => argumentAnnotation(position)(node)),
+        O.map((written) => (O.isSome(written.identifier) ? written : { ...written, identifier: named })),
+        O.toArray
       )
     }
     return A.empty<Written>()

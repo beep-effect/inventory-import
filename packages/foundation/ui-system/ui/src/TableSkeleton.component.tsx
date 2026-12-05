@@ -9,6 +9,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
 import { isNarrow } from "./ContentWidth.atoms.ts"
@@ -80,7 +81,7 @@ export type TableSkeletonProps = {
  */
 export function TableSkeleton(props: TableSkeletonProps) {
   const narrow = useAtomValue(isNarrow)
-  if (narrow) return <CardsSkeleton lines={Math.min(4, Math.max(1, props.columns.length - 1))} />
+  if (narrow) return <CardsSkeleton lines={Num.clamp(props.columns.length - 1, { minimum: 1, maximum: 4 })} />
   return (
     <DataTableFrameSkeleton
       caption={props.caption}

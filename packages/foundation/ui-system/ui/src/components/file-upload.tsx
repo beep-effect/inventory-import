@@ -30,6 +30,7 @@ import * as Fiber from "effect/Fiber"
 import { dual, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -508,7 +509,7 @@ const makeInstance: {
   } = dual(2, (file: File, progress: number): void => {
     // A report that is not a number of percent (NaN, Infinity) says nothing of how far the file is, and is not drawn.
     if (released || !Number.isFinite(progress)) return
-    MutableHashMap.set(reported, file, Math.min(Math.max(0, progress), 100))
+    MutableHashMap.set(reported, file, Num.clamp(progress + 0, { minimum: 0, maximum: 100 }))
     if (frame !== 0) return
     frame = requestAnimationFrame(() => {
       frame = 0

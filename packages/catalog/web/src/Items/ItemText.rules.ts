@@ -140,9 +140,9 @@ export const dimensionsCellText = (text: string): string =>
  * @example vendorsCellText('[{"vendor_name":"Keystone Components","vendor_sku":"KE-61') // "Cut off · Keystone Components"
  */
 export const vendorsCellText = (text: string): string =>
-  O.match(
-    O.filter(parsed(text), (value): value is Array<unknown> => A.isArray(value)),
-    {
+  parsed(text).pipe(
+    O.filter((value): value is Array<unknown> => A.isArray(value)),
+    O.match({
       onNone: () => {
         const names = A.filterMap(
           A.fromIterable(Str.matchAll(/"vendor_name"\s*:\s*"([^"]+)"/g)(text)),
@@ -163,7 +163,7 @@ export const vendorsCellText = (text: string): string =>
               }))
             )
         })
-    }
+    })
   )
 
 /**

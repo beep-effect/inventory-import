@@ -296,7 +296,7 @@ const make = Effect.gen(function* () {
       })
       pending = A.appendAll(pending, A.filter(A.getSomes(next), follows))
     }
-    return A.sort(A.fromIterable(seen), Order.String)
+    return seen.pipe(A.fromIterable, A.sort(Order.String))
   })
 
   return ReachableSources.of({ reachable })

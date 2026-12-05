@@ -27,12 +27,12 @@ import { BrowserSettings, publicSettings } from "@/Runtime/Settings.config"
  * or DevTools gets a second connection. Switched on with nothing listening, the runtime waits at most one second when it starts, then
  * keeps trying once a second in the background; it never fails a request.
  */
-export const devToolsLayer: Layer.Layer<never> = Layer.unwrap(
-  Effect.map(BrowserSettings, (settings) =>
+export const devToolsLayer: Layer.Layer<never> = BrowserSettings.pipe(
+  Effect.map((settings) =>
     import.meta.env.DEV && settings.effectDevTools
-      ? DevTools.layer(
-          O.match(settings.effectDevToolsUrl, { onNone: () => "ws://localhost:34437", onSome: (url) => url.href })
-        )
+      ? settings.effectDevToolsUrl.pipe(O.match({ onNone: () => "ws://localhost:34437", onSome: url => url.href }), DevTools.layer)
       : Layer.empty
-  )
-).pipe(Layer.provide(publicSettings))
+  ),
+  Layer.unwrap,
+  Layer.provide(publicSettings)
+)

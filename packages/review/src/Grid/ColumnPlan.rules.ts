@@ -103,9 +103,9 @@ export function planColumns(input: {
   // What is left over goes to the `Fill` columns in equal parts; with none, the first column takes it.
   const extra = scrolls ? 0 : room - used
   const share = A.isReadonlyArrayEmpty(fills) ? 0 : Math.floor(extra / fills.length)
-  const flex = O.map(
-    O.orElse(A.head(fills), () => A.head(shown)),
-    (column) => column.id
+  const flex = A.head(fills).pipe(
+    O.orElse(() => A.head(shown)),
+    O.map((column) => column.id)
   )
   return ColumnPlan.make({
     shown: A.map(shown, (column) => ({

@@ -216,8 +216,9 @@ const placesIn = Effect.fn("Scripts.placesIn")(function* (
   file: string
 ): Effect.fn.Return<ReadonlyArray<ScriptsFinding>, RepoError, Repo> {
   const repo = yield* Repo
-  const named = A.fromOption(
-    O.map(scriptFileKind(file), (kind) => ScriptsFinding.cases.At.make({ place: file, kind, what: "" }))
+  const named = scriptFileKind(file).pipe(
+    O.map((kind) => ScriptsFinding.cases.At.make({ place: file, kind, what: "" })),
+    A.fromOption
   )
   if (isManifest(file)) {
     const text = yield* repo.text(repo.join(repo.root, file))

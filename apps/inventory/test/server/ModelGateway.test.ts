@@ -153,7 +153,9 @@ const answering = (headers: Record<string, string>) =>
   )
 
 /** One take for Ana's organization, as the table assistant asks it. */
-const take = Effect.flatMap(Effect.service(ModelAllowanceGateway), (gateway) => gateway.take("View")).pipe(
+const take = ModelAllowanceGateway.pipe(
+  Effect.service,
+  Effect.flatMap((gateway) => gateway.take("View")),
   Effect.provideService(CurrentActor, ana)
 )
 

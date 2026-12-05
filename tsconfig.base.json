@@ -1,14 +1,7 @@
 {
-  // The repository-wide TypeScript and Effect language-service profile, copied from beep-effect's tsconfig.base.json
-  // and last compared with it on 2026-11-29 at beep-effect main 719e6432f36: every option and severity agrees. Its
-  // last change there is 2fb6ca05b3a (2026-11-29, which turns on sqlTaggedRowTypeToSqlSchema, the diagnostic
-  // @effect/tsgo 0.74 added). The mirror is kept by hand: when @effect/tsgo moves, diff this file against beep-effect's
-  // and copy the new rules here and into the packages' own profiles (explorations/ideal-architecture/DECISIONS.md,
-  // 2026-11-29). Every package starts here with no override (stage A of the staged adoption in
-  // goals/workspace-and-strictness). Not copied, because nothing here emits: outDir, rootDir, tsBuildInfoFile,
-  // incremental, composite, declaration, declarationMap, sourceMap, rewriteRelativeImportExtensions and stripInternal;
-  // `noEmit` is added instead. A package that bundles for the browser or the Worker (apps/inventory) sets its own lib,
-  // module, moduleResolution and types on top.
+  // preferSchemaOverJson is retired in favor of globalJson and globalJsonInEffect.
+  // Shared compiler profile for workspace packages, tools, tests and experiments. The configs law
+  // runs the pinned Effect diagnostic engine and accounts for each Git-visible TypeScript file.
   "$schema": "./node_modules/@effect/tsgo/schema.json",
   "include": [],
   "compilerOptions": {
@@ -203,6 +196,7 @@
           "overriddenSchemaConstructor": "error",
           "preferBarrelImport": "off",
           "preferEffectArray": "error",
+          "preferEffectNumber": "error",
           "preferEffectRecord": "error",
           "preferEffectString": "error",
           "preferNamespaceImport": "off",

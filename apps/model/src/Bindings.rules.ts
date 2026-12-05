@@ -125,9 +125,12 @@ const isD1Database = (binding: unknown): binding is D1Database =>
  */
 export const boundDatabase = (env: Readonly<Record<string, unknown>>) =>
   Effect.suspend(() =>
-    O.match(O.filter(R.get(env, databaseBinding), isD1Database), {
-      onNone: () =>
-        Effect.die(Invariant.make({ message: `The model's Worker has no D1 database bound as ${databaseBinding}.` })),
-      onSome: Effect.succeed
-    })
+    R.get(env, databaseBinding).pipe(
+      O.filter(isD1Database),
+      O.match({
+        onNone: () =>
+          Effect.die(Invariant.make({ message: `The model's Worker has no D1 database bound as ${databaseBinding}.` })),
+        onSome: Effect.succeed
+      })
+    )
   )

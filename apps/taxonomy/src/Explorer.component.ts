@@ -110,14 +110,13 @@ const Explorer = Html.component({
   ],
   head: ({ model, props }) => [
     ...(model.dark ? [HtmlHead.htmlClass("dark")] : []),
-    Head.title(
-      O.match(
-        O.flatMap(termIdOf(model.route), (id) => findTerm({ id, terms: props.taxonomy.terms })),
-        {
-          onNone: () => "ERP Vocabulary",
-          onSome: (term) => `${term.label} · ERP Vocabulary`
-        }
-      )
+    termIdOf(model.route).pipe(
+      O.flatMap((id) => findTerm({ id, terms: props.taxonomy.terms })),
+      O.match({
+        onNone: () => "ERP Vocabulary",
+        onSome: (term) => `${term.label} · ERP Vocabulary`
+      }),
+      Head.title
     )
   ],
   view: (h, model) => {

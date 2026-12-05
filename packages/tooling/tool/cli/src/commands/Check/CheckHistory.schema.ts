@@ -13,6 +13,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -208,7 +209,7 @@ const grouped = (whole: number): string => Str.replace(/\B(?=(\d{3})+(?!\d))/g, 
 /** CPU time as history says it: one decimal under ten seconds, whole and grouped above. */
 const secondsText = (time: Duration.Duration): string => {
   const seconds = Duration.toSeconds(time)
-  return seconds < 10 ? `${Math.round(seconds * 10) / 10} s` : `${grouped(seconds)} s`
+  return seconds < 10 ? `${Num.round(seconds, 1)} s` : `${grouped(seconds)} s`
 }
 
 /** A size as history says it: 9.4 GiB. */
@@ -222,7 +223,7 @@ const wallText = (wall: Duration.Duration): string => {
 
 /** A start as history says it, in the zone given: the day and the minute, `yyyy-mm-dd hh:mm`. */
 const startText = (input: { readonly at: DateTime.Utc; readonly zone: DateTime.TimeZone }): string => {
-  const parts = DateTime.toParts(DateTime.setZone(input.at, input.zone))
+  const parts = input.at.pipe(DateTime.setZone(input.zone), DateTime.toParts)
   const two = (value: number) => Str.padStart(2, "0")(`${value}`)
   return `${parts.year}-${two(parts.month)}-${two(parts.day)} ${two(parts.hour)}:${two(parts.minute)}`
 }
@@ -284,9 +285,9 @@ const sharedText = (width: NoteWidth): string => {
     onNone: () => "shared",
     onSome: (count) => (count === 1 ? "alone on the host" : `shared by ${count}`)
   })
-  return O.match(
-    O.filter(width.lanes, (lanes) => lanes > 1),
-    { onNone: () => runs, onSome: (lanes) => `${runs}, split between ${lanes} turbo runs` }
+  return width.lanes.pipe(
+    O.filter((lanes) => lanes > 1),
+    O.match({ onNone: () => runs, onSome: (lanes) => `${runs}, split between ${lanes} turbo runs` })
   )
 }
 
@@ -304,13 +305,13 @@ const noteWidths = (note: TurboNote): string => {
           ? `${input.tool} at most ${width.text} (${sourceText(width)})`
           : `${input.tool} ${width.text} (${sourceText(width)})`
     })
-  const waited = O.match(
-    O.filter(note.waited, (time) => !Duration.isZero(time)),
-    {
+  const waited = note.waited.pipe(
+    O.filter((time) => !Duration.isZero(time)),
+    O.match({
       onNone: () => "",
       onSome: (time) =>
         `, after ${Duration.format(time)} waiting for memory${O.match(note.floorGib, { onNone: () => "", onSome: (gib) => ` (floor ${gib} GiB)` })}`
-    }
+    })
   )
   return `${one({ tool: "turbo", width: note.turbo })}, ${one({ tool: "vitest", width: note.vitest })}${waited}`
 }

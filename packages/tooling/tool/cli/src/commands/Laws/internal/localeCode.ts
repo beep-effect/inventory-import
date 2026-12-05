@@ -74,9 +74,10 @@ const localValues = (declarations: ReadonlyArray<Node>) => {
     MutableHashMap.set(values, name, value)
   }
   return (node: Node) =>
-    O.getOrElse(
-      MutableHashMap.get(values, nameOf(node)).pipe(O.filter(() => !MutableHashSet.has(repeated, nameOf(node)))),
-      () => node
+    values.pipe(
+      MutableHashMap.get(nameOf(node)),
+      O.filter(() => !MutableHashSet.has(repeated, nameOf(node))),
+      O.getOrElse(() => node)
     )
 }
 
@@ -194,7 +195,8 @@ const usesMoney = (fn: Node) => {
         return O.filter(
           child(node, "callee"),
           (callee) =>
-            (Str.isNonEmpty(nameOf(callee)) && nameOf(callee) === specifierName(O.flatMap(money, child("value")))) ||
+            (Str.isNonEmpty(nameOf(callee)) &&
+              nameOf(callee) === money.pipe(O.flatMap(child("value")), specifierName)) ||
             (member(callee) === "money" &&
               O.exists(
                 child(callee, "object"),
@@ -260,7 +262,7 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
           const part = O.flatMap(child(field, "argument"), literal)
           if (O.isNone(part)) places.push(field.start)
           else {
-            if (!O.contains(MutableHashMap.get(checked, part.value.start), type)) places.push(part.value.start)
+            if (!checked.pipe(MutableHashMap.get(part.value.start), O.contains(type))) places.push(part.value.start)
             pending.push(part.value)
           }
           continue
@@ -278,7 +280,10 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
     }
   }
   for (const root of roots) {
-    const type = O.getOrElse(MutableHashMap.get(checked, root.start), () => "")
+    const type = checked.pipe(
+      MutableHashMap.get(root.start),
+      O.getOrElse(() => "")
+    )
     if (Str.isEmpty(type)) places.push(root.start)
     const fields = nodes(root["properties"])
     const names = MutableHashSet.empty<string>()
@@ -290,7 +295,7 @@ const catalogPlaces = (program: Node) => (read: ListedSource) => {
       A.findFirst(fields, (f) => property(f) === "parameters"),
       child("value")
     )
-    for (const table of O.toArray(O.flatMap(params, literal)))
+    for (const table of params.pipe(O.flatMap(literal), O.toArray))
       for (const field of nodes(table["properties"]))
         if (O.exists(child(field, "value"), usesMoney)) MutableHashSet.add(names, property(field))
     for (const field of fields) {

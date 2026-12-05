@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -283,8 +284,7 @@ export class XlsxRange extends S.Opaque<XlsxRange, { readonly brand: unique symb
   } = dual(2, (range: Pick<XlsxRange, "first" | "last">, address: Pick<XlsxAddress, "column" | "row">): boolean => {
     const ordered = XlsxRange.ordered(range)
     return (
-      address.column >= ordered.first.column &&
-      address.column <= ordered.last.column &&
+      Num.between(address.column, { minimum: ordered.first.column, maximum: ordered.last.column }) &&
       address.row >= ordered.first.row &&
       address.row <= ordered.last.row
     )

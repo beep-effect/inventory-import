@@ -72,14 +72,14 @@ const CatalogSessionClient = RpcMiddleware.layerClient(CatalogSession, ({ next, 
 )
 
 /** The HTTP client a model's protocol sends its calls with: the kit's, and every answer tells the page it is back. */
-const ModelHttp = Layer.effect(
-  HttpClient.HttpClient,
-  Effect.map(Effect.service(HttpClient.HttpClient), (client) =>
-    HttpClient.tap(HttpClient.mapRequestEffect(client, withReaderHeaders), (response) =>
-      Effect.sync(() => serverAnswered(response.status))
-    )
-  )
-).pipe(Layer.provide(modelHttpClient))
+const ModelHttp = HttpClient.HttpClient.pipe(
+  Effect.service,
+  Effect.map((client) =>
+    client.pipe(HttpClient.mapRequestEffect(withReaderHeaders), HttpClient.tap(response => Effect.sync(() => serverAnswered(response.status))))
+  ),
+  Layer.effect(HttpClient.HttpClient),
+  Layer.provide(modelHttpClient)
+)
 
 /**
  * The usage model's member client over `protocol`, with what every one the page holds is given: the HTTP client, the

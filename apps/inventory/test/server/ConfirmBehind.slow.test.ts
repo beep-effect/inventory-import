@@ -135,7 +135,7 @@ const factsOf = Effect.fn("test.factsOf")(function* (
  * so the server's polls and the host's deliveries land between the steps.
  */
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), tick)))
+  Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
 /** Row 2 left out, sent to the model as the screen sends an act. Its change, as the model answers it. */
 const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
@@ -279,7 +279,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
           .pipe(marcus)
       )
       // A second of the handler's polls, nothing delivered: no plan is staged and nothing is confirmed.
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
       const waiting = yield* writtenOf(staged.id)
       expect(waiting).toEqual([Written.make({ change: 1, plans: 0, planAt: null })])
 
@@ -373,7 +373,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
       yield* host.groupRows.close
       const decided = yield* leaveOutGroup(staged.id)
       expect(decided.change).toBe(1)
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 10 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 10 }))
       const behind = yield* writtenOf(staged.id)
       expect(behind).toEqual([Written.make({ change: 0, plans: 0, planAt: null })])
       // Only the staging is written. The memory host hands `GroupDecided` and `GroupCounted` to `DraftRows` in one
@@ -401,7 +401,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
           })
           .pipe(marcus)
       )
-      yield* Effect.repeat(Effect.andThen(TestClock.adjust("25 millis"), tick), { times: 40 })
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 40 }))
       const waiting = yield* writtenOf(staged.id)
       expect(waiting).toEqual([Written.make({ change: 0, plans: 0, planAt: null })])
 

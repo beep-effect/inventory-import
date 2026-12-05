@@ -168,10 +168,9 @@ const make = Effect.fnUntraced(function* (
   const attach: AppShape["attach"] = Effect.fn("App.attach")(function* (
     tool: ToolRun
   ): Effect.fn.Return<number, ToolUnstarted> {
-    return yield* Effect.scoped(
-      Effect.flatMap(spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }), (handle) =>
-        handle.exitCode.pipe(Effect.mapError(unstarted(tool)))
-      )
+    return yield* spawned({ tool, streams: { stdin: "inherit", stdout: "inherit", stderr: "inherit" } }).pipe(
+      Effect.flatMap((handle) => handle.exitCode.pipe(Effect.mapError(unstarted(tool)))),
+      Effect.scoped
     )
   })
 
@@ -218,7 +217,7 @@ const make = Effect.fnUntraced(function* (
  */
 export class App extends Context.Service<App, AppShape>()($I.id("App")) {
   /** The app around this file: two folders up from `cli/src`. */
-  static readonly layer = Layer.effect(App, Effect.flatMap(here, make))
+  static readonly layer = here.pipe(Effect.flatMap(make), Layer.effect(App))
 
   /** The app as if it were the folder `dir`: a test's planted tree. */
   static readonly inFolder = (dir: string) => Layer.effect(App, make(dir))

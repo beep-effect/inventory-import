@@ -552,7 +552,10 @@ describe("header view", () => {
     "refuses, as a schema error, rows whose headings its own decode would refuse or the table cannot hold, never as a defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const refused = (rows: ReadonlyArray<Readonly<Record<string, string>>>) =>
-        Effect.map(Effect.result(S.encodeEffect(codec)(rows)), (result) => Result.mapError(result, () => "refused"))
+        S.encodeEffect(codec)(rows).pipe(
+          Effect.result,
+          Effect.map((result) => Result.mapError(result, () => "refused"))
+        )
       // On main the empty heading was written, and its own decode refused the text; no keys wrote one empty cell.
       const emptyHeading = yield* refused([{ "": "x" }])
       assertFailure(emptyHeading, "refused")
@@ -570,7 +573,7 @@ describe("bind", () => {
   it.effect(
     "decodes numeric quantities from the header and writes them back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const rows = Csv.bind(S.Array(Row), CsvCodecOptions.default)
+      const rows = Row.pipe(S.Array, Csv.bind(CsvCodecOptions.default))
       const decoded = yield* rows.decode("SKU,Qty\nBRK-040,12\nBLT-0042,3\n")
       expect(decoded).toEqual([Row.make({ SKU: "BRK-040", Qty: 12 }), Row.make({ SKU: "BLT-0042", Qty: 3 })])
       const encoded = yield* rows.encode(decoded)
@@ -581,7 +584,7 @@ describe("bind", () => {
   it.effect(
     "distinguishes repeated headers from invalid quantities",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const rows = Csv.bind(S.Array(Row), CsvCodecOptions.make({ read: fixed }))
+      const rows = Row.pipe(S.Array, Csv.bind(CsvCodecOptions.make({ read: fixed })))
       const badHeader = yield* rows.decode("SKU,SKU\na,1").pipe(Effect.result)
       const badQty = yield* rows.decode("SKU,Qty\na,bad").pipe(Effect.result)
       assertFailure(

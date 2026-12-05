@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -103,8 +104,7 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
     const namesSpecs = A.some(
       markdown.links,
       (link) =>
-        link.line >= offset + first + 3 &&
-        link.line <= offset + i &&
+        Num.between(link.line, { minimum: offset + first + 3, maximum: offset + i }) &&
         /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
     )
     if (!(inGoals && (named || namesSpecs)) && !(named && (namesSpecs || A.contains(header, "Opened from")))) {

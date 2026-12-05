@@ -286,7 +286,12 @@ export const readLinks = (input: { readonly file: string; readonly source: strin
       if (O.isSome(specifier)) {
         const names = namesOf(node)
         const exported =
-          node.type === "ExportAllDeclaration" ? nameOf(O.getOrElse(child(node, "exported"), () => node)) : ""
+          node.type === "ExportAllDeclaration"
+            ? child(node, "exported").pipe(
+                O.getOrElse(() => node),
+                nameOf
+              )
+            : ""
         found.push({
           specifier: specifier.value,
           line: lineAt(node.start),
@@ -329,7 +334,10 @@ const referring: Readonly<Record<string, string>> = {
 /** Every name the types written anywhere under a node refer to. */
 const typeNamesUnder = (node: Node): ReadonlyArray<string> =>
   A.appendAll(
-    O.toArray(O.flatMap(R.get(referring, node.type), (key) => O.flatMap(child(node, key), rootOf))),
+    R.get(referring, node.type).pipe(
+      O.flatMap((key) => O.flatMap(child(node, key), rootOf)),
+      O.toArray
+    ),
     A.flatMap(children(node), typeNamesUnder)
   )
 
@@ -378,7 +386,7 @@ const isFunction = (node: Node): boolean =>
 const memberNames = (member: Node): ReadonlyArray<string> =>
   A.appendAll(
     under({ node: member, keys: ["typeAnnotation"] }),
-    A.flatMap(A.filter(O.toArray(child(member, "value")), isFunction), (made: Node) =>
+    A.flatMap(child(member, "value").pipe(O.toArray, A.filter(isFunction)), (made: Node) =>
       under({ node: made, keys: functionKeys })
     )
   )
@@ -391,7 +399,7 @@ const declared = (statement: Node): ReadonlyArray<{ readonly name: string; reado
       name: specifierName(child(declarator, "id")),
       names: A.appendAll(
         A.flatMap(O.toArray(child(declarator, "id")), (id) => under({ node: id, keys: ["typeAnnotation"] })),
-        A.flatMap(A.filter(O.toArray(child(declarator, "init")), isFunction), (made: Node) =>
+        A.flatMap(child(declarator, "init").pipe(O.toArray, A.filter(isFunction)), (made: Node) =>
           under({ node: made, keys: functionKeys })
         )
       )
@@ -526,9 +534,9 @@ const denyKeyOf = (input: {
 }): O.Option<string> =>
   O.flatMap(Str.indexOf("*")(input.target), (at) => {
     const reach = Str.replace(/^\.\//, "")(Str.slice(0, at)(input.target))
-    const before = O.getOrElse(
-      O.map(Str.indexOf("*")(input.key), (star) => Str.slice(0, star)(input.key)),
-      () => "./"
+    const before = Str.indexOf("*")(input.key).pipe(
+      O.map((star) => Str.slice(0, star)(input.key)),
+      O.getOrElse(() => "./")
     )
     return Str.startsWith(reach)(input.folder)
       ? O.some(`${before}${Str.slice(reach.length)(input.folder)}/*`)
@@ -658,7 +666,10 @@ const fileBreaks = (input: {
     ? A.flatten([
         stemOf(file.within) === "index" && file.code ? [at({ rule: "barrel", line: 1, detail: "an index file" })] : [],
         inside && file.code && !FileClass.is.Generated(file.is)
-          ? A.map(O.toArray(nameFormOf(file.within)), (form) => at({ rule: "internal-name", line: 1, detail: form }))
+          ? nameFormOf(file.within).pipe(
+              O.toArray,
+              A.map((form) => at({ rule: "internal-name", line: 1, detail: form }))
+            )
           : [],
         inside
           ? A.map(

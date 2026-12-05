@@ -30,10 +30,13 @@ export const accessFormsFor = (words: WordsShape) =>
     // Reload to carry on."): the sign-in form draws its problem as a line with no title, where "Reload to carry on."
     // alone would not say why.
     say: (cause) =>
-      O.map(sayCause(cause, { fields: {} }), (said) =>
-        O.exists(failureOf(cause), S.is(ChunkNotLoaded))
-          ? { ...said, sentence: `${said.title}. ${said.sentence}` }
-          : said
+      cause.pipe(
+        sayCause({ fields: {} }),
+        O.map((said) =>
+          cause.pipe(failureOf, O.exists(S.is(ChunkNotLoaded)))
+            ? { ...said, sentence: `${said.title}. ${said.sentence}` }
+            : said
+        )
       ),
     issues: formIssuesOfRequest
   })

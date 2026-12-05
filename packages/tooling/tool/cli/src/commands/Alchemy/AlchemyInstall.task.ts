@@ -53,25 +53,24 @@ export const inTerminal = Effect.fn("AlchemyInstall.inTerminal")(function* ({
   readonly env?: Readonly<Record<string, string>>
 }): Effect.fn.Return<number, RepoError, ChildProcessSpawner.ChildProcessSpawner> {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  return yield* Effect.scoped(
-    Effect.flatMap(
-      spawner.spawn(
-        ChildProcess.make(command, args, {
-          cwd,
-          env,
-          extendEnv: true,
-          stdin: "inherit",
-          stdout: "inherit",
-          stderr: "inherit"
-        })
-      ),
-      (handle) => handle.exitCode
+  return yield* spawner
+    .spawn(
+      ChildProcess.make(command, args, {
+        cwd,
+        env,
+        extendEnv: true,
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit"
+      })
     )
-  ).pipe(
-    Effect.mapError((cause) =>
-      RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
+    .pipe(
+      Effect.flatMap((handle) => handle.exitCode),
+      Effect.scoped,
+      Effect.mapError((cause) =>
+        RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })
+      )
     )
-  )
 })
 
 /** A file system failure as the sentence that stops the install. */

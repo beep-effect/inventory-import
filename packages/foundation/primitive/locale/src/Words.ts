@@ -90,7 +90,7 @@ export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
         )
       )
     }
-    return O.flatten(MutableHashMap.get(compiled, text))
+    return compiled.pipe(MutableHashMap.get(text), O.flatten)
   }
 
   const written = (value: unknown): unknown => {
@@ -113,18 +113,21 @@ export const wordsFor = (formatters: Formatters.Formatters): WordsShape => {
     const params = P.isString(self)
       ? {}
       : R.map({ ...self }, (value, name) =>
-          O.match(
-            O.flatMap(O.fromUndefinedOr(book.parameters), (words) => O.flatMap(R.get(words, name), O.fromUndefinedOr)),
-            {
+          O.fromUndefinedOr(book.parameters).pipe(
+            O.flatMap((words) => O.flatMap(R.get(words, name), O.fromUndefinedOr)),
+            O.match({
               onNone: () => written(value),
               onSome: (word) => word({ ...context, value })
-            }
+            })
           )
         )
     const textsOf = (name: string): ReadonlyArray<O.Option<string>> => {
       const english = R.get(book.en, name)
       const translated = (language: Translated): O.Option<string> =>
-        O.map(O.flatMap(R.get(book[language], name), O.fromUndefinedOr), (entry) => entry.text)
+        R.get(book[language], name).pipe(
+          O.flatMap(O.fromUndefinedOr),
+          O.map((entry) => entry.text)
+        )
       return LocaleTag.match(tag, {
         en: () => [english],
         es: () => [translated("es"), english],

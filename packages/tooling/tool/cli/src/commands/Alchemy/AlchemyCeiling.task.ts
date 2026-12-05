@@ -81,11 +81,9 @@ export const codeBlocks = Effect.fn("AlchemyCeiling.codeBlocks")(function* (): E
   const read = yield* Effect.forEach(
     listed,
     (file) =>
-      Effect.map(
-        Effect.flatMap(repo.exists(repo.join(repo.root, file)), (there) =>
-          there ? repo.text(repo.join(repo.root, file)) : Effect.succeed("")
-        ),
-        (source) => ({ file, source })
+      repo.exists(repo.join(repo.root, file)).pipe(
+        Effect.flatMap((there) => (there ? repo.text(repo.join(repo.root, file)) : Effect.succeed(""))),
+        Effect.map((source) => ({ file, source }))
       ),
     { concurrency: 16 }
   )

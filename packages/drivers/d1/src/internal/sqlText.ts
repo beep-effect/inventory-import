@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -231,11 +232,9 @@ const onTable = /\bON\s+\S+?\s*\(/iu
  */
 export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
   const read = withoutComments(createIndex)
-  return O.match(
-    O.flatMap(O.fromNullishOr(onTable.exec(codeOnly(read))), (on) =>
-      groupFrom({ read, open: on.index + on[0].length - 1 })
-    ),
-    {
+  return O.fromNullishOr(onTable.exec(codeOnly(read))).pipe(
+    O.flatMap((on) => groupFrom({ read, open: on.index + on[0].length - 1 })),
+    O.match({
       onNone: A.empty<string>,
       onSome: ({ inside }) => {
         const depths = A.scan(inside, 0, (depth, here) =>
@@ -247,7 +246,7 @@ export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
             : Result.failVoid
         )
         const starts = A.prepend(
-          A.map(cuts, (cut) => cut + 1),
+          A.map(cuts, Num.increment),
           0
         )
         const ends = A.append(cuts, inside.length)
@@ -255,6 +254,6 @@ export const indexPartsIn = (createIndex: string): ReadonlyArray<string> => {
           sqlText(textOf(A.take(A.drop(inside, start), end - start)), [])
         )
       }
-    }
+    })
   )
 }

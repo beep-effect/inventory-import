@@ -139,16 +139,13 @@ export const catalogModel = makeModelAtoms(CatalogMemberApi.Client, {
   liveClient: (member) =>
     Layer.unwrap(
       Effect.sync(() =>
-        O.match(
-          O.flatMap(bound, (binding) => binding.model),
-          {
+        bound.pipe(
+          O.flatMap((binding) => binding.model),
+          O.match({
             onNone: () =>
-              Layer.effect(
-                CatalogMemberApi.Client,
-                Effect.die(CatalogUnbound.make({ message: "configureCatalog received no Catalog live-read client" }))
-              ),
+              CatalogUnbound.make({ message: "configureCatalog received no Catalog live-read client" }).pipe(Effect.die, Layer.effect(CatalogMemberApi.Client)),
             onSome: ({ liveClient }) => liveClient(member)
-          }
+          })
         )
       )
     )

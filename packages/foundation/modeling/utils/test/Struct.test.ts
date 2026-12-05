@@ -1,4 +1,5 @@
 // Vendored from beep-effect ca239781a910:packages/foundation/modeling/utils/test/Struct.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+import * as Num from "effect/Number";
 import { it } from "@effect/vitest";
 import { Str, Struct } from "@beep/utils";
 import { assert, describe, expect, expectTypeOf } from "@effect/vitest";
@@ -135,7 +136,7 @@ describe("@beep/utils Struct.mapPathLazy", () => {
     });
     const dataLast = pipe(
       source,
-      Struct.mapPathLazy((value: number) => value + 1, { path: "count" })
+      Struct.mapPathLazy(Num.increment, { path: "count" })
     );
 
     expect(dataFirst()).toBe("BEEP");

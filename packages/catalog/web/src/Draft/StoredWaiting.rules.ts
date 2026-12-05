@@ -73,8 +73,9 @@ const olderLine = (input: {
   readonly waits: boolean
 }): Line => {
   const { held, seen, waits } = input
-  const closed = A.map(O.match(held.closed, { onNone: A.empty, onSome: identity }), (one) =>
-    olderSide({ ...one, madeOn: O.some(one.madeOn), here: false, overtaken: false })
+  const closed = held.closed.pipe(
+    O.match({ onNone: A.empty, onSome: identity }),
+    A.map((one) => olderSide({ ...one, madeOn: O.some(one.madeOn), here: false, overtaken: false }))
   )
   const own = (parts: { readonly overtaken: boolean; readonly refused: O.Option<string> }): ReadonlyArray<Side> => [
     olderSide({ decision: held.mine, madeOn: O.some(held.madeOn), seen, here: true, ...parts }),

@@ -243,7 +243,12 @@ const InMemoryAccess = (member: Member) =>
         return ReaderPreferences.of({ read, save })
       })
     ),
-    Layer.provideMerge(Layer.unwrap(Effect.map(DateTime.now, (at) => actingAs({ member, lines: seededLines(at) }))))
+    Layer.provideMerge(
+      DateTime.now.pipe(
+        Effect.map((at) => actingAs({ member, lines: seededLines(at) })),
+        Layer.unwrap
+      )
+    )
   )
 
 /**
@@ -485,17 +490,16 @@ export const heldStores = () => {
       const write: DraftStoreShape["write"] = (writes) =>
         Effect.andThen(
           draftRows.await,
-          Effect.andThen(
+          Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)).pipe(
+            Effect.andThen(inOrder(writes)),
             Effect.andThen(
-              Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)),
-              inOrder(writes)
-            ),
-            Effect.suspend(() => {
-              const left = MutableRef.get(lostAnswers)
-              if (left === 0) return Effect.void
-              MutableRef.set(lostAnswers, left - 1)
-              return Effect.die(Invariant.make({ message: "The test's host lost the answer of a batch D1 wrote" }))
-            })
+              Effect.suspend(() => {
+                const left = MutableRef.get(lostAnswers)
+                if (left === 0) return Effect.void
+                MutableRef.set(lostAnswers, left - 1)
+                return Effect.die(Invariant.make({ message: "The test's host lost the answer of a batch D1 wrote" }))
+              })
+            )
           )
         )
       return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
@@ -597,9 +601,12 @@ export const jsonOf = (response: Response): Effect.Effect<unknown> =>
 export const afterAnswerInto =
   (pending: Array<Fiber.Fiber<void>>) =>
   (work: Effect.Effect<void>): Effect.Effect<void> =>
-    Effect.map(Effect.forkDetach(work), (fiber) => {
-      pending.push(fiber)
-    })
+    work.pipe(
+      Effect.forkDetach,
+      Effect.map((fiber) => {
+        pending.push(fiber)
+      })
+    )
 
 const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
 const fromJson = S.decodeUnknownEffect(S.fromJsonString(S.Unknown))
@@ -647,7 +654,10 @@ export const send = Effect.fn("test.send")(function* (options: {
   readonly headers: Record<string, string>
 }): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
-  const body = yield* Effect.transposeOption(O.map(options.body, (value) => Effect.orDie(toJson(value))))
+  const body = yield* options.body.pipe(
+    O.map((value) => Effect.orDie(toJson(value))),
+    Effect.transposeOption
+  )
   const headers = new Headers({
     ...options.headers,
     ...R.getSomes({ "x-acting-as": options.actingAs, "content-type": O.as(body, "application/json") })
@@ -756,7 +766,10 @@ export const browser = (address: string) => {
         ...R.getSomes({ "content-type": O.as(body, "application/json") }),
         ...extra
       }
-      const payload = yield* Effect.transposeOption(O.map(body, (value) => Effect.orDie(toJson(value))))
+      const payload = yield* body.pipe(
+        O.map((value) => Effect.orDie(toJson(value))),
+        Effect.transposeOption
+      )
       const response = yield* handle(
         new Request(`${testOrigin}${path}`, {
           method,
@@ -769,9 +782,9 @@ export const browser = (address: string) => {
       )
       MutableRef.set(
         cookie,
-        O.orElse(
-          O.map(setCookie, (value) => A.headNonEmpty(Str.split(value, ";"))),
-          () => MutableRef.get(cookie)
+        setCookie.pipe(
+          O.map((value) => A.headNonEmpty(Str.split(value, ";"))),
+          O.orElse(() => MutableRef.get(cookie))
         )
       )
       const text = yield* textOf(response)

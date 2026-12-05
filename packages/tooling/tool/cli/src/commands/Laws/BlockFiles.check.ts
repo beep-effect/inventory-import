@@ -468,9 +468,9 @@ const stemOf = (file: string): string => A.headNonEmpty(Str.split(".")(baseOf(fi
 
 /** The file's extension, `ts`, `tsx`, `mts` or `cts`, kept when the law names another file for it. */
 const extensionOf = (file: string): string =>
-  O.match(
-    O.flatMap(Str.match(/\.((m|c)?tsx?)$/)(file), (found) => A.get(found, 1)),
-    { onNone: () => "ts", onSome: identity }
+  Str.match(/\.((m|c)?tsx?)$/)(file).pipe(
+    O.flatMap((found) => A.get(found, 1)),
+    O.match({ onNone: () => "ts", onSome: identity })
   )
 
 const has: {
@@ -480,9 +480,9 @@ const has: {
 
 /** What declares a kind, as a reader writes it. */
 const declarerOf = (kind: string): string =>
-  O.match(
-    O.orElse(R.get(blocks, kind), () => R.get(unplaced, kind)),
-    { onNone: () => kind, onSome: identity }
+  R.get(blocks, kind).pipe(
+    O.orElse(() => R.get(unplaced, kind)),
+    O.match({ onNone: () => kind, onSome: identity })
   )
 
 /** The ending a kind's file takes: its own, when the registry has one for it, or none (an event, a relation). */
@@ -581,13 +581,15 @@ const renameTo: {
     blocks: ReadonlyArray<BlockAt>,
     alone: boolean
   ): O.Option<string> =>
-    O.filter(
-      O.flatMap(A.head(misplaced), (block) => homeOf(block.kind)),
-      () =>
-        alone &&
-        misplaced.length === blocks.length &&
-        A.dedupe(A.map(blocks, (block) => block.kind)).length === 1 &&
-        !O.exists(ending, (word) => has(blocks, word))
+    A.head(misplaced).pipe(
+      O.flatMap((block) => homeOf(block.kind)),
+      O.filter(
+        () =>
+          alone &&
+          misplaced.length === blocks.length &&
+          A.dedupe(A.map(blocks, (block) => block.kind)).length === 1 &&
+          !O.exists(ending, (word) => has(blocks, word))
+      )
     )
 )
 
@@ -670,9 +672,9 @@ const shaped: {
 } = dual(3, (file: string, read: BlocksRead.Read, inModel: boolean): ReadonlyArray<BlockFilesFinding> => {
   const stem = stemOf(file)
   const extension = extensionOf(file)
-  return O.match(
-    O.flatMap(endingOf(file), (ending) => O.map(R.get(roles, ending), (role) => ({ ending, role }))),
-    {
+  return endingOf(file).pipe(
+    O.flatMap((ending) => O.map(R.get(roles, ending), (role) => ({ ending, role }))),
+    O.match({
       onNone: () => A.empty<BlockFilesFinding>(),
       onSome: ({ ending, role }) => {
         const own = A.filter(read.found, (block) => block.kind === ending)
@@ -719,7 +721,7 @@ const shaped: {
             : []
         return A.appendAll(perBlock, beside)
       }
-    }
+    })
   )
 })
 
@@ -738,14 +740,14 @@ const pickedByName: {
     { tests = false }: { readonly tests?: boolean }
   ): ReadonlyArray<BlockFilesFinding> =>
     A.flatMap(read.picked, (pick) =>
-      O.match(
-        O.filter(endingOf(pick.from), (ending) =>
+      endingOf(pick.from).pipe(
+        O.filter((ending) =>
           O.exists(
             R.get(roles, ending),
             (role) => role.block === pick.imported || (tests && role.beside === pick.imported)
           )
         ),
-        {
+        O.match({
           onNone: () => A.empty<BlockFilesFinding>(),
           onSome: () =>
             A.of<BlockFilesFinding>(
@@ -756,7 +758,7 @@ const pickedByName: {
                 write: `import the file whole, \`import * as ${stemOf(pick.from)} from "${pick.from}"\`, and write ${stemOf(pick.from)}.${pick.imported}`
               })
             )
-        }
+        })
       )
     )
 )
@@ -989,16 +991,14 @@ export const holdsIn = ({
   readonly layer: Layer
   readonly root: O.Option<RootRuntime>
 }): ReadonlyArray<BlockFilesFinding> =>
-  O.match(
-    O.flatMap(O.filter(endingOf(file), isHeldBy(layer)), (ending) =>
+  endingOf(file).pipe(
+    O.filter(isHeldBy(layer)),
+    O.flatMap((ending) =>
       O.flatMap(R.get(kinds, ending), (kind) =>
-        O.map(
-          O.filter(kind.uiHolds, (holds) => !UiHolds.is.Machine(holds)),
-          (holds) => ({ ending, kind, holds })
-        )
+        kind.uiHolds.pipe(O.filter(holds => !UiHolds.is.Machine(holds)), O.map(holds => ({ ending, kind, holds })))
       )
     ),
-    {
+    O.match({
       onNone: () => [],
       onSome: ({ ending, kind, holds }) =>
         Result.match(uiExportsIn({ file, source }), {
@@ -1029,29 +1029,22 @@ export const holdsIn = ({
                     })
                   ]
                 : []
-            const rooted = O.match(
-              O.filter(root, (one) => one.file === file),
-              {
-                onNone: () => [],
-                onSome: ({ context }) => {
-                  const named = `${Str.capitalize(context)}Client`
-                  const api = `${Str.uncapitalize(context)}Api`
-                  return A.map(
-                    A.filter([named, api], (name) => !A.contains(names, name)),
-                    (name) =>
-                      BlockFilesFinding.cases.Unexported.make({
-                        file,
-                        name,
-                        write: `a slice's root runtime file exports ${named}, the service its Api is called through, and ${api}, its atoms of the Api: export ${name} here`
-                      })
-                  )
-                }
-              }
-            )
+            const rooted = root.pipe(O.filter(one => one.file === file), O.match({
+    onNone: () => [],
+    onSome: ({ context }) => {
+        const named = `${Str.capitalize(context)}Client`;
+        const api = `${Str.uncapitalize(context)}Api`;
+        return A.map(A.filter([named, api], name => !A.contains(names, name)), name => BlockFilesFinding.cases.Unexported.make({
+            file,
+            name,
+            write: `a slice's root runtime file exports ${named}, the service its Api is called through, and ${api}, its atoms of the Api: export ${name} here`
+        }));
+    }
+}))
             return A.flatten([unheld, shape, rooted])
           }
         })
-    }
+    })
   )
 
 /** The endings whose file is named for the one thing it declares: a value and an id (decisions 22 and 23c). */
@@ -1091,9 +1084,9 @@ const named: {
   (exported: ReadonlyArray<string>): (file: string) => ReadonlyArray<BlockFilesFinding>
   (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding>
 } = dual(2, (file: string, exported: ReadonlyArray<string>): ReadonlyArray<BlockFilesFinding> =>
-  O.match(
-    O.filter(endingOf(file), (ending) => A.contains(namedForIt, ending)),
-    {
+  endingOf(file).pipe(
+    O.filter((ending) => A.contains(namedForIt, ending)),
+    O.match({
       onNone: () => [],
       onSome: (ending) => {
         const stem = stemOf(file)
@@ -1120,7 +1113,7 @@ const named: {
             : []
         )
       }
-    }
+    })
   )
 )
 
@@ -1147,11 +1140,12 @@ const besideInModel: {
       event: () => O.none<string>(),
       rejection: () => withItsCommand,
       relation: () =>
-        O.some(
-          O.match(pkg.model, {
+        pkg.model.pipe(
+          O.match({
             onNone: () => "move it into the relations of the package's .model.ts",
             onSome: (model) => `move it into the relations of the model in ${model}`
-          })
+          }),
+          O.some
         )
     },
     () => O.none<string>()
@@ -1236,12 +1230,12 @@ const keptByContract: {
   (kind: BlockKind): (ending: O.Option<string>) => boolean
   (ending: O.Option<string>, kind: BlockKind): boolean
 } = dual(2, (ending: O.Option<string>, kind: BlockKind): boolean =>
-  O.match(
-    O.filter(ending, (word) => R.has(reserved, word)),
-    {
+  ending.pipe(
+    O.filter((word) => R.has(reserved, word)),
+    O.match({
       onNone: () => A.contains(notTheLibrarys, kind),
       onSome: (word) => kind === word || (word === "command" && isBesideItsCommand(kind))
-    }
+    })
   )
 )
 
@@ -1308,9 +1302,9 @@ const inContract: {
               })
       })
     })
-    const unfilled = O.match(
-      O.filter(ending, (word) => R.has(reserved, word) && !has(blocks, word) && O.isNone(renamedTo)),
-      {
+    const unfilled = ending.pipe(
+      O.filter((word) => R.has(reserved, word) && !has(blocks, word) && O.isNone(renamedTo)),
+      O.match({
         onNone: () => A.empty<BlockFilesFinding>(),
         onSome: (word) =>
           A.of<BlockFilesFinding>(
@@ -1321,7 +1315,7 @@ const inContract: {
               write: freed(file, blocks)
             })
           )
-      }
+      })
     )
     return A.appendAll(moved, unfilled)
   }
@@ -1389,15 +1383,13 @@ export const heldToLedger: {
       Order.String
     )
     const standings = A.flatMap(listed, (file) =>
-      O.match(
-        O.flatMap(standingOf(ledger, { file, now: linesOf(file).length }), (standing) =>
-          O.map(standingWords(standing, blockFilesLedger), (words) => ({ standing, words }))
-        ),
-        {
+      standingOf(ledger, { file, now: linesOf(file).length }).pipe(
+        O.flatMap((standing) => O.map(standingWords(standing, blockFilesLedger), (words) => ({ standing, words }))),
+        O.match({
           onNone: () => A.empty<BlockFilesFinding>(),
           onSome: ({ standing, words }) =>
             A.of<BlockFilesFinding>(BlockFilesFinding.cases.Standing.make({ file, words, standing }))
-        }
+        })
       )
     )
     const grown = A.filterMap(standings, (finding) =>
@@ -1494,15 +1486,13 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
     > {
       const src = repo.join(workspace.dir, "src")
       // A slice's root runtime file, `src/<Context>.runtime.ts` of a web package, for rule `holds`.
-      const root = O.map(
-        O.filter(
-          O.flatMap(workspace.manifest.beep, (block) => block.context),
-          () => Layer.is.web(workspace.layer)
-        ),
-        (context): RootRuntime => ({
+      const root = workspace.manifest.beep.pipe(
+        O.flatMap((block) => block.context),
+        O.filter(() => Layer.is.web(workspace.layer)),
+        O.map((context): RootRuntime => ({
           file: repo.relative(repo.join(src, `${Str.capitalize(context)}.runtime.ts`), repo.root),
           context
-        })
+        }))
       )
       // A foundation package of the kind browser (`@beep/browser`): every UI package imports its `.browser.ts` and
       // `.runtime.ts` files, so rule `holds` reads those two kinds of it, though it is a library and no UI package
@@ -1595,9 +1585,9 @@ export const blockFiles = Effect.fn("BlockFiles.blockFiles")(function* (): Effec
           has(one.blocks.found, "model")
       )
       const pkg: Package = {
-        model: O.map(
-          O.filter(A.head(models), () => models.length === 1),
-          (one) => one.file
+        model: A.head(models).pipe(
+          O.filter(() => models.length === 1),
+          O.map((one) => one.file)
         )
       }
       // The domain package of the same context, for a block a contract moves out: the domain folder beside it.

@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -39,15 +40,15 @@ const registryAnswering = Effect.fn("registryAnswering")(function* (
 ): Effect.fn.Return<AlchemyRegistryShape, never, Scope.Scope> {
   const next = yield* Ref.make(0)
   const client = HttpClient.make((request) =>
-    Effect.map(
-      Ref.getAndUpdate(next, (n) => n + 1),
-      (n) => {
+    next.pipe(
+      Ref.getAndUpdate(Num.increment),
+      Effect.map((n) => {
         const { status, location } = O.getOrElse(A.get(answers, Math.min(n, answers.length - 1)), (): Answered => ({
           status: 500
         }))
         const headers: Record<string, string> = location === undefined ? {} : { location }
         return HttpClientResponse.fromWeb(request, new Response(status === 302 ? null : "body", { status, headers }))
-      }
+      })
     )
   )
   const built = yield* Layer.build(AlchemyRegistry.layer).pipe(Effect.provideService(HttpClient.HttpClient, client))

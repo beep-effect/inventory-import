@@ -52,9 +52,9 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       import.meta.env.DEV
         ? inMemoryHost()
         : {
-            models: Layer.effect(
-              Models,
-              Effect.die(Invariant.make({ message: "The site's Worker has no binding to the model's Worker (MODEL)." }))
+            models: Invariant.make({ message: "The site's Worker has no binding to the model's Worker (MODEL)." }).pipe(
+              Effect.die,
+              Layer.effect(Models)
             ),
             settled: Effect.void
           }
@@ -80,7 +80,12 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
         // Better Auth's OpenAPI document, beside the API reference page: where that page is, in development only.
         configureReference: import.meta.env.DEV ? withAuthReference : identity
       }),
-    onSome: (site) => Layer.unwrap(Effect.map(site, ({ auth }) => auth)).pipe(Layer.provide(FetchHttpClient.layer))
+    onSome: (site) =>
+      site.pipe(
+        Effect.map(({ auth }) => auth),
+        Layer.unwrap,
+        Layer.provide(FetchHttpClient.layer)
+      )
   })
 
   const app = makeApp({
@@ -88,7 +93,11 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       O.match(trial, {
         onNone: () => AccessLive(build),
         onSome: (site) =>
-          Layer.unwrap(Effect.map(site, ({ access }) => access(build))).pipe(Layer.provide(FetchHttpClient.layer))
+          site.pipe(
+            Effect.map(({ access }) => access(build)),
+            Layer.unwrap,
+            Layer.provide(FetchHttpClient.layer)
+          )
       }),
     database: D1.layer({ db: env.DB }),
     // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.

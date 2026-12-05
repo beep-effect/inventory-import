@@ -42,8 +42,14 @@ export const itemColumnsOf = perKey((canImport: boolean) =>
 export const quickFilterOptions = Atom.readable((get) => {
   const found = get(itemFacetValues)
   return {
-    category: options(categoryLabel)(O.map(found, (facets) => facets.category)),
-    uom: options(identity)(O.map(found, (facets) => facets.uom))
+    category: found.pipe(
+      O.map((facets) => facets.category),
+      options(categoryLabel)
+    ),
+    uom: found.pipe(
+      O.map((facets) => facets.uom),
+      options(identity)
+    )
   }
 })
 /** What the assistant knows of the columns, built from the filters' values. */

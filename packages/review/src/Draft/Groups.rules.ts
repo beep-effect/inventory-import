@@ -28,7 +28,7 @@ import { originText } from "./values/TotalCells.value.ts"
 export const kindCount = dual<(kind: string) => (counts: Counts) => number, (counts: Counts, kind: string) => number>(
   2,
   (counts, kind) =>
-    O.match(HashMap.get(counts.kinds, kind), { onNone: () => CountStart.make({}).value, onSome: identity })
+    counts.kinds.pipe(HashMap.get(kind), O.match({ onNone: () => CountStart.make({}).value, onSome: identity }))
 )
 
 /** The rows a filter shows, in file order. A problem kind narrows the needs view only. */

@@ -205,25 +205,7 @@ export const fromFilter: {
               ? one(inner, "DoesNotContain", inner.value)
               : O.flatMap(contained(inner), ({ leaf, values }) => several(leaf, "HasNoneOf", values)),
       And: ({ filters }) =>
-        O.orElse(
-          O.flatMap(containsAll(filters, 1),({ leaf, values }) => several(leaf, "HasAllOf", values)),
-          () =>
-            pipe(
-              O.zipWith(A.get(filters, 0), A.get(filters, 1), (low, high) => ({ low, high })),
-              O.filter(() => filters.length === 2),
-              O.flatMap(({ low, high }) =>
-                isGte(low) && isLte(high)
-                  ? pipe(
-                      O.zipWith(byName(low), byName(high), (from, to) => ({ from, to })),
-                      O.filter(({ from, to }) => from === to),
-                      O.map(({ from: property }) =>
-                        Condition.cases.Two.make({ property, operator: "Between", from: low.value, to: high.value })
-                      )
-                    )
-                  : O.none()
-              )
-            )
-        )
+        containsAll(filters, 1).pipe(O.flatMap(({ leaf, values }) => several(leaf, "HasAllOf", values)), O.orElse(() => pipe(O.zipWith(A.get(filters, 0), A.get(filters, 1), (low, high) => ({ low, high })), O.filter(() => filters.length === 2), O.flatMap(({ low, high }) => isGte(low) && isLte(high) ? pipe(O.zipWith(byName(low), byName(high), (from, to) => ({ from, to })), O.filter(({ from, to }) => from === to), O.map(({ from: property }) => Condition.cases.Two.make({ property, operator: "Between", from: low.value, to: high.value }))) : O.none()))))
     },
     () => O.none<Condition>()
   )
@@ -369,15 +351,7 @@ const facetChoiceOf =
           ? O.some(FacetChoice.make({ values: [], blank: true }))
           : O.none()
     return Filter.ObjectFilter.guards.Or(filter) && filter.filters.length === 2
-      ? pipe(
-          O.zipWith(
-            O.flatMap(A.get(filter.filters, 0), leafChoice),
-            O.flatMap(A.get(filter.filters, 1), leafChoice),
-            (first, second) =>
-              FacetChoice.make({ values: A.appendAll(first.values, second.values), blank: first.blank || second.blank })
-          ),
-          O.filter((choice) => A.isReadonlyArrayNonEmpty(choice.values) && choice.blank)
-        )
+      ? A.get(filter.filters, 0).pipe(O.flatMap(leafChoice), O.zipWith(O.flatMap(A.get(filter.filters, 1), leafChoice), (first, second) => FacetChoice.make({ values: A.appendAll(first.values, second.values), blank: first.blank || second.blank })), O.filter(choice => A.isReadonlyArrayNonEmpty(choice.values) && choice.blank))
       : leafChoice(filter)
   }
 
@@ -664,13 +638,10 @@ export const setDays: {
       property,
       dayOperators,
       O.map(days, ({ from, to }) =>
-        O.match(
-          O.filter(to, (last) => last !== from),
-          {
-            onNone: (): Condition => Condition.cases.One.make({ property, operator: "Is", value: from }),
-            onSome: (last): Condition => Condition.cases.Two.make({ property, operator: "Between", from, to: last })
-          }
-        )
+        to.pipe(O.filter(last => last !== from), O.match({
+    onNone: (): Condition => Condition.cases.One.make({ property, operator: "Is", value: from }),
+    onSome: (last): Condition => Condition.cases.Two.make({ property, operator: "Between", from, to: last })
+}))
       )
     )
 )
@@ -734,13 +705,10 @@ export const setInstantDays: {
       query,
       instantDaysOwned(query, property),
       O.flatMap(days, ({ from, to }) =>
-        O.match(
-          O.filter(to, (last) => last !== from),
-          {
-            onNone: () => instantFilterOfDays(property, "Is", [from]),
-            onSome: (last) => instantFilterOfDays(property, "Between", [from, last])
-          }
-        )
+        to.pipe(O.filter(last => last !== from), O.match({
+    onNone: () => instantFilterOfDays(property, "Is", [from]),
+    onSome: last => instantFilterOfDays(property, "Between", [from, last])
+}))
       )
     )
 )

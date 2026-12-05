@@ -219,7 +219,7 @@ describe("the check recorder", () => {
         const { recorder, file } = yield* recorderIn({})
         const running = yield* Deferred.make<void>()
         const fiber = yield* Effect.forkChild(
-          recorder.recorded(Effect.andThen(Deferred.succeed(running, undefined), Effect.never), typesRun)
+          recorder.recorded(typesRun)(Deferred.succeed(running, undefined).pipe(Effect.andThen(Effect.never)))
         )
         yield* Deferred.await(running)
         yield* Fiber.interrupt(fiber)
@@ -487,9 +487,9 @@ describe("the check recorder", () => {
         // A runner's fresh home: no .cache under it yet.
         const folder = repo.join(repo.root, "runner-home", ".cache", "beep", "check-records")
         const { recorder, file } = yield* recorderIn({ folder, listings })
-        const value = yield* recorder
-          .recorded(Effect.as(TestClock.adjust(Duration.millis(100)), 8), typesRun)
-          .pipe(withEnvironment({ GITHUB_ACTIONS: "true", CI: "true" }))
+        const value = yield* withEnvironment({ GITHUB_ACTIONS: "true", CI: "true" })(
+          recorder.recorded(typesRun)(Duration.millis(100).pipe(TestClock.adjust, Effect.as(8)))
+        )
         expect(value).toBe(8)
         const sampled = yield* Ref.get(listings)
         expect(sampled).toBeGreaterThan(0)

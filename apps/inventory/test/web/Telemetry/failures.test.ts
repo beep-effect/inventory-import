@@ -144,7 +144,10 @@ it.effect(
         logs.push({ message, cause })
       })
     )
-    const services = yield* Layer.build(Layer.merge(Logger.layer([logger]), ErrorReporter.layer([browserReporter])))
+    const services = yield* Logger.layer([logger]).pipe(
+      Layer.merge(ErrorReporter.layer([browserReporter])),
+      Layer.build
+    )
     yield* Effect.logWarning("A synthetic refusal", {
       url: address,
       "upload.rows": 3,

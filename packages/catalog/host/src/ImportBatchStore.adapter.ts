@@ -546,8 +546,9 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
         readonly at: MarkedAt
         readonly line: O.Option<BatchLine>
       }): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> =>
-        A.map(A.fromOption(input.line), (line) =>
-          lineInsert({ marked: input.at, line: { ...line, ...auditColumns(line) } })
+        input.line.pipe(
+          A.fromOption,
+          A.map((line) => lineInsert({ marked: input.at, line: { ...line, ...auditColumns(line) } }))
         )
 
       const fileInsert = yield* Drizzle.statement({

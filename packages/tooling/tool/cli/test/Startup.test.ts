@@ -94,10 +94,13 @@ const starts: {
   ): Effect.Effect<ReadonlyArray<StartResult>, never, ChildProcessSpawner.ChildProcessSpawner> =>
     left === 0
       ? Effect.succeed(tally.done)
-      : Effect.flatMap(Effect.orDie(startOnce(tally.budget)), (run) =>
-          run.code === 0 && Duration.isLessThan(run.cpu, tally.budget.cpu)
-            ? Effect.succeed([...tally.done, run])
-            : starts(left - 1, { budget: tally.budget, done: [...tally.done, run] })
+      : startOnce(tally.budget).pipe(
+          Effect.orDie,
+          Effect.flatMap((run) =>
+            run.code === 0 && Duration.isLessThan(run.cpu, tally.budget.cpu)
+              ? Effect.succeed([...tally.done, run])
+              : starts(left - 1, { budget: tally.budget, done: [...tally.done, run] })
+          )
         )
 )
 

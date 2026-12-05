@@ -150,13 +150,13 @@ const readOf = (
       )
       return A.isReadonlyArrayNonEmpty(picked)
         ? O.some({ from, typeOnly, read: ModuleRead.cases.Picked.make({ names: picked }) })
-        : O.map(
-            O.flatMap(whole, (one) => writtenAt(one, "local")),
-            (name) => ({
+        : whole.pipe(
+            O.flatMap((one) => writtenAt(one, "local")),
+            O.map((name) => ({
               from,
               typeOnly,
               read: ModuleRead.cases.Whole.make({ name })
-            })
+            }))
           )
     }
     const typeOnly = statement["exportKind"] === "type"
@@ -245,15 +245,12 @@ export const resolveModule = (input: {
           (one) => input.specifier === one.name || Str.startsWith(`${one.name}/`)(input.specifier)
         ),
         (one) =>
-          O.map(
-            O.filter(
-              resolveExport({
-                exports: one.exports,
-                subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
-              }),
-              P.isString
-            ),
-            (target) => normalised(`${one.dir}/${target}`)
+          resolveExport({
+            exports: one.exports,
+            subpath: `.${Str.slice(Str.length(one.name))(input.specifier)}`
+          }).pipe(
+            O.filter(P.isString),
+            O.map((target) => normalised(`${one.dir}/${target}`))
           )
       )
 

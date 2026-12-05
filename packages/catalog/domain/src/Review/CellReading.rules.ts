@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Data from "effect/Data"
@@ -379,7 +380,7 @@ export const vendorCostText = (value: unknown): string =>
  */
 export const readNumericVendorCost = (token: string): O.Option<UnitCost> => {
   const decimal = O.map(BigDecimal.fromString(token), BigDecimal.normalize)
-  const bounded = O.filter(decimal, ({ scale }) => scale >= -11 && scale <= 4)
+  const bounded = O.filter(decimal, ({ scale }) => Num.between(scale, { minimum: -11, maximum: 4 }))
   return O.flatMap(bounded, flow(BigDecimal.format, readUnitCost))
 }
 
@@ -591,7 +592,7 @@ export const readVendors = (text: string): Read<ReadonlyArray<Vendor>> => {
   if (cell.value.length > 3) return bad(RowReason.cases.TooManyVendors.make({ count: cell.value.length }))
   const read = Iterable.map(cell.value, (vendor, index): Result.Result<Vendor, RowReason> => {
     const position = index + 1
-    const given = O.filter(O.map(vendor.vendor_name, Str.trim), Str.isNonEmpty)
+    const given = vendor.vendor_name.pipe(O.map(Str.trim), O.filter(Str.isNonEmpty))
     if (O.isNone(given)) return Result.fail(RowReason.cases.VendorNameMissing.make({ position }))
     const name = given.value
     const written = vendor.unit_cost
@@ -671,21 +672,25 @@ export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => (
   uom: item.uom,
   unitCost: costDigits(item.unitCost),
   quantityOnHand: `${item.quantityOnHand}`,
-  reorderPoint: asCellText(O.map(item.reorderPoint, (point) => `${point}`)),
+  reorderPoint: item.reorderPoint.pipe(
+    O.map((point) => `${point}`),
+    asCellText
+  ),
   isActive: `${isActive(item.stocking)}`,
   lotTracked: `${item.lotTracked}`,
   tags: A.join(item.tags, "|"),
-  firstReceivedOn: asCellText(O.map(item.firstReceivedOn, DateTime.formatIsoDateUtc)),
-  discontinuedOn: asCellText(O.map(discontinuedOn(item.stocking), DateTime.formatIsoDateUtc)),
-  dimensions: asCellText(
-    O.flatMap(item.dimensions, (sizes) =>
+  firstReceivedOn: item.firstReceivedOn.pipe(O.map(DateTime.formatIsoDateUtc), asCellText),
+  discontinuedOn: discontinuedOn(item.stocking).pipe(O.map(DateTime.formatIsoDateUtc), asCellText),
+  dimensions: item.dimensions.pipe(
+    O.flatMap((sizes) =>
       encodeDimensions({
         length: O.some(sizes.length),
         width: O.some(sizes.width),
         height: O.some(sizes.height),
         unit: O.some(sizes.unit)
       })
-    )
+    ),
+    asCellText
   ),
   vendors: A.isReadonlyArrayEmpty(item.vendors)
     ? emptyText

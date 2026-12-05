@@ -125,9 +125,11 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   const cwdOf = Effect.fn("ClaudeCodeReader.cwdOf")(function* (
     file: string
   ): Effect.fn.Return<O.Option<string>, SourceUnreadable> {
-    const head = yield* Effect.scoped(
-      Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(cwdWindow, { position: BigInt(0) }))
-    ).pipe(Effect.mapError(unreadable(file)))
+    const head = yield* fs.open(file).pipe(
+      Effect.flatMap((handle) => handle.readAlloc(cwdWindow, { position: BigInt(0) })),
+      Effect.scoped,
+      Effect.mapError(unreadable(file))
+    )
     return O.flatMap(head, (bytes) => recordedCwd(new TextDecoder().decode(bytes)))
   })
 
@@ -187,10 +189,13 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   ): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
     const file = path.join(request.source.root, request.file)
     if (CaptureMethod.guards.AppendOnly(request.source.capture)) {
-      const from = O.match(O.filter(request.after, Cursor.guards.Bytes), {
-        onNone: () => 0,
-        onSome: (cursor) => cursor.to
-      })
+      const from = request.after.pipe(
+        O.filter(Cursor.guards.Bytes),
+        O.match({
+          onNone: () => 0,
+          onSome: (cursor) => cursor.to
+        })
+      )
       return yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(unreadable(file)))

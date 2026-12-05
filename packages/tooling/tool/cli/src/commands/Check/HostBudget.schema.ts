@@ -978,17 +978,19 @@ export const sharedWidths = (input: {
   const { widths, runs } = input
   const lanes = Math.max(1, input.lanes ?? 1)
   if (runs * lanes <= 1 || Width.guards.Caller(widths.turbo)) return widths
-  return O.getOrElse(
-    O.zipWith(widthCount(widths.turbo), widthCount(widths.vitest), (turbo, vitest) => {
+  return widthCount(widths.turbo).pipe(
+    O.zipWith(widthCount(widths.vitest), (turbo, vitest) => {
       const part = Math.max(1, Math.floor((turbo * vitest) / (runs * lanes)))
-      const sharedTurbo = Math.min(turbo, Math.max(2, Math.floor(Math.sqrt(part) + 0.5)))
-      const sharedVitest = Math.min(vitest, Math.max(1, Math.floor(part / sharedTurbo)))
+      const turboShare = Math.max(2, Math.floor(Math.sqrt(part) + 0.5))
+      const sharedTurbo = Math.min(turbo, turboShare)
+      const vitestShare = Math.max(1, Math.floor(part / sharedTurbo))
+      const sharedVitest = Math.min(vitest, vitestShare)
       return CheckWidths.make({
         turbo: sharedTurbo < turbo ? Width.cases.Shared.make({ count: sharedTurbo, runs, lanes }) : widths.turbo,
         vitest: sharedVitest < vitest ? Width.cases.Shared.make({ count: sharedVitest, runs, lanes }) : widths.vitest
       })
     }),
-    () => widths
+    O.getOrElse(() => widths)
   )
 }
 
@@ -1011,17 +1013,14 @@ const capped = (input: {
   readonly variable: string
   readonly cpus: number
 }): Width =>
-  O.match(
-    O.zipWith(
-      O.flatMap(input.ceiling, (text) => S.decodeOption(S.NumberFromString.check(S.isInt()))(text)),
-      countOn({ width: input.width, cpus: input.cpus }),
-      (ceiling, count) => ({ ceiling, count })
-    ),
-    {
+  input.ceiling.pipe(
+    O.flatMap((text) => S.decodeOption(S.NumberFromString.check(S.isInt()))(text)),
+    O.zipWith(countOn({ width: input.width, cpus: input.cpus }), (ceiling, count) => ({ ceiling, count })),
+    O.match({
       onNone: () => input.width,
       onSome: ({ ceiling, count }) =>
         ceiling < count ? Width.cases.Ceiling.make({ variable: input.variable, count: ceiling }) : input.width
-    }
+    })
   )
 
 /**
@@ -1168,21 +1167,17 @@ export const memoryWidths = (input: {
   if (Width.guards.Caller(widths.turbo)) return widths
   const perTask = input.perTask ?? memoryBudget.perTask
   const lanes = Math.max(1, input.lanes ?? 1)
-  return O.getOrElse(
-    O.zipWith(
-      O.map(tasksCarried({ memory: input.memory, floor: input.floor, perTask }), (tasks) =>
-        Math.max(1, Math.floor(tasks / lanes))
-      ),
-      countOn({ width: widths.turbo, cpus: input.cpus }),
-      (carried, count) =>
-        carried < count
-          ? CheckWidths.make({
-              turbo: Width.cases.Memory.make({ count: carried, perTaskGib: perTask.gib }),
-              vitest: widths.vitest
-            })
-          : widths
+  return tasksCarried({ memory: input.memory, floor: input.floor, perTask }).pipe(
+    O.map((tasks) => Math.max(1, Math.floor(tasks / lanes))),
+    O.zipWith(countOn({ width: widths.turbo, cpus: input.cpus }), (carried, count) =>
+      carried < count
+        ? CheckWidths.make({
+            turbo: Width.cases.Memory.make({ count: carried, perTaskGib: perTask.gib }),
+            vitest: widths.vitest
+          })
+        : widths
     ),
-    () => widths
+    O.getOrElse(() => widths)
   )
 }
 

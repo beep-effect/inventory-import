@@ -307,7 +307,12 @@ const makeGroup: {
         return () => {
           // Unfiled before the caller's ref lets go, so a cleanup that throws does not leave the group a tab stop with
           // nothing in it (the count is settled in a microtask either way).
-          if (O.exists(MutableHashMap.get(items, itemId), (item) => item.node === node)) {
+          if (
+            items.pipe(
+              MutableHashMap.get(itemId),
+              O.exists((item) => item.node === node)
+            )
+          ) {
             MutableHashMap.remove(items, itemId)
             settle()
           }
@@ -354,11 +359,15 @@ const byDocumentPosition = Order.make<FiledItem>((a, b) => {
 
 /** The group's items on screen, in the order they stand in the page, as their latest draws have them. */
 function getItems(group: FocusGroup): ReadonlyArray<GroupItem> {
-  return A.map(A.sort(MutableHashMap.values(group.items), byDocumentPosition), (item): GroupItem => ({
-    id: item.id,
-    node: item.node,
-    disabled: MutableRef.get(item.drawn).disabled
-  }))
+  return group.items.pipe(
+    MutableHashMap.values,
+    A.sort(byDocumentPosition),
+    A.map((item): GroupItem => ({
+      id: item.id,
+      node: item.node,
+      disabled: MutableRef.get(item.drawn).disabled
+    }))
+  )
 }
 
 interface ActionBarProps extends DivProps {
@@ -589,7 +598,13 @@ function ActionBarItem(props: ActionBarItemProps) {
     const item = event.currentTarget
     // An `onClick` that took this item off screen (a confirm put in its place) has chosen nothing yet: upstream read
     // its item's ref, which was null by then.
-    if (!O.exists(MutableHashMap.get(group.items, itemId), (filed) => filed.node === item)) return
+    if (
+      !group.items.pipe(
+        MutableHashMap.get(itemId),
+        O.exists((filed) => filed.node === item)
+      )
+    )
+      return
 
     const itemSelectEvent = new CustomEvent(ITEM_SELECT, {
       bubbles: true,

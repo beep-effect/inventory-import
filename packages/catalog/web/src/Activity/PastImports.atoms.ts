@@ -40,7 +40,10 @@ export const confirmedImportRows = Atom.map(answerOf(confirmedImports), rowsUnti
 const pastImportsAnswer = answerOf(pastImports)
 /** The confirmed imports as a list follows them: empty until they have been read. */
 export const pastImportRows = Atom.map(pastImportsAnswer, (answer) =>
-  rowsUntilRead(O.map(answer, (page) => page.imports))
+  answer.pipe(
+    O.map((page) => page.imports),
+    rowsUntilRead
+  )
 )
 /** Every column, as Activity's list follows them. */
 export const pastImportColumnList = Atom.make(pastImportColumns)

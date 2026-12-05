@@ -286,7 +286,10 @@ const extract = Effect.gen(function* () {
 
 const extracted = inTree(
   tree,
-  Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(extract, extractor))
+  DocExtractorLive.pipe(
+    Layer.build,
+    Effect.flatMap((extractor) => Effect.provideContext(extract, extractor))
+  )
 )
 
 const { Resolved, Unresolved } = DocLinkResolution.cases

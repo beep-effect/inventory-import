@@ -6,12 +6,14 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
 import { runTool, runTools } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
+import { checkEffectProjects } from "./EffectProjects.check.ts"
 
 /** `--fix`: write the repair instead of reporting. */
 const fix = Flag.Boolean("fix").pipe(
@@ -20,13 +22,17 @@ const fix = Flag.Boolean("fix").pipe(
 )
 
 /**
- * `laws configs`: the root's own configuration files type-check.
+ * `laws configs`: type-check the repository configuration and verify Effect diagnostics cover its TypeScript files.
  *
  * @category commands
  */
-export const configsCommand = Command.make("configs", {}, () => runTool(tools.configsCheck)).pipe(
-  Command.withDescription("The root's own configuration files type-check (tsrs -p tsconfig.config.json)"),
-  example({ does: "Type-checks the root's own configuration files" })
+export const configsCommand = Command.make("configs", {}, () =>
+  runTool(tools.configsCheck).pipe(Effect.andThen(checkEffectProjects()))
+).pipe(
+  Command.withDescription(
+    "Type-check the root configuration files and verify Effect diagnostics across the repository"
+  ),
+  example({ does: "Type-checks the root configuration files and verifies Effect diagnostics across the repository" })
 )
 
 /**

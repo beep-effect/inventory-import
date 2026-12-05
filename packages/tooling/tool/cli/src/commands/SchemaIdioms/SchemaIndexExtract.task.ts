@@ -229,7 +229,7 @@ const docOf: {
   (name: string): (docs: HashMap.HashMap<string, SchemaDoc>) => SchemaDoc
   (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc
 } = dual(2, (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc =>
-  O.match(HashMap.get(docs, name), { onNone: () => noDoc, onSome: (doc) => doc })
+  docs.pipe(HashMap.get(name), O.match({ onNone: () => noDoc, onSome: (doc) => doc }))
 )
 
 const propertyType: {

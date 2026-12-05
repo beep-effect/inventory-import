@@ -638,9 +638,9 @@ describe("the spreadsheet kept in IndexedDB", () => {
     const span = Context.getOption(fiber.context, Tracer.ParentSpan)
     warnings.push({
       message,
-      span: O.map(
-        O.filter(span, (span) => span instanceof Tracer.NativeSpan),
-        (span) => span.name
+      span: span.pipe(
+        O.filter((span) => span instanceof Tracer.NativeSpan),
+        O.map((span) => span.name)
       )
     })
   })

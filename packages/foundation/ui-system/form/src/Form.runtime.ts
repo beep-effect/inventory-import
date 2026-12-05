@@ -247,15 +247,18 @@ const define =
 
     // A tag mapped to no field says nothing of a box: it is left to the app's sentence, as an unmapped tag is.
     const mapped = (error: unknown): O.Option<Problems> =>
-      O.map(O.filter(mappedFields(error, refused), A.isReadonlyArrayNonEmpty), (fields) =>
-        Problems.make({
-          fields: R.fromEntries(
-            A.map(fields, (field) => {
-              const { path, message } = NormalizedFieldProblem.make(field)
-              return [path, message] as const
-            })
-          )
-        })
+      mappedFields(error, refused).pipe(
+        O.filter(A.isReadonlyArrayNonEmpty),
+        O.map((fields) =>
+          Problems.make({
+            fields: R.fromEntries(
+              A.map(fields, (field) => {
+                const { path, message } = NormalizedFieldProblem.make(field)
+                return [path, message] as const
+              })
+            )
+          })
+        )
       )
 
     /**
@@ -280,18 +283,16 @@ const define =
     const refusal = (cause: Cause.Cause<E | Unreadable>): Problems =>
       Cause.hasInterruptsOnly(cause)
         ? noProblems
-        : O.match(Cause.findErrorOption(cause), {
-            onNone: () => saidOfCause(cause),
-            onSome: (error) =>
-              S.is(Unreadable)(error)
-                ? error.problems
-                : O.match(
-                    O.orElse(O.map(O.filter(words.issues(error), A.isReadonlyArrayNonEmpty), problemsOf), () =>
-                      mapped(error)
-                    ),
-                    { onNone: () => saidOfCause(cause), onSome: identity }
-                  )
-          })
+        : cause.pipe(
+            Cause.findErrorOption,
+            O.match({
+              onNone: () => saidOfCause(cause),
+              onSome: (error) =>
+                S.is(Unreadable)(error)
+                  ? error.problems
+                  : words.issues(error).pipe(O.filter(A.isReadonlyArrayNonEmpty), O.map(problemsOf), O.orElse(() => mapped(error)), O.match({ onNone: () => saidOfCause(cause), onSome: identity }))
+            })
+          )
 
     /**
      * What a submit does with what was typed: reads it, once, and sends what was read. Both run inside the Effect, so a
@@ -300,8 +301,9 @@ const define =
     const run = Effect.fnUntraced(function* (
       values: Values
     ): Effect.fn.Return<A, E | Unreadable, Scope.Scope | AtomRegistry.AtomRegistry> {
-      const payload = yield* Effect.mapError(Effect.fromResult(read(values)), (problems) =>
-        Unreadable.make({ problems })
+      const payload = yield* read(values).pipe(
+        Effect.fromResult,
+        Effect.mapError((problems) => Unreadable.make({ problems }))
       )
       return yield* spec.submit(payload, { values })
     })

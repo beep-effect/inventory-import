@@ -75,10 +75,13 @@ export const describe: {
       const column = A.findFirst(columns, (c) => c.id === change.column)
       const leading = `Filtered: ${labelOf(columns, change.column)} ${operatorWords[change.operator]}`
       if (ViewOperator.is.isEmpty(change.operator) || ViewOperator.is.isNotEmpty(change.operator)) return leading
-      return O.match(valueSentence(column, change.values), {
-        onNone: () => `${leading} `,
-        onSome: (values) => `${leading} ${values}`
-      })
+      return column.pipe(
+        valueSentence(change.values),
+        O.match({
+          onNone: () => `${leading} `,
+          onSome: (values) => `${leading} ${values}`
+        })
+      )
     },
     Search: (change) => (Str.isEmpty(change.text) ? "Stopped searching" : `Searched for “${change.text}”`),
     Hide: (change) => `Hid ${labelOf(columns, change.column)}`,

@@ -12,6 +12,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -313,10 +314,11 @@ function parseRangeBounds(value: unknown): [number | undefined, number | undefin
 
 function parseRangeBound(value: unknown) {
   if (value === undefined || (P.isString(value) && Str.isEmpty(value))) return undefined
-  if (typeof value !== "number" && typeof value !== "string") return null
+  if (P.isNumber(value)) return Number.isNaN(value) ? null : value
+  if (!P.isString(value)) return null
+  if (Str.isEmpty(Str.trim(value))) return 0
 
-  const number = Number(value)
-  return Number.isNaN(number) ? null : number
+  return Num.parse(value).pipe(O.filter((number) => !Number.isNaN(number)), O.getOrNull)
 }
 // Local change: the toolbar loads this module directly with React.lazy.
 export default DataTableSliderFilter

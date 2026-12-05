@@ -63,7 +63,7 @@ const testedName = Argument.String("name").pipe(
 
 /** `scratch test [name]`: the experiments' tests, or one experiment's only. */
 export const scratchTestCommand = Command.make("test", { name: testedName }, (flags) =>
-  Effect.flatMap(scratchTest(flags.name, bunTests), emit(scratchSentence))
+  flags.name.pipe(scratchTest(bunTests), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
   Command.withDescription("Run every experiment's tests, or one experiment's only"),
   examples([
@@ -82,7 +82,7 @@ export const scratchListCommand = Command.make("list", {}, () =>
 
 /** `scratch check`: the scratchpad's own rules, then the type-checker with the Effect diagnostics. */
 export const scratchCheckCommand = Command.make("check", {}, () =>
-  Effect.flatMap(scratchCheck(bunTypes, bunFiles), emit(scratchSentence))
+  bunTypes.pipe(scratchCheck(bunFiles), Effect.flatMap(emit(scratchSentence)))
 ).pipe(
   Command.withDescription(
     "No install inside an experiment, a note for each, and the type-checker with the Effect diagnostics over all of them"

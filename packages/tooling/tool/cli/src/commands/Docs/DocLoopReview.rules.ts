@@ -98,7 +98,7 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
     if (O.isNone(target)) return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
     if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
     const span = yield* evidenceSpan({ finding, target: target.value })
-    const prior = O.getOrElse(MutableHashMap.get(reviewed, finding.targetId), A.empty<Span>)
+    const prior = reviewed.pipe(MutableHashMap.get(finding.targetId), O.getOrElse(A.empty<Span>))
     if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)
     MutableHashMap.set(reviewed, finding.targetId, A.append(prior, span))
   }

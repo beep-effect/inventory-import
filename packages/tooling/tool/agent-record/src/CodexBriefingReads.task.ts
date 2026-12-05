@@ -128,8 +128,9 @@ const responseSubjects = (payloads: ReadonlyArray<unknown>) => {
   const outputs = HashMap.fromIterable(
     A.flatMap(items, (record) =>
       record.type === "function_call_output"
-        ? O.toArray(
-            O.map(O.all({ id: record.call_id, output: record.output }), ({ id, output }) => [id, output] as const)
+        ? O.all({ id: record.call_id, output: record.output }).pipe(
+            O.map(({ id, output }) => [id, output] as const),
+            O.toArray
           )
         : []
     )

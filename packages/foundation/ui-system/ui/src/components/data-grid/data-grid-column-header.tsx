@@ -387,7 +387,7 @@ const getBadgeColumnContentSize: {
                 value,
                 A.filter((item): item is string => typeof item === "string"),
                 A.map((item) =>
-                  O.match(MutableHashMap.get(labelByValue, item), { onNone: () => item, onSome: identity })
+                  labelByValue.pipe(MutableHashMap.get(item), O.match({ onNone: () => item, onSome: identity }))
                 ),
                 A.filter((label) => Str.isNonEmpty(label))
               ),

@@ -41,16 +41,19 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
   const line = P.hasProperty(event, "lineno") && P.isNumber(event.lineno) ? event.lineno : 0
   if (Str.isEmpty(message)) {
     const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
-    return O.match(encodeUnloaded(unloaded), {
-      onNone: () => ReadMessage.Crashed({ message: stoppedSentence(fileName), cause: [] }),
-      onSome: (error) => ReadMessage.Outdated({ error })
-    })
+    return unloaded.pipe(
+      encodeUnloaded,
+      O.match({
+        onNone: () => ReadMessage.Crashed({ message: stoppedSentence(fileName), cause: [] }),
+        onSome: (error) => ReadMessage.Outdated({ error })
+      })
+    )
   }
   const error = P.hasProperty(event, "error") && P.isError(event.error) ? O.some(event.error) : O.none()
   const defect = O.match(error, { onNone: () => ({ message: `${message} (${where}:${line})` }), onSome: identity })
   return ReadMessage.Crashed({
     message: stoppedSentence(fileName),
-    cause: O.match(encodeStopped(Cause.die(defect)), { onNone: () => [], onSome: identity })
+    cause: Cause.die(defect).pipe(encodeStopped, O.match({ onNone: () => [], onSome: identity }))
   })
 }
 

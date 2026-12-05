@@ -16,6 +16,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -90,7 +91,7 @@ describe("the widths derived from the host", () => {
       const { turbo, vitest } = derivedWidths({ cpus, memoryBytes: 512 * gib })
       expect(turbo, `${cpus} CPUs`).toBeGreaterThanOrEqual(2)
       expect(vitest, `${cpus} CPUs`).toBeGreaterThanOrEqual(1)
-      expect(turbo * vitest, `${cpus} CPUs`).toBeLessThanOrEqual(Math.max(2, Math.min(cpus - 1, 16)))
+      expect(turbo * vitest, `${cpus} CPUs`).toBeLessThanOrEqual(Num.clamp(cpus - 1, { minimum: 2, maximum: 16 }))
     }
   })
 })
@@ -868,10 +869,7 @@ describe("the check runner's widths", () => {
                   HostBudget,
                   HostBudget.of({
                     readings: Effect.succeed(twelve),
-                    joined: Effect.as(
-                      Ref.update(joins, (count) => count + 1),
-                      HostRun.make({ runs: 1, file: O.none() })
-                    ),
+                    joined: joins.pipe(Ref.update(Num.increment), Effect.as(HostRun.make({ runs: 1, file: O.none() }))),
                     others: Effect.succeed(0),
                     memory: Effect.succeedNone
                   })
@@ -942,9 +940,9 @@ layer(here)("CI's check", (it) => {
           A.dropWhile(A.filter(Str.split(/\s+/)(run), Str.isNonEmpty), (word) => word !== "--"),
           1
         )
-        const variable = O.map(
-          O.flatMap(O.fromUndefinedOr(step.env), R.get("VITEST_MAX_WORKERS")),
-          (value) => `${value}`
+        const variable = O.fromUndefinedOr(step.env).pipe(
+          O.flatMap(R.get("VITEST_MAX_WORKERS")),
+          O.map((value) => `${value}`)
         )
         const widths = checkWidths({ args: words, host: HostReadings.make({ ...host, vitestVariable: variable }) })
         // Both ceilings set, and the budget file named: CI's widths are still its own, shared or not.

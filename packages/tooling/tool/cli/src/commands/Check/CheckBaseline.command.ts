@@ -253,30 +253,29 @@ const spawnLaunch = Effect.map(
   ChildProcessSpawner.ChildProcessSpawner,
   (spawner): BaselineLaunch =>
     (child) =>
-      Effect.scoped(
-        Effect.flatMap(
-          spawner.spawn(
-            ChildProcess.make("bun", child.words, {
-              cwd: child.cwd,
-              env: { [labelVariable]: child.label },
-              extendEnv: true,
-              stdin: "inherit",
-              stdout: "inherit",
-              stderr: "inherit"
-            })
-          ),
-          (handle) => handle.exitCode
+      spawner
+        .spawn(
+          ChildProcess.make("bun", child.words, {
+            cwd: child.cwd,
+            env: { [labelVariable]: child.label },
+            extendEnv: true,
+            stdin: "inherit",
+            stdout: "inherit",
+            stderr: "inherit"
+          })
         )
-      ).pipe(
-        Effect.mapBoth({
-          onSuccess: (code) => Number(code),
-          onFailure: (cause) =>
-            RepoError.make({
-              path: "bun",
-              message: `bun ${A.join(child.words, " ")} could not run: ${Formatter.format(cause)}`
-            })
-        })
-      )
+        .pipe(
+          Effect.flatMap((handle) => handle.exitCode),
+          Effect.scoped,
+          Effect.mapBoth({
+            onSuccess: (code) => Number(code),
+            onFailure: (cause) =>
+              RepoError.make({
+                path: "bun",
+                message: `bun ${A.join(child.words, " ")} could not run: ${Formatter.format(cause)}`
+              })
+          })
+        )
 )
 
 /** Today's label: baseline-<yyyy-mm-dd>, in UTC. */

@@ -26,14 +26,13 @@ import type { SavedDecisions } from "./values/SavedDecisions.value.ts"
  * rowId({ rowNumber: 8, part: O.some(2) }) // "row-8.2"
  */
 export const rowId = (input: { readonly rowNumber: number; readonly part: O.Option<number> }): RowId =>
-  RowId.make(
-    O.match(
-      O.filter(input.part, (part) => part > 0),
-      {
-        onNone: () => `row-${input.rowNumber}`,
-        onSome: (part) => `row-${input.rowNumber}.${part}`
-      }
-    )
+  input.part.pipe(
+    O.filter((part) => part > 0),
+    O.match({
+      onNone: () => `row-${input.rowNumber}`,
+      onSome: (part) => `row-${input.rowNumber}.${part}`
+    }),
+    RowId.make
   )
 
 /** A draft's revision: 0 for a draft nobody has changed, one more for every change. Never negative. */

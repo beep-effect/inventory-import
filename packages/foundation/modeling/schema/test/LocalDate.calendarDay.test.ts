@@ -1,4 +1,5 @@
 // Vendored from beep-effect ca239781a910:packages/foundation/modeling/schema/test/LocalDate.calendarDay.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+import * as Num from "effect/Number";
 import { fcRuns } from "./support/fcRuns.ts";
 import { CalendarDay, calendarDayFromParts, calendarDayPattern } from "@beep/schema/LocalDate";
 import { it } from "@effect/vitest";
@@ -51,9 +52,8 @@ class LeapCandidates extends S.Opaque<LeapCandidates, { readonly brand: unique s
 ) {}
 
 const isOnTheCalendarModel = ({ year, month, day }: WrittenParts): boolean =>
-  year >= 1 &&
-  year <= 9999 &&
-  O.exists(A.get(monthLengthsModel(year), month - 1), (length) => day >= 1 && day <= length);
+  Num.between(year, { minimum: 1, maximum: 9999 }) &&
+  O.exists(A.get(monthLengthsModel(year), month - 1), (length) => Num.between(day, { minimum: 1, maximum: length }));
 
 const writtenModel = ({ year, month, day }: WrittenParts): string =>
   `${Str.padStart(4, "0")(String(year))}-${Str.padStart(2, "0")(String(month))}-${Str.padStart(2, "0")(String(day))}`;

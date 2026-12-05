@@ -424,7 +424,7 @@ const cloudflare: {
       what: "`cf auth whoami`"
     }).pipe(Effect.map(Result.getSuccess))
     // Which account holds the zone, or why cf could not say: an error is shown in cf's words, not as "in no account".
-    const zoneAsked = heard(S.Array(Zone), { call: zoneCall, what: `\`${shown(zoneCall)}\`` })
+    const zoneAsked = Zone.pipe(S.Array, heard({ call: zoneCall, what: `\`${shown(zoneCall)}\`` }))
     const holderOf = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
       pipe(
         Result.getSuccess(asked),
@@ -432,7 +432,7 @@ const cloudflare: {
         O.map(({ account }) => account)
       )
     const unheard = (asked: Result.Result<ReadonlyArray<Zone>, string>) =>
-      O.match(Result.getFailure(asked), { onNone: () => "", onSome: (why) => ` (${why})` })
+      asked.pipe(Result.getFailure, O.match({ onNone: () => "", onSome: (why) => ` (${why})` }))
     if (!A.isReadonlyArrayNonEmpty(roles)) {
       // No account is asked of cf here, and no login is started for it. If cf happens to be logged in, though, it can
       // say which account holds production's zone, which is what the token's account is then held against.
@@ -778,11 +778,14 @@ const previewPassword: {
     yield* workstation.say(
       `1Password: ${opEnvFile} names no ${previewPasswordName}. Looking for the item "${previewPasswordItem}" through the workstation’s op shim.`
     )
-    const vaults = yield* heard(S.Array(Named), {
-      call: toolCall({ command: "op", args: ["vault", "list", "--format", "json"] }),
-      what: "`op vault list`",
-      refused: "that the service account may list its vaults"
-    })
+    const vaults = yield* Named.pipe(
+      S.Array,
+      heard({
+        call: toolCall({ command: "op", args: ["vault", "list", "--format", "json"] }),
+        what: "`op vault list`",
+        refused: "that the service account may list its vaults"
+      })
+    )
     if (Result.isFailure(vaults)) return yield* opFailed("`op vault list`", vaults.failure)
     const all = vaults.success
     if (!A.isReadonlyArrayNonEmpty(all)) return yield* opFailed("`op vault list`", "no vault is visible")
@@ -813,11 +816,13 @@ const previewPassword: {
           )
       }
     })
-    const items = heard(S.Array(Titled), {
-      call: toolCall({ command: "op", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
-      what: "`op item list`",
-      refused: `that the service account may read the vault "${vault.name}" (or name another with \`--vault\`)`
-    }).pipe(
+    const items = Titled.pipe(
+      S.Array,
+      heard({
+        call: toolCall({ command: "op", args: ["item", "list", "--vault", vault.id, "--format", "json"] }),
+        what: "`op item list`",
+        refused: `that the service account may read the vault "${vault.name}" (or name another with \`--vault\`)`
+      }),
       Effect.flatMap(
         Result.match({
           onFailure: (why) => opFailed("`op item list`", why),

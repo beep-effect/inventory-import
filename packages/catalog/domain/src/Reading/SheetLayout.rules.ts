@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -471,7 +472,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
     )
     const extra: Array<ExtraCell> = []
     A.forEach(row.cells, (cell, c) => {
-      if ((c < firstColumn || c > lastColumn) && !CellType.is.Empty(cell.type)) {
+      if (!Num.between(c, { minimum: firstColumn, maximum: lastColumn }) && !CellType.is.Empty(cell.type)) {
         extra.push(ExtraCell.make({ letter: columnLetter(c), cell }))
       }
     })
@@ -535,7 +536,7 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
   if (O.isSome(secondTable)) {
     const t = secondTable.value
     const range = A.map(
-      A.filter(grid.rows, (row) => row.rowNumber >= t.first && row.rowNumber <= t.last),
+      A.filter(grid.rows, (row) => Num.between(row.rowNumber, { minimum: t.first, maximum: t.last })),
       (row) => row.rowNumber
     )
     notes.push(
@@ -654,7 +655,9 @@ const layoutSheet = Effect.fn("SheetLayout.layoutSheet")(function* (input: {
       })
     )
   }
-  const hiddenColumns = A.filter(grid.hiddenColumns, (c) => c >= firstColumn && c <= lastColumn)
+  const hiddenColumns = A.filter(grid.hiddenColumns, (c) =>
+    Num.between(c, { minimum: firstColumn, maximum: lastColumn })
+  )
   if (A.isReadonlyArrayNonEmpty(hiddenColumns)) {
     notes.push(
       note({

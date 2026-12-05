@@ -16,6 +16,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -1597,7 +1598,7 @@ const grouped = (whole: number): string => Str.replace(/\B(?=(\d{3})+(?!\d))/g, 
 /** Seconds as a record's sentence says them: one decimal under ten, whole and grouped above. */
 const secondsText = (time: Duration.Duration): string => {
   const seconds = Duration.toSeconds(time)
-  return seconds < 10 ? `${Math.round(seconds * 10) / 10} s` : `${grouped(seconds)} s`
+  return seconds < 10 ? `${Num.round(seconds, 1)} s` : `${grouped(seconds)} s`
 }
 
 /** A size as a record's sentence says it: 9.4 GiB. */

@@ -145,11 +145,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     if (O.isNone(gitDir)) return O.none()
     const times = yield* Effect.forEach(
       ["HEAD", "index", path.join("logs", "HEAD")],
-      (file) =>
-        Effect.map(
-          Effect.option(fs.stat(path.join(gitDir.value, file))),
-          O.flatMap((info) => info.mtime)
-        ),
+      (file) => fs.stat(path.join(gitDir.value, file)).pipe(Effect.option, Effect.map(O.flatMap((info) => info.mtime))),
       { concurrency: 3 }
     )
     return O.map(
@@ -200,18 +196,21 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     const each = yield* Effect.forEach(
       names,
       (name) =>
-        Effect.map(Effect.option(fs.stat(path.join(folder, name))), (info) =>
-          O.flatMap(info, (file) =>
-            file.type === "File"
-              ? O.map(file.mtime, (mtime) =>
-                  SeenRunRecord.make({
-                    worktree,
-                    path: path.join(folder, name),
-                    size: file.size,
-                    modified: DateTime.makeUnsafe(mtime)
-                  })
-                )
-              : O.none()
+        fs.stat(path.join(folder, name)).pipe(
+          Effect.option,
+          Effect.map((info) =>
+            O.flatMap(info, (file) =>
+              file.type === "File"
+                ? O.map(file.mtime, (mtime) =>
+                    SeenRunRecord.make({
+                      worktree,
+                      path: path.join(folder, name),
+                      size: file.size,
+                      modified: DateTime.makeUnsafe(mtime)
+                    })
+                  )
+                : O.none()
+            )
           )
         ),
       { concurrency: 8 }
@@ -330,7 +329,7 @@ export class LeftoverHost extends Context.Service<LeftoverHost, LeftoverHostShap
    * @category layers
    */
   static readonly layer: Layer.Layer<LeftoverHost, never, ProcessTable | Repo | FileSystem.FileSystem | Path.Path> =
-    Layer.effect(LeftoverHost, Effect.map(hostLive(), LeftoverHost.of))
+    hostLive().pipe(Effect.map(LeftoverHost.of), Layer.effect(LeftoverHost))
 
   /**
    * A host held in memory for a test: it reads as `snapshot`, and each removal adds a line to `removed` (`ended <pid>`,
@@ -345,12 +344,9 @@ export class LeftoverHost extends Context.Service<LeftoverHost, LeftoverHostShap
     Layer.sync(LeftoverHost, () => {
       const read: LeftoverHostShape["read"] = () => Effect.succeed(input.snapshot)
       const endProcesses: LeftoverHostShape["endProcesses"] = (target) =>
-        Effect.as(
-          Ref.update(input.removed, (lines) => [
-            ...lines,
-            ...A.map(target.processes, (process) => `ended ${process.pid}`)
-          ]),
-          target.processes
+        input.removed.pipe(
+          Ref.update((lines) => [...lines, ...A.map(target.processes, (process) => `ended ${process.pid}`)]),
+          Effect.as(target.processes)
         )
       const removeWorktree: LeftoverHostShape["removeWorktree"] = (worktree) =>
         Ref.update(input.removed, (lines) => [...lines, `worktree ${worktree}`])

@@ -44,7 +44,11 @@ import {
 } from "../src/commands/Check/CheckProfile.schema.ts"
 import { inTree, json } from "./support/tree.ts"
 
-const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), alwaysRunLabel), () => "none")
+const label = (path: string) =>
+  alwaysRunMatch(path).pipe(
+    O.map(alwaysRunLabel),
+    O.getOrElse(() => "none")
+  )
 
 describe("the always-run list", () => {
   it("holds a file by its exact path, a folder by what is under it, and a manifest in any folder", () => {

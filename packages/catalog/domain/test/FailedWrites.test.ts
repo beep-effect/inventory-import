@@ -159,7 +159,10 @@ const BreakingStore = Layer.effect(
 
 const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), SecureRandom.layerWebCrypto)
 
-const trail = Effect.map(Effect.flatMap(CatalogMemoryRef, Ref.get), (state) => state.activity)
+const trail = CatalogMemoryRef.pipe(
+  Effect.flatMap(Ref.get),
+  Effect.map((state) => state.activity)
+)
 const failedLines = Effect.map(
   trail,
   A.filter((line) => Str.includes("failed")(activityActionWord(line.action)))
@@ -217,8 +220,9 @@ describe("a confirm or take-back that dies on our side", () => {
         // The reference is the request's trace id: 32 hex digits.
         expect(A.map(lines, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
         // And it leads somewhere: one log line says the same words and carries the same reference.
-        const logged = yield* Effect.map(Effect.zip(TestConsole.logLines, TestConsole.errorLines), ([out, err]) =>
-          A.map(A.appendAll(out, err), (line) => Formatter.format(line))
+        const logged = yield* TestConsole.logLines.pipe(
+          Effect.zip(TestConsole.errorLines),
+          Effect.map(([out, err]) => A.map(A.appendAll(out, err), (line) => Formatter.format(line)))
         )
         // The pretty logger prints the words and the annotations as lines of one entry.
         expect(A.filter(logged, Str.includes("Import failed, nothing was written")).length).toBe(1)
@@ -406,8 +410,11 @@ describe("a confirm or take-back that dies on our side", () => {
         }).pipe(Effect.scoped)
         expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
         expect((yield* failedLines).length).toBe(before.length)
-        const warnings = A.filter(MutableRef.get(logged), ({ message }) =>
-          Str.includes("The audit line of a failed write could not be written")(Formatter.format(message))
+        const warnings = logged.pipe(
+          MutableRef.get,
+          A.filter(({ message }) =>
+            Str.includes("The audit line of a failed write could not be written")(Formatter.format(message))
+          )
         )
         expect(A.map(warnings, ({ logLevel }) => logLevel)).toEqual(["Warn"])
       })

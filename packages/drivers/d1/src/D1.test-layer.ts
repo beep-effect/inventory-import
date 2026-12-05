@@ -318,12 +318,13 @@ export class D1Test {
             { concurrency: 1 }
           ),
           ...R.getSomes({
-            where: O.flatMap(
-              O.filter(O.some(statement), () => index.partial === 1),
-              (text) =>
+            where: O.some(statement).pipe(
+              O.filter(() => index.partial === 1),
+              O.flatMap((text) =>
                 O.flatMap(O.fromNullishOr(whereClause.exec(text)), (found) =>
                   O.map(O.fromNullishOr(found[1]), (where) => sqlText(where, names))
                 )
+              )
             )
           })
         }
@@ -415,7 +416,12 @@ export class D1Test {
       })
     ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
     return Drizzle.layer.pipe(
-      Layer.provideMerge(Layer.unwrap(Effect.map(D1Binding, (db) => D1.layer({ db })))),
+      Layer.provideMerge(
+        D1Binding.pipe(
+          Effect.map((db) => D1.layer({ db })),
+          Layer.unwrap
+        )
+      ),
       Layer.provide(binding),
       Layer.merge(Layer.succeed(Statement.CurrentTransformer, turnAfterIdle()))
     )

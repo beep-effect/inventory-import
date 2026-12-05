@@ -76,7 +76,10 @@ const matchNoticesOf = (input: {
     const rows = A.map(ordered, ([rowId]) => rowId)
     if (A.isReadonlyArrayEmpty(rows)) return []
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))
-    const before = O.map(HashMap.get(matches, part.matching - 1), (entry) => entry.columns[part.field])
+    const before = matches.pipe(
+      HashMap.get(part.matching - 1),
+      O.map((entry) => entry.columns[part.field])
+    )
     const movedTo = O.flatMap(O.all({ before, match }), ({ before, match }) =>
       FieldColumn.guards.Column(before)
         ? A.findFirst(fields, (field) => {
@@ -136,11 +139,12 @@ export const dismissModelMatchNoticeOf = perKey((id: ImportId) =>
         const dismissed = takeBackDismissalsOf(dismissalsKey({ actor: MemberRef.of(actor), id }))
         ctx.set(
           dismissed,
-          O.some(
-            O.match(ctx.get(dismissed), {
+          ctx.get(dismissed).pipe(
+            O.match({
               onNone: () => [notice],
               onSome: (keys) => A.dedupe([...keys, notice])
-            })
+            }),
+            O.some
           )
         )
       })

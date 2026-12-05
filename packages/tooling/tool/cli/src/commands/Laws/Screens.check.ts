@@ -181,8 +181,8 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
   // The entries of `screenPackages`: `"@scope/name": fileURLToPath(new URL("../../packages/x", import.meta.url))`.
   const viteText = yield* repo.text(vite)
   const block = O.fromNullishOr(/const screenPackages = \{([\s\S]*?)\n\}/.exec(viteText))
-  const listed = R.fromEntries(
-    O.match(block, {
+  const listed = block.pipe(
+    O.match({
       onNone: () => A.empty<readonly [string, string]>(),
       onSome: (found) =>
         A.map(
@@ -191,7 +191,8 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
           ),
           (match) => [match[1] ?? "", repo.resolve(repo.dirname(vite), match[2] ?? "")] as const
         )
-    })
+    }),
+    R.fromEntries
   )
 
   const missingBlock = O.isNone(block)

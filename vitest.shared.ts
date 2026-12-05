@@ -27,6 +27,7 @@ import * as Os from "node:os"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -77,7 +78,9 @@ export const defaultMaxWorkers = (input: {
 }): O.Option<number> =>
   input.githubActions || O.isSome(input.variable)
     ? O.none()
-    : O.some(Math.max(1, Math.min(fallbackWorkers, input.cpus - 1)))
+    : O.some(
+        Number.isNaN(input.cpus) ? input.cpus : Num.clamp(input.cpus - 1, { minimum: 1, maximum: fallbackWorkers })
+      )
 
 /**
  * This run's worker count when the config is the one to say (`defaultMaxWorkers`, above), read once as the config

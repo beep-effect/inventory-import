@@ -5,6 +5,7 @@
  * @packageDocumentation
  * @since 0.0.0
  */
+import * as Num from "effect/Number";
 import * as Effect from "effect/Effect";
 import * as TxQueue from "effect/TxQueue";
 import * as TxRef from "effect/TxRef";
@@ -90,7 +91,7 @@ export const makeDrainableWorker = Effect.fn("makeDrainableWorker")(function* <A
     Effect.tap((a) =>
       Effect.ensuring(
         process(a),
-        TxRef.update(outstanding, (n) => n - 1)
+        TxRef.update(outstanding, Num.decrement)
       )
     ),
     Effect.forever,
@@ -104,7 +105,7 @@ export const makeDrainableWorker = Effect.fn("makeDrainableWorker")(function* <A
 
   const enqueue = (element: A): Effect.Effect<boolean, never, never> =>
     TxQueue.offer(queue, element).pipe(
-      Effect.tap(() => TxRef.update(outstanding, (n) => n + 1)),
+      Effect.tap(() => TxRef.update(outstanding, Num.increment)),
       Effect.tx
     );
 

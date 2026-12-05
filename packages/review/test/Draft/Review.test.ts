@@ -1,3 +1,4 @@
+import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -141,7 +142,7 @@ describe("counts", () => {
     for (const state of states) {
       const counts = count(views(state))
       expect(counts.needs + counts.ready + counts.out).toBe(counts.total)
-      expect(A.reduce([...HashMap.values(counts.kinds)], 0, (sum, n) => sum + n)).toBe(counts.needs)
+      expect(Num.sumAll([...HashMap.values(counts.kinds)])).toBe(counts.needs)
     }
   })
 
@@ -228,9 +229,9 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("keeping one copy leaves its twin out, but not a twin the person already gave a new SKU", () => {
     const copy = firstOf("copy")
-    const rival = O.flatMap(
-      O.flatMap(ReviewRow.problemOf(copy), (problem) => problem.rivals),
-      A.head
+    const rival = ReviewRow.problemOf(copy).pipe(
+      O.flatMap((problem) => problem.rivals),
+      O.flatMap(A.head)
     )
     const hasRival = O.isSome(rival)
     assertTrue(hasRival)
@@ -332,9 +333,9 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("a twin the person decided on purpose keeps its decision, and both rows wait", () => {
     const copy = firstOf("copy")
-    const foundTwin = O.flatMap(
-      O.flatMap(ReviewRow.problemOf(copy), (problem) => problem.rivals),
-      A.head
+    const foundTwin = ReviewRow.problemOf(copy).pipe(
+      O.flatMap((problem) => problem.rivals),
+      O.flatMap(A.head)
     )
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
@@ -491,9 +492,9 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("a kept row reads Kept only while a row is left out for it", () => {
     const copy = firstOf("copy")
-    const foundTwin = O.flatMap(
-      O.flatMap(ReviewRow.problemOf(copy), (problem) => problem.rivals),
-      A.head
+    const foundTwin = ReviewRow.problemOf(copy).pipe(
+      O.flatMap((problem) => problem.rivals),
+      O.flatMap(A.head)
     )
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
@@ -539,9 +540,9 @@ describe("a proposal never overwrites the person's decision", () => {
 
   it("leaving one copy out settles the other without asking again", () => {
     const copy = firstOf("copy")
-    const rival = O.flatMap(
-      O.flatMap(ReviewRow.problemOf(copy), (problem) => problem.rivals),
-      A.head
+    const rival = ReviewRow.problemOf(copy).pipe(
+      O.flatMap((problem) => problem.rivals),
+      O.flatMap(A.head)
     )
     const hasRival = O.isSome(rival)
     assertTrue(hasRival)
@@ -576,9 +577,9 @@ describe("one undo step per accept", () => {
 
   it("undo after keep puts the twin back as well", () => {
     const copy = firstOf("copy")
-    const foundTwin = O.flatMap(
-      O.flatMap(ReviewRow.problemOf(copy), (problem) => problem.rivals),
-      A.head
+    const foundTwin = ReviewRow.problemOf(copy).pipe(
+      O.flatMap((problem) => problem.rivals),
+      O.flatMap(A.head)
     )
     assertTrue(O.isSome(foundTwin), "Expected a rival of the copy row")
     const twin = foundTwin.value
@@ -596,11 +597,10 @@ describe("one undo step per accept", () => {
     "a kept row left out and put back is kept again, and its twin is left out for it again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       const copy = firstOf("copy")
-      const twin = yield* Effect.fromOption(
-        O.flatMap(
-          O.flatMap(ReviewRow.problemOf(copy), (problem) => problem.rivals),
-          A.head
-        )
+      const twin = yield* ReviewRow.problemOf(copy).pipe(
+        O.flatMap((problem) => problem.rivals),
+        O.flatMap(A.head),
+        Effect.fromOption
       )
       const out = after(Action.cases.Keep.make({ rowId: copy.id }), Action.cases.LeaveOut.make({ rowIds: [copy.id] }))
       // Leaving the kept row out settles its twin, which goes in.
@@ -811,9 +811,9 @@ describe("groups", () => {
     })
     expect(
       A.map(moved, (view) =>
-        O.flatMap(
-          O.flatMap(ReviewRow.problemOf(view.row), (problem) => Problem.fixOf(problem)),
-          (fix) => fix.group
+        ReviewRow.problemOf(view.row).pipe(
+          O.flatMap((problem) => Problem.fixOf(problem)),
+          O.flatMap((fix) => fix.group)
         )
       )
     ).toEqual([O.some("unit:length"), O.some("unit:length"), O.some("unit:length")])
@@ -1536,9 +1536,9 @@ describe("the approved standards", () => {
         source: "Rule",
         decidedBy: "Person",
         how: "AcceptedProposal",
-        basis: O.map(
-          O.flatMap(ReviewRow.problemOf(unit), (problem) => Problem.fixOf(problem)),
-          (fix) => fix.why.basis
+        basis: ReviewRow.problemOf(unit).pipe(
+          O.flatMap((problem) => Problem.fixOf(problem)),
+          O.map((fix) => fix.why.basis)
         ),
         confidence: O.some("High")
       }

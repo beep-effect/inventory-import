@@ -1,3 +1,4 @@
+import * as Num from "effect/Number";
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -149,7 +150,7 @@ const fixture = Effect.fnUntraced(function* (
   const store: ConfirmPlanStoreShape = {
     ...memory,
     expired: Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, StorageUnavailable> {
-      const index = yield* Ref.getAndUpdate(reads, (count) => count + 1)
+      const index = yield* Ref.getAndUpdate(reads, Num.increment)
       yield* called({ operation: "expired", generation: "" })
       yield* TestClock.adjust(Duration.hours(1))
       return yield* Effect.fromOption(A.get(pages, index)).pipe(Effect.orDie)

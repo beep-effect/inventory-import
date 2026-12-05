@@ -105,13 +105,13 @@ export const addPerson = Effect.fnUntraced(function* (
   return AddWrite.match(write, {
     Added: ({ person }): AddPersonOutcome => Result.succeed(person),
     AlreadyMember: ({ existing }): AddPersonOutcome =>
-      O.match(
-        O.filter(existing, (person) => person.role === command.role),
-        {
+      existing.pipe(
+        O.filter((person) => person.role === command.role),
+        O.match({
           onSome: Result.succeed,
           onNone: () =>
             Result.fail(alreadyMember({ name: account.value.name, existing, organization: actor.organizationName }))
-        }
+        })
       )
   })
 })

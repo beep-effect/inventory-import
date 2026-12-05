@@ -37,7 +37,7 @@ const isThisYear: {
   (at: DateTime.Utc, now: DateTime.Utc): boolean
 } = dual(2, (at: DateTime.Utc, now: DateTime.Utc): boolean => {
   const zone = DateTime.zoneMakeLocal()
-  const year = (instant: DateTime.Utc) => DateTime.getPart(DateTime.setZone(instant, zone), "year")
+  const year = (instant: DateTime.Utc) => instant.pipe(DateTime.setZone(zone), DateTime.getPart("year"))
   return year(at) === year(now)
 })
 

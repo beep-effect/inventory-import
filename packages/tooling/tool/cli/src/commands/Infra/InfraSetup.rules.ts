@@ -217,12 +217,13 @@ export const withReference = (input: {
   const lines = envLinesOf(input.text)
   const given = EnvLine.cases.Assignment.make({ name: input.name, value: Redacted.make(input.reference) })
   const at = A.findFirstIndex(lines, (one) => EnvLine.guards.Commented(one) && one.name === input.name)
-  return envTextOf(
-    O.match(at, {
+  return at.pipe(
+    O.match({
       // At the end, on a line of its own, the file ending with a line break: its last empty line stays last.
       onNone: () => [...(O.exists(A.last(lines), isEmptyLine) ? A.dropRight(lines, 1) : lines), given, emptyLine],
       onSome: (index) => A.map(lines, (one, i) => (i === index ? given : one))
-    })
+    }),
+    envTextOf
   )
 }
 

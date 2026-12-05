@@ -168,7 +168,7 @@ const applyPatch: {
   (patch: Patch): (before: O.Option<ReviewDecision>) => ReviewDecision
   (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision
 } = dual(2, (before: O.Option<ReviewDecision>, patch: Patch): ReviewDecision =>
-  toRegion(ReviewFold.applyPatch(O.map(before, toServer), patch))
+  before.pipe(O.map(toServer), ReviewFold.applyPatch(patch), toRegion)
 )
 
 /** A decision equal to another, a row with none counting as one that says nothing. */
@@ -238,23 +238,28 @@ export const patchesFor = (input: {
   const byId = R.fromEntries(A.map(input.views, (view) => [view.row.id, view] as const))
   const decisionOf = (row: string): O.Option<ReviewDecision> => HashMap.get(input.decisions, row)
   const accept = (view: RowView): O.Option<Patch> =>
-    O.map(
-      O.flatMap(
-        O.liftPredicate(view, (view) => view.status === "Needs"),
-        (view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))
-      ),
-      (fix) =>
+    O.liftPredicate(view, (view) => view.status === "Needs").pipe(
+      O.flatMap((view) => O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem))),
+      O.map((fix) =>
         Patch.cases.Accept.make({
           kind: "Accept",
           column: fix.column,
           lift: A.some(view.row.applied, (applied) => applied.column === fix.column)
         })
+      )
     )
   const each: {
     (patchOf: (view: RowView) => O.Option<Patch>): (rows: ReadonlyArray<string>) => Unit
     (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit
   } = dual(2, (rows: ReadonlyArray<string>, patchOf: (view: RowView) => O.Option<Patch>): Unit =>
-    A.getSomes(A.map(rows, (row) => O.map(O.flatMap(R.get(byId, row), patchOf), (patch): Written => ({ row, patch }))))
+    A.getSomes(
+      A.map(rows, (row) =>
+        R.get(byId, row).pipe(
+          O.flatMap(patchOf),
+          O.map((patch): Written => ({ row, patch }))
+        )
+      )
+    )
   )
   const groupRows = (group: {
     readonly rowIds: ReadonlyArray<string>
@@ -292,9 +297,9 @@ export const patchesFor = (input: {
     Keep: ({ rowId }) =>
       each([rowId], (view) =>
         view.status === "Needs"
-          ? O.map(
-              O.flatMap(openProblem(view), (problem) => problem.rivals),
-              () => Patch.cases.Keep.make({ kind: "Keep" })
+          ? openProblem(view).pipe(
+              O.flatMap((problem) => problem.rivals),
+              O.map(() => Patch.cases.Keep.make({ kind: "Keep" }))
             )
           : O.none()
       ),
@@ -303,14 +308,13 @@ export const patchesFor = (input: {
         O.liftPredicate(leaving, () => view.status !== "Out" && view.status !== "Stored" && view.status !== "Cannot")
       ),
     PutBack: ({ rowId }) =>
-      O.toArray(
-        O.map(
-          O.filter(decisionOf(rowId), (decision) => isLeftOut(decision.place)),
-          () => ({
-            row: rowId,
-            patch: Patch.cases.PutBack.make({ kind: "PutBack" })
-          })
-        )
+      decisionOf(rowId).pipe(
+        O.filter((decision) => isLeftOut(decision.place)),
+        O.map(() => ({
+          row: rowId,
+          patch: Patch.cases.PutBack.make({ kind: "PutBack" })
+        })),
+        O.toArray
       ),
     Edit: ({ rowId, column, value }) =>
       each([rowId], (view) =>
@@ -318,9 +322,9 @@ export const patchesFor = (input: {
       ),
     Revert: ({ rowId, column }) =>
       each([rowId], (view) =>
-        O.map(
-          O.filter(R.get(view.marks, column), (mark) => !isTypedMark(mark) && view.status !== "Stored"),
-          () => Patch.cases.Revert.make({ kind: "Revert", column })
+        R.get(view.marks, column).pipe(
+          O.filter((mark) => !isTypedMark(mark) && view.status !== "Stored"),
+          O.map(() => Patch.cases.Revert.make({ kind: "Revert", column }))
         )
       ),
     RevertGroup: ({ groupId }) =>
@@ -1434,10 +1438,13 @@ export const liveReview = (input: {
       const rows = rowsOf(step)
       const prior: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
       for (const row of rows) {
-        const unchanged = O.match(HashMap.get(decisions, row), {
-          onNone: () => !O.exists(HashMap.get(before, row), (decision) => !ReviewDecision.isEmpty(decision)),
-          onSome: (now) => holdsAlready(HashMap.get(before, row), now)
-        })
+        const unchanged = decisions.pipe(
+          HashMap.get(row),
+          O.match({
+            onNone: () => !before.pipe(HashMap.get(row), O.exists(decision => !ReviewDecision.isEmpty(decision))),
+            onSome: (now) => before.pipe(HashMap.get(row), holdsAlready(now))
+          })
+        )
         if (input.touching === "Changed" && unchanged) continue
         tick += 1
         touch = R.set(touch, row, tick)
@@ -1459,10 +1466,13 @@ export const liveReview = (input: {
     decisions = HashMap.fromIterable(R.toEntries(fold(input.side.known())))
     const rows = A.dedupe([...HashMap.keys(before), ...HashMap.keys(decisions), ...also])
     for (const row of rows) {
-      const moved = O.match(HashMap.get(decisions, row), {
-        onNone: () => !holdsAlready(HashMap.get(before, row), undecided),
-        onSome: (now) => !holdsAlready(HashMap.get(before, row), now)
-      })
+      const moved = decisions.pipe(
+        HashMap.get(row),
+        O.match({
+          onNone: () => !before.pipe(HashMap.get(row), holdsAlready(undecided)),
+          onSome: (now) => !before.pipe(HashMap.get(row), holdsAlready(now))
+        })
+      )
       if (moved || A.contains(also, row)) {
         tick += 1
         touch = R.set(touch, row, tick)
@@ -1477,7 +1487,7 @@ export const liveReview = (input: {
   } = dual(2, (before: HashMap.HashMap<string, ReviewDecision>, also: ReadonlyArray<string>): UndoStep => {
     const rows = A.filter(A.dedupe([...HashMap.keys(before), ...HashMap.keys(decisions), ...also]), (row) => {
       const now = HashMap.get(decisions, row)
-      return A.contains(also, row) || O.isNone(now) || !holdsAlready(HashMap.get(before, row), now.value)
+      return A.contains(also, row) || O.isNone(now) || !before.pipe(HashMap.get(row), holdsAlready(now.value))
     })
     return {
       label: "as the model has it",
@@ -1501,11 +1511,11 @@ export const liveReview = (input: {
   } = dual(
     2,
     Effect.fnUntraced(function* (unit: Unit, { actor, step, action, how }: SendOptions): Effect.fn.Return<Sent, never> {
-      const after = (written: Written) => applyPatch(HashMap.get(decisions, written.row), written.patch)
+      const after = (written: Written) => decisions.pipe(HashMap.get(written.row), applyPatch(written.patch))
       const sending =
         how.rows === "Written"
           ? unit
-          : A.filter(unit, (written) => !holdsAlready(HashMap.get(decisions, written.row), after(written)))
+          : A.filter(unit, (written) => !decisions.pipe(HashMap.get(written.row), holdsAlready(after(written))))
       if (!A.isReadonlyArrayNonEmpty(sending)) return Sent.cases.Nothing.make({})
       if (isGroupAct(action, sending.length)) {
         return yield* input.side.decideGroup(partsOf(sending), { actor, step, screen: how.screen })
@@ -1526,13 +1536,16 @@ export const liveReview = (input: {
       apart.push(`${step}: the translation wrote ${A.join(rows, ",")}, act ${A.join(written, ",")}`)
     }
     for (const w of unit) {
-      const ours = applyPatch(HashMap.get(decisions, w.row), w.patch)
-      O.match(HashMap.get(next.decisions, w.row), {
-        onNone: () => apart.push(`${step} ${w.row}: the patch is not act's`),
-        onSome: (acts) => {
-          if (!sameDecision(ours, acts)) apart.push(`${step} ${w.row}: the patch is not act's`)
-        }
-      })
+      const ours = decisions.pipe(HashMap.get(w.row), applyPatch(w.patch))
+      next.decisions.pipe(
+        HashMap.get(w.row),
+        O.match({
+          onNone: () => apart.push(`${step} ${w.row}: the patch is not act's`),
+          onSome: (acts) => {
+            if (!sameDecision(ours, acts)) apart.push(`${step} ${w.row}: the patch is not act's`)
+          }
+        })
+      )
     }
   })
 
@@ -1888,34 +1901,28 @@ const rowPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> =>
     return [
       ...(view.status === "Needs" || view.status === "Ready" ? [{ type: "LeaveOut" as const, rowIds: [id] }] : []),
       ...(view.status === "Out" ? [{ type: "PutBack" as const, rowId: id }] : []),
-      ...O.match(
-        O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)),
-        {
+      ...openProblem(view).pipe(
+        O.flatMap((problem) => Problem.fixOf(problem)),
+        O.match({
           onNone: A.empty,
           onSome: () => (view.status === "Needs" ? [{ type: "Accept" as const, rowIds: [id] }] : [])
-        }
+        })
       ),
-      ...O.match(
-        O.flatMap(openProblem(view), (problem) => problem.rivals),
-        { onNone: A.empty, onSome: () => [{ type: "Keep" as const, rowId: id }] }
+      ...openProblem(view).pipe(
+        O.flatMap((problem) => problem.rivals),
+        O.match({ onNone: A.empty, onSome: () => [{ type: "Keep" as const, rowId: id }] })
       ),
       ...O.match(column, {
         onNone: A.empty,
         onSome: (column) =>
           view.status === "Needs"
-            ? A.map(
-                A.append(
-                  A.map(
-                    openProblem(view).pipe(
-                      O.flatMap((problem) => Problem.choicesOf(problem)),
-                      O.toArray,
-                      A.flatten
-                    ),
-                    (choice) => choice.value
-                  ),
-                  "ZZZ-9999"
-                ),
-                (value) => ({ type: "Edit" as const, rowId: id, column, value })
+            ? openProblem(view).pipe(
+                O.flatMap((problem) => Problem.choicesOf(problem)),
+                O.toArray,
+                A.flatten,
+                A.map((choice) => choice.value),
+                A.append("ZZZ-9999"),
+                A.map((value) => ({ type: "Edit" as const, rowId: id, column, value }))
               )
             : []
       }),
@@ -1937,7 +1944,12 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
   const open = A.filter(busy, (view) => view.status === "Needs" || view.status === "Ready")
   const fixable = A.filter(
     busy,
-    (view) => view.status === "Needs" && O.isSome(O.flatMap(openProblem(view), (problem) => Problem.fixOf(problem)))
+    (view) =>
+      view.status === "Needs" &&
+      openProblem(view).pipe(
+        O.flatMap((problem) => Problem.fixOf(problem)),
+        O.isSome
+      )
   )
   return [
     ...(open.length > 1 ? [{ type: "LeaveOut" as const, rowIds: A.map(A.take(open, 3), (view) => view.row.id) }] : []),

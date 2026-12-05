@@ -72,7 +72,15 @@ export const readPackage = (input: {
       read.declarations.push({ ...declaration, file })
       if ((declaration.covered || declaration.naming === "Composer") && O.isSome(declaration.name)) {
         const name = Str.capitalize(declaration.name.value)
-        counts = HashMap.set(counts, name, 1 + O.getOrElse(HashMap.get(counts, name), () => 0))
+        counts = HashMap.set(
+          counts,
+          name,
+          1 +
+            counts.pipe(
+              HashMap.get(name),
+              O.getOrElse(() => 0)
+            )
+        )
       }
     }
     for (const given of one.names) {
@@ -113,7 +121,12 @@ export const readPackage = (input: {
   )
   const findings = A.filter(
     read.findings,
-    (hit) => hit.prefixFor === undefined || O.getOrElse(HashMap.get(counts, hit.prefixFor), () => 0) < 2
+    (hit) =>
+      hit.prefixFor === undefined ||
+      counts.pipe(
+        HashMap.get(hit.prefixFor),
+        O.getOrElse(() => 0)
+      ) < 2
   )
   return {
     findings: A.appendAll(

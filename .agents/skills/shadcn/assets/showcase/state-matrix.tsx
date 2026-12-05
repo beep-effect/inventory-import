@@ -1,6 +1,7 @@
+import * as A from "effect/Array";
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 const defaultStates = [
   "default",
@@ -27,7 +28,7 @@ export function StateMatrix<Row extends string>({
         <thead>
           <tr>
             <th />
-            {states.map((state) => (
+            {A.map(states, (state) => (
               <th
                 key={state}
                 scope="col"
@@ -39,7 +40,7 @@ export function StateMatrix<Row extends string>({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {A.map(rows, (row) => (
             <tr key={row}>
               <th
                 scope="row"
@@ -47,7 +48,7 @@ export function StateMatrix<Row extends string>({
               >
                 {row}
               </th>
-              {states.map((state) => (
+              {A.map(states, (state) => (
                 <td key={state}>{render(row, state)}</td>
               ))}
             </tr>

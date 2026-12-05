@@ -92,12 +92,9 @@ const planWith = (documents: boolean) =>
 
 /** What a step checks, without its widths: the words after `turbo` (or after `beep` for a check command). */
 const checkedWords = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const from = O.getOrElse(
-    O.orElse(
-      A.findFirstIndex(args, (arg) => arg === "turbo"),
-      () => A.findFirstIndex(args, (arg) => arg === "beep")
-    ),
-    () => -1
+  const from = A.findFirstIndex(args, (arg) => arg === "turbo").pipe(
+    O.orElse(() => A.findFirstIndex(args, (arg) => arg === "beep")),
+    O.getOrElse(() => -1)
   )
   const words = A.filter(A.drop(args, from + 1), (arg) => !Str.startsWith("--concurrency")(arg))
   return O.contains(A.last(words), "--") ? A.dropRight(words, 1) : words

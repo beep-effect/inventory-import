@@ -212,7 +212,7 @@ export const strictSentence: (finding: StrictFinding) => Line = StrictFinding.ma
   At: ({ file, line, column }) => out(`    ${file}:${line}:${column}`),
   More: ({ count }) => out(`    and ${count} more (--all lists them)`),
   Total: ({ total, ceiling, seconds }) =>
-    out(`Total: ${total}, ceiling ${ceiling} (${Num.round(Duration.toSeconds(seconds), 1).toFixed(1)} s).`),
+    out(`Total: ${total}, ceiling ${ceiling} (${seconds.pipe(Duration.toSeconds, Num.round(1)).toFixed(1)} s).`),
   Above: ({ by }) => fail(`${by} new finding(s) above the ceiling: write them the Effect way`),
   Below: ({ total, ceilingFile }) => fail(`the count fell to ${total}: set "ceiling" to ${total} in ${ceilingFile}`)
 })

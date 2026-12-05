@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -188,7 +189,7 @@ export const openPage = (input: {
     href: "http://localhost/",
     assign: (to: string) => left.push(to),
     reload: () => {
-      MutableRef.update(reloads, (count) => count + 1)
+      MutableRef.update(reloads, Num.increment)
     }
   }
   const goTo: History["pushState"] = (_state, _title, to) => {

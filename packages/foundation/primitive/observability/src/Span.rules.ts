@@ -106,16 +106,14 @@ const servingOf = (span: Tracer.AnySpan): O.Option<Tracer.Span> =>
 export const onRequest = (attributes: SpanAttributes): Effect.Effect<void> =>
   Effect.andThen(
     Effect.annotateCurrentSpan(attributes),
-    Effect.flatMap(Effect.option(Effect.currentParentSpan), (current) =>
-      O.match(O.flatMap(current, servingOf), {
-        onNone: () => Effect.void,
-        onSome: (request) =>
-          Effect.sync(() =>
-            A.forEach(R.toEntries<string, SpanValue | undefined>(attributes), ([key, value]) =>
-              request.attribute(key, value)
-            )
-          )
-      })
+    Effect.currentParentSpan.pipe(
+      Effect.option,
+      Effect.flatMap((current) =>
+        current.pipe(O.flatMap(servingOf), O.match({
+    onNone: () => Effect.void,
+    onSome: request => Effect.sync(() => A.forEach(R.toEntries<string, SpanValue | undefined>(attributes), ([key, value]) => request.attribute(key, value)))
+}))
+      )
     )
   )
 
@@ -242,7 +240,7 @@ export const outcomeOf = <E>(cause: Cause.Cause<E>): SpanAttributes =>
       ? { "app.outcome": Outcome.Enum.Defect, "error.type": "defect" }
       : {
           "app.outcome": Outcome.Enum.Refused,
-          "error.type": O.match(Cause.findErrorOption(cause), { onNone: () => "unknown", onSome: errorType })
+          "error.type": cause.pipe(Cause.findErrorOption, O.match({ onNone: () => "unknown", onSome: errorType }))
         }
 
 /**

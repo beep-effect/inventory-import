@@ -295,9 +295,9 @@ export const readerRegionProblem = (options: ReaderProblemDisplay): RegionProble
     tone: O.some(Problem.match(problem, { Blocker: () => regionTone.Blocker, Decision: () => regionTone.Decision })),
     reason: O.some(words.say(problem.reason, rowReasons)),
     answer,
-    ask: O.orElse(
-      O.map(pick, (pick) => pick.ask),
-      () => askFor(problem, words)
+    ask: pick.pipe(
+      O.map((pick) => pick.ask),
+      O.orElse(() => askFor(problem, words))
     ),
     note: O.map(problem.note, (note) => {
       if (words.tag === englishWords.tag) return note
@@ -409,8 +409,8 @@ const toRegionRow: {
     open,
     (open) => hasKeep(decided) || A.some(open.rivals, (id) => R.has(decisionOfRow(decisions, id).edits, "sku"))
   )
-  const problem = O.orElse(
-    O.map(open, (open) =>
+  const problem = open.pipe(
+    O.map((open) =>
       RegionProblem.make({
         ...readerRegionProblem({
           problem: open,
@@ -421,14 +421,16 @@ const toRegionRow: {
         reason: O.some(reasonShownFor(words.say(open.reason, rowReasons), row.reasons.length, words))
       })
     ),
-    // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
-    // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
-    () => O.map(row.leftOutFor, leftOutOfferFor(words))
+    O.orElse(
+      // What such a row still offers (Benjamin, 2026-11-29: "Type another SKU, see row N"): the kept row side by
+      // side, and another SKU, which makes it its own row again. The region does not ask it or count it.
+      () => O.map(row.leftOutFor, leftOutOfferFor(words))
+    )
   )
-  const standing = O.match(
+  const standing = row.leftOutFor.pipe(
     // Left out because another row with its SKU was kept: the review's own sentence, which names the kept row.
-    O.flatMap(row.leftOutFor, () => row.reason),
-    {
+    O.flatMap(() => row.reason),
+    O.match({
       onSome: (reason): RowStanding => ({ kind: "LeftOut", reason: words.say(reason, rowReasons), problem }),
       onNone: () =>
         O.match(problem, {
@@ -443,7 +445,7 @@ const toRegionRow: {
               : O.none()
           })
         })
-    }
+    })
   )
   return ReviewRow.make({
     ...where,
@@ -484,17 +486,20 @@ export const toRegionRows: {
 export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   // Decode the review library's encoded flags once, so edited fields are required from here on.
   const row = decisionFromFlags(toFlags(decision))
-  return O.match(O.filter(R.get(decision.edits, storedChoice), isStoredAnswer), {
-    onNone: () => row,
-    onSome: (answer) => ({
-      ...row,
-      edits: R.remove(row.edits, storedChoice),
-      stored: StoredAnswer.match(answer, {
-        Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
-        Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
+  return R.get(decision.edits, storedChoice).pipe(
+    O.filter(isStoredAnswer),
+    O.match({
+      onNone: () => row,
+      onSome: (answer) => ({
+        ...row,
+        edits: R.remove(row.edits, storedChoice),
+        stored: StoredAnswer.match(answer, {
+          Keep: (): StoredChoice => StoredChoice.cases.Keep.make({}),
+          Replace: (): StoredChoice => StoredChoice.cases.Replace.make({})
+        })
       })
     })
-  })
+  )
 }
 
 /** Convert each decision shown in the region to the catalog's saved decision. */
@@ -615,15 +620,15 @@ const itemColumns: {
         id: field,
         label: fieldLabels[field],
         ...layout[field],
-        match: O.orElse(
-          O.map(column, (column) =>
+        match: column.pipe(
+          O.map((column) =>
             RegionColumnMatch.cases.Matched.make({
               source: column.header,
               by: "Name",
               samples: column.examples
             })
           ),
-          () =>
+          O.orElse(() =>
             missing
               ? RegionColumnMatch.cases.Unmatched.makeOption({
                   candidates: A.map(unused, (column) => ({
@@ -632,6 +637,7 @@ const itemColumns: {
                   }))
                 })
               : O.none()
+          )
         )
       })
     })

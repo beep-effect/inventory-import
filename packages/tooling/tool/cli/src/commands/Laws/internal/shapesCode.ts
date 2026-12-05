@@ -363,7 +363,10 @@ const servicesNotDual = (all: ReadonlyArray<Node>): ReadonlyArray<number> => {
       if (isNode(call) && call.type === "CallExpression" && moduleMember(call, "Context", "Service")) {
         const args = call["typeArguments"]
         const shape = isNode(args) ? A.get(nodesIn(args["params"]), 1) : O.none()
-        for (const type of A.fromOption(O.flatMap(shape, (value) => localType(value, all, [])))) {
+        for (const type of shape.pipe(
+          O.flatMap((value) => localType(value, all, [])),
+          A.fromOption
+        )) {
           for (const member of typeMembers(type)) {
             const signatures = signaturesOf(member, all)
             if (

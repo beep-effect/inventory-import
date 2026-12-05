@@ -146,9 +146,10 @@ const pushInto =
     MutableHashMap.set(
       table,
       key,
-      A.append(
-        O.getOrElse(MutableHashMap.get(table, key), () => A.empty<LinkTarget>()),
-        api
+      table.pipe(
+        MutableHashMap.get(key),
+        O.getOrElse(() => A.empty<LinkTarget>()),
+        A.append(api)
       )
     )
   }
@@ -185,45 +186,56 @@ export const linkResolver = (
     A.forEach(A.dedupe([api.apiName, api.localName]), (name) => pushInto(byName)([name, api]))
   })
   const inFile = (file: string): ReadonlyArray<LinkTarget> =>
-    O.getOrElse(MutableHashMap.get(byFile, file), () => A.empty<LinkTarget>())
+    byFile.pipe(
+      MutableHashMap.get(file),
+      O.getOrElse(() => A.empty<LinkTarget>())
+    )
   const bySymbol = (link: DocLink.Encoded): O.Option<DocLinkResolution.Encoded> =>
     O.flatMap(O.fromNullishOr(link.symbol), (symbol) =>
-      O.orElse(O.map(MutableHashMap.get(bySourceRange, rangeKey(symbol)), resolved), () => {
-        const names = namesOf(link.target)
-        const named = A.filter(inFile(symbol.file), matchesNames(names))
-        const near = A.sort(
-          A.filter(
-            named,
-            (api) =>
-              holds(symbol.range)(api.source.range) ||
-              holds(api.source.range)(symbol.range) ||
-              overlaps(symbol.range)(api.source.range)
-          ),
-          byWidth
-        )
-        return O.orElse(fromCandidates(near), () => fromCandidates(named))
-      })
+      bySourceRange.pipe(
+        MutableHashMap.get(rangeKey(symbol)),
+        O.map(resolved),
+        O.orElse(() => {
+          const names = namesOf(link.target)
+          const named = A.filter(inFile(symbol.file), matchesNames(names))
+          const near = A.sort(
+            A.filter(
+              named,
+              (api) =>
+                holds(symbol.range)(api.source.range) ||
+                holds(api.source.range)(symbol.range) ||
+                overlaps(symbol.range)(api.source.range)
+            ),
+            byWidth
+          )
+          return O.orElse(fromCandidates(near), () => fromCandidates(named))
+        })
+      )
     )
   return (place) => (link) =>
     O.getOrElse(bySymbol(link), () => {
       const targets = targetForms(link.target)
       const local = A.findFirst(targets, (target) =>
-        O.orElse(MutableHashMap.get(byModuleAndName, `${place.moduleName}:${target}`), () =>
-          Str.includes(".")(target) || A.isReadonlyArrayEmpty(place.namespacePath)
-            ? O.none()
-            : MutableHashMap.get(
-                byModuleAndName,
-                `${place.moduleName}:${A.join([...place.namespacePath, target], ".")}`
-              )
+        byModuleAndName.pipe(
+          MutableHashMap.get(`${place.moduleName}:${target}`),
+          O.orElse(() =>
+            Str.includes(".")(target) || A.isReadonlyArrayEmpty(place.namespacePath)
+              ? O.none()
+              : MutableHashMap.get(
+                  byModuleAndName,
+                  `${place.moduleName}:${A.join([...place.namespacePath, target], ".")}`
+                )
+          )
         )
       )
-      return O.getOrElse(
-        O.orElse(O.map(local, resolved), () =>
+      return local.pipe(
+        O.map(resolved),
+        O.orElse(() =>
           fromCandidates(
-            A.flatMap(targets, (target) => O.getOrElse(MutableHashMap.get(byName, target), () => A.empty<LinkTarget>()))
+            A.flatMap(targets, (target) => byName.pipe(MutableHashMap.get(target), O.getOrElse(() => A.empty<LinkTarget>())))
           )
         ),
-        () => notFound
+        O.getOrElse(() => notFound)
       )
     })
 }

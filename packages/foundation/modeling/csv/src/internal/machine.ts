@@ -645,13 +645,11 @@ class Run {
     // names that unit however the text was cut into pieces.
     this.mode.current = "Unquoted"
     const { maxFieldLength, maxRecordLength } = this.config.limits
-    const budget = Math.max(
-      0,
-      Math.min(
-        maxFieldLength - this.field.current.length,
-        maxRecordLength - (this.offset.current - this.recordOffset.current)
-      )
+    const remaining = Math.min(
+      maxFieldLength - this.field.current.length,
+      maxRecordLength - (this.offset.current - this.recordOffset.current)
     )
+    const budget = Math.max(0, remaining)
     const stop = Math.min(length, i + budget + 1)
     let j = i + 1
     while (j < stop) {

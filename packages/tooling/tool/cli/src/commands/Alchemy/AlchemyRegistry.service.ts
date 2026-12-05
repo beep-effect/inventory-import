@@ -105,15 +105,15 @@ const answerOf: (outcome: Result.Result<Answer, string>) => RegistryAnswer = Res
       ? RegistryAnswer.Busy({ status })
       : status === 404
         ? RegistryAnswer.NotFound()
-        : O.match(
-            O.filter(location, () => A.contains(redirects, status)),
-            {
+        : location.pipe(
+            O.filter(() => A.contains(redirects, status)),
+            O.match({
               onSome: (target) => RegistryAnswer.Redirect({ status, location: target }),
               onNone: () =>
                 status >= 200 && status < 400
                   ? RegistryAnswer.Answered({ status, body })
                   : RegistryAnswer.Refused({ status })
-            }
+            })
           )
 })
 
@@ -194,7 +194,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
           attempt === tries
             ? stopped({ address, message: last })
             : Console.error(`  ${what}: ${address} answered ${said}; asking again (${attempt + 1} of ${tries})`).pipe(
-                Effect.andThen(Effect.sleep(Duration.times(Duration.seconds(2), attempt))),
+                Effect.andThen(Duration.seconds(2).pipe(Duration.times(attempt), Effect.sleep)),
                 Effect.andThen(asked({ ...request, attempt: attempt + 1 }))
               )
         return yield* RegistryAnswer.$match(answerOf(outcome), {

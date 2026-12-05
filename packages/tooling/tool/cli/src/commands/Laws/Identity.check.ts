@@ -134,7 +134,12 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
           const blocked = A.findFirst(
             R.toEntries(after),
             ([name, places]) =>
-              HashMap.has(conflicts, name) && places.length > O.getOrElse(O.map(R.get(before, name), A.length), () => 0)
+              HashMap.has(conflicts, name) &&
+              places.length >
+                R.get(before, name).pipe(
+                  O.map(A.length),
+                  O.getOrElse(() => 0)
+                )
           )
           if (O.isSome(blocked)) {
             const reason = HashMap.get(conflicts, blocked.value[0])

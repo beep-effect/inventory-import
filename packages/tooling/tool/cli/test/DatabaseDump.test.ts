@@ -351,7 +351,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const w = world()
       const result = yield* run(w, { stage: "staging; rm -rf ~" })
-      assertTrue(O.exists(result.stopped, Str.includes("is no stage's name")))
+      result.stopped.pipe(O.exists(Str.includes("is no stage's name")), assertTrue)
       expect(w.current.log).toEqual([])
     })
   )
@@ -373,7 +373,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
         })
       })
       const second = yield* run(odd, {})
-      assertTrue(O.exists(second.stopped, Str.includes("names no database and account this command can read")))
+      second.stopped.pipe(O.exists(Str.includes("names no database and account this command can read")), assertTrue)
       expect(A.length(started(failed))).toBe(1)
       expect(A.length(started(odd))).toBe(1)
       expect(second.there).toBe(false)
@@ -385,7 +385,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const refused = world({ tables: workstationAnswer({ stdout: "", stderr: "Not logged in.\n", code: 1 }) })
       const first = yield* run(refused, {})
-      assertTrue(O.exists(first.stopped, Str.includes("bunx wrangler whoami")))
+      first.stopped.pipe(O.exists(Str.includes("bunx wrangler whoami")), assertTrue)
       const odd = world({
         tables: workstationAnswer({
           stdout: json([{ results: [{ name: "item --remote", sql: "CREATE TABLE x" }] }]),
@@ -428,7 +428,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       const exporting = yield* Deferred.make<void>()
       const w = world({ ends: O.none(), onExport: () => Deferred.succeed(exporting, undefined) })
-      const fiber = yield* Effect.forkChild(run(w, {}))
+      const fiber = yield* w.pipe(run({}), Effect.forkChild)
       yield* Deferred.await(exporting)
       yield* Effect.yieldNow
       yield* TestClock.adjust(exportLimit)
@@ -473,19 +473,17 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       // The one entry left is the unfinished file; its time is the test clock's, which other tests move.
       expect(A.map(result.files, Str.startsWith("staging-"))).toEqual([true])
       const file = path.join("~", dumpFolder, A.join(result.files, ""))
-      assertTrue(
-        O.exists(
-          result.stopped,
-          Str.startsWith("wrangler ended with 1, and the unfinished file could not be removed (")
-        )
+      result.stopped.pipe(
+        O.exists(Str.startsWith("wrangler ended with 1, and the unfinished file could not be removed (")),
+        assertTrue
       )
-      assertTrue(
+      result.stopped.pipe(
         O.exists(
-          result.stopped,
           Str.endsWith(
             `). It may hold some of the rows, every person's email and password hash among them: delete it with rm ${file}. No dump was taken.`
           )
-        )
+        ),
+        assertTrue
       )
       assertTrue(!O.exists(result.stopped, Str.includes("was removed")))
     })
@@ -498,8 +496,8 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
       // The export ends well but its file is gone, so the last chmod fails.
       const w = world({ onExport: (file) => fs.remove(file).pipe(Effect.orDie) })
       const result = yield* run(w, {})
-      assertTrue(O.exists(result.stopped, Str.startsWith("The dump could not be made readable by you alone (")))
-      assertTrue(O.exists(result.stopped, Str.endsWith("), so its file was removed. No dump was taken.")))
+      result.stopped.pipe(O.exists(Str.startsWith("The dump could not be made readable by you alone (")), assertTrue)
+      result.stopped.pipe(O.exists(Str.endsWith("), so its file was removed. No dump was taken.")), assertTrue)
       expect(A.filter(w.current.log, Str.startsWith("say: "))).toEqual([])
       expect(result.files).toEqual([])
     })

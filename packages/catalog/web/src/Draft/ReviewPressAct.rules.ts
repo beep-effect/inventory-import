@@ -72,7 +72,7 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const rowId = yield* S.decodeEffect(RowId)(row)
       const flags = yield* S.encodeEffect(FlagsText)(toServerDecision(decision))
-      const noticeText = yield* Effect.transposeOption(O.map(notice, S.decodeEffect(ActionNoticeText)))
+      const noticeText = yield* notice.pipe(O.map(S.decodeEffect(ActionNoticeText)), Effect.transposeOption)
       const command = yield* DecideRow.Command.makeEffect({
         importId: input.importId,
         row: rowId,
@@ -99,7 +99,7 @@ export const queueReviewPress = (input: {
     }): Effect.fn.Return<QueuedReviewAct, S.SchemaError> {
       const patch = yield* S.encodeEffect(GroupPatches)(A.map(parts, ({ patch }) => modelPatch(patch)))
       const rows = yield* S.encodeEffect(GroupRows)(A.map(parts, ({ rows }) => rows))
-      const noticeText = yield* Effect.transposeOption(O.map(notice, S.decodeEffect(ActionNoticeText)))
+      const noticeText = yield* notice.pipe(O.map(S.decodeEffect(ActionNoticeText)), Effect.transposeOption)
       const command = yield* DecideGroup.Command.makeEffect({
         importId: input.importId,
         step,

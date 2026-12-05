@@ -69,16 +69,13 @@ export const rewriteMentions = (options: {
   if (A.isReadonlyArrayEmpty(found)) return Rewritten.make({ text: options.text, mentions: 0 })
   const stitched = A.reduce(found, { text: "", from: 0 }, (sofar, match) => {
     const at = O.getOrElse(O.fromUndefinedOr(match.index), () => sofar.from)
-    const named = O.match(
-      HashMap.get(
-        byName,
-        O.getOrElse(O.fromUndefinedOr(match[1]), () => "")
-      ),
-      {
+    const named = byName.pipe(
+      HashMap.get(O.getOrElse(O.fromUndefinedOr(match[1]), () => "")),
+      O.match({
         onNone: () => match[0],
         onSome: (script) =>
           script.passesDashes && O.isSome(O.fromUndefinedOr(match[2])) ? `${script.command} --` : script.command
-      }
+      })
     )
     return { text: `${sofar.text}${Str.slice(sofar.from, at)(options.text)}${named}`, from: at + match[0].length }
   })

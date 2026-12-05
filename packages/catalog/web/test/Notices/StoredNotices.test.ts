@@ -207,7 +207,7 @@ it("merges overlapping take-up notices in row order with the earlier filename, a
     rows: ["row-2", "row-3"],
     at: DateTime.add(at, { milliseconds: 1 })
   })
-  const saved = withNotice(withNotice(O.none(), first), later)
+  const saved = O.none().pipe(withNotice(first), withNotice(later))
   const merged = Notice.cases.TakenUp.make({ ...later, fileName: first.fileName, rows: ["row-1", "row-2", "row-3"] })
   expect(saved).toEqual(O.some([merged]))
   expect(noticeSentence(merged).text).toContain("items_messy.csv")

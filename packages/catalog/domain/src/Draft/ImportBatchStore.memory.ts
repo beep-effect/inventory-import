@@ -340,20 +340,18 @@ export const writtenOnce: {
   const { write, plan } = from
   const { done } = write
   return once(state, write.place, (now) =>
-    O.match(
-      O.zipWith(
-        O.filter(HashMap.get(now.batches, write.plan.id), (batch) => batch.importId === write.importId),
-        HashMap.get(now.files, write.importId),
-        (batch, file) => ({ batch, file })
-      ),
-      {
+    now.batches.pipe(
+      HashMap.get(write.plan.id),
+      O.filter((batch) => batch.importId === write.importId),
+      O.zipWith(HashMap.get(now.files, write.importId), (batch, file) => ({ batch, file })),
+      O.match({
         onNone: () => now,
         onSome: ({ batch, file }) => {
           const wrote = confirmWrote({ importId: write.importId, batch: write.plan.id, plan, done, at: write.at })
-          const outcomes = O.match(HashMap.get(now.outcomes, write.importId), {
-            onNone: () => wrote.outcomes,
-            onSome: (was) => [...A.filter(was, (old) => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
-          })
+          const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.match({
+    onNone: () => wrote.outcomes,
+    onSome: was => [...A.filter(was, old => !A.some(wrote.outcomes, sameRow(old))), ...wrote.outcomes]
+}))
           const changes = A.reduce(wrote.changes, now.changes, (list, one) =>
             A.some(list, sameChange(one))
               ? list
@@ -379,7 +377,7 @@ export const writtenOnce: {
             lines: A.appendAll(now.lines, A.fromOption(line))
           }
         }
-      }
+      })
     )
   )
 })
@@ -587,7 +585,7 @@ export const walkedOnce: {
       restored: walk.restored,
       kept: walk.kept + walk.keptReplaced
     })
-    const outcomes = O.map(HashMap.get(now.outcomes, write.importId), A.map(afterWalk(walk)))
+    const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.map(A.map(afterWalk(walk))))
     const line = O.map(batchLineId(write.place), (id) =>
       BatchLine.make({
         id,

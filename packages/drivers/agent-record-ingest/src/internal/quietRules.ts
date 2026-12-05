@@ -49,5 +49,8 @@ export const quietOnes = ({ grants, receipts, now }: QuietInput): Array<QuietNot
     }
   }
   const cutoff = DateTime.subtractDuration(now, silence)
-  return A.filter(HashMap.values(clocks), (clock) => DateTime.isLessThanOrEqualTo(clock.since, cutoff))
+  return clocks.pipe(
+    HashMap.values,
+    A.filter((clock) => DateTime.isLessThanOrEqualTo(clock.since, cutoff))
+  )
 }

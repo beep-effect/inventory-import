@@ -1,4 +1,5 @@
 /** Per-test memory backing and execution lifecycle for the model's Better Auth adapter. */
+import * as Num from "effect/Number";
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -39,8 +40,8 @@ const TrackedDatabase = Layer.effect(
     const store = yield* AuthStore
     const provider: DatabaseShape["provider"] = "sqlite"
     const runtime: DatabaseShape["runtime"] = Effect.acquireRelease(
-      Ref.update(store.acquired, (count) => count + 1).pipe(Effect.as(memoryAdapter(store.rows))),
-      () => Ref.update(store.released, (count) => count + 1)
+      Ref.update(store.acquired, Num.increment).pipe(Effect.as(memoryAdapter(store.rows))),
+      () => Ref.update(store.released, Num.increment)
     )
     return Database.of({ provider, runtime })
   })

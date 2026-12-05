@@ -294,7 +294,15 @@ export const capture = Effect.fn("capture")(function* (input: {
   const totals = A.reduce(
     A.flatMap(bySource, (one) => one.redactions),
     HashMap.empty<RedactionCount["kind"], number>(),
-    (acc, count) => HashMap.set(acc, count.kind, O.getOrElse(HashMap.get(acc, count.kind), () => 0) + count.count)
+    (acc, count) =>
+      HashMap.set(
+        acc,
+        count.kind,
+        acc.pipe(
+          HashMap.get(count.kind),
+          O.getOrElse(() => 0)
+        ) + count.count
+      )
   )
 
   const receiptsFile = path.join(staging, "receipts.json")
@@ -309,7 +317,10 @@ export const capture = Effect.fn("capture")(function* (input: {
       writer,
       createdAt: now,
       segments,
-      redactions: A.map(A.fromIterable(totals), ([kind, count]) => RedactionCount.make({ kind, count }))
+      redactions: totals.pipe(
+        A.fromIterable,
+        A.map(([kind, count]) => RedactionCount.make({ kind, count }))
+      )
     })
     const manifestFile = path.join(staging, "manifest.json")
     const manifestText = yield* S.encodeEffect(ManifestJson)(manifest).pipe(

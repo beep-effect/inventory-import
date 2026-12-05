@@ -86,5 +86,5 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
       else MutableHashMap.set(found, id, gathered({ fix, rowId: view.row.id, from: mark.from }))
     }
   }
-  return A.map(A.fromIterable(found), fixGroupOf)
+  return found.pipe(A.fromIterable, A.map(fixGroupOf))
 }

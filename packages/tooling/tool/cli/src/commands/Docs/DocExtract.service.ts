@@ -228,11 +228,14 @@ const readPackage = (input: {
   const configs = configsOf(`${root}/${pkg.dir}/tsconfig.json`)
   const programs = MutableHashMap.empty<string, ts.Program>()
   const programOf = (config: string): ts.Program =>
-    O.getOrElse(MutableHashMap.get(programs, config), () => {
-      const program = new Project({ tsConfigFilePath: config }).getProgram().compilerObject
-      MutableHashMap.set(programs, config, program)
-      return program
-    })
+    programs.pipe(
+      MutableHashMap.get(config),
+      O.getOrElse(() => {
+        const program = new Project({ tsConfigFilePath: config }).getProgram().compilerObject
+        MutableHashMap.set(programs, config, program)
+        return program
+      })
+    )
   return A.map(pkg.files, (file, index) => {
     const absolute = `${root}/${file}`
     const underSrc = Str.slice(`${pkg.dir}/src/`.length)(file)
@@ -294,11 +297,21 @@ const modelOf = (input: {
   )
   const counts = MutableHashMap.empty<string, number>()
   A.forEach(unique, (api) =>
-    MutableHashMap.set(counts, api.apiFqn, O.getOrElse(MutableHashMap.get(counts, api.apiFqn), () => 0) + 1)
+    MutableHashMap.set(
+      counts,
+      api.apiFqn,
+      counts.pipe(
+        MutableHashMap.get(api.apiFqn),
+        O.getOrElse(() => 0)
+      ) + 1
+    )
   )
   const counted = A.map(unique, (api) => ({
     ...api,
-    hasFqnCollision: O.exists(MutableHashMap.get(counts, api.apiFqn), (count) => count > 1)
+    hasFqnCollision: counts.pipe(
+      MutableHashMap.get(api.apiFqn),
+      O.exists((count) => count > 1)
+    )
   }))
   const resolve = linkResolver(counted)
   const apis = A.map(counted, (api): DocApi.Encoded => {
@@ -323,9 +336,9 @@ const modelOf = (input: {
   const seeHolders: ReadonlyArray<{ readonly file: string; readonly see: ReadonlyArray<DocSeeTag.Encoded> }> = [
     ...A.map(modules, (module, index) => ({
       file: module.file,
-      see: O.getOrElse(
-        O.map(A.get(parts, index), (part) => part.see),
-        () => A.empty<DocSeeTag.Encoded>()
+      see: A.get(parts, index).pipe(
+        O.map((part) => part.see),
+        O.getOrElse(() => A.empty<DocSeeTag.Encoded>())
       )
     })),
     ...A.map(apis, (api) => ({ file: api.source.file, see: api.see }))
@@ -351,9 +364,10 @@ const modelOf = (input: {
         MutableHashMap.set(
           unresolvedSee,
           api.file,
-          A.append(
-            O.getOrElse(MutableHashMap.get(unresolvedSee, api.file), () => []),
-            found
+          unresolvedSee.pipe(
+            MutableHashMap.get(api.file),
+            O.getOrElse(() => []),
+            A.append(found)
           )
         )
       })
@@ -373,7 +387,10 @@ const modelOf = (input: {
       ...O.getOrElse(A.get(parts, index), () => module.parts),
       diagnostics: A.appendAll(
         module.diagnostics,
-        O.getOrElse(MutableHashMap.get(unresolvedSee, module.file), () => [])
+        unresolvedSee.pipe(
+          MutableHashMap.get(module.file),
+          O.getOrElse(() => [])
+        )
       )
     })),
     apis
@@ -439,7 +456,10 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
           )
           return DocPackage.make({
             dir,
-            name: O.getOrElse(O.filter(manifest.name, Str.isNonEmpty), () => dir),
+            name: manifest.name.pipe(
+              O.filter(Str.isNonEmpty),
+              O.getOrElse(() => dir)
+            ),
             exports: manifest.exports,
             files: A.sort(own, Order.String)
           })
@@ -513,9 +533,10 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
           }
         }
       }
-      const program = A.sort(
-        A.map(A.fromIterable(computed), ([path, hash]) => `${path}\u0000${hash}`),
-        Order.String
+      const program = computed.pipe(
+        A.fromIterable,
+        A.map(([path, hash]) => `${path}\u0000${hash}`),
+        A.sort(Order.String)
       )
       const asked = A.map(chosen, (pkg) => `package\u0000${pkg.dir}`)
       return yield* repo.sha256(encoder.encode(A.join([hashVersion, workspaceHash, ...asked, ...program], "\n")))

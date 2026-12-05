@@ -668,7 +668,10 @@ export function makeRows(input: {
   // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
   // categories use decides what is suggested, and the count is the basis shown to the person.
   const guessesLength = (row: ReviewRow): boolean =>
-    O.exists(O.flatMap(ReviewRow.problemOf(row), Problem.fixOf), (fix) => O.contains(fix.group, "unit:length"))
+    ReviewRow.problemOf(row).pipe(
+      O.flatMap(Problem.fixOf),
+      O.exists((fix) => O.contains(fix.group, "unit:length"))
+    )
   const guessed = A.filter(rows, guessesLength)
   let withEvidence = rows
   if (A.isReadonlyArrayNonEmpty(guessed)) {
@@ -711,9 +714,9 @@ export function makeRows(input: {
   // The later row of each pair repeats the earlier row's SKU: that is what makes them copies.
   const byId = MutableHashMap.fromIterable(A.map(withEvidence, (row) => [row.id, row] as const))
   return A.map(withEvidence, (row) => {
-    const rival = O.flatMap(
-      O.flatMap(ReviewRow.problemOf(row), (problem) => problem.rivals),
-      A.head
+    const rival = ReviewRow.problemOf(row).pipe(
+      O.flatMap((problem) => problem.rivals),
+      O.flatMap(A.head)
     )
     const other = O.flatMap(rival, (id) => MutableHashMap.get(byId, id))
     return O.match(other, {

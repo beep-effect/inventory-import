@@ -70,7 +70,7 @@ const serving = Effect.gen(function* () {
   const client = MutableRef.make(aClient())
   const recording = recordingTracer({
     onStart: (name) => {
-      if (O.contains(MutableRef.get(leaveAt), name)) MutableRef.get(client).abort()
+      if (leaveAt.pipe(MutableRef.get, O.contains(name))) MutableRef.get(client).abort()
     }
   })
   const spans = recording.spans()

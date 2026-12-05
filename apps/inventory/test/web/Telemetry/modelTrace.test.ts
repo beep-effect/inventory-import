@@ -84,9 +84,8 @@ const receiving: {
     protocol: Layer.Layer<RpcClient.Protocol, E, R>,
     received: Array<Received>
   ): Layer.Layer<RpcClient.Protocol, E, R> =>
-    Layer.effect(
-      RpcClient.Protocol,
-      Effect.map(RpcClient.Protocol, (inner) =>
+    RpcClient.Protocol.pipe(
+      Effect.map((inner) =>
         RpcClient.Protocol.of({
           ...inner,
           send: Effect.fnUntraced(function* (clientId, message, transferables): Effect.fn.Return<
@@ -102,8 +101,10 @@ const receiving: {
             return yield* inner.send(clientId, message, transferables)
           })
         })
-      )
-    ).pipe(Layer.provide(protocol))
+      ),
+      Layer.effect(RpcClient.Protocol),
+      Layer.provide(protocol)
+    )
 )
 
 type AllowanceReadError = Effect.Error<
@@ -162,7 +163,7 @@ it.live(
         )
       })
     )
-    const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
+    const hosted = yield* modelApp.HostedModels.pipe(Effect.service, Effect.provideContext(built))
     const served = Domain.protocolInProcess(memberApi.UsageMemberApi).pipe(
       Layer.provide(Layer.succeedContext(hosted.usage))
     )

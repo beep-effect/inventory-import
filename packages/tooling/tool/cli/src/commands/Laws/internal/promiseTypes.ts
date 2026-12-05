@@ -24,6 +24,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
@@ -219,7 +220,7 @@ const isCalled = (node: Node): boolean =>
 
 /** Whether a node is a type written out: nothing in it is a value. */
 const isTypeNode = (node: Node): boolean =>
-  node.kind >= SyntaxKind.FirstTypeNode && node.kind <= SyntaxKind.LastTypeNode
+  Num.between(node.kind, { minimum: SyntaxKind.FirstTypeNode, maximum: SyntaxKind.LastTypeNode })
 
 /** Whether a node is a name, not a value: a declaration's name, or a name after a dot (its access is asked). */
 const isBareName = (node: Node): boolean =>
@@ -384,13 +385,16 @@ const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
     what: "open the files",
     call: () => api.updateSnapshot({ openFiles: A.map(input.files, path) })
   })
-  const readings = MutableHashMap.empty<string, Reading>()
+  const readings = MutableHashMap.empty<Project["id"], Reading>()
   const readingOf = (project: Project): Reading =>
-    O.getOrElse(MutableHashMap.get(readings, project.id), () => {
-      const made: Reading = { checker: project.checker, told: MutableHashMap.empty() }
-      MutableHashMap.set(readings, project.id, made)
-      return made
-    })
+    readings.pipe(
+      MutableHashMap.get(project.id),
+      O.getOrElse(() => {
+        const made: Reading = { checker: project.checker, told: MutableHashMap.empty() }
+        MutableHashMap.set(readings, project.id, made)
+        return made
+      })
+    )
   const read = yield* Effect.forEach(
     input.files,
     Effect.fnUntraced(

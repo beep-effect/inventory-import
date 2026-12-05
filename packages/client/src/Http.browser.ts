@@ -34,10 +34,9 @@ const fetchRuntime = ManagedRuntime.make(FetchHttpClient.layer)
  * empty HTTP response from RPC server", which `isTransient` cannot ask again and `sayError` says as an unreadable
  * answer.
  */
-export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
-  HttpClient.HttpClient,
+export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = HttpClient.HttpClient.pipe(
+  Effect.service,
   Effect.map(
-    Effect.service(HttpClient.HttpClient),
     HttpClient.transformResponse(
       Effect.flatMap((response) =>
         HttpClientResponse.filterStatusOk(response).pipe(
@@ -56,8 +55,10 @@ export const modelHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
         )
       )
     )
-  )
-).pipe(Layer.provide(FetchHttpClient.layer))
+  ),
+  Layer.effect(HttpClient.HttpClient),
+  Layer.provide(FetchHttpClient.layer)
+)
 
 /**
  * What a request that could not be made is named by in its error: the address as given (a bare address is a GET, as
@@ -134,11 +135,16 @@ export const request: {
         const sent = HttpClient.execute(HttpClientRequest.fromWeb(native)).pipe(
           Effect.tap((response) => Effect.sync(() => serverAnswered(response.status))),
           Effect.flatMap((response) =>
-            O.match(HttpClientResponse.toWeb(response), {
-              onNone: () =>
-                Effect.die(Invariant.make({ message: "The fetch client returned a response without its native body" })),
-              onSome: Effect.succeed
-            })
+            response.pipe(
+              HttpClientResponse.toWeb,
+              O.match({
+                onNone: () =>
+                  Effect.die(
+                    Invariant.make({ message: "The fetch client returned a response without its native body" })
+                  ),
+                onSome: Effect.succeed
+              })
+            )
           ),
           Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
           // FetchHttpClient gives fetch its own signal over the caller's: the caller's aborting ends the race, which

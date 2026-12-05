@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { describe, expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
@@ -161,7 +162,7 @@ describe("a staged head's notes", () => {
     [Arbitrary.schema(StagedNote)],
     ([note]) => {
       // A label merged down a whole worksheet: 1,048,576 rows, Excel's last, far more than an import stages.
-      const sheet = A.makeBy(1_048_576, (n) => n + 1)
+      const sheet = A.makeBy(1048576, Num.increment)
       expect(sheet.length).toBeGreaterThan(maxStagedRows)
       expect(S.is(StagedNote)({ ...note, rows: sheet })).toBe(true)
     },

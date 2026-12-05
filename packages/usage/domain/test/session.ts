@@ -57,14 +57,12 @@ export const as = (actor: Actor) => ({ headers: { [header]: actor.memberId } })
 
 /** `Session` as the tests run it: the person the header names, or `NotSignedIn`. */
 export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>
-  O.match(
-    O.flatMap(Headers.get(headers, header), (name) =>
-      O.flatMap(MemberId.makeOption(name), (id) => HashMap.get(people, id))
-    ),
-    {
+  Headers.get(headers, header).pipe(
+    O.flatMap((name) => O.flatMap(MemberId.makeOption(name), (id) => HashMap.get(people, id))),
+    O.match({
       onNone: () => Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })),
       onSome: (actor) => Effect.provideService(effect, CurrentActor, actor)
-    }
+    })
   )
 )
 

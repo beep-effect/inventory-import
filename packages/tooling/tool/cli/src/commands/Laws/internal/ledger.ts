@@ -361,10 +361,13 @@ export const readsAgainst = (input: {
   }
   const lacking = A.dedupe(
     A.flatMap(input.bases, (base) =>
-      O.match(readOf(base), {
-        onNone: () => A.empty<string>(),
-        onSome: (was) => A.filter(input.rules, (rule) => !A.contains(was, rule))
-      })
+      base.pipe(
+        readOf,
+        O.match({
+          onNone: () => A.empty<string>(),
+          onSome: (was) => A.filter(input.rules, (rule) => !A.contains(was, rule))
+        })
+      )
     )
   )
   return A.isReadonlyArrayNonEmpty(lacking)
@@ -896,12 +899,12 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
   const partOf = shardFor({ shard: at.shard, packages: found.success.packages })
   const onMain = yield* linesOnMain(at.shard)
   // A carried line keeps its from while main does not list its file: only its number is the writer's.
-  const carried = R.filter(
-    Result.match(joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: at.shard, ...found.success }), {
+  const carried = joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: at.shard, ...found.success }).pipe(
+    Result.match({
       onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}),
       onSuccess: carriedOf
     }),
-    (_, file: string) => !O.exists(onMain, (lines) => R.has(lines, file))
+    R.filter((_, file: string) => !O.exists(onMain, (lines) => R.has(lines, file)))
   )
   const files = A.filter(ledgerFiles(at.ledger), (file) => O.exists(R.get(at.ledger, file), (n) => n > 0))
   // A ledger worked down to nothing keeps its root part, `{}`: main then holds it at nothing, where a ledger with no
@@ -979,7 +982,10 @@ const mainCommit = Effect.fn("ledger.mainCommit")(function* (): Effect.fn.Return
     { concurrency: 1 }
   )
   const found = A.findFirst(asked, (answer) => answer.code === 0)
-  return yield* Effect.transposeOption(O.map(found, (answer) => readLine(answer.stdout)))
+  return yield* found.pipe(
+    O.map((answer) => readLine(answer.stdout)),
+    Effect.transposeOption
+  )
 })
 
 /** One commit, by what git answers for a revision; none when it names none. */
@@ -1328,14 +1334,10 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     packages: Result.match(here, { onFailure: () => [], onSuccess: (parts) => parts.packages })
   })
   // The carried lines, by the files the caller holds to the ledger: a part that is not a ledger was said by its reader.
-  const carried: Readonly<Record<string, Carried["from"]>> = R.filter(
-    Result.match(
-      Result.flatMap(here, (parts) =>
-        joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: input.path, ...parts })
-      ),
-      { onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}), onSuccess: carriedOf }
-    ),
-    (_, file: string) => R.has(input.now, file)
+  const carried: Readonly<Record<string, Carried["from"]>> = here.pipe(
+    Result.flatMap((parts) => joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: input.path, ...parts })),
+    Result.match({ onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}), onSuccess: carriedOf }),
+    R.filter((_, file: string) => R.has(input.now, file))
   )
   const base = yield* atBase(input.path, input.files)
   const keyParts = (key: string): readonly [file: string, suffix: string] =>
@@ -1382,9 +1384,9 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
       rising,
       0,
       (sum, rule) =>
-        O.getOrElse(
-          O.flatMap(R.get(placesOf, rule), (byFile) => R.get(byFile, file)),
-          () => 0
+        R.get(placesOf, rule).pipe(
+          O.flatMap((byFile) => R.get(byFile, file)),
+          O.getOrElse(() => 0)
         ) + sum
     )
   const risingFor = listed(rising)
@@ -1401,9 +1403,9 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
       A.filter(keys, (file) => !isListed(file)),
       (file) => {
         const [path, suffix] = keyParts(file)
-        return O.match(
-          O.map(R.get(movedTo, path), (to) => `${to}${suffix}`),
-          {
+        return R.get(movedTo, path).pipe(
+          O.map((to) => `${to}${suffix}`),
+          O.match({
             onNone: () =>
               `${file}  is in ${partOf(file)} but the law reads no file at that path (deleted, ignored or out of its reach): take its line off, so a new file at its path inherits nothing`,
             // A line already written at the new name keeps the number: the old one only goes.
@@ -1411,7 +1413,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
               R.has(input.now, to)
                 ? `${file}  is in ${partOf(file)} but was moved to ${to}, which has a line of its own: take this one off`
                 : `${file}  is in ${partOf(file)} but was moved to ${to}: move its line to ${to}, or take it off if ${to} breaks the rule no more`
-          }
+          })
         )
       }
     )
@@ -1479,9 +1481,9 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   const carriedFiles = A.sort(R.keys(carried), Order.String)
   const onMain = A.isReadonlyArrayEmpty(carriedFiles) ? O.none<LedgerLines>() : yield* linesOnMain(input.path)
   const spent = A.flatMap(carriedFiles, (file) =>
-    O.match(
-      O.flatMap(onMain, (lines) => R.get(lines, file)),
-      {
+    onMain.pipe(
+      O.flatMap((lines) => R.get(lines, file)),
+      O.match({
         onNone: () => [],
         onSome: (there) => {
           const now = O.getOrElse(R.get(input.now, file), () => 0)
@@ -1497,7 +1499,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
                 `${file}  has a from in ${partOf(file)}, but main's ${input.path} lists ${file} already, so its from has done its work: write its number alone ("${file}": ${now})`
               ]
         }
-      }
+      })
     )
   )
   return A.flatten([missing, moved, sources, spent, readsSaid])

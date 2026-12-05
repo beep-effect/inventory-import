@@ -52,6 +52,7 @@
   // here, and when a path here names none.
   "typeAware": {
     "projects": [
+      ".agents/tsconfig.json",
       "apps/inventory/cli/tsconfig.json",
       "apps/inventory/tsconfig.app.json",
       "apps/inventory/tsconfig.node.json",

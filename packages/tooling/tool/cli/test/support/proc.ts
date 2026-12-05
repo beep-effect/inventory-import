@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -158,9 +159,9 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
     const pid = 100
     const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
     const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
-    const stats: ProcessTableShape["stats"] = Effect.as(
-      Ref.update(listings, (n) => n + 1),
-      A.make(own)
+    const stats: ProcessTableShape["stats"] = listings.pipe(
+      Ref.update(Num.increment),
+      Effect.as(A.make(own))
     )
     const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
       _pid: number

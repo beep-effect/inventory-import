@@ -1,41 +1,46 @@
+import * as A from "effect/Array";
+import * as Str from "effect/String";
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 // Resolves any CSS color (hex, rgb, oklch, color-mix) to sRGB by painting one pixel.
 // Translucent colors are composited over the backdrop, as the browser would.
-function toRgb(color: string, backdrop = "#fff") {
+type RGB = readonly [number, number, number]
+
+function toRgb(color: string, backdrop = "#fff"): RGB | null {
   const canvas = document.createElement("canvas")
   canvas.width = canvas.height = 1
   const context = canvas.getContext("2d", { willReadFrequently: true })
-  if (!context) {
+  if (context === null) {
     return null
   }
   context.fillStyle = backdrop
   context.fillRect(0, 0, 1, 1)
   context.fillStyle = color
   context.fillRect(0, 0, 1, 1)
-  const [r, g, b] = context.getImageData(0, 0, 1, 1).data
+  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
   return [r, g, b]
 }
 
-function toHex(rgb: number[]) {
-  return `#${rgb.map((value) => value.toString(16).padStart(2, "0")).join("")}`
+function toHex(rgb: RGB) {
+  return `#${A.join(A.map(rgb, (value) => Str.padStart(value.toString(16), 2, "0")), "")}`
 }
 
-function luminance([r, g, b]: number[]) {
-  const [R, G, B] = [r, g, b].map((value) => {
+function luminance([r, g, b]: RGB) {
+  const linear = (value: number) => {
     const channel = value / 255
     return channel <= 0.03928
       ? channel / 12.92
       : ((channel + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * R + 0.7152 * G + 0.0722 * B
+  }
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
 
-function contrast(a: number[], b: number[]) {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (light + 0.05) / (dark + 0.05)
+function contrast(a: RGB, b: RGB) {
+  const left = luminance(a)
+  const right = luminance(b)
+  return (Math.max(left, right) + 0.05) / (Math.min(left, right) + 0.05)
 }
 
 export function ColorPair({
@@ -56,7 +61,7 @@ export function ColorPair({
 
   React.useEffect(() => {
     const element = ref.current
-    if (!element) {
+    if (element === null) {
       return
     }
     // Re-measure when the theme class on <html> changes.
@@ -64,11 +69,11 @@ export function ColorPair({
       const style = getComputedStyle(element)
       const page = getComputedStyle(document.body).backgroundColor
       const bg = toRgb(style.backgroundColor, page)
-      if (!bg) {
+      if (bg === null) {
         return
       }
       const fg = toRgb(style.color, toHex(bg))
-      if (fg) {
+      if (fg !== null) {
         setInfo({ ratio: contrast(bg, fg), bg: toHex(bg) })
       }
     }
@@ -78,7 +83,7 @@ export function ColorPair({
     return () => observer.disconnect()
   }, [])
 
-  const level = !info
+  const level = info === null
     ? ""
     : info.ratio >= 7
       ? "AAA"
@@ -104,7 +109,7 @@ export function ColorPair({
         className="flex h-24 items-end justify-between p-4"
       >
         <span className="text-2xl font-medium">Aa</span>
-        {info && (
+        {info !== null && (
           <span className="rounded-full border border-current/20 px-2 py-0.5 font-mono text-xs">
             {info.ratio.toFixed(2)} {level}
           </span>
@@ -115,7 +120,7 @@ export function ColorPair({
         <span className="font-mono text-xs text-muted-foreground">
           --{background} / --{foreground}
         </span>
-        {info && (
+        {info !== null && (
           <span className="font-mono text-xs text-muted-foreground">
             {info.bg}
           </span>

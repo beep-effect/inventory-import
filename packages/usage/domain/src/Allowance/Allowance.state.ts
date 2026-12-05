@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
@@ -177,4 +178,4 @@ type Invariant = (state: State) => boolean
  * @since 0.0.0
  */
 export const NeverMoreThanFortyInADay: Invariant = (s) =>
-  AllowanceState.guards.Fresh(s) || (s.taken >= 1 && s.taken <= dailyModelCalls)
+  AllowanceState.guards.Fresh(s) || (Num.between(s.taken, { minimum: 1, maximum: dailyModelCalls }))

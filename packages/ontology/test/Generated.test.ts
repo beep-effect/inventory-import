@@ -20,6 +20,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -231,7 +232,7 @@ describe("gate 1, byte-compare", () => {
       expect(planted).not.toBe(committedOwl)
       const difference = firstDifference(owl.text, planted)
       const line = A.findFirstIndex(Str.split("\n")(committedOwl), Str.includes('"Member"@en'))
-      expect(O.map(difference, (found) => found.line)).toStrictEqual(O.map(line, (index) => index + 1))
+      expect(O.map(difference, (found) => found.line)).toStrictEqual(O.map(line, Num.increment))
       const sentence = O.map(difference, (found) => differenceSentence(owl.path, found))
       expect(O.exists(sentence, Str.includes("bun run beep ontology write"))).toBe(true)
       expect(O.exists(sentence, Str.includes('"Members"@en'))).toBe(true)

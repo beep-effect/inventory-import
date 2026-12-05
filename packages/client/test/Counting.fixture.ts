@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number";
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
@@ -186,10 +187,13 @@ const counterRowsMemory = Layer.sync(CounterRowStore, () => {
   // A counter with no row yet has a total of 0, as the aggregate starts.
   const read: CounterRowStoreShape["read"] = (counterId) =>
     Effect.sync(() =>
-      O.match(MutableHashMap.get(rows, counterId), {
-        onNone: () => Counter.definition.initial.total,
-        onSome: (total) => total
-      })
+      rows.pipe(
+        MutableHashMap.get(counterId),
+        O.match({
+          onNone: () => Counter.definition.initial.total,
+          onSome: (total) => total
+        })
+      )
     )
   return CounterRowStore.of({ write, read })
 })
@@ -226,10 +230,16 @@ export class CounterRowUnwaited extends Domain.Query("CounterRowUnwaited", {
 }) {}
 
 const CounterRowLive = CounterRow.toLayer(
-  Effect.map(Effect.service(CounterRowStore), (store) => (input) => store.read(input.counterId))
+  CounterRowStore.pipe(
+    Effect.service,
+    Effect.map((store) => (input) => store.read(input.counterId))
+  )
 )
 const CounterRowUnwaitedLive = CounterRowUnwaited.toLayer(
-  Effect.map(Effect.service(CounterRowStore), (store) => (input) => store.read(input.counterId))
+  CounterRowStore.pipe(
+    Effect.service,
+    Effect.map((store) => (input) => store.read(input.counterId))
+  )
 )
 
 export class Counting extends Domain.Model("Counting", {
@@ -279,7 +289,7 @@ export const judging = (holds: O.Option<Duration.Duration>) => {
       // Judged a moment after it is asked, as a server's session lookup is: a read's first state never comes at once.
       // 5 ms on the clock of the host's runtime, which is the test's own when the test builds the host (`answersAfter`).
       yield* answersAfter("5 millis")(Effect.void)
-      MutableRef.update(judged, (count) => count + 1)
+      MutableRef.update(judged, Num.increment)
       yield* O.match(holds, {
         onNone: () => Effect.void,
         onSome: (holds) =>

@@ -83,7 +83,7 @@ const declaredNames = (declaration: Node): ReadonlyArray<string> =>
         list(declaration, "declarations"),
         Filter.fromPredicateOption((declarator) => O.flatMap(field(declarator, "id"), identifierOf))
       )
-    : A.fromOption(O.flatMap(field(declaration, "id"), identifierOf))
+    : field(declaration, "id").pipe(O.flatMap(identifierOf), A.fromOption)
 
 /** Local names of a named export. The fixer also reserves individually type-only names in a mixed export list. */
 export const localNamedExports = (input: {
@@ -124,8 +124,9 @@ export const propertyOf = (member: Node): O.Option<string> =>
 export const memberNames = (node: Node): O.Option<{ readonly object: string; readonly property: string }> => {
   const member = bare(node)
   if (member.type !== "MemberExpression") return O.none()
-  return O.flatMap(O.flatMap(bareAt(member, "object"), identifierOf), (object) =>
-    O.map(propertyOf(member), (property) => ({ object, property }))
+  return bareAt(member, "object").pipe(
+    O.flatMap(identifierOf),
+    O.flatMap((object) => O.map(propertyOf(member), (property) => ({ object, property })))
   )
 }
 
@@ -171,24 +172,27 @@ export const importsOf = (program: Node): HashMap.HashMap<string, Imported> =>
   HashMap.fromIterable(
     A.flatMap(list(program, "body"), (statement): ReadonlyArray<readonly [string, Imported]> => {
       if (statement.type !== "ImportDeclaration" || statement["importKind"] === "type") return []
-      return O.match(O.flatMap(field(statement, "source"), textOf), {
-        onNone: () => [],
-        onSome: (module) =>
-          A.flatMap(list(statement, "specifiers"), (specifier): ReadonlyArray<readonly [string, Imported]> => {
-            if (specifier["importKind"] === "type") return []
-            const local = O.flatMap(field(specifier, "local"), identifierOf)
-            const imported =
-              specifier.type === "ImportSpecifier"
-                ? O.flatMap(field(specifier, "imported"), (name) => O.orElse(identifierOf(name), () => textOf(name)))
-                : O.none()
-            return O.match(local, {
-              onNone: () => [],
-              onSome: (name): ReadonlyArray<readonly [string, Imported]> => [
-                [name, { module, imported, namespace: specifier.type === "ImportNamespaceSpecifier" }]
-              ]
+      return field(statement, "source").pipe(
+        O.flatMap(textOf),
+        O.match({
+          onNone: () => [],
+          onSome: (module) =>
+            A.flatMap(list(statement, "specifiers"), (specifier): ReadonlyArray<readonly [string, Imported]> => {
+              if (specifier["importKind"] === "type") return []
+              const local = O.flatMap(field(specifier, "local"), identifierOf)
+              const imported =
+                specifier.type === "ImportSpecifier"
+                  ? O.flatMap(field(specifier, "imported"), (name) => O.orElse(identifierOf(name), () => textOf(name)))
+                  : O.none()
+              return O.match(local, {
+                onNone: () => [],
+                onSome: (name): ReadonlyArray<readonly [string, Imported]> => [
+                  [name, { module, imported, namespace: specifier.type === "ImportNamespaceSpecifier" }]
+                ]
+              })
             })
-          })
-      })
+        })
+      )
     })
   )
 
@@ -226,9 +230,12 @@ export const bindingsOf = (program: Node) => {
       ? { outer: O.some(frame), values: MutableHashMap.empty<string, Node>() }
       : frame
     if (node.type === "FunctionDeclaration")
-      O.map(O.flatMap(field(node, "id"), identifierOf), (name) => {
-        MutableHashMap.set(frame.values, name, node)
-      })
+      field(node, "id").pipe(
+        O.flatMap(identifierOf),
+        O.map((name) => {
+          MutableHashMap.set(frame.values, name, node)
+        })
+      )
     if (node.type === "VariableDeclaration")
       for (const decl of list(node, "declarations")) {
         const binding = O.flatMap(field(decl, "id"), identifierOf)

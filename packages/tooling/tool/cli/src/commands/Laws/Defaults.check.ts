@@ -842,7 +842,10 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
     R.toEntries(now),
     Effect.fnUntraced(function* ([file, counts]): Effect.fn.Return<ReadonlyArray<DefaultsFinding.Ledger>, RepoError> {
       // A file renamed since then is held at what main held it under its old name.
-      const there = yield* heldThere(O.getOrElse(R.get(base.renamed, file), () => file))
+      const there = yield* R.get(base.renamed, file).pipe(
+        O.getOrElse(() => file),
+        heldThere
+      )
       return O.match(there, {
         onNone: () =>
           R.has(input.carried, file)
@@ -877,7 +880,12 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   // main's lines for those files held, less what those files still hold here.
   const newlyCarried = yield* Effect.filter(
     A.filter(R.toEntries(input.carried), ([file]) => R.has(now, file)),
-    ([file]) => Effect.map(heldThere(O.getOrElse(R.get(base.renamed, file), () => file)), O.isNone),
+    ([file]) =>
+      R.get(base.renamed, file).pipe(
+        O.getOrElse(() => file),
+        heldThere,
+        Effect.map(O.isNone)
+      ),
     { concurrency: 1 }
   )
   const sources = A.dedupe(A.flatMap(newlyCarried, ([, from]) => from))
@@ -1033,11 +1041,11 @@ export const defaults: {
       count: countOf(one.found),
       // A file the baseline names holds to its line; a renamed one to its old name's (atBase keeps only a move whose old
       // name the law lists no file at); any other may hold none.
-      may: O.match(
-        O.orElse(R.get(baseline, one.file), () =>
+      may: R.get(baseline, one.file).pipe(
+        O.orElse(() =>
           O.flatMap(atBaseIs.Found(base) ? R.get(base.renamed, one.file) : O.none(), (was) => R.get(baseline, was))
         ),
-        { onNone: () => none, onSome: identity }
+        O.match({ onNone: () => none, onSome: identity })
       )
     }))
     // The first `--write`, with no baseline file yet, records the tree as it stands: nothing can be over nothing kept.

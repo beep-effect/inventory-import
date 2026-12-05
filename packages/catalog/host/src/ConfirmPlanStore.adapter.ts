@@ -195,12 +195,12 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
               eq(confirmPlan.kept, 0),
               lt(confirmPlan.stagedAt, before),
               // After the last plan of the page before, in the page's order: a row value, which no builder writes.
-              ...A.fromOption(
+              ...O.fromUndefinedOr(after).pipe(
                 O.map(
-                  O.fromUndefinedOr(after),
                   ({ organizationId, stagedAt, commandId }) =>
                     sql`(${confirmPlan.organizationId}, ${confirmPlan.stagedAt}, ${confirmPlan.commandId}) > (${organizationId}, ${stagedAt}, ${commandId})`
-                )
+                ),
+                A.fromOption
               )
             )
           )
