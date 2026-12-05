@@ -725,9 +725,9 @@ const make = Effect.fnUntraced(function* (input: {
             O.exists(lease, (text) => text === found.name)
         )
         if (heldHere) return { temporary: O.none<TmpFolder>(), stray: O.none<Stray>() }
-        const owned = O.filter(
-          O.flatMap(lease, decodeLeaseName),
-          (decoded) => decoded.nonce === name || staged === leaseNameOf(decoded)
+        const owned = lease.pipe(
+          O.flatMap(decodeLeaseName),
+          O.filter((decoded) => decoded.nonce === name || staged === leaseNameOf(decoded))
         )
         const verdict = yield* O.match(owned, {
           onNone: () => Effect.succeed(O.none<LeaseVerdict>()),

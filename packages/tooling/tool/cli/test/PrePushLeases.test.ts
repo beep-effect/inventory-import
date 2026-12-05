@@ -892,9 +892,9 @@ describe("the steps' temporary folders", () => {
         const judged = A.map(
           found.temporary,
           (each) =>
-            `${path.basename(each.folder)}:${O.getOrElse(
-              O.map(each.verdict, (verdict) => verdict.state),
-              () => "none"
+            `${path.basename(each.folder)}:${each.verdict.pipe(
+              O.map((verdict) => verdict.state),
+              O.getOrElse(() => "none")
             )}`
         )
         deepStrictEqual(A.sort(judged, Order.String), ["dd:Dead", "ee:Live", "gg:none", "hh:none", "zz:Unknown"])
