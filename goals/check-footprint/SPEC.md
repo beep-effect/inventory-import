@@ -97,8 +97,9 @@ The numbers are proposed with the packet and are Benjamin's to change.
       beside it.
 - [ ] The hook's receipt says how many tasks it replayed from the shared cache, and the hook writes nothing there:
       the folder's newest file is no newer after a push.
-- [ ] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
-      compare with main run in one process and are never replayed: the hash experiment and one run's log.
+- [x] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
+      compare with main run in one process and are never replayed: the hash experiment and one run's log: [the hash experiment](history/2026-12-05-step-9-two-exceptions.md#promisescheck-is-cached),
+      [the runs in CI](history/2026-12-05-step-9-two-exceptions.md#replayed-on-a-passing-main-in-ci).
 - [x] The hook's runs appear in `~/.cache/beep/host-runs/` and take their part of the host's widths: the first line
       of each step says so.
 - [x] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
