@@ -269,19 +269,32 @@ export const invitation = pgTable(
  *
  * @category constants
  */
-export const team = pgTable("team", teamColumns(text, integer, timestamp, organization), (table) => [
-  index("team_organizationId_idx").on(table.organizationId)
-])
+export const team = pgTable(
+  "team",
+  teamColumns(
+    (name) => text(name),
+    (name) => integer(name),
+    (name) => timestamp(name),
+    organization
+  ),
+  (table) => [index("team_organizationId_idx").on(table.organizationId)]
+)
 
 /**
  * One sign-in account in one team.
  *
  * @category constants
  */
-export const teamMember = pgTable("teamMember", teamMemberColumns(text, timestamp, team, user), (table) => [
-  index("teamMember_teamId_idx").on(table.teamId),
-  index("teamMember_userId_idx").on(table.userId)
-])
+export const teamMember = pgTable(
+  "teamMember",
+  teamMemberColumns(
+    (name) => text(name),
+    (name) => timestamp(name),
+    team,
+    user
+  ),
+  (table) => [index("teamMember_teamId_idx").on(table.teamId), index("teamMember_userId_idx").on(table.userId)]
+)
 
 /**
  * An admin-defined role. `base` is admin, editor or viewer. `permission` is the plugin permissions it keeps.
@@ -290,7 +303,12 @@ export const teamMember = pgTable("teamMember", teamMemberColumns(text, timestam
  */
 export const organizationRole = pgTable(
   "organizationRole",
-  organizationRoleColumns(text, organization, timestamp("createdAt").notNull().defaultNow(), timestamp("updatedAt")),
+  organizationRoleColumns(
+    (name) => text(name),
+    organization,
+    timestamp("createdAt").notNull().defaultNow(),
+    timestamp("updatedAt")
+  ),
   (table) => [
     index("organizationRole_organizationId_idx").on(table.organizationId),
     index("organizationRole_role_idx").on(table.role)

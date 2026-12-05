@@ -323,6 +323,7 @@ describe("Activity", () => {
         action: row.action,
         detail: row.detail,
         agent: O.none(),
+        operator: O.none(),
         createdAt: DateTime.makeUnsafe(row.createdAt)
       })
       expect(O.isNone(made.reference)).toBe(true)

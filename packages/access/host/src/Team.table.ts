@@ -18,7 +18,13 @@ import { teamColumns } from "./internal/groupColumns.ts"
  *
  * @category models
  */
-export const team = sqliteTable("team", teamColumns(text, integer, date, organization), (t) => [
-  ...authChecks({ table: "team", columns: t }),
-  index("team_organizationId_idx").on(t.organizationId)
-])
+export const team = sqliteTable(
+  "team",
+  teamColumns(
+    (name) => text(name),
+    (name) => integer(name),
+    (name) => date(name),
+    organization
+  ),
+  (t) => [...authChecks({ table: "team", columns: t }), index("team_organizationId_idx").on(t.organizationId)]
+)

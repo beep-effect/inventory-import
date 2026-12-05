@@ -19,9 +19,18 @@ import { teamMemberColumns } from "./internal/groupColumns.ts"
  *
  * @category models
  */
-export const teamMember = sqliteTable("teamMember", teamMemberColumns(text, date, team, user), (t) => [
-  ...authChecks({ table: "teamMember", columns: t }),
-  index("teamMember_teamId_idx").on(t.teamId),
-  index("teamMember_userId_idx").on(t.userId),
-  uniqueIndex("teamMember_teamId_userId_uidx").on(t.teamId, t.userId)
-])
+export const teamMember = sqliteTable(
+  "teamMember",
+  teamMemberColumns(
+    (name) => text(name),
+    (name) => date(name),
+    team,
+    user
+  ),
+  (t) => [
+    ...authChecks({ table: "teamMember", columns: t }),
+    index("teamMember_teamId_idx").on(t.teamId),
+    index("teamMember_userId_idx").on(t.userId),
+    uniqueIndex("teamMember_teamId_userId_uidx").on(t.teamId, t.userId)
+  ]
+)

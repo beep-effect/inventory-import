@@ -2,9 +2,7 @@
   "version": "10",
   "dialect": "postgres",
   "id": "55741e98-c762-4bce-b017-ed8695e5fdbf",
-  "prevIds": [
-    "6dc46288-b561-4697-82cc-ce204f03e905"
-  ],
+  "prevIds": ["85c77212-7861-4270-a6a7-ef6c90873d93"],
   "ddl": [
     {
       "schema": "public",
@@ -32,13 +30,13 @@
     },
     {
       "schema": "public",
-      "name": "organization",
+      "name": "operatorActivity",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
     {
       "schema": "public",
-      "name": "organizationRole",
+      "name": "organization",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -99,18 +97,6 @@
     {
       "schema": "public",
       "name": "session",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
-      "name": "team",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
-      "name": "teamMember",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -478,19 +464,6 @@
     },
     {
       "schema": "public",
-      "table": "invitation",
-      "name": "teamId",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
       "table": "member",
       "name": "id",
       "type": "text",
@@ -569,11 +542,89 @@
     },
     {
       "schema": "public",
-      "table": "member",
-      "name": "definedRole",
+      "table": "operatorActivity",
+      "name": "id",
       "type": "text",
       "typeSchema": null,
-      "notNull": false,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "operatorActivity",
+      "name": "operatorId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "operatorActivity",
+      "name": "operatorName",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "operatorActivity",
+      "name": "memberId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "operatorActivity",
+      "name": "memberName",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "operatorActivity",
+      "name": "action",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "operatorActivity",
+      "name": "createdAt",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -663,97 +714,6 @@
       "table": "organization",
       "name": "defaultLanguage",
       "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "organizationId",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "role",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "permission",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "base",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "createdAt",
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "updatedAt",
-      "type": "timestamp",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -2104,7 +2064,7 @@
     {
       "schema": "public",
       "table": "session",
-      "name": "activeTeamId",
+      "name": "impersonatedBy",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -2116,139 +2076,9 @@
     },
     {
       "schema": "public",
-      "table": "team",
-      "name": "id",
+      "table": "session",
+      "name": "impersonatorName",
       "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "team",
-      "name": "name",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "team",
-      "name": "memberCount",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "0",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "team",
-      "name": "organizationId",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "team",
-      "name": "createdAt",
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "team",
-      "name": "updatedAt",
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "teamId",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "userId",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "membershipKey",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "createdAt",
-      "type": "timestamp",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -2483,6 +2313,58 @@
       "table": "user",
       "name": "timeZone",
       "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "role",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "banned",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "banReason",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "banExpires",
+      "type": "timestamp",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -2841,6 +2723,33 @@
     },
     {
       "schema": "public",
+      "table": "operatorActivity",
+      "name": "operatorActivity_member_created_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "memberId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "createdAt",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
       "table": "organization",
       "name": "organization_slug_uidx",
       "nameExplicit": true,
@@ -2854,46 +2763,6 @@
         }
       ],
       "isUnique": true,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "organizationRole_organizationId_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organizationId",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "organizationRole_role_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "role",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
       "where": null,
       "with": "",
       "method": "btree",
@@ -3281,66 +3150,6 @@
     },
     {
       "schema": "public",
-      "table": "team",
-      "name": "team_organizationId_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organizationId",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "teamMember_teamId_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "teamId",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "teamMember_userId_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "userId",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
       "table": "twoFactor",
       "name": "twoFactor_secret_idx",
       "nameExplicit": true,
@@ -3472,14 +3281,10 @@
       "table": "account",
       "name": "account_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3489,14 +3294,10 @@
       "table": "invitation",
       "name": "invitation_organizationId_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "organizationId"
-      ],
+      "columns": ["organizationId"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3506,14 +3307,10 @@
       "table": "invitation",
       "name": "invitation_inviterId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "inviterId"
-      ],
+      "columns": ["inviterId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3523,14 +3320,10 @@
       "table": "member",
       "name": "member_organizationId_organization_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "organizationId"
-      ],
+      "columns": ["organizationId"],
       "schemaTo": "public",
       "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3540,31 +3333,10 @@
       "table": "member",
       "name": "member_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "organizationRole_organizationId_organization_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "organizationId"
-      ],
-      "schemaTo": "public",
-      "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3574,14 +3346,10 @@
       "table": "passkey",
       "name": "passkey_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3591,14 +3359,10 @@
       "table": "scimGroupMember",
       "name": "scimGroupMember_groupId_scimGroup_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "groupId"
-      ],
+      "columns": ["groupId"],
       "schemaTo": "public",
       "tableTo": "scimGroup",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3608,14 +3372,10 @@
       "table": "scimGroupMember",
       "name": "scimGroupMember_scimUserId_scimUser_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "scimUserId"
-      ],
+      "columns": ["scimUserId"],
       "schemaTo": "public",
       "tableTo": "scimUser",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3625,14 +3385,10 @@
       "table": "scimIdentityTombstone",
       "name": "scimIdentityTombstone_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3642,14 +3398,10 @@
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_scimUserId_scimUser_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "scimUserId"
-      ],
+      "columns": ["scimUserId"],
       "schemaTo": "public",
       "tableTo": "scimUser",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3659,14 +3411,10 @@
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3676,14 +3424,10 @@
       "table": "scimSubject",
       "name": "scimSubject_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3693,14 +3437,10 @@
       "table": "scimUser",
       "name": "scimUser_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3710,65 +3450,10 @@
       "table": "session",
       "name": "session_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "team",
-      "name": "team_organizationId_organization_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "organizationId"
-      ],
-      "schemaTo": "public",
-      "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "teamMember_teamId_team_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "teamId"
-      ],
-      "schemaTo": "public",
-      "tableTo": "team",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "teamMember_userId_user_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
-      "schemaTo": "public",
-      "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3778,14 +3463,10 @@
       "table": "twoFactor",
       "name": "twoFactor_userId_user_id_fkey",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "schemaTo": "public",
       "tableTo": "user",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "entityType": "fks"
@@ -3794,9 +3475,7 @@
       "schema": "public",
       "table": "account",
       "name": "account_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3804,9 +3483,7 @@
       "schema": "public",
       "table": "accountRecovery",
       "name": "accountRecovery_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3814,9 +3491,7 @@
       "schema": "public",
       "table": "invitation",
       "name": "invitation_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3824,9 +3499,15 @@
       "schema": "public",
       "table": "member",
       "name": "member_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "operatorActivity",
+      "name": "operatorActivity_pkey",
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3834,19 +3515,7 @@
       "schema": "public",
       "table": "organization",
       "name": "organization_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "organizationRole",
-      "name": "organizationRole_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3854,9 +3523,7 @@
       "schema": "public",
       "table": "passkey",
       "name": "passkey_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3864,9 +3531,7 @@
       "schema": "public",
       "table": "rateLimit",
       "name": "rateLimit_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3874,9 +3539,7 @@
       "schema": "public",
       "table": "scimConnectionBinding",
       "name": "scimConnectionBinding_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3884,9 +3547,7 @@
       "schema": "public",
       "table": "scimGroup",
       "name": "scimGroup_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3894,9 +3555,7 @@
       "schema": "public",
       "table": "scimGroupMember",
       "name": "scimGroupMember_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3904,9 +3563,7 @@
       "schema": "public",
       "table": "scimIdentityTombstone",
       "name": "scimIdentityTombstone_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3914,9 +3571,7 @@
       "schema": "public",
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3924,9 +3579,7 @@
       "schema": "public",
       "table": "scimSubject",
       "name": "scimSubject_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3934,9 +3587,7 @@
       "schema": "public",
       "table": "scimUser",
       "name": "scimUser_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3944,29 +3595,7 @@
       "schema": "public",
       "table": "session",
       "name": "session_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "team",
-      "name": "team_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "teamMember_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3974,9 +3603,7 @@
       "schema": "public",
       "table": "twoFactor",
       "name": "twoFactor_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3984,9 +3611,7 @@
       "schema": "public",
       "table": "user",
       "name": "user_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -3994,9 +3619,7 @@
       "schema": "public",
       "table": "verification",
       "name": "verification_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -4004,9 +3627,7 @@
       "schema": "public",
       "table": "directoryLink",
       "name": "directoryLink_pkey",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
@@ -4015,9 +3636,7 @@
       "table": "organization",
       "name": "organization_slug_key",
       "nameExplicit": false,
-      "columns": [
-        "slug"
-      ],
+      "columns": ["slug"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4026,9 +3645,7 @@
       "table": "passkey",
       "name": "passkey_credentialID_key",
       "nameExplicit": false,
-      "columns": [
-        "credentialID"
-      ],
+      "columns": ["credentialID"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4037,9 +3654,7 @@
       "table": "rateLimit",
       "name": "rateLimit_key_key",
       "nameExplicit": false,
-      "columns": [
-        "key"
-      ],
+      "columns": ["key"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4048,9 +3663,7 @@
       "table": "scimConnectionBinding",
       "name": "scimConnectionBinding_connectionKey_key",
       "nameExplicit": false,
-      "columns": [
-        "connectionKey"
-      ],
+      "columns": ["connectionKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4059,9 +3672,7 @@
       "table": "scimGroup",
       "name": "scimGroup_displayNameKey_key",
       "nameExplicit": false,
-      "columns": [
-        "displayNameKey"
-      ],
+      "columns": ["displayNameKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4070,9 +3681,7 @@
       "table": "scimGroup",
       "name": "scimGroup_externalIdKey_key",
       "nameExplicit": false,
-      "columns": [
-        "externalIdKey"
-      ],
+      "columns": ["externalIdKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4081,9 +3690,7 @@
       "table": "scimGroup",
       "name": "scimGroup_orderKey_key",
       "nameExplicit": false,
-      "columns": [
-        "orderKey"
-      ],
+      "columns": ["orderKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4092,9 +3699,7 @@
       "table": "scimGroupMember",
       "name": "scimGroupMember_membershipKey_key",
       "nameExplicit": false,
-      "columns": [
-        "membershipKey"
-      ],
+      "columns": ["membershipKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4103,9 +3708,7 @@
       "table": "scimIdentityTombstone",
       "name": "scimIdentityTombstone_externalIdKey_key",
       "nameExplicit": false,
-      "columns": [
-        "externalIdKey"
-      ],
+      "columns": ["externalIdKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4114,9 +3717,7 @@
       "table": "scimProjectionGrant",
       "name": "scimProjectionGrant_grantKey_key",
       "nameExplicit": false,
-      "columns": [
-        "grantKey"
-      ],
+      "columns": ["grantKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4125,9 +3726,7 @@
       "table": "scimSubject",
       "name": "scimSubject_userId_key",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4136,9 +3735,7 @@
       "table": "scimUser",
       "name": "scimUser_connectionUserKey_key",
       "nameExplicit": false,
-      "columns": [
-        "connectionUserKey"
-      ],
+      "columns": ["connectionUserKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4147,9 +3744,7 @@
       "table": "scimUser",
       "name": "scimUser_userNameKey_key",
       "nameExplicit": false,
-      "columns": [
-        "userNameKey"
-      ],
+      "columns": ["userNameKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4158,9 +3753,7 @@
       "table": "scimUser",
       "name": "scimUser_externalIdKey_key",
       "nameExplicit": false,
-      "columns": [
-        "externalIdKey"
-      ],
+      "columns": ["externalIdKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4169,9 +3762,7 @@
       "table": "scimUser",
       "name": "scimUser_orderKey_key",
       "nameExplicit": false,
-      "columns": [
-        "orderKey"
-      ],
+      "columns": ["orderKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4180,20 +3771,7 @@
       "table": "session",
       "name": "session_token_key",
       "nameExplicit": false,
-      "columns": [
-        "token"
-      ],
-      "nullsNotDistinct": false,
-      "entityType": "uniques"
-    },
-    {
-      "schema": "public",
-      "table": "teamMember",
-      "name": "teamMember_membershipKey_key",
-      "nameExplicit": false,
-      "columns": [
-        "membershipKey"
-      ],
+      "columns": ["token"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4202,9 +3780,7 @@
       "table": "twoFactor",
       "name": "twoFactor_userId_key",
       "nameExplicit": false,
-      "columns": [
-        "userId"
-      ],
+      "columns": ["userId"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4213,9 +3789,7 @@
       "table": "user",
       "name": "user_username_key",
       "nameExplicit": false,
-      "columns": [
-        "username"
-      ],
+      "columns": ["username"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     },
@@ -4224,9 +3798,483 @@
       "table": "user",
       "name": "user_email_key",
       "nameExplicit": false,
+      "columns": ["email"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "name": "organizationRole",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "team",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "teamMember",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "invitation",
+      "name": "teamId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "member",
+      "name": "definedRole",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "organizationId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "role",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "permission",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "base",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "createdAt",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "updatedAt",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "session",
+      "name": "activeTeamId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "memberCount",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "organizationId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "createdAt",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "updatedAt",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "teamId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "userId",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "membershipKey",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "createdAt",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "organizationRole_organizationId_idx",
+      "nameExplicit": true,
       "columns": [
-        "email"
+        {
+          "value": "organizationId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
       ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "organizationRole_role_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "role",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_organizationId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "teamMember_teamId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "teamId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "teamMember_userId_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "userId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "organizationRole_organizationId_organization_id_fkey",
+      "nameExplicit": false,
+      "columns": ["organizationId"],
+      "schemaTo": "public",
+      "tableTo": "organization",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_organizationId_organization_id_fkey",
+      "nameExplicit": false,
+      "columns": ["organizationId"],
+      "schemaTo": "public",
+      "tableTo": "organization",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "teamMember_teamId_team_id_fkey",
+      "nameExplicit": false,
+      "columns": ["teamId"],
+      "schemaTo": "public",
+      "tableTo": "team",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "teamMember_userId_user_id_fkey",
+      "nameExplicit": false,
+      "columns": ["userId"],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "organizationRole",
+      "name": "organizationRole_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "team",
+      "name": "team_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "teamMember_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "teamMember",
+      "name": "teamMember_membershipKey_key",
+      "nameExplicit": false,
+      "columns": ["membershipKey"],
       "nullsNotDistinct": false,
       "entityType": "uniques"
     }

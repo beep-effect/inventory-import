@@ -18,7 +18,7 @@ import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
  */
 export const operatorActivity = sqliteTable(
   "operatorActivity",
-  operatorActivityFields(text, date("createdAt").notNull()),
+  operatorActivityFields((name) => text(name), date("createdAt").notNull()),
   (t) => [
     ...authChecks({ table: "operatorActivity", columns: t }),
     index("operatorActivity_member_created_idx").on(t.memberId, t.createdAt)

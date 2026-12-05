@@ -23,7 +23,7 @@ import { organizationRoleColumns } from "./internal/groupColumns.ts"
 export const organizationRole = sqliteTable(
   "organizationRole",
   organizationRoleColumns(
-    text,
+    (name) => text(name),
     organization,
     date("createdAt")
       .notNull()
