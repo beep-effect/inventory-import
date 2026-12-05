@@ -56,6 +56,7 @@ const pushOf = (run: HistoryRun): O.Option<string> =>
     Packages: () => O.none(),
     Types: () => O.none(),
     Proofs: () => O.none(),
+    Root: () => O.none(),
     Command: () => O.none(),
     Push: () => O.some(startedOf(run).id),
     PushStep: ({ push }) => O.some(push)
@@ -238,6 +239,7 @@ const subjectText = (started: CheckRecordLine.Started): string =>
     Packages: () => "check packages",
     Types: () => "check types",
     Proofs: ({ nightly }) => (nightly ? "check proofs (nightly)" : "check proofs"),
+    Root: ({ run }) => `check ${run}`,
     Command: ({ words }) => {
       const text = `check run ${A.join(words, " ")}`
       return text.length > commandKept ? `${Str.slice(0, commandKept - 3)(text)}...` : text
