@@ -1,4 +1,4 @@
-// Vendored from beep-effect ea60abd2cf68:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect a184c5ba4bb8:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Schema-backed literal toolkit helpers for mixed literal types.
  *
@@ -250,12 +250,12 @@ export const matchLiteral = <L extends SchemaAST.LiteralValue>(literal: L): Lite
  */
 type LiteralKitHelpers<L extends LiteralTuple> = Pick<
   LiteralKit<L>,
-  "Enum" | "is" | "match" | "matchOrElse" | "pick" | "omit" | "toTaggedUnion"
+  "Enum" | "is" | "anyOf" | "match" | "matchOrElse" | "pick" | "omit" | "toTaggedUnion"
 >;
 
 /**
  * Runtime literal kit returned by {@link LiteralKit}: `Schema.Literals` plus
- * the keyed value helpers `Enum`, `is`, `match`, `matchOrElse`, the
+ * the value helpers `Enum`, `is`, `anyOf`, `match`, `matchOrElse`, the
  * kit-returning subsets `pick` and `omit`, and `toTaggedUnion`.
  *
  * **Details**
@@ -288,6 +288,9 @@ type LiteralKitHelpers<L extends LiteralTuple> = Pick<
  * @since 0.0.0
  */
 export interface LiteralKit<L extends LiteralTuple> extends S.Literals<L> {
+  readonly anyOf: <const Member extends L[number]>(
+    members: ReadonlyArray<Member>
+  ) => (value: L[number]) => value is Member;
   readonly Enum: EnumType<L>;
   readonly is: IsGuards<L>;
   readonly match: MatchFn<L>;
@@ -306,6 +309,8 @@ export interface LiteralKit<L extends LiteralTuple> extends S.Literals<L> {
  * The kit is `Schema.Literals(literals)` with keyed helpers attached:
  *
  * - `Kit.Enum.key` is the member itself; `Kit.is.key` is its type guard.
+ * - `Kit.anyOf([a, b])` returns a guard that narrows a kit value to the selected
+ *   literals. An empty selection matches nothing.
  * - `Kit.match(cases)` and `Kit.match(value, cases)` are exhaustive: every
  *   member needs a case and unknown keys are rejected.
  * - `Kit.matchOrElse(cases, orElse)` handles a subset and routes the remainder
@@ -427,6 +432,10 @@ export function LiteralKit<const L extends Literals>(literals: L): LiteralKit<L>
   const helpers = {
     Enum: literalKitBuilders.enum(literals, keys) as EnumType<L>,
     is: literalKitBuilders.guards(literals, keys) as IsGuards<L>,
+    anyOf:
+      <const Member extends L[number]>(members: ReadonlyArray<Member>) =>
+      (value: L[number]): value is Member =>
+        A.contains(members, value),
     match: makeMatch(literals) as MatchFn<L>,
     matchOrElse: makeMatchOrElse(literals) as MatchOrElseFn<L>,
     pick: pick as unknown as LiteralKit<L>["pick"],

@@ -2,7 +2,7 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "ea60abd2cf687e82d7d72d6bdbed889a7e9458f5",
+    "commit": "a184c5ba4bb8b03e9df9d09c6fca2179ca8ea012",
     "path": "packages/foundation/modeling/schema",
     "license": "MIT"
   },
@@ -96,8 +96,8 @@
     },
     {
       "path": "src/LiteralKit/LiteralKit.schema.ts",
-      "sourceSha256": "506d1b769dc877679a8de8114e46d42529e29733e344b4f35d8c264f7ec80ab8",
-      "sha256": "7525b46f9ad6059cc8b81d395c415bf79bc093b259232229cfced915fa008005",
+      "sourceSha256": "4dfe02bab00cef88421895f24da40e9236d107d9b2872d0db36f719d6bc070c1",
+      "sha256": "bdc26637c0f1b1cf6b99c31015ac1706f0102871e6ff2f3208c1cb4f01fb9ce7",
       "rewrites": [],
       "patches": [
         {
@@ -322,8 +322,8 @@
     },
     {
       "path": "src/SchemaUtils/withLiteralKitStatics.ts",
-      "sourceSha256": "149dfbaf6fb59664c26e0c27a0867fa0154938ca92c6e28ca7731cfa9d47007a",
-      "sha256": "a8b0b03f719f65720c6d87325ed31177167423fd5184ba9ea617ec4e6eef3f8b",
+      "sourceSha256": "64e1f861122d335341ccc53edb9e4168e1ee00a702f6f4b12b8a5c41e98cfebd",
+      "sha256": "ebe0f682e52a3b7aa151059db68f875d5a6e2066f56ed7afe8a23ff4bec1e1fa",
       "rewrites": [],
       "patches": [
         {
@@ -390,8 +390,8 @@
     },
     {
       "path": "test/LiteralKit.test.ts",
-      "sourceSha256": "31f0e80dbb3f66b465a70e04abe4d3ecc89c1b6cb571d554769d0446b30f8e5d",
-      "sha256": "e159f6ea6aa15b5a0221cbb9574bb09e55aa141cc667aa57cf0087c6c19d9dbb",
+      "sourceSha256": "738360829bcd9f26cd1da580dba74f067a57810122f0fc4a738b3adad9fd97ec",
+      "sha256": "84f101af357f50847c93910775a045725a959512aca226f61ac7a35cd768b499",
       "rewrites": [
         "@beep/test-runner -> @effect/vitest",
         "@beep/fc-runs -> ./support/fcRuns.ts"

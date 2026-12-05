@@ -2,7 +2,7 @@
   "$comment": "Written by bun run beep vendor sync; checked by bun run beep vendor check. sha256 is of each file without its first (provenance) line; it equals sourceSha256 unless the file lists rewrites (tests) or patches (deliberate source patches, each with its reason, against source.commit). local files are written here, not copied.",
   "source": {
     "repository": "beep-effect",
-    "commit": "ea60abd2cf687e82d7d72d6bdbed889a7e9458f5",
+    "commit": "a184c5ba4bb8b03e9df9d09c6fca2179ca8ea012",
     "path": "packages/foundation/primitive/types",
     "license": "MIT"
   },

@@ -1,7 +1,7 @@
 # @beep/schema (vendored subset)
 
 The part of beep-effect's `@beep/schema` that inventory-import's format packages use, copied from beep-effect commit
-`ea60abd2cf68` (`packages/foundation/modeling/schema`). beep-effect publishes none of its kit packages, so the subset lives
+`a184c5ba4bb8` (`packages/foundation/modeling/schema`). beep-effect publishes none of its kit packages, so the subset lives
 here under the same name and the same export subpaths, and is replaced by the published package when one exists.
 
 - **Do not edit** `src/` or the copied tests. Change the code in beep-effect and run
