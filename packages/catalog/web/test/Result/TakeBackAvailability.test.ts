@@ -6,8 +6,13 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Cause from "effect/Cause"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { readerTags } from "@beep/locale/LocaleTag"
@@ -25,6 +30,7 @@ import { importRefusalFor } from "@inventory/catalog-web/Import/ImportWords.rule
 import { takeBackAvailability } from "@inventory/catalog-web/Result/ResultStep.rules"
 import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 import { sayCause } from "@inventory/client/SayError.rules"
+import { settle } from "@inventory/client/TestWorld"
 
 import { viewAt } from "../support/catalog.ts"
 
@@ -35,7 +41,8 @@ const writing = ImportConfirmed.evolve(
   ImportConfirmed.Event.make({ change: 4, plan, created: 1, updated: 0, already: 0, notImported: 0, by: "ana" })
 )
 const written = ItemsWritten.evolve(writing, ItemsWritten.Event.make({ plan, created: 1, updated: 0, skipped: [] }))
-const snapshot = (state: ImportState.State) => AsyncResult.success({ state, cursor: 6, position: null })
+const liveSnapshot = (state: ImportState.State | null) => ({ state, cursor: 6, position: null })
+const snapshot = (state: ImportState.State | null) => AsyncResult.success(liveSnapshot(state))
 const view = viewAt({
   revision: 1,
   status: "Imported",
@@ -56,7 +63,7 @@ describe("taking back from the Result", () => {
     expect(takeBackAvailability({ view, status: AsyncResult.initial() })).toBe("Checking")
     expect(takeBackAvailability({ view, status: snapshot(writing) })).toBe("Writing")
     expect(takeBackAvailability({ view, status: snapshot(written) })).toBe("Ready")
-    expect(takeBackAvailability({ view, status: AsyncResult.waiting(snapshot(written)) })).toBe("Checking")
+    expect(takeBackAvailability({ view, status: snapshot(null) })).toBe("Unavailable")
     expect(
       takeBackAvailability({
         view,
@@ -64,6 +71,43 @@ describe("taking back from the Result", () => {
       })
     ).toBe("Unavailable")
   })
+
+  it.effect(
+    "uses the initial snapshot and later updates while the watch stays open",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() => AtomRegistry.make()),
+        (registry) => Effect.sync(() => registry.dispose())
+      )
+      const first = yield* Deferred.make<ReturnType<typeof liveSnapshot>>()
+      const next = yield* Deferred.make<ReturnType<typeof liveSnapshot>>()
+      const watch = Atom.make(
+        Stream.fromEffect(Deferred.await(first)).pipe(
+          Stream.concat(Stream.fromEffect(Deferred.await(next))),
+          Stream.concat(Stream.never)
+        )
+      )
+      registry.mount(watch)
+      const statusOf = () => {
+        const status = registry.get(watch)
+        return [status.waiting, takeBackAvailability({ view, status })]
+      }
+      expect(statusOf()).toEqual([true, "Checking"])
+      yield* Deferred.succeed(first, liveSnapshot(writing))
+      yield* settle
+      expect(statusOf()).toEqual([true, "Writing"])
+      yield* Deferred.succeed(next, liveSnapshot(written))
+      yield* settle
+      expect(statusOf()).toEqual([true, "Ready"])
+
+      // A Result opened after the writes finished can receive the settled state as its first snapshot.
+      const alreadyWritten = Atom.make(Stream.concat(Stream.make(liveSnapshot(written)), Stream.never))
+      registry.mount(alreadyWritten)
+      yield* settle
+      const status = registry.get(alreadyWritten)
+      expect([status.waiting, takeBackAvailability({ view, status })]).toEqual([true, "Ready"])
+    })
+  )
 
   it("waits for a fresh press and rejects a finished snapshot from an earlier confirm", () => {
     const stale = viewAt({ ...view, press: O.some(PressPicture.make({ seen: 3, shown: "old" })) })
