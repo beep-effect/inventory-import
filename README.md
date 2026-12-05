@@ -77,8 +77,9 @@ nothing to decide.
 
 AI features are optional. To turn them on, copy `apps/inventory/.dev.vars.example` to `apps/inventory/.dev.vars` and add an OpenRouter key. Without a key the app says so and uses its non-AI path.
 
-The API reference (Scalar) is at http://localhost:1337/api/v1/docs while `bun run dev` runs; the OpenAPI document is
-at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
+The API reference (Scalar) is at http://localhost:1337/api/v1/docs while `bun run dev` runs, with two documents to pick
+from: "Inventory API" and "Authentication" (Better Auth's routes, from `/api/auth/open-api/generate-schema`, in
+development only). The Inventory API's OpenAPI document is at `/api/v1/openapi.json` in development and production. Logs: `LOG_LEVEL` and `LOG_FORMAT` in `.dev.vars` (valid
 values in `.dev.vars.example`). After pulling a change to `apps/inventory/migrations/20261118191225_0001_init/migration.sql`, stop `bun run dev`,
 delete `.alchemy/state` and `.alchemy/local` at the root, and start it again.
 
