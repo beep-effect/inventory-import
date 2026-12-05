@@ -13,7 +13,6 @@ import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
 import { readView, writeView } from "./TableAddress.rules.ts"
 import {
-  drawnEdge,
   groupByPin,
   heldByDefinition,
   hideColumn,
@@ -150,28 +149,58 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
   )
 })
 
+// A table as the screen draws one: the set widths of the columns before the dragged one, after it, and the display
+// columns the screen draws beside the view's (Every type's Blanks), in a frame of some width; and where the pointer is.
 const Row = S.Struct({
-  before: S.Int.check(S.isBetween({ minimum: 0, maximum: 2400 })),
-  after: S.Int.check(S.isBetween({ minimum: 0, maximum: 2400 })),
-  frame: S.Int.check(S.isBetween({ minimum: 600, maximum: 2600 })),
-  reach: S.Int.check(S.isBetween({ minimum: 1, maximum: 900 }))
+  before: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 800 }))).check(S.isMaxLength(8)),
+  after: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 800 }))).check(S.isMaxLength(12)),
+  display: S.Array(S.Int.check(S.isBetween({ minimum: 48, maximum: 200 }))).check(S.isMaxLength(2)),
+  frame: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 })),
+  pointer: S.Int.check(S.isBetween({ minimum: 0, maximum: 3200 }))
 })
+
+// The browser's fixed table layout at the table's full width, written apart from the rules: each column is drawn at
+// its set width, and a table whose set widths add up to less than its frame is spread to fill it, each column widened
+// in proportion to its set width. Returns each column's drawn trailing edge from the table's start. The browser
+// measure (an edge within 0.2 px of the pointer at 30, 60 and -20 px) is the proof that Chrome draws it so.
+const drawnEdges = (widths: ReadonlyArray<number>, frame: number): ReadonlyArray<number> => {
+  const total = A.reduce(widths, 0, (sum, width) => sum + width)
+  const scale = total < frame ? frame / total : 1
+  return A.map(widths, (_, index) => A.reduce(A.take(widths, index + 1), 0, (sum, width) => sum + width * scale))
+}
 
 describe("a drag on a heading's edge", () => {
   it.prop(
-    "sets the width that draws the edge within a pixel of the pointer, whatever the columns around it, unless held to 48 or 800",
+    "sets the whole width the browser's layout draws nearest the pointer, or the nearest end of the range",
     [Row],
     ([row]) => {
-      // A table spread by more than half again is no table this screen draws: its columns are at least as wide as
-      // the frame less the page's margins, or the cards are shown instead.
-      if ((row.before + row.after + widthLeast) * 1.5 < row.frame) return
-      const edge = drawnEdge({ before: row.before, after: row.after, frame: row.frame, own: 0 }) + row.reach
-      const own = widthForEdge(edge, row, [widthLeast, widthMost])
+      const sum = (widths: ReadonlyArray<number>) => A.reduce(widths, 0, (total, width) => total + width)
+      const own = widthForEdge(
+        row.pointer,
+        { before: sum(row.before), after: sum(row.after) + sum(row.display), frame: row.frame },
+        [widthLeast, widthMost]
+      )
       expect(Number.isInteger(own) && own >= widthLeast && own <= widthMost).toBe(true)
+      // The dragged column's edge as the layout draws the table with that width.
+      const edgeAt = (width: number) =>
+        drawnEdges(A.appendAll(A.append(row.before, width), A.appendAll(row.after, row.display)), row.frame)[
+          row.before.length
+        ]!
+      const missBy = (width: number) => Math.abs(edgeAt(width) - row.pointer)
       if (own > widthLeast && own < widthMost) {
-        expect(Math.abs(drawnEdge({ ...row, own }) - edge)).toBeLessThanOrEqual(1)
+        // A width is whole, so a table spread k times draws its edge in steps of k px: the width is the whole one
+        // nearest the pointer, and within a pixel wherever the table is spread by at most twice.
+        expect(missBy(own)).toBeLessThanOrEqual(Math.min(missBy(own - 1), missBy(own + 1)) + 0.01)
+        const total = sum(row.before) + own + sum(row.after) + sum(row.display)
+        if (total * 2 >= row.frame) expect(missBy(own)).toBeLessThanOrEqual(1)
+      } else if (own === widthLeast) {
+        // Held at the least: the pointer is at or before the edge the least width draws.
+        expect(row.pointer).toBeLessThanOrEqual(edgeAt(widthLeast) + 1)
+      } else {
+        // Held at the most: the pointer is at or past the edge the most width draws.
+        expect(row.pointer).toBeGreaterThanOrEqual(edgeAt(widthMost) - 1)
       }
     },
-    { arbitrary: { runs: 400 } }
+    { arbitrary: { runs: 600 } }
   )
 })
