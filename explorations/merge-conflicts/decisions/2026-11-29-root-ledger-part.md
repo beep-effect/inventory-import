@@ -4,6 +4,8 @@ title: "A file of no package is counted in the root's own ledgers/<law>.json"
 date: 2026-11-29
 state: answered
 reversal: "Move the root's parts into packages/tooling/tool/cli/ledgers and reword the goal's acceptance."
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts
 ---
 
 Question: where the ledger counts of files outside any package are kept, the line

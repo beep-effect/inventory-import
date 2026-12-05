@@ -1,9 +1,6 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 2); no longer as its registry has it.
- * Its native Map moved to Effect's collections (collections:check, 2026-11-29): the badge widths are a `MutableHashMap`,
- * which keeps the order of insertion as upstream's least recently used eviction needs.
- * `useBadgeOverflow` keeps its name and its answer, without the memo: both of its callers hand it a new list and a new
- * `getLabel` in each draw, so the memo never kept anything, and each badge's width is cached below by its label.
+ * Computes how many badges fit in the available width. Label widths are cached by text and the least recently
+ * used measurements are evicted when the cache fills.
  *
  * @packageDocumentation
  */
@@ -36,6 +33,11 @@ interface GetBadgeListWidthProps<T> {
   badgeGap?: number | undefined
 }
 
+/**
+ * Measure the space occupied by a sequence of badges.
+ *
+ * @category getters
+ */
 export function getBadgeListWidth<T>({
   items,
   getLabel,
@@ -74,6 +76,11 @@ interface UseBadgeOverflowReturn<T> {
   containerWidth: number
 }
 
+/**
+ * Determine how many badges fit and how many must be represented by an overflow count.
+ *
+ * @category getters
+ */
 export function getBadgeOverflow<T>({
   items,
   getLabel,
@@ -125,6 +132,11 @@ export function getBadgeOverflow<T>({
   }
 }
 
+/**
+ * Track which badges fit as the available width changes.
+ *
+ * @category getters
+ */
 export function useBadgeOverflow<T>({
   items,
   getLabel,
@@ -151,6 +163,11 @@ export function useBadgeOverflow<T>({
   })
 }
 
+/**
+ * Discard the cached badge measurements before measuring again.
+ *
+ * @category programs
+ */
 export function clearBadgeWidthCache(): void {
   MutableHashMap.clear(badgeWidthCache)
 }

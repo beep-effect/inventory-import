@@ -9,10 +9,13 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import type * as HttpClient from "effect/http/HttpClient"
@@ -51,9 +54,14 @@ const stopped = (location: string) =>
     reason: `Evidence could not be fully read or decoded at ${location}. No erase started; coverage is incomplete.`
   })
 const manifestJson = S.fromJsonString(Manifest)
-const location = S.Tuple([GitHubLogin, MachineName, RunName, EvidenceFile])
+// literal-case: the ingest Worker stores and reads R2 objects under the lowercase evidence/ prefix.
+const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile])
 
-/** Read all pages and verify segment content names before using a manifest to join chunks. */
+/**
+ * Read all pages and verify segment content names before using a manifest to join chunks.
+ *
+ * @category programs
+ */
 export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
   url: string
 ): Effect.fn.Return<
@@ -67,17 +75,25 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const directory = yield* fs.makeTempDirectoryScoped()
-  let objects = HashMap.empty<string, LocalEvidence>()
-  const captures: Array<StoredCapture> = []
-  let cursor: string | undefined
-  do {
-    const page = yield* client
-      .list({ query: cursor === undefined ? {} : { cursor } })
-      .pipe(Effect.mapError(() => stopped("the evidence listing")))
-    for (const key of page.keys) {
+  const keys = Stream.paginate(O.none<string>(), (cursor) =>
+    client.list({ query: O.match(cursor, { onNone: () => ({}), onSome: (cursor) => ({ cursor }) }) }).pipe(
+      Effect.mapBoth({
+        onFailure: () => stopped("the evidence listing"),
+        onSuccess: (page) => [page.keys, O.map(O.fromUndefinedOr(page.cursor), O.some)]
+      })
+    )
+  )
+  const downloaded = Stream.mapEffect(
+    keys,
+    Effect.fnUntraced(function* (
+      key: string
+    ): Effect.fn.Return<
+      { readonly evidence: LocalEvidence; readonly capture: O.Option<StoredCapture> },
+      PlatformError.PlatformError | RebuildStopped
+    > {
       const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-      if (prefix !== "evidence") return yield* stopped("an unrecognized evidence key")
-      const [person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+      const [, person, machine, run, file] = yield* S.decodeUnknownEffect(location)([
+        prefix,
         personPart,
         machinePart,
         runPart,
@@ -91,16 +107,40 @@ export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
       if (Str.startsWith(file, "segments/") && file !== `segments/${digest}.seg`) return yield* stopped(key)
       const stored = path.join(directory, digest)
       yield* fs.writeFile(stored, bytes)
-      objects = HashMap.set(objects, key, { key, path: stored, digest })
-      if (file === "manifest.json") {
-        const manifest = yield* S.decodeEffect(manifestJson)(new TextDecoder().decode(bytes)).pipe(
-          Effect.mapError(() => stopped(key))
-        )
-        captures.push({ sender: EvidenceSender.make({ person, machine }), run, manifest })
+      const evidence: LocalEvidence = { key, path: stored, digest }
+      if (file !== "manifest.json") return { evidence, capture: O.none<StoredCapture>() }
+      const manifest = yield* S.decodeEffect(manifestJson)(new TextDecoder().decode(bytes)).pipe(
+        Effect.mapError(() => stopped(key))
+      )
+      return {
+        evidence,
+        capture: O.some<StoredCapture>({ sender: EvidenceSender.make({ person, machine }), run, manifest })
       }
-    }
-    cursor = page.cursor
-  } while (cursor !== undefined)
+    }),
+    { concurrency: 1 }
+  )
+  // Put a capture on the list in constant time, then restore download order once.
+  interface CaptureNode {
+    readonly value: StoredCapture
+    readonly previous: O.Option<CaptureNode>
+  }
+  const { objects, newest } = yield* Stream.runFold(
+    downloaded,
+    () => ({ objects: HashMap.empty<string, LocalEvidence>(), newest: O.none<CaptureNode>() }),
+    ({ objects, newest }, { evidence, capture }) => ({
+      objects: HashMap.set(objects, evidence.key, evidence),
+      newest: O.match(capture, {
+        onNone: () => newest,
+        onSome: (value) => O.some({ value, previous: newest })
+      })
+    })
+  )
+  const captures = A.reverse(
+    Iterable.unfold(
+      newest,
+      O.map(({ value, previous }) => [value, previous] as const)
+    )
+  )
   for (const capture of captures) {
     const prefix = `evidence/${capture.sender.person}/${capture.sender.machine}/${capture.run}/segments/`
     if (A.some(capture.manifest.segments, (segment) => !HashMap.has(objects, `${prefix}${segment.sha256}.seg`)))

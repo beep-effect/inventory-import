@@ -5,6 +5,8 @@
  * state and tool results. A session belongs to an enrolled repository when the working directory its own lines record
  * is a clone of it or a folder under one; a session whose lines record none is left out and counted.
  *
+ * **Details**
+ *
  * Each project folder is two sources: its `.jsonl` files, appended to and captured by byte offset, and its other
  * files, rewritten whole. The one thing not to break: no session is read past its first lines unless the working
  * directory they record is under an enrolled clone.
@@ -38,7 +40,7 @@ const cwdWindow = 1024 * 1024
  * The name Claude Code gives the folder of a working directory: every character but a letter or a digit written as a
  * hyphen.
  *
- * @category combinators
+ * @category converting
  */
 export const projectFolder = (directory: string): string => Str.replace(/[^A-Za-z0-9]/g, "-")(directory)
 
@@ -49,7 +51,7 @@ const readCwd = S.decodeUnknownOption(CwdLine)
 /**
  * The working directory a transcript's first lines record, if one does within the window read.
  *
- * @category combinators
+ * @category getters
  */
 export const recordedCwd = (text: string): O.Option<string> =>
   A.findFirst(Str.split(text, "\n"), (line) => O.map(readCwd(line), (decoded) => decoded.cwd))
@@ -57,7 +59,7 @@ export const recordedCwd = (text: string): O.Option<string> =>
 /**
  * Whether a working directory is a clone or a folder under one.
  *
- * @category combinators
+ * @category predicates
  */
 export const isUnder =
   (clones: ReadonlyArray<string>) =>

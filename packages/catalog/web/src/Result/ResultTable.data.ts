@@ -19,7 +19,11 @@ import type { RecordColumn } from "@inventory/ui/components/data-table/data-tabl
 import { importWords } from "../Import/ImportWords.data.ts"
 import { ResultTableName, ResultTableSku, ResultTableStatus } from "./ResultTable.component.tsx"
 
-/** The five columns in the order they appear. */
+/**
+ * The five columns in the order they appear.
+ *
+ * @category constants
+ */
 export const columns: ReadonlyArray<RecordColumn<RowOutcome>> = [
   {
     id: "name",

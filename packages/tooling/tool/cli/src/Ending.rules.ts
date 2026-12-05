@@ -42,7 +42,19 @@ const alreadySaid = (error: unknown): boolean =>
  * The text a failed run ends with, or none when there is nothing left to say: an interrupt (the person stopped it), or
  * failures whose words are already printed.
  *
- * @example endingText(Cause.fail(RepoError.make({ path: "a.json", message: "a.json could not be read" }))) // O.some("a.json could not be read")
+ * **Example** (Showing the reason a repository read failed)
+ *
+ * ```ts
+ * import * as Cause from "effect/Cause"
+ * import * as O from "effect/Option"
+ * import { RepoError } from "./Cli.errors.ts"
+ * import { endingText } from "./Ending.rules.ts"
+ *
+ * const failure = RepoError.make({ path: "a.json", message: "a.json could not be read" })
+ * failure.pipe(Cause.fail, endingText) // => O.some("a.json could not be read")
+ * ```
+ *
+ * @category formatting
  */
 export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
   if (Cause.hasInterruptsOnly(cause)) return O.none()
@@ -58,7 +70,12 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
 /**
  * Prints how a failed run ended, on standard error, once: `endingText`'s text, or nothing.
  *
- * @example program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReporting: true }))
+ * **Details**
+ *
+ * At the Bun entry point, attach `Effect.tapCause(sayEnding)` and disable the runtime’s default error reporting
+ * so the final message appears once.
+ *
+ * @category formatting
  */
 export const sayEnding = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
   O.match(endingText(cause), { onNone: () => Effect.void, onSome: (text) => Console.error(text) })

@@ -14,10 +14,14 @@ import { $I } from "../../internal/identity.ts"
 const text = (description: string) => S.String.pipe(S.annotateKey({ description }))
 
 /**
+ * One block of Alchemy the code imports
+ *
+ * **Details**
+ *
  * One block of Alchemy the code imports: the module it comes from, the names read in it (outermost first: `Decision`
  * for `Domain.Decision`, then `make` when `Decision` is itself a module), and the files that import it.
  *
- * @category schemas
+ * @category models
  */
 export class AlchemyBlock extends S.Class<AlchemyBlock, { readonly brand: unique symbol }>($I.id("AlchemyBlock"))(
   {
@@ -30,8 +34,12 @@ export class AlchemyBlock extends S.Class<AlchemyBlock, { readonly brand: unique
   { description: "One block of Alchemy the code imports" }
 ) {}
 
-/** `AlchemyBlock` as it is written. */
 export declare namespace AlchemyBlock {
+  /**
+   * `AlchemyBlock` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly module: string
     readonly path: ReadonlyArray<string>
@@ -40,9 +48,13 @@ export declare namespace AlchemyBlock {
 }
 
 /**
+ * Where npm serves one version's tarball, and its hash
+ *
+ * **Details**
+ *
  * What one version of a package on npm says of its tarball.
  *
- * @category schemas
+ * @category models
  */
 export class NpmDist extends S.Class<NpmDist, { readonly brand: unique symbol }>($I.id("NpmDist"))(
   {
@@ -52,8 +64,12 @@ export class NpmDist extends S.Class<NpmDist, { readonly brand: unique symbol }>
   { description: "Where npm serves one version's tarball, and its hash" }
 ) {}
 
-/** `NpmDist` as it is written. */
 export declare namespace NpmDist {
+  /**
+   * `NpmDist` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tarball: string
     readonly integrity: string
@@ -61,26 +77,38 @@ export declare namespace NpmDist {
 }
 
 /**
+ * One version of a package, as npm lists it
+ *
+ * **Details**
+ *
  * One version of a package as npm lists it, the part read.
  *
- * @category schemas
+ * @category models
  */
 export class NpmVersion extends S.Class<NpmVersion, { readonly brand: unique symbol }>($I.id("NpmVersion"))(
   { dist: NpmDist.pipe(S.annotateKey({ description: "Its tarball" })) },
   { description: "One version of a package, as npm lists it" }
 ) {}
 
-/** `NpmVersion` as it is written. */
 export declare namespace NpmVersion {
+  /**
+   * `NpmVersion` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly dist: NpmDist.Encoded
   }
 }
 
 /**
+ * A package as npm's registry lists it
+ *
+ * **Details**
+ *
  * A package as npm's registry answers for it (its packument), the part read: its tags and versions.
  *
- * @category schemas
+ * @category models
  */
 export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique symbol }>($I.id("NpmPackument"))(
   {
@@ -92,8 +120,12 @@ export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique
   { description: "A package as npm's registry lists it" }
 ) {}
 
-/** `NpmPackument` as it is written. */
 export declare namespace NpmPackument {
+  /**
+   * `NpmPackument` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly "dist-tags": { readonly [tag: string]: string }
     readonly versions: { readonly [version: string]: NpmVersion.Encoded }
@@ -101,9 +133,13 @@ export declare namespace NpmPackument {
 }
 
 /**
+ * One release of an Alchemy package the code's blocks are read against
+ *
+ * **Details**
+ *
  * One release of a package the ceiling is read against: npm's newest, or the build kept in `vendor/alchemy`.
  *
- * @category schemas
+ * @category models
  */
 export class AlchemyRelease extends S.Class<AlchemyRelease, { readonly brand: unique symbol }>($I.id("AlchemyRelease"))(
   {
@@ -114,8 +150,12 @@ export class AlchemyRelease extends S.Class<AlchemyRelease, { readonly brand: un
   { description: "One release of an Alchemy package the code's blocks are read against" }
 ) {}
 
-/** `AlchemyRelease` as it is written. */
 export declare namespace AlchemyRelease {
+  /**
+   * `AlchemyRelease` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly version: string
@@ -124,26 +164,37 @@ export declare namespace AlchemyRelease {
 }
 
 /**
+ * Why a release does not hold a block the code imports
+ *
+ * **Details**
+ *
  * Why a release does not hold a block: its exports open no such module, or the module has no such name.
  *
- * @category schemas
+ * @category models
  */
 export const BlockMissing = LiteralKit(["NoModule", "NoName"]).pipe(
   $I.annotate("BlockMissing", { description: "Why a release does not hold a block the code imports" })
 )
 
-/** The decoded value of `BlockMissing`. */
 export type BlockMissing = typeof BlockMissing.Type
 
-/** `BlockMissing` as it is written. */
 export declare namespace BlockMissing {
+  /**
+   * `BlockMissing` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "NoModule" | "NoName"
 }
 
 /**
+ * One block of Alchemy a release does not hold
+ *
+ * **Details**
+ *
  * One block a release does not hold, and the name it stops at.
  *
- * @category schemas
+ * @category models
  */
 export class CeilingGap extends S.Class<CeilingGap, { readonly brand: unique symbol }>($I.id("CeilingGap"))(
   {
@@ -154,8 +205,12 @@ export class CeilingGap extends S.Class<CeilingGap, { readonly brand: unique sym
   { description: "One block of Alchemy a release does not hold" }
 ) {}
 
-/** `CeilingGap` as it is written. */
 export declare namespace CeilingGap {
+  /**
+   * `CeilingGap` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly block: AlchemyBlock.Encoded
     readonly missing: BlockMissing.Encoded

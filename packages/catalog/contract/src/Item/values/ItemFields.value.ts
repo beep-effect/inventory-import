@@ -2,6 +2,10 @@
  * What one item needs before it can be stored, with the SKU's form and the longest name it may have. The one thing
  * not to break: a row of the file becomes this only when every value was read without a doubt.
  *
+ * **Details**
+ *
+ * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
+ *
  * @packageDocumentation
  */
 
@@ -23,10 +27,18 @@ import { UnitCost } from "./UnitCost.value.ts"
 import { Uom } from "./Uom.value.ts"
 import { Vendor } from "./Vendor.value.ts"
 
-/** The SKU's form: three capital letters, a hyphen, four digits. */
+/**
+ * The SKU's form: three capital letters, a hyphen, four digits.
+ *
+ * @category constants
+ */
 export const skuPattern = /^[A-Z]{3}-[0-9]{4}$/
 
-/** The longest name an item may have, after trimming. */
+/**
+ * The longest name an item may have, after trimming.
+ *
+ * @category constants
+ */
 export const maxNameLength = 120
 
 /**
@@ -48,9 +60,8 @@ const TagAsStored = S.String.pipe(
 )
 
 /**
- * Tags as an item reads them: trimmed, lower case, each once, the empty ones dropped, the way the import writes them
- * (`canonicalTags`). An item stored before tags were checked reads so, and nothing stored is rewritten (Benjamin,
- * 2026-12-01: "Items already stored keep reading as they are, with tags normalised on read").
+ * Decodes tags in canonical form, dropping empty and repeated values. Previously stored tags are normalized
+ * in memory when read.
  */
 const eachTagOnce = SchemaTransformation.transform({
   decode: (tags: ReadonlyArray<string>): ReadonlyArray<string> => A.dedupe(A.filter(tags, Str.isNonEmpty)),
@@ -58,8 +69,9 @@ const eachTagOnce = SchemaTransformation.transform({
 })
 
 /**
- * At most one vendor of an item is preferred. Checked where an item is written (`toWrite`), not where one is read: an
- * item stored before the check that names two still opens (Benjamin, 2026-12-01: "Enforce on writes").
+ * Rejects multiple preferred vendors on write. Existing items remain readable.
+ *
+ * @category predicates
  */
 export const onePreferredAtMost = S.makeFilter(
   (item: { readonly vendors: ReadonlyArray<Vendor> }) =>
@@ -76,8 +88,14 @@ const ReorderAtCount = Count.pipe(
 )
 
 /**
+ * What one item needs before it can be stored
+ *
+ * **Details**
+ *
  * What one item needs before it can be stored. A row of the file becomes this only when every value was read without
  * a doubt; the server decodes each row through it again before writing.
+ *
+ * @category models
  */
 export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -154,8 +172,12 @@ export class ItemFields extends S.Opaque<ItemFields, { readonly brand: unique sy
   /** An item as it is written: its fields, with at most one preferred vendor. Encoding refuses any other. */
   static readonly toWrite = ItemFields.check(onePreferredAtMost)
 }
-/** `ItemFields` on the wire. */
 export declare namespace ItemFields {
+  /**
+   * `ItemFields` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sku: string
     readonly name: string

@@ -37,15 +37,15 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Tuple from "effect/Tuple"
 
 import { ts } from "ts-morph"
 
-import { KindEnding, endingOf } from "../Laws/Kinds.schema.ts"
-import { readScopedBlock } from "./DocBlock.rules.ts"
 import type {
   DocAbout,
   DocAnnotations,
@@ -54,7 +54,11 @@ import type {
   DocModuleKind,
   DocOverload,
   DocOverloadForm
-} from "./DocModel.schema.ts"
+} from "@beep/doc-model/DocModel.schema"
+import { KindEnding } from "@beep/doc-model/KindEnding.schema"
+
+import { endingOf } from "../Laws/Kinds.schema.ts"
+import { readScopedBlock } from "./DocBlock.rules.ts"
 
 /**
  * The kind of a file from its name: its ending when the registry of kinds knows it, `module` when it has no ending,
@@ -87,29 +91,28 @@ export type Imports = MutableHashMap.MutableHashMap<string, Imported>
  *
  * @category getters
  */
-export const importsOf = (sourceFile: ts.SourceFile): Imports => {
-  const imports: Imports = MutableHashMap.empty()
-  A.forEach(sourceFile.statements, (statement) => {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) return
-    const module = statement.moduleSpecifier.text
-    const clause = statement.importClause
-    if (clause === undefined) return
-    if (clause.name !== undefined) MutableHashMap.set(imports, clause.name.text, { module, name: O.some("default") })
-    const bindings = clause.namedBindings
-    if (bindings === undefined) return
-    if (ts.isNamespaceImport(bindings)) {
-      MutableHashMap.set(imports, bindings.name.text, { module, name: O.none() })
-      return
-    }
-    A.forEach(bindings.elements, (element) =>
-      MutableHashMap.set(imports, element.name.text, {
-        module,
-        name: O.some((element.propertyName ?? element.name).text)
-      })
-    )
-  })
-  return imports
-}
+export const importsOf = (sourceFile: ts.SourceFile): Imports =>
+  MutableHashMap.fromIterable(
+    Iterable.flatMap(sourceFile.statements, (statement): ReadonlyArray<readonly [string, Imported]> => {
+      if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) return []
+      const module = statement.moduleSpecifier.text
+      const clause = statement.importClause
+      if (clause === undefined) return []
+      const defaultImport: ReadonlyArray<readonly [string, Imported]> =
+        clause.name === undefined ? [] : [Tuple.make(clause.name.text, { module, name: O.some("default") })]
+      const bindings = clause.namedBindings
+      if (bindings === undefined) return defaultImport
+      if (ts.isNamespaceImport(bindings)) {
+        return A.append(defaultImport, Tuple.make(bindings.name.text, { module, name: O.none() }))
+      }
+      return A.appendAll(
+        defaultImport,
+        A.map(bindings.elements, (element) =>
+          Tuple.make(element.name.text, { module, name: O.some((element.propertyName ?? element.name).text) })
+        )
+      )
+    })
+  )
 
 // A name read through the file's imports: the module and the name it exports.
 interface Head {
@@ -278,7 +281,11 @@ const constRole =
 export const isSchemaType = (type: ts.Type): boolean =>
   A.every(["ast", "Rebuild", "DecodingServices", "EncodingServices"], (name) => type.getProperty(name) !== undefined)
 
-/** Finds the Effect dual call that supplies a value, directly or through immutable bindings. */
+/**
+ * Finds the Effect dual call that supplies a value, directly or through immutable bindings.
+ *
+ * @category getters
+ */
 export const dualCall = ({ imports, checker }: FacetContext) => {
   const read = (input: {
     readonly expression: ts.Expression
@@ -418,7 +425,11 @@ export const printSignature =
     return `declare function ${named.name}${shown}`
   }
 
-/** Classifies a confirmed dual's signatures using the arity of its call and implementation. */
+/**
+ * Classifies a confirmed dual's signatures using the arity of its call and implementation.
+ *
+ * @category getters
+ */
 export const dualForms = ({
   checker,
   call

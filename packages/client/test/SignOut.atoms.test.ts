@@ -121,12 +121,12 @@ describe("signing out", () => {
 
       // Marcus signs in on the same tab: the skeleton, then his rows, never hers.
       t.signIn(someone("mem_marcus", "org_prairie"))
-      const seen: Array<O.Option<string>> = []
       t.registry.mount(t.rows)
-      for (let i = 0; i < 10; i++) {
-        seen.push(AsyncResult.value(t.registry.get(t.rows)))
-        yield* pass("10 millis")
-      }
+      const seen = yield* Effect.forEach(
+        A.range(1, 10),
+        () => Effect.sync(() => AsyncResult.value(t.registry.get(t.rows))).pipe(Effect.tap(() => pass("10 millis"))),
+        { concurrency: 1 }
+      )
       const first = seen[0]
       assertDefined(first)
       assertNone(first)

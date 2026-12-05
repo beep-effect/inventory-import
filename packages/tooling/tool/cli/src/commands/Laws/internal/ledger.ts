@@ -1,85 +1,40 @@
 /**
- * What holds a ban's list of today's files: each file with the number of places in it that break the rule, kept in
- * parts, one JSON file a package (`<package>/ledgers/<law>.json`, the root's own `ledgers/<law>.json` for a file of no
- * package), so two lanes in different packages never edit the same ledger file (goals/merge-conflicts, step 4). A file
- * is listed in its own package's part, and nowhere else. The number may only fall, and that is held by the
- * code, not by a review: a file that gains a place is refused, so no new one goes in under a file already listed; a
- * file that loses one is refused until its number is lowered, so it cannot gain it back later; a file at none comes
- * off; an entry for a file that is not there is refused; and the ledger itself is compared with the same file at its
- * base, so a number that rose or a file added is refused, whatever the same commit wrote, unless the file added is
- * carried (below). The base's ledger is every part it held, wherever it kept them: a base from before the parts held
- * one file in the CLI's folder.
+ * A law’s ledger counts each file’s findings in its own package. Files outside a package belong to the root.
+ * The comparison refuses an increase and requires a decrease to be recorded, including removal at zero.
  *
- * The base is where this branch left `main` (the merge base of HEAD and `origin/main`, else `main`). In CI's run for a
- * push, a step of its own runs the laws again with the commit CI names in `LEDGER_BASE` (ci.yml): the last commit
- * pushed to that branch whose run passed, else on main the push's `before`, each taken only when it is fetched, holds
- * every ledger and HEAD holds it; failing that, where such a candidate and HEAD meet (their merge base, after a force
- * push), when that holds every ledger; with none, it names no base and the law takes its own. Only that step sees
- * `LEDGER_BASE`: the laws' tests build repositories that do not hold the commit (their vitest configs clear it). On
- * the branch `main` with no `LEDGER_BASE`, the base is `origin/main` when HEAD is ahead of it, the commit before HEAD
- * (HEAD^1) only when HEAD is `origin/main` itself, and otherwise their merge base. A `LEDGER_BASE` that is not fetched
- * or not in HEAD's history is refused: CI only names one it checked, so it is one set by hand, and is not taken in
- * silence. "" reads as unset. A shallow checkout is refused, since its base may be missing and the comparison would
- * pass in silence. A ledger its base does not hold (a ban that lands in this change) comes in whole: nothing is
- * compared for it.
+ * **Details**
  *
- * A file git sees renamed since the base is held at its old name's number: git sees a rename once both paths are
- * staged (`git mv`, or `git add` of both), so an unstaged one reads as a file removed and one added. A file deleted and
- * made again at the same path in one change is the same path to git, and keeps that path's number. A move lends its
- * number only while the law lists no file at the old name: a file there keeps what the old name held, so the two do
- * not hold it twice. The law names the move while git sees one: once the file at the old name is staged (or
- * committed), git sees no move but a new file, beside the old name changed or, when the file there is the base's own,
- * unchanged; and the moved file is refused as any new file is.
+ * The comparison reads every part at the base commit, including the single ledger used before package parts.
+ * CI supplies a fetched ancestor in `LEDGER_BASE`; an empty value selects the usual merge base. On main, the
+ * comparison uses the remote tip when ahead of it, the first parent when equal, or their merge base otherwise.
+ * An unfetched base, a non-ancestor override, or a shallow checkout cannot establish a baseline. A newly introduced
+ * law has no previous counts to compare. A staged rename carries the old count only if the original file has
+ * given it up. Manual transfers outside the approved UI grammar migration require owner approval. For an approved split, each destination names its source files in `from`. The destinations and
+ * remaining sources share one allowance. Review establishes whether the transfer is authorized. The transfer
+ * record can be removed once main contains it and must be removed when that entry next changes.
  *
- * A split, or a move git does not see, is carried by hand: the new path's line names where its places came from,
- * `{ "places": 5, "from": ["packages/x/src/Big.tsx"] }`, in the part of the package the new file is in. Benjamin's
- * decision allows it in the ui-grammar goal only (2026-11-29: a moved or split file's entries follow it, and the count
- * never grows; any other goal still asks him), and the pull request's body lists each line carried; the law does not
- * know a goal, so that reach is held by review. Each path in `from` must be one the base's ledger lists, and the places
- * of every line that names it, with what it still holds itself (at its path, or where git sees it moved), come to no
- * more than the base held it at (lines that name several share one total). A chain works the same way: a carried file
- * on main is a source like any other. A `from` has done its work once main lists its line (judged against where the
- * branch left main, on a push too): it may be taken off then, `laws lower` takes it off, and it must be off in the
- * change that next changes the line. A line left as it is on main keeps its `from` without a word, so a merge after
- * it turns nothing red. Only the ledgers of a number a file follow a split: the unsafe-asserts ledger (by reason) and
- * the defaults baseline follow a rename git sees, and nothing else.
+ * **Gotchas**
  *
- * A ledger may rise once, in the change that adds a rule to its law (explorations/ideal-architecture, decision of
- * 2026-11-30, "a ledger may rise once"; the mechanism of `defaults-baseline.json`'s `reads`). A law of several rules
- * names them in its own code, in order (`laws block-files`: `internal`, then `state`), and hands them to
- * `ledgerAgainst`; the ledger says which rules it was written for in one file of the law's, at the root beside the
- * root's part, `ledgers/<law>.reads.json`, `{ "reads": ["internal", "state"] }` (`LedgerReads`). One place, not a line in
- * every part: the rules are the law's, not a package's, so a package that gains its first line on the branch needs no
- * marker of its own, and the parts keep their form byte for byte, which `writeLedger`, `laws lower` (it lowers the
- * swept ledgers through `writeLedger`, and never reads or writes this file) and every reader of a part never notice.
- * No file reads as the law's first rule alone, so a ledger written before its law had a second rule needs no change,
- * and a law whose ledger has no part in the tree needs none, since it lists nothing.
- * The file must say exactly the rules the law hands, in their order, or the ledger is refused with what to write: so a
- * rise always comes with a change to the law's own code, which review sees. The ledger may rise while the one base it
- * is compared with says fewer rules than the law reads, and only by the places of the rules that base lacks: the law
- * hands the places each rule finds in each file now, so a number may go up by the new rules' places in its file, a
- * file the base does not list may come in at no more than them, and carried lines may hold their sources and them. The
- * rules the base reads stay capped: their places were each in the base's number, and the law refuses a number that is
- * not its file's places. Without `LEDGER_BASE` (every check of a pull request: CI names one only for a push to main or
- * a release branch) the base is where the branch left main, so every check of the change rises against main, by the
- * new rule's places, and so does main's own check of its merge, against the commit before. With `LEDGER_BASE` it is
- * the commit CI names alone: main's push of the merge rises against main's last passing push, and a base that holds
- * the marker lets nothing rise, whatever main holds, so the push after it rises no further. Once main holds the file,
- * nothing rises. While it rises, the rest still holds: a line
- * for a file that is not there, a carried line whose `from` names a file the base does not list, a spent `from`, and,
- * in the law, a file that breaks the rule in more places than its number. A law that hands no rules is compared as
- * before, whatever file is there. What git cannot tell is held by review: a branch cut from the change before it
- * merges is, to git, that change and more commits, so its checks against main rise with it (by the new rule's places
- * only, as the change's own do) until the change is on main.
+ * A law that adds a rule records its ordered rule names once at the root. Only findings attributable to the
+ * additional rules can increase a file’s count. Once the base records those rules, their counts can only fall. Package ledgers share that record even when a package first
+ * acquires a finding on the branch. Reason-based unsafe-assertion counts and the defaults baseline follow
+ * Git renames but cannot transfer counts across a split.
  *
  * @packageDocumentation
  */
+
+// decision: root-ledger-part
+// decision: ledgers-per-package
+// decision: a-moved-files-ledger-entries-follow-it-and-never-grow
+// decision: a-ledger-may-rise-once-when-its-law-reads-a-new-rule
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -98,7 +53,11 @@ import { Repo } from "../../../Repo.service.ts"
 import { readEntries, readLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 
-/** Each listed file, from the root, with the number of places in it that break the rule. */
+/**
+ * Each listed file, from the root, with the number of places in it that break the rule.
+ *
+ * @category models
+ */
 export type Ledger = Readonly<Record<string, number>>
 
 /** A number of places in a ledger: one at least, since a file at none comes off. */
@@ -111,9 +70,13 @@ const FromPaths = S.NonEmptyArray(S.NonEmptyString.pipe(S.annotateKey({ descript
 const LedgerLineKind = LiteralKit(["Plain", "Carried"])
 
 /**
+ * A ledger line that is the file's number of places
+ *
+ * **Details**
+ *
  * The line of a file listed as its number of places alone.
  *
- * @category schemas
+ * @category models
  */
 export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -122,6 +85,11 @@ export class Plain extends S.Opaque<Plain, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Plain", { description: "A ledger line that is the file's number of places" }))
 ) {}
 export declare namespace Plain {
+  /**
+   * The encoded form accepted by the `Plain` schema, with `places`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Plain"
     readonly places: number
@@ -129,10 +97,14 @@ export declare namespace Plain {
 }
 
 /**
+ * A ledger line carried from files main lists, held with them to what main held them at
+ *
+ * **Details**
+ *
  * The line of a file main's ledger does not list, whose places were carried from files it does: a split, or a move git
  * does not see as one. `from` names those files, from the root, as main's ledger names them.
  *
- * @category schemas
+ * @category models
  */
 export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -146,6 +118,11 @@ export class Carried extends S.Opaque<Carried, { readonly brand: unique symbol }
   )
 ) {}
 export declare namespace Carried {
+  /**
+   * The encoded form accepted by the `Carried` schema, with `places`, `from`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Carried"
     readonly places: number
@@ -154,9 +131,13 @@ export declare namespace Carried {
 }
 
 /**
+ * A carried ledger line as its part writes it
+ *
+ * **Details**
+ *
  * A carried line as its part writes it: its places and where they came from, with no kind.
  *
- * @category schemas
+ * @category models
  */
 export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -165,6 +146,11 @@ export class CarriedWritten extends S.Opaque<CarriedWritten, { readonly brand: u
   }).pipe($I.annotate("CarriedWritten", { description: "A carried ledger line as its part writes it" }))
 ) {}
 export declare namespace CarriedWritten {
+  /**
+   * The encoded form accepted by the `CarriedWritten` schema, with `places`, `from`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly places: number
     readonly from: A.NonEmptyReadonlyArray<string>
@@ -172,10 +158,14 @@ export declare namespace CarriedWritten {
 }
 
 /**
+ * A file's number of places, or its places with the files they came from
+ *
+ * **Details**
+ *
  * One line of a ledger: written as the file's number alone, or as `{ "places": n, "from": [paths] }`, so every part
  * written before a line could be carried reads as it did; decoded into its kind.
  *
- * @category schemas
+ * @category models
  */
 export const LedgerLine = LedgerLineKind.mapMembers(() =>
   Tuple.make(
@@ -208,6 +198,11 @@ export const LedgerLine = LedgerLineKind.mapMembers(() =>
 )
 export type LedgerLine = typeof LedgerLine.Type
 export declare namespace LedgerLine {
+  /**
+   * The encoded form accepted by the `LedgerLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = number | CarriedWritten.Encoded
 }
 
@@ -218,10 +213,14 @@ type LedgerLines = Readonly<Record<string, LedgerLine>>
 const placesOf = (line: LedgerLine): number => line.places
 
 /**
- * Which rules of its law a ledger was written for, as `ledgers/<law>.reads.json` holds it: each rule by the name the
+ * Which rules of its law a ledger was written for
+ *
+ * **Details**
+ *
+ * Which rules a ledger covers: each rule by the name the
  * law's code gives it, in the law's order, one at least.
  *
- * @category schemas
+ * @category models
  */
 export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -231,6 +230,11 @@ export class LedgerReads extends S.Opaque<LedgerReads, { readonly brand: unique 
   }).pipe($I.annotate("LedgerReads", { description: "Which rules of its law a ledger was written for" }))
 ) {}
 export declare namespace LedgerReads {
+  /**
+   * The encoded form accepted by the `LedgerReads` schema, with `reads`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reads: A.NonEmptyReadonlyArray<string>
   }
@@ -243,17 +247,28 @@ const LedgerReadsJson = S.fromJsonString(LedgerReads)
  * The file that says which rules the ledger `shard` (`ledgerShard`) was written for: one a law, at the root beside the
  * root's part.
  *
- * @example ledgerReadsFile("ledgers/block-files.json") // "ledgers/block-files.reads.json"
- * @category rules
+ * **Example** (Locating a ledger’s read dependencies)
+ *
+ * ```ts
+ * import { ledgerReadsFile } from "./ledger.ts"
+ *
+ * ledgerReadsFile("ledgers/block-files.json") // => "ledgers/block-files.reads.json"
+ * ```
+ *
+ * @category converting
  */
 export const ledgerReadsFile = (shard: string): string =>
   `${Str.slice(0, shard.length - ".json".length)(shard)}.reads.json`
 
 /**
+ * Whether a ledger was written for the rules its law reads, may rise for a new one, or is refused
+ *
+ * **Details**
+ *
  * How a ledger stands against the rules its law reads: written for them, rising once because a base was written for
  * fewer, or refused, each refusal one sentence.
  *
- * @category schemas
+ * @category models
  */
 export const ReadsStanding = S.TaggedUnion({
   Holds: {},
@@ -271,35 +286,79 @@ export const ReadsStanding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `ReadsStanding`.
- *
- * @category models
- */
 export type ReadsStanding = typeof ReadsStanding.Type
 
-/** The encoded value of `ReadsStanding`, written out, and each of its cases. */
 export declare namespace ReadsStanding {
+  /**
+   * Narrows `ReadsStanding` to records whose `_tag` is `"Holds"`.
+   *
+   * @category models
+   */
   export type Holds = Extract<ReadsStanding, { readonly _tag: "Holds" }>
+  /**
+   * The wire representation of the `Holds` case of `ReadsStanding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Holds {
+    /**
+     * The `Holds` case of `ReadsStanding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Holds"
     }
   }
+  /**
+   * Narrows `ReadsStanding` to records whose `_tag` is `"Rises"`. Read the decoded payload from `rules`.
+   *
+   * @category models
+   */
   export type Rises = Extract<ReadsStanding, { readonly _tag: "Rises" }>
+  /**
+   * The wire representation of the `Rises` case of `ReadsStanding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rises {
+    /**
+     * The `Rises` case of `ReadsStanding` in its serialized form, with `rules`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Rises"
       readonly rules: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReadsStanding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ReadsStanding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ReadsStanding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ReadsStanding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly said: A.NonEmptyReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `ReadsStanding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Holds.Encoded | Rises.Encoded | Refused.Encoded
 }
 
@@ -310,7 +369,7 @@ const listed = (names: ReadonlyArray<string>): string =>
     onNonEmpty: (init, last) => (A.isReadonlyArrayEmpty(init) ? last : `${A.join(init, ", ")} and ${last}`)
   })
 
-/** The law a ledger is kept for, by its shard's name: `block-files` of `ledgers/block-files.json`. */
+/** The law name extracted from a ledger shard. */
 const lawOf = (shard: string): string => O.getOrElse(S.decodeOption(LedgerShard)(shard), () => shard)
 
 /**
@@ -320,8 +379,20 @@ const lawOf = (shard: string): string => O.getOrElse(S.decodeOption(LedgerShard)
  * with the file to write; otherwise the ledger rises when a base was written for fewer rules, and holds when none was.
  * A base whose marker is no list of rules lets nothing rise.
  *
- * @example readsAgainst({ path: "ledgers/block-files.json", rules: ["internal", "state"], now: O.some('{ "reads": ["internal", "state"] }'), bases: [O.none()] }) // Rises: state
- * @category rules
+ * **Example** (Allowing only a newly introduced rule to increase the baseline)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ReadsStanding, readsAgainst } from "./ledger.ts"
+ *
+ * const result = readsAgainst({
+ *   path: "ledgers/block-files.json", rules: ["internal", "state"],
+ *   now: O.some('{ "reads": ["internal", "state"] }'), bases: [O.none()]
+ * })
+ * result // => ReadsStanding.cases.Rises.make({ rules: ["state"] })
+ * ```
+ *
+ * @category getters
  */
 export const readsAgainst = (input: {
   readonly path: string
@@ -381,8 +452,9 @@ export const readsAgainst = (input: {
  * ledger rises for a rule its law newly reads (`readsAgainst`), that rule's places in it now, and none otherwise, so
  * a group may hold its sources' total and the new rule's places in its files, and no more.
  *
- * @example carriedAgainst({ path: "ledgers/waits.json", now: { "b.ts": 2, "c.ts": 2 }, carried: { "b.ts": ["a.ts"], "c.ts": ["a.ts"] }, before: { "a.ts": 3 }, renamed: {}, partOf: () => "ledgers/waits.json", extraOf: () => 0 }) // one sentence: 4 above 3
- * @category rules
+ * **Details**
+ *
+ * Splitting a file with three findings into two files that each claim two exceeds the shared allowance by one.
  */
 const carriedAgainst = (input: {
   readonly path: string
@@ -404,14 +476,13 @@ const carriedAgainst = (input: {
     )
   )
   // Lines that share a source share one total: each group is the sources reached from one another through a line.
-  let groups: ReadonlyArray<{ readonly sources: ReadonlyArray<string>; readonly lines: ReadonlyArray<string> }> = []
-  for (const file of lines) {
+  type Group = { readonly sources: ReadonlyArray<string>; readonly lines: ReadonlyArray<string> }
+  const groups = A.reduce(lines, A.empty<Group>(), (groups, file) => {
     const sources = A.filter(A.dedupe(fromOf(file)), onMain)
-    if (A.isReadonlyArrayEmpty(sources)) continue
-    const meets = (group: { readonly sources: ReadonlyArray<string> }) =>
-      A.some(group.sources, (source) => A.contains(sources, source))
+    if (A.isReadonlyArrayEmpty(sources)) return groups
+    const meets = (group: Group) => A.some(group.sources, (source) => A.contains(sources, source))
     const joined = A.filter(groups, meets)
-    groups = A.append(
+    return A.append(
       A.filter(groups, (group) => !meets(group)),
       {
         sources: A.dedupe(
@@ -426,7 +497,7 @@ const carriedAgainst = (input: {
         )
       }
     )
-  }
+  })
   const count = (file: string): number => O.getOrElse(R.get(input.now, file), () => 0)
   const over = A.flatMap(groups, (group) => {
     const held = A.reduce(group.sources, 0, (sum, source) => sum + O.getOrElse(R.get(input.before, source), () => 0))
@@ -460,9 +531,13 @@ const carriedAgainst = (input: {
 }
 
 /**
+ * How a listed file stands against its number: as it is, gained a place, lost one, or clean
+ *
+ * **Details**
+ *
  * How a listed file stands against its number: as it is, gained a place, lost one, or clean.
  *
- * @category schemas
+ * @category models
  */
 export const Standing = S.TaggedUnion({
   Holds: {},
@@ -481,53 +556,138 @@ export const Standing = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `Standing`.
- *
- * @category models
- */
 export type Standing = typeof Standing.Type
 
-/** The encoded value of `Standing`, written out, and each of its cases. */
 export declare namespace Standing {
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Holds"`.
+   *
+   * @category models
+   */
   export type Holds = Extract<Standing, { readonly _tag: "Holds" }>
+  /**
+   * The wire representation of the `Holds` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Holds {
+    /**
+     * The `Holds` case of `Standing` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Holds"
     }
   }
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Grew"`.
+   *
+   * @category models
+   */
   export type Grew = Extract<Standing, { readonly _tag: "Grew" }>
+  /**
+   * The wire representation of the `Grew` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Grew {
+    /**
+     * The `Grew` case of `Standing` in its serialized form, with `now`, `held`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Grew"
       readonly now: number
       readonly held: number
     }
   }
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Fell"`.
+   *
+   * @category models
+   */
   export type Fell = Extract<Standing, { readonly _tag: "Fell" }>
+  /**
+   * The wire representation of the `Fell` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Fell {
+    /**
+     * The `Fell` case of `Standing` in its serialized form, with `now`, `held`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Fell"
       readonly now: number
       readonly held: number
     }
   }
+  /**
+   * Narrows `Standing` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<Standing, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `Standing` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `Standing` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * The encoded form accepted by the `Standing` schema.
+   *
+   * @category models
+   */
   export type Encoded = Holds.Encoded | Grew.Encoded | Fell.Encoded | Clean.Encoded
 }
 
 /**
  * How a file with `now` places stands against `ledger`; none when the ledger does not name it.
  *
- * @example standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
+ * @category getters
  */
 export const standingOf: {
+  /**
+   * Data-last. Recognizing a finding count that increased.
+   *
+   * **Example** (Recognizing a finding count that increased)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingOf } from "./ledger.ts"
+   *
+   * standingOf({ file: "a.ts", now: 4 })({ "a.ts": 3 }) // => O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
+   * ```
+   */
   (at: { readonly file: string; readonly now: number }): (ledger: Ledger) => O.Option<Standing>
+  /**
+   * Data-first. Recognizing a finding count that increased.
+   *
+   * **Example** (Recognizing a finding count that increased)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingOf } from "./ledger.ts"
+   *
+   * standingOf({ "a.ts": 3 }, { file: "a.ts", now: 4 }) // => O.some(Standing.cases.Grew.make({ now: 4, held: 3 }))
+   * ```
+   */
   (ledger: Ledger, at: { readonly file: string; readonly now: number }): O.Option<Standing>
 } = dual(2, (ledger: Ledger, at: { readonly file: string; readonly now: number }): O.Option<Standing> =>
   O.map(R.get(ledger, at.file), (held): Standing => {
@@ -538,16 +698,46 @@ export const standingOf: {
   })
 )
 
-/** The files a ledger names, in order. */
+/**
+ * The files a ledger names, in order.
+ *
+ * @category getters
+ */
 export const ledgerFiles = (ledger: Ledger): ReadonlyArray<string> => A.sort(R.keys(ledger), Order.String)
 
 /**
  * What a standing says, as the words after the file's name, for the list named `listName`; none when it holds.
  *
- * @example standingWords(Standing.cases.Clean.make({}), "dualListed") // O.some("is listed in dualListed but breaks the rule no more: take its line off")
+ * @category formatting
  */
 export const standingWords: {
+  /**
+   * Data-last. Explaining an allowance that can be removed.
+   *
+   * **Example** (Explaining an allowance that can be removed)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingWords } from "./ledger.ts"
+   *
+   * standingWords("dualListed")(Standing.cases.Clean.make({})) // => O.some("is listed in dualListed but breaks the rule no more: take its line off")
+   * ```
+   */
   (listName: string): (standing: Standing) => O.Option<string>
+  /**
+   * Data-first. Explaining an allowance that can be removed.
+   *
+   * **Example** (Explaining an allowance that can be removed)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { Standing } from "./ledger.ts"
+   * import { standingWords } from "./ledger.ts"
+   *
+   * standingWords(Standing.cases.Clean.make({}), "dualListed") // => O.some("is listed in dualListed but breaks the rule no more: take its line off")
+   * ```
+   */
   (standing: Standing, listName: string): O.Option<string>
 } = dual(2, (standing: Standing, listName: string): O.Option<string> =>
   Standing.match(standing, {
@@ -565,20 +755,38 @@ export const standingWords: {
 )
 
 /**
- * A law's ledger, as each package keeps its part: `ledgers/<law>.json` in the folder of the package whose files it
- * counts, and at the root for a file of no package (goals/merge-conflicts, step 4; Benjamin, 2026-11-29: "Root
- * ledgers/<law>.json"). Two lanes in different packages never write the same ledger file. A law names its ledger by
- * this path, the one every package's part has under its own folder.
+ * The relative ledger filename shared by the root and each package.
  *
- * @example ledgerShard("waits") // "ledgers/waits.json"
+ * **Example** (Locating the workspace ledger for a law)
+ *
+ * ```ts
+ * import { ledgerShard } from "./ledger.ts"
+ *
+ * ledgerShard("waits") // => "ledgers/waits.json"
+ * ```
+ *
+ * @category formatting
  */
 export const ledgerShard = (law: string): string => `ledgers/${law}.json`
 
 /**
- * A root ledger's path, read for its law: `block-files` of `ledgers/block-files.json`; encoded, `ledgerShard` of the law.
+ * The name of a law decoded from its root ledger path
  *
- * @example S.decodeOption(LedgerShard)("ledgers/block-files.json") // Some("block-files")
- * @category schemas
+ * **Details**
+ *
+ * Decode the root path into its law name, or encode the name with `ledgerShard`.
+ *
+ * **Example** (Recovering a law name from its root ledger filename)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { LedgerShard } from "./ledger.ts"
+ *
+ * S.decodeOption(LedgerShard)("ledgers/block-files.json") // => O.some("block-files")
+ * ```
+ *
+ * @category models
  */
 export const LedgerShard = S.String.check(
   S.isPattern(/^ledgers\/.+\.json$/, { expected: "a path of the form ledgers/<law>.json" })
@@ -589,21 +797,28 @@ export const LedgerShard = S.String.check(
     ),
     encode: SchemaGetter.transform(ledgerShard)
   }),
-  $I.annotate("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" })
+  $I.annotate("LedgerShard", { description: "The name of a law decoded from its root ledger path" })
 )
 
-/** The decoded value of `LedgerShard`. */
 export type LedgerShard = typeof LedgerShard.Type
 
-/** The encoded value of `LedgerShard`, written out. */
 export declare namespace LedgerShard {
+  /**
+   * The encoded value of `LedgerShard`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A committed ledger part, taken apart
+ *
+ * **Details**
+ *
  * One committed ledger part, taken apart: the package folder it is kept under (none at the root) and its file's name.
  *
- * @category schemas
+ * @category models
  */
 export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -614,8 +829,12 @@ export class LedgerPartParts extends S.Opaque<LedgerPartParts, { readonly brand:
   }).pipe($I.annotate("LedgerPartParts", { description: "A committed ledger part, taken apart" }))
 ) {}
 
-/** The encoded value of `LedgerPartParts`, written out. */
 export declare namespace LedgerPartParts {
+  /**
+   * The encoded value of `LedgerPartParts`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly folder: O.Option<string>
     readonly name: string
@@ -632,11 +851,26 @@ const ledgerPartOf = (path: string): LedgerPartParts.Encoded => {
 }
 
 /**
- * A path in a committed tree that is a ledger part, at the root (`ledgers/<name>.json`) or under a folder
- * (`<folder>/ledgers/<name>.json`), decoded into that folder and name; encoded, the path as written.
+ * A committed ledger part's path, taken apart
  *
- * @example S.decodeOption(LedgerPart)("packages/review/ledgers/words.json") // Some({ folder: Some("packages/review"), name: "words.json" })
- * @category schemas
+ * **Details**
+ *
+ * Decode a committed ledger path into its optional package folder and filename. Encoding restores the path.
+ *
+ * **Example** (Locating the package that owns a committed ledger)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { LedgerPart } from "./ledger.ts"
+ *
+ * const decode = S.decodeOption(LedgerPart)
+ * const part = O.getOrThrow(decode("packages/review/ledgers/words.json"))
+ * part.folder // => O.some("packages/review")
+ * part.name // => "words.json"
+ * ```
+ *
+ * @category models
  */
 export const LedgerPart = S.String.check(
   S.isPattern(/^(?:.+\/)?ledgers\/[^/]+\.json$/, { expected: "a path of the form [<folder>/]ledgers/<name>.json" })
@@ -650,17 +884,22 @@ export const LedgerPart = S.String.check(
   $I.annotate("LedgerPart", { description: "A committed ledger part's path, taken apart" })
 )
 
-/** The decoded value of `LedgerPart`. */
 export type LedgerPart = typeof LedgerPart.Type
 
-/** The encoded value of `LedgerPart`, written out. */
 export declare namespace LedgerPart {
+  /**
+   * The encoded value of `LedgerPart`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * The folders of the packages a ledger is kept in, from the files git lists: each folder under `apps/` or `packages/`
  * that holds a `package.json`, so a vendored package's own `package.json` makes no ledger of its own.
+ *
+ * @category getters
  */
 export const packageFolders = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.sort(
@@ -676,7 +915,15 @@ export const packageFolders = (files: ReadonlyArray<string>): ReadonlyArray<stri
  * The part of the ledger `shard` that lists `file`: the one in the deepest package whose folder holds the file, or
  * the root's.
  *
- * @example shardFor({ shard: "ledgers/waits.json", packages: ["packages/x"] })("packages/x/src/a.ts") // "packages/x/ledgers/waits.json"
+ * **Example** (Routing a source file to its package ledger)
+ *
+ * ```ts
+ * import { shardFor } from "./ledger.ts"
+ *
+ * shardFor({ shard: "ledgers/waits.json", packages: ["packages/x"] })("packages/x/src/a.ts") // => "packages/x/ledgers/waits.json"
+ * ```
+ *
+ * @category getters
  */
 export const shardFor =
   (at: { readonly shard: string; readonly packages: ReadonlyArray<string> }) =>
@@ -694,7 +941,11 @@ const isShardOf =
     (Str.endsWith(`/${at.shard}`)(file) &&
       A.contains(at.packages, Str.slice(0, file.length - at.shard.length - 1)(file)))
 
-/** The parts of one ledger found in a tree: each part's path and text, and the package folders of that tree. */
+/**
+ * The parts of one ledger found in a tree: each part's path and text, and the package folders of that tree.
+ *
+ * @category models
+ */
 export interface LedgerParts {
   readonly packages: ReadonlyArray<string>
   readonly parts: ReadonlyArray<{ readonly path: string; readonly text: string }>
@@ -704,7 +955,7 @@ export interface LedgerParts {
  * The parts of the ledger `shard` under the checkout at `root`, as git would commit them (tracked or new, not
  * ignored); a sentence when git could not list the files.
  *
- * @category rules
+ * @category programs
  */
 export const ledgerPartsIn = Effect.fn("ledger.ledgerPartsIn")(function* (at: {
   readonly root: string
@@ -797,23 +1048,27 @@ const ledgerPartsAt = Effect.fn("ledger.ledgerPartsAt")(function* (at: {
  * sentence names the first part that is not a ledger (`what` says what one holds) or the first file listed in another
  * package's part.
  *
- * @category rules
+ * @category getters
  */
 export const joinParts =
   <V>(read: { readonly decode: (text: string) => O.Option<Readonly<Record<string, V>>>; readonly what: string }) =>
   (at: { readonly shard: string } & LedgerParts): Result.Result<Readonly<Record<string, V>>, string> => {
-    let joined: Readonly<Record<string, V>> = {}
-    for (const part of at.parts) {
-      const decoded = read.decode(part.text)
-      if (O.isNone(decoded)) return Result.fail(`${part.path} is not a ledger: ${read.what}`)
-      for (const [file, value] of R.toEntries(decoded.value)) {
-        const own = shardFor(at)(file)
-        if (own !== part.path)
-          return Result.fail(`${file}  is in ${part.path} but is a file of another package: move its line to ${own}`)
-        joined = { ...joined, [file]: value }
-      }
-    }
-    return Result.succeed(joined)
+    const partOf = shardFor(at)
+    const entries = Result.all(
+      Iterable.map(at.parts, (part) => {
+        const decoded = read.decode(part.text)
+        if (O.isNone(decoded)) return Result.fail(`${part.path} is not a ledger: ${read.what}`)
+        return Result.all(
+          Iterable.map(R.toEntries(decoded.value), ([file, value]) => {
+            const own = partOf(file)
+            return own === part.path
+              ? Result.succeed(Tuple.make(file, value))
+              : Result.fail(`${file}  is in ${part.path} but is a file of another package: move its line to ${own}`)
+          })
+        )
+      })
+    )
+    return Result.map(entries, (parts) => R.fromEntries(A.flatten(parts)))
   }
 
 /** A ledger as its JSON file holds it: each file with its line, a number of places or a carried line. */
@@ -884,7 +1139,7 @@ const lineText = Effect.fnUntraced(function* (at: {
  * `from` until main lists its file; then the `from` has done its work and the line is written as its number alone. What
  * it says is each part it wrote or removed.
  *
- * @category rules
+ * @category programs
  */
 export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
   readonly shard: string
@@ -946,7 +1201,7 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
  * reads the ledger of the checkout the file is in, which need not be the one the command runs from): the ledger, or a
  * sentence that says why it could not be read. A ledger with no part lists no file.
  *
- * @category rules
+ * @category programs
  */
 export const readLedgerIn = Effect.fn("ledger.readLedgerIn")(function* (at: {
   readonly root: string
@@ -961,7 +1216,7 @@ export const readLedgerIn = Effect.fn("ledger.readLedgerIn")(function* (at: {
 /**
  * Reads the ledger at `path` (from the root): the ledger, or a sentence that says why it could not be read.
  *
- * @category rules
+ * @category programs
  */
 export const readLedger = Effect.fn("ledger.readLedger")(function* (
   path: string
@@ -1098,12 +1353,25 @@ const AtBase = S.TaggedUnion({
   })
 )
 type AtBase = typeof AtBase.Type
+/**
+ * The result of looking up a ledger and rename information at the comparison base
+ *
+ * @category models
+ */
 export type { AtBase }
 
-/** Identifies each comparison outcome. */
+/**
+ * Identifies each comparison outcome.
+ *
+ * @category predicates
+ */
 export const atBaseIs = AtBase.guards
 
-/** A comparison with no base commit. */
+/**
+ * A comparison with no base commit.
+ *
+ * @category constructors
+ */
 export const noBase = AtBase.cases.NoBase.make({})
 
 /**
@@ -1112,10 +1380,42 @@ export const noBase = AtBase.cases.NoBase.make({})
  * list of its own kind (`Defaults.check.ts`). `listed` is the files the law reads now: a move whose old name is one of
  * them is no rename here.
  *
- * @category rules
+ * @category programs
  */
 export const atBase: {
+  /**
+   * Data-last. Reading the committed allowance before a branch edit.
+   *
+   * **Example** (Reading the committed allowance before a branch edit)
+   *
+   * ```ts
+   * import { atBase } from "./ledger.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree, onMain } from "../../../../test/support/tree.ts"
+   *
+   * const task = Effect.gen(function* () {
+   *   yield* onMain()
+   *   return yield* atBase(["parts.ts"])("ledgers/calls.json")
+   * })
+   * const base = await Effect.runPromise(inTree({"ledgers/calls.json": '{"parts.ts":1}'}, task))
+   * base._tag // => "Found"
+   * ```
+   */
   (listed: ReadonlyArray<string>): (path: string) => Effect.Effect<AtBase, RepoError, Repo>
+  /**
+   * Data-first. Refusing a checkout without a main reference.
+   *
+   * **Example** (Refusing a checkout without a main reference)
+   *
+   * ```ts
+   * import { atBase } from "./ledger.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../../test/support/tree.ts"
+   *
+   * const base = await Effect.runPromise(inTree({}, atBase("ledgers/calls.json", [])))
+   * base._tag // => "Refused"
+   * ```
+   */
   (path: string, listed: ReadonlyArray<string>): Effect.Effect<AtBase, RepoError, Repo>
 } = dual(
   2,
@@ -1189,10 +1489,10 @@ export const atBase: {
 
 /**
  * The ledger `shard` as it stood at `commit`, every part joined and decoded by `decode`, wherever each part was then
- * (before step 4 a law's whole ledger was one part, in the CLI's folder): none when no part was there, a sentence
+ * (older revisions kept the whole ledger in the CLI's folder): none when no part was there, a sentence
  * when a part was not a ledger.
  *
- * @category rules
+ * @category programs
  */
 export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<string, V>>>) =>
   Effect.fn("ledger.joinedAt")(function* (at: {
@@ -1201,13 +1501,26 @@ export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<s
   }): Effect.fn.Return<Result.Result<O.Option<Readonly<Record<string, V>>>, string>, RepoError, Repo> {
     const parts = yield* ledgerPartsAt(at)
     if (A.isReadonlyArrayEmpty(parts)) return Result.succeed(O.none())
-    let joined: Readonly<Record<string, V>> = {}
-    for (const part of parts) {
-      const decoded = decode(part.text)
-      if (O.isNone(decoded)) return Result.fail(`${part.path} on main is not a ledger, so nothing could be compared`)
-      joined = { ...joined, ...decoded.value }
-    }
-    return Result.succeed(O.some(joined))
+    const entries = Result.all(
+      Iterable.map(parts, (part) => {
+        const decoded = decode(part.text)
+        if (O.isNone(decoded)) {
+          return Result.fail(`${part.path} on main is not a ledger, so nothing could be compared`)
+        }
+        const record: Readonly<Record<PropertyKey, V>> = decoded.value
+        return Result.succeed(
+          A.filterMap(
+            Reflect.ownKeys(record),
+            Filter.fromPredicateOption((key) =>
+              Object.prototype.propertyIsEnumerable.call(record, key)
+                ? O.some(Tuple.make(key, Reflect.get(record, key)))
+                : O.none()
+            )
+          )
+        )
+      })
+    )
+    return Result.map(entries, (parts) => O.some(R.fromEntries(A.flatten(parts))))
   })
 
 /**
@@ -1229,7 +1542,7 @@ const linesOnMain = Effect.fn("ledger.linesOnMain")(function* (
  * Whether the current tip of main holds any part of the ledger, including an empty shard.
  * An initial write requires a readable main tip and tree.
  *
- * @category rules
+ * @category programs
  */
 export const ledgerOnMain = Effect.fn("ledger.ledgerOnMain")(function* (
   shard: string
@@ -1308,7 +1621,7 @@ const readsStandingOf = Effect.fn("ledger.readsStandingOf")(function* (at: {
  * held every place they found there and the law refuses a number that is not its file's places.
  * With `keySeparator: "#@"`, Git renames the file part of each key and carries preserve the tag suffix.
  *
- * @category rules
+ * @category programs
  */
 export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input: {
   readonly path: string

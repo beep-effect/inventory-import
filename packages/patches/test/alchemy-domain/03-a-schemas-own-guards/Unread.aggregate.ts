@@ -70,10 +70,10 @@ export declare namespace Anything {
 }
 
 /** A command's guard said yes or no: which command. */
-export class Marked extends Domain.Event("Marked", { which: S.String }) {}
+class Marked extends Domain.Event("Marked", { which: S.String }) {}
 
 /** The guard said the other thing. */
-export class NotMarked extends Domain.Rejection("NotMarked", {}) {}
+class NotMarked extends Domain.Rejection("NotMarked", {}) {}
 
 /** Asks a check on a union of a number that need not be whole. */
 export class AskUnion extends Domain.Command("AskUnion", {

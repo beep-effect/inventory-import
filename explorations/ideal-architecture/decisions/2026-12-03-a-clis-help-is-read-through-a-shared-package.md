@@ -3,6 +3,8 @@ type: Decision
 title: "A CLI's help is read as data through one shared package"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/foundation/primitive/cli-help/src/HelpTree.schema.ts
 ---
 
 Asked by dialog on 2026-12-03, through the orchestrator, while building step 5 of `goals/root-scripts`. I chose; the

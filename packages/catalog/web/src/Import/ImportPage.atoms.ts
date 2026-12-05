@@ -18,12 +18,18 @@ import { isTransient } from "@inventory/client/SayError.rules"
 
 import { importTableOf, importViewOf, importViewShownOf } from "./ImportView.atoms.ts"
 
-/** What the page follows while the address names no import: nothing. */
+/**
+ * What the page follows while the address names no import: nothing.
+ *
+ * @category constants
+ */
 export const nothingToFollow = Atom.readable((): void => undefined)
 
 /**
  * Mounted by the page while the address names an import: a read of it that could not be made (the network, the server's
  * own failure) is made again by itself every half minute, and at once when the connection is back.
+ *
+ * @category constructors
  */
 export const readAgainWhenBackOf = perKey((id: ImportId) =>
   Atom.readable((get): void => {
@@ -44,11 +50,19 @@ export const readAgainWhenBackOf = perKey((id: ImportId) =>
   })
 )
 
-/** The person asked for an import to be read again: its view and its rows, whichever could not be. */
+/**
+ * The person asked for an import to be read again: its view and its rows, whichever could not be.
+ *
+ * @category constants
+ */
 export const readAgain = Atom.fnSync((id: ImportId, get) => {
   if (AsyncResult.isFailure(get.registry.get(importViewOf(id)))) importViewOf(id).askAgain(get.registry, O.none())
   if (AsyncResult.isFailure(get.registry.get(importTableOf(id)))) importTableOf(id).askAgain(get.registry, O.none())
 })
 
-/** What the steps read while the address names no import: nothing, and never asked for. */
+/**
+ * What the steps read while the address names no import: nothing, and never asked for.
+ *
+ * @category constants
+ */
 export const noImport = Atom.make(AsyncResult.initial<never, never>())

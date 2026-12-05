@@ -2,6 +2,8 @@
  * The pull requests of the repository on GitHub, through `gh`: the one open for a branch, one by number, the sweeps
  * open, opening one and writing a body. Every call `pr` makes to GitHub goes through this one service, so a test stands in for it.
  *
+ * **Details**
+ *
  * A body goes to `gh` on standard input, never in an argument: a body of any size fits, and nothing in it is read as
  * a flag. A body is written with `gh api -X PATCH …/pulls/<n> --input -` from a JSON document, so no field of the
  * body is converted the way `gh api -F` converts `true` or a number.
@@ -50,9 +52,18 @@ const PrNumberFromAddress = S.String.pipe(
   }),
   S.decodeTo(S.FiniteFromString.pipe(S.decodeTo(PrNumber)))
 )
+/**
+ * A pull request creation request
+ *
+ * @category models
+ */
 export type { NewPullRequest }
 
-/** Builds a pull request creation request. */
+/**
+ * Builds a pull request creation request.
+ *
+ * @category constructors
+ */
 export const newPullRequest = (input: (typeof NewPullRequest)["~type.make.in"]) => NewPullRequest.make(input)
 
 /** A pull request's new body. */
@@ -63,9 +74,18 @@ class BodyUpdate extends S.Opaque<BodyUpdate, { readonly brand: unique symbol }>
   }).pipe($I.annotate("BodyUpdate", { description: "A request to replace a pull request body" }))
 ) {}
 
+/**
+ * A request to replace a pull request body
+ *
+ * @category models
+ */
 export type { BodyUpdate }
 
-/** Builds a request to replace a pull request body. */
+/**
+ * Builds a request to replace a pull request body.
+ *
+ * @category constructors
+ */
 export const bodyUpdate = (input: (typeof BodyUpdate)["~type.make.in"]) => BodyUpdate.make(input)
 
 /**
@@ -99,7 +119,11 @@ export class GitHub extends Context.Service<GitHub, GitHubShape>()($I.id("GitHub
 
 const FIELDS = "number,url,body,baseRefName,headRefName"
 
-/** The label that marks a sweep's pull request, of which one at a time is open. */
+/**
+ * The label that marks a sweep's pull request, of which one at a time is open.
+ *
+ * @category constants
+ */
 export const SWEEP_LABEL = "sweep"
 
 /** The document `gh api --input -` sends to change a body. */

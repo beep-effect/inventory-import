@@ -1,6 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1), and its native Map to Effect's
- * collections (collections:check, 2026-11-29); no longer as its registry has it.
+ * Presents records using the supplied column definitions and adapts the layout to the available content width.
  *
  * @packageDocumentation
  */
@@ -20,7 +19,6 @@ import type { ColumnDef, RowData } from "@tanstack/react-table"
 import { createColumnHelper } from "@tanstack/react-table"
 import type * as React from "react"
 
-// Local change: the kit's content width is an atoms file and is read by its kind (goals/ui-grammar, step 8).
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { DataTable } from "@inventory/ui/components/data-table/data-table"
 import { DataTableCards } from "@inventory/ui/components/data-table/data-table-cards"
@@ -39,7 +37,11 @@ import { useDataTable } from "@inventory/ui/hooks/use-data-table"
  * server mode instead; its cards are `DataTableCards`.
  */
 
-/** One column of a record table. The first column is the record's name: the card's heading on a phone. */
+/**
+ * One column of a record table. The first column is the record's name: the card's heading on a phone.
+ *
+ * @category models
+ */
 export type RecordColumn<Row> = {
   id: string
   label: string
@@ -152,6 +154,11 @@ const tableColumnsOf: {
   }
 )
 
+/**
+ * Read records using the supplied columns and row presentation.
+ *
+ * @category constructors
+ */
 export function RecordsTable<Row extends RowData>(props: {
   /** What the table holds, for the scroll region and the screen reader ("Items in the system"). */
   caption: string

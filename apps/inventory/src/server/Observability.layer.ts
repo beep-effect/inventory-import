@@ -32,6 +32,8 @@ import { otlpPrefix } from "../api/Otlp.contract.ts"
  * The query parameters whose value a request's span writes as `REDACTED`: Effect's own (cloud signatures), and the
  * ones that carry user input or a model live-read payload, named by the contract that declares them. A custom list replaces Effect's, so its
  * defaults are listed first.
+ *
+ * @category layers
  */
 export const RedactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
   ...UrlParams.CurrentRedactedNames.defaultValue(),
@@ -126,6 +128,8 @@ export const requestLogging = Effect.fnUntraced(function* <E, R>(
 /**
  * Logging and error reporting for the API.
  *
+ * **Details**
+ *
  * Spans and log annotations come for free: every `Effect.fn("Name")` and every HTTP request is a span, and the
  * identity middleware stamps every span and log line inside a request with the actor and organization ids (never a
  * name). This layer decides the rest from two settings (src/server/Settings.config.ts):
@@ -154,6 +158,8 @@ export const requestLogging = Effect.fnUntraced(function* <E, R>(
  * OTLP and Effect DevTools. DevTools in development, with EFFECT_DEVTOOLS_URL, delivered every span of 8 requests
  * out of 8. The browser has its own client (src/web/Telemetry/DevTools.layer.ts, VITE_EFFECT_DEVTOOLS), and the Node
  * tests take one when EFFECT_DEVTOOLS_URL is set in the shell (test/server/support/app.ts).
+ *
+ * @category layers
  */
 export const layer = (options: { readonly production: boolean }) =>
   Layer.mergeAll(

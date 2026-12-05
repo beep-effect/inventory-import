@@ -29,6 +29,8 @@ const sameFilters = S.toEquivalence(ViewState.fields.filters)
 /**
  * Who answered and the line under it, as the conversation keeps them: who answered as its case, with the reason no
  * model answered, or with what the model said it could not do.
+ *
+ * @category getters
  */
 export const whoAnswered = (answer: {
   readonly answeredBy: AnsweredBy
@@ -41,7 +43,11 @@ export const whoAnswered = (answer: {
   })
 })
 
-/** The parts of a TanStack table the assistant reads and writes: the table's own state, never a copy of it. */
+/**
+ * The parts of a TanStack table the assistant reads and writes: the table's own state, never a copy of it.
+ *
+ * @category models
+ */
 export type AssistedTable = {
   readonly atoms: {
     readonly sorting: { get(): ReadonlyArray<{ readonly id: string; readonly desc: boolean }> }
@@ -63,9 +69,63 @@ type TableView = {
   }
 }
 
-/** Reads and writes the parts of a table's view the assistant may change. */
+/**
+ * Reads and writes the parts of a table's view the assistant may change.
+ *
+ * @category converting
+ */
 export const tableView: {
+  /**
+   * Data-last. Ignoring search changes on a table without search.
+   *
+   * **Example** (Ignoring search changes on a table without search)
+   *
+   * ```ts
+   * import { tableView } from "@inventory/catalog-web/Assistant/TableView.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   *
+   * let search = "bolt"
+   * const table = {
+   *   atoms: {
+   *     sorting: { get: () => [] }, columnFilters: { get: () => [] },
+   *     columnVisibility: { get: () => ({}) }, globalFilter: { get: () => search }
+   *   },
+   *   setSorting: () => {}, setColumnFilters: () => {}, setColumnVisibility: () => {},
+   *   setGlobalFilter: (next: string) => { search = next }
+   * }
+   *
+   * const adapter = tableView(false)(table)
+   * const before = adapter.read()
+   * adapter.write(before, ViewState.make({ ...before, search: "nut" }))
+   * search // => "bolt"
+   * ```
+   */
   (searchable: boolean): (table: AssistedTable) => TableView
+  /**
+   * Data-first. Applying a search to a searchable table.
+   *
+   * **Example** (Applying a search to a searchable table)
+   *
+   * ```ts
+   * import { tableView } from "@inventory/catalog-web/Assistant/TableView.rules"
+   * import { ViewState } from "@inventory/catalog-web/Assistant/values/ViewState.value"
+   *
+   * let search = "bolt"
+   * const table = {
+   *   atoms: {
+   *     sorting: { get: () => [] }, columnFilters: { get: () => [] },
+   *     columnVisibility: { get: () => ({}) }, globalFilter: { get: () => search }
+   *   },
+   *   setSorting: () => {}, setColumnFilters: () => {}, setColumnVisibility: () => {},
+   *   setGlobalFilter: (next: string) => { search = next }
+   * }
+   *
+   * const adapter = tableView(table, true)
+   * const before = adapter.read()
+   * adapter.write(before, ViewState.make({ ...before, search: "nut" }))
+   * search // => "nut"
+   * ```
+   */
   (table: AssistedTable, searchable: boolean): TableView
 } = dual(2, (table: AssistedTable, searchable: boolean): TableView => ({
   read: (): ViewState => {
@@ -92,7 +152,11 @@ export const tableView: {
   })
 }))
 
-/** The requests offered under the prompt: one sort, one filter and one hidden column the table allows, and "Clear". */
+/**
+ * The requests offered under the prompt: one sort, one filter and one hidden column the table allows, and "Clear".
+ *
+ * @category getters
+ */
 export const suggestionsFor = (columns: ColumnCatalog): ReadonlyArray<string> => [
   ...O.match(
     A.findFirst(columns, (column) => column.sortable && ColumnType.is.Text(column.type)),

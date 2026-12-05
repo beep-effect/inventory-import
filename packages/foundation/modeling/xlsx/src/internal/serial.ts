@@ -57,7 +57,11 @@ const civilFromDays = (days: number): readonly [year: number, month: number, day
 
 const EPOCH_1900 = daysFromCivil(1900, 1, 1)
 
-/** The gap between the two date systems, in 1900-system serials. */
+/**
+ * The gap between the two date systems, in 1900-system serials.
+ *
+ * @category constants
+ */
 export const DAYS_1904 = 1462
 
 /** A serial cut to the 15 significant digits a workbook stores, so 0.6041666666666666 is 14:30 and not 14:29:59. */
@@ -87,7 +91,10 @@ const serialTime = (serial: number) => {
   return { days, hour, minute, second, fraction }
 }
 
-/** The calendar fields of a serial in a date system. `serial` is 0 or more. */
+/** The calendar fields of a serial in a date system. `serial` is 0 or more.
+ *
+ * @category converting
+ */
 export const partsOf = (input: { readonly serial: number; readonly date1904: boolean }): SerialParts => {
   const time = serialTime(input.serial)
   const count = input.date1904 ? time.days + DAYS_1904 : time.days
@@ -120,7 +127,10 @@ const serialDay = (parts: CivilDate): O.Option<number> => {
   return gregorianSerialDay(parts)
 }
 
-/** The serial of calendar fields in a date system, or None when the sheet's calendar has no such moment. */
+/** The serial of calendar fields in a date system, or None when the sheet's calendar has no such moment.
+ *
+ * @category converting
+ */
 export const serialOf = (input: {
   readonly parts: CivilDate & Pick<SerialParts, "hour" | "minute" | "second">
   readonly date1904: boolean
@@ -133,7 +143,11 @@ export const serialOf = (input: {
   return days < 0 ? O.none() : O.some(days + time)
 }
 
-/** Round calendar parts to a whole second for display, carrying across midnight when needed. */
+/**
+ * Round calendar parts to a whole second for display, carrying across midnight when needed.
+ *
+ * @category converting
+ */
 export const roundedParts = (input: { readonly parts: SerialParts; readonly date1904: boolean }): SerialParts => {
   const { parts, date1904 } = input
   if (parts.fraction < 0.5) return parts

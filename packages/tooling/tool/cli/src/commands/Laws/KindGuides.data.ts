@@ -3,6 +3,8 @@
  * both on the map page, and refuses a file that is not there or not of its kind and a law that `bun run beep laws`
  * does not have.
  *
+ * **Details**
+ *
  * Both are this record beside `kinds`, not fields of a kind, keyed by the same closed list of
  * endings (`KindEnding`), so the type-check still refuses a kind with no guide, the registry's header still names no
  * file by its path, and a lane that changes what a kind holds does not meet a lane that changes its example on one
@@ -18,8 +20,9 @@
 
 import * as O from "effect/Option"
 
+import type { KindEnding } from "@beep/doc-model/KindEnding.schema"
+
 import { KindGuide } from "./KindGuides.schema.ts"
-import type { KindEnding } from "./Kinds.schema.ts"
 
 // The laws that hold every kind's file: its ending and layer (block-files) and who may import it (boundaries).
 const placed = ["block-files", "boundaries"] as const
@@ -35,7 +38,7 @@ const componentLaws = ["component-names", "props-types", "event-props", "ref-cal
 /**
  * The guide of every kind, by its ending.
  *
- * @category data
+ * @category constants
  */
 export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
   id: KindGuide.make({

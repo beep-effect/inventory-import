@@ -3,6 +3,8 @@
  * file of a package its `exports` open for a module; whether a release's declarations hold a block; and the sentences
  * said.
  *
+ * **Details**
+ *
  * A block is a name the code reads in a module of Alchemy: `Decision` for `Domain.Decision` (a namespace import),
  * `probe` for `import { probe } from "@alchemy.run/domain/Story"`, and a second name where the first is itself a module
  * (`Domain.Decision.make`, when the release exports `Decision` as a module). A module imported for nothing more is a
@@ -14,6 +16,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -44,6 +47,16 @@ const textOf: {
 } = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 const childrenOf = (node: Node): ReadonlyArray<Node> =>
   A.flatMap(R.values(node), (value) => (isNode(value) ? [value] : nodesOf(value)))
+/** Walk the AST in preorder with each node's immediate parent. */
+const walk = function* (program: Node): Iterable<{ readonly node: Node; readonly parent: O.Option<Node> }> {
+  const pending = [{ node: program, parent: O.none<Node>() }]
+  for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
+    yield current
+    const parent = O.some(current.node)
+    for (const node of A.reverse(childrenOf(current.node))) pending.push({ node, parent })
+  }
+}
+
 /** An identifier's name, or a string literal's value (`export { a as "b" }`). */
 const nameIn = (node: O.Option<Node>): O.Option<string> =>
   O.flatMap(node, (named) => O.orElse(textOf(named, "name"), () => textOf(named, "value")))
@@ -52,7 +65,16 @@ const nameIn = (node: O.Option<Node>): O.Option<string> =>
  * The package a specifier names and the subpath asked of its `exports`, when it is one of Alchemy's: `alchemy` and
  * every `@alchemy.run/*`.
  *
- * @example alchemyModule("@alchemy.run/domain/Story") // some({ name: "@alchemy.run/domain", subpath: "./Story" })
+ * **Example** (Separating an Alchemy package from its subpath)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { alchemyModule } from "./AlchemyCeiling.rules.ts"
+ *
+ * alchemyModule("@alchemy.run/domain/Story") // => O.some({ name: "@alchemy.run/domain", subpath: "./Story" })
+ * ```
+ *
+ * @category getters
  */
 export const alchemyModule = (specifier: string): O.Option<{ readonly name: string; readonly subpath: string }> => {
   const parts = Str.split(specifier, "/")
@@ -94,10 +116,34 @@ const patternOrder = Order.mapInput(
  * the pattern with the longest prefix, its `*` replaced; none when no key opens it or the key closes it (`null`).
  * A target that names a `.js` file names its `.d.ts`.
  *
- * @example exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // some("lib/Story.d.ts")
+ * @category getters
  */
 export const exportTarget: {
+  /**
+   * Data-last. Looking up an unexported subpath.
+   *
+   * **Example** (Looking up an unexported subpath)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { exportTarget } from "./AlchemyCeiling.rules.ts"
+   *
+   * exportTarget("./Other")({ "./Story": "./Story.ts" }) // => O.none()
+   * ```
+   */
   (subpath: string): (exports: unknown) => O.Option<string>
+  /**
+   * Data-first. Resolving a wildcard type export.
+   *
+   * **Example** (Resolving a wildcard type export)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { exportTarget } from "./AlchemyCeiling.rules.ts"
+   *
+   * exportTarget({ "./*": { types: "./lib/*.d.ts" } }, "./Story") // => O.some("lib/Story.d.ts")
+   * ```
+   */
   (exports: unknown, subpath: string): O.Option<string>
 } = dual(2, (exports: unknown, subpath: string): O.Option<string> => {
   const opened = (target: O.Option<string>) =>
@@ -134,58 +180,65 @@ const memberPaths = ({
 }: {
   readonly program: Node
   readonly namespaces: R.ReadonlyRecord<string, string>
-}): ReadonlyArray<Read> => {
-  const found: Array<Read> = []
-  const visit = ({ node, parent }: { readonly node: Node; readonly parent: O.Option<Node> }): void => {
-    const pair = O.flatMap(
-      O.liftPredicate(node, (candidate) => candidate.type === "MemberExpression" && candidate["computed"] !== true),
-      (member) =>
-        O.all({
-          from: childOf(member, "object"),
-          name: nameIn(childOf(member, "property"))
-        })
-    )
-    const qualified = O.flatMap(
-      O.liftPredicate(node, (candidate) => candidate.type === "TSQualifiedName"),
-      (name) => O.all({ from: childOf(name, "left"), name: nameIn(childOf(name, "right")) })
-    )
-    O.map(
-      O.orElse(pair, () => qualified),
-      ({ from, name }) =>
-        O.map(
-          O.flatMap(
-            O.filter(textOf(from, "name"), () => from.type === syntaxNodeTypes.Identifier),
-            (local) => R.get(namespaces, local)
-          ),
-          (module) => {
-            const next = O.flatMap(
-              O.filter(parent, (above) => {
-                const inner = above.type === "MemberExpression" ? above["object"] : above["left"]
-                return inner === node && (above.type === "TSQualifiedName" || above["computed"] !== true)
-              }),
-              (above) => nameIn(childOf(above, above.type === "MemberExpression" ? "property" : "right"))
-            )
-            found.push({ module, path: O.match(next, { onNone: () => [name], onSome: (second) => [name, second] }) })
-          }
+}): ReadonlyArray<Read> =>
+  A.fromIterable(
+    Iterable.filterMap(
+      walk(program),
+      Filter.fromPredicateOption(({ node, parent }): O.Option<Read> => {
+        const pair = O.flatMap(
+          O.liftPredicate(node, (candidate) => candidate.type === "MemberExpression" && candidate["computed"] !== true),
+          (member) =>
+            O.all({
+              from: childOf(member, "object"),
+              name: nameIn(childOf(member, "property"))
+            })
         )
+        const qualified = O.flatMap(
+          O.liftPredicate(node, (candidate) => candidate.type === "TSQualifiedName"),
+          (name) => O.all({ from: childOf(name, "left"), name: nameIn(childOf(name, "right")) })
+        )
+        return O.flatMap(
+          O.orElse(pair, () => qualified),
+          ({ from, name }) =>
+            O.map(
+              O.flatMap(
+                O.filter(textOf(from, "name"), () => from.type === syntaxNodeTypes.Identifier),
+                (local) => R.get(namespaces, local)
+              ),
+              (module) => {
+                const next = O.flatMap(
+                  O.filter(parent, (above) => {
+                    const inner = above.type === "MemberExpression" ? above["object"] : above["left"]
+                    return inner === node && (above.type === "TSQualifiedName" || above["computed"] !== true)
+                  }),
+                  (above) => nameIn(childOf(above, above.type === "MemberExpression" ? "property" : "right"))
+                )
+                return { module, path: O.match(next, { onNone: () => [name], onSome: (second) => [name, second] }) }
+              }
+            )
+        )
+      })
     )
-    for (const below of childrenOf(node)) visit({ node: below, parent: O.some(node) })
-  }
-  visit({ node: program, parent: O.none() })
-  return found
-}
+  )
 
 /**
  * The blocks of Alchemy one file imports: each name imported or re-exported from a module of Alchemy, the names read
  * off a namespace import, and a module imported for nothing more.
  *
- * @example blocksIn({ file: "a.ts", source: 'import * as D from "@alchemy.run/domain"\nD.Decision' })
+ * **Example** (Reading a domain block through its imported namespace)
+ *
+ * ```ts
+ * import { blocksIn } from "./AlchemyCeiling.rules.ts"
+ *
+ * const source = 'import * as D from "@alchemy.run/domain"\nD.Decision'
+ * blocksIn({ file: "sample.ts", source }) // => [{ module: "@alchemy.run/domain", path: [] }, { module: "@alchemy.run/domain", path: ["Decision"] }]
+ * ```
+ *
+ * @category getters
  */
 export const blocksIn = ({ file, source }: { readonly file: string; readonly source: string }): ReadonlyArray<Read> => {
   const parsed = parseSync(file, source, { sourceType: "module", lang: Str.endsWith(".tsx")(file) ? "tsx" : "ts" })
   const program: Node = { ...parsed.program, type: "Program" }
-  const reads: Array<Read> = []
-  const namespaces: Record<string, string> = {}
   const named = A.filter(
     A.filterMap(
       nodesOf(program["body"]),
@@ -195,46 +248,67 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
     ),
     ({ module }) => O.isSome(alchemyModule(module))
   )
-  for (const { statement, module } of named) {
-    const specifiers = nodesOf(statement["specifiers"])
-    if (statement.type === "ExportAllDeclaration" || !A.isReadonlyArrayNonEmpty(specifiers)) {
-      reads.push({ module, path: [] })
-      continue
-    }
-    for (const specifier of specifiers) {
-      if (specifier.type === "ImportNamespaceSpecifier") {
-        O.map(nameIn(childOf(specifier, "local")), (local) => {
-          namespaces[local] = module
-        })
-        reads.push({ module, path: [] })
-      } else if (specifier.type === "ImportDefaultSpecifier") {
-        reads.push({ module, path: ["default"] })
-      } else {
+  const specifiersOf = ({ statement }: (typeof named)[number]) => nodesOf(statement["specifiers"])
+  const namespaces = R.fromEntries(
+    A.flatMap(named, (entry) =>
+      entry.statement.type === "ExportAllDeclaration"
+        ? []
+        : A.filterMap(
+            specifiersOf(entry),
+            Filter.fromPredicateOption((specifier): O.Option<readonly [string, string]> =>
+              specifier.type === "ImportNamespaceSpecifier"
+                ? O.map(
+                    O.filter(nameIn(childOf(specifier, "local")), (local) => local !== "__proto__"),
+                    (local) => [local, entry.module]
+                  )
+                : O.none()
+            )
+          )
+    )
+  )
+  const reads = A.flatMap(named, (entry): ReadonlyArray<Read> => {
+    const { statement, module } = entry
+    const specifiers = specifiersOf(entry)
+    if (statement.type === "ExportAllDeclaration" || A.isReadonlyArrayEmpty(specifiers)) return [{ module, path: [] }]
+    return A.filterMap(
+      specifiers,
+      Filter.fromPredicateOption((specifier): O.Option<Read> => {
+        if (specifier.type === "ImportNamespaceSpecifier") return O.some({ module, path: [] })
+        if (specifier.type === "ImportDefaultSpecifier") return O.some({ module, path: ["default"] })
         const key = statement.type === "ImportDeclaration" ? "imported" : "local"
-        O.map(nameIn(childOf(specifier, key)), (name) => reads.push({ module, path: [name] }))
-      }
-    }
-  }
-  const dynamic: Array<Read> = []
-  const findDynamic = (node: Node): void => {
-    if (node.type === "ImportExpression")
-      O.map(
-        O.filter(O.flatMap(childOf(node, "source"), textOf("value")), (module) => O.isSome(alchemyModule(module))),
-        (module) => dynamic.push({ module, path: [] })
-      )
-    for (const below of childrenOf(node)) findDynamic(below)
-  }
-  findDynamic(program)
+        return O.map(nameIn(childOf(specifier, key)), (name) => ({ module, path: [name] }))
+      })
+    )
+  })
+  const dynamic = Iterable.filterMap(
+    walk(program),
+    Filter.fromPredicateOption(({ node }): O.Option<Read> =>
+      node.type === "ImportExpression"
+        ? O.map(
+            O.filter(O.flatMap(childOf(node, "source"), textOf("value")), (module) => O.isSome(alchemyModule(module))),
+            (module) => ({ module, path: [] })
+          )
+        : O.none()
+    )
+  )
   return A.appendAll(A.appendAll(reads, memberPaths({ program, namespaces })), dynamic)
 }
 
 const keyOf = (read: Read): string => `${read.module}\u0000${A.join(read.path, ".")}`
 
-/** A block's words: the module, then the names read in it. */
+/**
+ * A block's words: the module, then the names read in it.
+ *
+ * @category formatting
+ */
 export const blockWords = (block: Read): string =>
   A.isReadonlyArrayNonEmpty(block.path) ? `${block.module} ${A.join(block.path, ".")}` : block.module
 
-/** The blocks of every file put together, each once with the files that import it, in the order of their words. */
+/**
+ * The blocks of every file put together, each once with the files that import it, in the order of their words.
+ *
+ * @category getters
+ */
 export const blocksOf = (
   files: ReadonlyArray<{ readonly file: string; readonly reads: ReadonlyArray<Read> }>
 ): ReadonlyArray<AlchemyBlock> => {
@@ -257,7 +331,11 @@ export const blocksOf = (
   )
 }
 
-/** The files of one release that declarations are read from, by their path inside the package. */
+/**
+ * The files of one release that declarations are read from, by their path inside the package.
+ *
+ * @category models
+ */
 export interface ReleaseFiles {
   readonly release: AlchemyRelease
   readonly files: R.ReadonlyRecord<string, string>
@@ -281,7 +359,11 @@ declare namespace Manifest {
 
 const decodeManifest = S.decodeUnknownOption(S.fromJsonString(Manifest))
 
-/** Whether a file of a package is one the ceiling reads: declarations, sources and manifests. */
+/**
+ * Whether a file of a package is one the ceiling reads: declarations, sources and manifests.
+ *
+ * @category predicates
+ */
 export const isDeclarationFile = (path: string): boolean =>
   Str.endsWith(".d.ts")(path) || Str.endsWith(".ts")(path) || Str.endsWith(".d.mts")(path) || path === "package.json"
 
@@ -289,6 +371,8 @@ export const isDeclarationFile = (path: string): boolean =>
  * Reads whether releases hold each block: every release's files in one project in memory (so one package's
  * declarations reach a sibling's), each module's exports read by TypeScript's checker. A block whose package is not
  * among the releases is not judged here.
+ *
+ * @category getters
  */
 export const gapsIn = ({
   releases,
@@ -370,7 +454,11 @@ export const gapsIn = ({
   )
 }
 
-/** One gap, as a line of the report: what is missing, then where the code imports it. */
+/**
+ * One gap, as a line of the report: what is missing, then where the code imports it.
+ *
+ * @category formatting
+ */
 export const gapLine = (gap: CeilingGap): string => {
   const where = O.match(A.head(gap.block.files), {
     onNone: () => "",
@@ -381,7 +469,11 @@ export const gapLine = (gap: CeilingGap): string => {
   return `  not held: ${blockWords(gap.block)}: ${why}${where}`
 }
 
-/** The releases read, in words: `@alchemy.run/domain 2.0.0-beta.88`, joined. */
+/**
+ * The releases read, in words: `@alchemy.run/domain 2.0.0-beta.88`, joined.
+ *
+ * @category formatting
+ */
 export const releasesWords = (releases: ReadonlyArray<AlchemyRelease>): string =>
   A.join(
     A.map(releases, (release) => `${release.name} ${release.version}`),
@@ -392,6 +484,8 @@ export const releasesWords = (releases: ReadonlyArray<AlchemyRelease>): string =
  * The closing sentence. For npm's newest releases: every block held and the way out open, or how many are not and the
  * pin stays. For the releases installed, which the code type-checks against: every block held, or the count of the
  * command's own mistakes.
+ *
+ * @category formatting
  */
 export const ceilingSentence = (input: {
   readonly installed: boolean

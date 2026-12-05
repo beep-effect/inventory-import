@@ -15,7 +15,7 @@ import { catalogTables } from "./internal/catalogTables.ts"
 /**
  * Collect the schema-derived and declared predicates for every stored catalog row.
  *
- * @category rules
+ * @category getters
  */
 export const catalogViolationRules = () =>
   A.flatMap(R.keys(catalogRows), (name) => rowRules({ table: catalogTables[name], row: catalogRows[name] }))

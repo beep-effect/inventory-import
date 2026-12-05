@@ -15,6 +15,10 @@ import { RepositoryName } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A commit, as its full hex id
+ *
+ * **Details**
+ *
  * A commit, as its full 40-digit hex id.
  *
  * @category models
@@ -24,10 +28,19 @@ export const CommitId = S.String.check(
 ).pipe(S.brand("CommitId"), $I.annotate("CommitId", { description: "A commit, as its full hex id" }))
 export type CommitId = typeof CommitId.Type
 export declare namespace CommitId {
+  /**
+   * The encoded form accepted by the `CommitId` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * How a check run ended
+ *
+ * **Details**
+ *
  * How a check run ended; "Unknown" when its result was not read.
  *
  * @category models
@@ -37,10 +50,19 @@ export const Conclusion = LiteralKit(["Success", "Failure", "Cancelled", "Skippe
 )
 export type Conclusion = typeof Conclusion.Type
 export declare namespace Conclusion {
+  /**
+   * The encoded form accepted by the `Conclusion` schema.
+   *
+   * @category models
+   */
   export type Encoded = Conclusion
 }
 
 /**
+ * One check run
+ *
+ * **Details**
+ *
  * One check run of a merge's pull request.
  *
  * @category models
@@ -52,8 +74,12 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
   }).pipe($I.annotate("CheckRun", { description: "One check run" }))
 ) {}
 
-/** `CheckRun` on the wire. */
 export declare namespace CheckRun {
+  /**
+   * `CheckRun` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly conclusion: Conclusion.Encoded
@@ -68,6 +94,10 @@ const repository = RepositoryName.pipe(S.annotateKey({ description: "The reposit
 const merge = CommitId.pipe(S.annotateKey({ description: "The merge commit on the main line" }))
 
 /**
+ * A merge to the main line
+ *
+ * **Details**
+ *
  * A merge to the main line, its pull request and its check runs.
  *
  * @category models
@@ -86,8 +116,12 @@ export class Merge extends S.Opaque<Merge, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Merge", { description: "A merge to the main line" }))
 ) {}
 
-/** `Merge` on the wire. */
 export declare namespace Merge {
+  /**
+   * `Merge` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Merge"
     readonly repository: string
@@ -99,7 +133,7 @@ export declare namespace Merge {
 }
 
 /**
- * Lines a merge added that a later commit rewrote.
+ * Lines a merge added that a later commit rewrote
  *
  * @category models
  */
@@ -114,8 +148,12 @@ export class Rework extends S.Opaque<Rework, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Rework", { description: "Lines a merge added that a later commit rewrote" }))
 ) {}
 
-/** `Rework` on the wire. */
 export declare namespace Rework {
+  /**
+   * `Rework` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Rework"
     readonly repository: string
@@ -127,7 +165,7 @@ export declare namespace Rework {
 }
 
 /**
- * A merge undone by a revert.
+ * A merge undone by a revert
  *
  * @category models
  */
@@ -140,8 +178,12 @@ export class Revert extends S.Opaque<Revert, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Revert", { description: "A merge undone by a revert" }))
 ) {}
 
-/** `Revert` on the wire. */
 export declare namespace Revert {
+  /**
+   * `Revert` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Revert"
     readonly repository: string
@@ -151,6 +193,10 @@ export declare namespace Revert {
 }
 
 /**
+ * A unit of work the repository declares
+ *
+ * **Details**
+ *
  * A unit of work, of a kind the repository declares (an exploration, a goal, a step): one neutral record, so the
  * model names no repository's own things.
  *
@@ -173,8 +219,12 @@ export class UnitOfWork extends S.Opaque<UnitOfWork, { readonly brand: unique sy
   }).pipe($I.annotate("UnitOfWork", { description: "A unit of work the repository declares" }))
 ) {}
 
-/** `UnitOfWork` on the wire. */
 export declare namespace UnitOfWork {
+  /**
+   * `UnitOfWork` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unit"
     readonly repository: string
@@ -236,7 +286,7 @@ export declare namespace DecisionOutcome {
 }
 
 /**
- * A row of the Outcome layer.
+ * A row of the Outcome layer
  *
  * @category models
  */
@@ -245,5 +295,10 @@ export const Outcome = OutcomeKind.mapMembers(() =>
 ).pipe(S.toTaggedUnion("kind"), $I.annotate("Outcome", { description: "A row of the Outcome layer" }))
 export type Outcome = typeof Outcome.Type
 export declare namespace Outcome {
+  /**
+   * The encoded form accepted by the `Outcome` schema.
+   *
+   * @category models
+   */
   export type Encoded = Merge.Encoded | Rework.Encoded | Revert.Encoded | UnitOfWork.Encoded | DecisionOutcome.Encoded
 }

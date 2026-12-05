@@ -127,6 +127,7 @@
         "oxlint",
         "oxlint-tsgolint",
         "pg",
+        "playwright-core",
         "radix-ui",
         "react",
         "react-day-picker",

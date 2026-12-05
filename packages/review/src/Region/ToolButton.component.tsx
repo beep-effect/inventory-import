@@ -8,7 +8,11 @@
 import { Button } from "@inventory/ui/components/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-/** What a toolbar button is given: a button's own props, its label and tooltip, and whether the page is narrow. */
+/**
+ * What a toolbar button is given: a button's own props, its label and tooltip, and whether the page is narrow.
+ *
+ * @category models
+ */
 export type ToolButtonProps = Omit<React.ComponentProps<typeof Button>, "variant" | "size"> & {
   readonly label: string
   /** The tooltip, when it says more than the label (a shortcut, the step it would undo). */
@@ -21,6 +25,8 @@ export type ToolButtonProps = Omit<React.ComponentProps<typeof Button>, "variant
 /**
  * An icon button in the table's toolbar: the icon alone, its words in a tooltip and for a screen reader. `disabled`
  * keeps it in the tab order (`aria-disabled`) so its tooltip can still say why nothing happens.
+ *
+ * @category constructors
  */
 export function ToolButton({
   label,

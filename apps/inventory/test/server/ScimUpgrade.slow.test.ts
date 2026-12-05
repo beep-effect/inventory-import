@@ -74,6 +74,7 @@ import {
   testOrigin,
   testSettings
 } from "./support/app.ts"
+import { checkBrowserHandoff } from "./support/scim/browserHandoff.ts"
 import { pressed } from "./support/press.ts"
 import { productRows, seedLegacyCatalog } from "./support/scim/legacy.ts"
 import { modelTransport } from "./support/scim/model.ts"
@@ -721,6 +722,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(signedIn.status).toBe(200)
       const current = yield* Effect.promise(() => signedIn.json())
       expect(current).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+      yield* checkBrowserHandoff({ site: trial, cookie: signedInCookie })
     }),
     60000
   )

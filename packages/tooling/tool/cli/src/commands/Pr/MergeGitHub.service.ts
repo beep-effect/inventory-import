@@ -4,6 +4,8 @@
  * for a run, where the pull request stands in the merge queue, and the merge or the enqueue. Every call the gate makes
  * to GitHub goes through this one service, so a test stands in for it and no test merges anything.
  *
+ * **Details**
+ *
  * Whether the base has a merge queue is read from the pull request's `isMergeQueueEnabled`. Where it has one, the gate
  * adds the pull request to it with GitHub's `enqueuePullRequest`, naming the head it checked as `expectedHeadOid`; the
  * queue's own settings decide how it lands. `gh pr merge` is not used there: on a base with a merge queue it asks for

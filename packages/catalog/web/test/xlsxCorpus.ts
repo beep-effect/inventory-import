@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -70,15 +71,7 @@ export const built = (input: {
   return Stream.fromIterable(A.map(parts, ([path, text]) => Zip.file(path, text))).pipe(
     Stream.pipeThroughChannel(Zip.encode()),
     Stream.runCollect,
-    Effect.map((chunks) => {
-      const out = new Uint8Array(A.reduce(chunks, 0, (n, chunk) => n + chunk.length))
-      let at = 0
-      for (const chunk of chunks) {
-        out.set(chunk, at)
-        at += chunk.length
-      }
-      return out
-    }),
+    Effect.map(Bytes.concat),
     Effect.orDie
   )
 }

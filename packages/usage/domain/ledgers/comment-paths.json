@@ -1,9 +1,0 @@
-{
-  "packages/usage/domain/src/Allowance/Allowance.aggregate.ts": 1,
-  "packages/usage/domain/src/Allowance/Allowance.rejection.ts": 1,
-  "packages/usage/domain/src/Allowance/commands/TakeCall.command.ts": 2,
-  "packages/usage/domain/src/UsageMember.api.ts": 1,
-  "packages/usage/domain/test/Usage.verify.test.ts": 1,
-  "packages/usage/domain/test/inProcess.ts": 2,
-  "packages/usage/domain/vitest.config.ts": 1
-}

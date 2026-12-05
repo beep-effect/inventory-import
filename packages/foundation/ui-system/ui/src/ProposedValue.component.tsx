@@ -18,7 +18,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./components/tooltip.ts
 import { ChangeState } from "./values/ChangeState.value.ts"
 import { ProposalSource } from "./values/ProposalSource.value.ts"
 
-/** What `ProposedValueSource` takes: the source the caller names, or none. */
+/**
+ * What `ProposedValueSource` takes: an optional source and overrides for the screen-reader text and hover tip.
+ *
+ * @category models
+ */
 export type ProposedValueSourceProps = {
   readonly source: ProposalSource | undefined
   readonly words?: { readonly hidden: string; readonly tip?: string } | undefined
@@ -26,8 +30,10 @@ export type ProposedValueSourceProps = {
 
 /**
  * The mark beside a proposed value that says who is behind it, with the words on hover and for a screen reader: a
- * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and nothing to see for a
- * fixed rule (its words are still read out). The words come from the source the caller passes, never assumed.
+ * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and screen-reader text alone for a
+ * fixed rule or a person's proposal. The caller can replace the default screen-reader text and optionally the hover tip.
+ *
+ * @category constructors
  */
 export function ProposedValueSource(props: ProposedValueSourceProps) {
   const source = O.fromUndefinedOr(props.source)
@@ -62,7 +68,11 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
   })
 }
 
-/** What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken. */
+/**
+ * What `ProposedValueChip` takes: the new value, and whether it waits for the person or was taken.
+ *
+ * @category models
+ */
 export type ProposedValueChipProps = {
   readonly children: React.ReactNode
   readonly state?: Exclude<ChangeState, "Applied">
@@ -72,6 +82,8 @@ export type ProposedValueChipProps = {
  * The new value of a change, in one of its states. `Proposed` is not applied yet: an outlined chip, no colour.
  * `Accepted` is what the person took: green with a tick. Never colour alone: the outline, the tick and the hidden
  * word differ too.
+ *
+ * @category constructors
  */
 export function ProposedValueChip(props: ProposedValueChipProps) {
   return O.exists(O.fromUndefinedOr(props.state), ChangeState.is.Accepted) ? (
@@ -87,7 +99,11 @@ export function ProposedValueChip(props: ProposedValueChipProps) {
   )
 }
 
-/** What `ProposedValue` takes: the file's value, the value that would be imported, and how the change stands. */
+/**
+ * What `ProposedValue` takes: the file's value, the value that would be imported, and how the change stands.
+ *
+ * @category models
+ */
 export type ProposedValueProps = {
   readonly from: React.ReactNode
   readonly to: React.ReactNode
@@ -106,9 +122,13 @@ export type ProposedValueProps = {
  * `<del>` and `<ins>`, with hidden "was" and "now" because most screen readers do not announce those elements.
  * It only shows the change; accepting or rejecting happens in a row action or a group heading.
  *
+ * **Details**
+ *
  * `state` picks the look a review table uses: `Proposed` waits for the person (an outlined chip after an arrow),
  * `Applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`ProposedValueSource`): a
  * sparkle only when the caller says a model made it.
+ *
+ * @category constructors
  */
 export function ProposedValue(props: ProposedValueProps) {
   const mark = props.source === undefined ? null : <ProposedValueSource source={props.source} />

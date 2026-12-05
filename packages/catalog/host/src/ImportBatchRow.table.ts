@@ -14,7 +14,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * A projected confirm, with counts populated when the item write or take-back finishes.
  *
- * @category tables
+ * @category models
  */
 export const importBatchRow = sqliteTable(
   "importBatchRow",

@@ -17,6 +17,10 @@ import { Cursor, Source } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * One file of a source, and where its last capture ended
+ *
+ * **Details**
+ *
  * One file of a source, and where the last capture of it ended, if it was captured before.
  *
  * @category models
@@ -32,8 +36,12 @@ export class ReadRequest extends S.Opaque<ReadRequest, { readonly brand: unique 
   }).pipe($I.annotate("ReadRequest", { description: "One file of a source, and where its last capture ended" }))
 ) {}
 
-/** `ReadRequest` on the wire. */
 export declare namespace ReadRequest {
+  /**
+   * `ReadRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly source: Source.Encoded
     readonly file: string
@@ -42,6 +50,10 @@ export declare namespace ReadRequest {
 }
 
 /**
+ * New bytes of a file
+ *
+ * **Details**
+ *
  * New bytes of a file, as the harness wrote them, and the part of the file they are.
  *
  * @category models
@@ -53,8 +65,12 @@ export class Chunk extends S.Opaque<Chunk, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Chunk", { description: "New bytes of a file" }))
 ) {}
 
-/** `Chunk` on the wire. */
 export declare namespace Chunk {
+  /**
+   * `Chunk` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly cursor: Cursor.Encoded
     readonly bytes: Uint8Array
@@ -62,6 +78,10 @@ export declare namespace Chunk {
 }
 
 /**
+ * The files of a source that belong to an enrolled repository
+ *
+ * **Details**
+ *
  * The files of a source that belong to an enrolled repository, and how many sessions it could not tell the
  * repository of. Those are left out and counted, never guessed.
  *
@@ -80,8 +100,12 @@ export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique 
   }).pipe($I.annotate("SourceFiles", { description: "The files of a source that belong to an enrolled repository" }))
 ) {}
 
-/** `SourceFiles` on the wire. */
 export declare namespace SourceFiles {
+  /**
+   * `SourceFiles` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
     readonly unjudged: number

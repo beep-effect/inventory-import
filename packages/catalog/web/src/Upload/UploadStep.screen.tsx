@@ -57,12 +57,19 @@ const samples = [
   { name: "items_clean.csv", href: "/samples/items_clean.csv" }
 ] as const
 
+/**
+ * The permissions that control the upload stage and its read-only view.
+ *
+ * @category models
+ */
 export type UploadStepProps = { readonly canImport: boolean; readonly viewOnly: boolean }
 
 /**
  * The first screen: choose or drop a file, or take the sample list, which goes through the same code. The chosen
  * file is kept in this browser until the server has it all (`useSavedProgress`): a reload or a closed tab in the
  * middle of an upload offers Continue, which reads the same file again, instead of asking for it again.
+ *
+ * @category constructors
  */
 export function UploadStep(props: UploadStepProps) {
   const state = useAtomValue(uploadState)
