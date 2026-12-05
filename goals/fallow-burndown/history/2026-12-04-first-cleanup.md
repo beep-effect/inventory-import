@@ -30,7 +30,7 @@ and the unused `textFile` in its server test helpers. Under the opening scan sco
 from 152 to 150. Including the two previously skipped first-party build helpers then exposed another `Encoded`
 member, bringing the revised-scope count to 151. The four focused settings and import tests passed.
 
-In a separate Git fixture, both the local Fallow 3.53.0 and the Action's 3.51.0 accepted a new function at
+In a separate Git fixture, Fallow CLI versions 3.53.0 and 3.51.0 accepted a new function at
 cyclomatic 7 and rejected one at 8. They accepted cognitive 10 and rejected 11. Each run used the repository
 configuration and `fallow audit --base HEAD`. Both versions also passed an edit to a neighboring function in a file
 that already contained a cyclomatic-9 function. Hosted pull-request proof and the remaining cleanup are outstanding.

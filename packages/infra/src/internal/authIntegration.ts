@@ -69,6 +69,26 @@ export const trialResend = Effect.gen(function* () {
   return O.some({ from: Redacted.value(sender.value), mailbox, key })
 })
 
+const TrialWidgetHostname = Hostname.check(
+  S.isPattern(/^inventory-website-auth-integration-[a-z0-9-]+\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.workers\.dev$/)
+).pipe($I.annotate("TrialWidgetHostname", { description: "The generated workers.dev hostname of the inbox trial" }))
+
+/**
+ * Restrict the managed Turnstile widget to the website created by the first stage apply.
+ *
+ * @category programs
+ */
+export const trialTurnstile = Effect.gen(function* () {
+  const hostname = yield* Config.schema(TrialWidgetHostname, "AUTH_INTEGRATION_TURNSTILE_HOST").pipe(Config.option)
+  if (O.isNone(hostname)) return O.none()
+  const widget = yield* Cloudflare.Turnstile.Widget("AuthTurnstile", {
+    domains: [hostname.value],
+    mode: "managed",
+    clearanceLevel: "no_clearance"
+  })
+  return O.some(widget)
+})
+
 /**
  * Declare a synthetic PostgreSQL project and uncached connection within each trial's own stage.
  *

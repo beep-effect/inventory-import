@@ -49,7 +49,7 @@ export const forward = Effect.fn("Forward.run")(function* ({
   const handle = yield* spawner
     .spawn(
       ChildProcess.make("bun", [entry, ...args], {
-        cwd: folder,
+        cwd: cli === "map" ? repo.root : folder,
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",

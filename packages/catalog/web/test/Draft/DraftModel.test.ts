@@ -24,6 +24,7 @@ import { vi } from "vitest"
 
 import { sharedStorage } from "@beep/browser/Storage"
 
+import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -125,6 +126,19 @@ const review = catalogModel.queried((client, _get, atLeast) => client.ImportRevi
   reactivityKeys: []
 })
 
+const tabStorage = (key: string) => {
+  let kept = O.none<string>()
+  return {
+    keys: () => O.some([key]),
+    read: () => kept,
+    write: dual(2, (_key: string, text: string): O.Option<void> => {
+      kept = O.some(text)
+      return O.some(undefined)
+    }),
+    remove: () => O.some(undefined)
+  }
+}
+
 it.effect(
   "a command records before its act is delivered, and a second tab can resend its original id",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
@@ -133,16 +147,7 @@ it.effect(
     const two = yield* world.memberAs(ana)
     const act = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
     const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
-    let kept = O.none<string>()
-    const storage = {
-      keys: () => O.some([key]),
-      read: () => kept,
-      write: dual(2, (_key: string, text: string): O.Option<void> => {
-        kept = O.some(text)
-        return O.some(undefined)
-      }),
-      remove: () => O.some(undefined)
-    }
+    const storage = tabStorage(key)
     const queue = [ActWaiting.make({ act })]
     const claimed = yield* claimReviewAct({ key, storage, queue }).pipe(Effect.orDie)
     const first = yield* Effect.fromOption(claimed).pipe(Effect.orDie)
@@ -161,6 +166,90 @@ it.effect(
     expect(delivered.entries).toHaveLength(1)
     const read = yield* two.ImportReview({ importId }, { atLeast: sent.commits }).pipe(Effect.orDie)
     expect(read.decisions).toMatchObject([{ row: "row-2", by: ana.id }])
+  })
+)
+
+it.effect(
+  "restoring a send with a lost acknowledgement keeps the colleague's newer decision on the row",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const world = yield* staged
+    const firstTab = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
+    const storage = tabStorage(key)
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const sending = yield* claimReviewAct({ key, storage, queue: [ActWaiting.make({ act: original })] }).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+    // The host records the command, but the tab never clears its saved send.
+    const receipt = yield* sendQueuedReviewAct({ client: firstTab, act: sending.act }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const read = yield* colleague.ImportReview({ importId }).pipe(Effect.orDie)
+    const edits = { name: "Hex bolt" }
+    const next = yield* queuePressOnReview({
+      importId,
+      commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62"),
+      read,
+      press: Act.cases.Row.make({
+        type: "Row",
+        step: "rename-row-2",
+        row: press.row,
+        label: "Rename row 2",
+        decision: ReviewDecision.make({ edits })
+      })
+    }).pipe(Effect.orDie)
+    yield* sendQueuedReviewAct({ client: colleague, act: next }).pipe(Effect.orDie)
+    yield* world.drain
+
+    const reopened = yield* world.memberAs(ana)
+    const saved = yield* restoreReviewQueue({ key, storage }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+    const replay = yield* pipe(saved, resumeActs, sendNextAct, Effect.fromOption, Effect.orDie)
+    expect(replay.act.commandId).toBe(firstId)
+    const replayReceipt = yield* sendQueuedReviewAct({ client: reopened, act: replay.act }).pipe(Effect.orDie)
+    expect(replayReceipt).toEqual(receipt)
+    yield* world.drain
+    const stream = yield* reopened.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(stream.entries).toHaveLength(2)
+    const after = yield* reopened.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toMatchObject([{ row: press.row, by: dana.id, decision: decisionFromFlags({ edits }) }])
+  })
+)
+
+it.effect(
+  "a save first delivered after a reload is held when the new page already changed the same row",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const world = yield* staged
+    const oldPage = yield* world.memberAs(ana)
+    const original = QueuedReviewAct.make({ commandId: firstId, command: DecideRow.Command.make(press) })
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab: "tab-1" })
+    const inFlight = yield* claimReviewAct({
+      key,
+      storage: tabStorage(key),
+      queue: [ActWaiting.make({ act: original })]
+    }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+
+    // Deliver the new page's request before the one already sent by the old page.
+    const newPage = yield* world.memberAs(ana)
+    const edits = { name: "New page edit" }
+    yield* newPage
+      .DecideRow({
+        ...press,
+        step: "rename-after-reload",
+        label: "Rename row 2",
+        flags: '{"edits":{"name":"New page edit"}}'
+      })
+      .pipe(Effect.orDie)
+    const late = yield* Effect.flip(attemptQueuedReviewAct({ client: oldPage, act: inFlight.act })).pipe(Effect.orDie)
+    assertTrue(S.is(QueuedActRefused)(late))
+    expect(late.outcome).toBe("Held")
+    assertTrue(S.is(DecideRow.DecidedSince)(late.rejection))
+    yield* world.drain
+    const stream = yield* newPage.ImportActs.list(importId).pipe(Effect.orDie)
+    expect(stream.entries).toHaveLength(1)
+    const after = yield* newPage.ImportReview({ importId }).pipe(Effect.orDie)
+    expect(after.decisions).toMatchObject([{ row: press.row, by: ana.id, decision: decisionFromFlags({ edits }) }])
   })
 )
 

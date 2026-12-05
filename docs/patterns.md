@@ -371,7 +371,9 @@ The contract is versioned: it is served under `/api/v1` from `src/api/v1/`. Rout
 `/api/auth/*`) are never versioned. The OpenAPI document is generated from the contract at `/api/v1/openapi.json`, in
 development and in production. A development build also serves the API reference page (Scalar) at
 `http://localhost:1337/api/v1/docs` under `bun run dev`, from the bundled script under its own content security policy; a production
-build has no such page, and does not carry Scalar's 3 MB. The descriptions there are from `$I.annotate("Name", { description })` on a plain schema
+build has no such page, and does not carry Scalar's 3 MB. The page offers two documents, "Inventory API" and "Authentication"
+(Better Auth's, fetched from `/api/auth/open-api/generate-schema`, which only a development build serves), through Scalar's
+`sources`; each keeps its own base ([docs/auth.md](auth.md)). The descriptions there are from `$I.annotate("Name", { description })` on a plain schema
 and `Schema.annotateKey({ description })` on a field: write them for the person who reads the page. An `annotateKey`'s `messageMissingKey` words
 the 400 for a missing field and does not reach the page. A description on the decoded side of a schema that
 transforms (a trim, digits to a number) does not either: put it on the wire side with `Schema.annotateEncoded($I.named("Name", { description }))`.
