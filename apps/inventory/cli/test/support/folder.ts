@@ -75,10 +75,7 @@ export const printed = Effect.gen(function* () {
 
 /**
  * The app's command line for one group, as `bin.main.ts` runs it (`inventory <group> <command>`), its version aside.
- *
- * @example
- * const build = cliOf(buildCommand)
- * build(["build", "identity"])
+ * A test gives it the group's command, then runs the result with the words typed after `inventory`.
  */
 export const cliOf = <const Name extends string, Input, ContextInput, E, Requires>(
   group: Command.Command<Name, Input, ContextInput, E, Requires>

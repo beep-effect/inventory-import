@@ -97,9 +97,8 @@ const sectionLines = (text: string): ReadonlyArray<string> => {
 
 /**
  * The table's rows, each as its Sutton types, the field cell, the names it gives and the "Placed as" cell. A row is a
- * line that starts with a type in backticks; the header and its rule start otherwise.
- *
- * @example coverageRows(coverageReport)[1] // [["Company"], "`id`", ["id"], "`sourceId`"]
+ * line that starts with a type in backticks; the header and its rule start otherwise. The `Company` row whose field
+ * cell is `id` gives the names `id` and is placed as `sourceId`.
  */
 export const coverageRows = (text: string): ReadonlyArray<Row> =>
   A.flatMap(
@@ -130,8 +129,6 @@ const placementOf = (placedAs: string): string =>
 /**
  * The schemes the paragraph after the table names, each a backticked name after "is" in one of its clauses: "`ContactType`
  * is `ContactTypeScheme`" names `ContactTypeScheme`, and "`CompanyKind` chooses a class and is no scheme" names none.
- *
- * @example enumSchemes(coverageReport) // ["AccountStatusScheme", "ContactTypeScheme", "ContactPurposeScheme", "MembershipStatusScheme"]
  */
 export const enumSchemes = (text: string): ReadonlyArray<string> => {
   const lines = sectionLines(text)
@@ -158,8 +155,7 @@ export const enumSchemes = (text: string): ReadonlyArray<string> => {
  * Sutton type whose record names no class; an enums paragraph that names no scheme, or a scheme it names that the
  * module lacks; and an excused word that is no longer in its row's cell or has become a term. The text with no row is
  * one fault, so a moved heading can never read as a table that agrees, and so is the enums paragraph naming no scheme.
- *
- * @example coverageFaults({ report: coverageReport, vocabulary }) // []
+ * A report that agrees with the vocabulary has no fault.
  */
 export const coverageFaults = (input: {
   readonly report: string

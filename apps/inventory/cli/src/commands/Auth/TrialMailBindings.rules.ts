@@ -62,13 +62,10 @@ const hasResendSender: {
  * Reports the first mail or directory binding that would make preparation unsafe. Cloudflare exposes the
  * names and types of secret bindings; the inbox trial verifies the recipient by redeeming the delivered code.
  *
- * @example
- * const problem = trialMailProblem({
- *   siteBindings: [{ type: "plain_text", name: "AUTH_TRIAL_ACCESS_ONLY", text: "true" }],
- *   modelBindings: [], accessOnly: true, hostname: "trial.example.test",
- *   mailbox: Redacted.make("fixture@example.test"), resendFrom: O.none()
- * })
- * O.isNone(problem) // true
+ * **Details**
+ *
+ * With access only on, a site whose only binding is `AUTH_TRIAL_ACCESS_ONLY` set to `true` and a model with no
+ * binding give no problem.
  *
  * @category rules
  */

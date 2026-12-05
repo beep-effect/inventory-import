@@ -59,10 +59,8 @@ export const memberOf = (who: {
 
 /**
  * A page's session: `first` is who it is for. Its `signedIn` and `asked` are what `registryFor` takes. Each time it is
- * asked again is counted (`times`) and stays out until `answer` or `fail`.
- *
- * @example const s = sessionStandIn(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
- *          const registry = yield* registryFor({ ...registryStart, endpoints, signedIn: s.signedIn, asked: s.asked })
+ * asked again is counted (`times`) and stays out until `answer` or `fail`. A test passes its `signedIn` and `asked`
+ * to `registryFor` beside the endpoints.
  */
 export const sessionStandIn = (first: Who) => {
   const out: Array<Deferred.Deferred<Who, Unread>> = []
