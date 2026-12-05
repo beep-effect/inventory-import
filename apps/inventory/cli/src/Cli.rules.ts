@@ -17,9 +17,9 @@ const ownWords: ReadonlyArray<string> = ["--", "--help", "-h", "--version", "--c
  * The words with `--` put after a command that hands its own on, so a flag of the tool's (`--port 5174`) is not read
  * as one of the CLI's. Words that already start with `--`, or that ask for the CLI's help, are left as they are.
  *
- * @example
- * passedThrough(["dev", "https", "--port", "5174"]) // ["dev", "https", "--", "--port", "5174"]
- * passedThrough(["db", "migrate"]) // ["db", "migrate"]
+ * **Details**
+ *
+ * `dev https --port 5174` becomes `dev https -- --port 5174`. `db migrate` hands nothing on and is left as it is.
  *
  * @category rules
  */

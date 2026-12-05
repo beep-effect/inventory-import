@@ -69,8 +69,8 @@ Pull request 1b:
 
 - [ ] `goals/app-mapping-tools/history/` holds trial 4's record: every event and frame of the streaming fixture
       captured, each worker's socket seen by the guard or the session refused, and the scrub check clean.
-- [ ] `packages/tooling/tool/app-map/test/Watchdog.slow.test.ts` passes: it kills the guard's process and finds
-      the browser dead.
+- [x] `packages/tooling/tool/app-map/test/Watchdog.slow.test.ts` passes: it kills the guard's process and finds
+      the browser dead. [Hosted on `main` at `f2888a7f0`](https://github.com/beep-effect/inventory-import/actions/runs/47530071747).
 - [x] `bun run beep map cleanup --target <own-app target>` leaves no listed record, and leaves a record a test
       edited after the agent did. [Two disposable Inventory runs](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command).
 
@@ -94,7 +94,7 @@ Pull request 4:
 - [ ] `packages/tooling/tool/app-map/test/Rules.slow.test.ts` passes: the five kinds of rule, live, on the fixture
       as GraphQL and as REST.
 - [ ] `bun run beep map introspect` against the fixture keeps one dated result and refuses a second request.
-- [ ] `bun run beep map shapes --target <own-app target>` writes Effect v4 Schemas that decode the captured bodies,
+- [x] `bun run beep map shapes --target <own-app target>` writes Effect v4 Schemas that decode the captured bodies,
       and its OpenAPI output is compared with the app's own `/api/v1/openapi.json` in a test.
 
 Pull request 5:

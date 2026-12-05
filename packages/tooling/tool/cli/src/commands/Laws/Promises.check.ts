@@ -119,6 +119,8 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
     "the slow project's global setup, which Vitest calls and awaits",
   "packages/catalog/web/test/support/webLocks.adapter.ts":
     "the test's Web Locks stand-in, whose request and query the app's Web Locks edge calls and awaits",
+  "packages/tooling/tool/app-map/src/internal/routes.ts":
+    "Playwright's route handlers, which it calls and awaits before it releases the request or opens the WebSocket",
   "packages/client/src/Locks.browser.ts":
     "Web Locks' granted callback, which the browser calls and holds the lock until the Promise it returns settles",
   "packages/client/test/support/Fetch.fixture.ts":

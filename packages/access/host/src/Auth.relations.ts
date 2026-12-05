@@ -16,18 +16,36 @@ import { defineRelations } from "drizzle-orm"
 import { account } from "./Account.table.ts"
 import { invitation } from "./Invitation.table.ts"
 import { member } from "./Member.table.ts"
+import { operatorActivity } from "./OperatorActivity.table.ts"
 import { organization } from "./Organization.table.ts"
+import { organizationRole } from "./OrganizationRole.table.ts"
 import { rateLimit } from "./RateLimit.table.ts"
 import { session } from "./Session.table.ts"
+import { team } from "./Team.table.ts"
+import { teamMember } from "./TeamMember.table.ts"
 import { user } from "./User.table.ts"
 import { verification } from "./Verification.table.ts"
+import { groupRelations } from "./internal/groupRelations.ts"
 
 /**
  * Better Auth's tables, keyed by the model name its adapter addresses each by.
  *
  * @category models
  */
-export const authTables = { user, session, account, verification, organization, member, invitation, rateLimit }
+export const authTables = {
+  user,
+  session,
+  account,
+  verification,
+  organization,
+  member,
+  invitation,
+  team,
+  teamMember,
+  organizationRole,
+  rateLimit,
+  operatorActivity
+}
 
 /**
  * The joins Better Auth's adapter reads: a user's sessions, accounts, memberships and the invitations they sent; an
@@ -42,22 +60,5 @@ export const authRelations = defineRelations(authTables, (r) => ({
     members: r.many.member({ from: r.user.id, to: r.member.userId }),
     invitations: r.many.invitation({ from: r.user.id, to: r.invitation.inviterId })
   },
-  session: {
-    user: r.one.user({ from: r.session.userId, to: r.user.id })
-  },
-  account: {
-    user: r.one.user({ from: r.account.userId, to: r.user.id })
-  },
-  organization: {
-    members: r.many.member({ from: r.organization.id, to: r.member.organizationId }),
-    invitations: r.many.invitation({ from: r.organization.id, to: r.invitation.organizationId })
-  },
-  member: {
-    organization: r.one.organization({ from: r.member.organizationId, to: r.organization.id }),
-    user: r.one.user({ from: r.member.userId, to: r.user.id })
-  },
-  invitation: {
-    organization: r.one.organization({ from: r.invitation.organizationId, to: r.organization.id }),
-    user: r.one.user({ from: r.invitation.inviterId, to: r.user.id })
-  }
+  ...groupRelations(r)
 }))

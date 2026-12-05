@@ -168,8 +168,8 @@ function useSortableContext(consumerName: string) {
 
 interface GetItemValue<T> {
   /**
-   * Callback that returns a unique identifier for each sortable item. Required for array of objects.
-   * @example getItemValue={(item) => item.id}
+   * Callback that returns a unique identifier for each sortable item, such as `(item) => item.id`. Required for an
+   * array of objects.
    */
   getItemValue: (item: T) => UniqueIdentifier
 }

@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { BrowserContext } from "playwright-core"
@@ -21,6 +22,7 @@ import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
+import { sessionLock } from "./SessionLock.task.ts"
 import type { SessionPace } from "./SessionPace.task.ts"
 import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
@@ -54,8 +56,8 @@ interface Landing {
 }
 
 /**
- * Install the caller's request policy while offline on both launches. The first scope releases its
- * browser and lock before the second launch reuses the same private profile. The raw directory retains
+ * Install the caller's request policy while offline on both launches. Keep the target lease as the
+ * first browser closes and the second launch reuses its private profile. The raw directory retains
  * the small verification receipt even when the signed-in state was lost.
  *
  * @category programs
@@ -64,6 +66,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
+  readonly onDirectory?: (directory: string) => void
   readonly installGuard: (session: JournaledSession) => Effect.Effect<void, E, R>
   readonly signIn: (session: BrowserSession) => Effect.Effect<void, E, R>
   readonly inspect: (session: BrowserSession) => Effect.Effect<Landing, E, R>
@@ -71,16 +74,19 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
 }): Effect.fn.Return<
   { readonly receipt: string; readonly result: A },
   E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | R
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
 > {
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const directory = yield* makeRawFolder({ raw: input.target.folders.raw, targetDirectory: input.targetDirectory })
+  input.onDirectory?.(directory)
   const pace = yield* makeSessionPace(input.target)
+  const lease = yield* sessionLock({ lock: input.target.folders.lock, targetDirectory: input.targetDirectory })
   const open = Effect.gen(function* () {
     const context = yield* openOwnedBrowser({
       raw: directory,
       targetDirectory: input.targetDirectory,
+      lease,
       lock: input.target.folders.lock,
       offline: true,
       headless: input.headless
@@ -130,4 +136,4 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       return { receipt, result }
     })
   )
-})
+}, Effect.scoped)

@@ -29,6 +29,7 @@ import { $I } from "../internal/identity.ts"
 import type { FormatChoice, FormatParameters } from "./FormatChoice.ts"
 import { drawFormatted, drawTotalFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.ts"
 import type { CellEntry, CellProps, Component, Kit, ValueEntry } from "./Kit.ts"
+import { ColumnAccess } from "./Edit.ts"
 import { Drawn } from "./Kit.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
@@ -118,6 +119,11 @@ export interface Override<Row, A> {
   /** What the column's parametric format choices may use: a currency, a unit, labels, a pattern, a zone (PF2). */
   readonly formats?: FormatParameters
   readonly without?: Removals
+  /**
+   * That the column's value may be changed in its cell. Not said, it reads: the one place a missing word is read, and
+   * it can only take an authority away, never give one.
+   */
+  readonly edit?: true
 }
 
 /**
@@ -159,6 +165,8 @@ export const ColumnProblem = Data.taggedEnum<ColumnProblem>()
 export interface ResolvedColumn<Row> {
   readonly property: PropertyDescription
   readonly label: string
+  /** Whether the column's value may be changed in its cell, as its definition says. */
+  readonly access: ColumnAccess
   readonly draw: (row: Row) => Drawn
   /** The column's own formatting rule, when its override gives one: what `draw` prints with. */
   readonly format: O.Option<ValueFormat>
@@ -493,6 +501,7 @@ export const resolveReader: {
     label: O.getOrElse(O.fromUndefinedOr(override.label), () =>
       O.getOrElse(property.definition.displayName, () => defaultLabel(property.name))
     ),
+    access: override.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
     draw,
     format,
     writes: drawsItself

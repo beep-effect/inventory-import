@@ -48,6 +48,18 @@ export interface ValueTypeOptions<T extends PropertyTypeKind> {
   readonly format?: ValueFormat
 }
 
+/**
+ * How a value type's owner reads what a person types into a cell's box: the value, or none where the text is not one;
+ * how a value is written in the box; and the sentence said of a text it does not read, naming the column.
+ *
+ * @category models
+ */
+export interface ValueReading<A> {
+  read(text: string): O.Option<A>
+  show(value: A): string
+  unread(column: string): string
+}
+
 const decodeIdentity = S.decodeOption(ValueTypeApiName)
 
 // The most decimals a value of a decimal schema may hold, read from the schema's own guard: the last number of decimals
@@ -97,12 +109,22 @@ export class ValueType<A, T extends PropertyTypeKind> {
    * row holds.
    */
   readonly read: O.Option<(held: unknown) => O.Option<A>>
+  /**
+   * How a table's value is written back as the row holds it, for a value type made by {@link ValueType.reading}: the
+   * codec's encoding, `None` where it refuses the value (a value not of the type). `None` for a value type whose value
+   * is what the row holds.
+   */
+  readonly write: O.Option<(value: unknown) => O.Option<unknown>>
+  /** How a person's typing in a cell's box is read, where the owner says ({@link ValueType.withReading}). */
+  readonly reading: O.Option<ValueReading<A>>
   private constructor(
     identity: O.Option<ValueTypeApiName>,
     dataType: T,
     schema: S.Schema<A>,
     format: O.Option<ValueFormat>,
-    read: O.Option<(held: unknown) => O.Option<A>>
+    read: O.Option<(held: unknown) => O.Option<A>>,
+    write: O.Option<(value: unknown) => O.Option<unknown>>,
+    reading: O.Option<ValueReading<A>>
   ) {
     this.identity = identity
     this.dataType = dataType
@@ -110,6 +132,13 @@ export class ValueType<A, T extends PropertyTypeKind> {
     this.format = format
     this.decimals = decimalsOf(dataType, schema)
     this.read = read
+    this.write = write
+    this.reading = reading
+  }
+
+  /** The same value type, with how a person's typing in a cell's box is read. */
+  withReading(reading: ValueReading<A>): ValueType<A, T> {
+    return new ValueType(this.identity, this.dataType, this.schema, this.format, this.read, this.write, O.some(reading))
   }
 
   /** Whether a value is a `ValueType` made by {@link ValueType.of}. */
@@ -136,6 +165,8 @@ export class ValueType<A, T extends PropertyTypeKind> {
         options.dataType,
         schema,
         O.fromUndefinedOr(options.format),
+        O.none(),
+        O.none(),
         O.none()
       )
   )
@@ -163,12 +194,15 @@ export class ValueType<A, T extends PropertyTypeKind> {
       options: ValueTypeOptions<T>
     ): ValueType<A, T> => {
       const decode = S.decodeUnknownOption(codec)
+      const encode = S.encodeUnknownOption(codec)
       return new ValueType(
         O.flatMap(O.fromNullishOr(SchemaAST.resolveIdentifier(codec.ast)), decodeIdentity),
         options.dataType,
         S.toType(codec),
         O.fromUndefinedOr(options.format),
-        O.some(decode)
+        O.some(decode),
+        O.some(encode),
+        O.none()
       )
     }
   )

@@ -433,7 +433,13 @@ export declare namespace DoubleValue {
 
 // `BigDecimal.format` normalises the scale and switches to exponent notation for large scales; the wire
 // wants every digit, so decimals are written from the unscaled value and the scale directly.
-const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
+/**
+ * A decimal written out in full, every digit at its own scale and never in exponent notation: "12.50" stays "12.50".
+ *
+ * @category formatting
+ * @since 0.0.0
+ */
+export const formatPlainDecimal = (decimal: BigDecimal.BigDecimal): string => {
   // Zero at a non-positive scale is just "0": padding it would write leading zeros.
   if (BigDecimal.isZero(decimal) && decimal.scale <= 0) {
     return "0"
@@ -474,15 +480,47 @@ const BoundedDecimal = S.BigDecimal.check(
   })
 )
 
-const DecimalFromText = PlainDecimalText.pipe(
+/**
+ * A decimal read only from its written digits: the text-only member of {@link DecimalValue}. A JSON number is
+ * refused, so a value decoded through it never went through a float.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export const DecimalText = PlainDecimalText.pipe(
   S.decodeTo(
     BoundedDecimal,
     SchemaTransformation.transform({
       decode: BigDecimal.fromStringUnsafe,
       encode: formatPlainDecimal
     })
-  )
+  ),
+  $I.annotate("DecimalText", { description: "A decimal read only from its written digits, never from a number." })
 )
+
+/**
+ * Runtime type of {@link DecimalText}.
+ *
+ * @category codecs
+ * @since 0.0.0
+ */
+export type DecimalText = typeof DecimalText.Type
+
+/**
+ * Companion namespace for {@link DecimalText}.
+ *
+ * @category type-level
+ * @since 0.0.0
+ */
+export declare namespace DecimalText {
+  /**
+   * Encoded form of {@link DecimalText}: the digits as written.
+   *
+   * @category type-level
+   * @since 0.0.0
+   */
+  export type Encoded = string
+}
 
 /**
  * Value of a `decimal` property: an arbitrary-precision decimal that travels as a plain decimal string.
@@ -510,7 +548,7 @@ const DecimalFromText = PlainDecimalText.pipe(
  * @since 0.0.0
  */
 export const DecimalValue = S.Union([
-  DecimalFromText,
+  DecimalText,
   // A JSON number goes straight to the decimal: its JavaScript text may carry an exponent ("1e-7"),
   // which the plain-text grammar rightly refuses.
   S.Finite.pipe(

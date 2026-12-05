@@ -10,8 +10,10 @@ description: The steps of the app-mapping-tools goal in seven pull requests and 
 [brief](../../explorations/app-mapping-tools/BRIEF.md) holds the sketch, step by step. Status is `todo`, `doing`,
 `done` or `dropped`.
 
-Steps 1 to 5 have landed. On December 5 Benjamin authorized the browser and local server work required by this goal.
-Routine validation runs on hosted CI. The capture and session-lifetime proofs are in progress.
+Steps 1 to 5 and 8 have landed. On December 5 Benjamin authorized the browser and local server work required by
+this goal. Routine validation runs on hosted CI. Steps 6 and 7 have their parts on `main` (owner, lock and watchdog,
+sign-in handoff, pace, journal, recorder, worker refusal); the `map capture` command that runs them as one session is
+open. The four slow tests that finish a HAR time out on hosted CI ([trial 4](history/trial-4-streams.md#result)).
 
 | # | Step | PR | Waits on | Status |
 | --- | --- | --- | --- | --- |
@@ -22,8 +24,8 @@ Routine validation runs on hosted CI. The capture and session-lifetime proofs ar
 | 5 | The Chrome lookup moves to a foundation package; playwright-core moves to the root catalog | 1b | the compute limit | done [proof](history/2026-12-05-system-browser.md) |
 | 6 | `map capture`: the guarded browser, its watchdog and lock, refusals, the record list written before and after each write | 1b | 3, 5 | doing [session lifetime](history/2026-12-05-session-lifetime.md) |
 | 7 | The capture itself: HAR and streams, recording only after sign-in | 1b | 6 | doing [HAR proof](history/trial-4-streams.md) |
-| 8 | `map cleanup` | 1b | 6 | doing [cleanup CLI and transport trials](history/2026-12-05-cleanup-inspection.md) |
-| 9 | Trial 4: the streaming fixture | 1b | 7 | doing [trial 4](history/trial-4-streams.md) |
+| 8 | `map cleanup` | 1b | 6 | done [own-app cleanup](history/2026-12-05-cleanup-inspection.md#own-app-cleanup-command) |
+| 9 | Trial 4: the streaming fixture | 1b | 7 | doing [trial 4](history/trial-4-streams.md#result) |
 | 10 | Trial 1: the driver | 2 | PR 1b merged | todo |
 | 11 | Trial 2: the MCP servers under bunx | 2 | PR 1b merged | todo |
 | 12 | Trial 6: who asks for a source map, Firecrawl against a preview deploy among them | 2 | 10, 11 | todo |
@@ -32,11 +34,11 @@ Routine validation runs on hosted CI. The capture and session-lifetime proofs ar
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | todo |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | todo |
 | 17 | Clips; design tokens | 3 | 12, 16 | todo |
-| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | todo |
-| 19 | `map introspect` | 4 | 18 | todo |
-| 20 | `map operations` | 4 | 19 | todo |
-| 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | todo |
-| 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | todo |
+| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
+| 19 | `map introspect` | 4 | 18 | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
+| 20 | `map operations` | 4 | 19 | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
+| 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | done |
+| 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | doing |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |
 | 24 | Trial 7: the attack on the guard | 5 | 18, 23 | todo [review decision](history/2026-12-05-trial-7-review.md) |
 | 25 | Trial 8: the store's layout | 6 | 13, 16, 20, 21 | todo |

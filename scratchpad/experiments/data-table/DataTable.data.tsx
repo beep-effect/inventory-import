@@ -5,7 +5,6 @@
  *
  * @packageDocumentation
  */
-
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -16,16 +15,7 @@ import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
-import {
-  inDollars,
-  inItsUnit,
-  inUom,
-  itemsColumnOrder,
-  itemsFlagParameters,
-  itemsOpening,
-  itemsTableKeep,
-  laidOut
-} from "./source/ItemTableSettings.data.ts"
+import { inDollars, inItsUnit, inUom, itemsColumnOrder, itemsFlagParameters, itemsOpening, itemsTableKeep, laidOut } from "./source/ItemTableSettings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { longCopies } from "./source/LongSample.rules.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
@@ -69,62 +59,52 @@ export const itemsMetadata = Result.map(
 )
 
 /**
- * The Items table's checked definition and its materialized columns.
+ * The Items table's checked definition and its materialized columns. Eight columns edit in a cell, the eight Items'
+ * form already edits (decision eight-items-columns-edit-in-a-cell); every other reads.
  *
  * @category data
  */
-export const itemsTable = withDefinition(
-  itemsMetadata,
-  experimentKit,
-  (metadata) =>
-    Table.of(metadata, experimentKit)
-      .columns(...itemsColumnOrder)
-      .keep(itemsTableKeep)
-      .column("name", { label: labels.name, opening: laidOut("name") })
-      .column("sku", { label: labels.sku, cell: "Code", opening: laidOut("sku") })
-      .column("category", { label: labels.category, opening: { ...laidOut("category"), listed: true } })
-      .column("uom", { label: labels.uom, opening: { ...laidOut("uom"), filterKind: O.some("Select"), listed: true } })
-      .column("unitCost", { label: labels.unitCost, parameters: inDollars, opening: laidOut("unitCost") })
-      .column("quantityOnHand", {
-        label: labels.quantityOnHand,
-        format: inUom,
-        parameters: inItsUnit,
-        opening: laidOut("quantityOnHand")
-      })
-      .column("reorderPoint", {
-        label: labels.reorderPoint,
-        format: inUom,
-        parameters: inItsUnit,
-        opening: laidOut("reorderPoint")
-      })
-      .column("isActive", {
-        label: labels.isActive,
-        parameters: itemsFlagParameters.isActive,
-        opening: { ...laidOut("isActive"), plainHeading: true, filterKind: O.some("Select"), listed: true }
-      })
-      .column("lotTracked", {
-        label: labels.lotTracked,
-        parameters: itemsFlagParameters.lotTracked,
-        opening: { ...laidOut("lotTracked"), plainHeading: true, filterKind: O.some("Select"), listed: true }
-      })
-      .column("tags", {
-        label: labels.tags,
-        cell: "CommaList",
-        opening: { ...laidOut("tags"), plainHeading: true, listed: true }
-      })
-      .column("firstReceivedOn", { label: labels.firstReceivedOn, opening: laidOut("firstReceivedOn") })
-      .column("discontinuedOn", {
-        label: labels.discontinuedOn,
-        opening: { ...laidOut("discontinuedOn"), plainHeading: true }
-      })
-      .column("dimensions", { label: labels.dimensions, opening: { ...laidOut("dimensions"), plainHeading: true } })
-      .column("vendors", {
-        label: labels.vendors,
-        cell: "VendorNames",
-        opening: { ...laidOut("vendors"), plainHeading: true }
-      })
-      .column("createdAt", { label: labels.createdAt, cell: "AddedBy", opening: laidOut("createdAt") })
-      .opening(itemsOpening).definition
+export const itemsTable = withDefinition(itemsMetadata, experimentKit, (metadata) =>
+  Table.of(metadata, experimentKit)
+    .columns(...itemsColumnOrder)
+    .keep(itemsTableKeep)
+    .column("name", { edit: true, label: labels.name, opening: laidOut("name") })
+    .column("sku", { label: labels.sku, cell: "Code", opening: laidOut("sku") })
+    .column("category", { edit: true, label: labels.category, opening: { ...laidOut("category"), listed: true } })
+    .column("uom", {
+      edit: true, label: labels.uom, opening: { ...laidOut("uom"), filterKind: O.some("Select"), listed: true }
+    })
+    .column("unitCost", { edit: true, label: labels.unitCost, parameters: inDollars, opening: laidOut("unitCost") })
+    .column("quantityOnHand", {
+      edit: true,
+      label: labels.quantityOnHand, format: inUom, parameters: inItsUnit, opening: laidOut("quantityOnHand")
+    })
+    .column("reorderPoint", {
+      edit: true,
+      label: labels.reorderPoint, format: inUom, parameters: inItsUnit, opening: laidOut("reorderPoint")
+    })
+    .column("isActive", {
+      label: labels.isActive, parameters: itemsFlagParameters.isActive,
+      opening: { ...laidOut("isActive"), plainHeading: true, filterKind: O.some("Select"), listed: true }
+    })
+    .column("lotTracked", {
+      edit: true,
+      label: labels.lotTracked, parameters: itemsFlagParameters.lotTracked,
+      opening: { ...laidOut("lotTracked"), plainHeading: true, filterKind: O.some("Select"), listed: true }
+    })
+    .column("tags", {
+      label: labels.tags, cell: "CommaList", opening: { ...laidOut("tags"), plainHeading: true, listed: true }
+    })
+    .column("firstReceivedOn", { edit: true, label: labels.firstReceivedOn, opening: laidOut("firstReceivedOn") })
+    .column("discontinuedOn", {
+      label: labels.discontinuedOn, opening: { ...laidOut("discontinuedOn"), plainHeading: true }
+    })
+    .column("dimensions", { label: labels.dimensions, opening: { ...laidOut("dimensions"), plainHeading: true } })
+    .column("vendors", {
+      label: labels.vendors, cell: "VendorNames", opening: { ...laidOut("vendors"), plainHeading: true }
+    })
+    .column("createdAt", { label: labels.createdAt, cell: "AddedBy", opening: laidOut("createdAt") })
+    .opening(itemsOpening).definition
 )
 
 /** The opening layout read from the checked Items definition. */
@@ -171,7 +151,7 @@ export const skeletonColumns: TableSkeletonProps["columns"] = Result.match(items
 
 /**
  * The columns the items table's search box reads: the name, the SKU, the category in the catalog's words, the unit and
- * the tags (`searchColumnsOf`). None when the
+ * the tags (`searchColumnsOf`, as decisions/2026-12-04-search-reads-the-text-columns-as-shown.md says). None when the
  * table failed, which the tests say.
  *
  * @category data
@@ -187,7 +167,7 @@ export const itemsSearch: ReadonlyArray<SearchColumn<ItemRow>> = Result.match(it
  *
  * @category data
  */
-export const readableItemCodes: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
+export const itemsWords: ReadonlyArray<CodeWords> = Result.match(itemsTable, {
   onFailure: (): ReadonlyArray<CodeWords> => [],
   onSuccess: codeWordsOf
 })

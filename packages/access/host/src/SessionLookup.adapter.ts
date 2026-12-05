@@ -8,11 +8,14 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
@@ -26,7 +29,9 @@ import { Member, MemberKey } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
+import { namedOperators } from "./AccountRecovery.config.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
 import { sessionRefused } from "./internal/storage.ts"
 
@@ -41,6 +46,9 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
   Effect.gen(function* () {
     const auth = yield* BetterAuth
     const directory = yield* MemberDirectory
+    const operators = yield* namedOperators.pipe(Effect.orDie)
+    const operatorEmail = (email: string) =>
+      A.some(operators, (operator) => Str.toLowerCase(operator) === Str.toLowerCase(email))
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
@@ -67,7 +75,11 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
       const verdict = SessionVerdict.judged({
         member,
         at: now,
-        sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt)
+        sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt),
+        operator: O.exists(user, (signedInAs) => operatorEmail(signedInAs.email.pipe(Redacted.value))),
+        impersonator: O.flatMap(session, (signedInAs) =>
+          O.flatMap(signedInAs.impersonatorName, (name) => S.decodeOption(DisplayName)(name))
+        )
       })
       yield* Span.note(SessionVerdict.annotations(verdict))
       return verdict

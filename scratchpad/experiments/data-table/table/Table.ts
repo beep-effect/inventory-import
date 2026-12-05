@@ -18,22 +18,16 @@ import type { FormatViolation } from "../core/ValueFormat/index.ts"
 import { ValueFormat } from "../core/ValueFormat/index.ts"
 import type { Checked } from "./Definition.rules.ts"
 import { checkDefinition } from "./Definition.rules.ts"
-import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
-import { FormatParameters } from "./FormatChoice.ts"
 import type { CellFor, CellsShape, Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
+import { ColumnAccess } from "./Edit.ts"
+import { FormatParameters } from "./FormatChoice.ts"
+import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
 import { resolveReader } from "./Resolve.ts"
 import { isAddressKey, TableKeep } from "./TableAddress.ts"
-import {
-  ColumnDrawing,
-  ColumnOpening,
-  DefinitionProblem,
-  OfferRemovals,
-  TableDefinition,
-  TableOpening
-} from "./TableDefinition.ts"
+import { ColumnDrawing, ColumnOpening, DefinitionProblem, OfferRemovals, TableDefinition, TableOpening } from "./TableDefinition.ts"
 import type { UntypedField } from "./UntypedField.schema.ts"
 
 type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> = Names extends readonly [
@@ -101,12 +95,15 @@ export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
 
 type ColumnOptions<Name extends string> = {
   readonly label?: string
+  /** That the column's value may be changed in its cell; a column that does not say it reads. */
+  readonly edit?: true
   readonly parameters?: FormatParameters
   readonly without?: Partial<Pick<OfferRemovals, "filters" | "metrics" | "groupings">>
-  readonly opening?: Partial<
-    Pick<ColumnOpening, "width" | "stepsAside" | "pin" | "plainHeading" | "filterKind" | "listed">
-  >
-} & ({ readonly cell?: Name; readonly format?: never } | { readonly cell?: never; readonly format: ValueFormat })
+  readonly opening?: Partial<Pick<ColumnOpening, "width" | "stepsAside" | "pin" | "plainHeading" | "filterKind" | "listed">>
+} & (
+  | { readonly cell?: Name; readonly format?: never }
+  | { readonly cell?: never; readonly format: ValueFormat }
+)
 
 type OpeningOptions<Name extends string> = {
   readonly order?: ReadonlyArray<Omit<PropertyOrdering.Encoded, "property"> & { readonly property: Name }>
@@ -155,44 +152,31 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
   keep: TableKeep,
   opening: OpeningOptions<string>
 ): DefinitionBuilder<Row, Names, Cells> => ({
-  column: (name, options) =>
-    definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening),
+  column: (name, options) => definitionBuilder(metadata, kit, names, HashMap.set(columns, name, options), keep, opening),
   keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
   opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
   get definition() {
-    const unknownColumns = columns.pipe(
-      HashMap.keys,
-      A.filter((name) => !A.contains(names, name))
-    )
+    const unknownColumns = columns.pipe(HashMap.keys, A.filter(name => !A.contains(names, name)))
     if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
-      return Result.fail(
-        A.of(
-          DefinitionProblem.cases.NotADefinition.make({
-            issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
-          })
-        )
-      )
+      return Result.fail(A.of(DefinitionProblem.cases.NotADefinition.make({
+        issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
+      })))
     }
     const input = {
       objectType: metadata.objectType.apiName,
       keep,
       derived: metadata.derived,
       columns: A.map(names, (property) => {
-        const options = columns.pipe(
-          HashMap.get(property),
-          O.getOrElse((): ColumnOptions<string> => ({}))
-        )
+        const options = columns.pipe(HashMap.get(property), O.getOrElse((): ColumnOptions<string> => ({})))
         const cell = options.cell
         const rule = options.format
         return {
           property,
           label: O.fromUndefinedOr(options.label),
-          drawing:
-            cell !== undefined
-              ? { _tag: "Cell", name: cell, ...(rule !== undefined ? { rule } : {}) }
-              : rule !== undefined
-                ? { _tag: "Format", rule }
-                : byType,
+          access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
+          drawing: cell !== undefined
+            ? { _tag: "Cell", name: cell, ...(rule !== undefined ? { rule } : {}) }
+            : rule !== undefined ? { _tag: "Format", rule } : byType,
           parameters: options.parameters ?? noParameters,
           without: { ...defaultRemovals, ...options.without },
           opening: { ...defaultOpening, ...options.opening }
@@ -201,10 +185,7 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
       opening: {
         ...TableOpening.make({}),
         ...opening,
-        order: A.map(opening.order ?? [], ({ property, direction }) => ({
-          property,
-          direction: O.fromUndefinedOr(direction)
-        }))
+        order: A.map(opening.order ?? [], ({ property, direction }) => ({ property, direction: O.fromUndefinedOr(direction) }))
       }
     }
     return decodeBuilder(input).pipe(
@@ -224,19 +205,16 @@ const noParameters = FormatParameters.make({})
 export const catalogued: {
   <Row>(column: ResolvedColumn<Row>, parameters: FormatParameters): (metadata: Metadata<Row>) => ResolvedColumn<Row>
   <Row>(metadata: Metadata<Row>, column: ResolvedColumn<Row>, parameters: FormatParameters): ResolvedColumn<Row>
-} = dual(
-  3,
-  <Row>(metadata: Metadata<Row>, column: ResolvedColumn<Row>, parameters: FormatParameters): ResolvedColumn<Row> => ({
-    ...column,
-    // A choice whose rule is the one Default reads as (the column's own format, else the rule its cell writes) draws as
-    // Default does: it is left out, so no two entries read alike. A column whose own format reads a unit keeps only the
-    // choices that keep it (`keptInItsUnit`).
-    formats: A.filter(
-      keptInItsUnit(formatChoicesFor(column.property, parameters, metadata.objectType.properties), column.format),
-      (choice) => !O.exists(column.writes, (own) => sameRule(own, choice.rule))
-    )
-  })
-)
+} = dual(3, <Row>(metadata: Metadata<Row>, column: ResolvedColumn<Row>, parameters: FormatParameters): ResolvedColumn<Row> => ({
+  ...column,
+  // A choice whose rule is the one Default reads as (the column's own format, else the rule its cell writes) draws as
+  // Default does: it is left out, so no two entries read alike. A column whose own format reads a unit keeps only the
+  // choices that keep it (`keptInItsUnit`).
+  formats: A.filter(
+    keptInItsUnit(formatChoicesFor(column.property, parameters, metadata.objectType.properties), column.format),
+    (choice) => !O.exists(column.writes, (own) => sameRule(own, choice.rule))
+  )
+}))
 
 const sameRule = S.toEquivalence(ValueFormat)
 
@@ -249,7 +227,10 @@ export interface DefinedTable<Row> extends Table<Row, ReadonlyArray<ColumnName<R
   readonly definition: TableDefinition
 }
 
-type DefinitionTable<Row> = Result.Result<DefinedTable<Row>, A.NonEmptyReadonlyArray<DefinitionProblem>>
+type DefinitionTable<Row> = Result.Result<
+  DefinedTable<Row>,
+  A.NonEmptyReadonlyArray<DefinitionProblem>
+>
 
 const fromDefinition: {
   (kit: Kit, checked: Checked): <Row>(metadata: Metadata<Row>) => DefinitionTable<Row>
@@ -261,44 +242,33 @@ const fromDefinition: {
 
   return Result.flatMap(verified, ({ definition, notes }) => {
     const columns = A.map(definition.columns, (column) =>
-      O.match(
-        A.findFirst(metadata.ordered, (reader) => reader.name === column.property),
-        {
-          onNone: (): Result.Result<ResolvedColumn<Row>, DefinitionProblem> =>
-            Result.fail(DefinitionProblem.cases.ColumnNotInRow.make({ column: column.property })),
-          onSome: (reader): Result.Result<ResolvedColumn<Row>, DefinitionProblem> => {
-            const drawing = ColumnDrawing.match(column.drawing, {
-              ByType: (): Result.Result<Override<Row, unknown>, DefinitionProblem> => Result.succeed({}),
-              Format: ({ rule }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
-                Result.succeed({ format: rule }),
-              Cell: ({ name }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
-                kit.cells.pipe(
-                  HashMap.get(name),
-                  O.match({
-                    onNone: () =>
-                      Result.fail(
-                        DefinitionProblem.cases.CellNotRegistered.make({ column: column.property, cell: name })
-                      ),
-                    onSome: (named) => Result.succeed({ named })
-                  })
-                )
-            })
-            return Result.map(drawing, (draw) => {
-              const { filters, metrics, groupings } = column.without
-              const override: Override<Row, unknown> = {
-                ...draw,
-                ...O.match(column.label, { onNone: () => ({}), onSome: (label) => ({ label }) }),
-                ...(A.isReadonlyArrayEmpty(filters) &&
-                A.isReadonlyArrayEmpty(metrics) &&
-                A.isReadonlyArrayEmpty(groupings)
-                  ? {}
-                  : { without: column.without })
-              }
-              return catalogued(metadata, resolveReader(kit, reader, override), column.parameters)
-            })
-          }
+      O.match(A.findFirst(metadata.ordered, (reader) => reader.name === column.property), {
+        onNone: (): Result.Result<ResolvedColumn<Row>, DefinitionProblem> =>
+          Result.fail(DefinitionProblem.cases.ColumnNotInRow.make({ column: column.property })),
+        onSome: (reader): Result.Result<ResolvedColumn<Row>, DefinitionProblem> => {
+          const drawing = ColumnDrawing.match(column.drawing, {
+            ByType: (): Result.Result<Override<Row, unknown>, DefinitionProblem> => Result.succeed({}),
+            Format: ({ rule }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
+              Result.succeed({ format: rule }),
+            Cell: ({ name }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
+              kit.cells.pipe(HashMap.get(name), O.match({
+    onNone: () => Result.fail(DefinitionProblem.cases.CellNotRegistered.make({ column: column.property, cell: name })),
+    onSome: named => Result.succeed({ named })
+}))
+          })
+          return Result.map(drawing, (draw) => {
+            const { filters, metrics, groupings } = column.without
+            const override: Override<Row, unknown> = {
+              ...draw,
+              ...O.match(column.label, { onNone: () => ({}), onSome: (label) => ({ label }) }),
+              ...(ColumnAccess.is.Edits(column.access) ? { edit: true as const } : {}),
+              ...(A.isReadonlyArrayEmpty(filters) && A.isReadonlyArrayEmpty(metrics) && A.isReadonlyArrayEmpty(groupings)
+                ? {} : { without: column.without })
+            }
+            return catalogued(metadata, resolveReader(kit, reader, override), column.parameters)
+          })
         }
-      )
+      })
     )
     return A.match(A.getFailures(columns), {
       onNonEmpty: (all) => Result.fail(all),
@@ -330,7 +300,8 @@ export const Table = {
   of: <Row, Cells extends CellsShape>(metadata: Metadata<Row>, kit: Kit<Cells>): TableBuilder<Row, Cells> => ({
     columns: <const Names extends A.NonEmptyReadonlyArray<ColumnName<Row>>>(
       ...names: Once<Names>
-    ): DefinitionBuilder<Row, Names, Cells> => definitionBuilder(metadata, kit, names, HashMap.empty(), defaultKeep, {})
+    ): DefinitionBuilder<Row, Names, Cells> =>
+      definitionBuilder(metadata, kit, names, HashMap.empty(), defaultKeep, {})
   }),
 
   /** A table whose columns are known only at run time: every property of its object type, in its record's order. */
@@ -344,9 +315,8 @@ export const Table = {
       kit,
       shows: (name) => A.some(columns, (column) => column.property.name === name),
       columns,
-      problems: A.map(
-        A.filter(metadata.ordered, ({ name }) => isAddressKey(name)),
-        ({ name }) => TableProblem.NameIsAKey({ name })
+      problems: A.map(A.filter(metadata.ordered, ({ name }) => isAddressKey(name)), ({ name }) =>
+        TableProblem.NameIsAKey({ name })
       )
     }
   }
@@ -368,28 +338,22 @@ export const withDefinition: {
   <Row>(
     kit: Kit,
     build: (metadata: Metadata<Row>) => Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProblem>>
-  ): (
-    metadata: Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>
-  ) => Result.Result<DefinedTable<Row>, BuildFailure>
+  ): (metadata: Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>) => Result.Result<DefinedTable<Row>, BuildFailure>
   <Row>(
     metadata: Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>,
     kit: Kit,
     build: (metadata: Metadata<Row>) => Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProblem>>
   ): Result.Result<DefinedTable<Row>, BuildFailure>
-} = dual(
-  3,
-  <Row>(
-    metadata: Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>,
-    kit: Kit,
-    build: (metadata: Metadata<Row>) => Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProblem>>
-  ): Result.Result<DefinedTable<Row>, BuildFailure> =>
-    metadata.pipe(
-      Result.mapError((fields) => BuildFailure.Untyped({ fields })),
-      Result.flatMap((row) =>
-        build(row).pipe(
-          Result.flatMap((checked) => Table.fromDefinition(row, kit, checked)),
-          Result.mapError((problems) => BuildFailure.InvalidDefinition({ problems }))
-        )
-      )
-    )
+} = dual(3, <Row>(
+  metadata: Result.Result<Metadata<Row>, A.NonEmptyReadonlyArray<UntypedField>>,
+  kit: Kit,
+  build: (metadata: Metadata<Row>) => Result.Result<Checked, A.NonEmptyReadonlyArray<DefinitionProblem>>
+): Result.Result<DefinedTable<Row>, BuildFailure> =>
+  metadata.pipe(
+    Result.mapError((fields) => BuildFailure.Untyped({ fields })),
+    Result.flatMap((row) => build(row).pipe(
+      Result.flatMap((checked) => Table.fromDefinition(row, kit, checked)),
+      Result.mapError((problems) => BuildFailure.InvalidDefinition({ problems }))
+    ))
+  )
 )

@@ -11,6 +11,7 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as N from "effect/Number"
@@ -36,20 +37,21 @@ import {
 } from "@inventory/ui/PageHeader.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
+import { TableCell, TableRow } from "@inventory/ui/components/table"
 
-import { sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
+import { HarnessRole, harnessRole, itemsMeddle, sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { HeadingMode } from "./DerivedTable.binding.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
+import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
+import { EditableCell, EditLineBar } from "./primitives/CellEditor.component.tsx"
+import { theirValue } from "./primitives/CellEditor.rules.ts"
+import { EditIntent } from "./primitives/EditKeys.ts"
+import type { EditAccess } from "./primitives/EditKeys.ts"
+import { harnessWords } from "./primitives/EditWords.data.ts"
 import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
-import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
-import { resizeDraft } from "./primitives/ColumnResize.atoms.ts"
-import { columnWords } from "./primitives/ColumnWords.data.ts"
-import { heldLetGoSentence } from "./primitives/ColumnWords.rules.ts"
-import type { ColumnResize, DataTableLines } from "./primitives/DataTable.component.tsx"
 import {
   DataTable,
   DataTableCell,
@@ -61,38 +63,46 @@ import {
   DataTableRow,
   DataTableSubhead
 } from "./primitives/DataTable.component.tsx"
-import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.tsx"
-import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import type { DataTableColumnHeaderProps, HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
 import { DataTableColumnHeader, headingFactsOf } from "./primitives/DataTableColumnHeader.component.tsx"
+import type { ColumnResize, DataTableLines } from "./primitives/DataTable.component.tsx"
+import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
+import { resizeDraft } from "./primitives/ColumnResize.atoms.ts"
+import { resizable } from "./primitives/HeadingMenu.rules.ts"
 import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.tsx"
 import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
+import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.tsx"
+import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
 import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
-import { groupLine, itemLine } from "./primitives/GridMove.rules.ts"
+import { groupLine, itemLine, rowKeyOfLine } from "./primitives/GridMove.rules.ts"
 import { groupIconAlone } from "./primitives/GroupMenu.rules.ts"
 import { groupWords } from "./primitives/GroupWords.data.ts"
-import { resizable } from "./primitives/HeadingMenu.rules.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
 import type { CountNoun } from "./primitives/QueryWords.rules.ts"
 import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
+import { columnWords } from "./primitives/ColumnWords.data.ts"
+import { heldLetGoSentence } from "./primitives/ColumnWords.rules.ts"
 import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
 import { TableSearch } from "./primitives/TableSearch.component.tsx"
 import { totalsWords } from "./primitives/TotalsWords.data.ts"
 import { typeIcon } from "./primitives/TypeIcon.rules.ts"
 import { LeftOutNote, UntypedNote } from "./primitives/UntypedNote.component.tsx"
-import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
-import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
+import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
+import { ThemeToggle } from "./reference/ThemeToggle.component.tsx"
 import { ItemSample } from "./source/ScratchItems.query.ts"
+import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
 import { Facet } from "./table/Facet.ts"
-import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
 import { FormatChoiceId } from "./table/FormatChoice.ts"
-import { groups, pathOf } from "./table/Group.rules.ts"
+import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
 import type { GroupPath } from "./table/Group.ts"
+import { groups, pathOf } from "./table/Group.rules.ts"
+import { heldMove, heldMoveSentence, holdInPlace } from "./table/HoldInPlace.rules.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
+import { ColumnAccess } from "./table/Edit.ts"
 import { Drawn } from "./table/Kit.ts"
 import {
   chooseOrder,
@@ -175,11 +185,7 @@ const columnNamed = <Row,>(binding: TableBinding<Row>, name: string): O.Option<R
   A.findFirst(binding.columns, (column) => column.property.name === name)
 
 const wordsFor = <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): string =>
-  column.pipe(
-    O.flatMap((found) => found.words),
-    O.flatMap((say) => say(value)),
-    O.getOrElse(() => String(value))
-  )
+  column.pipe(O.flatMap(found => found.words), O.flatMap(say => say(value)), O.getOrElse(() => String(value)))
 
 // The search box, over the query's search.
 const BoundSearch = (props: { readonly placeholder: string }) => {
@@ -203,11 +209,7 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
   const setQuery = useAtomSet(props.binding.query)
   const facets = useAtomValue(props.binding.facets)
   const column = columnNamed(props.binding, props.property)
-  const facet = facets.pipe(
-    AsyncResult.getOrElse(A.empty<Facet>),
-    A.findFirst((found) => found.property === props.property),
-    O.filter(Facet.guards.Values)
-  )
+  const facet = facets.pipe(AsyncResult.getOrElse(A.empty<Facet>), A.findFirst(found => found.property === props.property), O.filter(Facet.guards.Values))
   const values = O.match(facet, { onNone: () => [], onSome: (found) => found.values })
   const chosen = facetChosen(query, props.property)
   const listed = A.map(values, (entry) => ({
@@ -224,10 +226,7 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
     ? A.prepend(ordered, {
         label: queryWords.notSet,
         value: notSetKey,
-        count: facet.pipe(
-          O.map((found) => found.blank),
-          O.getOrUndefined
-        )
+        count: facet.pipe(O.map(found => found.blank), O.getOrUndefined)
       })
     : ordered
   const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
@@ -368,30 +367,19 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
   // The held columns this frame can keep: in a frame too narrow for them, the last ones a person held scroll with the
   // rest, then the definition's (`heldInRoom`, said by `HeldLetGo`).
-  const view = heldInRoom(
-    useAtomValue(binding.view),
-    useAtomValue(binding.opened),
-    room - binding.around - displayWidth
-  ).view
+  const view = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), room - binding.around - displayWidth).view
   // A column being sized is drawn at its width now; the view takes it when the gesture ends.
   const draft = useAtomValue(resizeDraft(binding.id))
   const properties = A.filterMap(
     A.zip(shownWidths(view, room - displayWidth, binding.around), shownColumns(view)),
     ([[property, width], shown]) =>
-      columnNamed(binding, property).pipe(
-        O.map((column): Slot<Row> => ({
-          kind: "Property",
-          id: property,
-          width: draft.pipe(
-            O.filter((sizing) => sizing.column === property),
-            O.map((sizing) => sizing.width),
-            O.getOrElse(() => width)
-          ),
-          pin: shown.pin,
-          column: withFormat(column, shown.format)
-        })),
-        Result.fromOption(() => undefined)
-      )
+      columnNamed(binding, property).pipe(O.map((column): Slot<Row> => ({
+    kind: "Property",
+    id: property,
+    width: draft.pipe(O.filter(sizing => sizing.column === property), O.map(sizing => sizing.width), O.getOrElse(() => width)),
+    pin: shown.pin,
+    column: withFormat(column, shown.format)
+})), Result.fromOption(() => undefined))
   )
   return placeHeld(
     A.appendAll(
@@ -430,10 +418,15 @@ const DerivedTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
   readonly rows: ReadonlyArray<Row>
   readonly held: number
+  /** Editing in the cells, and who may: none draws every cell as it reads. */
+  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
 }) => {
   const binding = props.binding
   const query = useAtomValue(binding.query)
   const setQuery = useAtomSet(binding.query)
+  const hold = useAtomValue(binding.hold)
+  const setHold = useAtomSet(binding.hold)
+  const all = AsyncResult.getOrElse(useAtomValue(binding.all), (): ReadonlyArray<Row> => [])
   const view = useAtomValue(binding.view)
   const setView = useAtomSet(binding.view)
   const opened = useAtomValue(binding.opened)
@@ -467,8 +460,7 @@ const DerivedTable = <Row,>(props: {
     const write = () =>
       O.map(mine, (sizing) => {
         setDraft(O.none())
-        if (Math.round(sizing.width) !== Math.round(sizing.from))
-          setView(resizeColumn(view, name, sizing.width - added, frameRoom))
+        if (Math.round(sizing.width) !== Math.round(sizing.from)) setView(resizeColumn(view, name, sizing.width - added, frameRoom))
       })
     return {
       label,
@@ -493,12 +485,7 @@ const DerivedTable = <Row,>(props: {
           )
         ),
       onStep: (steps) => {
-        const now = O.getOrElse(mine, () => ({
-          column: slot.id,
-          width: slot.width,
-          from: slot.width,
-          drag: O.none<DragStart>()
-        }))
+        const now = O.getOrElse(mine, () => ({ column: slot.id, width: slot.width, from: slot.width, drag: O.none<DragStart>() }))
         setDraft(O.some({ ...now, width: clampWidth(now.width + steps * widthStep, range) }))
       },
       onEnd: write,
@@ -569,11 +556,7 @@ const DerivedTable = <Row,>(props: {
       }),
       onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
     })
-    const ariaSort = first.pipe(
-      O.filter((key) => key.property === name),
-      O.map((key) => (O.getOrElse(key.direction, () => "Asc") === "Desc" ? "descending" : "ascending")),
-      O.getOrUndefined
-    )
+    const ariaSort = first.pipe(O.filter(key => key.property === name), O.map(key => (O.getOrElse(key.direction, () => "Asc") === "Desc" ? "descending" : "ascending")), O.getOrUndefined)
     const header: DataTableColumnHeaderProps = {
       label: column.label,
       plain: HeadingMode.is.Label(kind),
@@ -636,15 +619,12 @@ const DerivedTable = <Row,>(props: {
               columns={A.filterMap(view.columns, (entry) =>
                 A.contains(binding.alwaysShown, entry.property)
                   ? Result.failVoid
-                  : columnNamed(binding, entry.property).pipe(
-                      O.map((column) => ({
-                        id: entry.property,
-                        label: column.label,
-                        shown: !entry.hidden,
-                        run: runOf(view, opened, entry.property)
-                      })),
-                      Result.fromOption(() => undefined)
-                    )
+                  : columnNamed(binding, entry.property).pipe(O.map(column => ({
+    id: entry.property,
+    label: column.label,
+    shown: !entry.hidden,
+    run: runOf(view, opened, entry.property)
+})), Result.fromOption(() => undefined))
               )}
               onToggle={(id) =>
                 O.match(
@@ -653,20 +633,9 @@ const DerivedTable = <Row,>(props: {
                 )
               }
               onReorder={(listed) =>
-                O.map(
-                  reorderColumns(
-                    view,
-                    opened,
-                    A.map(listed, (id) => PropertyApiName.make(id))
-                  ),
-                  (next) => setView(next)
-                )
+                O.map(reorderColumns(view, opened, A.map(listed, (id) => PropertyApiName.make(id))), (next) => setView(next))
               }
-              coverage={{
-                label: totalsWords.coverage,
-                on: view.coverage,
-                onSwitch: () => setView(switchCoverage(view))
-              }}
+              coverage={{ label: totalsWords.coverage, on: view.coverage, onSwitch: () => setView(switchCoverage(view)) }}
               typeIcons={{
                 label: columnWords.typeIcons,
                 on: view.typeIcons,
@@ -683,12 +652,7 @@ const DerivedTable = <Row,>(props: {
         {/* Additions after today's quick filters: the slider and the calendar (today's Items has neither). */}
         <React.Suspense
           fallback={A.filterMap(binding.rangeFilters, (name) =>
-            columnNamed(binding, name).pipe(
-              O.map((column) => (
-                <StandIn key={name} icon={<CirclePlus className="text-muted-foreground" />} label={column.label} />
-              )),
-              Result.fromOption(() => undefined)
-            )
+            columnNamed(binding, name).pipe(O.map(column => (<StandIn key={name} icon={<CirclePlus className="text-muted-foreground"/>} label={column.label}/>)), Result.fromOption(() => undefined))
           )}
         >
           <LazyRangeStrip table={binding} />
@@ -717,6 +681,8 @@ const DerivedTable = <Row,>(props: {
         </React.Suspense>
       </DataTableToolbar>
     )
+  // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
+  const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
   const empty =
     props.held === 0 ? (
       binding.words.none
@@ -734,10 +700,7 @@ const DerivedTable = <Row,>(props: {
     slot.kind === "Display" ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row))
   // The calculation chosen under a column, when the column offers it (an address's other choice is refused there).
   const chosenOf = (column: ResolvedColumn<Row>): O.Option<Calculation> =>
-    A.findFirst(view.columns, (entry) => entry.property === column.property.name).pipe(
-      O.flatMap((entry) => entry.total),
-      O.filter((total) => offers(column, total))
-    )
+    A.findFirst(view.columns, entry => entry.property === column.property.name).pipe(O.flatMap(entry => entry.total), O.filter(total => offers(column, total)))
   const resultOf = (column: ResolvedColumn<Row>): O.Option<TotalValue> =>
     O.flatMap(summary, (found) =>
       O.map(
@@ -760,9 +723,7 @@ const DerivedTable = <Row,>(props: {
   const foot = A.map(slots, (slot, index) => (
     <DataTableFootCell key={slot.id} column={place(slot)}>
       {slot.kind === "Display" ? (
-        index === titleIndex ? (
-          count
-        ) : null
+        index === titleIndex ? count : null
       ) : (
         <DataTableTotal
           label={slot.column.label}
@@ -795,15 +756,7 @@ const DerivedTable = <Row,>(props: {
         >
           {slot.kind === "Display"
             ? null
-            : summary.pipe(
-                O.flatMap((found) =>
-                  O.map(
-                    A.findFirst(found.coverage, (entry) => entry.property === slot.column.property.name),
-                    (entry) => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`
-                  )
-                ),
-                O.getOrNull
-              )}
+            : summary.pipe(O.flatMap(found => O.map(A.findFirst(found.coverage, entry => entry.property === slot.column.property.name), entry => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`)), O.getOrNull)}
         </DataTableSubhead>
       ))
     : undefined
@@ -832,21 +785,12 @@ const DerivedTable = <Row,>(props: {
   const rowsOf = (node: GroupNode): ReadonlyArray<Row> =>
     A.map(
       A.sort(
-        A.filterMap(node.rows, (key) =>
-          placed.pipe(
-            HashMap.get(key),
-            Result.fromOption(() => undefined)
-          )
-        ),
+        A.filterMap(node.rows, (key) => placed.pipe(HashMap.get(key), Result.fromOption(() => undefined))),
         queryOrder
       ),
       (found) => found.row
     )
-  const entriesOf = (
-    nodes: ReadonlyArray<GroupNode>,
-    above: ReadonlyArray<string>,
-    depth: number
-  ): ReadonlyArray<Entry<Row>> =>
+  const entriesOf = (nodes: ReadonlyArray<GroupNode>, above: ReadonlyArray<string>, depth: number): ReadonlyArray<Entry<Row>> =>
     A.flatMap(nodes, (node) => {
       const path = pathOf(above, node.key)
       const open = !isClosed(view, path)
@@ -858,15 +802,93 @@ const DerivedTable = <Row,>(props: {
       return A.prepend(inner, { kind: "Group", node, path, depth, open })
     })
   const grouping = A.isReadonlyArrayNonEmpty(view.groupBy)
-    ? summary.pipe(
-        O.map((found) => found.groups),
-        O.filter(A.isReadonlyArrayNonEmpty)
-      )
+    ? summary.pipe(O.map(found => found.groups), O.filter(A.isReadonlyArrayNonEmpty))
     : O.none()
-  const entries: ReadonlyArray<Entry<Row>> = O.match(grouping, {
+  const queried: ReadonlyArray<Entry<Row>> = O.match(grouping, {
     onNone: () => A.map(props.rows, (row): Entry<Row> => ({ kind: "Row", row })),
     onSome: (nodes) => entriesOf(nodes, [], 0)
   })
+  // The edited row held where it was while focus is in it (decided), drawn as the table holds it now: as the query
+  // has it, or as the table holds it outside the query, or as it was when it is no longer held at all.
+  const entryKey = (entry: Entry<Row>): O.Option<string> =>
+    entry.kind === "Row" ? O.some(binding.rowKey(entry.row)) : O.none()
+  const isKey = (key: string) => (row: Row) => binding.rowKey(row) === key
+  const holding = O.map(hold, (held) => ({
+    held,
+    row: O.getOrElse(O.orElse(A.findFirst(props.rows, isKey(held.key)), () => A.findFirst(all, isKey(held.key))), () => held.item)
+  }))
+  const entries: ReadonlyArray<Entry<Row>> = O.match(holding, {
+    onNone: () => queried,
+    onSome: ({ held, row }) =>
+      holdInPlace({ items: queried, held: { key: held.key, index: held.index, item: { kind: "Row", row } }, keyOf: entryKey })
+  })
+  // The group a line is in: the nearest group heading above it.
+  const groupAbove = (list: ReadonlyArray<Entry<Row>>, index: number) =>
+    A.findLast(A.take(list, index), (entry) => entry.kind === "Group").pipe(
+      O.flatMap((entry) => (entry.kind === "Group" ? O.some(entry) : O.none()))
+    )
+  // A group's value in its column's words, as its heading says it ("components"), else as the group holds it.
+  const groupSaid = (group: Extract<Entry<Row>, { readonly kind: "Group" }>): string => {
+    const text = A.lastNonEmpty(group.path)
+    return Str.isEmpty(text)
+      ? queryWords.notSet
+      : O.getOrElse(
+          O.flatMap(
+            O.flatMap(columnNamed(binding, group.node.property), (column) => column.words),
+            (say) => say(text)
+          ),
+          () => text
+        )
+  }
+  // What the quiet line under the held row says it will do when focus leaves it.
+  const heldNote = O.flatMap(holding, ({ held }) => {
+    const indexNow = A.findFirstIndex(queried, (entry) => O.exists(entryKey(entry), (key) => key === held.key))
+    return O.map(
+      heldMove({
+        inTable: A.some(all, isKey(held.key)),
+        inQuery: A.some(props.rows, isKey(held.key)),
+        groupThen: O.map(
+          O.flatMap(A.findFirstIndex(entries, (entry) => O.exists(entryKey(entry), (key) => key === held.key)), (index) =>
+            groupAbove(entries, index)
+          ),
+          (group) => groupLine(group.path)
+        ),
+        groupNow: O.map(
+          O.flatMap(indexNow, (index) => groupAbove(queried, index)),
+          (group) => ({ line: groupLine(group.path), words: groupSaid(group) })
+        ),
+        indexThen: held.index,
+        indexNow
+      }),
+      (move) => ({ key: held.key, words: heldMoveSentence(move) })
+    )
+  })
+  // An editor opened on a row holds it where it is; focus leaving the row lets it go.
+  const edit = O.map(props.edit, ({ kit, access }) => ({
+    access,
+    act: (intent: EditIntent) => {
+      if (EditIntent.guards.Edit(intent))
+        O.map(
+          O.filter(rowKeyOfLine(intent.cell.line), (key) => !O.exists(hold, (held) => held.key === key)),
+          (key) =>
+            O.map(
+              A.findFirst(
+                A.map(entries, (entry, index) => ({ entry, index })),
+                ({ entry }) => O.exists(entryKey(entry), (found) => found === key)
+              ),
+              ({ entry, index }) => {
+                if (entry.kind === "Row") setHold(O.some({ key, index, item: entry.row }))
+              }
+            )
+        )
+      kit.act(intent)
+    },
+    focusLine: (line: O.Option<string>) =>
+      O.map(
+        O.filter(hold, (held) => !O.exists(line, (found) => found === itemLine(held.key))),
+        () => setHold(O.none())
+      )
+  }))
   // A group's button: its column's label, its value drawn as the column's cell draws it (in the chosen format), its
   // count in the table's noun.
   const toggleOf = (entry: Extract<Entry<Row>, { readonly kind: "Group" }>) => {
@@ -900,15 +922,7 @@ const DerivedTable = <Row,>(props: {
   const subtotalOf = (node: GroupNode, slot: Slot<Row>): React.ReactNode =>
     slot.kind === "Display"
       ? null
-      : chosenOf(slot.column).pipe(
-          O.flatMap(() =>
-            O.map(
-              A.findFirst(node.subtotals, (total) => total.property === slot.column.property.name),
-              (total) => totalContent(slot.column, total.result)
-            )
-          ),
-          O.getOrNull
-        )
+      : chosenOf(slot.column).pipe(O.flatMap(() => O.map(A.findFirst(node.subtotals, total => total.property === slot.column.property.name), total => totalContent(slot.column, total.result))), O.getOrNull)
   // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
   // heading (decided: a card's heading stays the name and its lines follow the order).
@@ -916,16 +930,14 @@ const DerivedTable = <Row,>(props: {
   const card = (row: Row): CardRow => ({
     key: binding.rowKey(row),
     heading: O.match(headingSlot, { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
-    lines: A.filterMap(
-      A.filter(slots, (slot) => !O.exists(headingSlot, (heading) => heading.id === slot.id)),
-      (slot) =>
-        isBlank(slot, row)
-          ? Result.failVoid
-          : Result.succeed({
-              id: slot.id,
-              label: slot.kind === "Display" ? slot.display.label : slot.column.label,
-              content: drawn(slot, row)
-            })
+    lines: A.filterMap(A.filter(slots, (slot) => !O.exists(headingSlot, (heading) => heading.id === slot.id)), (slot) =>
+      isBlank(slot, row)
+        ? Result.failVoid
+        : Result.succeed({
+            id: slot.id,
+            label: slot.kind === "Display" ? slot.display.label : slot.column.label,
+            content: drawn(slot, row)
+          })
     )
   })
   // The body's lines for the frame, which draws them all or, for a long list, those near the view.
@@ -946,7 +958,8 @@ const DerivedTable = <Row,>(props: {
         end={A.map(slots, (slot) => slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType))}
       />
     ) : (
-      <DataTableRow key={binding.rowKey(entry.row)} line={lineOf(entry)} rowIndex={rowIndex}>
+      <React.Fragment key={binding.rowKey(entry.row)}>
+      <DataTableRow line={lineOf(entry)} rowIndex={rowIndex}>
         {A.map(slots, (slot) => {
           const row = entry.row
           const refused =
@@ -956,11 +969,34 @@ const DerivedTable = <Row,>(props: {
               Drawn.$is("Refused")(slot.column.draw(row)))
           return (
             <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
-              {drawn(slot, row)}
+              {slot.kind === "Property" && ColumnAccess.is.Edits(slot.column.access)
+                ? O.match(props.edit, {
+                    onNone: () => drawn(slot, row),
+                    onSome: ({ kit }) => (
+                      <EditableCell kit={kit} column={slot.column} row={binding.rowKey(row)}>
+                        {drawn(slot, row)}
+                      </EditableCell>
+                    )
+                  })
+                : drawn(slot, row)}
             </DataTableCell>
           )
         })}
       </DataTableRow>
+      {O.match(
+        O.filter(heldNote, (note) => note.key === binding.rowKey(entry.row)),
+        {
+          onNone: () => null,
+          onSome: (note) => (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={slots.length} role="status" className="py-1 text-xs text-muted-foreground">
+                {note.words}
+              </TableCell>
+            </TableRow>
+          )
+        }
+      )}
+      </React.Fragment>
     )
   // Each line's kind and key worked out once a draw, and each line drawn once: a long body drawn again as it scrolls
   // gets the same element for a line it already drew, which React does not draw again.
@@ -973,33 +1009,37 @@ const DerivedTable = <Row,>(props: {
     keyOf: (index) => keys[index] ?? "",
     openOf: (index) => O.exists(A.get(entries, index), (entry) => entry.kind === "Group" && entry.open),
     draw: (index, rowIndex) =>
-      drawnLines.pipe(
-        MutableHashMap.get(index),
-        O.getOrElse(() => {
-          const element = O.match(A.get(entries, index), {
-            onNone: () => null,
-            onSome: (entry) => drawEntry(entry, rowIndex)
-          })
-          MutableHashMap.set(drawnLines, index, element)
-          return element
-        })
-      )
+      drawnLines.pipe(MutableHashMap.get(index), O.getOrElse(() => {
+    const element = O.match(A.get(entries, index), {
+        onNone: () => null,
+        onSome: entry => drawEntry(entry, rowIndex)
+    });
+    MutableHashMap.set(drawnLines, index, element);
+    return element;
+}))
   }
   if (narrow)
     return (
       // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
       <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
-        {toolbar === null ? null : <div className="px-3 pb-2">{toolbar}</div>}
+        {toolbar === null ? null : (
+          <div className="px-3 pb-2">
+            {toolbar}
+            {lineBar}
+          </div>
+        )}
         <DataTableCards
           label={binding.label}
           empty={empty}
           after={{ heading: count, lines: phoneTotals }}
           // Decided (a phone's cards are not windowed, and the cost is recorded): the cards draw every line, never a
           // window of them, so a long list (15,035 cards on Long) is drawn whole; its cost is in the experiment's note.
-          rows={A.map(entries, (entry): CardRow | CardGroup =>
-            entry.kind === "Row"
-              ? card(entry.row)
-              : { key: groupLine(entry.path), depth: entry.depth, heading: toggleOf(entry) }
+          rows={A.map(
+            entries,
+            (entry): CardRow | CardGroup =>
+              entry.kind === "Row"
+                ? card(entry.row)
+                : { key: groupLine(entry.path), depth: entry.depth, heading: toggleOf(entry) }
           )}
         />
       </div>
@@ -1007,7 +1047,15 @@ const DerivedTable = <Row,>(props: {
   return (
     <DataTable
       label={binding.label}
-      toolbar={toolbar}
+      toolbar={
+        toolbar === null ? null : (
+          <>
+            {toolbar}
+            {lineBar}
+          </>
+        )
+      }
+      {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
       columns={A.map(slots, place)}
       head={head}
       foot={foot}
@@ -1042,10 +1090,7 @@ const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
     <p role="status" className="text-sm text-muted-foreground">
       {heldLetGoSentence(
         A.filterMap(released, (property) =>
-          columnNamed(binding, property).pipe(
-            O.map((column) => column.label),
-            Result.fromOption(() => undefined)
-          )
+          columnNamed(binding, property).pipe(O.map(column => column.label), Result.fromOption(() => undefined))
         )
       )}
     </p>
@@ -1053,6 +1098,35 @@ const HeldLetGo = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
 }
 
 // A derived table with its rows: the skeleton while they load, a refused query's note over every row, then the table.
+// The derived table with its editing, where its binding offers it: who may edit read once for the whole table.
+const EditingTable = <Row,>(props: {
+  readonly binding: TableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly held: number
+  readonly kit: Atom.Atom<CellEditKit<Row>>
+}) => {
+  const kit = useAtomValue(props.kit)
+  const access = useAtomValue(kit.access)
+  return <DerivedTable binding={props.binding} rows={props.rows} held={props.held} edit={O.some({ kit, access })} />
+}
+
+const EditedTable = <Row,>(props: {
+  readonly binding: TableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly held: number
+}) =>
+  O.match(props.binding.edit, {
+    onNone: () => (
+      <DerivedTable
+        binding={props.binding}
+        rows={props.rows}
+        held={props.held}
+        edit={O.none<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>()}
+      />
+    ),
+    onSome: (kit) => <EditingTable binding={props.binding} rows={props.rows} held={props.held} kit={kit} />
+  })
+
 const BoundTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
   readonly failed: React.ReactNode
@@ -1076,7 +1150,7 @@ const BoundTable = <Row,>(props: {
               {AsyncResult.match(all, {
                 onInitial: () => <BoundSkeleton binding={binding} />,
                 onFailure: () => props.failed,
-                onSuccess: ({ value }) => <DerivedTable binding={binding} rows={value} held={value.length} />
+                onSuccess: ({ value }) => <EditedTable binding={binding} rows={value} held={value.length} />
               })}
             </>
           ) : (
@@ -1085,12 +1159,76 @@ const BoundTable = <Row,>(props: {
         onDefect: () => props.failed,
         onSuccess: ({ value }) => (
           <>
-            <DerivedTable binding={binding} rows={value.rows} held={value.held} />
+            <EditedTable binding={binding} rows={value.rows} held={value.held} />
             {props.after}
           </>
         )
       })}
     </div>
+  )
+}
+
+// The harness's hands on editing: who it plays, and a save or a removal by someone else on the cell the last editor
+// opened on, to reach a conflict, a refused undo and a gone item. Pressing one keeps focus where it is, so an editor
+// left open stays open.
+const HarnessEditing = <Row,>(props: { readonly kit: Atom.Atom<CellEditKit<Row>> }) => {
+  const role = useAtomValue(harnessRole)
+  const setRole = useAtomSet(harnessRole)
+  const kit = useAtomValue(props.kit)
+  const lastCell = useAtomValue(kit.lastCell)
+  const meddle = AsyncResult.value(useAtomValue(itemsMeddle))
+  const theirs = O.flatMap(lastCell, (cell) =>
+    O.flatMap(
+      O.all({ stored: kit.storedOf(cell), column: kit.columnOf(cell.property) }),
+      ({ stored, column }) => O.map(theirValue(stored, column.property.definition.options), (after) => ({ cell, after }))
+    )
+  )
+  const keepFocus = (event: React.MouseEvent) => event.preventDefault()
+  return (
+    <>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={harnessWords.role}>
+        {A.map(HarnessRole.literals, (option) => (
+          <Button
+            key={option}
+            aria-pressed={role === option}
+            variant="ghost"
+            size="sm"
+            onMouseDown={keepFocus}
+            onClick={() => setRole(option)}
+          >
+            {HarnessRole.match(option, { Editor: () => harnessWords.editor, Viewer: () => harnessWords.viewer })}
+          </Button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={harnessWords.meddle}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={O.isNone(theirs) || O.isNone(meddle)}
+          onMouseDown={keepFocus}
+          onClick={() =>
+            O.map(O.all({ theirs, meddle }), ({ theirs: { cell, after }, meddle: hands }) =>
+              Effect.runFork(hands.saveAsSomeoneElse(cell, after).pipe(Effect.ignore))
+            )
+          }
+        >
+          {harnessWords.saveAsSomeoneElse}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={O.isNone(lastCell) || O.isNone(meddle)}
+          onMouseDown={keepFocus}
+          onClick={() =>
+            O.map(O.all({ cell: lastCell, meddle }), ({ cell, meddle: hands }) =>
+              Effect.runFork(hands.remove(cell.row).pipe(Effect.ignore))
+            )
+          }
+        >
+          {harnessWords.remove}
+        </Button>
+      </div>
+    </>
   )
 }
 
@@ -1141,9 +1279,7 @@ export const DataTableScreen = () => {
                 onInitial: () => <PageHeaderLine loading />,
                 onFailure: () => <PageHeaderLine>{fileName}</PageHeaderLine>,
                 onSuccess: ({ value }) => (
-                  <PageHeaderLine>
-                    {countSentence({ matching: value.length, held: value.length }, itemsNoun)}
-                  </PageHeaderLine>
+                  <PageHeaderLine>{countSentence({ matching: value.length, held: value.length }, itemsNoun)}</PageHeaderLine>
                 )
               }),
             EveryType: () =>
@@ -1176,17 +1312,18 @@ export const DataTableScreen = () => {
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Table">
             {A.map(TableTab.literals, (option) => (
-              <Button
-                key={option}
-                aria-pressed={tab === option}
-                variant="ghost"
-                size="sm"
-                onClick={() => setTab(option)}
-              >
+              <Button key={option} aria-pressed={tab === option} variant="ghost" size="sm" onClick={() => setTab(option)}>
                 {tabWords[option]}
               </Button>
             ))}
           </div>
+          {TableTab.is.Derived(tab)
+            ? Result.match(itemsBinding, {
+                onFailure: () => null,
+                onSuccess: (binding) =>
+                  O.match(binding.edit, { onNone: () => null, onSome: (kit) => <HarnessEditing kit={kit} /> })
+              })
+            : null}
         </div>
         {TableTab.match(tab, {
           // As the Items page: its skeleton while the rows load and the failure said, never an empty table for either.
@@ -1208,12 +1345,9 @@ export const DataTableScreen = () => {
           // Each table keyed by its binding: switching tabs makes every menu's state again over that table's query.
           EveryType: () =>
             Result.match(everyTypeBinding, {
-              onFailure: (failure) =>
-                failure._tag === "Untyped" ? (
-                  <UntypedNote fields={failure.fields} />
-                ) : (
-                  <p role="alert">Could not read the table definition.</p>
-                ),
+              onFailure: (failure) => failure._tag === "Untyped"
+                ? <UntypedNote fields={failure.fields} />
+                : <p role="alert">Could not read the table definition.</p>,
               onSuccess: (binding) => (
                 <BoundTable
                   key={binding.id}
@@ -1225,12 +1359,9 @@ export const DataTableScreen = () => {
           Derived: () =>
             Result.match(itemsBinding, {
               // The row could not be typed: the refusal, never a guess at a table.
-              onFailure: (failure) =>
-                failure._tag === "Untyped" ? (
-                  <UntypedNote fields={failure.fields} />
-                ) : (
-                  <p role="alert">Could not read the table definition.</p>
-                ),
+              onFailure: (failure) => failure._tag === "Untyped"
+                ? <UntypedNote fields={failure.fields} />
+                : <p role="alert">Could not read the table definition.</p>,
               onSuccess: (binding) => (
                 <BoundTable
                   key={binding.id}

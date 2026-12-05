@@ -29,10 +29,7 @@ export const nothingMissing =
   "Better Auth schema: nothing missing. migrations/ has every table and column the config needs."
 
 /**
- * The lines `auth schema` prints, in order.
- *
- * @example
- * authSchemaLines({ missing: 0, unsafeChanges: [], schemaProblems: [], sql: "" }) // [nothingMissing]
+ * The lines `auth schema` prints, in order. A plan with nothing missing prints the one line `nothingMissing`.
  *
  * @category rules
  */

@@ -99,6 +99,7 @@ are in `.dev.vars.example`.
 | `TEST_ACCOUNTS` | on in development, off in production | Offers the seeded test accounts in one click; only accounts the database holds are offered |
 | `TEST_ACCOUNT_PASSWORD` | unset | Secret. A deployed test or preview stage's own password for its test accounts, minted by its stack. Set, it opens them, the password written in the repository is refused for every account, and no test account is offered in one click (`packages/access/domain/src/Session/StagePassword.rules.ts`) |
 | `SIGN_UP` | closed in production, open in development | Who may make an account: `open`, `closed`, or the emails that may, separated by commas. Closed, the sign-in page offers no sign-up and `POST /api/auth/sign-up/email` answers 403 for anyone not named. The person named signs up and is the admin of the organization they create (decision "infra I8"; `packages/access/domain/src/Session/SignUp.rules.ts`) |
+| `AUTH_OPERATOR_EMAILS` | unset: nobody | The emails of the named operators, separated by commas, the same way `SIGN_UP` names accounts. An operator may remove a second factor, end sessions, ban or unban, and sign in as a person for one hour. An organization's admin is not an operator by that role. Setting a password, creating or removing an account, and changing a role or membership through the Admin plugin are closed |
 
 ## Security settings
 

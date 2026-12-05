@@ -69,10 +69,7 @@ export const bundleFolder = ".scratch/bundle"
 export const treemapLine = "Treemap: .scratch/bundle/client.html"
 
 /**
- * Bytes in kilobytes, one decimal.
- *
- * @example
- * kb(2048) // "2.0 kB"
+ * Bytes in kilobytes, one decimal: 2048 bytes read "2.0 kB".
  *
  * @category rules
  */
@@ -81,9 +78,10 @@ export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} kB`
 /**
  * Groups a module by its package name or by the first two folders beneath the app source root.
  *
- * @example
- * ownerOf("/repo/node_modules/@tanstack/react-table/build/index.js") // "@tanstack/react-table"
- * ownerOf("/repo/apps/inventory/src/web/Activity/ActivityPage.screen.tsx") // "src/web/Activity"
+ * **Details**
+ *
+ * A module under `node_modules` is grouped by its package, a scoped one such as `@tanstack/react-table` by both
+ * parts. A module of the app's own source is grouped by its first two folders, such as `src/web/Activity`.
  *
  * @category rules
  */

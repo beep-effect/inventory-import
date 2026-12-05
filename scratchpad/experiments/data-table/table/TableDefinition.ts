@@ -9,7 +9,6 @@
  *
  * @packageDocumentation
  */
-
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -25,8 +24,9 @@ import { Presence, PropertyType } from "../core/Property/Property.model.ts"
 import { FormatViolation, ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
 import { ConditionKind } from "./Condition.ts"
-import { FormatParameters } from "./FormatChoice.ts"
+import { ColumnAccess } from "./Edit.ts"
 import { HeldRepresentation } from "./HeldRepresentation.ts"
+import { FormatParameters } from "./FormatChoice.ts"
 import { FilterInput } from "./Offers.ts"
 import { TableKeep } from "./TableAddress.ts"
 import { ColumnLayout } from "./TableView.ts"
@@ -40,10 +40,9 @@ import { ColumnLayout } from "./TableView.ts"
  *
  * @category identifiers
  */
-export const CellName = S.NonEmptyString.check(S.isPattern(/^[A-Z][A-Za-z0-9]*$/)).pipe(
-  S.brand("CellName"),
-  $I.annotate("CellName", { description: "The name a cell is registered under in a kit." })
-)
+export const CellName = S.NonEmptyString.check(
+  S.isPattern(/^[A-Z][A-Za-z0-9]*$/, { message: "Expected a cell's name in PascalCase" })
+).pipe(S.brand("CellName"), $I.annotate("CellName", { description: "The name a cell is registered under in a kit." }))
 
 /**
  * Runtime type of {@link CellName}.
@@ -71,7 +70,9 @@ export declare namespace CellName {
  *
  * @category identifiers
  */
-export const DerivationName = S.NonEmptyString.check(S.isPattern(/^[A-Z][A-Za-z0-9]*$/)).pipe(
+export const DerivationName = S.NonEmptyString.check(
+  S.isPattern(/^[A-Z][A-Za-z0-9]*$/, { message: "Expected a derivation's name in PascalCase" })
+).pipe(
   S.brand("DerivationName"),
   $I.annotate("DerivationName", { description: "The name a derivation of a row is registered under." })
 )
@@ -303,8 +304,8 @@ export declare namespace ColumnOpening {
 // -----------------------------------------------------------------------------
 
 /**
- * One column of a table's definition: the property it shows, its heading (none: the field's own display name), how it
- * draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away
+ * One column of a table's definition: the property it shows, its heading (none: the field's own display name), whether
+ * its value may be changed in its cell (always said: an authority is never a default), how it draws its values (by its type when not said), the parameters its Format menu's rules may use, what it takes away
  * from its type's offers, and how it opens.
  *
  * @category models
@@ -316,6 +317,9 @@ export class ColumnDefinition extends S.Opaque<ColumnDefinition, { readonly bran
       S.annotateKey({ description: "The column's heading; the field's own display name when not said." }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    access: ColumnAccess.pipe(
+      S.annotateKey({ description: "Whether the column's value may be changed in its cell; always said, never assumed." })
     ),
     drawing: ColumnDrawing.pipe(
       S.annotateKey({ description: "How the column draws its values; by its type when not said." }),
@@ -354,6 +358,7 @@ export declare namespace ColumnDefinition {
   export interface Encoded {
     readonly property: PropertyApiName.Encoded
     readonly label?: string
+    readonly access: ColumnAccess.Encoded
     readonly drawing?: ColumnDrawing.Encoded
     readonly parameters?: FormatParameters.Encoded
     readonly without?: OfferRemovals.Encoded
@@ -395,6 +400,7 @@ const eachSortPropertyOnce = S.makeFilter(
   (order: ReadonlyArray<PropertyOrdering>) => A.dedupe(A.map(order, (key) => key.property)).length === order.length,
   {
     description: "Each column appears at most once in the opening order.",
+    message: "The opening sorts by a column twice",
     arbitraryConstraint: { uniqueBy: (key: PropertyOrdering) => key.property }
   }
 )
@@ -413,15 +419,13 @@ export class TableOpening extends S.Opaque<TableOpening, { readonly brand: uniqu
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyOrdering>>([]))
     ),
     quickFacets: S.Array(PropertyApiName.annotateKey({ description: "A column with a quick filter." })).pipe(
-      S.check(S.isUnique()),
-      S.annotateKey({
-        description: "The columns with a quick filter in the toolbar, in its order; none when not said."
-      }),
+      S.check(S.isUnique({ message: "A quick filter names a column twice" })),
+      S.annotateKey({ description: "The columns with a quick filter in the toolbar, in its order; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
     ),
     rangeFilters: S.Array(PropertyApiName.annotateKey({ description: "A column with a range control." })).pipe(
-      S.check(S.isUnique()),
+      S.check(S.isUnique({ message: "A range filter names a column twice" })),
       S.annotateKey({ description: "The columns with a range control, in toolbar order; none when not said." }),
       S.withDecodingDefaultTypeKey(Effect.succeed<ReadonlyArray<PropertyApiName>>([])),
       S.withConstructorDefault(Effect.succeed<ReadonlyArray<PropertyApiName>>([]))
@@ -459,6 +463,7 @@ const eachColumnOnce = S.makeFilter(
   {
     title: "Each column once",
     description: "A definition shows each property at most once.",
+    message: "A definition shows a property twice",
     arbitraryConstraint: { uniqueBy: (column: ColumnDefinition) => column.property }
   }
 )
@@ -470,7 +475,8 @@ const stepsAsideOnce = S.makeFilter(
   },
   {
     title: "One column a place",
-    description: "No two columns take one place in the queue to step aside."
+    description: "No two columns take one place in the queue to step aside.",
+    message: "Two columns take one place in the queue to step aside"
   }
 )
 
@@ -480,6 +486,7 @@ const eachDerivedOnce = S.makeFilter(
   {
     title: "Each derived property once",
     description: "A definition derives each property at most once.",
+    message: "A definition derives a property twice",
     arbitraryConstraint: { uniqueBy: (entry: DerivedProperty) => entry.property }
   }
 )
@@ -506,19 +513,17 @@ const openingNamesColumns = S.makeFilter(
   {
     title: "The opening names columns",
     description: "Every column the opening names (in its order, its quick filters, the always shown) is a column.",
-    expected: "an opening that never names a column the definition does not show"
+    message: "The opening names a column the definition does not show"
   }
 )
 
 const alwaysShownDoesNotStepAside = S.makeFilter(
   ({ columns, opening }: { readonly columns: ReadonlyArray<ColumnDefinition>; readonly opening: TableOpening }) =>
-    A.every(
-      columns,
-      (column) => !O.isSome(column.opening.stepsAside) || !A.contains(opening.alwaysShown, column.property)
-    ),
+    A.every(columns, (column) => !O.isSome(column.opening.stepsAside) || !A.contains(opening.alwaysShown, column.property)),
   {
     title: "An always-shown column stays visible",
-    description: "A column that stays visible has no place in the queue to step aside."
+    description: "A column that stays visible has no place in the queue to step aside.",
+    message: "An always-shown column cannot have a steps-aside place"
   }
 )
 
@@ -639,9 +644,8 @@ export const DefinitionProblem = S.TaggedUnion({
     actual: PropertyType.pipe(S.annotateKey({ description: "The type the row has." })),
     expectedPresence: Presence.pipe(S.annotateKey({ description: "Whether the cell requires the field." })),
     actualPresence: Presence.pipe(S.annotateKey({ description: "Whether the row requires the field." })),
-    path: S.Array(S.String.annotateKey({ description: "A field name or list element marker." })).pipe(
-      S.annotateKey({ description: "The path inside the read field where the mismatch occurs." })
-    ),
+    path: S.Array(S.String.annotateKey({ description: "A field name or list element marker." }))
+      .pipe(S.annotateKey({ description: "The path inside the read field where the mismatch occurs." })),
     expectedHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the cell expects the field to be held." })),
     actualHeld: HeldRepresentation.pipe(S.annotateKey({ description: "How the row holds the field, when known." }))
   },
@@ -657,7 +661,9 @@ export const DefinitionProblem = S.TaggedUnion({
   RemovalNotOffered: {
     column,
     offer: S.String.pipe(S.annotateKey({ description: "The offer the column takes away that it was not offered." }))
-  }
+  },
+  DerivedDoesNotEdit: { column },
+  KindDoesNotEdit: { column, dataType }
 }).pipe($I.annotate("DefinitionProblem", { description: "One way a table's definition disagrees with its row." }))
 
 /**
@@ -1028,6 +1034,51 @@ export declare namespace DefinitionProblem {
     }
   }
   /**
+   * A column marked to edit shows a derived property: a value worked out from others never edits.
+   *
+   * @category type-level
+   */
+  export type DerivedDoesNotEdit = Extract<DefinitionProblem, { readonly _tag: "DerivedDoesNotEdit" }>
+  /**
+   * Encoded forms of {@link DerivedDoesNotEdit}.
+   *
+   * @category type-level
+   */
+  export namespace DerivedDoesNotEdit {
+    /**
+     * Encoded form of {@link DerivedDoesNotEdit}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "DerivedDoesNotEdit"
+      readonly column: PropertyApiName.Encoded
+    }
+  }
+  /**
+   * A column marked to edit holds a data type the editing policy gives no editor.
+   *
+   * @category type-level
+   */
+  export type KindDoesNotEdit = Extract<DefinitionProblem, { readonly _tag: "KindDoesNotEdit" }>
+  /**
+   * Encoded forms of {@link KindDoesNotEdit}.
+   *
+   * @category type-level
+   */
+  export namespace KindDoesNotEdit {
+    /**
+     * Encoded form of {@link KindDoesNotEdit}.
+     *
+     * @category type-level
+     */
+    export interface Encoded {
+      readonly _tag: "KindDoesNotEdit"
+      readonly column: PropertyApiName.Encoded
+      readonly dataType: PropertyTypeKind.Encoded
+    }
+  }
+  /**
    * Encoded form of {@link DefinitionProblem}.
    *
    * @category type-level
@@ -1049,6 +1100,8 @@ export declare namespace DefinitionProblem {
     | ListedNotFor.Encoded
     | OrderUnsortable.Encoded
     | RemovalNotOffered.Encoded
+    | DerivedDoesNotEdit.Encoded
+    | KindDoesNotEdit.Encoded
 }
 
 /**

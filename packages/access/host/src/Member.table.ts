@@ -35,6 +35,7 @@ export const member = sqliteTable(
     userId: text("userId").references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     role: text("role").notNull(),
+    definedRole: text("definedRole"),
     createdAt: date("createdAt").notNull(),
     removedAt: text("removedAt")
   },
