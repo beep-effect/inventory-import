@@ -37,6 +37,7 @@ import {
 } from "@inventory/ui/PageHeader.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
+import { TableCell, TableRow } from "@inventory/ui/components/table"
 
 import { HarnessRole, harnessRole, itemsMeddle, sampleRows, selectedSample, shownRows } from "./DataTable.atoms.ts"
 import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
@@ -47,6 +48,7 @@ import * as Cell from "./primitives/Cell.component.tsx"
 import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { EditableCell, EditLineBar } from "./primitives/CellEditor.component.tsx"
 import { theirValue } from "./primitives/CellEditor.rules.ts"
+import { EditIntent } from "./primitives/EditKeys.ts"
 import type { EditAccess } from "./primitives/EditKeys.ts"
 import { harnessWords } from "./primitives/EditWords.data.ts"
 import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
@@ -73,7 +75,7 @@ import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.t
 import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
 import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
 import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
-import { groupLine, itemLine } from "./primitives/GridMove.rules.ts"
+import { groupLine, itemLine, rowKeyOfLine } from "./primitives/GridMove.rules.ts"
 import { groupIconAlone } from "./primitives/GroupMenu.rules.ts"
 import { groupWords } from "./primitives/GroupWords.data.ts"
 import { queryWords } from "./primitives/QueryWords.data.ts"
@@ -98,6 +100,7 @@ import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
 import type { GroupPath } from "./table/Group.ts"
 import { groups, pathOf } from "./table/Group.rules.ts"
+import { heldMove, heldMoveSentence, holdInPlace } from "./table/HoldInPlace.rules.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
 import { ColumnAccess } from "./table/Edit.ts"
 import { Drawn } from "./table/Kit.ts"
@@ -442,6 +445,9 @@ const DerivedTable = <Row,>(props: {
   const binding = props.binding
   const query = useAtomValue(binding.query)
   const setQuery = useAtomSet(binding.query)
+  const hold = useAtomValue(binding.hold)
+  const setHold = useAtomSet(binding.hold)
+  const all = AsyncResult.getOrElse(useAtomValue(binding.all), (): ReadonlyArray<Row> => [])
   const view = useAtomValue(binding.view)
   const setView = useAtomSet(binding.view)
   const opened = useAtomValue(binding.opened)
@@ -848,10 +854,91 @@ const DerivedTable = <Row,>(props: {
         A.isReadonlyArrayNonEmpty
       )
     : O.none()
-  const entries: ReadonlyArray<Entry<Row>> = O.match(grouping, {
+  const queried: ReadonlyArray<Entry<Row>> = O.match(grouping, {
     onNone: () => A.map(props.rows, (row): Entry<Row> => ({ kind: "Row", row })),
     onSome: (nodes) => entriesOf(nodes, [], 0)
   })
+  // The edited row held where it was while focus is in it (decided), drawn as the table holds it now: as the query
+  // has it, or as the table holds it outside the query, or as it was when it is no longer held at all.
+  const entryKey = (entry: Entry<Row>): O.Option<string> =>
+    entry.kind === "Row" ? O.some(binding.rowKey(entry.row)) : O.none()
+  const isKey = (key: string) => (row: Row) => binding.rowKey(row) === key
+  const holding = O.map(hold, (held) => ({
+    held,
+    row: O.getOrElse(O.orElse(A.findFirst(props.rows, isKey(held.key)), () => A.findFirst(all, isKey(held.key))), () => held.item)
+  }))
+  const entries: ReadonlyArray<Entry<Row>> = O.match(holding, {
+    onNone: () => queried,
+    onSome: ({ held, row }) =>
+      holdInPlace({ items: queried, held: { key: held.key, index: held.index, item: { kind: "Row", row } }, keyOf: entryKey })
+  })
+  // The group a line is in: the nearest group heading above it.
+  const groupAbove = (list: ReadonlyArray<Entry<Row>>, index: number) =>
+    A.findLast(A.take(list, index), (entry) => entry.kind === "Group").pipe(
+      O.flatMap((entry) => (entry.kind === "Group" ? O.some(entry) : O.none()))
+    )
+  // A group's value in its column's words, as its heading says it ("components"), else as the group holds it.
+  const groupSaid = (group: Extract<Entry<Row>, { readonly kind: "Group" }>): string => {
+    const text = A.lastNonEmpty(group.path)
+    return Str.isEmpty(text)
+      ? queryWords.notSet
+      : O.getOrElse(
+          O.flatMap(
+            O.flatMap(columnNamed(binding, group.node.property), (column) => column.words),
+            (say) => say(text)
+          ),
+          () => text
+        )
+  }
+  // What the quiet line under the held row says it will do when focus leaves it.
+  const heldNote = O.flatMap(holding, ({ held }) => {
+    const indexNow = A.findFirstIndex(queried, (entry) => O.exists(entryKey(entry), (key) => key === held.key))
+    return O.map(
+      heldMove({
+        inTable: A.some(all, isKey(held.key)),
+        inQuery: A.some(props.rows, isKey(held.key)),
+        groupThen: O.map(
+          O.flatMap(A.findFirstIndex(entries, (entry) => O.exists(entryKey(entry), (key) => key === held.key)), (index) =>
+            groupAbove(entries, index)
+          ),
+          (group) => groupLine(group.path)
+        ),
+        groupNow: O.map(
+          O.flatMap(indexNow, (index) => groupAbove(queried, index)),
+          (group) => ({ line: groupLine(group.path), words: groupSaid(group) })
+        ),
+        indexThen: held.index,
+        indexNow
+      }),
+      (move) => ({ key: held.key, words: heldMoveSentence(move) })
+    )
+  })
+  // An editor opened on a row holds it where it is; focus leaving the row lets it go.
+  const edit = O.map(props.edit, ({ kit, access }) => ({
+    access,
+    act: (intent: EditIntent) => {
+      if (EditIntent.guards.Edit(intent))
+        O.map(
+          O.filter(rowKeyOfLine(intent.cell.line), (key) => !O.exists(hold, (held) => held.key === key)),
+          (key) =>
+            O.map(
+              A.findFirst(
+                A.map(entries, (entry, index) => ({ entry, index })),
+                ({ entry }) => O.exists(entryKey(entry), (found) => found === key)
+              ),
+              ({ entry, index }) => {
+                if (entry.kind === "Row") setHold(O.some({ key, index, item: entry.row }))
+              }
+            )
+        )
+      kit.act(intent)
+    },
+    focusLine: (line: O.Option<string>) =>
+      O.map(
+        O.filter(hold, (held) => !O.exists(line, (found) => found === itemLine(held.key))),
+        () => setHold(O.none())
+      )
+  }))
   // A group's button: its column's label, its value drawn as the column's cell draws it (in the chosen format), its
   // count in the table's noun.
   const toggleOf = (entry: Extract<Entry<Row>, { readonly kind: "Group" }>) => {
@@ -928,7 +1015,8 @@ const DerivedTable = <Row,>(props: {
         end={A.map(slots, (slot) => slot.kind === "Property" && alignsRight(slot.column.property.definition.dataType))}
       />
     ) : (
-      <DataTableRow key={binding.rowKey(entry.row)} line={lineOf(entry)} rowIndex={rowIndex}>
+      <React.Fragment key={binding.rowKey(entry.row)}>
+      <DataTableRow line={lineOf(entry)} rowIndex={rowIndex}>
         {A.map(slots, (slot) => {
           const row = entry.row
           const refused =
@@ -952,6 +1040,20 @@ const DerivedTable = <Row,>(props: {
           )
         })}
       </DataTableRow>
+      {O.match(
+        O.filter(heldNote, (note) => note.key === binding.rowKey(entry.row)),
+        {
+          onNone: () => null,
+          onSome: (note) => (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={slots.length} role="status" className="py-1 text-xs text-muted-foreground">
+                {note.words}
+              </TableCell>
+            </TableRow>
+          )
+        }
+      )}
+      </React.Fragment>
     )
   // Each line's kind and key worked out once a draw, and each line drawn once: a long body drawn again as it scrolls
   // gets the same element for a line it already drew, which React does not draw again.
@@ -1010,10 +1112,7 @@ const DerivedTable = <Row,>(props: {
           </>
         )
       }
-      {...O.match(props.edit, {
-        onNone: () => ({}),
-        onSome: ({ kit, access }) => ({ edit: { access, act: kit.act } })
-      })}
+      {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
       columns={A.map(slots, place)}
       head={head}
       foot={foot}

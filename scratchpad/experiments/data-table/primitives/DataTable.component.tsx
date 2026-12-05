@@ -190,8 +190,8 @@ const GridRegion = (props: {
       ref={grid.ref}
       onKeyDownCapture={(event) => grid.onKeyDownCapture(event, props.body, props.edit)}
       {...(O.isSome(props.edit) ? { onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => grid.onDoubleClick(event, props.body, props.edit) } : {})}
-      onFocus={grid.onFocus}
-      onBlur={grid.onBlur}
+      onFocus={(event) => grid.onFocus(event, props.edit)}
+      onBlur={(event) => grid.onBlur(event, props.edit)}
       onScroll={markScrolled}
       className={O.isSome(props.body) ? `${regionClass} [overflow-anchor:none]` : regionClass}
       style={scrollPadding(props.columns)}

@@ -29,6 +29,7 @@ import { itemsNoun } from "./primitives/QueryWords.rules.ts"
 import { itemNoticeOf } from "./source/ItemNotices.rules.ts"
 import { itemReadingOf } from "./source/ItemReadings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
+import type { Held } from "./table/HoldInPlace.rules.ts"
 
 // What a box shows beside what is typed in the Items table: the currency before a cost, the row's unit after a
 // quantity.
@@ -62,6 +63,7 @@ export const itemsBinding = Result.map(
     ...opening,
     around: itemsAround,
     display: [],
+    hold: Atom.make(O.none<Held<ItemRow>>()).pipe(Atom.keepAlive),
     edit: O.some(
       cellEditKit({
         table: "items",
@@ -144,6 +146,7 @@ export const everyTypeBinding = Result.map(
     around: everyTypeAround,
     display: [blanksColumn],
     edit: O.none(),
+    hold: Atom.make(O.none<Held<EveryTypeRow>>()).pipe(Atom.keepAlive),
     words: {
       noun: { one: "row", many: "rows" },
       search: "Search every type",

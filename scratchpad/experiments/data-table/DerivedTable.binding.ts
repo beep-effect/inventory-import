@@ -23,6 +23,7 @@ import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import type { ConditionKind } from "./table/Condition.ts"
 import type { Facet } from "./table/Facet.ts"
+import type { Held } from "./table/HoldInPlace.rules.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
 import type { Metadata } from "./table/Metadata.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
@@ -128,6 +129,8 @@ export interface TableBinding<Row> extends MenuBinding {
   readonly display: ReadonlyArray<DisplayColumn<Row>>
   /** Editing in the cells, for a table that offers it: none draws every cell as it reads. */
   readonly edit: O.Option<Atom.Atom<CellEditKit<Row>>>
+  /** The edited row held in its place while focus is in it: none while no row is held. */
+  readonly hold: Atom.Writable<O.Option<Held<Row>>>
   readonly words: {
     /** What one row and several rows are called in the count ("item", "items"). */
     readonly noun: CountNoun

@@ -242,6 +242,8 @@ const isLost = (): boolean => document.activeElement === null || document.active
 export interface GridEdit {
   readonly access: EditAccess
   readonly act: (intent: EditIntent) => void
+  /** Told the line focus moved to in the grid, or none when focus left it (an editor's own parts are still in it). */
+  readonly focusLine: (line: O.Option<string>) => void
 }
 
 const viewer = EditAccess.cases.Viewer.make({})
@@ -269,8 +271,8 @@ export interface GridRegionKit {
   ) => void
   /** A double-click on a cell: what F2 does there, for a table that edits; nothing for one that reads. */
   readonly onDoubleClick: (event: React.MouseEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>) => void
-  readonly onFocus: (event: React.FocusEvent<HTMLDivElement>) => void
-  readonly onBlur: (event: React.FocusEvent<HTMLDivElement>) => void
+  readonly onFocus: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
+  readonly onBlur: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
 }
 
 /**
@@ -424,7 +426,7 @@ export const gridRegion: {
         }
       )
     },
-    onFocus: (event) => {
+    onFocus: (event, edit) => {
       const region = event.currentTarget
       const target = event.target
       O.match(
@@ -435,25 +437,32 @@ export const gridRegion: {
           // Focus in a menu opened from a cell (drawn outside the region): the grid still holds it.
           onNone: () => update((now) => GridState.make({ ...now, holding: true })),
           onSome: (focus) => {
+            O.map(edit, (found) => found.focusLine(O.some(focus.cell.line)))
             take(region, focus)
             update(() => GridState.make({ stop: O.some(focus), holding: true, pending: O.none() }))
           }
         }
       )
     },
-    onBlur: (event) => {
+    onBlur: (event, edit) => {
       const left = event.target
       const next = event.relatedTarget
       if (next !== null) {
         // To another cell the focus listener follows; elsewhere the grid lets go (a menu's focus takes it back).
-        if (!event.currentTarget.contains(next))
+        if (!event.currentTarget.contains(next)) {
           update((now) => GridState.make({ ...now, holding: false, pending: O.none() }))
+          if (!(next instanceof Element && next.closest("[data-cell-editor]") !== null))
+            O.map(edit, (found) => found.focusLine(O.none()))
+        }
         return
       }
       // Focus went nowhere: the focused cell was taken out of the page (the grid hands focus on), the window lost
       // focus (focus is still on the cell), or a click on nothing let it go.
       requestAnimationFrame(() => {
-        if (left.isConnected && isLost()) update((now) => GridState.make({ ...now, holding: false }))
+        if (left.isConnected && isLost()) {
+          update((now) => GridState.make({ ...now, holding: false }))
+          O.map(edit, (found) => found.focusLine(O.none()))
+        }
       })
     }
   }

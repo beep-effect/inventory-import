@@ -112,3 +112,14 @@ export const harnessWords = {
 export const editorWords = {
   pickDay: "Pick a day"
 } as const
+
+/**
+ * What the quiet line under an edited row held in place says it will do when focus leaves the row.
+ *
+ * @category data
+ */
+export const heldWords = {
+  leaves: "No longer in this filter: it goes when you move on.",
+  regroups: { before: "Now in", after: "it moves when you move on." },
+  reorders: "Its place in the order changes when you move on."
+} as const
