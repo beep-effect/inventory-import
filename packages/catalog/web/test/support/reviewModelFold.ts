@@ -1789,8 +1789,7 @@ export const screenReads = Effect.fnUntraced(function* (input: {
     checkpoint === 0
       ? O.some({ snapshot: initialSnapshot, cursor: 0 })
       : O.flatMap(A.get(replay, checkpoint - 1), ({ saved }) => saved)
-  assertTrue(O.isSome(saved), "replay records the requested checkpoint")
-  const { snapshot, cursor } = saved.value
+  const { snapshot, cursor } = yield* Effect.fromOption(saved).pipe(Effect.orDie)
   const apart = A.flatMap(replay, ({ apart }) => apart)
 
   const tail = yield* entriesAfter(cursor)
