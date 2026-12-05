@@ -4,6 +4,8 @@
  * no ledger: each sweep left none, so every place is refused but a named exception. The one thing a reader must not
  * break: each reads syntax only, so its words name both fixes and the type-check settles which one fits.
  *
+ * **Details**
+ *
  * - `empty-checks:check` (I2): every emptiness test is a predicate of `effect/Array` or `effect/String`, never a
  *   `.length` against zero or one, a `.length` as a condition, or a comparison with `""`. I1, an emptiness rule on data
  *   made a schema's check, has no law: a reader cannot tell a rule on data from a branch on a result.
@@ -28,7 +30,11 @@ import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
 
-/** What the emptiness-test law is (I2). */
+/**
+ * What the emptiness-test law is (I2).
+ *
+ * @category constants
+ */
 export const emptyChecksSpec: ListedSpec = {
   check: "empty-checks:check",
   rule: "every emptiness test is a predicate of effect/Array or effect/String",
@@ -55,7 +61,11 @@ export const emptyChecksSpec: ListedSpec = {
   ]
 }
 
-/** What the module-header law is (I3). */
+/**
+ * What the module-header law is (I3).
+ *
+ * @category constants
+ */
 export const moduleHeadersSpec: ListedSpec = {
   check: "module-headers:check",
   rule: "every module opens with a JSDoc header closed by @packageDocumentation, every source module has one, and a blank line follows it",
@@ -68,7 +78,11 @@ export const moduleHeadersSpec: ListedSpec = {
   exceptions: []
 }
 
-/** What the native-array law is (ID-3). */
+/**
+ * What the native-array law is (ID-3).
+ *
+ * @category constants
+ */
 export const nativeArraysSpec: ListedSpec = {
   check: "native-arrays:check",
   rule: "every array method the type-check's preferEffectArray leaves alone is an effect/Array call",
@@ -94,17 +108,41 @@ export const nativeArraysSpec: ListedSpec = {
   ]
 }
 
-/** `laws empty-checks [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws empty-checks [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const emptyChecks = (only: ReadonlyArray<string>) => listedLawOf({ spec: emptyChecksSpec, only })
-/** `laws module-headers [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws module-headers [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const moduleHeaders = (only: ReadonlyArray<string>) => listedLawOf({ spec: moduleHeadersSpec, only })
 
-/** `laws native-arrays [file...]`: over the files named, or every file when none is. */
+/**
+ * `laws native-arrays [file...]`: over the files named, or every file when none is.
+ *
+ * @category programs
+ */
 export const nativeArrays = (only: ReadonlyArray<string>) => listedLawOf({ spec: nativeArraysSpec, only })
 
-/** The lines `laws empty-checks` prints. */
+/**
+ * The lines `laws empty-checks` prints.
+ *
+ * @category formatting
+ */
 export const emptyChecksSentence = listedSentence(emptyChecksSpec)
-/** The lines `laws module-headers` prints. */
+/**
+ * The lines `laws module-headers` prints.
+ *
+ * @category formatting
+ */
 export const moduleHeadersSentence = listedSentence(moduleHeadersSpec)
-/** The lines `laws native-arrays` prints. */
+/**
+ * The lines `laws native-arrays` prints.
+ *
+ * @category formatting
+ */
 export const nativeArraysSentence = listedSentence(nativeArraysSpec)

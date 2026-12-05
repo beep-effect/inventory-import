@@ -31,6 +31,11 @@ interface DataTableCardsProps<TData extends RowData> {
   actions?: (row: TData) => React.ReactNode
 }
 
+/**
+ * Browse table records in a card layout.
+ *
+ * @category constructors
+ */
 export function DataTableCards<TData extends RowData>({
   table,
   label,

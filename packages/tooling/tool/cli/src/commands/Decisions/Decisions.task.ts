@@ -27,7 +27,7 @@ import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { choiceOf } from "./Choice.rules.ts"
 import { confirmations } from "./Confirmation.rules.ts"
 import { frozenPath, inventory, irregularSentence } from "./Decisions.check.ts"
-import type { Entry } from "./Decisions.rules.ts"
+import type { DecisionEntry } from "./Decisions.rules.ts"
 import {
   baseName,
   decisionOf,
@@ -48,9 +48,16 @@ import { linkedOf, stateOf } from "./Supersession.rules.ts"
 /**
  * A packet's decisions folder: `<packet>/decisions`, or the root's own `decisions` when the packet named is it.
  *
- * @example decisionsFolderOf("explorations/knowledge-format") // "explorations/knowledge-format/decisions"
- * @example decisionsFolderOf("decisions") // "decisions"
- * @category rules
+ * **Example** (Locating an exploration’s decision directory)
+ *
+ * ```ts
+ * import { decisionsFolderOf } from "./Decisions.task.ts"
+ *
+ * decisionsFolderOf("explorations/knowledge-format") // => "explorations/knowledge-format/decisions"
+ * decisionsFolderOf("decisions") // => "decisions"
+ * ```
+ *
+ * @category converting
  */
 export const decisionsFolderOf = (packet: string): string => (packet === "decisions" ? packet : `${packet}/decisions`)
 
@@ -58,7 +65,7 @@ export const decisionsFolderOf = (packet: string): string => (packet === "decisi
  * The decisions of the packets named (all of them when none is), a folder at a time: each with its date, its state
  * and its title, oldest first.
  *
- * @category tasks
+ * @category programs
  */
 export const listDecisions = Effect.fn("Decisions.list")(function* (
   packets: ReadonlyArray<string>
@@ -153,7 +160,11 @@ const reportsDelegation = (text: string): boolean => {
   )
 }
 
-/** Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets. */
+/**
+ * Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets.
+ *
+ * @category programs
+ */
 export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* (
   packets: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
@@ -227,7 +238,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
  * many it cannot tell, each file listed (a decision without the fields, as every one written before them is); then how
  * many agree. An open decision has no answer yet and is only counted. Agreement is `agreementOf`'s.
  *
- * @category tasks
+ * @category programs
  */
 export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
   packets: ReadonlyArray<string>
@@ -284,7 +295,7 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
 /**
  * The line each finding of a move prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const moveSentence: (finding: MoveFinding) => Line = MoveFinding.match({
   Moved: ({ from, to }) => out(`decisions move  ${from}: an entry is now ${to}`),
@@ -320,7 +331,7 @@ const freeName = Effect.fn("Decisions.freeName")(function* (wanted: {
  * Moves what this branch added to each frozen log into files of the folder beside it, word for word, and puts the log
  * back as `base` has it. A log this branch changed in any other way is left alone and named.
  *
- * @category tasks
+ * @category programs
  */
 export const moveDecisions = Effect.fn("Decisions.move")(function* (
   base: string
@@ -370,7 +381,7 @@ export const moveDecisions = Effect.fn("Decisions.move")(function* (
     const type = logEntriesOf(log).type
     const moved = yield* Effect.forEach(
       entries,
-      Effect.fnUntraced(function* (entry: Entry): Effect.fn.Return<MoveFinding, RepoError, Repo> {
+      Effect.fnUntraced(function* (entry: DecisionEntry): Effect.fn.Return<MoveFinding, RepoError, Repo> {
         const date = O.getOrElse(entry.date, () => today)
         const to = yield* freeName({ folder, stem: `${date}-${slugOf(entry.title)}` })
         yield* repo.write(repo.join(repo.root, to), fileText({ entry, date, type }))

@@ -3,6 +3,8 @@
  * gist parent, and the decision log's headings. Each broken rule is one `Finding`, data that names the rule and the
  * term's key; nothing here fails or throws.
  *
+ * **Details**
+ *
  * Do not break: the rules read only their arguments. No file is read, no vocabulary of any one project is imported,
  * and no term's name is written here. C12 asks only whether a named decision number is in the set it is given; it
  * never reads what the decision says.
@@ -58,10 +60,25 @@ const equivalentDatatype = S.toEquivalence(XsdDatatype)
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * One class allowed no gist parent, and why
+ *
+ * **Details**
+ *
  * One class allowed no gist parent (decision 97): the class's key, the reason its `none` parent must state word for
  * word, and the decision that allowed it.
  *
- * @example ParentException.make({ class: "Genre", reason: "...", ratification: Ratification.make({ decision: 2 }) })
+ * **Example** (Recording why a class has no gist parent)
+ *
+ * ```ts
+ * import { Ratification } from "@beep/vocabulary/Model"
+ * import { ParentException } from "@beep/vocabulary/Rules"
+ *
+ * const genre = ParentException.make({ class: "Genre", reason: "The class names a local genre.", ratification: Ratification.make({ decision: 2 }) })
+ * genre.ratification.decision
+ * // => 2
+ * ```
+ *
+ * @category models
  */
 export class ParentException extends S.Opaque<ParentException, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -71,8 +88,12 @@ export class ParentException extends S.Opaque<ParentException, { readonly brand:
   }).pipe($I.annotate("ParentException", { description: "One class allowed no gist parent, and why" }))
 ) {}
 
-/** `ParentException` on the wire. */
 export declare namespace ParentException {
+  /**
+   * `ParentException` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly class: ClassKey.Encoded
     readonly reason: Definition.Encoded
@@ -80,21 +101,38 @@ export declare namespace ParentException {
   }
 }
 
-/** The committed list of classes allowed no gist parent, in the order it is written. */
+/**
+ * The classes allowed no gist parent
+ *
+ * **Details**
+ *
+ * The committed list of classes allowed no gist parent, in the order it is written.
+ *
+ * @category models
+ */
 export const ExceptionList = S.Array(
   ParentException.annotateKey({ description: "One class allowed no gist parent" }).pipe(S.Opaque<ParentException>())
 ).pipe($I.annotate("ExceptionList", { description: "The classes allowed no gist parent" }))
-/** Runtime type of {@link ExceptionList}. */
 export type ExceptionList = typeof ExceptionList.Type
 
-/** `ExceptionList` on the wire. */
 export declare namespace ExceptionList {
+  /**
+   * `ExceptionList` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<ParentException.Encoded>
 }
 
 /**
+ * A coherence rule of gate 4
+ *
+ * **Details**
+ *
  * The rules gate 4 runs, by their names in report 14 section 6.4, and C14 to C16 after them. C2 is not here (the
  * file's header says why).
+ *
+ * @category models
  */
 export const RuleId = LiteralKit([
   "C1",
@@ -113,11 +151,14 @@ export const RuleId = LiteralKit([
   "C15",
   "C16"
 ]).pipe($I.annotate("RuleId", { description: "A coherence rule of gate 4" }))
-/** Runtime type of {@link RuleId}. */
 export type RuleId = typeof RuleId.Type
 
-/** `RuleId` on the wire. */
 export declare namespace RuleId {
+  /**
+   * `RuleId` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "C1"
     | "C3"
@@ -136,7 +177,15 @@ export declare namespace RuleId {
     | "C16"
 }
 
-/** Which table of the vocabulary the finding's key is a key of. */
+/**
+ * The table of the vocabulary a finding's key belongs to
+ *
+ * **Details**
+ *
+ * Which table of the vocabulary the finding's key is a key of.
+ *
+ * @category models
+ */
 export const TermKind = LiteralKit([
   "Class",
   "ObjectProperty",
@@ -147,11 +196,14 @@ export const TermKind = LiteralKit([
   "Exception",
   "Vocabulary"
 ]).pipe($I.annotate("RulesTermKind", { description: "The table of the vocabulary a finding's key belongs to" }))
-/** Runtime type of {@link TermKind}. */
 export type TermKind = typeof TermKind.Type
 
-/** `TermKind` on the wire. */
 export declare namespace TermKind {
+  /**
+   * `TermKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Class"
     | "ObjectProperty"
@@ -164,8 +216,14 @@ export declare namespace TermKind {
 }
 
 /**
+ * One broken coherence rule, naming the term
+ *
+ * **Details**
+ *
  * One broken rule. `key` is the term's key in its table; a concept's is `<scheme>-<notation>`, an exception entry's
  * is its class key, and the vocabulary's own (C13) is its namespace.
+ *
+ * @category models
  */
 export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -180,8 +238,12 @@ export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }
   }).pipe($I.annotate("Finding", { description: "One broken coherence rule, naming the term" }))
 ) {}
 
-/** `Finding` on the wire. */
 export declare namespace Finding {
+  /**
+   * `Finding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: RuleId.Encoded
     readonly kind: TermKind.Encoded
@@ -190,7 +252,11 @@ export declare namespace Finding {
   }
 }
 
-/** What gate 4 reads: the decoded vocabulary, its exception list, and the decision numbers that have a heading. */
+/**
+ * What gate 4 reads: the decoded vocabulary, its exception list, and the decision numbers that have a heading.
+ *
+ * @category models
+ */
 export type CoherenceInput = {
   readonly vocabulary: Vocabulary
   readonly exceptions: ExceptionList
@@ -208,7 +274,20 @@ const isDecisionNumber = S.is(Ratification.fields.decision)
  * The decision numbers a decision log answers: every line that begins `### <n>. `. A combined heading
  * (`### 39 and 43.`) gives neither number, and an open decision, a table row, has no heading.
  *
- * @example decisionHeadings("### 97. A class with no gist parent (2026-11-22)\n### 39 and 43. ...") // HashSet(97)
+ * **Example** (Counting only individually numbered decisions)
+ *
+ * ```ts
+ * import * as HashSet from "effect/HashSet"
+ * import { decisionHeadings } from "@beep/vocabulary/Rules"
+ *
+ * const decisions = decisionHeadings("### 97. A class with no gist parent\n### 39 and 43. Combined")
+ * HashSet.has(decisions, 97)
+ * // => true
+ * HashSet.size(decisions)
+ * // => 1
+ * ```
+ *
+ * @category converting
  */
 export const decisionHeadings = (text: string): HashSet.HashSet<number> =>
   HashSet.fromIterable(
@@ -1039,7 +1118,7 @@ const c16 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
  * An empty result means the vocabulary is coherent. The caller decodes the vocabulary and the exception list first,
  * and reads the decision numbers with {@link decisionHeadings}.
  *
- * @example coherenceFindings({ vocabulary, exceptions, decisions: decisionHeadings(text) }) // []
+ * @category getters
  */
 export const coherenceFindings = (input: CoherenceInput): ReadonlyArray<Finding> => {
   const { decisions, exceptions, vocabulary } = input

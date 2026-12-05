@@ -24,6 +24,11 @@ import { EditScope } from "./EditForm.atoms.ts"
 import { Overlay } from "./Overlay.component.tsx"
 import { readEdit, tooLong } from "./values/EditText.value.ts"
 
+/**
+ * The field label, current text, button size and callbacks for a cell edit.
+ *
+ * @category models
+ */
 export type EditFormProps = {
   readonly label: string
   readonly value: string
@@ -32,7 +37,11 @@ export type EditFormProps = {
   readonly onSave: (value: string) => void
 }
 
-/** One field for the value that is wrong. Enter saves; the row is checked again by the caller's rule. */
+/**
+ * One field for the value that is wrong. Enter saves; the row is checked again by the caller's rule.
+ *
+ * @category constructors
+ */
 export function EditForm(props: EditFormProps) {
   return (
     <EditScope.Provider value={props.value}>

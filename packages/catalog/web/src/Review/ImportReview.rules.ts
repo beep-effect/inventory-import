@@ -90,7 +90,11 @@ export const regionKindsFor = (words: WordsShape): ReadonlyArray<ProblemKind> =>
     })
   )
 
-/** Problem kinds with English descriptions for the review region. */
+/**
+ * Problem kinds with English descriptions for the review region.
+ *
+ * @category constants
+ */
 export const regionKinds = regionKindsFor(englishWords)
 
 // Spaces round a SKU end in a different value on every row (" BLT-0042" is "BLT-0042", "XRR-0266 " is "XRR-0266"), so the
@@ -309,9 +313,45 @@ export const readerRegionProblem = (options: ReaderProblemDisplay): RegionProble
   })
 }
 
-/** Project a row problem into the English review region. */
+/**
+ * Project a row problem into the English review region.
+ *
+ * @category converting
+ */
 export const toRegionProblem: {
+  /**
+   * Data-last. Keeping the problem kind for grouping in the review.
+   *
+   * **Example** (Keeping the problem kind for grouping in the review)
+   *
+   * ```ts
+   * import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { Problem } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+   * import * as O from "effect/Option"
+   *
+   * const problem = Problem.make({ tone: "Blocker", kind: "Sku", field: O.some("sku"), reason: RowReason.cases.InvalidSku.make({ cell: "?" }), ask: O.none() })
+   *
+   * toRegionProblem({ withoutRivals: true, stored: [] })(problem).kind // => "Sku"
+   * ```
+   */
   (options: ProblemDisplay): (problem: Problem) => RegionProblem
+  /**
+   * Data-first. Offering a typed correction for an invalid SKU.
+   *
+   * **Example** (Offering a typed correction for an invalid SKU)
+   *
+   * ```ts
+   * import { toRegionProblem } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { Problem } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+   * import * as O from "effect/Option"
+   *
+   * const problem = Problem.make({ tone: "Blocker", kind: "Sku", field: O.some("sku"), reason: RowReason.cases.InvalidSku.make({ cell: "?" }), ask: O.none() })
+   *
+   * toRegionProblem(problem, { withoutRivals: false, stored: [] }).answer.kind // => "Type"
+   * ```
+   */
   (problem: Problem, options: ProblemDisplay): RegionProblem
 } = dual(2, (problem: Problem, options: ProblemDisplay) =>
   readerRegionProblem({ ...options, problem, words: englishWords })
@@ -332,12 +372,32 @@ const reasonShownFor: {
 /**
  * Show the first reason and the number of others in English.
  *
- * @example reasonShown("SKU is empty.", 3) // "SKU is empty. And 2 more."
- *
  * @category formatting
  */
 export const reasonShown: {
+  /**
+   * Data-last. Showing a single reason in full.
+   *
+   * **Example** (Showing a single reason in full)
+   *
+   * ```ts
+   * import { reasonShown } from "@inventory/catalog-web/Review/ImportReview.rules"
+   *
+   * reasonShown(1)("SKU is empty.") // => "SKU is empty."
+   * ```
+   */
   (count: number): (first: string) => string
+  /**
+   * Data-first. Show the first reason and the number of others in English.
+   *
+   * **Example** (Show the first reason and the number of others in English)
+   *
+   * ```ts
+   * import { reasonShown } from "@inventory/catalog-web/Review/ImportReview.rules"
+   *
+   * reasonShown("SKU is empty.", 3) // => "SKU is empty. And 2 more."
+   * ```
+   */
   (first: string, count: number): string
 } = dual(2, (first: string, count: number): string => reasonShownFor(first, count, englishWords))
 
@@ -346,7 +406,14 @@ export const reasonShown: {
  * one rival. The button's words are the review's own for two rows with one SKU (`problemsOf`'s `ask`), which the
  * review no longer hands over once the row is left out.
  *
- * @example leftOutOffer("row-4").rivals // some(["row-4"])
+ * **Example** (Remembering the rival of a row that was left out)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { leftOutOffer } from "@inventory/catalog-web/Review/ImportReview.rules"
+ *
+ * leftOutOffer("row-4").rivals // => O.some(["row-4"])
+ * ```
  */
 const leftOutOfferFor =
   (words: WordsShape) =>
@@ -469,9 +536,51 @@ export const readerRegionRows = ({
   readonly words: WordsShape
 }): ReadonlyArray<ReviewRow> => A.map(current.rows, (row) => toRegionRow(row, decisions, words))
 
-/** Project the import and its saved decisions into English review rows. */
+/**
+ * Project the import and its saved decisions into English review rows.
+ *
+ * @category converting
+ */
 export const toRegionRows: {
+  /**
+   * Data-last. Keeping row identities when applying saved decisions.
+   *
+   * **Example** (Keeping row identities when applying saved decisions)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { toRegionRows } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+   * import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   * const current = review({ ...noHistory, table, formatters: englishReviewFormatters, choices: [], decisions: {}, storedItems: [] })
+   *
+   * A.map(toRegionRows({})(current), (row) => row.id) // => ["row-2"]
+   * ```
+   */
   (decisions: SavedDecisions): (current: Review) => ReadonlyArray<ReviewRow>
+  /**
+   * Data-first. Keeping spreadsheet row numbers in the review.
+   *
+   * **Example** (Keeping spreadsheet row numbers in the review)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { toRegionRows } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
+   * import { review, noHistory } from "@inventory/catalog-domain/Review/Review.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   * const current = review({ ...noHistory, table, formatters: englishReviewFormatters, choices: [], decisions: {}, storedItems: [] })
+   *
+   * A.map(toRegionRows(current, {}), (row) => row.line) // => [2]
+   * ```
+   */
   (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow>
 } = dual(2, (current: Review, decisions: SavedDecisions): ReadonlyArray<ReviewRow> =>
   readerRegionRows({ current, decisions, words: englishWords })
@@ -480,6 +589,8 @@ export const toRegionRows: {
 /**
  * The region's decisions as the server takes them: the region's `ReviewDecision` as the flags the server stores, and a
  * keep-or-replace answer moved from the typed values (`edits[storedChoice]`) to `stored`, where the review reads it.
+ *
+ * @category converting
  */
 export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   // Decode the review library's encoded flags once, so edited fields are required from here on.
@@ -497,10 +608,18 @@ export const toServerDecision = (decision: ReviewDecision): RowDecision => {
   })
 }
 
-/** Convert each decision shown in the region to the catalog's saved decision. */
+/**
+ * Convert each decision shown in the region to the catalog's saved decision.
+ *
+ * @category converting
+ */
 export const toServerDecisions = (decisions: RegionDecisions): SavedDecisions => R.map(decisions, toServerDecision)
 
-/** The server's decisions as the region holds them: the inverse of `toServerDecisions`. */
+/**
+ * The server's decisions as the region holds them: the inverse of `toServerDecisions`.
+ *
+ * @category converting
+ */
 export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
   R.map(decisions, (decision) => {
     const { stored, ...flags } = decisionToFlags(decision)
@@ -565,12 +684,45 @@ const samplesOf: {
  * Our fields as the region's columns, the name first, each saying which file column fed it. A required field with
  * no column is marked unmatched with the unused file columns as candidates: the region then asks for it before
  * anything can be imported.
+ *
+ * @category constructors
  */
 export const regionColumns: {
+  /**
+   * Data-last. Keeping the stored-item answer separate from the file columns.
+   *
+   * **Example** (Keeping the stored-item answer separate from the file columns)
+   *
+   * ```ts
+   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   *
+   * regionColumns([], table)([]).at(-1)?.label // => "Stored item"
+   * ```
+   */
   (
     unused: ReadonlyArray<UnusedColumn>,
     table: StagedTable
   ): (mapping: ReadonlyArray<ColumnMatch>) => ReadonlyArray<ReviewColumn>
+  /**
+   * Data-first. Including the stored-item answer as a hidden column.
+   *
+   * **Example** (Including the stored-item answer as a hidden column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { regionColumns } from "@inventory/catalog-web/Review/ImportReview.rules"
+   * import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+   * import * as O from "effect/Option"
+   *
+   * const table = StagedTable.make({ fileName: "rows.csv", kind: "Csv", sheet: O.none(), headerRowNumber: 1, columns: [{ index: 0, letter: "A", label: "SKU" }], rows: [{ rowNumber: 2, cells: [{ text: "BOLT-01", shown: O.none() }] }], notes: [] })
+   *
+   * O.map(A.findFirst(regionColumns([], [], table), (column) => column.id === "storedItem"), (column) => column.hidden) // => O.some(true)
+   * ```
+   */
   (
     mapping: ReadonlyArray<ColumnMatch>,
     unused: ReadonlyArray<UnusedColumn>,

@@ -323,6 +323,30 @@ describe("serials", () => {
       "2026-3-4"
     ])
   })
+  it("writes noon on the two exceptional 1900 dates only in their own date system", () => {
+    const noon = { year: 1900, hour: 12, minute: 0, second: 0 }
+    const dayZero = { ...noon, month: 1, day: 0 }
+    const leapDay = { ...noon, month: 2, day: 29 }
+    expect(XlsxCalendar.toSerial(dayZero, "Date1900")).toEqual(O.some(0.5))
+    expect(XlsxCalendar.toSerial(leapDay, "Date1900")).toEqual(O.some(60.5))
+    expect(XlsxCalendar.toSerial(dayZero, "Date1904")).toEqual(O.none())
+    expect(XlsxCalendar.toSerial(leapDay, "Date1904")).toEqual(O.none())
+  })
+  it("refuses a date that normalizes into a different month and day zero outside January 1900", () => {
+    const midnight = { year: 2026, hour: 0, minute: 0, second: 0 }
+    expect(XlsxCalendar.toSerial({ ...midnight, month: 2, day: 29 }, "Date1900")).toEqual(O.none())
+    expect(XlsxCalendar.toSerial({ ...midnight, month: 1, day: 0 }, "Date1900")).toEqual(O.none())
+  })
+  it("carries a fraction rounded to midnight across the end of Excel's February 1900", () => {
+    expect(XlsxCalendar.fromSerial(60.999_999_999_9, "Date1900")).toMatchObject({
+      year: 1900,
+      month: 3,
+      day: 1,
+      hour: 0,
+      minute: 0,
+      second: 0
+    })
+  })
   it("reads a time of day without losing a second", () => {
     expect(XlsxCalendar.fromSerial(46_085.604_166_666_66, "Date1900")).toMatchObject({
       hour: 14,

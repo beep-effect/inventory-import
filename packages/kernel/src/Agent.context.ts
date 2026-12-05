@@ -35,7 +35,43 @@ export class CurrentAgent extends Context.Service<CurrentAgent, CurrentAgentShap
  * @category combinators
  */
 export const asAgent: {
+  /**
+   * Data-last. Attach one agent run to the effect in a pipe.
+   *
+   * **Example** (Read the agent supplied to a piped effect)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
+   * import { AgentRun } from "@inventory/kernel/AgentRun"
+   *
+   * const run = AgentRun.make({ agent: "Assistant", maxRole: "viewer" })
+   * const readAgent = Effect.map(CurrentAgent, (agent) => agent.agent)
+   *
+   * Effect.runSync(readAgent.pipe(asAgent(run)))
+   * // => "Assistant"
+   * ```
+   */
   (run: AgentRun): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, Exclude<R, CurrentAgent>>
+  /**
+   * Data-first. Supply the agent to an effect in one call.
+   *
+   * **Example** (Read the role cap for the current agent)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   *
+   * import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
+   * import { AgentRun } from "@inventory/kernel/AgentRun"
+   *
+   * const run = AgentRun.make({ agent: "Assistant", maxRole: "viewer" })
+   * const maxRole = Effect.map(CurrentAgent, (agent) => agent.maxRole)
+   *
+   * Effect.runSync(asAgent(maxRole, run))
+   * // => "viewer"
+   * ```
+   */
   <A, E, R>(effect: Effect.Effect<A, E, R>, run: AgentRun): Effect.Effect<A, E, Exclude<R, CurrentAgent>>
 } = dual(2, <A, E, R>(effect: Effect.Effect<A, E, R>, run: AgentRun): Effect.Effect<A, E, Exclude<R, CurrentAgent>> => {
   const annotations = AgentRun.annotations(run)

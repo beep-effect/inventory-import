@@ -155,7 +155,10 @@ const sheetXml: {
   )
 })
 
-/** The parts of a canonical workbook, each with its path in the archive. */
+/** The parts of a canonical workbook, each with its path in the archive.
+ *
+ * @category converting
+ */
 export const partsOf = (
   workbook: Pick<XlsxWorkbook, "dateSystem" | "sheets">
 ): Result.Result<ReadonlyArray<readonly [string, string]>, S.SchemaError> => {
@@ -244,7 +247,10 @@ export const partsOf = (
   ])
 }
 
-/** The parts as one archive. Deflating needs the runtime's `CompressionStream`, so this is an Effect. */
+/** The parts as one archive. Deflating needs the runtime's `CompressionStream`, so this is an Effect.
+ *
+ * @category programs
+ */
 export const archiveOf = (input: {
   readonly parts: ReadonlyArray<readonly [string, string]>
   readonly method: "Deflate" | "Store"

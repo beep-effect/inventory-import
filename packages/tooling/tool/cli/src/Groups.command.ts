@@ -5,6 +5,8 @@
  * whole tree (`Root.command.ts`) with every service; but `docs model`, which every package's document chain starts,
  * loads that one command alone.
  *
+ * **Details**
+ *
  * The entry loads this file only after `--version` alone has had its answer (`bin.main.ts`), so the table costs that
  * start nothing. Every package's check starts `laws` commands, and an agent's tool call starts `hook`: what each
  * loads is held to a budget (`test/Startup.test.ts`).
@@ -460,7 +462,7 @@ const isGroup = S.is(Group)
 /**
  * Runs a call: the group its first word names, alone, or the whole tree when that word names none.
  *
- * @category commands
+ * @category programs
  */
 export const run = (call: Call) =>
   O.match(O.filter(A.head(call.args), isGroup), {

@@ -11,7 +11,15 @@ import { $I } from "../../internal/identity.ts"
 import { Cells } from "./Cells.value.ts"
 import { ImportChange } from "./ImportChange.value.ts"
 
-/** A row to import: its values as they stand, and every value that differs from the file. */
+/**
+ * A row to import
+ *
+ * **Details**
+ *
+ * A row to import: its values as they stand, and every value that differs from the file.
+ *
+ * @category models
+ */
 export class ReadyRow extends S.Opaque<ReadyRow, { readonly brand: unique symbol }>()(
   S.Struct({
     id: RowKey.pipe(S.annotateKey({ description: "The row's id" })),
@@ -23,8 +31,12 @@ export class ReadyRow extends S.Opaque<ReadyRow, { readonly brand: unique symbol
     )
   }).pipe($I.annotate("ReadyRow", { description: "A row to import" }))
 ) {}
-/** `ReadyRow` as it is encoded. */
 export declare namespace ReadyRow {
+  /**
+   * `ReadyRow` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: RowKey.Encoded
     readonly line: number

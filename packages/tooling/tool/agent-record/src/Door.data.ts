@@ -7,8 +7,16 @@
 
 import { examplesAt } from "@beep/cli-help/Mount"
 
-/** The words a person types to reach this CLI. */
+/**
+ * The words a person types to reach this CLI.
+ *
+ * @category constants
+ */
 export const door = "bun run beep agents"
 
-/** A command's examples, each written from the door. */
+/**
+ * Add one or several examples with the same invocation prefix.
+ *
+ * @category constructors
+ */
 export const { example, examples } = examplesAt(door)

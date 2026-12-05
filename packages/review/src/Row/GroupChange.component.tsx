@@ -21,7 +21,11 @@ import { RegionControl } from "../Region/RegionControls.catalog.ts"
 import { useControls } from "../Region/RegionReader.hook.ts"
 import { CutText } from "./CutText.component.tsx"
 
-/** What `GroupChange` is given. */
+/**
+ * What `GroupChange` is given.
+ *
+ * @category models
+ */
 export type GroupChangeProps = {
   readonly group: FixGroup
   readonly applied?: boolean
@@ -31,7 +35,11 @@ export type GroupChangeProps = {
   readonly display?: ((value: string) => string) | undefined
 }
 
-/** A group of identical fixes in one line: the file's spellings with their counts, and what they become. */
+/**
+ * A group of identical fixes in one line: the file's spellings with their counts, and what they become.
+ *
+ * @category constructors
+ */
 export function GroupChange(props: GroupChangeProps) {
   const { group, display = identity } = props
   const say = useControls()

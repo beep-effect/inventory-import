@@ -3,6 +3,8 @@ type: Decision
 title: "NotSignedIn keeps its tag and gains a cause"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/kernel/src/AccessError.errors.ts#NotSignedInCause
 reversal: "Remove the field; one sentence for both cases."
 ---
 

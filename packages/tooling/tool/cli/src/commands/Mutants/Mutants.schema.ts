@@ -3,6 +3,8 @@
  * story files, its sample and every mutant, each one text replaced in one file of its `src`; vitest's JSON report of
  * one run; and what one run of a mutant found.
  *
+ * **Details**
+ *
  * Nothing about a package is written here: a package that has mutants keeps its file, and the runner reads it.
  *
  * @packageDocumentation
@@ -28,22 +30,34 @@ import { $I } from "../../internal/identity.ts"
 export const mutantsFile = "mutants/mutants.json"
 
 /**
+ * A check removed, a field given a wrong value, or an act made empty
+ *
+ * **Details**
+ *
  * What a mutant changes: a check of a `decide` removed, one field of an event given a wrong value, or an accepted act
  * made to record nothing.
  *
- * @category schemas
+ * @category models
  */
 export const MutantKind = LiteralKit(["Check", "Field", "Nothing"]).pipe(
   $I.annotate("MutantKind", { description: "A check removed, a field given a wrong value, or an act made empty" })
 )
 export type MutantKind = typeof MutantKind.Type
 
-/** `MutantKind` as it is written. */
 export declare namespace MutantKind {
+  /**
+   * `MutantKind` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Check" | "Field" | "Nothing"
 }
 
-/** What a run prints for a mutant's kind. */
+/**
+ * What a run prints for a mutant's kind.
+ *
+ * @category formatting
+ */
 export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
   Check: () => "check",
   Field: () => "field",
@@ -51,50 +65,69 @@ export const mutantKindWords: (kind: MutantKind) => string = MutantKind.match({
 })
 
 /**
+ * A rule violated in the proof, or a story that fails
+ *
+ * **Details**
+ *
  * What must go on holding a mutant, as its first run found: a rule the proof gives as violated, or a story.
  *
- * @category schemas
+ * @category models
  */
 export const Holder = LiteralKit(["Rule", "Story"]).pipe(
   $I.annotate("Holder", { description: "A rule violated in the proof, or a story that fails" })
 )
 export type Holder = typeof Holder.Type
 
-/** `Holder` as it is written. */
 export declare namespace Holder {
+  /**
+   * `Holder` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Story"
 }
 
-/** What a run prints for what holds a mutant. */
+/**
+ * What a run prints for what holds a mutant.
+ *
+ * @category formatting
+ */
 export const holderWords: (holder: Holder) => string = Holder.match({ Rule: () => "rule", Story: () => "story" })
 
 /**
+ * A mutant's name: letters, digits, - and _, so never a path
+ *
+ * **Details**
+ *
  * A mutant's key: letters, digits, `-` and `_`, starting with a letter or a digit. Its copy's folder is named after it
  * and removed whole when its run ends, so a key holds no `/` and no `..` that would take that folder elsewhere.
  *
- * @category schemas
+ * @category models
  */
 export const MutantKey = S.String.check(S.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)).pipe(
   $I.annotate("MutantKey", { description: "A mutant's name: letters, digits, - and _, so never a path" })
 )
 
-/**
- * The decoded value of `MutantKey`.
- *
- * @category models
- */
 export type MutantKey = typeof MutantKey.Type
 
-/** `MutantKey` as it is written. */
 export declare namespace MutantKey {
+  /**
+   * `MutantKey` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A file from the package's folder: relative, with no . or .. segment, so it stays inside a copy
+ *
+ * **Details**
+ *
  * A file named from the package's folder: relative, with no `.` or `..` segment, so joined to a copy it stays inside
  * the copy. A mutant's change and the proof's time limit are written to it there.
  *
- * @category schemas
+ * @category models
  */
 export const PackageFile = RepoFile.pipe(
   $I.annotate("PackageFile", {
@@ -102,22 +135,25 @@ export const PackageFile = RepoFile.pipe(
   })
 )
 
-/**
- * The decoded value of `PackageFile`.
- *
- * @category models
- */
 export type PackageFile = typeof PackageFile.Type
 
-/** `PackageFile` as it is written. */
 export declare namespace PackageFile {
+  /**
+   * `PackageFile` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * One change to a model's source that its proof or its stories must notice
+ *
+ * **Details**
+ *
  * One mutant: the text `old`, found exactly once after its anchors and before `until`, replaced by `new` in `file`.
  *
- * @category schemas
+ * @category models
  */
 export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($I.id("Mutant"))(
   {
@@ -152,8 +188,12 @@ export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($
   { description: "One change to a model's source that its proof or its stories must notice" }
 ) {}
 
-/** `Mutant` as it is written. */
 export declare namespace Mutant {
+  /**
+   * `Mutant` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: MutantKey.Encoded
     readonly target: string
@@ -171,9 +211,13 @@ export declare namespace Mutant {
 }
 
 /**
+ * One mutant `--sample` runs, with its reason
+ *
+ * **Details**
+ *
  * A mutant of the sample, and why it is there.
  *
- * @category schemas
+ * @category models
  */
 export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique symbol }>($I.id("SampleEntry"))(
   {
@@ -183,8 +227,12 @@ export class SampleEntry extends S.Class<SampleEntry, { readonly brand: unique s
   { description: "One mutant `--sample` runs, with its reason" }
 ) {}
 
-/** `SampleEntry` as it is written. */
 export declare namespace SampleEntry {
+  /**
+   * `SampleEntry` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly why: string
@@ -192,10 +240,14 @@ export declare namespace SampleEntry {
 }
 
 /**
+ * A domain package's mutants, its story files and its sample
+ *
+ * **Details**
+ *
  * A package's `mutants/mutants.json`: the story files every mutant runs beside its proof, the sample `--sample`
  * runs, and the mutants.
  *
- * @category schemas
+ * @category models
  */
 export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique symbol }>($I.id("MutantsFile"))(
   {
@@ -208,8 +260,12 @@ export class MutantsFile extends S.Class<MutantsFile, { readonly brand: unique s
   { description: "A domain package's mutants, its story files and its sample" }
 ) {}
 
-/** `MutantsFile` as it is written. */
 export declare namespace MutantsFile {
+  /**
+   * `MutantsFile` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly stories: ReadonlyArray<PackageFile.Encoded>
     readonly sample: ReadonlyArray<SampleEntry.Encoded>
@@ -225,9 +281,13 @@ const text = (description: string) =>
   )
 
 /**
+ * How one test of a vitest run ended
+ *
+ * **Details**
+ *
  * How one test of vitest's JSON report ended, as its reporter writes it (`JsonAssertionResult["status"]`).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: vitest's JSON reporter writes these test statuses
 export const TestStatus = LiteralKit(["passed", "failed", "skipped", "pending", "todo", "disabled"]).pipe(
@@ -235,30 +295,46 @@ export const TestStatus = LiteralKit(["passed", "failed", "skipped", "pending", 
 )
 export type TestStatus = typeof TestStatus.Type
 
-/** `TestStatus` as it is written. */
 export declare namespace TestStatus {
+  /**
+   * The encoded form accepted by the `TestStatus` schema.
+   *
+   * @category models
+   */
   export type Encoded = "passed" | "failed" | "skipped" | "pending" | "todo" | "disabled"
 }
 
 /**
+ * How one test file of a vitest run ended
+ *
+ * **Details**
+ *
  * How one test file of vitest's JSON report ended (`JsonTestResult["status"]`).
  *
- * @category schemas
+ * @category models
  */
 export const FileStatus = TestStatus.pick(["passed", "failed"]).pipe(
   $I.annotate("FileStatus", { description: "How one test file of a vitest run ended" })
 )
 export type FileStatus = typeof FileStatus.Type
 
-/** `FileStatus` as it is written. */
 export declare namespace FileStatus {
+  /**
+   * `FileStatus` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "passed" | "failed"
 }
 
 /**
+ * One test of a vitest run
+ *
+ * **Details**
+ *
  * One test of vitest's JSON report.
  *
- * @category schemas
+ * @category models
  */
 export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol }>($I.id("TestCase"))(
   {
@@ -277,8 +353,12 @@ export class TestCase extends S.Class<TestCase, { readonly brand: unique symbol 
   { description: "One test of a vitest run" }
 ) {}
 
-/** `TestCase` as it is written: a title or a failure left out reads as none. */
 export declare namespace TestCase {
+  /**
+   * `TestCase` as it is written: a title or a failure left out reads as none.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly title?: string
     readonly fullName?: string
@@ -288,9 +368,13 @@ export declare namespace TestCase {
 }
 
 /**
+ * One test file of a vitest run
+ *
+ * **Details**
+ *
  * One test file of vitest's JSON report.
  *
- * @category schemas
+ * @category models
  */
 export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol }>($I.id("MutantTestFile"))(
   {
@@ -306,8 +390,12 @@ export class TestFile extends S.Class<TestFile, { readonly brand: unique symbol 
   { description: "One test file of a vitest run" }
 ) {}
 
-/** `TestFile` as it is written: a message or tests left out read as none. */
 export declare namespace TestFile {
+  /**
+   * `TestFile` as it is written: a message or tests left out read as none.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly status: FileStatus.Encoded
@@ -317,9 +405,13 @@ export declare namespace TestFile {
 }
 
 /**
+ * What vitest's JSON reporter writes, the files and their tests
+ *
+ * **Details**
+ *
  * Vitest's JSON report (`--reporter=json`), the parts the runner reads.
  *
- * @category schemas
+ * @category models
  */
 export class VitestReport extends S.Class<VitestReport, { readonly brand: unique symbol }>($I.id("VitestReport"))(
   {
@@ -332,8 +424,12 @@ export class VitestReport extends S.Class<VitestReport, { readonly brand: unique
   { description: "What vitest's JSON reporter writes, the files and their tests" }
 ) {}
 
-/** `VitestReport` as it is written: files left out read as none. */
 export declare namespace VitestReport {
+  /**
+   * `VitestReport` as it is written: files left out read as none.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly testResults?: ReadonlyArray<TestFile.Encoded>
   }
@@ -353,10 +449,14 @@ const notes = S.Array(S.String).pipe(
 )
 
 /**
+ * What one run of a mutant, or of the unchanged copy, found
+ *
+ * **Details**
+ *
  * What one run of a copy found, by the strongest thing that noticed the change. A test that ran out of time noticed
  * nothing: it is a note, and makes the class only when nothing else is known.
  *
- * @category schemas
+ * @category models
  */
 export const Trial = S.TaggedUnion({
   Rule: {
@@ -375,17 +475,26 @@ export const Trial = S.TaggedUnion({
   NoResult: { key, took, notes }
 }).pipe($I.annotate("Trial", { description: "What one run of a mutant, or of the unchanged copy, found" }))
 
-/**
- * The decoded value of `Trial`.
- *
- * @category models
- */
 export type Trial = typeof Trial.Type
 
-/** `Trial` as it is written, and each of its cases. */
 export declare namespace Trial {
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Rule"`.
+   *
+   * @category models
+   */
   export type Rule = Extract<Trial, { readonly _tag: "Rule" }>
+  /**
+   * The wire representation of the `Rule` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Rule {
+    /**
+     * The `Rule` case of `Trial` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Rule"
       readonly key: string
@@ -396,8 +505,23 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Proof"`.
+   *
+   * @category models
+   */
   export type Proof = Extract<Trial, { readonly _tag: "Proof" }>
+  /**
+   * The wire representation of the `Proof` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Proof {
+    /**
+     * The `Proof` case of `Trial` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Proof"
       readonly key: string
@@ -407,8 +531,23 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Story"`.
+   *
+   * @category models
+   */
   export type Story = Extract<Trial, { readonly _tag: "Story" }>
+  /**
+   * The wire representation of the `Story` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Story {
+    /**
+     * The `Story` case of `Trial` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Story"
       readonly key: string
@@ -417,8 +556,23 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"Neither"`.
+   *
+   * @category models
+   */
   export type Neither = Extract<Trial, { readonly _tag: "Neither" }>
+  /**
+   * The wire representation of the `Neither` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Neither {
+    /**
+     * The `Neither` case of `Trial` in its serialized form, with `key`, `took`, `notes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Neither"
       readonly key: string
@@ -426,8 +580,23 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"TimedOut"`.
+   *
+   * @category models
+   */
   export type TimedOut = Extract<Trial, { readonly _tag: "TimedOut" }>
+  /**
+   * The wire representation of the `TimedOut` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TimedOut {
+    /**
+     * The `TimedOut` case of `Trial` in its serialized form, with `key`, `took`, `notes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TimedOut"
       readonly key: string
@@ -435,16 +604,46 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"NotApplied"`.
+   *
+   * @category models
+   */
   export type NotApplied = Extract<Trial, { readonly _tag: "NotApplied" }>
+  /**
+   * The wire representation of the `NotApplied` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotApplied {
+    /**
+     * The `NotApplied` case of `Trial` in its serialized form, with `key`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotApplied"
       readonly key: string
       readonly reason: string
     }
   }
+  /**
+   * Narrows `Trial` to records whose `_tag` is `"NoResult"`.
+   *
+   * @category models
+   */
   export type NoResult = Extract<Trial, { readonly _tag: "NoResult" }>
+  /**
+   * The wire representation of the `NoResult` case of `Trial` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoResult {
+    /**
+     * The `NoResult` case of `Trial` in its serialized form, with `key`, `took`, `notes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoResult"
       readonly key: string
@@ -452,6 +651,11 @@ export declare namespace Trial {
       readonly notes: ReadonlyArray<string>
     }
   }
+  /**
+   * The encoded form accepted by the `Trial` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Rule.Encoded
     | Proof.Encoded
@@ -466,7 +670,11 @@ const PassThrough = LiteralKit(["Neither", "TimedOut", "NotApplied", "NoResult"]
   $I.annotate("PassThrough", { description: "A trial classification that also serves as its verdict" })
 )
 
-/** The trial cases whose verdict is the same as their classification. */
+/**
+ * The trial cases whose verdict is the same as their classification.
+ *
+ * @category constants
+ */
 export const passThroughTrial = {
   Neither: () => PassThrough.Enum.Neither,
   TimedOut: () => PassThrough.Enum.TimedOut,
@@ -475,18 +683,26 @@ export const passThroughTrial = {
 }
 
 /**
+ * A mutant's run compared with what its first run found
+ *
+ * **Details**
+ *
  * How a run compares with the mutant's first run: as it was, held by less, held by a rule where a story held it, or
  * not held at all.
  *
- * @category schemas
+ * @category models
  */
 export const Verdict = LiteralKit(["Same", "Weaker", "Improvement", ...PassThrough.literals]).pipe(
   $I.annotate("MutantVerdict", { description: "A mutant's run compared with what its first run found" })
 )
 export type Verdict = typeof Verdict.Type
 
-/** `Verdict` as it is written. */
 export declare namespace Verdict {
+  /**
+   * `Verdict` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Same" | "Weaker" | "Improvement" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
@@ -498,7 +714,11 @@ const passThroughWords = {
   NoResult: () => "error"
 }
 
-/** What a run prints for a verdict. */
+/**
+ * What a run prints for a verdict.
+ *
+ * @category formatting
+ */
 export const verdictWords: (verdict: Verdict) => string = Verdict.match({
   Same: () => "same",
   Weaker: () => "weaker",
@@ -507,37 +727,57 @@ export const verdictWords: (verdict: Verdict) => string = Verdict.match({
 })
 
 /**
+ * A mutant's run that fails the whole run
+ *
+ * **Details**
+ *
  * The verdicts that fail a run: every one but held as the first run found, or by more. A verdict added to `Verdict`
  * fails a run until it is named here.
  *
- * @category schemas
+ * @category models
  */
 export const FailingVerdict = Verdict.omit(["Same", "Improvement"]).pipe(
   $I.annotate("FailingVerdict", { description: "A mutant's run that fails the whole run" })
 )
 export type FailingVerdict = typeof FailingVerdict.Type
 
-/** `FailingVerdict` as it is written. */
 export declare namespace FailingVerdict {
+  /**
+   * `FailingVerdict` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Weaker" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
 /**
+ * What one run of a mutant found, as a run prints it
+ *
+ * **Details**
+ *
  * The class a trial prints as, one for each case of `Trial`.
  *
- * @category schemas
+ * @category models
  */
 export const TrialClass = LiteralKit(["Rule", "Proof", "Story", ...PassThrough.literals]).pipe(
   $I.annotate("TrialClass", { description: "What one run of a mutant found, as a run prints it" })
 )
 export type TrialClass = typeof TrialClass.Type
 
-/** `TrialClass` as it is written. */
 export declare namespace TrialClass {
+  /**
+   * `TrialClass` as it is written.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Proof" | "Story" | "Neither" | "TimedOut" | "NotApplied" | "NoResult"
 }
 
-/** What a run prints for a trial's class. */
+/**
+ * What a run prints for a trial's class.
+ *
+ * @category formatting
+ */
 export const trialClassWords: (name: TrialClass) => string = TrialClass.match({
   Rule: () => "rule",
   Proof: () => "proof",
@@ -545,7 +785,11 @@ export const trialClassWords: (name: TrialClass) => string = TrialClass.match({
   ...passThroughWords
 })
 
-/** The class a trial prints as. */
+/**
+ * The class a trial prints as.
+ *
+ * @category getters
+ */
 export const classOf: (trial: Trial) => TrialClass = Trial.match({
   Rule: () => TrialClass.Enum.Rule,
   Proof: () => TrialClass.Enum.Proof,
@@ -553,6 +797,11 @@ export const classOf: (trial: Trial) => TrialClass = Trial.match({
   ...passThroughTrial
 })
 
+/**
+ * Read the reasons recorded by a rule or proof trial.
+ *
+ * @category getters
+ */
 export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   Rule: (r) => r.why,
   Proof: (r) => r.why,
@@ -563,6 +812,11 @@ export const whyOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   NoResult: () => []
 })
 
+/**
+ * List the stories that detected the mutant in this trial.
+ *
+ * @category getters
+ */
 export const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   Rule: (r) => r.stories,
   Proof: (r) => r.stories,
@@ -573,13 +827,26 @@ export const storiesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   NoResult: () => []
 })
 
-/** The notes printed beside a trial. */
+/**
+ * The notes printed beside a trial.
+ *
+ * @category getters
+ */
 export const noteOf = (trial: Trial): string =>
   Trial.guards.NotApplied(trial) ? trial.reason : A.join(trial.notes, "; ")
 
-/** The duration of a trial, zero when the mutation could not be applied. */
+/**
+ * The duration of a trial, zero when the mutation could not be applied.
+ *
+ * @category getters
+ */
 export const tookOf = (trial: Trial): Duration.Duration => (Trial.guards.NotApplied(trial) ? Duration.zero : trial.took)
 
+/**
+ * List the rules that detected the mutant in a rule trial.
+ *
+ * @category getters
+ */
 export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
   Rule: (r) => r.rules,
   Proof: () => [],
@@ -593,18 +860,38 @@ export const rulesOf: (trial: Trial) => ReadonlyArray<string> = Trial.match({
 /**
  * Mutant keys as a flag writes them, comma-separated, each part trimmed and an empty one dropped.
  *
- * @example keysIn(" a, b,,") // ["a", "b"]
- * @category rules
+ * **Example** (Splitting a comma-separated list and dropping empty keys)
+ *
+ * ```ts
+ * import { keysIn } from "./Mutants.schema.ts"
+ *
+ * keysIn(" a, b,,") // => ["a", "b"]
+ * ```
+ *
+ * @category getters
  */
 export const keysIn = (text: string): ReadonlyArray<string> =>
   A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)
 
 /**
+ * Mutant keys as a flag writes them, comma-separated
+ *
+ * **Details**
+ *
  * The keys a flag names (`--only`, `--except`), read once: comma-separated, trimmed, none empty. Written back
  * comma-separated.
  *
- * @example S.decodeOption(MutantKeys)("a, b") // Some(["a", "b"])
- * @category schemas
+ * **Example** (Trimming the keys named by a mutant filter)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { MutantKeys } from "./Mutants.schema.ts"
+ *
+ * Result.getOrThrow(S.decodeResult(MutantKeys)("a, b")) // => ["a", "b"]
+ * ```
+ *
+ * @category models
  */
 export const MutantKeys = S.String.pipe(
   S.decodeTo(S.Array(S.NonEmptyString), {
@@ -614,10 +901,13 @@ export const MutantKeys = S.String.pipe(
   $I.annotate("MutantKeys", { description: "Mutant keys as a flag writes them, comma-separated" })
 )
 
-/** The decoded value of `MutantKeys`. */
 export type MutantKeys = typeof MutantKeys.Type
 
-/** The encoded value of `MutantKeys`, written out. */
 export declare namespace MutantKeys {
+  /**
+   * The encoded value of `MutantKeys`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

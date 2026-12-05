@@ -13,6 +13,10 @@ import { WitnessTable } from "./Witness.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A harness's store could not be read
+ *
+ * **Details**
+ *
  * A harness's store could not be read: missing permission, a file that vanished mid-read, a store locked by its
  * harness.
  *
@@ -34,8 +38,12 @@ export class SourceUnreadable extends S.TaggedError<SourceUnreadable, { readonly
   }
 }
 
-/** `SourceUnreadable` on the wire. */
 export declare namespace SourceUnreadable {
+  /**
+   * `SourceUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SourceUnreadable"
     readonly file: string
@@ -44,6 +52,10 @@ export declare namespace SourceUnreadable {
 }
 
 /**
+ * Why the store of evidence refused a write
+ *
+ * **Details**
+ *
  * Why the store of evidence refused a write: the key already holds an object (the record is append only), or the
  * writer's token may not do it.
  *
@@ -54,10 +66,19 @@ export const RefusalReason = LiteralKit(["Exists", "Forbidden"]).pipe(
 )
 export type RefusalReason = typeof RefusalReason.Type
 export declare namespace RefusalReason {
+  /**
+   * The encoded form accepted by the `RefusalReason` schema.
+   *
+   * @category models
+   */
   export type Encoded = RefusalReason
 }
 
 /**
+ * The store of evidence refused a write
+ *
+ * **Details**
+ *
  * The store of evidence refused a write or a delete.
  *
  * @category errors
@@ -81,8 +102,12 @@ export class EvidenceRefused extends S.TaggedError<EvidenceRefused, { readonly b
   }
 }
 
-/** `EvidenceRefused` on the wire. */
 export declare namespace EvidenceRefused {
+  /**
+   * `EvidenceRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EvidenceRefused"
     readonly key: string
@@ -91,6 +116,10 @@ export declare namespace EvidenceRefused {
 }
 
 /**
+ * No object is stored under a key
+ *
+ * **Details**
+ *
  * The store of evidence holds no object under a key.
  *
  * @category errors
@@ -108,8 +137,12 @@ export class EvidenceMissing extends S.TaggedError<EvidenceMissing, { readonly b
   }
 }
 
-/** `EvidenceMissing` on the wire. */
 export declare namespace EvidenceMissing {
+  /**
+   * `EvidenceMissing` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EvidenceMissing"
     readonly key: string
@@ -117,7 +150,7 @@ export declare namespace EvidenceMissing {
 }
 
 /**
- * A Witness table could not be read.
+ * A Witness table could not be read
  *
  * @category errors
  */
@@ -137,8 +170,12 @@ export class TableUnreadable extends S.TaggedError<TableUnreadable, { readonly b
   }
 }
 
-/** `TableUnreadable` on the wire. */
 export declare namespace TableUnreadable {
+  /**
+   * `TableUnreadable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "TableUnreadable"
     readonly table: WitnessTable.Encoded

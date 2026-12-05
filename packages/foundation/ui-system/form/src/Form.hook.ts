@@ -1,12 +1,16 @@
 /**
- * TanStack's two React contexts for a form and its boxes, and the two hooks that read them (explorations/module-taxonomy,
- * 2026-11-30, "a hook file also holds the React contexts its hooks read"). The rule this file protects: it imports
- * nothing of this package, so the bound fields and `createFormHook` (`FormApp.hook.ts`) both read the contexts from
- * a leaf and no import cycle can leave a field undefined as the page loads.
+ * Give TanStack's bound fields and form hook a shared set of React contexts. This module imports neither, so the
+ * fields can render without an import cycle.
+ * decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
  *
  * @packageDocumentation
  */
 
 import { createFormHookContexts } from "@tanstack/react-form"
 
+/**
+ * The shared form and field contexts, with hooks for reading them.
+ *
+ * @category services
+ */
 export const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()

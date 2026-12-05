@@ -53,7 +53,11 @@ const stopped = (location: string) =>
 const manifestJson = S.fromJsonString(Manifest)
 const location = S.Tuple([GitHubLogin, MachineName, RunName, EvidenceFile])
 
-/** Read all pages and verify segment content names before using a manifest to join chunks. */
+/**
+ * Read all pages and verify segment content names before using a manifest to join chunks.
+ *
+ * @category programs
+ */
 export const eraseSnapshot = Effect.fn("agents.eraseSnapshot")(function* (
   url: string
 ): Effect.fn.Return<

@@ -36,7 +36,11 @@ const writeOutput = Effect.fn("ontology.writeBrowserIndex")(function* (input: {
   )
 })
 
-/** Print the public snapshot or atomically replace the browser's build input. */
+/**
+ * Print the public snapshot or atomically replace the browser's build input.
+ *
+ * @category programs
+ */
 export const browserIndexCommand = Command.make(
   "browser-index",
   {

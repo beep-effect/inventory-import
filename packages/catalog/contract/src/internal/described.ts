@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
  * The name of the member who did something, copied when they did it so the line still reads right after they are
  * renamed or removed. For the screen only: people are told apart by id, and no rule compares this.
  *
- * @example personName("Who confirmed the import")
+ * @category constructors
  */
 export const personName = (what: string) =>
   S.String.annotateKey({

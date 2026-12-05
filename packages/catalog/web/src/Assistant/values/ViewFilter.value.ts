@@ -12,7 +12,15 @@ import { FilterVariant } from "@inventory/catalog-contract/Item/values/FilterVar
 
 import { $I } from "../../internal/identity.ts"
 
-/** A table filter, in the table's own shape. */
+/**
+ * A table filter captured for the assistant and its undo patches
+ *
+ * **Details**
+ *
+ * A table filter, in the table's own shape.
+ *
+ * @category models
+ */
 export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.annotateKey({ description: "The filtered column" }),
@@ -26,6 +34,11 @@ export class ViewFilter extends S.Opaque<ViewFilter, { readonly brand: unique sy
   }).pipe($I.annotate("ViewFilter", { description: "A table filter captured for the assistant and its undo patches" }))
 ) {}
 export declare namespace ViewFilter {
+  /**
+   * The encoded form accepted by the `ViewFilter` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly value: string | ReadonlyArray<string>

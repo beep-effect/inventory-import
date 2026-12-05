@@ -13,9 +13,13 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A change the base made to a file, and the file's copy before it
+ *
+ * **Details**
+ *
  * One change the base made to a file, and the copy the file had before it.
  *
- * @category schemas
+ * @category models
  */
 export class EarlierCopy extends S.Class<EarlierCopy, { readonly brand: unique symbol }>($I.id("EarlierCopy"))(
   {
@@ -26,8 +30,12 @@ export class EarlierCopy extends S.Class<EarlierCopy, { readonly brand: unique s
   { description: "A change the base made to a file, and the file's copy before it" }
 ) {}
 
-/** `EarlierCopy` as it is written. */
 export declare namespace EarlierCopy {
+  /**
+   * `EarlierCopy` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly commit: string
     readonly subject: string
@@ -36,10 +44,14 @@ export declare namespace EarlierCopy {
 }
 
 /**
+ * A file a branch changes, with the copies the base had of it
+ *
+ * **Details**
+ *
  * A file the branch changes: its blob at the head and at the merge base, and its recent changes on the base, the
  * newest first.
  *
- * @category schemas
+ * @category models
  */
 export class FileHistory extends S.Class<FileHistory, { readonly brand: unique symbol }>($I.id("FileHistory"))(
   {
@@ -55,8 +67,12 @@ export class FileHistory extends S.Class<FileHistory, { readonly brand: unique s
   { description: "A file a branch changes, with the copies the base had of it" }
 ) {}
 
-/** `FileHistory` as it is written. */
 export declare namespace FileHistory {
+  /**
+   * `FileHistory` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly head: O.Option<string>
@@ -66,9 +82,13 @@ export declare namespace FileHistory {
 }
 
 /**
+ * A file a branch puts back to its copy before a change of its base
+ *
+ * **Details**
+ *
  * A file the branch holds as it was before a change its base already has: merging the branch undoes that change.
  *
- * @category schemas
+ * @category models
  */
 export class RevertedFile extends S.Class<RevertedFile, { readonly brand: unique symbol }>($I.id("RevertedFile"))(
   {
@@ -79,8 +99,12 @@ export class RevertedFile extends S.Class<RevertedFile, { readonly brand: unique
   { description: "A file a branch puts back to its copy before a change of its base" }
 ) {}
 
-/** `RevertedFile` as it is written. */
 export declare namespace RevertedFile {
+  /**
+   * `RevertedFile` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly commit: string

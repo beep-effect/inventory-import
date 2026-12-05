@@ -11,7 +11,15 @@ import type { ChangeHow } from "./values/ImportChange.value.ts"
  * How a changed value came into force, in the words an Activity row says and an import's change records store: the
  * words `ChangeHow` held before its members were PascalCase.
  *
- * @example changeHowWords.AppliedByRule // "applied by a rule"
+ * **Example** (Labeling an edit made by a rule)
+ *
+ * ```ts
+ * import { changeHowWords } from "@inventory/review/Region/ImportChange.data"
+ *
+ * changeHowWords.AppliedByRule // => "applied by a rule"
+ * ```
+ *
+ * @category constants
  */
 export const changeHowWords: Readonly<Record<ChangeHow, string>> = {
   AcceptedProposal: "accepted a proposal",

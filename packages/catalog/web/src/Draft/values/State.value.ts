@@ -24,22 +24,44 @@ import { Side } from "./Side.value.ts"
 import { Stray } from "./Stray.value.ts"
 import { TakenBackAt } from "./TakenBackAt.value.ts"
 
-/** One row's decision, as the server keeps it. */
+/**
+ * One row's decision, as the server keeps it.
+ *
+ * @category models
+ */
 export type RowDecision = SavedDecisions[string]
 
-/** What the person changed, row by row: a decision to save, or none where the row's decision was taken back. */
+/**
+ * What the person changed, row by row: a decision to save, or none where the row's decision was taken back.
+ *
+ * @category models
+ */
 export type RowChanges = Readonly<Record<string, O.Option<RowDecision>>>
 
-/** Several decisions of each row. */
+/**
+ * Several decisions of each row.
+ *
+ * @category models
+ */
 export type Several = Readonly<Record<string, ReadonlyArray<O.Option<RowDecision>>>>
 
-/** For each of the person's rows, the revision of the picture its decision was made on, as a save names it. */
+/**
+ * For each of the person's rows, the revision of the picture its decision was made on, as a save names it.
+ *
+ * @category models
+ */
 export type MadeOn = Readonly<Record<string, number>>
 
 /**
+ * The catalog review draft on one screen
+ *
+ * **Details**
+ *
  * One import's draft on this screen. What the screen shows is `held`, with the person's own changes over it in the
  * order they were made: `landed` (saved, but not yet in a picture the screen has read), `flight` and `unsent`; and this
  * tab's side of a line, where it stands over what the server holds.
+ *
+ * @category models
  */
 export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
   S.Struct({

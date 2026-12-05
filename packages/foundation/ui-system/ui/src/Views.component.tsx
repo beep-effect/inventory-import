@@ -14,10 +14,18 @@ import { Skeleton } from "./components/skeleton.tsx"
 /** The row's box, the views' and their skeleton's. */
 const row = "flex flex-wrap gap-1 px-4 pb-2 sm:px-8"
 
-/** What the group is called for a screen reader, and its views. */
+/**
+ * What the group is called for a screen reader, and its views.
+ *
+ * @category models
+ */
 export type ViewsProps = { readonly label: string; readonly children: React.ReactNode }
 
-/** A row of saved views ("All 178", "Ready 137"): each a ghost button that says whether it is the one showing. */
+/**
+ * A row of saved views ("All 178", "Ready 137"): each a ghost button that says whether it is the one showing.
+ *
+ * @category constructors
+ */
 export function Views(props: ViewsProps) {
   return (
     <div data-slot="views" role="group" aria-label={props.label} className={row}>
@@ -26,10 +34,18 @@ export function Views(props: ViewsProps) {
   )
 }
 
-/** How many views the row will hold. */
+/**
+ * How many views the row will hold.
+ *
+ * @category models
+ */
 export type ViewsSkeletonProps = { readonly count: number }
 
-/** The row of saved views ("Decisions 12", "Events 30") while their counts are on their way, in `Views`' box. */
+/**
+ * The row of saved views ("Decisions 12", "Events 30") while their counts are on their way, in `Views`' box.
+ *
+ * @category constructors
+ */
 export function ViewsSkeleton(props: ViewsSkeletonProps) {
   return (
     <div data-slot="views-skeleton" className={row}>

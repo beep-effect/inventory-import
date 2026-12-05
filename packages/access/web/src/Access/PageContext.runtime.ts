@@ -9,7 +9,10 @@ import * as Effect from "effect/Effect"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 
-/** Keeps the calling fiber's registry, scope and scheduler while supplying page logging and tracing. */
+/** Keeps the calling fiber's registry, scope and scheduler while supplying page logging and tracing.
+ *
+ * @category combinators
+ */
 export const withPageContext = <A, E, R>(work: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
   Effect.suspend(() =>
     Effect.flatMap(pageRuntime().contextEffect, (page) =>

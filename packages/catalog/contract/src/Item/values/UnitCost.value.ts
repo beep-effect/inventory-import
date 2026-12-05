@@ -12,7 +12,11 @@ import * as Str from "effect/String"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A cost as stored: digits, with up to four decimals, no sign, no exponent. */
+/**
+ * A cost as stored: digits, with up to four decimals, no sign, no exponent.
+ *
+ * @category constants
+ */
 export const decimalPattern = /^\d{1,12}(?:\.\d{1,4})?$/
 
 const CostDigits = S.String.check(S.isPattern(decimalPattern)).annotate({ examples: ["12.33"] })
@@ -47,11 +51,28 @@ const Cost = S.declare(isCost).pipe(
 )
 
 /**
+ * A cost in US dollars, as a decimal string read from the digits
+ *
+ * **Details**
+ *
  * A cost in US dollars: a decimal in code, exact, and its shortest digits on the wire and in the database ("12.5",
  * never "12.50"), so two costs that are equal are stored as the same text. Never negative, at most four decimals and
  * twelve whole digits. Decision (C2) of the contexts brief.
  *
- * @example S.decodeSync(UnitCost)("12.50") // BigDecimal 12.5, encoded again as "12.5"
+ * **Example** (Encoding a padded cost in canonical decimal form)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * const decode = S.decodeEffect(UnitCost)
+ * const encode = S.encodeEffect(UnitCost)
+ * const cost = await Effect.runPromise(decode("12.50"))
+ * await cost.pipe(encode, Effect.runPromise) // => "12.5"
+ * ```
+ *
+ * @category models
  */
 export const UnitCost = CostDigits.pipe(
   S.decodeTo(S.BigDecimalFromString),
@@ -66,31 +87,60 @@ export const UnitCost = CostDigits.pipe(
     })
   )
 )
-/** The decoded value of `UnitCost`. */
 export type UnitCost = typeof UnitCost.Type
-/** The encoded value of `UnitCost`, written out. */
 export declare namespace UnitCost {
+  /**
+   * The encoded value of `UnitCost`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * A cost as its shortest digits: what the wire and the database hold.
  *
- * @example costDigits(BigDecimal.fromStringUnsafe("12.50")) // "12.5"
+ * **Example** (A cost as its shortest digits: what the wire and the database hold)
+ *
+ * ```ts
+ * import * as BigDecimal from "effect/BigDecimal"
+ * import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * costDigits(BigDecimal.fromStringUnsafe("12.50")) // => "12.5"
+ * ```
+ *
+ * @category formatting
  */
 export const costDigits = (cost: UnitCost): string => BigDecimal.format(cost)
 
 /**
  * A cost as ten-thousandths of a dollar, exact, for adding costs up without a float.
  *
- * @example decimalUnits(BigDecimal.fromStringUnsafe("12.5")) // 125000n
+ * **Example** (A cost as ten-thousandths of a dollar, exact, for adding costs up without a float)
+ *
+ * ```ts
+ * import * as BigDecimal from "effect/BigDecimal"
+ * import { decimalUnits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * decimalUnits(BigDecimal.fromStringUnsafe("12.5")) // => 125000n
+ * ```
+ *
+ * @category converting
  */
 export const decimalUnits = (cost: UnitCost): bigint => BigDecimal.scale(cost, 4).value
 
 /**
  * Ten-thousandths of a dollar as dollars with at least two decimals ("48.6", exact) for a total on screen.
  *
- * @example unitsToDecimal(125000n) // "12.50"
+ * **Example** (Rendering stored units as a decimal cost)
+ *
+ * ```ts
+ * import { unitsToDecimal } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+ *
+ * unitsToDecimal(125000n) // => "12.50"
+ * ```
+ *
+ * @category formatting
  */
 export const unitsToDecimal = (units: bigint): string => {
   const whole = units / 10000n
