@@ -1236,7 +1236,10 @@ describe("the freeze in a merge group's run", () => {
       )
       expect(report.failed).toBe(grouped)
       expect(printed(report)[0]).toContain(
-        grouped ? `${added}:10 changes a decision main holds as answered` : "the 1 decisions main holds"
+        // On an ordinary branch the decision is new against main, so no decision main holds is compared.
+        grouped
+          ? `${added}:10 changes a decision main holds as answered`
+          : "out: docs:check OK  the 0 decisions main holds"
       )
     })
   )
