@@ -4,6 +4,8 @@
  * one line, collapse a quoted line, take a path apart, read JSON with comments, a file's frontmatter and a row of a
  * Markdown table. Each of those is a codec here, so a caller decodes and trusts the type after that line.
  *
+ * **Details**
+ *
  * The one thing not to break: each codec reads exactly what the hand code it replaces read (the same entries, the
  * same trimmed cells, the same ending), so a caller moved onto it says the same as before.
  *

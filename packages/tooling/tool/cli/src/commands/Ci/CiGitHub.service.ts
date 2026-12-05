@@ -3,6 +3,8 @@
  * the writing of one, the open issues with a label and the opening of one. Every call a `ci` step makes to GitHub goes
  * through this one service, so a test stands in for it and no test writes to GitHub.
  *
+ * **Details**
+ *
  * A body goes to `gh api --input -` as a JSON document on standard input, never as `-F`, which reads `true` or a
  * number as something else. The repository is always named (`repos/<owner>/<name>`), as the steps named
  * `$GITHUB_REPOSITORY`, never left to `gh` to guess from a remote.

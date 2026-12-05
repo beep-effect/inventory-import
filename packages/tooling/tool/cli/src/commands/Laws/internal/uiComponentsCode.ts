@@ -4,6 +4,8 @@
  * break: a component is found by its shape and its name, never by what its file is called or exports, so every law
  * that reads it counts the same components.
  *
+ * **Details**
+ *
  * A component is declared at the top of the module, exported or not, or, when the caller asks for every depth
  * (`depth: "Any"`), inside a function too (`function Outer() { function Inner() { return <b /> } … }`), where it is
  * never exported. A function is a declaration, or a `const` bound to an arrow or a function expression, and its name

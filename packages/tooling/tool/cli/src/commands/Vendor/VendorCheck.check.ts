@@ -2,6 +2,8 @@
  * Fails when a vendored file no longer matches what was copied. Every package under `packages/` with a `vendor.json`
  * (written by `vendor sync`) is checked:
  *
+ * **Details**
+ *
  * - each listed file exists and starts with its provenance line, naming the recorded commit and upstream path;
  * - the SHA-256 of the rest of the file equals the recorded one, and, for a file copied without rewrites or patches,
  *   the recorded upstream (source) hash too: a vendored source file is the upstream file, byte for byte, unless

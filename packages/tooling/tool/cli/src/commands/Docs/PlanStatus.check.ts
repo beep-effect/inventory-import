@@ -2,6 +2,8 @@
  * The part of `docs check` that holds a plan's status cells: in every `goals/<goal>/PLAN.md`, each cell under a table's
  * `Status` heading is one of four words (`todo`, `doing`, `done`, `dropped`), and may be followed by one link.
  *
+ * **Details**
+ *
  * A status cell is the line of a plan two lanes most often both change. One word merges cleanly or conflicts on one
  * word; a sentence in the cell conflicts on every edit of it. What a step needs said beyond its word is a file of the
  * goal's `history/` folder, which a lane adds and no other lane edits.

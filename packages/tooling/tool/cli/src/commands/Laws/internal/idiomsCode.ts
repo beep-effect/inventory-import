@@ -3,6 +3,8 @@
  * reader must not break: both read syntax only, so each place they name is one a person reads once, and neither
  * guesses at a type.
  *
+ * **Details**
+ *
  * - I2, an emptiness test: a `.length` (or `A.length(…)`, `Str.length(…)`) compared with `0`, or with `1` by `>=` or
  *   `<`, either way round; one negated (`!xs.length`); one that is the test of an `if`, a `?:`, a `while`, a
  *   `do … while` or a `for`, an operand of `&&` or `||`, or the value of `Boolean(…)`; and any `===`, `!==`, `==` or

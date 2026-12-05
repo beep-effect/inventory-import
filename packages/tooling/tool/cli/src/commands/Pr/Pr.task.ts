@@ -3,6 +3,8 @@
  * replaced with the footer kept, and the footer this session would write, printed (DECISIONS, 2026-11-29, "pull
  * request provenance").
  *
+ * **Details**
+ *
  * Must not break: nothing here pushes; `pr open` refuses a branch whose head is not on origin, naming the push to
  * run; an open pull request's title and body text are never changed by `pr open`; a stamp with nothing new makes no
  * write; and detection never fails a command.

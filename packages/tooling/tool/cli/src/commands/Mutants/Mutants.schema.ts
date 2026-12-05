@@ -3,6 +3,8 @@
  * story files, its sample and every mutant, each one text replaced in one file of its `src`; vitest's JSON report of
  * one run; and what one run of a mutant found.
  *
+ * **Details**
+ *
  * Nothing about a package is written here: a package that has mutants keeps its file, and the runner reads it.
  *
  * @packageDocumentation

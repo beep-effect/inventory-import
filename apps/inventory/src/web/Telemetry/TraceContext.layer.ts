@@ -5,6 +5,8 @@
  * 38 of 96 traces in Tempo were such orphans. With DevTools on in development the page keeps its spans from the
  * start, so DevTools sees every request; those first requests' Worker spans can then name a parent that is not sent.
  *
+ * **Details**
+ *
  * It is read from the runtime by every client the page runs there, the API client's own included, so no client needs
  * to be built differently. A model's client is the exception: its protocol (Effect RPC) puts the caller's span in
  * every call it sends and in a live read's address, past the HTTP client's switch, so its protocol is given the same

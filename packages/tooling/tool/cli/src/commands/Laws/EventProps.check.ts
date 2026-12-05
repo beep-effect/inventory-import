@@ -3,6 +3,8 @@
  * starts `on` tells the caller the component calls it when something happens; a prop that hands the component an atom
  * to write is a value, and is named for that value.
  *
+ * **Details**
+ *
  * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`;
  * its tests and the kit's vendored folders are left out. Which props it reads, which types pass, and what it cannot
  * see are in `internal/eventPropsCode.ts`. Each refused prop is one place.

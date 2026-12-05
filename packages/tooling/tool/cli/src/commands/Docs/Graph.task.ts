@@ -3,6 +3,8 @@
  * `decisions/`, read as one. It counts the documents, their types and their links, and
  * lists each frontmatter block that is no YAML mapping and each link whose target is not there.
  *
+ * **Details**
+ *
  * The one thing not to break: it fails nothing. Every line goes to standard output and the command exits 0 whatever it
  * finds; `docs check` refuses the two lists (`corpusCheck`), from this same function, so the two say the same.
  *

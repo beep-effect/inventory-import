@@ -1,6 +1,8 @@
 /**
  * What the map says of a kind beside what the registry says: the one file to copy and the laws that hold a file of it.
  *
+ * **Details**
+ *
  * decision: each-kind-names-the-one-file-to-copy
  * decision: each-kind-lists-the-laws-that-hold-it
  *

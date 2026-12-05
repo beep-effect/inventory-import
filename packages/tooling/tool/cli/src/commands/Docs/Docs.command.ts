@@ -7,6 +7,8 @@
  * decodes with the schema of its type, one of sixteen; `docs graph` reads those folders as one corpus and reports on
  * it, failing nothing; `docs retype` rewrites the `type:` line of the documents of some types to another.
  *
+ * **Details**
+ *
  * The group is made from the root command it hangs under, read when a command runs, since the page is written from
  * the whole tree and the tree holds this group.
  *

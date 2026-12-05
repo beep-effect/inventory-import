@@ -3,6 +3,8 @@
  * against the mutant's proof and the package's story files, and says whether each is still noticed as its first run
  * found (the package's `mutants/README.md` says what each class means).
  *
+ * **Details**
+ *
  * Nothing about a package is written here. Each domain package keeps its own `mutants/mutants.json`: its story files,
  * its sample with the reason for each, and its mutants, each naming its own proof.
  *

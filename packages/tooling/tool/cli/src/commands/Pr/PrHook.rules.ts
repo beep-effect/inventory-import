@@ -4,6 +4,8 @@
  * provenance footer; and `gh pr merge`, which merges past the merge gate (`pr merge`), all but `--disable-auto`. The
  * refusal names the line to write instead.
  *
+ * **Details**
+ *
  * The command is split into simple commands the way a shell would at `;`, `&&`, `||`, `|`, `&`, a line break and
  * parentheses (so `$(gh pr create …)` is read too), and each into words with its quotes taken off. A simple command
  * is read when its first word, after `VAR=value` assignments and `env`, `command`, `exec`, `time` or `nohup`, is `gh`

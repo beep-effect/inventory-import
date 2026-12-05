@@ -3,6 +3,8 @@
  * repository's data, which git ignores (as Effect writes its `jsdocs.json` to its own data folder), with each link
  * that resolves to no record listed by its file and line. A model whose inputs are unchanged is not written again unless `--force` asks.
  *
+ * **Details**
+ *
  * The one thing not to break: a second run over the same sources writes the same bytes. The records are in the order
  * of the packages' folders and their files, and the time the model was taken is the clock's when its inputs changed,
  * and the time already written when they did not.

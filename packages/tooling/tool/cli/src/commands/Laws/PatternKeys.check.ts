@@ -8,6 +8,8 @@
  * one file is refused unless the ledger lists it; a pattern of a kind the layer does not open, an opened kind's key
  * with another target and a target that is not one path are refused always. No source file is read.
  *
+ * **Details**
+ *
  * `ledgers/pattern-keys.json` in each package lists the file each of today's exact keys names, with how many keys name
  * it, which only falls, held against the files there are and against main (`internal/ledger.ts`): a line is keyed by
  * the file, so a `git mv` of it with its key re-pointed carries the line. The kit and the form package each open the

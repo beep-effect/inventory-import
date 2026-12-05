@@ -4,6 +4,8 @@
  * reads as a conflict. `conflicts install` writes the driver into the clone's git configuration, and the SSH keepalive a
  * push needs where no configuration git reads has an SSH command.
  *
+ * **Details**
+ *
  * The one thing not to break: the driver says nothing on standard output, since `git merge-tree` prints its own answer
  * there and the census reads it.
  *

@@ -4,6 +4,8 @@
  * deploys production. A fix to a released version lands on `main` first and is cherry-picked onto its branch, then
  * tagged with the next patch. One version, the app's (`apps/inventory/package.json`); the packages are internal.
  *
+ * **Details**
+ *
  * Must not break: a tag is made only on a `release/*` branch whose major and minor are the tag's; a version only goes
  * up; nothing is made on a tree with changes or after a red check; a major or minor release is cut from `main` exactly
  * as the remote holds it; a patch carries only commits whose change `origin/main` already holds, and no merge. "Main"

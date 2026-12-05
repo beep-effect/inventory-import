@@ -5,6 +5,8 @@
  * minute, kept in D1, and the organization's 40 model calls a day. Cloudflare counts per location and approximately,
  * so "30" is "about 30", and never a number shown to a person.
  *
+ * **Details**
+ *
  * The one thing not to break: when the counter itself fails, the request goes on (decision of 2026-11-26). A broken
  * binding must never lock everyone out of signing in.
  *

@@ -4,6 +4,8 @@
  * no ledger: each sweep left none, so every place is refused but a named exception. The one thing a reader must not
  * break: each reads syntax only, so its words name both fixes and the type-check settles which one fits.
  *
+ * **Details**
+ *
  * - `empty-checks:check` (I2): every emptiness test is a predicate of `effect/Array` or `effect/String`, never a
  *   `.length` against zero or one, a `.length` as a condition, or a comparison with `""`. I1, an emptiness rule on data
  *   made a schema's check, has no law: a reader cannot tell a rule on data from a branch on a result.

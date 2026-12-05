@@ -2,6 +2,8 @@
  * The lift (report 14 section 4): one decoded record becomes triples, by following the marks on its schema. The marks
  * are read with the same reader gate 5 uses.
  *
+ * **Details**
+ *
  * Do not break: the lift names no record, class, property or concept of its own. Every IRI it writes comes from a
  * mark on the record it is given, from the vocabulary it is given, or from the record's own values; a lift that wrote
  * a grant for every member whatever the mark said would pass a test on the real `Member` and be wrong, which is why

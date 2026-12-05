@@ -5,6 +5,8 @@
  * only for an import of it, a key and a home path (decision "the scratchpad", 2026-11-22, and its install, in
  * explorations/ideal-architecture/DECISIONS.md).
  *
+ * **Details**
+ *
  * - `scratch new <name> --template <template>` writes an experiment whose test already passes, and its `NOTE.md`.
  * - `scratch list` says what is open and how old, warns past 30 days or 200 files, and reads back the log.
  * - `scratch check` holds what keeps the scratchpad small: no install inside an experiment (a `package.json`, a

@@ -18,6 +18,8 @@
  * glob is what takes the file out, the refusal names that glob, to remove or narrow, since no glob added can help. A
  * relative import that names no file is refused too.
  *
+ * **Details**
+ *
  * What it reads as turbo does: the package's `turbo.json` with its comments; a glob relative to the package, one
  * under `$TURBO_ROOT$/` relative to the root, `$TURBO_DEFAULT$` as every file inside the package (none reached through
  * `../`), a `!` glob as one taken out; `**`, `*`, `?` and `{a,b}`. Turbo's `$TURBO_DEFAULT$` leaves out what git

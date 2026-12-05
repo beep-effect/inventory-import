@@ -5,6 +5,8 @@
  * `main`, to a `release/*` branch or of a tag (`refs/tags/…`, or a name such as `v0.7.0`), deletions included. Every
  * other push runs without asking, which is what lets an agent push the branch it works on.
  *
+ * **Details**
+ *
  * The command is read with the gh hook's lexer (`PrHook.rules.ts`). A simple command is a push when its program is
  * `git` (or a path ending in `/git`), read past `-C <dir>`, `-c <key=value>` and other global flags, and its verb is
  * `push`. The folder a push runs in starts as the payload's `cwd` and follows `cd` and `git -C` in order, so

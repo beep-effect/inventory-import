@@ -3,6 +3,8 @@
  * gist parent, and the decision log's headings. Each broken rule is one `Finding`, data that names the rule and the
  * term's key; nothing here fails or throws.
  *
+ * **Details**
+ *
  * Do not break: the rules read only their arguments. No file is read, no vocabulary of any one project is imported,
  * and no term's name is written here. C12 asks only whether a named decision number is in the set it is given; it
  * never reads what the decision says.

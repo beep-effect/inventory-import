@@ -3,6 +3,8 @@
  * another commit of the library's `main` ("main" is its head), step for step and sentence for sentence as
  * the Python script it replaced moved them (goals/commands-only, step 7). In order, stopping at the first step that fails:
  *
+ * **Details**
+ *
  * 1. the build of the commit, every package the roots need, each checked against the SHA-256 its address states; a
  *    package that names a sibling written back out with one edit to its manifest (`manifestEdit`), the rest kept as
  *    the registry's bytes; then the files and `sources.json` replaced, and the packages new or gone said;

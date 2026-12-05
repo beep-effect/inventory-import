@@ -2,6 +2,8 @@
  * Connects the browser runtime to Effect DevTools when asked.
  * The one thing a reader must not break: keep the connection opt-in and keep its code out of production builds.
  *
+ * **Details**
+ *
  * `VITE_EFFECT_DEVTOOLS=true` sends each span the browser runtime makes to the editor's listener on
  * ws://localhost:34437. Set `VITE_EFFECT_DEVTOOLS_URL` for another address. Settings.config.ts reads both flags.
  *

@@ -4,6 +4,8 @@
  * (`beep.modules` in its `package.json`) and its context, never against a folder this code names, so a module is
  * placed the day its package lists it (explorations/module-taxonomy, decisions of 2026-11-29 and 2026-11-30).
  *
+ * **Details**
+ *
  * Under the package's source root (a package's `src/`, the app's `src/web/`) a file sits in one of these places:
  *
  * - `<Module>/<Stem>.<kind>.<ext>`, for a listed module, and `<Module>/values/<Name>.value.ts`: a module is laid out

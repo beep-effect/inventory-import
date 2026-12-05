@@ -3,6 +3,8 @@
  * `deprecated-apis`): what it found and how many files it read, with each finding's file as a path from the
  * repository's root.
  *
+ * **Details**
+ *
  * oxlint does not always write that path the same way. Run from the root with paths from the root, it writes each
  * finding's `filename` as it was handed; with `TERMINAL_EMULATOR` set (a JetBrains terminal sets
  * `JetBrains-JediTerm`) it writes a `file://` address of the whole path, so that the terminal can make a link of it

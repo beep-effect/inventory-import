@@ -4,6 +4,8 @@
  * frontmatter and numbered rules; each guide's file to copy must be there
  * and of its kind, each of its laws a command of `bun run beep laws`, and each law and standard must name its reach.
  *
+ * **Details**
+ *
  * decision: the-map-is-a-generated-docs-map-md
  * decision: each-law-and-standard-names-its-reach-on-itself
  * decision: the-map-names-no-goal-or-exploration-and-links-their-indexes

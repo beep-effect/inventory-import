@@ -3,6 +3,8 @@
  * `Corpus` service reads, the root `decisions/` among them, each folder a bundle, read once. It replaced the OKF
  * skill's Bash validator for 0.2, which is no longer run.
  *
+ * **Details**
+ *
  * What it holds is what OKF 0.3 calls a conformant bundle (§11.1), read strictly, and the rules the knowledge format
  * exploration decided beyond it, that the frontmatter is YAML, every document has a type, and every folder is a
  * declared bundle:

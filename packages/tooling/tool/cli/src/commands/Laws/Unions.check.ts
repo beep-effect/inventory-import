@@ -4,6 +4,8 @@
  * `mode`, `variant`, `step`, `outcome`) compared by hand with a word, and an `S.Union` of structs that no
  * `S.toTaggedUnion` closes. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test compares what it is handed on purpose. How a file is read, and what that reading cannot
  * see, is in `internal/unionsCode.ts`. Not read: the vendored ui components and hooks (`uiPackages.ts`), and the
  * files of beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`).

@@ -3,6 +3,8 @@
  * collector never get the failure object, which carries request URLs with import ids; they get words, the error's tag
  * and the trace id.
  *
+ * **Details**
+ *
  * Two parts of the browser's one runtime (`appRuntime`):
  *
  * - `browserReporter` reports defects only, never a typed refusal and never an interrupt (decision "the browser

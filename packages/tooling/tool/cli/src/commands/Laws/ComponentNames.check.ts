@@ -8,6 +8,8 @@
  * `PageHeaderContent` and `PageHeaderSkeleton`. A component's skeleton is `<Component>Skeleton` in that component's
  * file; a screen's is `<Screen>Skeleton.component.tsx` in the screen's module, exporting `<Screen>Skeleton`.
  *
+ * **Details**
+ *
  * What is read: every `.screen.tsx` and `.component.tsx` git would commit in a UI package's `src/` and in an app's
  * `src/web/` (`internal/uiPackages.ts`, the one answer to which files are UI), `internal/` included; not a test
  * (`isTest`), and not the kit's vendored folders. A `.tsx` of no such ending (the app's entry, a file under

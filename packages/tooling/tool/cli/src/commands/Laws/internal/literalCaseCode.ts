@@ -6,6 +6,8 @@
  * refused (`HttpError`, `Csv`, `Lf`), a single capital (`M`) is not. The empty string is never refused. The calls it
  * reads, each by the name its import gives:
  *
+ * **Details**
+ *
  * - `LiteralKit([...])`, imported from `@beep/schema/LiteralKit`: each string of its list.
  * - On `effect/Schema`'s namespace, whatever its local name: `S.Literals([...])`, each string of its list;
  *   `S.Literal("x")`, `S.tag("x")`, `S.tagDefaultOmit("x")` and `S.TaggedStruct("x", …)`, the string it is handed

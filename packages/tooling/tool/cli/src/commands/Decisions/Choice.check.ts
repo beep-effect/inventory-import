@@ -3,6 +3,8 @@
  * `asked`, `options`, `recommended` and `answer` once answered, and `options` and `recommended` only while open; every
  * decision that carries any of them carries it in its shape.
  *
+ * **Details**
+ *
  * A decision is new when the merge base holds neither its path nor a frozen answer uniquely matched to it. This also
  * checks Markdown-only branches. A missing main or shallow history fails the comparison. Outside Git, without
  * shared history, or with a resolvable main but no HEAD in a full checkout, only field shapes are checked.

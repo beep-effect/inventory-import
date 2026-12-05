@@ -2,6 +2,8 @@
  * Searches repository files for private home paths. The scratchpad also refuses private folders kept by tools.
  * Known synthetic and CI accounts are allowed only in the files that use them.
  *
+ * **Details**
+ *
  * It names the file and line, never what it found: CI's logs are public too. A real customer's name has no pattern;
  * no list of names exists to refuse, so that part rests on the person.
  *

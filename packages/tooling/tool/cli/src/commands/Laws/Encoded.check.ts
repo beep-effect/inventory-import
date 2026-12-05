@@ -10,6 +10,8 @@
  * hash changes only with its own files. Without `--write` it says which file is missing,
  * stale or not needed.
  *
+ * **Details**
+ *
  * What it does not read is what the shapes laws leave out (`shapesLeftOut`), the kit's hashed files among it.
  *
  * @packageDocumentation

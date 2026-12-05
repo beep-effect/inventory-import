@@ -5,6 +5,8 @@
  * prefix (a workspace or catalog reference, a version, a local path, an address). Each is a union here, told apart
  * with its `.match` and `.guards`.
  *
+ * **Details**
+ *
  * The one thing not to break: each member keeps the text as written, and encoding gives that text back, so a caller
  * that rewrites a specifier or a spec writes exactly what it read.
  *

@@ -2,6 +2,8 @@
  * Which path reaches which file, and how React is imported (`docs/standards/imports.md`, IM-4, IM-5, IM-7 and IM-8),
  * read from one file's syntax tree: what is wrong, and the file written the house way.
  *
+ * **Details**
+ *
  * - IM-4: a test reaches a file its package exports by the package's name, not by `../src/`;
  * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the shadcn components of
  *   `@inventory/ui` keep their aliases);

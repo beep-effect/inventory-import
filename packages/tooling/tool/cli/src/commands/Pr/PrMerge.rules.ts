@@ -3,6 +3,8 @@
  * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, and the
  * gate's answer for one pull request at one moment.
  *
+ * **Details**
+ *
  * The one thing not to break: `Merge` only when `main` is not red (or the pull request mends what is), every job of the
  * pull request's run passed, and that run tested the `main` there is now; `Queue` on the same terms but the last, and
  * only where `main` has a merge queue, which checks the head merged with the `main` there is then.

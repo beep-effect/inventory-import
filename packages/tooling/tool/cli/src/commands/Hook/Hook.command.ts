@@ -4,6 +4,8 @@
  * Claude Code's payload on standard input, says nothing and exits 0 when it has nothing to say or cannot read it, and
  * hands a refusal back to the agent on standard error with exit 2.
  *
+ * **Details**
+ *
  * - `hook bash`, before Bash: a pull request body written past the provenance footer, a push CLAUDE.md keeps for
  *   Benjamin, or a root script that has left `package.json`, answered with the command to run instead.
  * - `hook defaults`, `hook shapes`, `hook idioms`, after an edit: the defaults law, the dual and shape-rules laws with

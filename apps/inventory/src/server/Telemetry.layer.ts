@@ -3,6 +3,8 @@
  * (`bun run telemetry` starts Grafana's LGTM stack locally; `bun run dev` never does). Off, nothing here runs: no
  * exporter is built, no request waits, the browser sends nothing.
  *
+ * **Details**
+ *
  * The Worker's exporters are built per request (RequestTelemetry.service.ts says why), and closing their scope after the
  * answer, under `waitUntil`, is the flush. Measured: an OTLP exporter built once for the isolate made requests fail
  * with a 500 against a local collector; built per request, every request's traces, logs and metrics arrived. Metrics

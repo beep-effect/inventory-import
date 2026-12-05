@@ -5,6 +5,8 @@
  * record, or a union of literals pointing at a scheme), or a struct field's key annotations. The makers are typed by
  * the vocabulary a caller hands them; the reader returns what it finds as data, and a later gate compares it.
  *
+ * **Details**
+ *
  * Do not break: this package knows no term of any one vocabulary. Every name type is a parameter the caller supplies,
  * and the reader's names are plain CURIE text.
  *
@@ -790,6 +792,11 @@ export const MarkKey = LiteralKit(["term", "path", "noTerm"]).pipe(
 export type MarkKey = typeof MarkKey.Type
 
 export declare namespace MarkKey {
+  /**
+   * The annotation property name stored on a schema or field.
+   *
+   * @category models
+   */
   // literal-case: the annotation keys a mark is written under, which it must equal
   export type Encoded = "term" | "path" | "noTerm"
 }

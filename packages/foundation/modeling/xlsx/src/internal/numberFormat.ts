@@ -4,6 +4,8 @@
  * and General). A code it does not render is refused, never guessed. The General rule and the date tokens follow
  * what the reader this package replaced (SheetJS SSF) displayed, so a swap changes no displayed text.
  *
+ * **Details**
+ *
  * Notice: the format behaviour here follows SheetJS (https://sheetjs.com, Apache License 2.0), which is also this
  * package's test oracle (test/oracle.property.test.ts). The code is this package's own.
  *

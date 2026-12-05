@@ -10,6 +10,8 @@
  * Every other key is one of four: a key that names one file (an exact key, which the law's ledger may list), a pattern
  * of an opened kind with another target, a pattern of no kind the layer opens, or a target that is not one path.
  *
+ * **Details**
+ *
  * `laws boundaries` reads a domain's and a contract's pattern keys through the same `readPatternKey`, so the two laws
  * never differ on what a kind's key is.
  *

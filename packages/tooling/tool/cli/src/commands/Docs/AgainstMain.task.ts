@@ -2,6 +2,8 @@
  * Where this branch left `main`, and the files it changed since: the comparison the plan law made alone, lifted out so
  * the freeze of the decisions makes the same one.
  *
+ * **Details**
+ *
  * The base is the merge base of HEAD and `origin/main`, else `main`, and the changed files are those of the tree as it
  * is on disk against it, tracked or new and not ignored, so a check before a commit sees what the commit holds. When
  * HEAD and main have two merge bases, the one on main's own line (its first parents) is where the branch left it: a

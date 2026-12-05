@@ -3,6 +3,8 @@
  * write script puts these texts on disk, gate 1 compares them with what is committed, gate 2 reads them back, and
  * gate 3 says what they may hold.
  *
+ * **Details**
+ *
  * Do not break: the texts come from the kernel's vocabulary and the thread's graph and from nothing else. Every path
  * is relative to the repository or to this package; no date, host, home path or commit enters a file.
  *

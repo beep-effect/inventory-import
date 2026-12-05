@@ -4,6 +4,8 @@
  * every workspace's `package.json` (`beep.family`, and for a context package `beep.context` and `beep.layer`) and
  * every import specifier under its `src` and `test`, and fails on:
  *
+ * **Details**
+ *
  * - a workspace package imported but not declared: from `src`, in dependencies or peerDependencies; from `test`,
  *   in devDependencies too;
  * - a declared or imported workspace package the importer's row does not allow;

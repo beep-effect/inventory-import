@@ -3,6 +3,8 @@
  * layers may import it from another package, and, for an ending that names a block of a model, what declares that
  * block and what else its file may hold (goals/module-kinds, step 1; explorations/module-taxonomy, decisions 3 and 4).
  *
+ * **Details**
+ *
  * One record by ending. `laws block-files` reads every ending and layer from it, and `laws boundaries` reads who
  * imports a kind, of each import of a context's package. An ending that says what another
  * kind says is listed under `renamed`, so the refusal names the ending to write.

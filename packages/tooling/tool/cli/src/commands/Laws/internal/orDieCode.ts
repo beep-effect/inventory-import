@@ -5,6 +5,8 @@
  * (decision "a defect is named at its place", 2026-12-01). The tree is read, not the text, so the words in a comment
  * or a string are no place.
  *
+ * **Details**
+ *
  * What it does not see, each passed as no place:
  *
  * - `Effect` under another name, or a member taken out of it (`const { orDie } = Effect`): `imports:check` refuses

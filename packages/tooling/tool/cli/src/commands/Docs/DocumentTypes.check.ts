@@ -3,6 +3,8 @@
  * corpus the `Corpus` service reads. For every document that names a `type` and is not a reserved `index.md` or
  * `log.md`:
  *
+ * **Details**
+ *
  * - **Its `type` is one of the sixteen** `DocumentTypeName` declares; any other is refused with the sixteen listed.
  * - **Every key of its frontmatter is one its type declares**; any other is refused with what the type carries and
  *   what it may carry.

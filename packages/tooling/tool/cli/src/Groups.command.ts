@@ -4,6 +4,8 @@
  * group (`beep`, `beep --help`, a misspelt group) and `docs`, which writes its page from every command, load the
  * whole tree (`Root.command.ts`) with every service.
  *
+ * **Details**
+ *
  * The entry loads this file only after `--version` alone has had its answer (`bin.main.ts`), so the table costs that
  * start nothing. Every package's check starts `laws` commands, and an agent's tool call starts `hook`: what each
  * loads is held to a budget (`test/Startup.test.ts`).

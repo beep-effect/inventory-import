@@ -6,6 +6,8 @@
  * A hand-written tag names a case as a string the compiler checks only where it narrows. An object built by hand skips what the constructor
  * checks and brands.
  *
+ * **Details**
+ *
  * What is refused: `x._tag === "A"` with any of `===`, `!==`, `==`, `!=`, on either side, through `?.` and brackets;
  * the same through anything the tag flows into: a name it was read or assigned into (`const
  * tag = x._tag`, `const { _tag } = x`, `const { _tag: kind } = x`, `const tag = x._tag ?? ""`, `t = x._tag`), a place

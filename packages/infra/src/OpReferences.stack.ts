@@ -4,6 +4,8 @@
  * owner to authorize the run; the values go to the stack's configuration only, never to the process's environment
  * or to disk.
  *
+ * **Details**
+ *
  * Must not break: in a workflow (`CI` set in the process's environment, which is read directly) this entry does
  * nothing and 1Password is never contacted, because a deploy job is given its secrets by its GitHub environment; a
  * variable already set in the process is not asked for; and a stage that needs no secret asks for none.

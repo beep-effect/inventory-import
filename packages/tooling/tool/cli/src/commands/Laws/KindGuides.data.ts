@@ -3,6 +3,8 @@
  * both on the map page, and refuses a file that is not there or not of its kind and a law that `bun run beep laws`
  * does not have.
  *
+ * **Details**
+ *
  * Both are this record beside `kinds`, not fields of a kind, keyed by the same closed list of
  * endings (`KindEnding`), so the type-check still refuses a kind with no guide, the registry's header still names no
  * file by its path, and a lane that changes what a kind holds does not meet a lane that changes its example on one

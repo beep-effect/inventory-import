@@ -10,6 +10,8 @@
  * read past, never as prose, and a link whose text holds a link is no link: its text's links are (an image may hold
  * one, and an autolink inside a link's text is counted beside it).
  *
+ * **Details**
+ *
  * The one thing not to break: the reader errs towards prose. A line it cannot place in a list is read as the list's,
  * so a link in prose is never missed for a code block it is not. What it does not follow is read as prose too: an HTML
  * block (`<details>` and the like) and a link written in HTML (`<a href>`, not counted), and a reference definition

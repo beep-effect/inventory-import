@@ -4,6 +4,8 @@
  * with the refusal of decision 34 (PLAN step 13). The machine it runs on is a port, `Machine`, so the checks that come
  * before a run are tested with no Java and no jar: `ReasonMachine.service.ts` gives the real one.
  *
+ * **Details**
+ *
  * Do not break: the gate fails, never skips. No Java of the pinned major version, a jar that cannot be fetched and a
  * jar whose bytes do not hash to the pin each stop it before any run, and a run that does not come to what it must
  * fails it. A run that must be inconsistent first passes the OWL 2 DL profile check, so the reasoner's refusal is

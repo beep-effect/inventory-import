@@ -4,6 +4,8 @@
  * package is kept as, the `overrides` block and the version each workspace asks for, the lockfile's hash of each
  * file, the README's part that names the pin, and every problem the check finds, in the script's order and sentences.
  *
+ * **Details**
+ *
  * Python's own printing is kept where the script's text came from it: `json.dumps` escapes every character outside
  * printable ASCII (`pythonJson`), `repr` quotes a text in single quotes and prints a missing value as `None`
  * (`pythonRepr`), and `.1f` rounds an exact half to even (`size`).

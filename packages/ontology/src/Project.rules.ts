@@ -3,6 +3,8 @@
  * OWL file and of the SKOS file, and a graph becomes those of a fixture file, each with the header, the prefixes and
  * the order the writer needs to turn it into bytes.
  *
+ * **Details**
+ *
  * Do not break: the projector states only what the vocabulary holds. A class is a name, its labels, its definition,
  * its one parent and its category parents (decision 12); a property its domain, where it ranges over a class or a
  * datatype its range, and the gist property it sits under (decision 16); a gist class a name, a link and the pairs

@@ -3,6 +3,8 @@
  * the variants of each enrolled `Model.Class`, which a collection's `of` names and rule P10 reads (report 14 sections
  * 3.7 and 6.5).
  *
+ * **Details**
+ *
  * Do not break: these tables and `enrolment.json` name the same exports (rule P1). A slice that enrols a record adds
  * it to both; a schema listed here and not there, or there and not here, fails gate 5.
  *

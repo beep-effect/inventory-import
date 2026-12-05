@@ -6,6 +6,8 @@
  * outside one, `Result.try` or `Option.liftThrowable`; for a `finally`, `Effect.ensuring` or
  * `Effect.acquireUseRelease`.
  *
+ * **Details**
+ *
  * What is refused: every `try` statement, with a `catch`, a `finally` or both, nested or not, in a function, a method
  * or an arrow, in every code file git would commit (TypeScript and JavaScript, sources, tests, scripts and the
  * vendored kit alike), and in the code examples of doc comments (an `@example`, or a fenced block of code): an example

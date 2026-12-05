@@ -3,6 +3,8 @@
  * does to the decisions (`act`), what it came to (`Outcome`), and how a press is handed on (`partsOf`, `actsOf`).
  * The one thing a reader must not break: a proposal never replaces a decision the person already made.
  *
+ * **Details**
+ *
  * Collections are Effect's: `HashMap` and `HashSet` for what a step hands on (the decisions, an undo step),
  * `MutableHashMap` and `MutableHashSet` for what one function fills and reads. Identity `ReviewDraft`, as in
  * the review's `ReviewDraft.rules.ts`, which this file was.

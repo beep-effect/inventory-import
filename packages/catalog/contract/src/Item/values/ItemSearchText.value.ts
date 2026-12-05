@@ -3,6 +3,8 @@
  * must be found somewhere in an item's name, SKU or description, in any order. What "found" means is decided here,
  * in pure functions, so the rule can be read and tested without a database:
  *
+ * **Details**
+ *
  * - a word of 3 characters or more is looked up in the full-text index (FTS5, trigram tokenizer), which finds it
  *   anywhere inside a word, ignoring case and accents: "brack" finds "Steel bracket 40 mm", "BLT-0" finds "BLT-0042";
  * - a word of 1 or 2 characters ("m8") is too short for the index and is compared as text with LIKE;

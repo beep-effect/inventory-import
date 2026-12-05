@@ -8,6 +8,8 @@
  * `packages/foundation/ui-system/ui`, `packages/review`, `packages/access/web`, `packages/catalog/web`; not
  * `packages/foundation/ui-system/form`), each under `src/` (`screenFolders` in `internal/uiPackages.ts`).
  *
+ * **Details**
+ *
  * Not read: the registry's components and hooks under `packages/foundation/ui-system/ui/src/components/` and
  * `packages/foundation/ui-system/ui/src/hooks/`, whose exports their registry sets (a component beside its `cva`
  * variants, a hook beside its provider), which a later `shadcn add` would put back. They are skipped for this rule

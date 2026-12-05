@@ -138,6 +138,8 @@ const W3cVocab = {
  *
  * RdfVocab.xsd.terms // => ["string", "dateTime", "boolean"]
  * ```
+ *
+ * @category constants
  */
 // literal-case: W3C and Dublin Core local names, written into the projected Turtle as written
 export const RdfVocab = {

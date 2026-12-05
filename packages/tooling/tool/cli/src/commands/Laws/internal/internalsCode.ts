@@ -3,6 +3,8 @@
  * imports), and every place in it that breaks a rule of docs/standards/internals.md. Nothing here reads a file, so
  * a test gives it a workspace written out.
  *
+ * **Details**
+ *
  * A public signature is read as written (docs/standards/internals.md, PS-7): what an exported declaration states,
  * and for a class what it extends. A type that is only inferred is not read.
  *

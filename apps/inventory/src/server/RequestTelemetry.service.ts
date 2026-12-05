@@ -6,6 +6,8 @@
  * answered and its last span has ended, `done` closes their scope under `waitUntil`, inside the same request, which
  * sends what they hold.
  *
+ * **Details**
+ *
  * Measured on local workerd (`bun run dev`), 2026-11-17, with a stand-in DevTools server counting what arrived:
  * - one Effect DevTools client for the isolate: connected during the first request, then delivered nothing
  *   (0 spans of 8 requests and of 6 in two runs; in a third it stopped after 4 of 7);

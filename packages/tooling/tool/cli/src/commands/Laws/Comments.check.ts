@@ -2,6 +2,8 @@
  * The four laws on comments, each over every code file git would commit but what the shapes laws leave out and the
  * kit's hashed files, tests included, each with a ledger of today's places that only falls (`ListedSpec`):
  *
+ * **Details**
+ *
  * - `provenance:check`: no comment, line, block or doc block, carries a date, a person's name, a goal's path or name, a
  *   plan step or a pull request number. Who and when live in the decision and in git; the why stays in the comment.
  *   One place a line.

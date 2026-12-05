@@ -2,6 +2,8 @@
  * `infra setup`: the steps the repository's owner used to do by hand before anything is deployed
  * (`goals/infra/PLAN.md`, "What Benjamin does by hand"), as one command he runs on his workstation.
  *
+ * **Details**
+ *
  * It comes in three sizes, smallest first: a test stage (one Cloudflare account, an address on workers.dev), the
  * repository's stack (what GitHub must hold so the workflow can deploy previews, staging and production), and
  * production itself. The steps of a size are data (`stepsFor`), so `--dry-run` prints exactly the commands a run

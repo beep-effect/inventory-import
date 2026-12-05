@@ -3,6 +3,8 @@
  * writes it. The page is written from the three CLIs' help and the `package.json` files it tables
  * (`CommandsPage.rules.ts`); every law's line must run a command of a CLI, so the laws' table names what each holds.
  *
+ * **Details**
+ *
  * No lane edits the page: a command's words change beside the command, the page's own words in
  * `CommandsPage.data.ts`, so two lanes never meet on it.
  *

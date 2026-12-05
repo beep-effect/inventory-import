@@ -5,6 +5,8 @@
  * them, and it is read whole, as `<Stem>State` (`import * as DraftState from "./Draft.state.ts"`, then
  * `DraftState.State`), the way the domain reads `ImportState`.
  *
+ * **Details**
+ *
  * From one file's syntax tree alone, every module it reads at its top and how: whole under one name
  * (`import * as X`, `import type * as X`, `export * as X from`), by its names (`import { A }`, `import type { A }`, a
  * default import, read as the name `default`), handed on by its names (`export { A } from`, `export type { A }

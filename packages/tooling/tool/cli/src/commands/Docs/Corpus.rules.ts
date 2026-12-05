@@ -3,6 +3,8 @@
  * line reader `Frontmatter` of `Text.schema.ts`), its body's links resolved against the file that holds them, and the
  * documents made one graph.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing here reads the disk. A document is made from its path, its text and the paths
  * git holds, so a test hands each rule a text and the answer is the same on every machine.
  *

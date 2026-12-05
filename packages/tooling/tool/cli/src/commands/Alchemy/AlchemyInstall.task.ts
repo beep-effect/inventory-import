@@ -7,6 +7,8 @@
  * or left a pinned package missing, at another version, or without this commit's notice where its addresses were
  * rewritten. Every sentence is the one the Python script it replaced printed.
  *
+ * **Details**
+ *
  * What it reads is each pinned package's version where it is installed at the top of `node_modules`, and this commit's
  * notice in the ones whose addresses were rewritten. That each comes from its file here is the lockfile's, which names
  * each by its file and hash and was installed frozen and left unchanged.

@@ -4,6 +4,8 @@
  * candidate in a file no listed project holds as `no-project`, which fails nothing: without this law a new package's
  * tsconfig would take its files out of the type-aware pass in silence.
  *
+ * **Details**
+ *
  * A project is a `tsconfig.json` or `tsconfig.<name>.json` git would commit. It compiles nothing when it is a profile
  * the others extend (`tsconfig.base.json`) or when it only references other projects (`"files": []` and no
  * `include`). One in a folder fallow's own `ignorePatterns` leaves out (`<folder>/**`) is not fallow's to check.

@@ -1,6 +1,8 @@
 /**
  * Which session is running the command, as the footer names it: the owning session, never a sub-agent.
  *
+ * **Details**
+ *
  * A sub-agent's shell inherits its parent's `T3CODE_THREAD_ID`, `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID` (read on
  * this workstation), so those name the owning session; a T3 thread with a parent is walked up to its root, whose id
  * and title are used, and a Codex thread is walked up its spawn chain. A sub-agent's own thread title is its task

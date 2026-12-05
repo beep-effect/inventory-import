@@ -3,6 +3,8 @@
  * another site could make a visitor's browser write here as them, since the session cookie travels with it. This
  * middleware is the lock, on the server, ahead of identity, so it holds whichever identity is in place.
  *
+ * **Details**
+ *
  * The one thing not to break: a write is taken only when the browser says it comes from this app's own pages. Do
  * not add "same-site" to the list (a sibling subdomain is another origin), and do not move the check after identity.
  *

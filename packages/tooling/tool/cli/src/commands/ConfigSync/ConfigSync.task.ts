@@ -3,6 +3,8 @@
  * is added in one place (a folder with a `package.json` under a `workspaces` pattern); every list and path that
  * depends on where it is and what it holds follows from that:
  *
+ * **Details**
+ *
  * - `sources`: `.syncpackrc.json` reads the root's `package.json` and one pattern for each `workspaces` pattern, so
  *   `deps:lint`, `deps:outdated` and `deps:update` see every package;
  * - `catalog`: the version group of `.syncpackrc.json` that holds dependencies to `catalog:` lists every name of the

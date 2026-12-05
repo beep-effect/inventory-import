@@ -4,6 +4,8 @@
  * breaks a rule of docs/standards/internals.md (PS-1 to PS-14) by rule, package, file and line, vendored files
  * included: their breaks go into the upstream note. Owned breaks fail the command.
  *
+ * **Details**
+ *
  * The judging is `internal/internalsCode.ts`; this file reads the folders and counts.
  *
  * @packageDocumentation

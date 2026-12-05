@@ -4,6 +4,8 @@
  * results to the runner's files, and prints them on standard output where those are not set, so each runs on a
  * workstation too.
  *
+ * **Details**
+ *
  * - `ci ledger-base` (ci.yml, `rest`): the base the bans' ledgers are compared with on a push.
  * - `ci tested-main` (ci.yml, `rest`): on a pull request, the `main` the run merged the head with, for the merge gate.
  * - `ci shared-cache` (ci.yml, five jobs): turbo's shared cache for the job, or a sentence when there is none.

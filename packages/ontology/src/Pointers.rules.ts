@@ -5,6 +5,8 @@
  * Each broken rule is one `PointerFinding`, data that names the rule, the enrolment entry and the field; nothing here
  * fails or throws.
  *
+ * **Details**
+ *
  * Do not break: the rules read only their arguments. The marks are read from the schemas' ASTs, never from source
  * text, and a field's mark only from its key annotations (section 3.1), so a field whose schema is itself an enrolled
  * record is not taken for pointed. P13 is the one rule that says a mark is the right one; P1 to P12 say it is well

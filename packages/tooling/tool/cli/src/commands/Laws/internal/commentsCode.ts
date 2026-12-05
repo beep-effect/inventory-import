@@ -3,6 +3,8 @@
  * it is a line comment, a block or a doc block, and whether it is code (a fenced block, an `@example`, a `///`
  * directive), which no comment law reads as words. From those lines, the places each law refuses.
  *
+ * **Details**
+ *
  * - Provenance: a date, a person's name, a goal's path or name, a plan step and a pull request number. A date, a
  *   step, a number and a goal's bare name inside backticks are data or a command's name, not where a rule came from,
  *   and are passed; a decision's file name (`<date>-<slug>.md`) is not, in backticks or out. A line that opens

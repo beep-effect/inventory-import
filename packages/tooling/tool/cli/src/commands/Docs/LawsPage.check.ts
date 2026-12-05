@@ -3,6 +3,8 @@
  * that starts `- **name**` with the lines under it, comes in the order of its name, compared in lower case with its
  * backticks left out.
  *
+ * **Details**
+ *
  * Each new law adds its item to one of these lists. Added at the end, or after the last law someone wrote, two lanes
  * that each add one meet on the same lines; in name order, two new laws land in two places unless their names sit
  * side by side.

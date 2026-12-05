@@ -5,6 +5,8 @@
  * is said, with a Reload button, and the page never reloads by itself (decision "lazy-screen-missing-chunk" in
  * `explorations/observability/decisions/`).
  *
+ * **Details**
+ *
  * It lives in this package because it may import both `@inventory/client` (the words, `loadChunk`) and
  * `@inventory/ui` (the alert); the app's pages take it from here. The filters inside the kit and the review
  * package's phone drawer cannot, and stay `React.lazy`. Where one slot draws one screen or another (the workspace's

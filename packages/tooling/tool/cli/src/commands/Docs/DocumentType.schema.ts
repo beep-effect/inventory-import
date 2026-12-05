@@ -4,6 +4,8 @@
  * type's schema: every key the type requires, any key it allows, and no other. A new type is a schema here and the
  * owner's word.
  *
+ * **Details**
+ *
  * Each schema carries what every file of its type carries as required, and what some carry as allowed: the files as
  * they were when the list closed. The keys a later change adds, moves or removes (`from`, an exploration's `goals`)
  * stay allowed where they are used until that change. The union is closed on `type` with `S.toTaggedUnion`, so each

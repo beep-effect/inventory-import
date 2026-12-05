@@ -4,6 +4,8 @@
  * judges it, and a `Check:` names a script of the root's `package.json` (after `bun run beep`, a command of its help).
  * A standard without numbered rules is not read.
  *
+ * **Details**
+ *
  * decision: every-numbered-rule-ends-with-its-check-or-who-judges-it
  *
  * @packageDocumentation

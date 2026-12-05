@@ -4,6 +4,8 @@
  * key and its exact value: the same key with any other value is checked as every value is, and a value this list does
  * not name is refused.
  *
+ * **Details**
+ *
  * One is left: a sentence under `supersedes:`, written before `supersedes:` was a list of identifiers. A decision that
  * says `state: superseded` is never named here: its successor's `supersedes:` names it and `decisions supersede` marks
  * it, as every superseded decision is. Adding a value is the owner's decision.

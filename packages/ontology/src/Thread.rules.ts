@@ -3,6 +3,8 @@
  * hand-written text, and `threadGraph` is `graphOf` given the kernel's `Member`, the two committed member rows and the
  * committed hand-written fixture, twenty-four triples.
  *
+ * **Details**
+ *
  * Do not break: nothing is added to a graph between the lift and the question. Every triple `graphOf` returns is one
  * `lift` returned for a decoded row or one the hand-written text states; a guard of gate 8 holds it to that, so a
  * `threadGraph` that wrote a grant itself fails there. This file is the one place that says which class is the tenant

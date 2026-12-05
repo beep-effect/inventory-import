@@ -1,6 +1,8 @@
 /**
  * What the dual-helper and readonly laws read in a file's tree.
  *
+ * **Details**
+ *
  * A helper is a function of ours given a name where it is declared: `function f(a, b) {}`, `const f = (a, b) => …`
  * with no type of its own on `f`, or `const f = Effect.fn("f")(function* (a, b) {…})`. What a library's type sets the
  * order of is not read outside service contracts and layer implementations: a function handed to a call, a method or a callback in an object (a call's options, a

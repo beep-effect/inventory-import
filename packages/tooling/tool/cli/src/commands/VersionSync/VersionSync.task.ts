@@ -2,6 +2,8 @@
  * A version or a date written in more than one place has one source, named here, and every other place is made
  * equal to it.
  *
+ * **Details**
+ *
  * | What | Its one source | The places that follow it |
  * | --- | --- | --- |
  * | bun | `.bun-version` | `packageManager`; a `bun-version:` in a workflow; "Bun 1.2.3" in the standing documents |

@@ -3,6 +3,8 @@
  * datatype, or a text in one language. It is what the lift and the projector return, what a Turtle file is read
  * into, and what the questions are asked of (report 14 sections 4 and 6).
  *
+ * **Details**
+ *
  * Do not break: a graph is a set. Two graphs are compared by `linesOf`, never by position, and a triple has no blank
  * node: nothing here writes one, and a file that holds one is refused when it is read as a graph. Order is by code
  * point, never by locale, so the same graph sorts the same on every machine.

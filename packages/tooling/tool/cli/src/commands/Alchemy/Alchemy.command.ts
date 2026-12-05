@@ -1,6 +1,8 @@
 /**
  * `vendor alchemy`: the Alchemy packages this repository keeps as files (`vendor/alchemy`, its README).
  *
+ * **Details**
+ *
  * - `vendor alchemy check [--install]`: the pin is consistent (`AlchemyCheck.check.ts`); with `--install`, then an
  *   install of a copy of the tree with an empty cache, refused the library's registry (`AlchemyInstall.task.ts`).
  * - `vendor alchemy repin <commit> [--no-full-check]`: moves the pin to that commit of the library's `main`

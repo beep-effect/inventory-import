@@ -2,6 +2,8 @@
  * `deps update`: every dependency of every package moved to the newest version its registry calls `latest`, except
  * the ones held back, each with its reason.
  *
+ * **Details**
+ *
  * - **Every package.** The root's `package.json` and every workspace's are read, the root's `catalog` too when
  *   versions are kept there once. A dependency keeps the way it is written: an exact version stays exact, `^1.2.3`
  *   stays a caret range, `~1.2.3` a tilde range.

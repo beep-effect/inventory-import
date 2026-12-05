@@ -4,6 +4,8 @@
  * carry them: all five once answered, `options` and `recommended` only while open. A decision `main` holds is never
  * refused for lacking them, and whatever of them it carries is held to the same shapes.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing here reads the disk or git. Whether a decision is new is the caller's answer,
  * from the comparison with `main` the freeze makes (`againstMain`).
  *

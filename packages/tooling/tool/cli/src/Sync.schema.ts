@@ -2,6 +2,8 @@
  * What the three sync commands (`version-sync`, `config-sync`, `deps update`) share: a place whose text differs from
  * what it is derived from, the three ways a command can treat it, and the lines it prints.
  *
+ * **Details**
+ *
  * A command first plans: it reads the tree and hands back places and problems, and writes nothing. Only `settle`
  * writes, and only in the `write` mode, so a test reads the plan of a fixture, has it written, and plans again.
  *

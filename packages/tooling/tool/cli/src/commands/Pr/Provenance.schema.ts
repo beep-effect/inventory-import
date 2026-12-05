@@ -3,6 +3,8 @@
  * request provenance"): the workspace, the branch, the packets its diff touches and the sessions that opened or
  * pushed it, newest first.
  *
+ * **Details**
+ *
  * The footer is public text. What may enter it is decided here, at the schema's edge: a title is one line with no
  * control characters, trimmed and at most 80 characters, ellipsis included; an id, a model and an entrypoint are
  * slugs, so a transcript or a tool's answer can put nothing else there.

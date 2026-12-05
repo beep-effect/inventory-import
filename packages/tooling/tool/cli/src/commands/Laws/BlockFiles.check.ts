@@ -3,6 +3,8 @@
  * inputs can name each kind by its ending, as the library's own layout does (`@alchemy.run/domain`'s skill, its
  * layout reference). Every kind is held.
  *
+ * **Details**
+ *
  * In a workspace whose `beep.layer` is `domain`, every block under `src` sits in a file whose ending keeps its kind:
  * a `Domain.View`, `Query`, `Projection`, `Stream`, `Policy`, `Saga`, `ExternalSystem`, `Api`, `Rewrite` or
  * `Compaction`, and a class extending `RpcMiddleware.Service`, in `.view.ts`, `.query.ts`, `.projection.ts`,

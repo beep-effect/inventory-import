@@ -1,6 +1,8 @@
 /**
  * `patches check`: every patch to a dependency is one the repository can stand behind (docs/patches.md).
  *
+ * **Details**
+ *
  * - **It says what it is.** Each patch has its header, every field filled, and the test its header names exists and
  *   is no other patch's.
  * - **It is for what is installed.** `bun.lock` holds the resolution the header names. bun only warns about a patch

@@ -4,6 +4,8 @@
  * shape is the data table kit's own query (page, page size, sorting, filters, how the filters join), so what the
  * table holds is what the server reads.
  *
+ * **Details**
+ *
  * The one thing not to break: a column is named only by an id from the lists below. The server turns an id into a
  * column through a fixed table and a value into a bound parameter; nothing the browser sends is ever SQL.
  *

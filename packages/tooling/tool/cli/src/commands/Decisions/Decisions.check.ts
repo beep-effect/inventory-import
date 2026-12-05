@@ -4,6 +4,8 @@
  * file of a `decisions/` folder is named `<date>-<slug>.md` and says its type, title, date and state. No two files of
  * the repository's `decisions/` folders share a file name.
  *
+ * **Details**
+ *
  * A log is compared with a hash and not with `main`, so the answer is the tree's alone: the same on a branch, on
  * `main` and in a checkout with no history. A decision file is compared with `main` (`Freeze.check.ts`).
  *

@@ -4,6 +4,8 @@
  * global's name, so a place is one a person reads once and `WeakMap`, `WeakSet` and Effect's own `HashMap.HashMap`
  * (a qualified name) never count.
  *
+ * **Details**
+ *
  * - A value: `new Map(…)`, `Map(…)`, a member of the global (`Map.groupBy`, `Set.prototype`), `x instanceof Set`, and
  *   the global read off `globalThis`, `window` or `self` (`globalThis.Map`), passed on or used.
  * - A type: a reference named `Map`, `Set`, `ReadonlyMap` or `ReadonlySet`, in an annotation, a generic argument, a

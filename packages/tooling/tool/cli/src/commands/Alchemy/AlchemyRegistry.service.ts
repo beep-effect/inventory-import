@@ -3,6 +3,8 @@
  * registry answers `<registry>/<name>/<commit>` with a redirect to the tarball, and the redirect is what names its
  * hash), and the tarball itself, checked against the SHA-256 its address states.
  *
+ * **Details**
+ *
  * An answer worth asking again (500, 502, 503 or 504, or no answer at all) is asked again, three times in all, two
  * seconds more between each: seen on 2026-11-29 (goals/repository-acceptance, step 2), one 500 from the registry
  * stopped a move. Every other failure stops the move with the sentence the Python script before it printed, naming the

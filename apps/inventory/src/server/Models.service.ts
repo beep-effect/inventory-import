@@ -8,6 +8,8 @@
  * request (Benjamin, 2026-11-30: "dev starts Alchemy's stack"). Both answer the same calls the same way: the harness
  * test beside the stack test holds that (tests-13).
  *
+ * **Details**
+ *
  * The one thing not to break: a call carries the person, never a name. The site hands on the session cookie and the
  * page's member header of the request it is answering (`carried`), and the model reads the session itself ("Forward the
  * cookie", the same day); nothing here says who acts.

@@ -2,6 +2,8 @@
  * Each file has separate counts for its type-checked and broken fences. Lowering one count gives the other no room
  * to grow. Once the last broken fence runs, the empty ledger keeps the mark from returning.
  *
+ * **Details**
+ *
  * decision: an-example-is-a-titled-fence-run-as-a-test
  * decision: a-fence-that-needs-a-service-is-type-checked-only
  * decision: a-broken-example-has-its-own-count

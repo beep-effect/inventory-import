@@ -3,6 +3,8 @@
  * and which one is preferred), the first array of boxes on `@inventory/form`. Save writes the cell's JSON, in the
  * brief's own keys, as the popover always has.
  *
+ * **Details**
+ *
  * Every sentence about a line names its place ("Vendor 2") and, past its name, the vendor ("Vendor 2 (Acme)"), so no
  * box's codec can say it alone: each is a rule across the line, said on the box it is about. The one thing not to
  * break: each rule is `readVendors` itself, read on the cell the popover would write with that box in its place and

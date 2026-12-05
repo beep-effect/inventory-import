@@ -4,6 +4,8 @@
  * holds them in its Durable Objects, which go with it when it is replaced, deleted or dropped from the state
  * (host-08). The deploy workflow runs it between the plan and the deploy.
  *
+ * **Details**
+ *
  * Must not break: a plan it cannot read is refused, never passed. A deploy that goes ahead because the printed plan
  * changed its shape is the failure this file exists to stop.
  *

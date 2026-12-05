@@ -3,6 +3,8 @@
  * app's own stack on the local providers, for the personal stage `dev_<user>`, the site's Worker under Vite and the
  * model's Worker with its Durable Objects beside it, so two tabs see each other's changes live.
  *
+ * **Details**
+ *
  * It keeps the person's data across restarts (Benjamin, 2026-11-30, "Keep data across restarts"): its state is in
  * memory but for the local database's record, which Alchemy's own local store keeps on disk (`.alchemy/state`,
  * git-ignored, files of mode 0600). That record holds the database's local id and the hashes of the migrations and

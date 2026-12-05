@@ -3,6 +3,8 @@
  * into a file only he can read (`goals/alchemy-uptake`, step 3; his decision of 2026-11-26). With `--dry-run` it
  * prints its steps and starts nothing, which is the only way an agent runs it.
  *
+ * **Details**
+ *
  * Must not break: the file holds every person's email and password hash, so it is made readable by its owner alone
  * before the first row is written, it goes nowhere but his home folder, and a dump that did not finish is removed.
  *

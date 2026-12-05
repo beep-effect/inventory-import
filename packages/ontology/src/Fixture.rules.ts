@@ -3,6 +3,8 @@
  * A question could pass on hand-written triples with the lift never run; these say when a hand-written text has
  * taken over what the lift writes, and when a property that claims the fixture as its evidence is used by none of it.
  *
+ * **Details**
+ *
  * Do not break: what the lift writes is read from the lifted triples themselves, never from a list kept here, so a
  * record whose marks change moves the guard with it.
  *

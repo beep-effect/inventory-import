@@ -2,6 +2,8 @@
  * `infra plan-check <file>`: the deploy workflow's guard between a stage's plan and its deploy; reads a file and
  * reaches no account, so anyone may run it.
  *
+ * **Details**
+ *
  * `infra setup` prepares the first deploy from an interactive workstation terminal. Its 1Password calls use the
  * PATH shim. `--dry-run` prints the steps without invoking tools.
  *

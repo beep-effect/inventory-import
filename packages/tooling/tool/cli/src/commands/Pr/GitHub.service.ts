@@ -2,6 +2,8 @@
  * The pull requests of the repository on GitHub, through `gh`: the one open for a branch, one by number, the sweeps
  * open, opening one and writing a body. Every call `pr` makes to GitHub goes through this one service, so a test stands in for it.
  *
+ * **Details**
+ *
  * A body goes to `gh` on standard input, never in an argument: a body of any size fits, and nothing in it is read as
  * a flag. A body is written with `gh api -X PATCH …/pulls/<n> --input -` from a JSON document, so no field of the
  * body is converted the way `gh api -F` converts `true` or a number.

@@ -3,6 +3,8 @@
  * thing a reader must not break: each reads syntax only, under the one name `imports:check` gives a module, so a place
  * it names is one a person reads once, and neither guesses at a type.
  *
+ * **Details**
+ *
  * - A squashed cause: `Cause.squash`, called or passed (`cause.pipe(Cause.squash)`), anywhere but a test. Squashing
  *   turns an interrupt into an error and drops a defect that stands beside a failure.
  * - A cause made text by `String`: `String(cause)` and `${cause}` in a template, where the value is a name `cause` or

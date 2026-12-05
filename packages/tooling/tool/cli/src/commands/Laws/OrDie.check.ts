@@ -6,6 +6,8 @@
  * defect without saying which. The law refuses each of those two in every code
  * file git would commit under `apps/` and `packages/` that is not a test. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test's layer may die on what it never expects. How a file is read, and what that reading
  * cannot see, is in `internal/orDieCode.ts`. Not read: the files of beep-effect's kit that `vendor:check` holds by
  * their hashes (`kit.ts`).

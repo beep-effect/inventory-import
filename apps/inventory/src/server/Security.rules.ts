@@ -2,6 +2,8 @@
  * Sets the Worker's API response headers and checks redirect targets.
  * The one thing a reader must not break: keep the API's content policy closed, with a separate policy for its docs.
  *
+ * **Details**
+ *
  * Static files get their headers from public/_headers, with the same cross-origin policies.
  *
  * - An API response is data, never a document, so its content security policy allows nothing at all.

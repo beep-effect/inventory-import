@@ -3,6 +3,8 @@
  * the patch's test (`packages/patches`, docs/patches.md). It replaces the Python script the package ran before (goals/commands-only, step 7),
  * and says what it said, on standard output, with the same exit codes.
  *
+ * **Details**
+ *
  * A patch that adds a model of a library's function to the prover is right only if the model is the function. Its
  * test proves a small aggregate through it; a mutant is one text replaced in one file of the installed package, which
  * makes one model wrong. For each mutant the installed package is copied to

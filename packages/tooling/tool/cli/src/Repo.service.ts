@@ -2,6 +2,8 @@
  * The repository as the rules see it: where its root is, where the command was started, its workspaces, and the few
  * ways a rule reads it (a file's text, a JSON file through a schema, the files under a folder, a tool's answer).
  *
+ * **Details**
+ *
  * Every rule reads the tree through this one service, so the root is found once and a test can point it at a folder
  * it wrote.
  *

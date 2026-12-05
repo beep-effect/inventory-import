@@ -1,6 +1,8 @@
 /**
  * `deps lockfile`: bun.lock holds what every package.json asks for, so a fresh `bun install` changes nothing.
  *
+ * **Details**
+ *
  * bun's own `--frozen-lockfile` is not enough: bun 1.4.4 accepts a lockfile whose block for a workspace lacks a
  * `workspace:*` dependency that workspace's package.json lists (5183962b reached main that way). So this resolves the
  * lockfile again, `bun install --lockfile-only --offline`, and compares the result with bun.lock byte for byte.

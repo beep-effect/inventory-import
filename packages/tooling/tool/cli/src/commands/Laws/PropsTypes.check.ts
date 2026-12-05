@@ -5,6 +5,8 @@
  * place, a type of another name and a `<Component>Props` another file declares are each refused, with what to write;
  * so is a default export with no name that takes props, which is asked for a name.
  *
+ * **Details**
+ *
  * What is read: every `.tsx` file of a UI package's `src/` and of an app's `src/web/` (`internal/uiPackages.ts`, the
  * one answer to which files are UI), `internal/` included; not a test (`isTest`), and not the kit's vendored folders.
  * Which components a file declares is the one finder's answer (`internal/uiComponentsCode.ts`); what one file breaks,

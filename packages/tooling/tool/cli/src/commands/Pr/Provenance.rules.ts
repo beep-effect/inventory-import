@@ -2,6 +2,8 @@
  * The footer's rules, pure: how a footer is rendered, found in a body, read back from its JSON twin, spliced in and
  * merged with the session stamping it.
  *
+ * **Details**
+ *
  * Must not break: the footer sits after the body and its attribution line, between two markers on lines of their
  * own; text another tool adds after the end marker (CodeRabbit's summary) is kept; nothing in a title can close the
  * hidden comment, start a mention or a cross-reference, or break the list; and a stamp with nothing new changes not

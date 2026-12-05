@@ -5,6 +5,8 @@
  * a function of ours that returns one (`export const ask = (input) => locks.request(…)`), one bound to a name, passed
  * on, or returned by an arrow's `void` body. This half finds each of them, by the type alone.
  *
+ * **Details**
+ *
  * What passes: a Promise a function returns into a slot whose own type asks for one, a callback whose contextual type
  * returns a Promise (`Effect.tryPromise({ try: () => fetch(…) })`, `Effect.promise(() => …)`, `React.lazy(() =>
  * import(…))`, Better Auth's hooks, a test of vitest's). Such a slot's type says Promise, which only a library, an

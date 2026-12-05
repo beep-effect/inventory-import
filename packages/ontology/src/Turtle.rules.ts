@@ -3,6 +3,8 @@
  * which constructs a generated file may hold; and as a graph, for the hand-written part of a fixture and for the
  * re-parse of what the writer wrote (report 14 sections 4.4, 6.2 and 6.3).
  *
+ * **Details**
+ *
  * Do not break: the parser is used only to read. No file is written through it, so that reading a file back runs
  * other code than writing it did. A text that does not parse is a `TurtleRefused` that carries the parser's own
  * words, the line among them; a blank node read as a graph is refused, never left out.

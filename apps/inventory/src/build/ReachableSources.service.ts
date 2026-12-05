@@ -4,6 +4,8 @@
  * most are not used; scanning them all put 81 kB of classes nothing draws into every page's stylesheet. Following the
  * imports keeps it true without a list kept by hand: a component someone starts to use is found by the same walk.
  *
+ * **Details**
+ *
  * The one thing not to break: an import that names a local file which cannot be found stops the build, since a file
  * missed here would lose its styles. The walk fails with `SourcesUnreachable`, and the build stops on it
  * (vite.config.ts): nothing here throws.

@@ -1,6 +1,8 @@
 /**
  * Which secrets a stage takes from 1Password, and where their references are written.
  *
+ * **Details**
+ *
  * The references live in one file, `env/op.env`: lines `NAME=op://vault/item/field`, references only. A stack reads
  * that file and asks 1Password for the ones its stage needs, through Alchemy's provider; no code holds a reference
  * and no process but that one is ever given a value.

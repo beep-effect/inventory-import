@@ -1,6 +1,8 @@
 /**
  * No file `.gitignore` names is tracked: `git ls-files -ci --exclude-standard` prints nothing.
  *
+ * **Details**
+ *
  * A file the repository ignores is one a task writes (a generated `Encoded.types.test.ts`, a build's output). Ignored,
  * each checkout writes its own; tracked anyway, two lanes that each regenerate it both change it, and a merge meets
  * there. A file gets tracked by `git add -f`, or by a commit made before the `.gitignore` line reached its branch,

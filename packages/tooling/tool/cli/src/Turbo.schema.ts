@@ -4,6 +4,8 @@
  * by its `//#` and `#`, and an input by its `$TURBO_DEFAULT$`, `$TURBO_ROOT$/` and `!`. Each is a union here, told
  * apart with its `.match` and `.guards`.
  *
+ * **Details**
+ *
  * The one thing not to break: encoding gives back the text as turbo reads it, so a name or an input written again is
  * the one that was read.
  *

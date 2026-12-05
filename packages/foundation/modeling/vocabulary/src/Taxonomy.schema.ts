@@ -28,7 +28,11 @@ export const TermKind = LiteralKit(["Class", "ObjectProperty", "DatatypeProperty
 )
 export type TermKind = typeof TermKind.Type
 export declare namespace TermKind {
-  /** The kind in the static index. */
+  /**
+   * The kind in the static index.
+   *
+   * @category models
+   */
   export type Encoded = "Class" | "ObjectProperty" | "DatatypeProperty" | "Scheme" | "Concept"
 }
 
@@ -53,7 +57,11 @@ export const RelationKind = LiteralKit([
 ]).pipe($I.annotate("RelationKind", { description: "The directed predicate of an asserted vocabulary statement." }))
 export type RelationKind = typeof RelationKind.Type
 export declare namespace RelationKind {
-  /** The kind in the static index. */
+  /**
+   * The kind in the static index.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Parent"
     | "Domain"

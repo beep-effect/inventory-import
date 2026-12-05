@@ -4,6 +4,8 @@
  * own files sit at a module package's root; every test of a module package sits in a module's folder, and a flat
  * package's tests stay flat. The law reads paths and `package.json` files alone, never a file's text:
  *
+ * **Details**
+ *
  * 1. A package with module folders is a slice's web package (layer `web`), the review region (layer `review`) and the
  *    app's `src/web/` (`internal/uiPackages.ts` says which workspaces those are). Each lists its modules in its
  *    `package.json` as `"beep": { "modules": ["Notices", …] }`, an empty list while it has none; a list missing there

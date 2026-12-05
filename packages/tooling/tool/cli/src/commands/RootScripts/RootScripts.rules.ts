@@ -2,6 +2,8 @@
  * The pure part of `scripts rewrite`: a text's mentions of removed root scripts, each made the line that runs its
  * command, and the sentences said.
  *
+ * **Details**
+ *
  * A mention is `bun run <name>` with nothing of a name after it (`bun run docs:check`, not `bun run docs:checked`).
  * A `--` that handed the script's own command its words goes (`bun run alchemy:repin -- main` is
  * `bun run beep vendor alchemy repin main`); one that the command hands on stays (`passesDashes`). Where a text named

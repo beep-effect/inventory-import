@@ -6,6 +6,8 @@
  * not break: only what the file itself writes is read, with no type checker, so the answer never depends on another
  * file.
  *
+ * **Details**
+ *
  * A prop is a member (a property signature) of one of these, declared in the file:
  *
  * - a type alias or an interface at the top of the module whose name ends `Props`, exported or not, in a `.ts` file

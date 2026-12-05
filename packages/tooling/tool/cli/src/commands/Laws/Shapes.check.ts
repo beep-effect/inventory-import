@@ -1,6 +1,8 @@
 /**
  * Two rules on how code is shaped, each held by a law (`internal/listed.ts`).
  *
+ * **Details**
+ *
  * - Helpers take the value they act on first and are `dual`: dual and pipe friendly, with the parameters ordered so
  *   that `cause` comes first. The law
  *   reads the clear case: a helper declared with a name (`const f = (…) =>`, `function f(…)`), of two values or more,

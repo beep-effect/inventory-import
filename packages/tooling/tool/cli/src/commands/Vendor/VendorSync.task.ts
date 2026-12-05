@@ -3,6 +3,8 @@
  * `@beep/utils`) into `packages/foundation/`, from one beep-effect commit, and records every file's source hash in
  * the package's `vendor.json`. `vendor check` then fails whenever a vendored file stops matching its source.
  *
+ * **Details**
+ *
  * The subset is computed, not hand-listed: the import closure of the entries in `VendorSubset.data.ts`, plus the
  * tests named there. Source files are copied byte for byte under a one-line provenance header. Test files get the
  * import rewrites listed there, recorded per file. A source or test file is patched only by a listed patch, each with

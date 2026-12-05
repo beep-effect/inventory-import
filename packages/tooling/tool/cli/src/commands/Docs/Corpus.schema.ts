@@ -3,6 +3,8 @@
  * under `docs/`, `goals/`, `explorations/` and the root `decisions/`, its frontmatter parsed as YAML, the links of its
  * body taken outside code and resolved, and the whole a plain graph of documents and the links between them.
  *
+ * **Details**
+ *
  * The one thing not to break: a document keeps its frontmatter as the YAML parser gave it, so a later step decodes it
  * with the schema of the document's type; and an edge is a tagged union, so a link written in a frontmatter field
  * joins the body's links as a case of its own.

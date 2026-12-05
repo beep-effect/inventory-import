@@ -3,6 +3,8 @@
  * top, exported or not, that end `Words` or `Sentence` (explorations/module-taxonomy, 2026-11-29 "four smaller
  * conventions" and 2026-11-30 "the words law reads values only"). Each name is one place, at the line of its name:
  *
+ * **Details**
+ *
  * - A value named `...Words` is a table of constants, and sits in a `.data.ts` file. A table is an object literal or an
  *   array literal with no function in it, at any depth, through `as const`, `satisfies` or a type written on its name,
  *   or a schema's `make` given one object literal (`ReviewWords.make({})`, `defaultReviewWords`). A namespace's `make`

@@ -6,6 +6,8 @@
  * answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a mark names the
  * whole decision. A value written before the freeze that would be refused now stays only where `legacyValues` names it.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing here reads the disk. The frontmatter is the corpus reader's YAML
  * (`frontmatterOf`), so a list under a key is a list, and the mark is written by editing only the lines of `state:` and
  * `superseded_by:`, every other byte of the file kept.

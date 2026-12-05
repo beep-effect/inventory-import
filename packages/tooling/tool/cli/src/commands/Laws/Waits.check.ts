@@ -5,6 +5,8 @@
  * of the wall clock in source is one no test can set. The law refuses, in every code file git would commit under
  * `apps/` and `packages/`:
  *
+ * **Details**
+ *
  * 1. In a test (its support and fixtures included): `Effect.sleep`, and a call of `setTimeout`, bare or through
  *    `globalThis`, `window` or `self`. vi's fake timers are not refused: they are for a test where a library reads the
  *    real clock (decision "the law has named exceptions"). Each place is 1.

@@ -6,6 +6,8 @@
  * property named `disableChecks` anywhere else, in every code file git would commit under `apps/` and `packages/`
  * that is not a test. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test builds a value its checks would refuse on purpose, to show what refuses it. How a file is
  * read, and what that reading cannot see, is in `internal/uncheckedCode.ts`. Not read: the files of beep-effect's kit
  * that `vendor:check` holds by their hashes (`kit.ts`).

@@ -3,6 +3,8 @@
  * state under `~/.codex`, and the clone's git config. Every outside tool detection uses goes through this one
  * service, so a test stands in for all of them.
  *
+ * **Details**
+ *
  * Must not break: nothing here prints, and nothing read here is a Codex thread's `title` or `first_user_message`
  * (its raw prompt): the query selects `id`, `name`, `model` and `source` only. A file that is not there is no
  * answer, not a failure; a tool that fails or answers what does not decode is a `LookupFailed`.

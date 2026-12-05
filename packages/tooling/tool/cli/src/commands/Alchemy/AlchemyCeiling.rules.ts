@@ -3,6 +3,8 @@
  * file of a package its `exports` open for a module; whether a release's declarations hold a block; and the sentences
  * said.
  *
+ * **Details**
+ *
  * A block is a name the code reads in a module of Alchemy: `Decision` for `Domain.Decision` (a namespace import),
  * `probe` for `import { probe } from "@alchemy.run/domain/Story"`, and a second name where the first is itself a module
  * (`Domain.Decision.make`, when the release exports `Decision` as a module). A module imported for nothing more is a

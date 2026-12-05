@@ -4,6 +4,8 @@
  * exploration's and a goal's. A change of mind is a new decision whose `supersedes:` names the old one, and each
  * refusal says how.
  *
+ * **Details**
+ *
  * Four edits pass. A key `main` lacks may be added unless it records the choice. `governs:` may change, be added or be taken away (`UnfrozenKey`):
  * it says where the code cites the decision, which moves with the code, not what was decided. A link's destination may
  * change, its text and every other character of the body kept: the Markdown reader (`writtenLinks`) finds each link's

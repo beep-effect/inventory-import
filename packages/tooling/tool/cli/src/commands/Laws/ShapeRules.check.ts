@@ -2,6 +2,8 @@
  * The shape rules R1 to R6, each held by a law (`internal/listed.ts`). Their ledgers were emptied and deleted once
  * every place was fixed, so each refuses every place outside a named exception:
  *
+ * **Details**
+ *
  * - `service-shape:check` (R1): a service's shape is a named `XShape` interface, and its layer names each member,
  *   `const member: XShape["member"] = …`, ending `return X.of({ member, … })`.
  * - `fn-return:check` (R2): every `Effect.fn` and `Effect.fnUntraced` generator states `Effect.fn.Return<A, E, R>`.

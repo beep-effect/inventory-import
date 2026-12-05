@@ -2,6 +2,8 @@
  * An atom is named for what it is, never for being an atom. The law reads the exported names of every `.atoms.ts`
  * file of the UI packages (`internal/uiPackages.ts`), their tests and the kit's vendored folders left out, and refuses:
  *
+ * **Details**
+ *
  * 1. an exported name made by `perKey(…)` or `Atom.family(…)` that does not end in `Of` (`rowsOf(id)`);
  * 2. an exported name made by `ScopedAtom.make(…)` that does not end in `Scope` (`RegionScope`);
  * 3. an exported name that ends in `Atom`, which the file's ending already says (`region`, not `regionAtom`).

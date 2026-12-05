@@ -3,6 +3,8 @@
  * serves it under its `latest` tag, holds every block the code imports from it (goals/reference-grade, step 12). The
  * day it does, the pin in `vendor/alchemy` can give way to npm's releases, as its README says ("The way out").
  *
+ * **Details**
+ *
  * The blocks are read from every TypeScript file git lists, `vendor/`, `scratchpad/` and the patches' tests left out (`blocksIn`,
  * `AlchemyCeiling.rules.ts`). Each release's tarball is checked against the hash npm states for it, and its
  * declarations are read in memory by TypeScript's checker (`gapsIn`). With `--installed`, the packages installed in the

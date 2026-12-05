@@ -1,6 +1,8 @@
 /**
  * `patches installed`: what is in `node_modules` holds what every registered patch writes (docs/patches.md).
  *
+ * **Details**
+ *
  * This is the one question a run of code has to have answered first. turbo takes the patch files into every task's
  * hash, and reads nothing of `node_modules`: a test run after a patch changed and before `bun install` would run on
  * the package as it was, pass, and be stored under the new patch's hash, then replayed after the install as if it

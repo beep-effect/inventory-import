@@ -6,6 +6,8 @@
  * `.spec` and a JavaScript or TypeScript extension (`.test.ts`, `.spec.tsx`, `.slow.test.ts`, `.test.mjs`). The tree is read, not the text, so a word in a comment or a string is no place:
  * `vi.useFakeTimers({ toFake: ["setTimeout"] })` passes, and so does vi's own `vi.advanceTimersByTime`.
  *
+ * **Details**
+ *
  * What it does not see, each passed as no place (whether to refuse any of them is Benjamin's decision):
  *
  * - `Effect.sleep` or `DateTime.nowUnsafe` picked out of its module by name (a bare `sleep(1)`), or reached through

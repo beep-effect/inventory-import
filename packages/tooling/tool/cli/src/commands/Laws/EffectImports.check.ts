@@ -4,6 +4,8 @@
  * checker is its CLI's `laws effect-imports`, and this is the same law. The rules of `imports.md` it holds are the
  * paths and React's names (`internal/importPathsCode.ts`): IM-4, IM-5, IM-7 and IM-8.
  *
+ * **Details**
+ *
  * What fails:
  *
  * - `root-barrel`: anything imported or re-exported from `"effect"`;

@@ -5,6 +5,8 @@
  * says is read. No import is resolved and no type is asked for, so where the syntax cannot tell what an export is, the
  * export passes, never refused on a guess.
  *
+ * **Details**
+ *
  * Each exported value is one of these, the first that holds:
  *
  * - `Error`: a class whose superclass is made by a `TaggedError` (`S.TaggedError<X>()("X", {})`). It passes in every

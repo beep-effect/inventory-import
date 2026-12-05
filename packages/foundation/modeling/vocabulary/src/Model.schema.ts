@@ -5,6 +5,8 @@
  * `string`. The rules that span entries (a parent that exists, a gist list closed upward, a decision heading that
  * exists) are not checked here: the schemas only hold what those rules read.
  *
+ * **Details**
+ *
  * Do not break: a term's `ratification` is `{ decision: <a whole number> }`, the decision that accepted it, never the
  * name of a `rat-` record. Nothing here names a term of any one vocabulary.
  *

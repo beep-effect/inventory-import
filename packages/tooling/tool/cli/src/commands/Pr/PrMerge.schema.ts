@@ -4,6 +4,8 @@
  * answer, what the check of the head merged with the current `main` found, where the pull request stands in the merge
  * queue, and what GitHub said to the merge request.
  *
+ * **Details**
+ *
  * The one thing not to break: the gate submits only on `Merge` or `Queue`, and every other answer says in words what
  * to do.
  *

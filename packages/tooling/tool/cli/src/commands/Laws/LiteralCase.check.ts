@@ -5,6 +5,8 @@
  * key of an `S.TaggedUnion` or a `Data.TaggedEnum`, in every code file git would commit under `apps/` and `packages/`,
  * tests included, with the PascalCase word to write: an acronym as one word, so `CSV` is refused too. Each member is 1.
  *
+ * **Details**
+ *
  * A word a third party defines or reads as written keeps its spelling, and so does a member kept by a decision (one
  * that mirrors a name, a word people write by hand in our documents, a word in an address): the call carries the mark
  * `// literal-case: <why>` on the line above it, so the exception is said where it is made. A mark with no why is

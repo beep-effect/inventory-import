@@ -3,6 +3,8 @@
  * candidates for the bans' ledgers' base and the one taken, the shared cache's lines, the pin's, the heads a deploy
  * waits on, the reference point's move, the security comment's Markdown and the nightly issue's words. Every sentence a step prints is here.
  *
+ * **Details**
+ *
  * The one thing not to break: each is what the shell or the script it replaces decided and printed, word for word, so
  * a log reads as it did. The Markdown is jq's byte for byte: a `|` in the evidence becomes `\\|` (two backslashes, as
  * jq's `gsub("\\|"; "\\\\|")` wrote it) and a line break a space, and the text ends with jq's `-r` line break.

@@ -7,6 +7,8 @@
  * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a
  * server Api, which only the site's own code holds (`Models.usageServer`).
  *
+ * **Details**
+ *
  * The one thing not to break: the model's Api has no origin check of its own, so this route is the lock. Every
  * request is judged as a write by the cross-site rule before anything is read or forwarded, an upgrade included,
  * although it is a GET: a live read follows a person's data. And a live read carries no header, so the member its

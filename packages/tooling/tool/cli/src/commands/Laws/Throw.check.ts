@@ -6,6 +6,8 @@
  * hides what can fail from the type whatever it throws: a caller sees a value, and the failure arrives as a defect
  * nobody named.
  *
+ * **Details**
+ *
  * What is refused: every `throw` statement, in a function, a method, an arrow or at the top of a module, in every code
  * file git would commit (TypeScript and JavaScript, sources, tests, scripts and configuration alike), and in the code
  * examples of doc comments: an example is copied, so one that shows a `throw` teaches it. Also refused:

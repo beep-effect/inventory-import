@@ -11,6 +11,8 @@
  * are given, the shared turbo cache: the Worker's address and team as variables, the read token as a repository
  * secret, and the write token in an environment only main may use (goals/ci-speed, step 9; `TurboCache.rules.ts`).
  *
+ * **Details**
+ *
  * Deployed from a workstation only, by the repository's owner: `bunx alchemy deploy
  * packages/infra/src/GitHub.stack.ts --stage prod`. The model key, the previews' password, the previews' token and
  * account id, the emails that may open a preview and production's sign-up list are asked of 1Password by the stack

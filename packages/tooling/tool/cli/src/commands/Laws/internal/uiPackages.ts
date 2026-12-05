@@ -4,6 +4,8 @@
  * its own, so a new slice's web package is UI the day its `package.json` says so, and the vendored folders are
  * named once.
  *
+ * **Details**
+ *
  * - UI: a workspace whose layer (`layerOf`, from its folder and the `beep` block of its `package.json`) is a slice's
  *   `web`, the `client` or the `review` kit, or whose family is `ui-system` (the kit and the form package: their
  *   layer, `library`, is also modeling's, so the family tells them apart); and an app's `src/web/`, never its

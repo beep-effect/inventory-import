@@ -3,6 +3,8 @@
  * never by the code that uses it (`docs/standards/schema-first.md`, SF-3 to SF-5). A
  * fallback written at a call site is a rule nobody can find, and two call sites can disagree about it.
  *
+ * **Details**
+ *
  * What is counted, each by how it is written and by nothing else (`internal/defaultsCode.ts`): a fallback (`??`, `??=`,
  * `||` and `||=` before a value written out, `getOrElse`, and outside a `.tsx` file a default given to a parameter or
  * a destructured name, an `onNone` arrow returning a number, empty string/array/object, null or undefined in

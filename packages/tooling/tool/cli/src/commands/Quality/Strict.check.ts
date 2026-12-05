@@ -2,6 +2,8 @@
  * The recorded exceptions of a package with its own profile, held to account: today `@inventory/ui` alone, for its
  * vendored components (stage D). Run from the package's folder with its ceiling file.
  *
+ * **Details**
+ *
  * 1. The package's Effect plugin options (its `tsconfig.base.json`) must equal the root's (`tsconfig.base.json`,
  *    copied from beep-effect) everywhere but `overrides`: `plugins` replaces the inherited list whole, so a drift
  *    would be silent otherwise.

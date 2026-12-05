@@ -5,6 +5,8 @@
  * A file of its own so that what removes an import can empty its draft and erase its kept rows without knowing how the
  * Review step runs it.
  *
+ * **Details**
+ *
  * The one thing not to break: rows are kept, cleared and sent only under the member who decided them, whoever is signed
  * in when the server answers (a switch of organization, or someone else signing in on this page, can fall between the
  * two; Benjamin, 2026-11-20, G3); and under the tab that decided them ("Each tab keeps its own", G4): a tab keeps and

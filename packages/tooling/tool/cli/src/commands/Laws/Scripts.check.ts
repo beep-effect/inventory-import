@@ -3,6 +3,8 @@
  * script where an effect/cli module can stand in its place (`docs/standards/commands-only.md`). The law refuses four
  * kinds of place, each counted in the file it is in:
  *
+ * **Details**
+ *
  * 1. A script file, among the files git would commit: a name ending `.mjs`, `.cjs`, `.js`, `.sh`, `.bash`, `.zsh`,
  *    `.py`, `.d.mts` or `.d.cts`, and every file with a folder (or a name) `scripts` on its path. Each is 1 place.
  * 2. A line of a `package.json`'s scripts that starts a command with `node`, `bash`, `sh`, `zsh`, `python` or

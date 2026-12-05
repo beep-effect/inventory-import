@@ -4,6 +4,8 @@
  * nothing else) or one that closes it (seven `>` and a space). Main once held them in a comment of `Root.command.ts`,
  * which every other check passed; so they are refused in any tracked file, in `bun run check`.
  *
+ * **Details**
+ *
  * A Markdown file may quote them: lines inside a fenced code block are not read, and seven `=` alone, a heading's
  * underline outside a conflict, counts only between an opening line and its close. Everywhere else each such line is
  * refused, whatever the file. It names the file and line.

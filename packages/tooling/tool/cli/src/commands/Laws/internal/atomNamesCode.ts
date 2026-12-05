@@ -4,6 +4,8 @@
  * exports are read (explorations/module-taxonomy/decisions/2026-11-29-how-an-atom-is-named.md, "The law reads the
  * exported names of a `.atoms.ts` file"), and what makes an export keyed or scoped is read from the call that makes it.
  *
+ * **Details**
+ *
  * An exported name is any value the file exports: a `const` (each name of a destructuring too), a function, a class,
  * an enum, a name given in `export { … }` (a local one, an import handed on, or a re-export from another module), and
  * `export * as name`. A type is not read (`export type`, an interface, a type alias, a namespace, `export { type A }`,

@@ -2,6 +2,8 @@
  * The owner's workstation as `infra setup` uses it: what the command says to him, the tools it reads an answer from,
  * the tools it hands his terminal to, and the questions it asks him.
  *
+ * **Details**
+ *
  * Every tool the setup starts goes through this one service, so a test can stand in for all of them and read back,
  * in order, what was said, what was run and with which arguments.
  *

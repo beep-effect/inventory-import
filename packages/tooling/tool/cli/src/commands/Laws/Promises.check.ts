@@ -5,6 +5,8 @@
  * `Effect.tryPromise` (with a `catch` that returns a typed error) or `Effect.promise`, and an Effect goes out as a
  * Promise only where a platform calls in (`promiseEntryPoints`).
  *
+ * **Details**
+ *
  * What is refused, in every code file git would commit: an `async` function or method, an `await` (`for await`
  * included), a `new Promise`, any call of `Promise.*`, a `Promise<…>` or `PromiseLike<…>` type, a `.then(`, `.catch(`
  * or `.finally(` call on anything but a name an import binds (`Effect.catch` and `Story.then` are a module's members,

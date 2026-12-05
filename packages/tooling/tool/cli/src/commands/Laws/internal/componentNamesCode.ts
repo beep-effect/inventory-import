@@ -3,6 +3,8 @@
  * its syntax tree: the components the one finder gives (`uiComponentsCode.ts`), held to the names a file of that ending
  * gives them (explorations/module-taxonomy/decisions):
  *
+ * **Details**
+ *
  * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`;
  *   2026-11-29, "a screen file holds one component"). Every other component it declares, exported or not, is a second
  *   one: a capitalised function whatever its body draws (2026-11-30, "every capitalised function at the top of a UI

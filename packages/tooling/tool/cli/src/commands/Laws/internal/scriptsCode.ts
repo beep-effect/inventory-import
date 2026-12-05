@@ -3,6 +3,8 @@
  * whether a path names a script file, which lines of a `package.json` run a file or inline code through an
  * interpreter, and which steps of a workflow hold inline script.
  *
+ * **Details**
+ *
  * A workflow is read line by line, not parsed: no YAML parser is a dependency of this package (`yaml` is one of its
  * tests' only). A key is `name:` at the start of a line (after a list's `- `), and a block scalar (`|` or `>`, with
  * any indicator after it) holds every line below it that is blank or indented deeper than its key, so a `run:` in a

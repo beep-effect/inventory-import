@@ -9,6 +9,8 @@
  * A write whose outcome only the server knows (lines it checks one by one, a take-back, a model's answer) is not
  * written here: it shows its progress instead.
  *
+ * **Details**
+ *
  * Not `Atom.optimistic`: measured with two writes in flight (goals/atoms/PLAN.md), it keeps a refused change on screen
  * until the last write has answered, and Benjamin chose "Take it back at once" (explorations/ideal-architecture/
  * DECISIONS.md, "atoms, a refused edit beside another in flight"). Here the screen shows the read's own value with each

@@ -1,6 +1,8 @@
 /**
  * `patches prove`: each patch's test fails without that patch (docs/patches.md).
  *
+ * **Details**
+ *
  * The test passes on what is installed: that is the patches workspace's own `test`. Here the same test is run from
  * a copy that holds the package with **that one patch left out and every other patch of the package applied**,
  * where node resolves that copy first, and it has to fail there with a failed test, not with a file that does not

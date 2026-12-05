@@ -3,6 +3,8 @@
  * `perKey`. A screen, a component or a hook reads atoms and builds none, so state has one home; a keyed atom is
  * made with `perKey`, which keeps every entry while the page is open.
  *
+ * **Details**
+ *
  * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`.
  * Tests are not read (an atom a test builds is the case's input), nor the kit's vendored folders,
  * nor a declaration file. Which calls are builds, how one place is counted, and what it cannot see are in

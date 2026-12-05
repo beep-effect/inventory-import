@@ -4,6 +4,8 @@
  * `useAtomValue(member)` without knowing how the session is read. The server enforces the rule; this only keeps a
  * refused button off the screen.
  *
+ * **Details**
+ *
  * The one thing not to break: one page is one member's. While who is signed in is asked again, the page keeps the
  * member it had, and nothing is written until the answer comes; an answer that is somebody else, another organization
  * or nobody is never given to the page at all: the page says so and is left, with a full page load, when the person

@@ -4,6 +4,8 @@
  * reached through it alone, for the stage being deployed. Everything that differs between stages comes from the
  * stage's plan (`InfraStage`), never from the stage's name read here.
  *
+ * **Details**
+ *
  * Must not break: production is never seeded and never answers on `workers.dev`; the sign-in secret is minted by
  * the stack and never written anywhere a person can read; a model key reaches only a stage whose plan names one; a
  * stage with test accounts never takes the repository's password for them, and no workflow log ever shows the one

@@ -2,6 +2,8 @@
  * What a failing `bun run check` ends with: one summary, read from turbo's own record of the run, that names every
  * task that failed and the lines of its log that say what to fix, so nobody scrolls back through a hundred tasks.
  *
+ * **Details**
+ *
  * The summary reads turbo's run summary (`turbo run ... --summarize` writes `.turbo/runs/<id>.json`) and each failed
  * task's log, the file turbo names in that summary. It changes no law: every task, a law of this CLI or not (the
  * type-check, oxlint, Vitest, a Python check), is read the same way. Measured on 2026-11-26

@@ -3,6 +3,8 @@
  * a committed text differs from the projected one; the triples a text holds and the writer was not given, and the
  * other way round; and every statement of a file that is outside what that file may hold.
  *
+ * **Details**
+ *
  * Do not break: gate 3's two lists per file are its own, written here and not taken from the projector's order of
  * predicates, so a predicate or a type the projector starts to write is refused until it is added here on purpose.
  * The lists hold no sameness, no key, no inverse, no characteristic and no restriction: those are the constructs by

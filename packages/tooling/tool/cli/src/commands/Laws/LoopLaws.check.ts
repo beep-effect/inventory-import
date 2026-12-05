@@ -3,6 +3,8 @@
  * reads the syntax tree of every code file, as the shape-rules laws do (`internal/listed.ts`), and prints the fix. Each
  * has a ledger of the places when it came, one part a package, and that number only falls (`internal/ledger.ts`).
  *
+ * **Details**
+ *
  * - `test-asserts:check`: a test narrows a `Result`, an `Exit` or an `Option` with an `effect/vitest` assert that
  *   names the expected value, never `assertTrue(Result.isSuccess(x))` and its kin, nor
  *   `expect(O.isSome(x)).toBe(true)`. Only test files are read.

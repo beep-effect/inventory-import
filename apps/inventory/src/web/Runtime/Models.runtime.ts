@@ -4,6 +4,8 @@
  * `/api/model/usage/member` and Catalog's is `/api/model/catalog/member`). Commands and one-shot reads go over HTTP.
  * Live reads open a WebSocket at the member's address.
  *
+ * **Details**
+ *
  * The one thing not to break: what a page sends is its own member's (web-03). Every call names the member the page is
  * for in the page's member header, as `ofThisPage` names every HTTP request, and a call refused `NotSignedIn` does what
  * a 401 does there (the kit's model atoms, `@inventory/client/Model.runtime`): who is signed in is asked once, the same member

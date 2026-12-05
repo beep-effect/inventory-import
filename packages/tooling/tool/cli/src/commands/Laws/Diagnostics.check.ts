@@ -5,6 +5,8 @@
  * holds. A layer is built at the entry point (`Layer.build`, then `Effect.provideContext`, or
  * `Effect.provideServiceEffect`), a file is read through the `FileSystem` service, a request through `HttpClient`.
  *
+ * **Details**
+ *
  * What is refused: the diagnostic directive, optionally with its next-line suffix, followed by a rule and a setting
  * (`strictEffectProvide:off`), in every code file git would commit. The text is matched, not parsed, because the
  * checker reads the directive in a string too: a test that needs one puts it together (`ScratchTemplates.data.ts`,

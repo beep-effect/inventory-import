@@ -7,6 +7,8 @@
  * that is new there or raises its count passes only when its line names an answered decision,
  * `{ "count": n, "decision": "<file>" }`, written from the repository's root.
  *
+ * **Details**
+ *
  * The decision is a file git's index holds as a file at stage 0 (a link, a folder, a file never added and one still
  * unmerged are refused, each in its sentence), in a decisions log: the root's, an exploration's or a goal's. Read as
  * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each

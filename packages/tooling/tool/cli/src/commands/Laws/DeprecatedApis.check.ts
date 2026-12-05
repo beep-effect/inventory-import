@@ -4,6 +4,8 @@
  * profile beep-effect runs it in (`.oxlintrc.deprecated-apis.jsonc`): one rule, an error, on the same engine
  * (`tsrs-lint`).
  *
+ * **Details**
+ *
  * What the law adds is that nothing is left unread and nothing is turned off. oxlint passes over a file its config
  * ignores, drops a finding a comment or an `overrides` entry turns off, and reads a file no tsconfig includes without
  * its package's types (no Node types, so a deprecated `node:url` function passes), each without a word. So the law:

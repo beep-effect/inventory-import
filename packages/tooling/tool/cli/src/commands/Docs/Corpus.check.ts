@@ -3,6 +3,8 @@
  * `explorations/` and the root `decisions/` has frontmatter that is a YAML mapping, or none, and no link of its body
  * outside code names a path where nothing is. Each refusal names the file and the line.
  *
+ * **Details**
+ *
  * The lists are `docs graph`'s, taken from the same function (`graphFindings`), so what the check refuses is what the
  * graph prints, word for word. A document with no frontmatter block at all is not refused here: whether it must carry
  * one is a question for a check of its own. A document git lists that cannot be read is printed and refused nothing: its frontmatter and links

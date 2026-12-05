@@ -4,6 +4,8 @@
  * it. The two-reviewers journey starts it, for an empty database each run. `bun run dev` starts the same stack keeping
  * its data (`InventoryLocal.stack.ts`).
  *
+ * **Details**
+ *
  * Must not break: this entry reaches no account and writes no secret to a file. Its state is in memory, because
  * Alchemy's local state file holds the sign-in secret in plain text, and still does in the Worker's binding record
  * when the file is encrypted with a passphrase (seen 2026-11-26, written up in the goal's PLAN). The price is that

@@ -7,6 +7,8 @@
  * `Scratch/ScratchDirectives.rules.ts`). `@ts-expect-error` passes: it says the next line must not compile, and fails
  * as soon as it does, so it is a test of the types, not a check turned off.
  *
+ * **Details**
+ *
  * A rule that has an exception says so where the rule is set, not on the line it lets through: an `overrides` entry
  * of the package's `.oxlintrc.json`, as `@inventory/form` and `@inventory/review` do (the form reads
  * TanStack's store by an override).

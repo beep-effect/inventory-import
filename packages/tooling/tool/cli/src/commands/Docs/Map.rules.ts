@@ -2,6 +2,8 @@
  * The pure rules of the map page: each kind's guide against the laws and the files there are, each document's row from
  * its frontmatter, each law and standard with no reach, and the page made of the rows.
  *
+ * **Details**
+ *
  * decision: each-law-and-standard-names-its-reach-on-itself
  *
  * @packageDocumentation

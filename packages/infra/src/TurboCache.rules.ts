@@ -4,6 +4,8 @@
  * the run counts", 3): a pull request's run reads with one token, a push to main writes with another, and the
  * workstation writes with its own (decision "who writes to the cache", 1).
  *
+ * **Details**
+ *
  * Must not break: the write token is only ever an environment's secret, in an environment only main may use, so no
  * pull request's run holds it; and settings given in part stop the stack, rather than leave CI with a cache that
  * answers every request with a refusal.

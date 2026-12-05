@@ -1,10 +1,3 @@
 {
-  "packages/infra/src/GitHub.stack.ts": 5,
-  "packages/infra/src/Inventory.stack.ts": 2,
-  "packages/infra/src/InventoryDev.stack.ts": 2,
-  "packages/infra/src/InventoryLocal.stack.ts": 3,
-  "packages/infra/src/OpReferences.rules.ts": 3,
-  "packages/infra/src/OpReferences.stack.ts": 2,
-  "packages/infra/src/StagePlan.rules.ts": 2,
-  "packages/infra/src/TurboCache.rules.ts": 2
+  "packages/infra/src/StagePlan.rules.ts": 2
 }

@@ -4,6 +4,8 @@
  * line of prose stay as `main` has them, and no line of prose is added. A lane's counts, totals and notes go in a file
  * of the goal's `history/` folder, which a status cell may link to.
  *
+ * **Details**
+ *
  * Two lanes that each wrote their count into a row, or their paragraph under a step, conflicted on the plan every
  * time. A status cell is one word (`PlanStatus.check.ts`); this holds the rest of the plan.
  *

@@ -5,6 +5,8 @@
  * (explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md: "an exported
  * component's props are a named type `<Component>Props` in the same file").
  *
+ * **Details**
+ *
  * - The component's name is the one it is declared under, whatever it is exported as (`export { Later as Shown }`
  *   takes `LaterProps`); a default export is read as a named one is.
  * - A component with no parameter, or one the file draws but does not declare as a function (`lazyScreen(…)`), has no

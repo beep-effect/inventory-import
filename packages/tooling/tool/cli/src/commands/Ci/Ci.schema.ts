@@ -3,6 +3,8 @@
  * base and the base chosen, the shared cache's settings, the ontology's pin, fallow's security report, what git
  * says of the heads a deploy waits on, and what a passing push run of main does to the reference point.
  *
+ * **Details**
+ *
  * The one thing not to break: each finding is what the shell step it replaces decided, case for case, so the sentence
  * each prints (`Ci.rules.ts`) is the step's own.
  *

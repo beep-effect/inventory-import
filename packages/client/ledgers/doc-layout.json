@@ -1,5 +1,3 @@
 {
-  "packages/client/src/Api.atoms.ts": 2,
-  "packages/client/src/Member.atoms.ts": 2,
-  "packages/client/src/Optimistic.atoms.ts": 2
+  "packages/client/src/Api.atoms.ts": 2
 }

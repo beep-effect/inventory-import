@@ -4,6 +4,8 @@
  * the types; none of them sees that a typed helper was bypassed, that a mark sits where no gate looks, or that a
  * module a browser loads imports the vocabulary.
  *
+ * **Details**
+ *
  * The rules, each named by its number in the report:
  *
  * - 1: an export on the enrolment list (`packages/ontology/enrolment.json`) whose declaration carries no helper call,

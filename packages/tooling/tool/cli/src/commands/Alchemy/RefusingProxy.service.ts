@@ -4,6 +4,8 @@
  * and any plain HTTP request with a 403, and remembers every host asked for. A tunnel ends when either side closes, or
  * when neither has sent anything for 300 seconds.
  *
+ * **Details**
+ *
  * Built on Effect's sockets (`@effect/platform-bun`'s socket server and TCP client), as `journey` probes a port.
  *
  * @packageDocumentation

@@ -2,6 +2,8 @@
  * What another project can take of a law or a standard: its reach. Each law's command in `lawsCommand` carries it as
  * the `LawReach` annotation, each standard as the `reach:` key of its frontmatter; the map prints it as a column.
  *
+ * **Details**
+ *
  * decision: each-law-and-standard-names-its-reach-on-itself
  * decision: a-reach-is-kit-offered-to-the-kit-beep-effect-or-own
  *

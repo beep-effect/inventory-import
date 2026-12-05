@@ -1,6 +1,8 @@
 /**
  * `patches carry`: what a re-pin does with the patches of a package kept as a file (docs/patches.md).
  *
+ * **Details**
+ *
  * A re-pin gives a kept package another file, whose name carries the new commit. The patches made for the old file
  * are then for a resolution nothing installs: bun warns once and installs the package unpatched. So the re-pin
  * calls this after it has pointed the root's `overrides` at the new files and before it installs:

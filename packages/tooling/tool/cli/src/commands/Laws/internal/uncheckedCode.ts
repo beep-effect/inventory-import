@@ -9,6 +9,8 @@
  * side, a draft such as a form's opening, never a value typed as the schema's class (Benjamin, 2026-12-03, "the
  * encoded side is not a place"). The tree is read, not the text, so the word in a comment or a string is no place.
  *
+ * **Details**
+ *
  * What it does not see, each passed as no place:
  *
  * - An options object built elsewhere and handed on (`const unchecked = { disableChecks: true }; X.make(v,

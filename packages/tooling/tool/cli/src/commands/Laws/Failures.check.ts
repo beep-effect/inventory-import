@@ -4,6 +4,8 @@
  * left no place, so every place is refused. The one thing a reader must not break: each reads syntax only, and a test
  * is not read, since an assertion may squash a cause to compare it.
  *
+ * **Details**
+ *
  * - `squash:check`: a cause reaches words whole, through `failureOf` or `sayCause` of
  *   `@inventory/client/SayError.rules` or `toastCause` of `@inventory/client/Toast.browser`, never through
  *   `Cause.squash`, which turns an interrupt into an error the person then reads as "Something went wrong" and drops a
