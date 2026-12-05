@@ -113,9 +113,8 @@ const forwardedControl = ({
     (!modern && frame.type === "connection_error" && Phase.is.WaitingForAck(phase)))
 
 const terminalReply = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
-  frame.type === "complete"
-    ? frame.payload === undefined
-    : frame.type === "error" && (modern ? A.isArray(frame.payload) : isObject(frame.payload))
+  (frame.type === "complete" && frame.payload === undefined) ||
+  (frame.type === "error" && (modern ? A.isArray(frame.payload) : isObject(frame.payload)))
 
 const dataReply = ({ frame, modern }: { readonly frame: GraphqlFrame; readonly modern: boolean }) =>
   frame.type === (modern ? "next" : "data") && isObject(frame.payload)

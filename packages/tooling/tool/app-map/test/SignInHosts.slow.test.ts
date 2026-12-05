@@ -95,8 +95,8 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
         denyPaths: [],
         rules: [
           {
-            address: { _tag: "Http", method: "POST", route: "/oauth/token", host: authHost },
-            action: { _tag: "Call" },
+            address: Target.address.cases.Http.make({ method: "POST", route: "/oauth/token", host: authHost }),
+            action: Target.action.cases.Call.make({}),
             fields: [],
             idFields: []
           }
@@ -136,11 +136,9 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
       yield* Effect.promise(() => context.setOffline(false))
       const page = yield* Effect.promise(() => context.newPage())
 
-      const early = yield* Effect.promise(() =>
-        page.goto(app + "/start").then(
-          () => "opened",
-          () => "refused"
-        )
+      const early = yield* Effect.tryPromise(() => page.goto(app + "/start")).pipe(
+        Effect.as("opened"),
+        Effect.orElseSucceed(() => "refused")
       )
       expect(early).toBe("refused")
       expect(authSeen).toEqual([])

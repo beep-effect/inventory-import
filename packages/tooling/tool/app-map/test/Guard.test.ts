@@ -376,8 +376,8 @@ describe("request policy", () => {
       decodes({
         rules: [
           {
-            address: { _tag: "Http", method: "POST", route: "/token", host: "elsewhere.test" },
-            action: { _tag: "Call" },
+            address: Target.address.cases.Http.make({ method: "POST", route: "/token", host: "elsewhere.test" }),
+            action: Target.action.cases.Call.make({}),
             fields: [],
             idFields: []
           }

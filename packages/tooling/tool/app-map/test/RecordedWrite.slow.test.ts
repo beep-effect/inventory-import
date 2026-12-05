@@ -87,7 +87,12 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
         selections.push(pending)
         return HttpServerResponse.text('{"item":{"id":"item-1","version":2}}', { contentType: "application/json" })
       }).pipe(Effect.orDie)
-      const createItem = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+      const createItem = Effect.fnUntraced(function* (
+        request: HttpServerRequest.HttpServerRequest
+      ): Effect.fn.Return<
+        HttpServerResponse.HttpServerResponse,
+        HttpServerError.HttpServerError | PlatformError.PlatformError | S.SchemaError
+      > {
         const body = yield* request.text
         const pending = yield* readPending
         const reply = yield* S.encodeEffect(receipt)({ id: "item-" + (ledger.length + 1), version: "1" })
