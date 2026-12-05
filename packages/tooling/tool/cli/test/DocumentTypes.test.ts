@@ -69,7 +69,7 @@ const checked = (tree: Tree) =>
     Effect.gen(function* () {
       yield* onMain()
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(typesCheck(), render(TypeFinding.typeSentence)), corpus)
+      return yield* typesCheck().pipe(Effect.map(render(TypeFinding.typeSentence)), Effect.provideContext(corpus))
     })
   )
 

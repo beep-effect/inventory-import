@@ -400,7 +400,10 @@ export declare namespace TurboInputText {
  * @category getters
  */
 export const rootTaskOf = (key: string): O.Option<string> =>
-  O.map(O.filter(TurboTaskKey.decodeOption(key), TurboTask.guards.Root), ({ name }) => name)
+  TurboTaskKey.decodeOption(key).pipe(
+    O.filter(TurboTask.guards.Root),
+    O.map(({ name }) => name)
+  )
 
 /**
  * The name of the task every package that has it runs (`name`, no `//#` and no `#`), or nothing for a root task or one
@@ -409,7 +412,10 @@ export const rootTaskOf = (key: string): O.Option<string> =>
  * @category getters
  */
 export const everyTaskOf = (key: string): O.Option<string> =>
-  O.map(O.filter(TurboTaskKey.decodeOption(key), TurboTask.guards.Every), ({ task }) => task)
+  TurboTaskKey.decodeOption(key).pipe(
+    O.filter(TurboTask.guards.Every),
+    O.map(({ task }) => task)
+  )
 
 /**
  * A task's name without where it runs: `//#words:check` and `@beep/repo-cli#words:check` are both `words:check`.

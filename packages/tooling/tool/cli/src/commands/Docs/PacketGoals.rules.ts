@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -129,8 +130,7 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
     A.some(
       markdown.links,
       (link) =>
-        link.line >= first &&
-        link.line <= end &&
+        Num.between(link.line, { minimum: first, maximum: end }) &&
         /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
     )
   const belongsToGoals = ({ header, first, end }: Pick<GoalTable, "header" | "first" | "end">): boolean => {

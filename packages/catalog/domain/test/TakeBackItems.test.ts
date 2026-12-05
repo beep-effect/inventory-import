@@ -295,11 +295,11 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       expect(HashMap.has(run.rows, `${organizationId}/${run.created}`)).toBe(false)
       expect(HashMap.get(run.rows, `${organizationId}/${run.replaced}`)).toMatchObject(O.some({ version: "edited" }))
       // ImportBatches: the take-back's counts, the kept row named, the created row taken back, the line at the walk.
-      const batch = O.getOrThrow(HashMap.get(run.batches.batches, confirmId))
+      const batch = run.batches.batches.pipe(HashMap.get(confirmId), O.getOrThrow)
       const takeBack = O.getOrThrow(batch.takeBack)
       expect(takeBack.counts).toEqual(O.some(TakeBackCounts.make({ removed: 1, restored: 0, kept: 1 })))
       expect(DateTime.Equivalence(takeBack.at, run.pressedAt)).toBe(true)
-      const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
+      const outcomes = run.batches.outcomes.pipe(HashMap.get(importId), O.getOrThrow)
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
         ["TakenBack", ""],
         ["Updated", OutcomeReason.cases.KeptChangedSince.make({ sku: run.replaced })]
@@ -325,7 +325,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
         result: { removed: 1, restored: 1, kept: 0, keptReplaced: 0, keptRows: [] }
       })
       expect(HashMap.get(run.rows, `${organizationId}/${run.replaced}`)).toMatchObject(O.some({ version: "reviewed" }))
-      const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
+      const outcomes = run.batches.outcomes.pipe(HashMap.get(importId), O.getOrThrow)
       expect(A.map(A.take(outcomes, 2), ({ outcome }) => outcome)).toEqual(["TakenBack", "TakenBack"])
       expect(O.map(A.last(run.batches.lines), ({ detail }) => detail)).toEqual(
         O.some(`${confirmTable.fileName}: removed 1 item, restored 1 item it had replaced`)
@@ -348,7 +348,7 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
       })
       expect(run.life).toMatchObject({ removed: 0, kept: 1, inForce: 1 })
       expect(HashMap.get(run.rows, `${organizationId}/${run.created}`)).toMatchObject(O.some({ version: "edited" }))
-      const outcomes = O.getOrThrow(HashMap.get(run.batches.outcomes, importId))
+      const outcomes = run.batches.outcomes.pipe(HashMap.get(importId), O.getOrThrow)
       expect(A.map(A.take(outcomes, 2), ({ outcome, reason }) => [outcome, reason])).toEqual([
         ["Created", OutcomeReason.cases.KeptChangedSince.make({ sku: run.created })],
         ["TakenBack", ""]
@@ -393,9 +393,9 @@ describe("TakeBackItems, a walk longer than one piece", () => {
       // From the press on, how many commits each write of `ItemRows` finds already made.
       const counting = yield* Ref.make(false)
       const commitsAtWrite = yield* Ref.make<ReadonlyArray<number>>([])
-      const countedRows = Layer.effect(
-        ItemRowStore,
-        Effect.map(Effect.service(ItemRowStore), (inner) =>
+      const countedRows = ItemRowStore.pipe(
+        Effect.service,
+        Effect.map((inner) =>
           ItemRowStore.of({
             ...inner,
             write: dual(
@@ -412,8 +412,10 @@ describe("TakeBackItems, a walk longer than one piece", () => {
               })
             )
           })
-        )
-      ).pipe(Layer.provideMerge(itemRowsMemory))
+        ),
+        Layer.effect(ItemRowStore),
+        Layer.provideMerge(itemRowsMemory)
+      )
       const model = yield* Layer.build(
         TakeBackModel.layer(
           Layer.mergeAll(

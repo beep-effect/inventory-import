@@ -173,7 +173,10 @@ export const stringValueOf = (node: Node): O.Option<string> =>
  * @category getters
  */
 export const sourceOf = (statement: Node): string =>
-  O.getOrElse(O.flatMap(child(statement, "source"), stringValueOf), () => "")
+  child(statement, "source").pipe(
+    O.flatMap(stringValueOf),
+    O.getOrElse(() => "")
+  )
 
 /**
  * A name a specifier gives or reads: an identifier's, or a string literal's (`export { a as "b" }`).
@@ -925,12 +928,12 @@ export const readStatements = <Form>(input: {
       const module = O.isNone(asTs.failed)
         ? O.some(asTs)
         : O.liftPredicate(parsedAs({ file: "example.tsx", source: example.code }), (read) => O.isNone(read.failed))
-      const statements = O.match(
-        O.flatMap(module, (read) => read.program),
-        {
+      const statements = module.pipe(
+        O.flatMap((read) => read.program),
+        O.match({
           onNone: () => find.inScan(example.code),
           onSome: (program) => find.inTree(program)
-        }
+        })
       )
       return Result.succeed(A.map(statements, ({ at, form }) => ({ line: lineOf(at), form, inExample: true })))
     }

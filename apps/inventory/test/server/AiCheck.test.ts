@@ -33,17 +33,18 @@ const scripted = OpenRouterTest.scripted([{ text: '{"greeting":"Hello from the t
   policy: ModelPolicy.default
 })
 
-const slowModel = Layer.effect(
-  OpenRouter,
-  Effect.map(OpenRouter, (model) => {
+const slowModel = OpenRouter.pipe(
+  Effect.map((model) => {
     const generateObject: OpenRouterShape["generateObject"] = dual(
       2,
       <Sc extends AnswerSchema>(prompt: ModelPrompt, schema: Sc) =>
         model.generateObject(prompt, schema).pipe(Effect.delay("1200 millis"))
     )
     return OpenRouter.of({ ...model, generateObject })
-  })
-).pipe(Layer.provide(scripted.layer))
+  }),
+  Layer.effect(OpenRouter),
+  Layer.provide(scripted.layer)
+)
 
 layer(inMemoryHandlers({ member: editor, ai: slowModel }))("checking the AI model", (it) => {
   it.effect(

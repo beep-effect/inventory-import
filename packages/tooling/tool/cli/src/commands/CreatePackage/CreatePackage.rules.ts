@@ -76,13 +76,14 @@ const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, s
     <L extends string>(layers: S.Codec<L>, allowed: ReadonlyArray<string>): (family: string) => Result.Result<L, string>
     <L extends string>(family: string, layers: S.Codec<L>, allowed: ReadonlyArray<string>): Result.Result<L, string>
   } = dual(3, <L extends string>(family: string, layers: S.Codec<L>, allowed: ReadonlyArray<string>) =>
-    Result.flatMap(
-      Result.fromOption(request.layer, () => `--family ${family} needs --layer: one of ${sayOr(allowed)}`),
-      (layer) =>
+    request.layer.pipe(
+      Result.fromOption(() => `--family ${family} needs --layer: one of ${sayOr(allowed)}`),
+      Result.flatMap((layer) =>
         Result.fromOption(
           S.decodeUnknownOption(layers)(layer),
           () => `--layer ${layer} is not a layer of ${family}: use ${sayOr(allowed)}`
         )
+      )
     )
   )
   const named: Result.Result<string, string> = PackageName.is(request.name)
@@ -110,12 +111,9 @@ const familyTargetOf = (request: PackageRequest): Result.Result<PackageTarget, s
         onSome: (layer) =>
           Result.fail(`--family foundation takes no --layer (${layer}): only context and ui-system do`),
         onNone: () =>
-          Result.flatMap(
-            Result.fromOption(
-              request.kind,
-              () => `--family foundation needs --kind: one of ${sayOr(FoundationKind.literals)}`
-            ),
-            (kind) => Result.map(named, (name): PackageTarget => FoundationPackage.make({ name, kind }))
+          request.kind.pipe(
+            Result.fromOption(() => `--family foundation needs --kind: one of ${sayOr(FoundationKind.literals)}`),
+            Result.flatMap((kind) => Result.map(named, (name): PackageTarget => FoundationPackage.make({ name, kind })))
           )
       }),
     tooling: () =>
@@ -395,14 +393,13 @@ export const withSource =
     const lines = Str.split("\n")(text)
     if (A.contains(lines, line)) return O.none()
     const last = A.findLastIndex(lines, (each) => Str.startsWith("@source ")(each))
-    return O.some(
-      A.join(
-        O.match(last, {
-          onNone: () => A.append(lines, line),
-          onSome: (index) => A.appendAll(A.append(A.take(lines, index + 1), line), A.drop(lines, index + 1))
-        }),
-        "\n"
-      )
+    return last.pipe(
+      O.match({
+        onNone: () => A.append(lines, line),
+        onSome: (index) => A.appendAll(A.append(A.take(lines, index + 1), line), A.drop(lines, index + 1))
+      }),
+      A.join("\n"),
+      O.some
     )
   }
 

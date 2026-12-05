@@ -528,9 +528,11 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
         })
       )
       expect(A.drop(printed(report), 1)).toEqual(
-        A.map(
-          O.toArray(stoppedIn(read)),
-          ({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${Unread.unreadSentence(unread)}`
+        stoppedIn(read).pipe(
+          O.toArray,
+          A.map(
+            ({ line, unread }) => `err: packages/review/src/internal/Grid.ts:${line}  ${Unread.unreadSentence(unread)}`
+          )
         )
       )
     })
@@ -551,9 +553,9 @@ describe("a file a law does not read is one finding, at the line it stopped, in 
         })
       )
       expect(A.drop(printed(report), 1)).toEqual(
-        A.map(
-          O.toArray(stoppedIn(read)),
-          ({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${Unread.unreadSentence(unread)}`
+        stoppedIn(read).pipe(
+          O.toArray,
+          A.map(({ line, unread }) => `err: packages/review/src/Grid.tsx:${line}  ${Unread.unreadSentence(unread)}`)
         )
       )
     })

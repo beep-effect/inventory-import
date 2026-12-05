@@ -365,7 +365,7 @@ const ties: {
   (query: string, variables: ReadonlyArray<string>): (rows: ReadonlyArray<ReadonlyArray<string>>) => boolean
   (rows: ReadonlyArray<ReadonlyArray<string>>, query: string, variables: ReadonlyArray<string>): boolean
 } = dual(3, (rows: ReadonlyArray<ReadonlyArray<string>>, query: string, variables: ReadonlyArray<string>): boolean => {
-  const keys = A.flatMap(A.fromOption(O.flatMap(Str.match(/ORDER BY((?:\s+\?\w+)+)/)(query), A.get(1))), (found) =>
+  const keys = A.flatMap(Str.match(/ORDER BY((?:\s+\?\w+)+)/)(query).pipe(O.flatMap(A.get(1)), A.fromOption), (found) =>
     A.map(A.filter(Str.split(/\s+/)(found), Str.startsWith("?")), Str.slice(1))
   )
   const keyOf = (row: ReadonlyArray<string>) =>

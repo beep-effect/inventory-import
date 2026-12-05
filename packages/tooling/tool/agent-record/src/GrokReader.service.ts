@@ -173,9 +173,10 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
     const full = path.join(source.root, file)
     yield* mayRead(full)
     if (append) {
-      const from = O.getOrElse(
-        O.map(O.filter(after, Cursor.guards.Bytes), (cursor) => cursor.to),
-        () => 0
+      const from = after.pipe(
+        O.filter(Cursor.guards.Bytes),
+        O.map((cursor) => cursor.to),
+        O.getOrElse(() => 0)
       )
       return yield* readLines({ file: full, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }

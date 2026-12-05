@@ -50,12 +50,14 @@ class TwoBegins extends S.Opaque<TwoBegins, { readonly brand: unique symbol }>()
 ) {}
 // Both begins at moments D1 stores, the first with its own cut-off one too (no server's clock reads the first hour of
 // year 0), and two keys: a second begin with the first's key is a retry of it, not another upload.
-const twoBegins = Arbitrary.filter(
-  Arbitrary.schema(TwoBegins),
-  (drawn) =>
-    D1Instant.is(DateTime.subtractDuration(drawn.first, abandonedAfter)) &&
-    D1Instant.is(DateTime.add(drawn.first, { milliseconds: drawn.gap })) &&
-    drawn.firstKey !== drawn.secondKey
+const twoBegins = TwoBegins.pipe(
+  Arbitrary.schema,
+  Arbitrary.filter(
+    (drawn) =>
+      drawn.first.pipe(DateTime.subtractDuration(abandonedAfter), D1Instant.is) &&
+      drawn.first.pipe(DateTime.add({ milliseconds: drawn.gap }), D1Instant.is) &&
+      drawn.firstKey !== drawn.secondKey
+  )
 )
 
 layer(Store, { timeout: "60 seconds" })("abandoned uploads on D1", (it) => {

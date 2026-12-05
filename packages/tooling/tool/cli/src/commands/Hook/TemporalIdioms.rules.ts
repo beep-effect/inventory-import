@@ -57,8 +57,9 @@ const bindingNames = (node: BindingPattern | BindingRestElement | ParamPattern |
       )
 
 const findBinding = ({ name, scope }: { readonly name: string; readonly scope: Scope }): O.Option<Binding> =>
-  O.orElse(MutableHashMap.get(scope.bindings, name), () =>
-    O.flatMap(scope.parent, (parent) => findBinding({ name, scope: parent }))
+  scope.bindings.pipe(
+    MutableHashMap.get(name),
+    O.orElse(() => O.flatMap(scope.parent, (parent) => findBinding({ name, scope: parent })))
   )
 
 const varScope = (scope: Scope): Scope =>
@@ -192,16 +193,18 @@ const guidance = ({ node, scope }: { readonly node: BinaryExpression; readonly s
   )
     return O.none()
 
-  return O.map(
-    O.orElse(fromLeft, () => fromRight),
-    Origin.match({
-      WallClock: () =>
-        "Use DateTime.now and DateTime.distance for wall-clock instants. Use Clock.monotonicTimeNanos with a Duration for elapsed execution time.",
-      Instant: () =>
-        "Use DateTime.distance for elapsed time, DateTime.Order for ordering, or DateTime.startOf for a calendar boundary. Check the encoded unit before decoding an instant.",
-      Duration: () =>
-        "Keep the Duration through comparison and arithmetic. Use Duration.Order, sum, subtract or times and convert to the required unit when writing."
-    })
+  return fromLeft.pipe(
+    O.orElse(() => fromRight),
+    O.map(
+      Origin.match({
+        WallClock: () =>
+          "Use DateTime.now and DateTime.distance for wall-clock instants. Use Clock.monotonicTimeNanos with a Duration for elapsed execution time.",
+        Instant: () =>
+          "Use DateTime.distance for elapsed time, DateTime.Order for ordering, or DateTime.startOf for a calendar boundary. Check the encoded unit before decoding an instant.",
+        Duration: () =>
+          "Keep the Duration through comparison and arithmetic. Use Duration.Order, sum, subtract or times and convert to the required unit when writing."
+      })
+    )
   )
 }
 

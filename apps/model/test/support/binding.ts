@@ -97,10 +97,11 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
   })
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
     function* (asked): Effect.fn.Return<O.Option<Member>> {
-      return yield* Effect.succeed(
-        O.filter(HashMap.get(people, asked.id), (actor) => actor.organizationId === asked.organizationId).pipe(
-          O.map(memberOf)
-        )
+      return yield* people.pipe(
+        HashMap.get(asked.id),
+        O.filter((actor) => actor.organizationId === asked.organizationId),
+        O.map(memberOf),
+        Effect.succeed
       )
     }
   )
@@ -122,7 +123,10 @@ export const CatalogTwins = Layer.mergeAll(
  * names who acts in its own headers, a test person's or a cookie. A client cannot be built without a half.
  */
 export const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Layer.build(SessionSaidPerCall), (half) => Effect.provideContext(effect, half))
+  SessionSaidPerCall.pipe(
+    Layer.build,
+    Effect.flatMap((half) => Effect.provideContext(effect, half))
+  )
 
 /** A membership as the directory holds it for a signed-in account. */
 export const membershipOf = ({

@@ -214,9 +214,12 @@ const dropImpossibleResponses = (spec: Json): void => {
   for (const { method, operation, read } of operationsOf(spec)) {
     if (O.isNone(read.responses)) continue
     const responses = read.responses.value
-    const refused = O.flatMap(O.flatMap(R.get(responses, "403"), ResponseReference.decodeUnknownOption), (response) =>
-      O.flatMap(response.content, (content) =>
-        O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
+    const refused = R.get(responses, "403").pipe(
+      O.flatMap(ResponseReference.decodeUnknownOption),
+      O.flatMap((response) =>
+        O.flatMap(response.content, (content) =>
+          O.flatMap(R.get(content, "application/json"), (media) => O.flatMap(media.schema, (schema) => schema.$ref))
+        )
       )
     )
     if (method === "get" && O.contains(refused, `${refPrefix}CrossSiteRequest`))

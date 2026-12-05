@@ -396,7 +396,7 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
       const msg = line.message
       const usage = readUsage(msg?.usage)
       if (msg === undefined || O.isNone(usage)) return [unread(`turn ${turn}: model usage missing`)]
-      if (msg.id !== undefined && !O.contains(turn)(HashMap.get(modelCalls, msg.id))) return []
+      if (msg.id !== undefined && !modelCalls.pipe(HashMap.get(msg.id), O.contains(turn))) return []
       return [
         WitnessModelCall.make({
           ...base,

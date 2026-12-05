@@ -1,5 +1,5 @@
 /**
- * Defines the shared change-classification rules for `check changed`, `check affects` and `check profile`.
+ * Defines the shared rules that classify changes for `check changed`, `check affects` and `check profile`.
  * The rules identify documents and always-run paths and describe which changes reach each job.
  *
  * @packageDocumentation
@@ -894,7 +894,10 @@ const place =
     const reads = A.filter(input.taskReads, (read) => globFits(read.glob)(path))
     const readers = A.map(A.filter(reads, TaskRead.guards.One), (read) => read.reader)
     const everyone = A.some(reads, TaskRead.guards.Every)
-    const owned = A.map(O.toArray(ownerOf(input.packages)(path)), (pkg) => pkg.name)
+    const owned = ownerOf(input.packages)(path).pipe(
+      O.toArray,
+      A.map((pkg) => pkg.name)
+    )
     const touches = A.dedupe([...owned, ...readers])
     if (everyone || A.isReadonlyArrayNonEmpty(touches)) return Placed.cases.Code.make({ path, everyone, touches })
     return isDocument(path) ? Placed.cases.Document.make({ path }) : Placed.cases.Unknown.make({ path })

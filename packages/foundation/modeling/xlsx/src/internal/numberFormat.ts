@@ -17,6 +17,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -268,7 +269,7 @@ const fitGeneralDecimal = ({ value, width }: { readonly value: number; readonly 
 
 const generalDigits = (value: number): string => {
   const magnitude = Math.floor(Math.log10(Math.abs(value)))
-  if (magnitude >= -4 && magnitude <= -1) return value.toPrecision(10 + magnitude)
+  if (Num.between(magnitude, { minimum: -4, maximum: -1 })) return value.toPrecision(10 + magnitude)
   const width = value < 0 ? 12 : 11
   if (Math.abs(magnitude) <= 9) return fitGeneralDecimal({ value, width })
   if (magnitude === 10) return Str.slice(0, 12)(value.toFixed(10))

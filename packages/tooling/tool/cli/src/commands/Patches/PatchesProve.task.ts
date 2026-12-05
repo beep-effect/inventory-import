@@ -576,9 +576,9 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
     const proveOne = Effect.fnUntraced(function* (
       file: PatchFile
     ): Effect.fn.Return<PatchesProveFinding, RepoError, Repo> {
-      const named = O.getOrElse(
-        O.map(patchHeader(file.read), (own) => own.test),
-        () => header.test
+      const named = patchHeader(file.read).pipe(
+        O.map((own) => own.test),
+        O.getOrElse(() => header.test)
       )
       const testFile = repo.join(repo.root, patchesFolder, named)
       const from = `${patchesFolder}/${named}`

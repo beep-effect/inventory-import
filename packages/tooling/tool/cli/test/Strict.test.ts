@@ -64,7 +64,7 @@ describe("quality strict", () => {
           "packages/ui/package.json": json({ name: "@x/ui" }),
           "packages/ui/tsconfig.base.json": plugin({ strict: false })
         },
-        Effect.map(strict(O.none(), false), render(StrictFindingSchema.strictSentence)),
+        O.none().pipe(strict(false), Effect.map(render(StrictFindingSchema.strictSentence))),
         "packages/ui"
       )
       expect(report.failed).toBe(true)
@@ -150,7 +150,7 @@ describe("quality strict", () => {
           // A setup error: nothing on standard output, the reason on standard error, exit 1.
           "node_modules/@effect/tsgo/dist/effect-tsgo.cjs": `process.stderr.write(${json(stderr)}); process.exitCode = 1`
         },
-        Effect.flip(strict(O.some("strict-ceiling.json"), false)),
+        O.some("strict-ceiling.json").pipe(strict(false), Effect.flip),
         "packages/ui"
       )
       expect(refused.path).toMatch(/node_modules\/@effect\/tsgo\/dist\/effect-tsgo\.cjs$/)
@@ -169,7 +169,7 @@ describe("quality strict", () => {
           "packages/ui/package.json": json({ name: "@x/ui" }),
           "packages/ui/tsconfig.base.json": '{\n  // inherits\n  "extends": "../../tsconfig.base.json",\n}'
         },
-        Effect.map(strict(O.some("strict-ceiling.json"), false), render(StrictFindingSchema.strictSentence)),
+        O.some("strict-ceiling.json").pipe(strict(false), Effect.map(render(StrictFindingSchema.strictSentence))),
         "packages/ui"
       )
       expect(printed(report)).toEqual([
@@ -196,7 +196,7 @@ describe("quality strict", () => {
           "packages/ui/package.json": json({ name: "@x/ui" }),
           ...tree
         },
-        Effect.flip(strict(O.some("strict-ceiling.json"), false)),
+        O.some("strict-ceiling.json").pipe(strict(false), Effect.flip),
         "packages/ui"
       )
       expect(refused.path).toMatch(/packages\/ui\/tsconfig\.base\.json$/)

@@ -316,9 +316,9 @@ export const suggestionToStored = (suggestion: Suggestion) => {
  * @category converting
  */
 export const suggestionFromStored = (row: StoredSuggestionRow): O.Option<Suggestion> => {
-  const by: SuggestionBy.Encoded = O.match(
-    O.filter(row.model, (model) => row.by === "Model" && Str.isNonEmpty(model)),
-    { onNone: () => ({ kind: "Rule" }), onSome: (model) => ({ kind: "Model", model }) }
+  const by: SuggestionBy.Encoded = row.model.pipe(
+    O.filter((model) => row.by === "Model" && Str.isNonEmpty(model)),
+    O.match({ onNone: () => ({ kind: "Rule" }), onSome: (model) => ({ kind: "Model", model }) })
   )
   const said = {
     id: row.id,

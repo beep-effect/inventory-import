@@ -324,7 +324,7 @@ export const foldRow: {
   A.reduce(
     patchesOver(instances, row),
     O.map(R.get(instances.own, row), (own) => own.decision),
-    (decision, patch) => O.some(applyPatch(decision, patch))
+    (decision, patch) => decision.pipe(applyPatch(patch), O.some)
   )
 )
 
@@ -377,15 +377,15 @@ export const fold = (instances: Instances): SavedDecisions => {
   const patches = Iterable.flatMap(A.sort(instances.groups, byChange), (group) =>
     group.undoneAt === 0
       ? Iterable.flatMap(group.parts, ({ rows, patch }) =>
-          Iterable.map(
-            Iterable.filter(HashSet.fromIterable(rows), (row) => !decidedSince(instances, row, group)),
-            (row) => [row, patch] as const
+          HashSet.fromIterable(rows).pipe(
+            Iterable.filter((row) => !decidedSince(instances, row, group)),
+            Iterable.map((row) => [row, patch] as const)
           )
         )
       : []
   )
   const decisions = Iterable.reduce(patches, HashMap.fromIterable(own), (held, [row, patch]) =>
-    HashMap.set(held, row, applyPatch(HashMap.get(held, row), patch))
+    HashMap.set(held, row, held.pipe(HashMap.get(row), applyPatch(patch)))
   )
   // Visit keys in write order so the record keeps the first position of each row.
   return R.fromEntries(
@@ -395,9 +395,10 @@ export const fold = (instances: Instances): SavedDecisions => {
         Iterable.map(patches, ([row]) => row)
       ),
       (row) =>
-        Result.fromOption(
-          O.map(HashMap.get(decisions, row), (decision) => [row, decision] as const),
-          () => row
+        decisions.pipe(
+          HashMap.get(row),
+          O.map((decision) => [row, decision] as const),
+          Result.fromOption(() => row)
         )
     )
   )

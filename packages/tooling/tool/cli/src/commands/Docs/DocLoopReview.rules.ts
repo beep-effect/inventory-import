@@ -84,7 +84,7 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
   const targetsById = yield* Effect.reduce(input.targets, HashMap.empty<string, DocReviewTarget>, (byId, target) =>
     HashMap.has(byId, target.id)
       ? refusal(`Duplicate review target "${target.id}".`)
-      : Effect.succeed(HashMap.set(byId, target.id, target))
+      : byId.pipe(HashMap.set(target.id, target), Effect.succeed)
   )
   yield* Effect.reduce(
     findings,
@@ -103,7 +103,7 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
       if (target.value.categoryOnly === true && !DocFindingKind.is.WrongCategory(finding.kind))
         return yield* refusal(`Finding "${finding.id}" is outside the target's category review.`)
       const span = yield* evidenceSpan({ finding, target: target.value })
-      const prior = O.getOrElse(HashMap.get(reviewed, finding.targetId), A.empty<Span>)
+      const prior = reviewed.pipe(HashMap.get(finding.targetId), O.getOrElse(A.empty<Span>))
       if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)
       return {
         reviewed: HashMap.set(reviewed, finding.targetId, A.append(prior, span)),
@@ -138,7 +138,7 @@ export const validateDocVerdicts = Effect.fn("DocLoop.validateVerdicts")(functio
     if (HashMap.has(byId, verdict.findingId)) {
       return refusal(`Duplicate verdict for finding "${verdict.findingId}".`)
     }
-    return Effect.succeed(HashMap.set(byId, verdict.findingId, verdict))
+    return byId.pipe(HashMap.set(verdict.findingId, verdict), Effect.succeed)
   })
   return yield* Effect.forEach(
     input.findings,

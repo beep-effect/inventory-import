@@ -335,16 +335,16 @@ const readClause: {
       (rest) => {
         const desc = descending.test(rest)
         const named = Str.replace(ascending, "")(Str.replace(descending, "")(rest))
-        return O.map(
-          O.filter(columnNamed(columns, named), (column) => column.sortable),
-          (column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "Desc" : "Asc" })
+        return columnNamed(columns, named).pipe(
+          O.filter((column) => column.sortable),
+          O.map((column): ViewChange => SortChange.make({ column: column.id, direction: desc ? "Desc" : "Asc" }))
         )
       }
     ),
     Match.whenFilter(Filter.fromPredicateOption(groupOf(/^hide (.+)$/)), (name) =>
-      O.map(
-        O.filter(columnNamed(columns, name), (column) => column.hideable),
-        (column): ViewChange => HideChange.make({ column: column.id })
+      columnNamed(columns, name).pipe(
+        O.filter((column) => column.hideable),
+        O.map((column): ViewChange => HideChange.make({ column: column.id }))
       )
     ),
     Match.whenFilter(
@@ -420,9 +420,9 @@ export const readByRules = (input: {
         onSome: (text): Result.Result<Result.Result<ViewChange, string>, string> =>
           Result.succeed(SearchChange.isText(text) ? Result.succeed(SearchChange.make({ text })) : Result.fail(text)),
         onNone: () =>
-          Result.map(
-            Result.fromOption(readClause(clause, input.columns), () => `The rules could not read ${quoted(clause)}.`),
-            Result.succeed
+          readClause(clause, input.columns).pipe(
+            Result.fromOption(() => `The rules could not read ${quoted(clause)}.`),
+            Result.map(Result.succeed)
           )
       })
     )

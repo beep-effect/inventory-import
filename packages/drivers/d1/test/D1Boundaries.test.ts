@@ -279,9 +279,8 @@ it.effect(
     const db = binding()
     const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
     vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
-    const fileSystem = Layer.effect(
-      FileSystem.FileSystem,
-      Effect.map(FileSystem.FileSystem, (fs) =>
+    const fileSystem = FileSystem.FileSystem.pipe(
+      Effect.map((fs) =>
         FileSystem.FileSystem.of({
           ...fs,
           readDirectory: constant(Effect.succeed(["0002_note_tag.sql", "README.txt", "0001_note.sql"])),
@@ -294,8 +293,10 @@ it.effect(
               : fs.readFileString(path, encoding)
           })
         })
-      )
-    ).pipe(Layer.provide(originalFileSystem))
+      ),
+      Layer.effect(FileSystem.FileSystem),
+      Layer.provide(originalFileSystem)
+    )
     nodeFileSystemLayer.mockReturnValueOnce(fileSystem)
     yield* Layer.build(D1Test.layer(D1TestOptions.make({ migrations }))).pipe(Effect.scoped)
     expect(db.prepare.mock.calls).toEqual([
@@ -317,9 +318,8 @@ it.effect(
       ["20260101000000_note/migration.sql", "0001_note.sql"]
     ] as const
     const ofFolder = (path: string) => A.findFirst(folders, ([folder]) => Str.endsWith(folder)(path))
-    const fileSystem = Layer.effect(
-      FileSystem.FileSystem,
-      Effect.map(FileSystem.FileSystem, (fs) =>
+    const fileSystem = FileSystem.FileSystem.pipe(
+      Effect.map((fs) =>
         FileSystem.FileSystem.of({
           ...fs,
           readDirectory: constant(
@@ -338,8 +338,10 @@ it.effect(
             })
           })
         })
-      )
-    ).pipe(Layer.provide(originalFileSystem))
+      ),
+      Layer.effect(FileSystem.FileSystem),
+      Layer.provide(originalFileSystem)
+    )
     nodeFileSystemLayer.mockReturnValueOnce(fileSystem)
     yield* Layer.build(D1Test.layer(D1TestOptions.make({ migrations }))).pipe(Effect.scoped)
     expect(db.prepare.mock.calls).toEqual([

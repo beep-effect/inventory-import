@@ -369,7 +369,10 @@ it.effect(
             ImportState.guards.Open(state) || ImportState.guards.Imported(state) ? state.changes : 0
           )
         )
-    const storedRows = Effect.map(Ref.get(itemRows), (state) => state.rows.pipe(HashMap.values, A.fromIterable))
+    const storedRows = itemRows.pipe(
+      Ref.get,
+      Effect.map((state) => state.rows.pipe(HashMap.values, A.fromIterable))
+    )
 
     /** Stages the file as `importId`, its review compared against `storedItems`, and opens it as the screen does. */
     const opened = Effect.fnUntraced(function* (input: {

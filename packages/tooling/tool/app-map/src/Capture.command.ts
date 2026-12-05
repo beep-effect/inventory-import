@@ -42,7 +42,9 @@ const checkOwner = Command.make(
     const text = yield* fs.readFileString(target)
     const policy = yield* Target.FromJson.decodeEffect(text).pipe(Effect.mapError(() => "Invalid target file."))
     const raw = yield* Effect.acquireRelease(makeRawFolder({ raw: policy.folders.raw, targetDirectory }), (dir) =>
-      fs.remove(dir, { recursive: true }).pipe(Effect.orDie)
+      fs
+        .remove(dir, { recursive: true })
+        .pipe(Effect.ignore({ log: "Warn", message: "The temporary browser profile was not removed" }))
     )
     yield* openOwnedBrowser({ lock: policy.folders.lock, raw, targetDirectory, offline: true })
     yield* Console.log("Offline browser ready. Press Enter or close standard input to release the session.")

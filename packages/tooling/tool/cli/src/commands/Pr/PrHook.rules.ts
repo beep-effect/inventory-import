@@ -197,28 +197,45 @@ const withoutRepo = (args: Words): Words => {
   return A.getSomes(kept)
 }
 
+const readyRefusal = (args: Words): string => {
+  const number = O.getOrElse(
+    A.findFirst(args, (word) => /^[0-9]+$/.test(word)),
+    () => "<number>"
+  )
+  return `A draft's prospective merge must pass before it is ready. Run bun run beep pr ready ${number}.`
+}
+
+/** Each `gh pr` verb the hook refuses: when its arguments make it one to refuse, and what it says instead. */
+const refusedVerbs: ReadonlyArray<{
+  readonly verb: string
+  readonly refuses: (args: Words) => boolean
+  readonly say: (args: Words) => string
+}> = [
+  { verb: "create", refuses: () => true, say: createRefusal },
+  { verb: "edit", refuses: hasBody, say: editRefusal },
+  { verb: "ready", refuses: (args) => !A.contains(args, "--undo"), say: readyRefusal },
+  { verb: "merge", refuses: (args) => !A.contains(args, "--disable-auto"), say: mergeRefusal }
+]
+
+const sameWords = A.makeEquivalence(Str.Equivalence)
+
 /** The refusal for one simple command, if it is one the hook refuses. */
 const refusalOf = (words: Words): O.Option<string> => {
   const run = program(words)
-  return O.flatMap(O.filter(A.head(run), isGh), () => {
-    const args = A.drop(run, 1)
-    const verb = A.take(
-      A.filter(withoutRepo(args), (word) => !Str.startsWith("-")(word)),
-      2
-    )
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "create"])) return O.some(createRefusal(args))
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "edit"]) && hasBody(args)) return O.some(editRefusal(args))
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "ready"]) && !A.contains(args, "--undo")) {
-      const number = O.getOrElse(
-        A.findFirst(args, (word) => /^[0-9]+$/.test(word)),
-        () => "<number>"
+  return A.head(run).pipe(
+    O.filter(isGh),
+    O.flatMap(() => {
+      const args = A.drop(run, 1)
+      const verb = A.take(
+        A.filter(withoutRepo(args), (word) => !Str.startsWith("-")(word)),
+        2
       )
-      return O.some(`A draft's prospective merge must pass before it is ready. Run bun run beep pr ready ${number}.`)
-    }
-    if (A.makeEquivalence(Str.Equivalence)(verb, ["pr", "merge"]) && !A.contains(args, "--disable-auto"))
-      return O.some(mergeRefusal(args))
-    return O.none()
-  })
+      return A.findFirst(
+        refusedVerbs,
+        (refused) => sameWords(verb, ["pr", refused.verb]) && refused.refuses(args)
+      ).pipe(O.map((refused) => refused.say(args)))
+    })
+  )
 }
 
 /**

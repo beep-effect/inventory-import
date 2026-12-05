@@ -32,6 +32,7 @@ import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from 
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { noAccount } from "@inventory/access-domain/People/AddPerson.rules"
+import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import {
@@ -119,9 +120,12 @@ const refusedAs: {
     effect: Effect.Effect<A, E, R>,
     kind: abstract new (...args: never) => unknown
   ): Effect.Effect<void, A, R> =>
-    Effect.map(Effect.flip(effect), (error) => {
-      expect(error).toBeInstanceOf(kind)
-    })
+    effect.pipe(
+      Effect.flip,
+      Effect.map((error) => {
+        expect(error).toBeInstanceOf(kind)
+      })
+    )
 )
 /** Runs `effect` and expects what it answers. */
 const reads: {
@@ -190,18 +194,35 @@ describe("people", () => {
         assertDefined(admin)
         assertDefined(editor)
         assertDefined(viewer)
-        assertTrue(O.contains(admin.email, danaAccount.email))
-        assertTrue(O.contains(editor.email, marcusAccount.email))
+        admin.email.pipe(O.contains(danaAccount.email), assertTrue)
+        editor.email.pipe(O.contains(marcusAccount.email), assertTrue)
         assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
+        const held = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          effect.pipe(as(dana), Effect.provideService(OperatorMembership, { held: true }), Effect.result)
+        const refusal = (outcome: Result.Result<unknown, unknown>) =>
+          Result.match(outcome, {
+            onFailure: (error) => (S.is(Forbidden)(error) ? error.reason : ""),
+            onSuccess: () => ""
+          })
+        const sentence =
+          "An operator cannot change memberships in Example Works (test). Ask another admin of Example Works (test) to make the change."
+        const added = yield* held(add("sam@example.test", "editor"))
+        const changed = yield* held(
+          changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "viewer" }) })
+        )
+        const removed = yield* held(removePerson(marcus.member.id))
+        expect(refusal(added)).toBe(sentence)
+        expect(refusal(changed)).toBe(sentence)
+        expect(refusal(removed)).toBe(sentence)
 
         const now = DateTime.makeUnsafe("2026-02-03T04:05:06.000Z")
         yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
         // Typed with spaces and capitals, found whatever the case the account was made with.
         const sam = yield* add("  SAM@example.TEST ", "editor").pipe(as(dana), Effect.flatMap(Effect.fromResult))
         expect([sam.name, sam.role]).toEqual(["Sam Okafor", "editor"])
-        assertTrue(O.contains(sam.email, samAccount.email))
+        sam.email.pipe(O.contains(samAccount.email), assertTrue)
         assertSome(sam.joinedAt, now)
         const people = yield* listPeople().pipe(as(dana))
         assertSome(
@@ -254,7 +275,9 @@ describe("people", () => {
         Forbidden | NotSignedIn | S.SchemaError | AddPersonProblem | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | SecureRandom.SecureRandom
       > {
-        const added = yield* add(Redacted.value(elenaAccount.email), "editor").pipe(
+        const added = yield* elenaAccount.email.pipe(
+          Redacted.value,
+          add("editor"),
           as(dana),
           Effect.flatMap(Effect.fromResult)
         )
@@ -445,17 +468,18 @@ describe("people", () => {
       })
     ]
   })
-  const demotedMeanwhile = Layer.effect(
-    PeopleStore,
-    Effect.map(PeopleStore, (real) =>
+  const demotedMeanwhile = PeopleStore.pipe(
+    Effect.map((real) =>
       PeopleStore.of({
         ...real,
         setRole: Effect.fn("TestPeopleStore.setRole")((write) =>
           Effect.andThen(real.setRole(danaDemotesMarcus), real.setRole(write))
         )
       })
-    )
-  ).pipe(Layer.provideMerge(twoAdmins))
+    ),
+    Layer.effect(PeopleStore),
+    Layer.provideMerge(twoAdmins)
+  )
 
   layer(demotedMeanwhile)("two admins making each other editors at once", (it) => {
     it.effect(
@@ -599,7 +623,9 @@ describe("people", () => {
         AccessMemoryRef | MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* removePerson(marcus.member.id).pipe(as(dana))
-        const added = yield* add(Redacted.value(marcusAccount.email), "editor").pipe(
+        const added = yield* marcusAccount.email.pipe(
+          Redacted.value,
+          add("editor"),
           as(dana),
           Effect.flatMap(Effect.fromResult)
         )

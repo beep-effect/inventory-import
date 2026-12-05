@@ -42,7 +42,7 @@ const crash = ({ cause, message }: { readonly message: string; readonly cause: C
   post(
     ReadMessage.Crashed({
       message,
-      cause: O.match(ReaderCause.encodeOption(cause), { onNone: () => [], onSome: identity })
+      cause: cause.pipe(ReaderCause.encodeOption, O.match({ onNone: () => [], onSome: identity }))
     })
   )
 
@@ -142,17 +142,23 @@ const read = Effect.fnUntraced(function* ({ file, sheet }: ReadRequest): Effect.
       FileProblem: (problem) => Effect.sync(() => refuse(problem)),
       FileMoved: (moved) =>
         Effect.sync(() =>
-          O.match(FileMoved.encodeOption(moved), {
-            onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(moved) }),
-            onSome: (error) => post(ReadMessage.Moved({ error }))
-          })
+          moved.pipe(
+            FileMoved.encodeOption,
+            O.match({
+              onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(moved) }),
+              onSome: (error) => post(ReadMessage.Moved({ error }))
+            })
+          )
         ),
       ChunkNotLoaded: (missing) =>
         Effect.sync(() =>
-          O.match(ChunkNotLoaded.encodeOption(missing), {
-            onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(missing) }),
-            onSome: (error) => post(ReadMessage.Outdated({ error }))
-          })
+          missing.pipe(
+            ChunkNotLoaded.encodeOption,
+            O.match({
+              onNone: () => crash({ message: crashedSentence(file.name), cause: Cause.fail(missing) }),
+              onSome: (error) => post(ReadMessage.Outdated({ error }))
+            })
+          )
         )
     })
   )

@@ -31,9 +31,9 @@ import { MemberKey } from "@inventory/kernel/Member"
  *
  * @category programs
  */
-export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = Effect.map(
-  Effect.serviceOption(AtomRegistry.AtomRegistry),
-  (registry) => O.flatMap(registry, (one) => one.get(memberKey))
+export const pageMemberNow: Effect.Effect<O.Option<MemberKey>> = AtomRegistry.AtomRegistry.pipe(
+  Effect.serviceOption,
+  Effect.map((registry) => O.flatMap(registry, (one) => one.get(memberKey)))
 )
 
 /**
@@ -52,11 +52,14 @@ const sentForOf = (request: HttpClientRequest.HttpClientRequest): Effect.Effect<
  * @category combinators
  */
 export const withReaderHeaders = (request: HttpClientRequest.HttpClientRequest) =>
-  Effect.map(Effect.serviceOption(AtomRegistry.AtomRegistry), (registry) =>
-    HttpClientRequest.setHeaders(
-      request,
-      browserZoneHeaders(
-        import.meta.env.DEV && O.exists(registry, (one) => one.get(readerLanguage) === readerTags.preview)
+  AtomRegistry.AtomRegistry.pipe(
+    Effect.serviceOption,
+    Effect.map((registry) =>
+      HttpClientRequest.setHeaders(
+        request,
+        browserZoneHeaders(
+          import.meta.env.DEV && O.exists(registry, (one) => one.get(readerLanguage) === readerTags.preview)
+        )
       )
     )
   )
@@ -90,12 +93,14 @@ export const ofThisPage = (client: HttpClient.HttpClient): HttpClient.HttpClient
     HttpClient.transform((response, request) => {
       const send = Effect.tap(response, (answer) => Effect.sync(() => serverAnswered(answer.status)))
       return Effect.flatMap(send, (answer) =>
-        Effect.flatMap(
-          Effect.serviceOption(AtomRegistry.AtomRegistry),
-          O.match({
-            onNone: () => Effect.succeed(answer),
-            onSome: (registry) => answeredFor({ registry, answer, request, send })
-          })
+        AtomRegistry.AtomRegistry.pipe(
+          Effect.serviceOption,
+          Effect.flatMap(
+            O.match({
+              onNone: () => Effect.succeed(answer),
+              onSome: (registry) => answeredFor({ registry, answer, request, send })
+            })
+          )
         )
       )
     })
@@ -112,25 +117,27 @@ const answeredFor = <E>(input: {
   if (answer.status !== 401) return Effect.succeed(answer)
   if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
   // Sent for nobody (the sign-in page): its answer is the page's to say.
-  return Effect.flatMap(
-    sentForOf(request),
-    O.match({
-      onNone: (): Effect.Effect<HttpClientResponse.HttpClientResponse, E> => Effect.succeed(answer),
-      onSome: (sentFor): Effect.Effect<HttpClientResponse.HttpClientResponse, E> =>
-        // After what is running now: an ask made while the registry is between two states is taken up first.
-        Effect.yieldNow.pipe(
-          Effect.andThen(onceSignedInKnown(registry)),
-          Effect.andThen(() => {
-            // Still that member (the cookie changed back meanwhile): nothing was done, and it is sent once more.
-            if (O.contains(registry.get(memberKey), sentFor)) return input.send
-            // The person switched organization: a read for the one they left is not taken here, and is sent again once
-            // the page is that member's again (never, if it is left); a write was refused before it did anything, and
-            // its refusal goes on to the write's atom, which says it as not sent (`asPressed`).
-            return request.method === "GET"
-              ? Effect.andThen(onceBackAs({ registry, key: sentFor }), input.send)
-              : Effect.succeed(answer)
-          })
-        )
-    })
+  return request.pipe(
+    sentForOf,
+    Effect.flatMap(
+      O.match({
+        onNone: (): Effect.Effect<HttpClientResponse.HttpClientResponse, E> => Effect.succeed(answer),
+        onSome: (sentFor): Effect.Effect<HttpClientResponse.HttpClientResponse, E> =>
+          // After what is running now: an ask made while the registry is between two states is taken up first.
+          Effect.yieldNow.pipe(
+            Effect.andThen(onceSignedInKnown(registry)),
+            Effect.andThen(() => {
+              // Still that member (the cookie changed back meanwhile): nothing was done, and it is sent once more.
+              if (O.contains(registry.get(memberKey), sentFor)) return input.send
+              // The person switched organization: a read for the one they left is not taken here, and is sent again once
+              // the page is that member's again (never, if it is left); a write was refused before it did anything, and
+              // its refusal goes on to the write's atom, which says it as not sent (`asPressed`).
+              return request.method === "GET"
+                ? Effect.andThen(onceBackAs({ registry, key: sentFor }), input.send)
+                : Effect.succeed(answer)
+            })
+          )
+      })
+    )
   )
 }

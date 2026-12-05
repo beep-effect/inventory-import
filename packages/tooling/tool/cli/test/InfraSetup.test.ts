@@ -239,17 +239,20 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         }
         if (asked === "cf zones list --name beep-effect.com --status active") {
           if (O.isSome(w.current.zoneFails)) return { stdout: "", stderr: w.current.zoneFails.value, code: 1 }
-          const zones = A.map(A.fromOption(w.current.zone), (id) => ({
-            name: "beep-effect.com",
-            account: w.current.zoneNamed
-              ? {
-                  id,
-                  name: A.findFirst(w.current.accounts, (one) => one.id === id).pipe(
-                    O.match({ onNone: () => "Zone holder", onSome: (one) => one.name })
-                  )
-                }
-              : { id }
-          }))
+          const zones = w.current.zone.pipe(
+            A.fromOption,
+            A.map((id) => ({
+              name: "beep-effect.com",
+              account: w.current.zoneNamed
+                ? {
+                    id,
+                    name: A.findFirst(w.current.accounts, (one) => one.id === id).pipe(
+                      O.match({ onNone: () => "Zone holder", onSome: (one) => one.name })
+                    )
+                  }
+                : { id }
+            }))
+          )
           return answer(json(zones), {})
         }
         if (Str.endsWith("cf accounts tokens verify")(asked)) {
@@ -825,10 +828,13 @@ workstationTests("infra setup: the previews' password", (it) => {
         forms,
         (line) => {
           const w = world({ accounts: productionOnly, profiles: connected })
-          return Effect.map(run(w, options({ sizes: ["staging"] }), { env: `# a comment\n\n${line}\n` }), (result) => ({
-            w,
-            result
-          }))
+          return w.pipe(
+            run(options({ sizes: ["staging"] }), { env: `# a comment\n\n${line}\n` }),
+            Effect.map((result) => ({
+              w,
+              result
+            }))
+          )
         },
         { concurrency: 1 }
       )

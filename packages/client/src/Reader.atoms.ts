@@ -46,11 +46,12 @@ export const savedReaderZone = Atom.make(O.none<DateTime.TimeZone.Named>()).pipe
  */
 export const readerFormatters = Atom.make((get) => {
   const tag = get(readerLanguage)
-  return Formatters.make(
-    O.match(get(savedReaderZone), {
+  return get(savedReaderZone).pipe(
+    O.match({
       onNone: () => Reader.make({ tag, zone: DateTime.zoneMakeNamedUnsafe(browserTimeZone()) }),
       onSome: (zone) => Reader.make({ tag, zone })
-    })
+    }),
+    Formatters.make
   )
 })
 

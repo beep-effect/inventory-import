@@ -417,9 +417,9 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       // The press's answer, with the test's clock moved on by the server's poll of the rows (25 ms) after each read of
       // the database, so the server's reads land between the steps.
       const answered = <A, E>(press: Fiber.Fiber<A, E>) =>
-        Effect.raceFirst(
-          Fiber.join(press),
-          Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), sql`SELECT 1`))
+        press.pipe(
+          Fiber.join,
+          Effect.raceFirst(TestClock.adjust("25 millis").pipe(Effect.andThen(sql`SELECT 1`), Effect.forever))
         )
 
       // Caught up within the bound: the confirm waits, then writes. The clock does not move until the rows catch up.

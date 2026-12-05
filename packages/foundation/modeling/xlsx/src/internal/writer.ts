@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -54,8 +55,8 @@ const escapeStartsAt: {
 )
 
 const entities: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
-const highSurrogate = (unit: number): boolean => unit >= 0xd800 && unit <= 0xdbff
-const lowSurrogate = (unit: number): boolean => unit >= 0xdc00 && unit <= 0xdfff
+const highSurrogate = (unit: number): boolean => Num.between(unit, { minimum: 0xd800, maximum: 0xdbff })
+const lowSurrogate = (unit: number): boolean => Num.between(unit, { minimum: 0xdc00, maximum: 0xdfff })
 
 const needsExcelEscape = (unit: number): boolean =>
   (unit < 0x20 && unit !== 0x09 && unit !== 0x0a) || unit === 0xfffe || unit === 0xffff
@@ -169,7 +170,11 @@ export const partsOf = (
     return Result.succeed(cell.format)
   })
   const styles = MutableHashMap.fromIterable(Iterable.map(formats, (format, index) => [format.id, index + 1] as const))
-  const styleOf = (id: number): number => O.getOrElse(MutableHashMap.get(styles, id), () => 0)
+  const styleOf = (id: number): number =>
+    styles.pipe(
+      MutableHashMap.get(id),
+      O.getOrElse(() => 0)
+    )
   const custom = A.filter(formats, (format) => format.id >= FIRST_CUSTOM_FORMAT)
   const numFmts = A.isReadonlyArrayEmpty(custom)
     ? ""

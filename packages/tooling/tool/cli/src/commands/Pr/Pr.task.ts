@@ -435,7 +435,9 @@ export const previewFooter = Effect.fn("Pr.footer")(function* (request: {
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | SessionSources> {
   const branch = yield* currentBranch
   const { context, notes } = yield* contextFor({ pr: request.pr, branch, base: request.base, role: "Opened" })
-  const footer = yield* renderFooter(merged(O.none(), context)).pipe(
+  const footer = yield* O.none().pipe(
+    merged(context),
+    renderFooter,
     Effect.catchTag("SchemaError", () =>
       Effect.die(Unencodable.make({ message: "the provenance footer did not encode" }))
     )

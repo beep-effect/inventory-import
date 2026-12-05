@@ -146,9 +146,9 @@ const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypo
  * @category getters
  */
 export const headline = (session: Session): string =>
-  O.getOrElse(
-    O.orElse(session.threadTitle, () => session.sessionName),
-    () => "untitled"
+  session.threadTitle.pipe(
+    O.orElse(() => session.sessionName),
+    O.getOrElse(() => "untitled")
   )
 
 /** A session's two lines in the visible list: the title in bold, then what ran it and its part. */
@@ -349,9 +349,9 @@ export const packetsOf = (paths: ReadonlyArray<string>): ReadonlyArray<Packet> =
 
 /** The key a line is found by: its T3 thread, else its harness's session; a session with neither has none. */
 const keyOf = (facts: { readonly threadId: O.Option<string>; readonly sessionId: O.Option<string> }) =>
-  O.orElse(
-    O.map(facts.threadId, (id) => `t3:${id}`),
-    () => O.map(facts.sessionId, (id) => `session:${id}`)
+  facts.threadId.pipe(
+    O.map((id) => `t3:${id}`),
+    O.orElse(() => O.map(facts.sessionId, (id) => `session:${id}`))
   )
 
 /** What a stamp knows besides the live body. */

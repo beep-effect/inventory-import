@@ -98,7 +98,7 @@ const run = ({
   inTree(
     tree,
     Effect.gen(function* () {
-      const services = yield* Layer.build(Layer.merge(standIn(baselineFails), TestConsole.layer))
+      const services = yield* standIn(baselineFails).pipe(Layer.merge(TestConsole.layer), Layer.build)
       const exit = yield* Command.runWith(Command.make("beep").pipe(Command.withSubcommands([mutantsCommand])), {
         version: "0.0.0"
       })(["mutants", "patches", ...args]).pipe(Effect.provideContext(services), Effect.result)

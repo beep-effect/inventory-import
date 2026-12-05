@@ -24,7 +24,10 @@ if (O.isSome(root)) {
     Effect.flatMap((taxonomy) =>
       BrowserHost.mount(
         Components.Explorer,
-        Effect.map(Router.currentRoute(ExplorerRoute), (route) => ({ route, taxonomy })),
+        ExplorerRoute.pipe(
+          Router.currentRoute,
+          Effect.map((route) => ({ route, taxonomy }))
+        ),
         root.value
       ).pipe(Layer.provide(BrowserRouter.layerHash({ routes: ExplorerRoute })), Layer.launch)
     ),

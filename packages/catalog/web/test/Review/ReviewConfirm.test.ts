@@ -119,12 +119,15 @@ const world = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<World
           return Deferred.await(answer)
         },
         commit: (request: { readonly payload: ConfirmRequest }) =>
-          Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-            const answer = Deferred.makeUnsafe<ImportView, Refusal>()
-            const keptAlive = O.exists(init, (given) => given.keepalive === true)
-            confirms.push({ payload: request.payload, answer, keptAlive })
-            return Deferred.await(answer)
-          })
+          FetchHttpClient.RequestInit.pipe(
+            Effect.serviceOption,
+            Effect.flatMap((init) => {
+              const answer = Deferred.makeUnsafe<ImportView, Refusal>()
+              const keptAlive = O.exists(init, (given) => given.keepalive === true)
+              confirms.push({ payload: request.payload, answer, keptAlive })
+              return Deferred.await(answer)
+            })
+          )
       }
     }
   })

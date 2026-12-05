@@ -76,10 +76,12 @@ export type AuthBackgroundTasks = NonNullable<NonNullable<BetterAuthOptions["adv
  *
  * @category converting
  */
-export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError>) =>
-  Effect.runPromise(
+export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError>) => {
+  const result = effect.pipe(
     // A refusal rejects the hook's Promise with Better Auth's own error, which it answers as a 403 with the sentence.
-    Effect.mapError(effect, (refused) =>
+    Effect.mapError((refused) =>
       HookRefused.is(refused) ? new APIError("FORBIDDEN", { message: refused.message }) : refused
     )
   )
+  return Effect.runPromise(result)
+}

@@ -346,9 +346,9 @@ export const schemaIdiomState = Effect.fn("EditHook.schemaIdiomState")(function*
   const repo = yield* Repo
   const runtime = yield* variable("XDG_RUNTIME_DIR")
   const tmp = yield* variable("TMPDIR")
-  const under = O.getOrElse(
-    O.orElse(runtime, () => tmp),
-    () => "/tmp"
+  const under = runtime.pipe(
+    O.orElse(() => tmp),
+    O.getOrElse(() => "/tmp")
   )
   const id = yield* repo.run("id", ["-u"])
   const read = yield* Uid.decodeEffect(id.stdout).pipe(Effect.option)
@@ -387,9 +387,9 @@ export const schemaIdiomHookSays = Effect.fn("EditHook.schemaIdiomHookSays")(
     if (O.isNone(edited)) return O.none()
     if (edited.value.root !== input.here) {
       const answer = yield* askItsCheckout({ hook: "schema-idiom", root: edited.value.root, payload: input.payload })
-      return O.filter(
-        O.map(answer, (answer) => answer.stdout),
-        Str.isNonEmpty
+      return answer.pipe(
+        O.map((answer) => answer.stdout),
+        O.filter(Str.isNonEmpty)
       )
     }
     const state = yield* schemaIdiomState(edited.value.root)

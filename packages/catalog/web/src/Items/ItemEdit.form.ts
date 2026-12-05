@@ -55,7 +55,7 @@ const orSay: {
 const emptyOr =
   <A>(reading: { readonly read: (text: string) => O.Option<A>; readonly sentence: string }) =>
   (text: string): Result.Result<O.Option<A>, string> =>
-    isBlank(text) ? Result.succeed(O.none()) : Result.map(orSay(reading.read(text), reading.sentence), O.some)
+    isBlank(text) ? Result.succeed(O.none()) : reading.read(text).pipe(orSay(reading.sentence), Result.map(O.some))
 
 /** What a box that may be empty shows: nothing for none. */
 const shownOrBlank = <A>(value: O.Option<A>): string =>

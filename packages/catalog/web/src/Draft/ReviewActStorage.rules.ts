@@ -182,8 +182,9 @@ export const tabHasReviewActs = (input: {
           Str.startsWith(start)(screen) &&
           Str.endsWith(end)(screen) &&
           ImportId.is(Str.slice(Str.length(start), Str.length(screen) - Str.length(end))(screen)) &&
-          O.exists(O.flatMap(storage.read(key), QueueText.decodeOption), (queue) =>
-            O.exists(queue, A.isReadonlyArrayNonEmpty)
+          storage.read(key).pipe(
+            O.flatMap(QueueText.decodeOption),
+            O.exists((queue) => O.exists(queue, A.isReadonlyArrayNonEmpty))
           )
       )
     )

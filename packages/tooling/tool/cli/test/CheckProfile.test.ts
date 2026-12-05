@@ -43,7 +43,11 @@ import {
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { inTree, json } from "./support/tree.ts"
 
-const label = (path: string) => O.getOrElse(O.map(alwaysRunMatch(path), AlwaysRunPath.alwaysRunLabel), () => "none")
+const label = (path: string) =>
+  alwaysRunMatch(path).pipe(
+    O.map(AlwaysRunPath.alwaysRunLabel),
+    O.getOrElse(() => "none")
+  )
 
 describe("the always-run list", () => {
   it("holds a file by its exact path, a folder by what is under it, and a manifest in any folder", () => {
@@ -199,7 +203,16 @@ describe("the profile of a change", () => {
     )
   })
   it("runs every job on a path it does not know: a root file, a new top folder, data in a documents folder", () => {
-    for (const path of [".oxlintrc.json", "tools/new.ts", "explorations/erp-ontology/terms.yaml", "goals/x/a.ts"]) {
+    for (const path of [
+      ".oxlintrc.json",
+      "tools/new.ts",
+      "explorations/erp-ontology/terms.yaml",
+      "goals/x/a.ts",
+      ".agents/tsconfig.json",
+      ".agents/skills/a/tool.ts",
+      "scratchpad/tsconfig.json",
+      "scratchpad/experiments/a/witness.ts"
+    ]) {
       for (const job of every) {
         const answer = profile(job, ["docs/ui.md", path])
         expect(answer.run, `${job} ${path}`).toBe(true)

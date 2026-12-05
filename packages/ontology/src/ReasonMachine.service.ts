@@ -183,7 +183,10 @@ const machine = Effect.gen(function* () {
     )
     const places = [
       // Resolved where the command runs: ROBOT runs this Java from its temporary folder.
-      ...A.fromOption(O.map(home, (where) => path.resolve(here, where, "bin", "java"))),
+      ...home.pipe(
+        O.map((where) => path.resolve(here, where, "bin", "java")),
+        A.fromOption
+      ),
       "java",
       ...A.map(A.sort(installed, Str.Order), (where) => path.join(vendorFolder, where, "bin", "java"))
     ]

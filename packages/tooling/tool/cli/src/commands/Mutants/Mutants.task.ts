@@ -197,7 +197,7 @@ export const MutantsFinding = S.TaggedUnion({
         ),
       Ran: ({ key: name, found, took: t, verdict, said }) =>
         out(
-          `${Str.padEnd(36)(name)} ${Str.padEnd(8)(trialClassWords(found))} ${Str.padStart(7)(inSeconds(t, 1))}s  ${Str.padEnd(11)(verdictWords(verdict))} ${short(said, 120)}`
+          `${Str.padEnd(36)(name)} ${Str.padEnd(8)(trialClassWords(found))} ${t.pipe(inSeconds(1), Str.padStart(7))}s  ${Str.padEnd(11)(verdictWords(verdict))} ${short(said, 120)}`
         ),
       Counted: ({ label, counts }) =>
         out(
@@ -208,7 +208,7 @@ export const MutantsFinding = S.TaggedUnion({
         ),
       TargetCounted: (t) =>
         out(
-          `  ${Str.padEnd(12)(t.target)} ${Str.padStart(3)(`${t.mutants}`)} mutants  rule ${Str.padStart(3)(`${t.rule}`)}  proof ${Str.padStart(3)(`${t.proof}`)}  story ${Str.padStart(3)(`${t.story}`)}  neither ${t.neither}  timeout ${t.timeout}  test time ${Str.padStart(8)(inSeconds(t.testTime, 1))} s  longest ${Str.padStart(7)(inSeconds(t.longest, 1))} s`
+          `  ${Str.padEnd(12)(t.target)} ${Str.padStart(3)(`${t.mutants}`)} mutants  rule ${Str.padStart(3)(`${t.rule}`)}  proof ${Str.padStart(3)(`${t.proof}`)}  story ${Str.padStart(3)(`${t.story}`)}  neither ${t.neither}  timeout ${t.timeout}  test time ${t.testTime.pipe(inSeconds(1), Str.padStart(8))} s  longest ${t.longest.pipe(inSeconds(1), Str.padStart(7))} s`
         ),
       Wall: ({ took: t, before, after }) => out(`wall ${inSeconds(t, 0)} s; load before ${before}, after ${after}`),
       Improved: ({ keys: better }) =>
@@ -1244,7 +1244,10 @@ const selectionFlags = (flags: MutantsFlags): ReadonlyArray<readonly [string, Mu
   A.flatten([
     flags.all ? [["--all", MutantSelection.All()] as const] : [],
     flags.sample ? [["--sample", MutantSelection.Sample()] as const] : [],
-    A.map(O.toArray(flags.only), (only) => ["--only", MutantSelection.Only({ keys: keysIn(only) })] as const),
+    flags.only.pipe(
+      O.toArray,
+      A.map((only) => ["--only", MutantSelection.Only({ keys: keysIn(only) })] as const)
+    ),
     flags.list ? [["--list", MutantSelection.List()] as const] : []
   ])
 
@@ -1711,8 +1714,9 @@ export const mutants: {
       )
     ])
     const trialFor = (m: Mutant): Trial =>
-      O.getOrElse(HashMap.get(trials, m.key), () =>
-        Trial.cases.NoResult.make({ key: m.key, took: Duration.zero, notes: ["not run"] })
+      trials.pipe(
+        HashMap.get(m.key),
+        O.getOrElse(() => Trial.cases.NoResult.make({ key: m.key, took: Duration.zero, notes: ["not run"] }))
       )
 
     yield* repo.write(repo.join(home, "results.tsv"), trialTable(chosen, trialFor))

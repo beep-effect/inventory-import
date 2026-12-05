@@ -416,9 +416,9 @@ export const checkRunIn = Effect.fn("Check.run")(function* (input: {
           a.name < b.name ? 1 : a.name > b.name ? -1 : 0
         )
       )
-      output = O.getOrElse(
-        O.map(latest, (entry) => entry.path),
-        () => output
+      output = latest.pipe(
+        O.map((entry) => entry.path),
+        O.getOrElse(() => output)
       )
     }
     yield* repo.text(output).pipe(

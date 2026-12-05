@@ -234,7 +234,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, undo: 1, madeOn: 0, sawUndone: 0, next: noLevel, below: "" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, row }).pipe(Effect.flip), CurrentActor, actor))
+   * const after = decide(command)({ life, row }).pipe(Effect.flip, Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after._tag // => "NotYourStep"
    * ```
@@ -271,7 +271,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, undo: 1, madeOn: 0, sawUndone: 0, next: noLevel, below: "" })
-   * const after = Effect.runSync(Effect.provideService(decide({ life, row }, command).pipe(Effect.flip), CurrentActor, actor))
+   * const after = decide({ life, row }, command).pipe(Effect.flip, Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after._tag // => "NotYourStep"
    * ```

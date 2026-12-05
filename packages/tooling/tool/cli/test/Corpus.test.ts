@@ -653,9 +653,9 @@ describe("the corpus reader, the graph", () => {
       A.map(
         A.filter(graph.edges, Edge.guards.Body),
         (edge) =>
-          `${edge.from}:${edge.line} -> ${edge.to}${O.getOrElse(
-            O.map(edge.anchor, (anchor) => `#${anchor}`),
-            () => ""
+          `${edge.from}:${edge.line} -> ${edge.to}${edge.anchor.pipe(
+            O.map((anchor) => `#${anchor}`),
+            O.getOrElse(() => "")
           )}`
       )
     ).toEqual(["docs/a.md:5 -> docs/sub/b.md#x", "docs/sub/b.md:1 -> docs/a.md"])
@@ -700,7 +700,7 @@ describe("docs graph", () => {
         Effect.gen(function* () {
           yield* onMain()
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* Effect.provideContext(Effect.map(docsGraph(), render(GraphFinding.graphSentence)), corpus)
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       expect(report.failed).toBe(false)
@@ -732,7 +732,7 @@ describe("docs graph", () => {
           yield* repo.remove(repo.join(repo.root, "goals/g/SPEC.md"))
           yield* repo.write(repo.join(repo.root, "docs/new.md"), "---\ntype: Note\n---\n\n[spec](../goals/g/SPEC.md)\n")
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* Effect.provideContext(Effect.map(docsGraph(), render(GraphFinding.graphSentence)), corpus)
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       expect(A.drop(ourWords(printed(report)), 1)).toEqual([
@@ -760,7 +760,7 @@ describe("docs graph", () => {
           yield* fs.symlink("sub", repo.join(repo.root, "docs/linkdir.md"))
           yield* onMain()
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* Effect.provideContext(Effect.map(docsGraph(), render(GraphFinding.graphSentence)), corpus)
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       expect(report.failed).toBe(false)

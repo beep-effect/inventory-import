@@ -28,7 +28,7 @@ export const codexParserVersion = ParserVersion.make("codex@2")
 
 const unknown = UnknownSetting.make({})
 const recorded = (value: O.Option<string>) =>
-  O.match(O.filter(value, Str.isNonEmpty), { onNone: () => unknown, onSome: (value) => KnownText.make({ value }) })
+  value.pipe(O.filter(Str.isNonEmpty), O.match({ onNone: () => unknown, onSome: (value) => KnownText.make({ value }) }))
 
 /**
  * Read a Codex session from its captured state, history and rollout evidence.
@@ -54,11 +54,13 @@ export const parseCodex = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): Date
         ? Result.fail(unread(part)(`${bad} Codex rollout records could not be decoded as JSON`))
         : Result.succeed(O.none<{ readonly thread: CodexThread; readonly segment: TranscriptPart["segment"] }>())
     }
-    const page = O.filter(
-      O.flatMap(text, CodexPage.decodeUnknownOption),
-      (value) =>
-        codexThreadOf(part.segment.file) === value.thread.id &&
-        A.every(value.rows, (row) => (row.thread_id ?? row.id ?? row.parent_thread_id) === value.thread.id)
+    const page = text.pipe(
+      O.flatMap(CodexPage.decodeUnknownOption),
+      O.filter(
+        (value) =>
+          codexThreadOf(part.segment.file) === value.thread.id &&
+          A.every(value.rows, (row) => (row.thread_id ?? row.id ?? row.parent_thread_id) === value.thread.id)
+      )
     )
     return O.match(page, {
       onSome: ({ thread }) => Result.succeed(O.some({ thread, segment: part.segment })),

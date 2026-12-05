@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import { skuPattern } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
-import { longCopies, repeatSample } from "./LongSample.rules.ts"
+import { heldSamples, longCopies, repeatSample } from "./LongSample.rules.ts"
 import { loadSampleItems } from "./SampleItems.layer.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./ScratchItems.layer.ts"
 import { ItemSample } from "./ScratchItems.query.ts"
@@ -48,7 +48,7 @@ it.effect(
     for (const copy of R.values(byCopy)) expect(repeats(A.map(copy, (item) => item.name))).toBe(heldRepeats)
     expect(repeats(A.map(long, (item) => item.name))).toBe(heldRepeats * 97)
     const owner = HashMap.fromIterable(A.map(long, (item) => [item.name, copyOf(item)] as const))
-    expect(A.every(long, (item) => O.getOrUndefined(HashMap.get(owner, item.name)) === copyOf(item))).toBe(true)
+    expect(A.every(long, (item) => owner.pipe(HashMap.get(item.name), O.getOrUndefined) === copyOf(item))).toBe(true)
     // Every row decodes as a stored item, and the sums are 97 times the messy sample's.
     const items = S.Array(StoredItem)
     const encoded = yield* S.encodeEffect(items)(long)
@@ -68,6 +68,18 @@ it.effect(
 it("repeats nothing from no rows", () => {
   expect(repeatSample([], 3)).toEqual([])
 })
+
+it.effect(
+  "the store holds the two files as read and the long sample made from the messy one",
+  Effect.fnUntraced(function* () {
+    const files = yield* loadSampleItems()
+    const held = heldSamples(files, 3)
+    expect(held.Messy).toBe(files.Messy)
+    expect(held.Clean).toBe(files.Clean)
+    expect(held.Long).toEqual(repeatSample(files.Messy, 3))
+    expect(heldSamples(3)(files).Long).toHaveLength(3 * files.Messy.length)
+  })
+)
 
 layer(scratchItemsLayer)("the long sample through the query", (it) => {
   it.effect(

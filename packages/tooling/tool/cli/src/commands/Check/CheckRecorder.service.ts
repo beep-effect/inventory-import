@@ -194,35 +194,41 @@ const recordsRun = (env: RecorderEnvironment): boolean => O.isNone(env.recordedB
 
 /** A sentence for whatever a recorder step failed with. */
 const causeText = (cause: Cause.Cause<unknown>): string =>
-  O.match(Cause.findErrorOption(cause), {
-    onNone: () =>
-      cause.pipe(
-        Cause.pretty,
-        Str.split("\n"),
-        A.head,
-        O.getOrElse(() => "an unknown failure")
-      ),
-    onSome: (error) =>
-      P.hasProperty(error, "message") && P.isString(error.message) && Str.isNonEmpty(error.message)
-        ? error.message
-        : Formatter.format(error)
-  })
+  cause.pipe(
+    Cause.findErrorOption,
+    O.match({
+      onNone: () =>
+        cause.pipe(
+          Cause.pretty,
+          Str.split("\n"),
+          A.head,
+          O.getOrElse(() => "an unknown failure")
+        ),
+      onSome: (error) =>
+        P.hasProperty(error, "message") && P.isString(error.message) && Str.isNonEmpty(error.message)
+          ? error.message
+          : Formatter.format(error)
+    })
+  )
 
 /** How a run ended, from its exit: a check's failure keeps its exit code. */
 const outcomeOf = <A, E>(exit: Exit.Exit<A, E>): RunOutcome =>
   Exit.match(exit, {
     onSuccess: () => RunOutcome.cases.Passed.make({}),
     onFailure: (cause) =>
-      O.match(Cause.findErrorOption(cause), {
-        onSome: (error) =>
-          CheckRunFailed.is(error)
-            ? RunOutcome.cases.Failed.make({ code: error.code })
-            : RunOutcome.cases.Stopped.make({ message: causeText(cause) }),
-        onNone: () =>
-          Cause.hasInterruptsOnly(cause)
-            ? RunOutcome.cases.Interrupted.make({})
-            : RunOutcome.cases.Stopped.make({ message: causeText(cause) })
-      })
+      cause.pipe(
+        Cause.findErrorOption,
+        O.match({
+          onSome: (error) =>
+            CheckRunFailed.is(error)
+              ? RunOutcome.cases.Failed.make({ code: error.code })
+              : RunOutcome.cases.Stopped.make({ message: causeText(cause) }),
+          onNone: () =>
+            Cause.hasInterruptsOnly(cause)
+              ? RunOutcome.cases.Interrupted.make({})
+              : RunOutcome.cases.Stopped.make({ message: causeText(cause) })
+        })
+      )
   })
 
 /** Says once, on standard error, that the run was not recorded and why; the run goes on as it is. */
@@ -255,12 +261,10 @@ const recorderAt = Effect.fnUntraced(function* (input: {
   /** The folder the host's records go in: the given one, or `<cache home>/beep/check-records`. */
   const folderOf = (env: RecorderEnvironment): O.Option<string> =>
     O.orElse(input.folder, () =>
-      O.map(
-        O.orElse(
-          O.filter(env.cacheHome, (home) => path.isAbsolute(home)),
-          () => O.map(env.home, (home) => path.join(home, ".cache"))
-        ),
-        (cache) => path.join(cache, "beep", "check-records")
+      env.cacheHome.pipe(
+        O.filter((home) => path.isAbsolute(home)),
+        O.orElse(() => O.map(env.home, (home) => path.join(home, ".cache"))),
+        O.map((cache) => path.join(cache, "beep", "check-records"))
       )
     )
 
@@ -383,7 +387,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     const begun = yield* startedLine({ start, env }).pipe(
       Effect.tap((started) => append({ folder: folder.value, line: started })),
       Effect.asSome,
-      Effect.catchCause((cause) => Effect.as(notRecorded("This run")(cause), O.none<CheckRecordLine.Started>()))
+      Effect.catchCause((cause) => cause.pipe(notRecorded("This run"), Effect.as(O.none<CheckRecordLine.Started>())))
     )
     if (O.isNone(begun)) return yield* restore(self)
     const started = begun.value
@@ -444,9 +448,9 @@ export class CheckRecorder extends Context.Service<CheckRecorder, CheckRecorderS
     CheckRecorder,
     never,
     FileSystem.FileSystem | Path.Path | Repo | HostBudget | ProcessMeter | ProcessTable
-  > = Layer.effect(
-    CheckRecorder,
-    Effect.map(recorderAt({ folder: O.none(), host: Os.hostname(), limit: recordLimit }), CheckRecorder.of)
+  > = recorderAt({ folder: O.none(), host: Os.hostname(), limit: recordLimit }).pipe(
+    Effect.map(CheckRecorder.of),
+    Layer.effect(CheckRecorder)
   )
 
   /**
@@ -463,12 +467,9 @@ export class CheckRecorder extends Context.Service<CheckRecorder, CheckRecorderS
     never,
     FileSystem.FileSystem | Path.Path | Repo | HostBudget | ProcessMeter | ProcessTable
   > =>
-    Layer.effect(
-      CheckRecorder,
-      Effect.map(
-        recorderAt({ folder: O.some(input.folder), host: input.host, limit: input.limit ?? recordLimit }),
-        CheckRecorder.of
-      )
+    recorderAt({ folder: O.some(input.folder), host: input.host, limit: input.limit ?? recordLimit }).pipe(
+      Effect.map(CheckRecorder.of),
+      Layer.effect(CheckRecorder)
     )
 
   /**
@@ -506,7 +507,7 @@ export const recordedAs: {
    * import { CheckRecorder, recordedAs } from "./CheckRecorder.service.ts"
    *
    * const start = RunStart.make({ subject: RunSubject.cases.Packages.make({}), args: [], where: O.none() })
-   * Effect.runSync(Effect.provide(Effect.succeed(4).pipe(recordedAs(start)), CheckRecorder.layerNone))
+   * Effect.succeed(4).pipe(recordedAs(start), Effect.provide(CheckRecorder.layerNone), Effect.runSync)
    * // => 4
    * ```
    */
@@ -523,13 +524,17 @@ export const recordedAs: {
    * import { CheckRecorder, recordedAs } from "./CheckRecorder.service.ts"
    *
    * const start = RunStart.make({ subject: RunSubject.cases.Packages.make({}), args: [], where: O.none() })
-   * Effect.runSync(Effect.provide(recordedAs(Effect.succeed(5), start), CheckRecorder.layerNone))
+   * const work = Effect.succeed(5)
+   * recordedAs(work, start).pipe(Effect.provide(CheckRecorder.layerNone), Effect.runSync)
    * // => 5
    * ```
    */
   <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R | CheckRecorder>
 } = dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R | CheckRecorder> =>
-  Effect.flatMap(Effect.service(CheckRecorder), (recorder) => recorder.recorded(self, start))
+  CheckRecorder.pipe(
+    Effect.service,
+    Effect.flatMap((recorder) => recorder.recorded(self, start))
+  )
 )
 
 /**
@@ -551,7 +556,7 @@ export const recordedWhenGiven: {
    * import { recordedWhenGiven } from "./CheckRecorder.service.ts"
    *
    * const start = RunStart.make({ subject: RunSubject.cases.Proofs.make({ nightly: false }), args: [], where: O.none() })
-   * Effect.runSync(Effect.succeed(6).pipe(recordedWhenGiven(start)))
+   * Effect.succeed(6).pipe(recordedWhenGiven(start), Effect.runSync)
    * // => 6
    * ```
    */
@@ -568,14 +573,15 @@ export const recordedWhenGiven: {
    * import { recordedWhenGiven } from "./CheckRecorder.service.ts"
    *
    * const start = RunStart.make({ subject: RunSubject.cases.Proofs.make({ nightly: false }), args: [], where: O.none() })
-   * Effect.runSync(recordedWhenGiven(Effect.succeed(7), start))
+   * const program = Effect.succeed(7)
+   * recordedWhenGiven(program, start).pipe(Effect.runSync)
    * // => 7
    * ```
    */
   <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R>
 } = dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, start: RunStart): Effect.Effect<A, E, R> =>
-  Effect.flatMap(
-    Effect.serviceOption(CheckRecorder),
-    O.match({ onNone: () => self, onSome: (recorder) => recorder.recorded(self, start) })
+  CheckRecorder.pipe(
+    Effect.serviceOption,
+    Effect.flatMap(O.match({ onNone: () => self, onSome: (recorder) => recorder.recorded(self, start) }))
   )
 )

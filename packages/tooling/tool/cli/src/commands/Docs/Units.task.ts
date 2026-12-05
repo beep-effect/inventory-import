@@ -73,7 +73,10 @@ export const enrolledHistory = Effect.fn("units.history")(function* (
   const shallow = yield* git("rev-parse", "--is-shallow-repository").pipe(Effect.map(Str.trim))
   if (shallow !== "false") return yield* problem("Units require full first-parent history.")
   const main = yield* git("rev-parse", "refs/remotes/origin/main").pipe(Effect.map(Str.trim))
-  const merge = yield* CommitId.decodeEffect(O.getOrElse(input.merge, () => main))
+  const merge = yield* input.merge.pipe(
+    O.getOrElse(() => main),
+    CommitId.decodeEffect
+  )
   const history = yield* git("rev-list", "--first-parent", main).pipe(Effect.map(Str.trim), Effect.map(Str.split("\n")))
   const offset = A.findFirstIndex(history, (sha) => sha === merge)
   if (O.isNone(offset)) return yield* problem("Merge is outside first-parent main.")

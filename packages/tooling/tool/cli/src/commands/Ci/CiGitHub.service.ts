@@ -1,6 +1,7 @@
 /**
  * What the `ci` steps ask GitHub, through `gh`: the last passing push of CI on a branch, a pull request's comments and
- * the writing of one, the open issues with a label and the opening of one. Every call a `ci` step makes to GitHub goes
+ * the writing of one, the open issues with a label and the opening of one, and, for the census, the checkout's
+ * repository, the completed runs of `ci.yml` made in a window and a run's jobs. Every call a `ci` step makes to GitHub goes
  * through this one service, so a test stands in for it and no test writes to GitHub.
  *
  * **Details**
@@ -26,6 +27,9 @@ import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { spanQuery } from "./Census.rules.ts"
+import type { WorkflowJob } from "./Census.schema.ts"
+import { CensusSpan, JobsPage, RunsPage, SpanListing } from "./Census.schema.ts"
 import { IssueComment, OpenIssue } from "./Ci.schema.ts"
 import { PullRequestLabels } from "./Hold.schema.ts"
 
@@ -172,6 +176,54 @@ export declare namespace NewIssue {
   }
 }
 
+/**
+ * The completed runs of `ci.yml` made in a window
+ *
+ * @category models
+ */
+export class RunsQuery extends S.Opaque<RunsQuery, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    span: CensusSpan.pipe(S.annotateKey({ description: "The window the runs were made in" }))
+  }).pipe($I.annotate("RunsQuery", { description: "The completed runs of ci.yml made in a window" }))
+) {}
+
+export declare namespace RunsQuery {
+  /**
+   * `RunsQuery` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly repository: string
+    readonly span: CensusSpan.Encoded
+  }
+}
+
+/**
+ * A run of a repository
+ *
+ * @category models
+ */
+export class RunRef extends S.Opaque<RunRef, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    id: S.Int.pipe(S.annotateKey({ description: "The run's id" }))
+  }).pipe($I.annotate("RunRef", { description: "A run of a repository" }))
+) {}
+
+export declare namespace RunRef {
+  /**
+   * `RunRef` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly repository: string
+    readonly id: number
+  }
+}
+
 interface PassingPushQuery {
   readonly branch: string
   readonly limit: number
@@ -197,6 +249,12 @@ export interface CiGitHubShape {
   readonly openWithLabel: (query: LabelQuery) => Effect.Effect<ReadonlyArray<OpenIssue>, RepoError>
   /** Opens an issue with one label. */
   readonly openIssue: (issue: NewIssue) => Effect.Effect<void, RepoError>
+  /** The checkout's repository, `<owner>/<name>`, as `gh repo view` names it. */
+  readonly repository: Effect.Effect<string, RepoError>
+  /** The completed runs of `ci.yml` made in a window, every page, with the count GitHub gives for the query. */
+  readonly runsIn: (query: RunsQuery) => Effect.Effect<SpanListing, RepoError>
+  /** A run's jobs, every page of a hundred, for its latest attempt. */
+  readonly jobsOf: (run: RunRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
 }
 
 /**
@@ -248,6 +306,13 @@ const OpenIssueFromWire = IssueOnWire.pipe(
     )
   }))
 )
+
+/** What `gh repo view --json nameWithOwner` prints. */
+class RepositoryName extends S.Opaque<RepositoryName, { readonly brand: unique symbol }>()(
+  S.Struct({ nameWithOwner: repository }).pipe(
+    $I.annotate("RepositoryName", { description: "The repository gh repo view names" })
+  )
+) {}
 
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
@@ -418,6 +483,71 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       yield* send({ step, method: "POST", path: `repos/${issue.repository}/issues`, document })
     })
 
+    const repository: CiGitHubShape["repository"] = Effect.gen(function* () {
+      const step = "Naming the checkout's repository"
+      const said = yield* gh({ step, args: ["repo", "view", "--json", "nameWithOwner"], stdin: "" })
+      const named = yield* S.decodeEffect(S.fromJsonString(RepositoryName))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+      return named.nameWithOwner
+    }).pipe(Effect.withSpan("CiGitHub.repository"))
+
+    const runsIn: CiGitHubShape["runsIn"] = Effect.fn("CiGitHub.runsIn")(function* (
+      query: RunsQuery
+    ): Effect.fn.Return<SpanListing, RepoError> {
+      const step = `Listing the completed runs of ci.yml made ${spanQuery(query.span)}`
+      const said = yield* gh({
+        step,
+        args: [
+          "api",
+          "-X",
+          "GET",
+          `repos/${query.repository}/actions/workflows/ci.yml/runs`,
+          "-f",
+          `created=${spanQuery(query.span)}`,
+          "-f",
+          "status=completed",
+          "-f",
+          "per_page=100",
+          "--paginate",
+          "--slurp"
+        ],
+        stdin: ""
+      })
+      const pages = yield* S.decodeEffect(RunsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+      return SpanListing.make({
+        span: query.span,
+        total: A.reduce(pages, 0, (most, page) => Math.max(most, page.total_count)),
+        runs: A.flatMap(pages, (page) => page.workflow_runs)
+      })
+    })
+
+    const jobsOf: CiGitHubShape["jobsOf"] = Effect.fn("CiGitHub.jobsOf")(function* (
+      run: RunRef
+    ): Effect.fn.Return<ReadonlyArray<WorkflowJob>, RepoError> {
+      const step = `Reading the jobs of run ${run.id}`
+      const said = yield* gh({
+        step,
+        args: [
+          "api",
+          "-X",
+          "GET",
+          `repos/${run.repository}/actions/runs/${run.id}/jobs`,
+          "-f",
+          "per_page=100",
+          "--paginate",
+          "--slurp"
+        ],
+        stdin: ""
+      })
+      const pages = yield* S.decodeEffect(JobsPage.pipe(S.Array, S.fromJsonString))(said).pipe(
+        Effect.mapError(ghUndecoded(step))
+      )
+      return A.flatMap(pages, (page) => page.jobs)
+    })
+
     return CiGitHub.of({
       passingPushHeads,
       pullRequestLabels,
@@ -425,7 +555,10 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       editComment,
       addComment,
       openWithLabel,
-      openIssue
+      openIssue,
+      repository,
+      runsIn,
+      jobsOf
     })
   })
 )

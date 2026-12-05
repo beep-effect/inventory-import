@@ -62,7 +62,10 @@ const heldRevision: {
   (id: ImportId): (get: Atom.AtomContext) => O.Option<number>
   (get: Atom.AtomContext, id: ImportId): O.Option<number>
 } = dual(2, (get: Atom.AtomContext, id: ImportId): O.Option<number> =>
-  O.map(AsyncResult.value(get(importViewOf(id))), (view) => view.revision)
+  get(importViewOf(id)).pipe(
+    AsyncResult.value,
+    O.map((view) => view.revision)
+  )
 )
 
 /** True when the two are the same member of the same organization. */
@@ -201,7 +204,12 @@ const send = Effect.fnUntraced(function* (input: {
   // The press's own id, made once here and sent again with any retry of this request, and what the view the screen
   // holds names of the import (its last change, and what a confirm would do): the catalog's model refuses a confirm
   // of anything else than the screen was shown.
-  const named = pressOf(O.flatMap(importViewOf(id).peek(registry), (view) => view.press))
+  const named = importViewOf(id)
+    .peek(registry)
+    .pipe(
+      O.flatMap((view) => view.press),
+      pressOf
+    )
   yield* ConfirmRequest.makeEffect({
     commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
     seen: named.seen,
@@ -230,42 +238,45 @@ const send = Effect.fnUntraced(function* (input: {
           if (onScreen) navigate(importAddress(view.id, "result"), { replace: false })
         },
         onFailure: (cause) =>
-          O.match(failureOf(cause), {
-            // Cut off (the page's runtime let go): nothing is said, and the import's picture says what was written.
-            onNone: failed,
-            onSome: (error) => {
-              if (DraftMoved.is(error)) {
-                // The import, or a stored item the confirm compares with, changed since this screen read it: both
-                // reads are taken anew. Past the revision the confirm named, the newer picture is one after it at
-                // least; still at it, only a stored item changed, and the server's words name it.
-                importViewOf(id).askAgain(registry, O.none())
-                if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
-                return error.revision > revision
-                  ? heldBackUntil({ registry, id, until: revision + 1, accepts: [], said: O.none() })
-                  : heldBackUntil({ registry, id, until: revision, accepts: [], said: O.some(error.reason) })
+          cause.pipe(
+            failureOf,
+            O.match({
+              // Cut off (the page's runtime let go): nothing is said, and the import's picture says what was written.
+              onNone: failed,
+              onSome: (error) => {
+                if (DraftMoved.is(error)) {
+                  // The import, or a stored item the confirm compares with, changed since this screen read it: both
+                  // reads are taken anew. Past the revision the confirm named, the newer picture is one after it at
+                  // least; still at it, only a stored item changed, and the server's words name it.
+                  importViewOf(id).askAgain(registry, O.none())
+                  if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
+                  return error.revision > revision
+                    ? heldBackUntil({ registry, id, until: revision + 1, accepts: [], said: O.none() })
+                    : heldBackUntil({ registry, id, until: revision, accepts: [], said: O.some(error.reason) })
+                }
+                if (AcceptsTakenBack.is(error)) {
+                  const accepts = error.accepts
+                  const sentence = acceptsSentenceFor(registry.get(readerWording))(accepts)
+                  void toast.error(
+                    onlyAccepts(accepts)
+                      ? sayNotice(ReviewNotice.cases.AcceptTitle.make({ count: accepts.length }))
+                      : sayNotice(ReviewNotice.cases.DecisionTitle.make({ count: accepts.length })),
+                    {
+                      description: onlyAccepts(accepts)
+                        ? sayNotice(ReviewNotice.cases.Accepted.make({ accepts: sentence }))
+                        : sayNotice(ReviewNotice.cases.Decisions.make({ accepts: sentence }))
+                    }
+                  )
+                  heldBackUntil({ registry, id, until: revision, accepts, said: O.none() })
+                  return askAgain()
+                }
+                // Closed already, or the answer was lost: said, and the import's picture says what was written.
+                const reader = registry.get(readerWording)
+                toastError(error, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
+                failed()
               }
-              if (AcceptsTakenBack.is(error)) {
-                const accepts = error.accepts
-                const sentence = acceptsSentenceFor(registry.get(readerWording))(accepts)
-                void toast.error(
-                  onlyAccepts(accepts)
-                    ? sayNotice(ReviewNotice.cases.AcceptTitle.make({ count: accepts.length }))
-                    : sayNotice(ReviewNotice.cases.DecisionTitle.make({ count: accepts.length })),
-                  {
-                    description: onlyAccepts(accepts)
-                      ? sayNotice(ReviewNotice.cases.Accepted.make({ accepts: sentence }))
-                      : sayNotice(ReviewNotice.cases.Decisions.make({ accepts: sentence }))
-                  }
-                )
-                heldBackUntil({ registry, id, until: revision, accepts, said: O.none() })
-                return askAgain()
-              }
-              // Closed already, or the answer was lost: said, and the import's picture says what was written.
-              const reader = registry.get(readerWording)
-              toastError(error, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
-              failed()
-            }
-          })
+            })
+          )
       })
     )
   )

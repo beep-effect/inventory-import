@@ -117,14 +117,14 @@ export const inTree: {
 export const repoRunLayer = (
   run: (...input: Parameters<Repo["Service"]["run"]>) => ReturnType<Repo["Service"]["run"]>
 ) =>
-  Layer.effect(
-    Repo,
-    Effect.map(Repo, (repo) =>
+  Repo.pipe(
+    Effect.map((repo) =>
       Repo.of({
         ...repo,
         run: dual((args) => P.isString(args[0]), run)
       })
-    )
+    ),
+    Layer.effect(Repo)
   )
 
 /** The word a test writes before a line for the stream it goes to. */

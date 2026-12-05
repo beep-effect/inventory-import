@@ -178,7 +178,7 @@ describe("the file system of a folder", () => {
 
 describe("the hook's old folders", () => {
   const now = DateTime.makeUnsafe("2099-01-01T12:00:00Z")
-  const hoursAgo = (hours: number) => O.some(DateTime.subtract(now, { hours }))
+  const hoursAgo = (hours: number) => now.pipe(DateTime.subtract({ hours }), O.some)
   const clone = LegacyFolder.make({
     kind: "Clone",
     folder: "/work/tmp/beep-pre-push-AbC123",
@@ -893,9 +893,9 @@ describe("the steps' temporary folders", () => {
         const judged = A.map(
           found.temporary,
           (each) =>
-            `${path.basename(each.folder)}:${O.getOrElse(
-              O.map(each.verdict, (verdict) => verdict.state),
-              () => "none"
+            `${path.basename(each.folder)}:${each.verdict.pipe(
+              O.map((verdict) => verdict.state),
+              O.getOrElse(() => "none")
             )}`
         )
         deepStrictEqual(A.sort(judged, Order.String), ["dd:Dead", "ee:Live", "gg:none", "hh:none", "zz:Unknown"])

@@ -204,10 +204,18 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
       const first = A.reduce(kept, HashMap.empty<number, number>(), (rows, row, index) =>
         row.number > extent.row || HashMap.has(rows, row.number) ? rows : HashMap.set(rows, row.number, index)
       )
-      const selected = A.filter(kept, (row, index) => O.exists(HashMap.get(first, row.number), (at) => at === index))
+      const selected = A.filter(kept, (row, index) =>
+        first.pipe(
+          HashMap.get(row.number),
+          O.exists((at) => at === index)
+        )
+      )
       const rows = A.makeBy(extent.row, (index): GridRow => {
         const rowNumber = index + 1
-        const row = O.flatMap(HashMap.get(first, rowNumber), (index) => A.get(kept, index))
+        const row = first.pipe(
+          HashMap.get(rowNumber),
+          O.flatMap((index) => A.get(kept, index))
+        )
         function* cells(): Generator<Cell> {
           let column = 0
           if (O.isSome(row)) {
@@ -251,10 +259,13 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
         notShown,
         { codes: Chunk.empty<string>(), counts: HashMap.empty<string, number>() },
         ({ codes, counts }, code) =>
-          O.match(HashMap.get(counts, code), {
-            onNone: () => ({ codes: Chunk.append(codes, code), counts: HashMap.set(counts, code, 1) }),
-            onSome: (count) => ({ codes, counts: HashMap.set(counts, code, count + 1) })
-          })
+          counts.pipe(
+            HashMap.get(code),
+            O.match({
+              onNone: () => ({ codes: Chunk.append(codes, code), counts: HashMap.set(counts, code, 1) }),
+              onSome: (count) => ({ codes, counts: HashMap.set(counts, code, count + 1) })
+            })
+          )
       )
       const notes = [
         ...A.match(unreadable, {
@@ -266,15 +277,18 @@ export const readXlsx = Effect.fn("Spreadsheet.readXlsx")(function* (input: {
             )
           ]
         }),
-        ...A.map(Chunk.toReadonlyArray(formats.codes), (code) => {
-          const cells = HashMap.getUnsafe(formats.counts, code)
-          return Note.make({
-            kind: "FormatNotShown",
-            level: "Info",
-            message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
-            rows: []
+        ...formats.codes.pipe(
+          Chunk.toReadonlyArray,
+          A.map((code) => {
+            const cells = HashMap.getUnsafe(formats.counts, code)
+            return Note.make({
+              kind: "FormatNotShown",
+              level: "Info",
+              message: `${plural(cells, "cell has", "cells have")} the number format ${code}, which is not shown here as Excel shows it; the stored ${cells === 1 ? "value was" : "values were"} read.`,
+              rows: []
+            })
           })
-        })
+        )
       ]
       const merges: Array<MergedRange> = A.map(sheet.merges, (range) => ({
         firstRow: range.first.row,

@@ -21,20 +21,27 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { externalDirectory } from "./RawFolder.task.ts"
+import { $I } from "./internal/identity.ts"
 
-const processIdentityFields = {
-  pid: S.Int.check(S.isGreaterThan(0)),
-  startTicks: S.String.check(S.isPattern(/^\d+$/))
+class ProcessIdentity extends S.Opaque<ProcessIdentity, { readonly brand: unique symbol }>()(
+  S.Struct({
+    pid: S.Int.check(S.isGreaterThan(0)).pipe(S.annotateKey({ description: "The process ID" })),
+    startTicks: S.String.check(S.isPattern(/^\d+$/)).pipe(
+      S.annotateKey({ description: "The process start time in clock ticks since boot, which tells a reused ID apart" })
+    )
+  }).pipe(
+    $I.annotate("ProcessIdentity", { description: "One process, told apart from a later one that reuses its ID" })
+  )
+) {}
+declare namespace ProcessIdentity {
+  export interface Encoded {
+    readonly pid: number
+    readonly startTicks: string
+  }
 }
 const LockReceiptFromJson = S.fromJsonString(
-  S.Struct({
-    boot: S.NonEmptyString,
-    owner: S.Struct(processIdentityFields),
-    browser: S.optionalKey(S.Struct(processIdentityFields))
-  })
+  S.Struct({ boot: S.NonEmptyString, owner: ProcessIdentity, browser: S.optionalKey(ProcessIdentity) })
 ).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) })))
-type LockReceiptFromJson = typeof LockReceiptFromJson.Type
-type Identity = LockReceiptFromJson["owner"]
 type Failure = PlatformError.PlatformError | string
 type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 
@@ -42,12 +49,9 @@ const processStart = Effect.fn("Map.processStart")(function* (
   pid: number
 ): Effect.fn.Return<string | undefined, Failure, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const stat = yield* fs.readFileString("/proc/" + pid + "/stat").pipe(
-    Effect.catchIf(
-      (error) => error.reason._tag === "NotFound",
-      () => Effect.undefined
-    )
-  )
+  const stat = yield* fs
+    .readFileString("/proc/" + pid + "/stat")
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
   if (stat === undefined) return undefined
   // The command name in parentheses may itself contain spaces and closing parentheses.
   const close = Str.lastIndexOf(stat, ")")
@@ -60,10 +64,10 @@ const processStart = Effect.fn("Map.processStart")(function* (
 
 const identify = Effect.fn("Map.identifyProcess")(function* (
   pid: number
-): Effect.fn.Return<Identity, Failure, FileSystem.FileSystem> {
+): Effect.fn.Return<ProcessIdentity, Failure, FileSystem.FileSystem> {
   const startTicks = yield* processStart(pid)
   if (startTicks === undefined) return yield* Effect.fail("The session process exited during startup.")
-  return { pid, startTicks }
+  return ProcessIdentity.make({ pid, startTicks })
 })
 
 /**
@@ -122,7 +126,7 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
     }
   }
   const save = Effect.fn("Map.saveSessionOwner")(function* (
-    browser?: Identity
+    browser?: ProcessIdentity
   ): Effect.fn.Return<void, Failure, Scope.Scope> {
     const temp = yield* fs.makeTempFileScoped({ directory, prefix: "owner-" })
     const encoded = yield* LockReceiptFromJson.encodeEffect({
@@ -134,13 +138,16 @@ export const sessionLock = Effect.fn("Map.sessionLock")(function* (input: {
     yield* fs.rename(temp, file)
   })
   yield* save()
-  let registered: Identity | undefined
+  let registered: ProcessIdentity | undefined
   // On a clean close Chrome has already exited. Preserve the receipt on an uncertain shutdown.
-  yield* Effect.addFinalizer(() =>
-    Effect.gen(function* () {
-      if (registered === undefined || (yield* processStart(registered.pid)) === registered.startTicks) return
-      yield* fs.remove(file)
-    }).pipe(Effect.orDie)
+  yield* Effect.addFinalizer(
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, Failure, FileSystem.FileSystem> {
+        if (registered === undefined || (yield* processStart(registered.pid)) === registered.startTicks) return
+        yield* fs.remove(file)
+      },
+      Effect.ignore({ log: "Warn", message: "The session lock receipt was not removed; inspect it before reopening" })
+    )
   )
   return {
     registerBrowser: Effect.fn("Map.registerSessionBrowser")(function* (

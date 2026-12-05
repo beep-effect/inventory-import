@@ -81,7 +81,7 @@ export const problemsOf = (issues: ReadonlyArray<PathIssue>): Problems =>
     ? noProblems
     : Problems.make(
         A.reduce(issues, { form: noProblems.form, fields: noProblems.fields }, (problems, issue) => {
-          const path = boxPath(O.match(O.fromNullishOr(issue.path), { onNone: A.empty, onSome: identity }))
+          const path = O.fromNullishOr(issue.path).pipe(O.match({ onNone: A.empty, onSome: identity }), boxPath)
           if (Str.isEmpty(path)) {
             return {
               ...problems,
@@ -495,7 +495,10 @@ const drawsBox: {
   (path: string): (form: ErrorsHolder) => boolean
   (form: ErrorsHolder, path: string): boolean
 } = dual(2, (form: ErrorsHolder, path: string): boolean =>
-  O.exists(O.flatMap(R.get(form.fieldInfo, path), O.fromUndefinedOr), (entry) => P.isNotNull(entry.instance))
+  R.get(form.fieldInfo, path).pipe(
+    O.flatMap(O.fromUndefinedOr),
+    O.exists((entry) => P.isNotNull(entry.instance))
+  )
 )
 
 /**

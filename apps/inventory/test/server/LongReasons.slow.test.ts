@@ -422,7 +422,10 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const legacy = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
         const old = O.flatMap(legacy.result, (result) => A.findFirst(result.rows, (one) => one.rowNumber === 2))
         assertSome(
-          O.map(O.filter(old, RowOutcome.guards.NotImported), (row) => row.reason),
+          old.pipe(
+            O.filter(RowOutcome.guards.NotImported),
+            O.map((row) => row.reason)
+          ),
           OutcomeReason.cases.AsWritten.make({ text: literal })
         )
         const changed = yield* Effect.result(issue)

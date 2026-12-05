@@ -205,15 +205,17 @@ const historicalBaseline = (input: {
     return MutableHashMap.fromIterable(moves())
   })
   const headOf = (graph: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> =>
-    O.toArray(O.flatMap(A.head(graph), A.head))
+    A.head(graph).pipe(O.flatMap(A.head), O.toArray)
   let staged = O.none<MutableHashMap.MutableHashMap<string, string>>()
   const fileAtHead = Effect.fn("Docs.fileAtHead")(function* (file: string): Effect.fn.Return<string, RepoError> {
     if (O.isNone(staged)) {
-      staged = O.some(
-        yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
-      )
+      const moves = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
+      staged = O.some(moves)
     }
-    return O.getOrElse(O.flatMap(staged, (paths) => MutableHashMap.get(paths, file)), () => file)
+    return staged.pipe(
+      O.flatMap((paths) => MutableHashMap.get(paths, file)),
+      O.getOrElse(() => file)
+    )
   })
   // File-limited history ends at a rename. Continue from its old path in the parent tree.
   const beforeRename = Effect.fn("Docs.beforeRename")(function* (tip: {
@@ -235,7 +237,10 @@ const historicalBaseline = (input: {
       "--",
       pkg.dir
     ])
-    return O.map(MutableHashMap.get(moves, tip.file), (file) => ({ start, file }))
+    return moves.pipe(
+      MutableHashMap.get(tip.file),
+      O.map((file) => ({ start, file }))
+    )
   })
   return Effect.fn("Docs.historicalBaseline")(function* (input: {
     readonly source: FingerprintSource
@@ -264,7 +269,7 @@ const historicalBaseline = (input: {
       }
       baseline = O.some(found.value.code)
       const node = A.findFirst(graph, (row) => row[0] === commit)
-      pending = O.getOrElse(O.map(node, A.drop(1)), A.empty<string>)
+      pending = node.pipe(O.map(A.drop(1)), O.getOrElse(A.empty<string>))
       if (A.isReadonlyArrayNonEmpty(pending)) continue
       const old = yield* beforeRename({ commit, file })
       if (O.isNone(old)) break
@@ -339,7 +344,7 @@ const readQueue = Effect.fn("Docs.readQueue")(function* (
       const savedAt = (file: string) => {
         const id =
           file === source.file ? source.id : Str.replace(`:${moduleAt(source.file)}.`, `:${moduleAt(file)}.`)(source.id)
-        return O.map(O.filter(R.get(ledger.exports, id), Str.endsWith(`:${block}`)), Str.slice(0, 64))
+        return R.get(ledger.exports, id).pipe(O.filter(Str.endsWith(`:${block}`)), O.map(Str.slice(0, 64)))
       }
       const savedCode = savedAt(source.file)
       const previous = yield* seed ||

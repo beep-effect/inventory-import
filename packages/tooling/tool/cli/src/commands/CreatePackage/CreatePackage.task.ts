@@ -126,9 +126,9 @@ const taken = Effect.fn("CreatePackage.taken")(function* (
     workspaces,
     (workspace) =>
       Str.startsWith(`${top}/`)(repo.relative(workspace.dir, repo.root)) &&
-      !O.contains(
-        O.flatMap(workspace.manifest.beep, (beep) => beep.context),
-        target.context
+      !workspace.manifest.beep.pipe(
+        O.flatMap((beep) => beep.context),
+        O.contains(target.context)
       )
   )
   if (A.isReadonlyArrayNonEmpty(strangers)) {
@@ -298,8 +298,9 @@ export const createPackage: {
     tools: Tools
   ): Effect.fn.Return<ReadonlyArray<CreatePackageFinding>, RepoError, Repo> {
     const repo = yield* Repo
-    const target = yield* Effect.mapError(Effect.fromResult(targetOf(request)), (message) =>
-      refuse(request.name)(message)
+    const target = yield* targetOf(request).pipe(
+      Effect.fromResult,
+      Effect.mapError((message) => refuse(request.name)(message))
     )
     yield* taken(target)
     const edits = yield* rootEdits(target)

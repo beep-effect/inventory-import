@@ -1,4 +1,4 @@
-// Vendored from beep-effect ca239781a910:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/src/LiteralKit/LiteralKit.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Schema-backed literal toolkit helpers for mixed literal types.
  *
@@ -27,13 +27,8 @@ type Literals = A.NonEmptyReadonlyArray<SchemaAST.LiteralValue>;
  */
 type LiteralTuple = ReadonlyArray<SchemaAST.LiteralValue>;
 
-// A union, broad primitive, or open template-literal type can stand for a value
-// absent from the selection. A singleton's string representation requires a key.
-type SingletonMember<M extends SchemaAST.LiteralValue> = true extends Types.IsUnion<M>
-  ? never
-  : {} extends Record<`${M}`, unknown>
-    ? never
-    : M;
+type SingletonMember<M extends SchemaAST.LiteralValue> =
+  true extends Types.IsUnion<M> ? never : {} extends Record<`${M}`, unknown> ? never : M;
 
 type ExactSelection<Members extends LiteralTuple> = number extends Members["length"]
   ? never

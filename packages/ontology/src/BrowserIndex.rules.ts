@@ -105,8 +105,9 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
     ...A.map(R.toEntries(source.gist.classes), ([key, term]): Term.Encoded => ({
       ...externalFields(key),
       kind: "Class",
-      relations: O.toArray(
-        O.map(term.parent, (name): Relation.Encoded<"Parent"> => ({ kind: "Parent", target: external(name) }))
+      relations: term.parent.pipe(
+        O.map((name): Relation.Encoded<"Parent"> => ({ kind: "Parent", target: external(name) })),
+        O.toArray
       )
     })),
     ...A.map(R.toEntries(source.gist.properties), ([key, term]): Term.Encoded =>

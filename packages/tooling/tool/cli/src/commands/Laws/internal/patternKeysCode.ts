@@ -155,11 +155,9 @@ export const readPatternKey = ({
   readonly target: unknown
   readonly layer: Layer
 }): PatternReading =>
-  O.match(
-    O.filter(kindOfKey(key), (kind) =>
-      O.exists(R.get(kinds, kind), (registered) => A.contains(registered.exportedBy, layer))
-    ),
-    {
+  kindOfKey(key).pipe(
+    O.filter((kind) => O.exists(R.get(kinds, kind), (registered) => A.contains(registered.exportedBy, layer))),
+    O.match({
       onNone: () => PatternReading.cases.NotOpened.make({}),
       onSome: (kind) => {
         const wanted = patternKey(kind)[1]
@@ -167,7 +165,7 @@ export const readPatternKey = ({
           ? PatternReading.cases.Opened.make({ kind })
           : PatternReading.cases.WrongTarget.make({ kind, wanted })
       }
-    }
+    })
   )
 
 /**

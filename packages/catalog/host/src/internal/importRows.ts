@@ -421,10 +421,10 @@ const readWith: {
       parts,
       A.scan(shown, 0, (start, part) => start + part.length)
     ),
-    ([part, start], index) =>
-      index % 2 === 1
-        ? Math.max(0, Math.min(headOf(part), room - start - 1))
-        : Math.max(0, Math.min(part.length, room - start))
+    ([part, start], index) => {
+      const length = index % 2 === 1 ? Math.min(headOf(part), room - start - 1) : Math.min(part.length, room - start)
+      return Math.max(0, length)
+    }
   )
   return { text, parts, kept }
 })

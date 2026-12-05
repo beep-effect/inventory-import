@@ -302,9 +302,9 @@ const symbolByTarget =
           rest,
           O.map(O.fromNullishOr(checker.resolveName(head, location, ts.SymbolFlags.All, false)), unaliased(checker)),
           (found, part) =>
-            O.map(
-              O.flatMap(found, (symbol) => memberOf(checker)(symbol)(part)),
-              unaliased(checker)
+            found.pipe(
+              O.flatMap((symbol) => memberOf(checker)(symbol)(part)),
+              O.map(unaliased(checker))
             )
         )
     )
@@ -320,16 +320,17 @@ interface LinkContext {
 const linkSymbol =
   (link: LinkContext) =>
   (found: { readonly node: LinkNode; readonly target: string }): O.Option<DocLinkSymbol.Encoded> =>
-    O.flatMap(
-      O.match(O.fromNullishOr(found.node.name), {
+    O.fromNullishOr(found.node.name).pipe(
+      O.match({
         onNone: () => symbolByTarget(link.context.checker)(found.node)(found.target),
         onSome: symbolOf(link.context.checker)
       }),
-      (symbol) =>
+      O.flatMap((symbol) =>
         O.map(declarationOf(symbol), (declaration) => ({
           file: fromRoot(link.context.root)(declaration.getSourceFile().fileName),
           range: rangeOf(declaration)
         }))
+      )
     )
 
 /**
@@ -447,15 +448,15 @@ const signatureOf =
   (context: SourceContext) =>
   (named: { readonly name: string; readonly node: ts.Node }): string | null => {
     const print = printSignature({ checker: context.checker, root: context.root })(named)
-    const lines = O.match(
-      O.map(O.fromNullishOr(context.checker.getSymbolAtLocation(named.node)), (symbol) =>
+    const lines = O.fromNullishOr(context.checker.getSymbolAtLocation(named.node)).pipe(
+      O.map((symbol) =>
         (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : context.checker.getAliasedSymbol(symbol)
       ),
-      {
+      O.match({
         onNone: () => A.empty<string>(),
         onSome: (symbol) =>
           A.dedupe(A.map(context.checker.getTypeOfSymbolAtLocation(symbol, named.node).getCallSignatures(), print))
-      }
+      })
     )
     return A.isReadonlyArrayEmpty(lines) ? null : A.join(lines, "\n")
   }
@@ -754,8 +755,9 @@ const mergeTwins = (input: {
   return A.filterMap(input.apis, (api, index) =>
     HashSet.has(dropped, index)
       ? Result.failVoid
-      : Result.succeed(
-          O.match(R.get(twinsOf, `${index}`), { onNone: () => api, onSome: (twins) => ({ ...api, twins }) })
+      : R.get(twinsOf, `${index}`).pipe(
+          O.match({ onNone: () => api, onSome: (twins) => ({ ...api, twins }) }),
+          Result.succeed
         )
   )
 }
@@ -840,12 +842,15 @@ export const readSource = (input: {
   const blocks = MutableHashMap.empty<number, Block>()
   const read = (doc: O.Option<ts.JSDoc>): O.Option<Block> =>
     O.map(doc, (found) =>
-      O.getOrElse(MutableHashMap.get(blocks, found.pos), () => {
-        const result = blockOf(link)(found)
-        diagnostics = Chunk.appendAll(diagnostics, Chunk.fromIterable(result.diagnostics))
-        MutableHashMap.set(blocks, found.pos, result.block)
-        return result.block
-      })
+      blocks.pipe(
+        MutableHashMap.get(found.pos),
+        O.getOrElse(() => {
+          const result = blockOf(link)(found)
+          diagnostics = Chunk.appendAll(diagnostics, Chunk.fromIterable(result.diagnostics))
+          MutableHashMap.set(blocks, found.pos, result.block)
+          return result.block
+        })
+      )
     )
   const signatures = MutableHashSet.empty<number>()
   let signatureLinks = Chunk.empty<DocLink.Encoded>()
@@ -888,11 +893,14 @@ export const readSource = (input: {
   // The imports of each file a declaration is in: a name passed on is read in its own file.
   const importsByFile = MutableHashMap.empty<string, Imports>()
   const importsFor = (file: ts.SourceFile): Imports =>
-    O.getOrElse(MutableHashMap.get(importsByFile, file.fileName), () => {
-      const found = importsOf(file)
-      MutableHashMap.set(importsByFile, file.fileName, found)
-      return found
-    })
+    importsByFile.pipe(
+      MutableHashMap.get(file.fileName),
+      O.getOrElse(() => {
+        const found = importsOf(file)
+        MutableHashMap.set(importsByFile, file.fileName, found)
+        return found
+      })
+    )
   const facets = (of: {
     readonly nameNode: ts.Node
     readonly declaration: ts.Node
@@ -956,17 +964,20 @@ export const readSource = (input: {
     const host: ts.Node = O.getOrElse(A.head(file.statements), () => file.endOfFileToken)
     const doc = A.findFirst(A.filter(ts.getJSDocCommentsAndTags(host), ts.isJSDoc), isModuleBlock)
     const kind = O.getOrNull(kindOfFile(context.file))
-    return O.match(read(doc), {
-      onNone: () => ({ kind, ...emptyBlock }),
-      onSome: (block) => ({
-        kind,
-        description: block.reading.description,
-        examples: block.reading.examples,
-        tags: block.reading.tags,
-        see: block.see,
-        links: block.links
+    return doc.pipe(
+      read,
+      O.match({
+        onNone: () => ({ kind, ...emptyBlock }),
+        onSome: (block) => ({
+          kind,
+          description: block.reading.description,
+          examples: block.reading.examples,
+          tags: block.reading.tags,
+          see: block.see,
+          links: block.links
+        })
       })
-    })
+    )
   }
   const addMembers = (owner: {
     readonly members: ReadonlyArray<Member>
@@ -1009,8 +1020,14 @@ export const readSource = (input: {
       const { namespacePath, parentApiName, sourcePath, statementBlock } = site
       const apiName = parentApiName === null ? root.name : `${parentApiName}.${root.name}`
       const range = rangeOf(root.rangeNode)
-      const block = O.orElse(read(declarationDoc(root.docHost)), () => statementBlock)
-      const lead = O.getOrNull(O.flatMap(block, (read) => O.fromNullishOr(read.reading.description.lead)))
+      const block = declarationDoc(root.docHost).pipe(
+        read,
+        O.orElse(() => statementBlock)
+      )
+      const lead = block.pipe(
+        O.flatMap((read) => O.fromNullishOr(read.reading.description.lead)),
+        O.getOrNull
+      )
       const api = make({
         scope: parentApiName === null ? "RootDeclaration" : "NamespaceDeclaration",
         bucket: root.bucket,
@@ -1250,9 +1267,9 @@ const bySpecificity: Order.Order<ExportMatch> = Order.combine(
 const exportEntry =
   (exports: Readonly<Record<string, unknown>>) =>
   (subpath: string): O.Option<{ readonly value: unknown; readonly star: O.Option<string> }> =>
-    O.orElse(
-      O.map(R.get(exports, subpath), (value) => ({ value, star: O.none<string>() })),
-      () => {
+    R.get(exports, subpath).pipe(
+      O.map((value) => ({ value, star: O.none<string>() })),
+      O.orElse(() => {
         const matches = A.filterMap(
           R.toEntries(exports),
           Filter.fromPredicateOption(([key, value]) =>
@@ -1274,7 +1291,7 @@ const exportEntry =
           )
         )
         return O.map(A.head(A.sort(matches, bySpecificity)), (match) => ({ value: match.value, star: match.star }))
-      }
+      })
     )
 
 // Whether an export's value (a path, a list, a map of conditions) opens the expected file: Effect's

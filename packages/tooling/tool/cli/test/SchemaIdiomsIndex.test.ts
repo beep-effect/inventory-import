@@ -44,7 +44,10 @@ const entryView = (entry: SchemaIndexEntry): string =>
   })
 
 const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
-  Effect.map(Effect.flip(effect), (error) => error.message)
+  effect.pipe(
+    Effect.flip,
+    Effect.map((error) => error.message)
+  )
 
 const driftView = (drift: IdiomIndexDrift): string =>
   `${drift.file} ${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}`

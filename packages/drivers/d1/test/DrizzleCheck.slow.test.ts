@@ -147,7 +147,9 @@ const written = Effect.fnUntraced(function* ({
         { onNone: () => Effect.failCause(cause), onSome: Effect.succeedSome }
       )
     ),
-    Effect.ensuring(Effect.orDie(Effect.retry(sql.unsafe(`DELETE FROM ${quotedName(target.table)}`), { times: 2 })))
+    Effect.ensuring(
+      sql.unsafe(`DELETE FROM ${quotedName(target.table)}`).pipe(Effect.retry({ times: 2 }), Effect.orDie)
+    )
   )
 })
 
@@ -486,9 +488,31 @@ layer(Database, { timeout: "120 seconds" })("the check helper on D1", (it) => {
       )
       const outcomes = yield* Effect.forEach(writes, (write) => written(write), { concurrency: 1 })
       expect(A.map(writes, (write) => write.accepts)).toEqual([
-        ...[true, true, true, true, true, true, true, true],
-        ...[false, false, false, false, false, false, false, false, false, false],
-        ...[true, true, true, true, false, false, false]
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false
       ])
       expect(outcomes).toEqual(
         A.map(writes, (write) =>

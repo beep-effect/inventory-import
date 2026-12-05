@@ -87,7 +87,10 @@ const filesIn = Effect.fn("parity.filesIn")(
 const lookup =
   (files: HashMap.HashMap<string, Uint8Array>) =>
   (key: string): Uint8Array =>
-    O.getOrElse(HashMap.get(files, key), () => new Uint8Array())
+    files.pipe(
+      HashMap.get(key),
+      O.getOrElse(() => new Uint8Array())
+    )
 
 /** A reader's result as its snapshot's text, and the snapshot written with a line break at its end. */
 const written = Effect.fn("parity.written")(function* <E>(input: {
@@ -151,20 +154,23 @@ export const recordXlsx = Effect.fn("parity.recordXlsx")(function* (): Effect.fn
   const path = yield* Path.Path
   const folder = yield* fixtures
   const files = yield* filesIn(path.join(folder, "spreadsheet"))
-  yield* Effect.forEach(
-    xlsxParityCases(files.pipe(lookup)),
-    Effect.fnUntraced(function* (item): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
-      const bytes = yield* item.bytes
-      const result = yield* readXlsx({
-        onProgress: () => {},
-        fileName: item.name,
-        bytes,
-        sheet: item.sheet,
-        notes: []
-      }).pipe(Effect.result)
-      yield* written({ result, file: path.join(folder, "xlsx-expected", `${item.name}.json`) })
-    }),
-    { concurrency: 1, discard: true }
+  yield* files.pipe(
+    lookup,
+    xlsxParityCases,
+    Effect.forEach(
+      Effect.fnUntraced(function* (item): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
+        const bytes = yield* item.bytes
+        const result = yield* readXlsx({
+          onProgress: () => {},
+          fileName: item.name,
+          bytes,
+          sheet: item.sheet,
+          notes: []
+        }).pipe(Effect.result)
+        yield* written({ result, file: path.join(folder, "xlsx-expected", `${item.name}.json`) })
+      }),
+      { concurrency: 1, discard: true }
+    )
   )
 })
 

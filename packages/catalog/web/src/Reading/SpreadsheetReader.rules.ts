@@ -254,15 +254,13 @@ const extensionOf = (fileName: string): O.Option<string> =>
     O.flatMap(O.fromUndefinedOr(parts[1]), FileExtension.decodeOption)
   )
 
-/**
- * Whether text read as CSV holds a table: at least two columns, headings short enough to be names, and most rows
- * with as many cells as the heading row. A letter with commas in it has none of these.
- *
- * @example looksLikeTable(readOf("Dear Sam, thanks for the order, see you soon\nBest, Pat")) // false
- */
 // The reader's notes that name rows short of the heading or past it.
 const isRaggedNote = NoteKind.pick(["ShortRows", "ExtraCells"]).is
 
+/**
+ * Whether text read as CSV holds a table: at least two columns, headings short enough to be names, and most rows
+ * with as many cells as the heading row. A letter with commas in it has none of these.
+ */
 const looksLikeTable = (table: SpreadsheetTable): boolean => {
   const width = table.columns.length
   if (A.isReadonlyArrayEmpty(table.rows) || width < 2) return false

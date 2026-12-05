@@ -288,7 +288,7 @@ const specifierPartsOf = (text: string): ModuleSpecifierParts.Encoded => {
       written: text,
       name: O.getOrElse(A.get(found, 1), () => bare),
       // A group that did not match is undefined in the match array.
-      subpath: O.filter(O.flatMap(A.get(found, 2), O.fromNullishOr), Str.isNonEmpty)
+      subpath: A.get(found, 2).pipe(O.flatMap(O.fromNullishOr), O.filter(Str.isNonEmpty))
     })),
     Match.orElse((path) => ({ kind: "Absolute", written: text, path }))
   )
@@ -663,9 +663,15 @@ const specPartsOf = (text: string): DependencySpecParts.Encoded => {
   if (O.isSome(version)) {
     return { kind: "Version", written: text, lead: version.value.lead, version: version.value.number }
   }
-  const local = O.orElse(O.map(O.filter(O.some(text), Str.startsWith("file:")), Str.slice(5)), () =>
-    O.orElse(O.map(O.filter(O.some(text), Str.startsWith("link:")), Str.slice(5)), () =>
-      O.filter(O.some(text), Str.startsWith("."))
+  const local = O.some(text).pipe(
+    O.filter(Str.startsWith("file:")),
+    O.map(Str.slice(5)),
+    O.orElse(() =>
+      O.some(text).pipe(
+        O.filter(Str.startsWith("link:")),
+        O.map(Str.slice(5)),
+        O.orElse(() => O.filter(O.some(text), Str.startsWith(".")))
+      )
     )
   )
   if (O.isSome(local)) return { kind: "Local", written: text, path: local.value }

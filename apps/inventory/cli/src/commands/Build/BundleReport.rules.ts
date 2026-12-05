@@ -71,10 +71,7 @@ export const bundleFolder = ".scratch/bundle"
 export const treemapLine = "Treemap: .scratch/bundle/client.html"
 
 /**
- * Bytes in kilobytes, one decimal.
- *
- * @example
- * kb(2048) // "2.0 kB"
+ * Bytes in kilobytes, one decimal: 2048 bytes read "2.0 kB".
  *
  * @category rules
  */
@@ -83,9 +80,10 @@ export const kb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} kB`
 /**
  * Groups a module by its package name or by the first two folders beneath the app source root.
  *
- * @example
- * ownerOf("/repo/node_modules/@tanstack/react-table/build/index.js") // "@tanstack/react-table"
- * ownerOf("/repo/apps/inventory/src/web/Activity/ActivityPage.screen.tsx") // "src/web/Activity"
+ * **Details**
+ *
+ * A module under `node_modules` is grouped by its package, a scoped one such as `@tanstack/react-table` by both
+ * parts. A module of the app's own source is grouped by its first two folders, such as `src/web/Activity`.
  *
  * @category rules
  */
@@ -147,11 +145,14 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
       const found = O.filter(R.get(data.nodeParts, partUid), (part) => part.rendered > 0)
       if (O.isNone(found)) return chunks
       const part = found.value
-      const chunk = O.getOrElse(HashMap.get(chunks, name), (): Chunk => ({
-        ...nothing,
-        first: HashMap.size(chunks),
-        owners: HashMap.empty()
-      }))
+      const chunk = chunks.pipe(
+        HashMap.get(name),
+        O.getOrElse((): Chunk => ({
+          ...nothing,
+          first: HashMap.size(chunks),
+          owners: HashMap.empty()
+        }))
+      )
       const owner = ownerOf(meta.id)
       const owners = HashMap.modifyAt(chunk.owners, owner, (known) => {
         const sum = O.getOrElse(known, () => ({ ...nothing, first: HashMap.size(chunk.owners) }))
@@ -160,18 +161,19 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
       return HashMap.set(chunks, name, { ...added(chunk, part), first: chunk.first, owners })
     })
   )
-  const rows = A.sort(
-    A.filter(A.fromIterable(chunks), ([name, chunk]) => Str.includes(input.filter)(name) && chunk.rendered > 2048),
-    largestFirst<string>()
+  const rows = chunks.pipe(
+    A.fromIterable,
+    A.filter(([name, chunk]) => Str.includes(input.filter)(name) && chunk.rendered > 2048),
+    A.sort(largestFirst<string>())
   )
   return [
     ...A.map(rows, ([name, chunk]) => {
-      const owners = A.join(
-        A.map(
-          A.take(A.sort(A.fromIterable(chunk.owners), largestFirst<string>()), 8),
-          ([owner, sum]) => `${owner} ${kb(sum.rendered)}`
-        ),
-        ", "
+      const owners = chunk.owners.pipe(
+        A.fromIterable,
+        A.sort(largestFirst<string>()),
+        A.take(8),
+        A.map(([owner, sum]) => `${owner} ${kb(sum.rendered)}`),
+        A.join(", ")
       )
       return `${name}  ${kb(chunk.rendered)} (brotli ${kb(chunk.brotli)}): ${owners}`
     }),

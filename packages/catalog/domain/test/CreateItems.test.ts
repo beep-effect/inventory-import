@@ -345,9 +345,9 @@ it.effect(
     const memory = InMemory.make({ manual: true })
     // How many commits each write of `ItemRows` finds already made.
     const commitsAtWrite = yield* Ref.make<ReadonlyArray<number>>([])
-    const countedRows = Layer.effect(
-      ItemRowStore,
-      Effect.map(Effect.service(ItemRowStore), (inner) =>
+    const countedRows = ItemRowStore.pipe(
+      Effect.service,
+      Effect.map((inner) =>
         ItemRowStore.of({
           ...inner,
           write: dual(
@@ -361,8 +361,10 @@ it.effect(
             })
           )
         })
-      )
-    ).pipe(Layer.provideMerge(itemRowsMemory))
+      ),
+      Layer.effect(ItemRowStore),
+      Layer.provideMerge(itemRowsMemory)
+    )
     const model = yield* Layer.build(
       CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
         Layer.provide(memory.layer),

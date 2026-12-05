@@ -64,20 +64,23 @@ const readTerms = Effect.fn("Glossary.readTerms")(function* (): Effect.fn.Return
   const graph = yield* (yield* Corpus).graph
   const unread = A.findFirst(graph.unread, (doc) => Str.startsWith("docs/terms/")(doc.path))
   if (O.isSome(unread)) return yield* problem(unread.value.path, unread.value.reason)
-  const terms = yield* Effect.forEach(
-    A.filter(HashMap.values(graph.documents), (doc) => isTermFile(doc.path)),
-    Effect.fnUntraced(function* (doc): Effect.fn.Return<Omit<GlossaryEntry, "description">, RepoError> {
-      if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
-      const parsed = TermFrontmatter.decodeUnknownOption(doc.frontmatter.fields)
-      if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")
-      return {
-        slug: Str.slice("docs/terms/".length, -3)(doc.path),
-        term: yield* TermFrontmatter.encodeEffect(parsed.value).pipe(
-          Effect.mapError((cause) => problem(doc.path, cause.message))
-        )
-      }
-    }),
-    { concurrency: 1 }
+  const terms = yield* graph.documents.pipe(
+    HashMap.values,
+    A.filter((doc) => isTermFile(doc.path)),
+    Effect.forEach(
+      Effect.fnUntraced(function* (doc): Effect.fn.Return<Omit<GlossaryEntry, "description">, RepoError> {
+        if (!Frontmatter.guards.Mapping(doc.frontmatter)) return yield* problem(doc.path, "expected term frontmatter")
+        const parsed = TermFrontmatter.decodeUnknownOption(doc.frontmatter.fields)
+        if (O.isNone(parsed)) return yield* problem(doc.path, "expected a valid Term")
+        return {
+          slug: Str.slice("docs/terms/".length, -3)(doc.path),
+          term: yield* TermFrontmatter.encodeEffect(parsed.value).pipe(
+            Effect.mapError((cause) => problem(doc.path, cause.message))
+          )
+        }
+      }),
+      { concurrency: 1 }
+    )
   )
   for (const { slug, term } of terms) {
     if (term.broader !== undefined && !A.some(terms, (other) => "terms/" + other.slug === term.broader))

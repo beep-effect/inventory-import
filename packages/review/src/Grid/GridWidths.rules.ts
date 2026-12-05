@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -128,12 +129,13 @@ export const statusFit = (input: {
   const ready = textWidth(words.ready, { medium: false, mono: false })
   // A problem's tag: its kind's label with an icon, and beside it the link to a row it clashes with.
   const problemTag = (view: RowView.Needs | RowView.Cannot): number =>
-    pill(
-      O.match(HashMap.get(input.kinds, view.problem.kind), {
+    input.kinds.pipe(
+      HashMap.get(view.problem.kind),
+      O.match({
         onNone: () => view.problem.kind,
         onSome: (kind) => kind.label
       }),
-      true
+      pill(true)
     ) + (O.isSome(view.problem.rivals) ? 6 + xsHint(`row ${rowName(view.row)}`) : 0)
   const widest = A.reduce(input.views, ready, (widest, view) =>
     Math.max(
@@ -342,26 +344,32 @@ export const actionsFit = (input: {
       })
     const own = RowAnswer.$match(answerOf(problem, view), {
       Pick: () =>
-        xsButton(
-          O.match(Problem.singleChoice(problem), {
+        Problem.singleChoice(problem).pipe(
+          O.match({
             onNone: () => Problem.pickPrompt(problem),
             onSome: Choice.buttonText
           }),
-          true
+          xsButton(true)
         ),
       // The row draws a box to type in, but the column keeps the room its proposal would take, as it always has.
       Guess: ({ fix }) => proposal(fix),
       Choose: ({ fix }) => proposal(fix),
       Accept: ({ fix }) => proposal(fix),
       Type: ({ column }) =>
-        xsButton(O.match(problem.ask, { onNone: () => askFor(label(column)), onSome: (ask) => ask }), false),
+        problem.ask.pipe(O.match({ onNone: () => askFor(label(column)), onSome: (ask) => ask }), xsButton(false)),
       None: () => 0
     })
     const after = xsButton(
-      O.isNone(O.flatMap(input.rowAction, (action) => action(entry.view.row))) ? "Leave out" : "Other answers",
+      input.rowAction.pipe(
+        O.flatMap((action) => action(entry.view.row)),
+        O.isNone
+      )
+        ? "Leave out"
+        : "Other answers",
       false
     )
     return Math.max(widest, Math.max(own, own === 0 ? 0 : 128) + (own === 0 ? 0 : 4) + after)
   })
-  return Math.min(actionsMost, Math.max(actionsLeast, Math.ceil(widest + actionsChrome)))
+  const needed = Math.ceil(widest + actionsChrome)
+  return Number.isNaN(needed) ? needed : Num.clamp(needed, { minimum: actionsLeast, maximum: actionsMost })
 }

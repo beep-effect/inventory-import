@@ -58,7 +58,7 @@ describe("review history keeps the newest 200 steps, and labels shorten the valu
       expect(state.undo).toHaveLength(undoStepsKept)
       // The oldest step kept is the second edit: what it takes back is the first edit's value, not an empty row.
       const oldest = yield* Effect.fromOption(A.head(state.undo))
-      assertSome(O.flatten(HashMap.get(oldest.before, rowId)), ReviewDecision.make({ edits: { unit: "v0" } }))
+      assertSome(oldest.before.pipe(HashMap.get(rowId), O.flatten), ReviewDecision.make({ edits: { unit: "v0" } }))
       assertSome(HashMap.get(state.decisions, rowId), ReviewDecision.make({ edits: { unit: "v200" } }))
       const stored = storedReview(state)
       expect(stored.undo).toHaveLength(undoStepsKept)

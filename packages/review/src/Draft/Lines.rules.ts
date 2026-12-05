@@ -95,8 +95,9 @@ export function sections(input: {
     const collapsed = input.collapsed(kind, A.isReadonlyArrayNonEmpty(groups))
     const safe = A.map(
       A.filter(rows, (view) =>
-        O.exists(O.flatMap(RowView.openProblem(view), Problem.fixOf), (fix) =>
-          A.containsWith(sameFix)(view.row.applied, fix)
+        RowView.openProblem(view).pipe(
+          O.flatMap(Problem.fixOf),
+          O.exists((fix) => A.containsWith(sameFix)(view.row.applied, fix))
         )
       ),
       (view) => view.row.id

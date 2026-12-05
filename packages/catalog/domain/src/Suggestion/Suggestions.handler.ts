@@ -144,11 +144,12 @@ export const propose = Effect.fn("Suggestions.propose")(function* <R>(input: {
     })
   }
   if (AllowanceAnswer.guards.UsedUp(call)) {
-    return byRules(
-      O.match(call.dailyCalls, {
+    return call.dailyCalls.pipe(
+      O.match({
         onNone: () => fallback.AllowanceUsed.make({}),
         onSome: (count) => fallback.CountedAllowanceUsed.make({ count })
-      })
+      }),
+      byRules
     )
   }
   if (AllowanceAnswer.guards.Uncounted(call)) return byRules(fallback.AllowanceUnavailable.make({}))

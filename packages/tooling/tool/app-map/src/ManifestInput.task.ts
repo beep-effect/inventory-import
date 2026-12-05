@@ -18,13 +18,13 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { outsideGit, rawRoot } from "./RawFolder.task.ts"
-import { CaptureInput } from "./Scrub.schema.ts"
-import { CaptureManifest, type Target } from "./Target.schema.ts"
+import { CaptureInput, RecordedStreamKind } from "./Scrub.schema.ts"
+import type { Target } from "./Target.schema.ts"
+import { CaptureManifest } from "./Target.schema.ts"
 
 const StreamRowFromJson = S.fromJsonString(
   S.Struct({
-    // literal-case: stream artifact kinds written by the recorder
-    kind: S.Literals(["event-source", "socket-sent", "socket-received"]),
+    kind: RecordedStreamKind,
     url: S.NonEmptyString,
     data: S.String
   })
@@ -75,7 +75,7 @@ export const readManifestInput = Effect.fn("Map.readManifestInput")(function* (i
   const run = paths.dirname(har.value.path)
   const relative = paths.relative(physicalRoot, run)
   if (
-    relative === "" ||
+    Str.isEmpty(relative) ||
     relative === ".." ||
     Str.startsWith(relative, ".." + paths.sep) ||
     paths.isAbsolute(relative) ||

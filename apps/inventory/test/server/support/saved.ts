@@ -68,7 +68,7 @@ export const savedBy = Effect.fn("test.savedBy")(function* (input: {
   // The clock moves on by the host's poll between reads, so its deliveries to `DraftRows` land while this waits.
   yield* Effect.raceFirst(
     member.ImportReview({ importId: input.id }, { atLeast: last.commits, headers }).pipe(Effect.orDie),
-    Effect.forever(Effect.andThen(TestClock.adjust("25 millis"), Effect.yieldNow))
+    TestClock.adjust("25 millis").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
   )
   return last.reply.change
 }, Effect.scoped)

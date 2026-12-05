@@ -78,8 +78,9 @@ describe("the catalog groups' API document", () => {
   ])(
     "describes $schema's $key, a key with a decoding default or left out when empty",
     Effect.fnUntraced(function* ({ schema, key, starts }): Effect.fn.Return<void, Cause.NoSuchElementError> {
-      const description = yield* Effect.fromOption(
-        O.flatMap(at("components", "schemas", schema, "properties", key), descriptionOf)
+      const description = yield* at("components", "schemas", schema, "properties", key).pipe(
+        O.flatMap(descriptionOf),
+        Effect.fromOption
       )
       expect(description).toMatch(new RegExp(`^${starts}`))
     })
@@ -96,10 +97,13 @@ describe("the catalog groups' API document", () => {
     // Every flag named here has no description of its own in the document.
     const undescribed = A.flatMap(decisionSchemas, (schema) =>
       A.flatMap(decisionFlags, (key) =>
-        O.match(O.flatMap(at("components", "schemas", schema, "properties", key), descriptionOf), {
-          onNone: () => A.of(`${schema}.${key}`),
-          onSome: () => A.empty<string>()
-        })
+        at("components", "schemas", schema, "properties", key).pipe(
+          O.flatMap(descriptionOf),
+          O.match({
+            onNone: () => A.of(`${schema}.${key}`),
+            onSome: () => A.empty<string>()
+          })
+        )
       )
     )
     expect(undescribed).toStrictEqual([])

@@ -185,7 +185,7 @@ const keyOffsets = ({
     )
       return []
     if (args.length === 3) {
-      return O.exists(O.flatMap(A.get(args, 1), stringValueOf), LogKey.is) ? [] : [node.start]
+      return A.get(args, 1).pipe(O.flatMap(stringValueOf), O.exists(LogKey.is)) ? [] : [node.start]
     }
     if (args.length === 2 && O.isSome(stringValueOf(first.value))) {
       return O.exists(stringValueOf(first.value), LogKey.is) ? [] : [node.start]

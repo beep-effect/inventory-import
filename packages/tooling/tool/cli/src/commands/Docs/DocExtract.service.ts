@@ -126,6 +126,12 @@ export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShap
 /** The model's version of the inputs' hash: raised with the model's version. */
 const hashVersion = "docs-model/6"
 
+/** The name the inputs' hash gives a library file the compiler supplies, in place of the folder it says it is in. */
+const typescriptLibrary = "<typescript-lib>/"
+
+/** Whether a path from the root leaves it: a file of an enclosing folder, or on another disk. */
+const isOutside = (path: string): boolean => Str.startsWith("../")(path) || Str.startsWith("/")(path)
+
 const isOwnSource = (file: string): boolean =>
   (Str.endsWith(".ts")(file) || Str.endsWith(".tsx")(file)) && !Str.endsWith(".d.ts")(file)
 
@@ -253,11 +259,14 @@ const readPackage = (input: {
   const configs = configsOf(`${root}/${pkg.dir}/tsconfig.json`)
   const programs = MutableHashMap.empty<string, ts.Program>()
   const programOf = (config: string): ts.Program =>
-    O.getOrElse(MutableHashMap.get(programs, config), () => {
-      const program = new Project({ tsConfigFilePath: config }).getProgram().compilerObject
-      MutableHashMap.set(programs, config, program)
-      return program
-    })
+    programs.pipe(
+      MutableHashMap.get(config),
+      O.getOrElse(() => {
+        const program = new Project({ tsConfigFilePath: config }).getProgram().compilerObject
+        MutableHashMap.set(programs, config, program)
+        return program
+      })
+    )
   return A.map(pkg.files, (file, index) => {
     const absolute = `${root}/${file}`
     const underSrc = Str.slice(`${pkg.dir}/src/`.length)(file)
@@ -347,9 +356,9 @@ const modelOf = (input: {
   const seeHolders: ReadonlyArray<{ readonly file: string; readonly see: ReadonlyArray<DocSeeTag.Encoded> }> = [
     ...A.map(modules, (module, index) => ({
       file: module.file,
-      see: O.getOrElse(
-        O.map(A.get(parts, index), (part) => part.see),
-        () => A.empty<DocSeeTag.Encoded>()
+      see: A.get(parts, index).pipe(
+        O.map((part) => part.see),
+        O.getOrElse(() => A.empty<DocSeeTag.Encoded>())
       )
     })),
     ...A.map(apis, (api) => ({ file: api.source.file, see: api.see }))
@@ -396,9 +405,9 @@ const modelOf = (input: {
       ...O.getOrElse(A.get(parts, index), () => module.parts),
       diagnostics: A.appendAll(
         module.diagnostics,
-        A.map(
-          O.getOrElse(R.get(unresolvedSee, module.file), () => []),
-          ({ diagnostic }) => diagnostic
+        R.get(unresolvedSee, module.file).pipe(
+          O.getOrElse(() => []),
+          A.map(({ diagnostic }) => diagnostic)
         )
       )
     })),
@@ -465,7 +474,10 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
           )
           return DocPackage.make({
             dir,
-            name: O.getOrElse(O.filter(manifest.name, Str.isNonEmpty), () => dir),
+            name: manifest.name.pipe(
+              O.filter(Str.isNonEmpty),
+              O.getOrElse(() => dir)
+            ),
             exports: manifest.exports,
             files: A.sort(own, Order.String)
           })
@@ -525,9 +537,14 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
                 return content
               }
               const project = new Project({ tsConfigFilePath: config, fileSystem })
-              // The compiler can also supply library sources from memory.
-              for (const source of project.getProgram().compilerObject.getSourceFiles()) {
-                MutableHashMap.set(texts, source.fileName, source.text)
+              const program = project.getProgram().compilerObject
+              // The compiler can also supply library sources from memory, under a folder of its own at the top of the
+              // disk: such a file is named by its file name alone, or its name would count the root's depth.
+              for (const source of program.getSourceFiles()) {
+                const name = program.isSourceFileDefaultLibrary(source)
+                  ? `${typescriptLibrary}${A.lastNonEmpty(Str.split("/")(source.fileName))}`
+                  : source.fileName
+                MutableHashMap.set(texts, name, source.text)
               }
               return texts
             },
@@ -540,17 +557,20 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
               hashes,
               [filename, content]
             ): Effect.fn.Return<HashMap.HashMap<string, string>> {
-              const path = repo.relative(filename, repo.root)
-              if (HashMap.has(hashes, path)) return hashes
+              const path = Str.startsWith(typescriptLibrary)(filename) ? filename : repo.relative(filename, repo.root)
+              // A file above the root is no part of the commit: a worktree's compiler looking for an untyped
+              // package's types finds the enclosing checkout's node_modules, which a clone elsewhere has not.
+              if (isOutside(path) || HashMap.has(hashes, path)) return hashes
               const hash = yield* repo.sha256(encoder.encode(content))
               return HashMap.set(hashes, path, hash)
             })
           )
         })
       )
-      const program = A.sort(
-        A.map(A.fromIterable(computed), ([path, hash]) => `${path}\u0000${hash}`),
-        Order.String
+      const program = computed.pipe(
+        A.fromIterable,
+        A.map(([path, hash]) => `${path}\u0000${hash}`),
+        A.sort(Order.String)
       )
       const asked = A.map(chosen, (pkg) => `package\u0000${pkg.dir}`)
       return yield* repo.sha256(encoder.encode(A.join([hashVersion, workspaceHash, ...asked, ...program], "\n")))

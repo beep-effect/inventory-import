@@ -92,24 +92,26 @@ The numbers are proposed with the packet and are Benjamin's to change.
       at most half their baseline median.
 - [ ] Four checks and two pushes at once on the workstation keep available memory above 32 GiB and add no swap,
       read from the records and the host's pressure recorder for the same minutes.
-- [ ] A check started while available memory is under the floor prints that it is waiting and starts when memory
+- [x] A check started while available memory is under the floor prints that it is waiting and starts when memory
       returns, and one started above it starts at once: shown once each, with the floor and what step 1 measured
       beside it.
 - [ ] The hook's receipt says how many tasks it replayed from the shared cache, and the hook writes nothing there:
       the folder's newest file is no newer after a push.
-- [ ] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
-      compare with main run in one process and are never replayed: the hash experiment and one run's log.
+- [x] `promises:check` replays when no installed type changed and runs again when one did, and the laws that
+      compare with main run in one process and are never replayed: the hash experiment and one run's log: [the hash experiment](history/2026-12-05-step-9-two-exceptions.md#promisescheck-is-cached),
+      [the runs in CI](history/2026-12-05-step-9-two-exceptions.md#replayed-on-a-passing-main-in-ci).
 - [x] The hook's runs appear in `~/.cache/beep/host-runs/` and take their part of the host's widths: the first line
       of each step says so.
 - [x] A check or a push killed with `kill -9` leaves no turbo, Vitest or workerd process after a minute, and the
       next push removes the clone, the base folder and the ref it left: shown once for each.
-- [ ] A push whose hook runs longer than 20 minutes lands on the remote, shown once; and a branch that edits a
-      workflow file without its fingerprint fails `bun run check`.
+- [x] A push whose hook runs longer than 20 minutes lands on the remote, shown once; and a branch that edits a
+      workflow file without its fingerprint fails `bun run check`: [the 25-minute push](history/2026-12-04-the-push-keepalive.md#a-25-minute-hook-followed-by-its-remote-ref-update),
+      [the whole check refusing](history/2026-12-04-the-workflow-fingerprints-law.md#the-whole-check-refuses-a-stale-fingerprint).
 - [ ] `bun run test`, `bun run lint`, `bun run build` and a bare `vitest run` in a package start no more workers
       than the host's budget gives: read from the process list during each.
-- [ ] Between two pushes of branches that differ in one package and whose mains differ by a merge that touched only
+- [x] Between two pushes of branches that differ in one package and whose mains differ by a merge that touched only
       the CLI, at least half of the cacheable tasks have the same hash: shown with `turbo run ... --dry=json`, against
-      none today.
+      none today: [the whole push, in CI](history/2026-12-05-what-every-task-hangs-from.md#the-whole-push-in-ci).
 - [ ] A pull request's CI replays at least a quarter of its tasks at the median of ten runs, against 3%, and a job
       waits under a minute for a runner at the median while the merge queue is busy.
 - [x] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
@@ -121,6 +123,7 @@ The numbers are proposed with the packet and are Benjamin's to change.
 
 Opened from his request of 2026-12-04, above. Answered the same day, each in the exploration's `decisions/`:
 
+- [CI's job layout and its wait for a runner are ci-plan's](../../explorations/ci-sharding/decisions/2026-12-05-this-packet-owns-ci.md) (2026-12-05): the acceptance lines above on CI are met through [ci-plan](../ci-plan/SPEC.md)
 - [A check waits only when memory is short](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-may-a-check-wait-for-memory.md)
 - [The pre-push hook reads the shared cache and writes nothing](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-what-the-pre-push-hook-may-replay.md)
 - [Two cache exceptions are reopened: `promises:check`, and the process the ledger laws run in](../../explorations/ideal-architecture/decisions/2026-12-04-check-footprint-which-uncached-laws-are-reopened.md)

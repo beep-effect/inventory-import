@@ -235,7 +235,7 @@ const modulePackageOf = ({
     sourceRoot,
     testRoot: `${ui.dir}test/${Str.slice(`${ui.dir}src/`.length)(sourceRoot)}`,
     modules,
-    rootStems: O.toArray(O.map(declared.context, contextStem)),
+    rootStems: declared.context.pipe(O.map(contextStem), O.toArray),
     entry: Layer.is.app(ui.layer) ? appEntry : []
   })
 }
@@ -283,9 +283,9 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
   const modularDirs = A.map(modular, (ui) => ui.dir)
   // A package with module folders lists them, an empty list while it has none; no other package lists any.
   const unlisted = A.flatMap(modular, (ui) =>
-    O.match(
-      O.flatMap(R.get(byDir, ui.dir), (one) => one.modules),
-      {
+    R.get(byDir, ui.dir).pipe(
+      O.flatMap((one) => one.modules),
+      O.match({
         onSome: () => [],
         onNone: () => [
           ModuleFoldersFinding.cases.List.make({
@@ -293,7 +293,7 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
             says: `lists no module folders, though its package has them (a slice's web package, the review region, the app's src/web/): write "beep": { "modules": [...] }, each module a folder named for what the person sees, [] while it has none`
           })
         ]
-      }
+      })
     )
   )
   const flat = A.flatMap(

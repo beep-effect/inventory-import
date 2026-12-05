@@ -140,27 +140,27 @@ export const authStart = { rateLimit: false, production: false }
  * Better Auth on the test database, as the Worker builds it: no `waitUntil`, rate limits off unless asked for, and a
  * development build unless `production` says otherwise.
  */
-const authOn = (
-  options: { readonly rateLimit: boolean; readonly production: boolean },
-  database: typeof TestDatabase
-) =>
+const authOn = (input: {
+  readonly options: { readonly rateLimit: boolean; readonly production: boolean }
+  readonly database: typeof TestDatabase
+}) =>
   Layer.unwrap(
     Effect.gen(function* () {
       return signIn({
         backgroundTasks: O.none(),
         database: yield* D1Binding,
-        production: options.production,
-        rateLimit: options.rateLimit,
+        production: input.options.production,
+        rateLimit: input.options.rateLimit,
         signInCodes: O.none(),
         // Served where a development build serves it: Better Auth's document beside the reference page.
-        configureReference: options.production ? identity : withAuthReference
+        configureReference: input.options.production ? identity : withAuthReference
       })
     })
-  ).pipe(Layer.provide(UsernameDirectoryMemory), Layer.provide(database))
+  ).pipe(Layer.provide(UsernameDirectoryMemory), Layer.provide(input.database))
 
 /** Better Auth on the shared test database. */
 export const TestAuth = (options: { readonly rateLimit: boolean; readonly production: boolean }) =>
-  authOn(options, TestDatabase)
+  authOn({ options, database: TestDatabase })
 
 /**
  * The network as a test sees it: every request the app sends (to the collector) is answered by `answer`, in Effect, and
@@ -251,7 +251,12 @@ const InMemoryAccess = (member: Member) =>
         return ReaderPreferences.of({ read, save })
       })
     ),
-    Layer.provideMerge(Layer.unwrap(Effect.map(DateTime.now, (at) => actingAs({ member, lines: seededLines(at) }))))
+    Layer.provideMerge(
+      DateTime.now.pipe(
+        Effect.map((at) => actingAs({ member, lines: seededLines(at) })),
+        Layer.unwrap
+      )
+    )
   )
 
 /**
@@ -493,17 +498,16 @@ export const heldStores = () => {
       const write: DraftStoreShape["write"] = (writes) =>
         Effect.andThen(
           draftRows.await,
-          Effect.andThen(
+          Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)).pipe(
+            Effect.andThen(inOrder(writes)),
             Effect.andThen(
-              Effect.sync(() => MutableRef.set(asked, MutableRef.get(asked) + 1)),
-              inOrder(writes)
-            ),
-            Effect.suspend(() => {
-              const left = MutableRef.get(lostAnswers)
-              if (left === 0) return Effect.void
-              MutableRef.set(lostAnswers, left - 1)
-              return Effect.die(Invariant.make({ message: "The test's host lost the answer of a batch D1 wrote" }))
-            })
+              Effect.suspend(() => {
+                const left = MutableRef.get(lostAnswers)
+                if (left === 0) return Effect.void
+                MutableRef.set(lostAnswers, left - 1)
+                return Effect.die(Invariant.make({ message: "The test's host lost the answer of a batch D1 wrote" }))
+              })
+            )
           )
         )
       return DraftStore.of({ organizationOf, mySteps, undoLevel, facts, compared, read, write })
@@ -607,9 +611,12 @@ export const jsonOf = (response: Response): Effect.Effect<unknown> =>
 export const afterAnswerInto =
   (pending: Array<Fiber.Fiber<void>>) =>
   (work: Effect.Effect<void>): Effect.Effect<void> =>
-    Effect.map(Effect.forkDetach(work), (fiber) => {
-      pending.push(fiber)
-    })
+    work.pipe(
+      Effect.forkDetach,
+      Effect.map((fiber) => {
+        pending.push(fiber)
+      })
+    )
 
 /** The address the tests send to. Its origin is the app's own. */
 export const testOrigin = "http://localhost:5320"
@@ -654,8 +661,9 @@ export const send = Effect.fn("test.send")(function* (options: {
   readonly headers: Record<string, string>
 }): Effect.fn.Return<TestResponse, never, TestFetch> {
   const { handle } = yield* TestFetch
-  const body = yield* Effect.transposeOption(
-    O.map(options.body, (value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value)))
+  const body = yield* options.body.pipe(
+    O.map((value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value))),
+    Effect.transposeOption
   )
   const headers = new Headers({
     ...options.headers,
@@ -708,7 +716,7 @@ export const signInApp = (options: {
             access: AccessLive,
             database,
             identity: SessionIdentityLive,
-            auth: authOn({ ...authStart, rateLimit: true, production: options.production }, database),
+            auth: authOn({ options: { ...authStart, rateLimit: true, production: options.production }, database }),
             production: options.production,
             docs: options.docs,
             http: noNetwork,
@@ -773,8 +781,9 @@ export const browser = (address: string) => {
         ...R.getSomes({ "content-type": O.as(body, "application/json") }),
         ...extra
       }
-      const payload = yield* Effect.transposeOption(
-        O.map(body, (value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value)))
+      const payload = yield* body.pipe(
+        O.map((value) => Effect.orDie(UnknownValue.FromJson.encodeEffect(value))),
+        Effect.transposeOption
       )
       const response = yield* handle(
         new Request(`${testOrigin}${path}`, {
@@ -788,9 +797,9 @@ export const browser = (address: string) => {
       )
       MutableRef.set(
         cookie,
-        O.orElse(
-          O.map(setCookie, (value) => A.headNonEmpty(Str.split(value, ";"))),
-          () => MutableRef.get(cookie)
+        setCookie.pipe(
+          O.map((value) => A.headNonEmpty(Str.split(value, ";"))),
+          O.orElse(() => MutableRef.get(cookie))
         )
       )
       const text = yield* textOf(response)

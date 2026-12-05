@@ -72,9 +72,9 @@ export function ItemsPage() {
   const found = facets.data
   const columns = useAtomValue(itemColumnsOf(canImport))
 
-  const rows = O.match(
-    O.map(page.data, (data) => data.data),
-    { onNone: A.empty, onSome: (rows) => rows }
+  const rows = page.data.pipe(
+    O.map((data) => data.data),
+    O.match({ onNone: A.empty, onSome: (rows) => rows })
   )
   // The columns shown at first are the ones the page has room for (`fitting`). On a phone the rows are cards, one
   // line a value: there is room for all of them.
@@ -101,9 +101,9 @@ export function ItemsPage() {
   const searched = query.globalFilter
   const leftOut = wordsLeftOut(searched)
   // A question the server would refuse is not asked: the page names the limit and the way back.
-  const tooLong = O.orElse(
-    O.map(searchTooLongSentence(searched), (sentence) => ({ sentence, clear: "search" as const })),
-    () => O.map(filterTooLongSentence(query.filters), (sentence) => ({ sentence, clear: "filters" as const }))
+  const tooLong = searchTooLongSentence(searched).pipe(
+    O.map((sentence) => ({ sentence, clear: "search" as const })),
+    O.orElse(() => O.map(filterTooLongSentence(query.filters), (sentence) => ({ sentence, clear: "filters" as const })))
   )
   // While searching with no order chosen, the line says how the rows are ordered: no heading shows it.
   const order = searching && A.isReadonlyArrayEmpty(query.sorting) ? ", best matches first" : ""

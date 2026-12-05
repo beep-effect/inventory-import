@@ -235,11 +235,12 @@ const signInAs: {
     const signedOutBody = yield* signedOut.json
     const offer = yield* Offer.decodeUnknownEffect(signedOutBody)
     const accounts = offer.features.testAccounts.accounts
-    const account = yield* Effect.fromOption(
-      O.match(email, {
+    const account = yield* email.pipe(
+      O.match({
         onNone: () => A.head(accounts),
         onSome: (wanted) => A.findFirst(accounts, (one) => one.email === wanted)
-      })
+      }),
+      Effect.fromOption
     )
     const signedIn = yield* http.execute(
       HttpClientRequest.post(`${url}/api/auth/sign-in/email`).pipe(
@@ -247,8 +248,9 @@ const signInAs: {
         HttpClientRequest.bodyJsonUnsafe({ email: account.email, password: offer.features.testAccounts.password })
       )
     )
-    return yield* Effect.fromOption(
-      O.flatMap(Headers.get(signedIn.headers, "set-cookie"), (header) => A.head(Str.split(";")(header)))
+    return yield* Headers.get(signedIn.headers, "set-cookie").pipe(
+      O.flatMap((header) => A.head(Str.split(";")(header))),
+      Effect.fromOption
     )
   })
 )
@@ -321,7 +323,7 @@ const socketsWith = Effect.fnUntraced(function* (
  * to sign in, as the Worker's lookup refuses it. A member asked about is still in while the site said so.
  */
 const sessionsOverSite = (url: string) => {
-  const seen = MutableHashMap.empty<string, Member>()
+  const seen = MutableHashMap.empty<Member["id"], Member>()
   return Layer.effect(
     SessionLookup,
     Effect.gen(function* () {
@@ -347,8 +349,10 @@ const sessionsOverSite = (url: string) => {
       })
       const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
         function* (asked): Effect.fn.Return<O.Option<Member>, never> {
-          return yield* Effect.succeed(
-            O.filter(MutableHashMap.get(seen, asked.id), (member) => member.organizationId === asked.organizationId)
+          return yield* seen.pipe(
+            MutableHashMap.get(asked.id),
+            O.filter((member) => member.organizationId === asked.organizationId),
+            Effect.succeed
           )
         }
       )
@@ -366,7 +370,10 @@ const comparable = <A, E, R>(call: Effect.Effect<A, E, R>) =>
  * in its own headers, the cookie. A client cannot be built without a half.
  */
 const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(Layer.build(SessionSaidPerCall), (half) => Effect.provideContext(effect, half))
+  SessionSaidPerCall.pipe(
+    Layer.build,
+    Effect.flatMap((half) => Effect.provideContext(effect, half))
+  )
 
 /** What a call was refused with, or what it answered, as a value a test compares. */
 const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
@@ -643,7 +650,7 @@ test(
     // with the cookie and the page's own origin, at least as new as the fortieth call, the same as the memory host's.
     const page = HttpClient.mapRequest(HttpClientRequest.setHeaders({ origin: url, "sec-fetch-site": "same-origin" }))
     const throughSite = yield* UsageMemberApi.clientHttp(`${url}/api/model/usage/member`).pipe(
-      Effect.provideServiceEffect(HttpClient.HttpClient, Effect.map(Effect.service(HttpClient.HttpClient), page))
+      Effect.provideServiceEffect(HttpClient.HttpClient, HttpClient.HttpClient.pipe(Effect.service, Effect.map(page)))
     )
     const read = yield* throughSite.AllowanceToday.get(elena.organizationId, {
       ...as(admin),
@@ -696,14 +703,17 @@ test(
     }
 
     // From another site's page, the route refuses the call before anything is read or forwarded.
-    const crossSite = yield* Effect.flatMap(Effect.service(HttpClient.HttpClient), (http) =>
-      http.execute(
-        HttpClientRequest.post(`${url}/api/model/usage/member`).pipe(
-          HttpClientRequest.setHeaders({
-            cookie: admin,
-            origin: "https://elsewhere.example",
-            "sec-fetch-site": "cross-site"
-          })
+    const crossSite = yield* HttpClient.HttpClient.pipe(
+      Effect.service,
+      Effect.flatMap((http) =>
+        http.execute(
+          HttpClientRequest.post(`${url}/api/model/usage/member`).pipe(
+            HttpClientRequest.setHeaders({
+              cookie: admin,
+              origin: "https://elsewhere.example",
+              "sec-fetch-site": "cross-site"
+            })
+          )
         )
       )
     )
@@ -814,7 +824,7 @@ test(
     const after = yield* reader.AllowanceToday.get(member.organizationId, { ...withCookie, atLeast: [taken] })
     deepStrictEqual(
       O.map(O.fromNullOr(after), (count) => count.taken),
-      O.some(O.match(O.fromNullOr(before), { onNone: () => 1, onSome: (count) => count.taken + 1 }))
+      O.fromNullOr(before).pipe(O.match({ onNone: () => 1, onSome: (count) => count.taken + 1 }), O.some)
     )
     // The organization comes from the session, never from the payload: another one is not found.
     const elsewhere = yield* server

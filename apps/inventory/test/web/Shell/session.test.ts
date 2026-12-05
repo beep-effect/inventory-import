@@ -91,11 +91,14 @@ vi.mock("@beep/better-auth/Client", () => ({
       Effect.suspend(() =>
         MutableRef.get(auth.refuses)
           ? Effect.fail(BetterAuthRefused.make({ status: O.some(403), sentence: O.some("Not a member.") }))
-          : O.match(MutableRef.get(auth.hold), {
-              // Never within the press: Better Auth's answer comes over the network.
-              onNone: () => Effect.callback((resume) => queueMicrotask(() => resume(Effect.void))),
-              onSome: Deferred.await
-            })
+          : auth.hold.pipe(
+              MutableRef.get,
+              O.match({
+                // Never within the press: Better Auth's answer comes over the network.
+                onNone: () => Effect.callback((resume) => queueMicrotask(() => resume(Effect.void))),
+                onSome: Deferred.await
+              })
+            )
       )
   }
 }))
@@ -182,9 +185,9 @@ const pressesAtOnce = MutableRef.make(true)
 /** The person at the page: Reload is pressed as soon as it is offered, while `pressesAtOnce` says so. */
 const withPerson = (page: { readonly registry: AtomRegistry.AtomRegistry; readonly session: SessionFiles }): void => {
   page.registry.subscribe(page.session.stalePage, (stale) => {
-    O.map(
-      O.filter(stale, () => MutableRef.get(pressesAtOnce)),
-      () => page.registry.set(page.session.reloadStalePage, undefined)
+    stale.pipe(
+      O.filter(() => MutableRef.get(pressesAtOnce)),
+      O.map(() => page.registry.set(page.session.reloadStalePage, undefined))
     )
   })
 }
@@ -1184,7 +1187,7 @@ const browserWithModel = Effect.fnUntraced(function* (): Effect.fn.Return<Browse
       )
     })
   )
-  const hosted = yield* Effect.provideContext(Effect.service(modelApp.HostedModels), built)
+  const hosted = yield* modelApp.HostedModels.pipe(Effect.service, Effect.provideContext(built))
   const usage = models
     .usageClientOver(Domain.protocolInProcess(memberApi.UsageMemberApi))
     .pipe(Layer.provide(Layer.succeedContext(hosted.usage)))

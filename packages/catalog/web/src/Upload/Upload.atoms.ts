@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
@@ -133,7 +134,7 @@ const asStarter = (input: {
 
 /** A staging step's answer: what it made, or the file's problem as this upload's failure. */
 const staged = <A, E>(answer: Effect.Effect<Result.Result<A, FileProblem>, E>): Effect.Effect<A, E | FileProblem> =>
-  Effect.flatMap(retrying(answer), Effect.fromResult)
+  answer.pipe(retrying, Effect.flatMap(Effect.fromResult))
 
 /** Pieces sent at once. Three keeps the network busy without queueing work on a server that writes one at a time. */
 const inFlight = 3
@@ -247,7 +248,7 @@ const program: {
               Effect.die(Invariant.make({ message: "The file reader's workbook did not decode" }))
             )
           )
-          const rows = A.reduce(message.chunkSizes, 0, (sum, size) => sum + size)
+          const rows = Num.sumAll(message.chunkSizes)
           const uploadHead = yield* UploadHead.makeEffect(read).pipe(
             Effect.mapError((issue) => new S.SchemaError(issue))
           )
@@ -294,7 +295,7 @@ const program: {
             })
             .pipe(mine, staged)
           acknowledged.push(message.seq)
-          const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
+          const rows = Num.sumAll(sizes)
           send(
             registry,
             UploadState.Message.cases.PieceSaved.make({
@@ -339,7 +340,7 @@ const program: {
 
     yield* reader(request).pipe(Stream.mapEffect(handle, { concurrency: inFlight }), Stream.runDrain)
     const { id, sizes, head, workbook } = yield* Deferred.await(begun)
-    const rows = A.reduce(sizes, 0, (sum, size) => sum + size)
+    const rows = Num.sumAll(sizes)
     send(registry, UploadState.Message.cases.LastSent.make({ fileName, uploadId: id, rows }))
     const view = yield* client.imports.finishUpload({ params: { id } }).pipe(mine, staged)
     const table = StagedTable.make({
@@ -488,13 +489,12 @@ const start = (input: {
   })
   // Leaving the page mid-upload: ask the server to delete what arrived, in a request that outlives the page.
   const onHide = () => {
-    O.map(
+    apiPrefixOf().pipe(
       O.zipWith(
-        apiPrefixOf(),
         O.flatMap(mine(), (now) => now.uploadId),
         (prefix, id) => ({ prefix, id })
       ),
-      ({ id, prefix }) => {
+      O.map(({ id, prefix }) => {
         // Run at once, so the request is sent before the page goes; `keepalive` lets it outlive the page.
         catalogRuntime().runFork(
           request(`${prefix}/imports/uploads/${encodeURIComponent(id)}`, {
@@ -506,7 +506,7 @@ const start = (input: {
             Effect.catch(() => Effect.logDebug("The upload could not be deleted on leaving the page"))
           )
         )
-      }
+      })
     )
   }
   // The app itself leaves the page (a sign-out, somebody else signed in): whoever is signed in by then is not who
@@ -542,7 +542,7 @@ const start = (input: {
     if (O.isNone(current) || (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause))) return
     const { onEnd, stop, uploadId, leaving, ended } = current.value
     // Nothing of it could be sent any more: who is signed in is another organization of the person's.
-    if (Exit.isFailure(exit) && O.exists(Cause.findErrorOption(exit.cause), LeftBehind.is)) {
+    if (Exit.isFailure(exit) && exit.cause.pipe(Cause.findErrorOption, O.exists(LeftBehind.is))) {
       leftBehind()
       return
     }
@@ -625,9 +625,9 @@ const cancel = (registry: AtomRegistry.AtomRegistry): void => {
       Effect.andThen(
         Effect.suspend(() => {
           // The server may have given the upload its id while the cancel was on its way.
-          const uploadId = O.match(
-            O.map(registry.get(uploadRunning), (now) => now.uploadId),
-            { onNone: () => current.uploadId, onSome: (id) => id }
+          const uploadId = registry.get(uploadRunning).pipe(
+            O.map((now) => now.uploadId),
+            O.match({ onNone: () => current.uploadId, onSome: (id) => id })
           )
           registry.set(uploadRunning, O.none())
           current.stop()

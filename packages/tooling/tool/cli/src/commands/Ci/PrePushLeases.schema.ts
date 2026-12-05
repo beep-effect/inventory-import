@@ -107,19 +107,18 @@ export const leaseNameOf = (lease: PrePushLease.Encoded): string =>
 export const PrePushLeaseName = S.String.pipe(
   S.decodeTo(PrePushLease, {
     decode: SchemaGetter.transformEffect((name: string) =>
-      Effect.mapError(
-        Effect.fromOption(
-          O.flatMap(Str.match(leaseNamePattern)(name), (found) =>
-            O.all({
-              boot: A.get(found, 1),
-              namespace: O.map(A.get(found, 2), Number),
-              pid: O.map(A.get(found, 3), Number),
-              startTicks: O.map(A.get(found, 4), Number),
-              nonce: A.get(found, 5)
-            })
-          )
+      Str.match(leaseNamePattern)(name).pipe(
+        O.flatMap((found) =>
+          O.all({
+            boot: A.get(found, 1),
+            namespace: O.map(A.get(found, 2), Number),
+            pid: O.map(A.get(found, 3), Number),
+            startTicks: O.map(A.get(found, 4), Number),
+            nonce: A.get(found, 5)
+          })
         ),
-        () => new SchemaIssue.InvalidValue({ message: "no lease name" }, O.some(name))
+        Effect.fromOption,
+        Effect.mapError(() => new SchemaIssue.InvalidValue({ message: "no lease name" }, O.some(name)))
       )
     ),
     encode: SchemaGetter.transform(leaseNameOf)
@@ -793,7 +792,7 @@ const agoText = (input: { readonly at: O.Option<DateTime.Utc>; readonly now: Dat
   O.match(input.at, {
     onNone: () => "at an unread time",
     onSome: (at) => {
-      const minutes = Math.max(0, Math.floor(Duration.toMinutes(DateTime.distance(at, input.now))))
+      const minutes = Math.max(0, Math.floor(at.pipe(DateTime.distance(input.now), Duration.toMinutes)))
       return minutes < 120
         ? `${minutes} min ago`
         : minutes < 48 * 60

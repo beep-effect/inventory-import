@@ -120,12 +120,9 @@ const UnmatchedLog = S.String.pipe(
   S.decodeTo(S.toType(Unmatched), {
     decode: SchemaGetter.transform((log: string) =>
       Unmatched.make({
-        count: O.map(
-          O.flatMap(
-            Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(log),
-            (found) => A.get(found, 1)
-          ),
-          Number
+        count: Str.match(/Done assigning files to programs\. Total programs: \d+\. Unmatched files: (\d+)/)(log).pipe(
+          O.flatMap((found) => A.get(found, 1)),
+          O.map(Number)
         ),
         files: A.map(A.fromIterable(Str.matchAll(/Unmatched file: ([^\r\n]+)/g)(log)), (found) =>
           Str.trim(`${found[1]}`)

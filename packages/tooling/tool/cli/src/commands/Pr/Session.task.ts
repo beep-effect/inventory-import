@@ -197,13 +197,13 @@ const claudePart = Effect.fn("Session.claudePart")(function* (
   return {
     found: {
       sessionId: SessionKey.decodeOption(id),
-      name: O.flatMap(
-        O.orElse(indexName, () => sidecar.found),
-        Title.decodeOption
+      name: indexName.pipe(
+        O.orElse(() => sidecar.found),
+        O.flatMap(Title.decodeOption)
       ),
-      entrypoint: O.flatMap(
-        O.orElse(variables.claudeEntrypoint, () => O.flatMap(index.found, (found) => found.entrypoint)),
-        NamedSlug.decodeOption
+      entrypoint: variables.claudeEntrypoint.pipe(
+        O.orElse(() => O.flatMap(index.found, (found) => found.entrypoint)),
+        O.flatMap(NamedSlug.decodeOption)
       ),
       model: O.flatMap(model.found, NamedSlug.decodeOption)
     },
@@ -244,23 +244,19 @@ const codexPart = Effect.fn("Session.codexPart")(function* (
   return {
     found: {
       sessionId: SessionKey.decodeOption(rootId),
-      name: O.flatMap(
-        O.orElse(named, () => indexed.found),
-        Title.decodeOption
+      name: named.pipe(
+        O.orElse(() => indexed.found),
+        O.flatMap(Title.decodeOption)
       ),
-      entrypoint: O.flatMap(
-        O.map(
-          O.filter(
-            O.flatMap(root.found, (row) => row.source),
-            CodexSource.is
-          ),
-          CodexSource.codexEntrypoint
-        ),
-        NamedSlug.decodeOption
+      entrypoint: root.found.pipe(
+        O.flatMap((row) => row.source),
+        O.filter(CodexSource.is),
+        O.map(CodexSource.codexEntrypoint),
+        O.flatMap(NamedSlug.decodeOption)
       ),
-      model: O.flatMap(
-        O.flatMap(root.found, (row) => row.model),
-        NamedSlug.decodeOption
+      model: root.found.pipe(
+        O.flatMap((row) => row.model),
+        O.flatMap(NamedSlug.decodeOption)
       )
     },
     notes: [...root.notes, ...indexed.notes]

@@ -88,7 +88,7 @@ layer(fixture)("D1 upload duration", (it) => {
       assertTrue(Exit.isFailure(failed), "the injected driver failure must be refused")
       assertExitFailure(
         failed,
-        Cause.annotate(Cause.fail(StorageUnavailable.make({ during: "Write" })), Cause.annotations(failed.cause))
+        StorageUnavailable.make({ during: "Write" }).pipe(Cause.fail, Cause.annotate(Cause.annotations(failed.cause)))
       )
       const final = yield* Meter.read(uploadPieceDuration, {})
       expect(final).toEqual(elapsed)

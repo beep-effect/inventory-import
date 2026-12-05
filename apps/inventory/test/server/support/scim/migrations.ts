@@ -59,7 +59,8 @@ export const applyTrialMigrations = Effect.fnUntraced(function* (
       .readFileString(root + folder + "/migration.sql")
       .pipe(Effect.flatMap(S.decodeEffect(S.Trim)))
     const ddl = yield* Effect.promise(() => generateMigration(previous, current))
-    const expected = folder === "20261204000000_trial" ? [...ddl, directorySessionView + ";"] : ddl
+    const recreatesTheView = Str.includes(directorySessionView)(migration)
+    const expected = recreatesTheView ? [...ddl, directorySessionView + ";"] : ddl
     const applied = pipe(migration, Str.split("\n--> statement-breakpoint\n"), statements)
     expect(applied).toEqual(statements(expected))
     yield* Effect.promise(() => pool.query(migration))

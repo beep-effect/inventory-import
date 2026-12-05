@@ -686,12 +686,11 @@ export const telemetryFor = <Secret>(input: {
       O.match(input.address, {
         onNone: () => Result.succeed(O.none()),
         onSome: (given) =>
-          Result.map(
-            Result.fromOption(CollectorAddress.decodeOption(given), () =>
-              UnreadableCollector.make({ stage: input.stage, variable })
-            ),
-            (address) =>
+          CollectorAddress.decodeOption(given).pipe(
+            Result.fromOption(() => UnreadableCollector.make({ stage: input.stage, variable })),
+            Result.map((address) =>
               O.some({ collector: address, ...collectorEndpoints(address), authorization: input.authorization })
+            )
           )
       })
   })

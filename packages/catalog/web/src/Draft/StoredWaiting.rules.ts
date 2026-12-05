@@ -73,8 +73,9 @@ const olderLine = (input: {
   readonly waits: boolean
 }): Line => {
   const { held, seen, waits } = input
-  const closed = A.map(O.match(held.closed, { onNone: A.empty, onSome: identity }), (one) =>
-    olderSide({ ...one, madeOn: O.some(one.madeOn), here: false, overtaken: false })
+  const closed = held.closed.pipe(
+    O.match({ onNone: A.empty, onSome: identity }),
+    A.map((one) => olderSide({ ...one, madeOn: O.some(one.madeOn), here: false, overtaken: false }))
   )
   const own = (parts: { readonly overtaken: boolean; readonly refused: O.Option<string> }): ReadonlyArray<Side> => [
     olderSide({ decision: held.mine, madeOn: O.some(held.madeOn), seen, here: true, ...parts }),
@@ -200,7 +201,8 @@ export const toStored: {
    * import * as O from "effect/Option"
    *
    * const waits = Waiting.make({ rows: {}, lines: {}, confirms: O.some(3), leftOver: O.none() })
-   * O.flatMap(toStored(O.some(waits), O.some("rows.csv")), (entry) => entry.fileName) // => O.some("rows.csv")
+   * const stored = toStored(O.some(waits), O.some("rows.csv"))
+   * O.flatMap(stored, (entry) => entry.fileName) // => O.some("rows.csv")
    * ```
    */
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting

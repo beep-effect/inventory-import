@@ -296,7 +296,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, asItReads: false, saw: 0, sawUndone: 0, flags: '{"kept":true}', madeOn: 0, label: "Keep" })
-   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, row }), CurrentActor, actor))
+   * const after = decide(command)({ life, row }).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.event._tag // => "RowDecided"
    * after[1]?.event._tag // => "ActCounted"
@@ -333,7 +333,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(rowStream, event)
    * }
    * const command = Command.make({ importId, row: rowId, step: "s-1", sawGroup: 0, covered: false, opening: 0, asItReads: false, saw: 0, sawUndone: 0, flags: '{"kept":true}', madeOn: 0, label: "Keep" })
-   * const after = Effect.runSync(Effect.provideService(decide({ life, row }, command), CurrentActor, actor))
+   * const after = decide({ life, row }, command).pipe(Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after[0]?.event._tag // => "RowDecided"
    * after[1]?.event._tag // => "ActCounted"

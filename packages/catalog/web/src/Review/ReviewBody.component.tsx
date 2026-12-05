@@ -182,8 +182,9 @@ export function ReviewBody(props: ReviewBodyProps) {
 
   const registry = useAtomValue(registryOf)
   const { open, matching, match } = useColumnMatch({ id: view.id, table })
-  const reviewMatching = O.flatMap(AsyncResult.value(useAtomValue(importReviewOf(view.id))), (read) =>
-    A.last(read.columnsAt)
+  const reviewMatching = useAtomValue(importReviewOf(view.id)).pipe(
+    AsyncResult.value,
+    O.flatMap((read) => A.last(read.columnsAt))
   )
   const canMatch =
     props.canImport &&
@@ -295,9 +296,9 @@ export function ReviewBody(props: ReviewBodyProps) {
             {say(c.UseColumn.make({ heading: suggestion.heading, field: reviewFieldLabel(reader)(suggestion.field) }))}
           </Button>
         ))}
-        {O.match(
-          O.filter(suggested, () => !suggesting),
-          {
+        {suggested.pipe(
+          O.filter(() => !suggesting),
+          O.match({
             onNone: () => null,
             onSome: (suggested) => (
               <span role="status" className="min-w-0 text-foreground">
@@ -310,7 +311,7 @@ export function ReviewBody(props: ReviewBodyProps) {
                 )}
               </span>
             )
-          }
+          })
         )}
       </>
     )

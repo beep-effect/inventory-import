@@ -19,6 +19,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -327,9 +328,9 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
         (file) =>
           Effect.map(repo.text(repo.join(repo.root, file)), (source): Written => ({
             file: Str.slice(folder.length + 1)(file),
-            from: O.getOrElse(
-              O.flatMap(owner, (one) => exportName({ owner: one, file })),
-              () => `../${Str.slice(folder.length + 1)(file)}`
+            from: owner.pipe(
+              O.flatMap((one) => exportName({ owner: one, file })),
+              O.getOrElse(() => `../${Str.slice(folder.length + 1)(file)}`)
             ),
             names: O.match(parsedAs({ file, source }).program, { onNone: () => [], onSome: writtenEncodeds })
           })),
@@ -339,7 +340,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       const path = repo.join(repo.root, target)
       const wanted = yield* O.match(driftTest(written), {
         onNone: () => Effect.succeed(R.get(emptyOutputs, folder)),
-        onSome: (text) => Effect.asSome(Effect.provideService(formattedAs({ file: target, text }), Repo, repo))
+        onSome: (text) => formattedAs({ file: target, text }).pipe(Effect.provideService(Repo, repo), Effect.asSome)
       })
       const there = yield* repo.exists(path)
       const now = yield* there ? Effect.asSome(repo.text(path)) : Effect.succeed(O.none<string>())
@@ -382,7 +383,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
     ...problems,
     EncodedFinding.cases.Clean.make({
       packages: A.length(A.filter(compared, (count) => count > 0)),
-      schemas: A.reduce(compared, 0, (sum, n) => sum + n)
+      schemas: Num.sumAll(compared)
     })
   ]
 })

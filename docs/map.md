@@ -94,10 +94,9 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
 | `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |
 | `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
-| `comment-ledgers` | Writes each comment law's ledger from what it finds, until main holds it | offered to beep-effect |
 | `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
-| `configs` | The root's own configuration files type-check (tsrs -p tsconfig.config.json) | own |
+| `configs` | Type-check the root configuration files and verify Effect diagnostics across the repository | own |
 | `conflict-markers` | No line of a merge conflict is left in any file git would commit | offered to the kit |
 | `cycles` | Check for circular imports with Oxlint | offered to beep-effect |
 | `decision-pointers` | Each decision: <slug> line names one decision file whose governs list names it back, and every governs entry resolves | offered to beep-effect |
@@ -111,7 +110,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `doc-categories` | Each export has one category and agrees with its generated role | offered to beep-effect |
 | `doc-findings` | Extracts every documentation law's findings of the package it runs in, in one start | offered to beep-effect |
 | `doc-layout` | Each doc block orders its sections and gives each example one titled TypeScript fence | offered to beep-effect |
-| `doc-ledgers` | Checks the workspace documentation ledgers from cached package findings | offered to beep-effect |
+| `doc-ledgers` | Checks the workspace documentation laws from cached package findings, none allowed | offered to beep-effect |
 | `doc-links` | Every documentation link resolves and each see tag says why to follow it | offered to beep-effect |
 | `doc-overloads` | A dual documents its shared behavior and each calling form | offered to beep-effect |
 | `doc-tags` | A declaration uses only the four allowed documentation tags | offered to beep-effect |
@@ -119,7 +118,6 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `empty-checks` | Every emptiness test is a predicate of effect/Array or effect/String, never .length against zero or "" | offered to beep-effect |
 | `encoded` | Each schema's written-out Encoded is compared with its own by a generated type test | offered to beep-effect |
 | `event-props` | Every prop named on<X> is a function, never an atom | own |
-| `example-ledger` | Writes separate ledgers for type-check-only and broken fences until main holds them | offered to beep-effect |
 | `exports` | The package in this folder has exact exports, one for every component and hook | offered to beep-effect |
 | `fallow-projects` | Every tsconfig git would commit that compiles files is named in typeAware.projects of .fallowrc.jsonc, and nothing else | own |
 | `fast-refresh` | Every file of screens exports components only, so fast refresh keeps its state | offered to the kit |
@@ -182,7 +180,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
-| `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it | offered to beep-effect |
+| `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check only where its ledger lists it, none ts broken | offered to beep-effect |
 | `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
 | `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
 | `workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other | own |

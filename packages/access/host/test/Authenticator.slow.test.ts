@@ -5,6 +5,7 @@
  */
 
 import { assert, expect, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -95,6 +96,7 @@ const fixture = () => {
       rules,
       store: AuthStore.Enum.Postgres,
       declared: authPlugins({
+        passkeySite: O.none(),
         usernames: O.none(),
         directory: O.none(),
         challenge: O.none(),
@@ -227,12 +229,14 @@ it.effect(
     yield* member({ path: confirm, body: { email, otp: app.code() } })
     yield* member({ ...request, headers: enrollment })
     yield* member({ path: confirm, body: { email, otp: app.code() }, headers: enrollment })
-    const proof = A.findFirst(
-      app.db["verification"] ?? [],
+    const verification = app.db["verification"]
+    assertDefined(verification)
+    const [proof] = A.filter(
+      verification,
       (row) => typeof row["identifier"] === "string" && Str.startsWith(row["identifier"], "authenticator-confirmed-")
     )
-    if (O.isNone(proof)) return assert.fail("Expected a verification row for the confirmed enrollment")
-    proof.value["expiresAt"] = DateTime.toDateUtc(DateTime.makeUnsafe(0))
+    assertDefined(proof)
+    proof["expiresAt"] = DateTime.toDateUtc(DateTime.makeUnsafe(0))
     const expired = yield* member({ path: enable, body: {} })
     expect(expired.status).toBe(403)
     expect(app.db["twoFactor"]).toEqual([])
@@ -253,11 +257,14 @@ it.effect(
       expect(granted.status).toBe(200)
     }
 
-    const trusted = () =>
-      A.filter(
-        app.db["verification"] ?? [],
+    const trusted = () => {
+      const verification = app.db["verification"]
+      assertDefined(verification)
+      return A.filter(
+        verification,
         (row) => typeof row["identifier"] === "string" && Str.startsWith(row["identifier"], "trust-device-")
       )
+    }
     expect(trusted()).toHaveLength(2)
     const out = yield* shared({ path: "/sign-out", body: {} })
     expect(out.status).toBe(200)

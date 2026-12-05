@@ -20,7 +20,6 @@ import { AtomNamesFinding, atomNames } from "./AtomNames.check.ts"
 import { collections, collectionsSentence } from "./Collections.check.ts"
 import {
   LedgerWritten,
-  commentLedgers,
   commentPaths,
   commentPathsSentence,
   decisionPointers,
@@ -119,7 +118,7 @@ import { TrackedIgnoredFinding, trackedIgnored } from "./TrackedIgnored.check.ts
 import { TryFinding, tryStatements } from "./Try.check.ts"
 import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
 import { UnionsFinding, unions } from "./Unions.check.ts"
-import { exampleLedger, unrunExamples } from "./UnrunExamples.check.ts"
+import { unrunExamples } from "./UnrunExamples.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { WordsFinding, words } from "./Words.check.ts"
 import { WorkflowFingerprintsFinding, workflowFingerprints } from "./WorkflowFingerprints.check.ts"
@@ -797,11 +796,7 @@ const docLawFlags = {
     Flag.withDescription("Extract package findings from its cached model"),
     Flag.withDefault(false)
   ),
-  list: docList,
-  write: Flag.Boolean("write").pipe(
-    Flag.withDescription("Write the initial workspace ledger before main holds it"),
-    Flag.withDefault(false)
-  )
+  list: docList
 }
 
 const docLaw =
@@ -823,8 +818,10 @@ export const docAnnotationLeadsCommand = Command.make(
   docLaw("doc-annotation-leads")
 ).pipe(
   Command.withShortDescription("Each annotated schema or block leads with its description"),
-  Command.withDescription("Checks that each annotated schema or block leads with its description, against the ledger"),
-  example({ does: "Checks the workspace against the doc-annotation-leads ledger" })
+  Command.withDescription(
+    "Checks that each annotated schema or block leads with its description, with no place allowed"
+  ),
+  example({ does: "Checks that no annotated schema or block in the workspace lacks its lead" })
 )
 
 /**
@@ -834,8 +831,8 @@ export const docAnnotationLeadsCommand = Command.make(
  */
 export const docBlocksCommand = Command.make("doc-blocks", docLawFlags, docLaw("doc-blocks")).pipe(
   Command.withShortDescription("Every export record has a doc block with a lead"),
-  Command.withDescription("Every export record has a doc block with a lead, against the ledger of existing places"),
-  example({ does: "Checks the workspace against the doc-blocks ledger" })
+  Command.withDescription("Every export record has a doc block with a lead, with no place allowed"),
+  example({ does: "Checks that every export record in the workspace has a doc block with a lead" })
 )
 
 /**
@@ -845,8 +842,8 @@ export const docBlocksCommand = Command.make("doc-blocks", docLawFlags, docLaw("
  */
 export const docCategoriesCommand = Command.make("doc-categories", docLawFlags, docLaw("doc-categories")).pipe(
   Command.withShortDescription("Each export has one category and agrees with its generated role"),
-  Command.withDescription("Checks written and generated roles and twins with additional prose against their ledgers"),
-  example({ does: "Checks the workspace against the documentation category ledgers" })
+  Command.withDescription("Checks written and generated roles and twins with additional prose, with no place allowed"),
+  example({ does: "Checks every export category in the workspace" })
 )
 
 /**
@@ -857,13 +854,14 @@ export const docCategoriesCommand = Command.make("doc-categories", docLawFlags, 
 export const docLayoutCommand = Command.make("doc-layout", docLawFlags, docLaw("doc-layout")).pipe(
   Command.withShortDescription("Each doc block orders its sections and gives each example one titled TypeScript fence"),
   Command.withDescription(
-    "Each doc block orders its sections and gives each example one titled TypeScript fence, against the ledger of existing places"
+    "Each doc block orders its sections and gives each example one titled TypeScript fence, with no place allowed"
   ),
-  example({ does: "Checks the workspace against the doc-layout ledger" })
+  example({ does: "Checks the layout of every doc block in the workspace" })
 )
 
 /**
- * Checks workspace documentation ledgers from the package findings restored by Turbo.
+ * Checks the workspace's documentation laws from the package findings restored by Turbo: no law has a ledger, so
+ * any place found fails. The name stays, since the check and Turbo name the task by it.
  *
  * @category programs
  */
@@ -872,23 +870,23 @@ export const docLedgersCommand = Command.make(
   {
     list: docList,
     law: Argument.Literals("law", docLawNames).pipe(
-      Argument.withDescription("The documentation law to check. Omit it to check every documentation ledger"),
+      Argument.withDescription("The documentation law to check. Omit it to check every documentation law"),
       Argument.optional
     )
   },
   (flags) =>
     Effect.flatMap(
       Effect.promise(() => import("./DocLaw.task.ts")),
-      ({ documentationLedgers }) => documentationLedgers({ ...flags, write: false })
+      ({ documentationLedgers }) => documentationLedgers(flags)
     )
 ).pipe(
-  Command.withShortDescription("Checks the workspace documentation ledgers from cached package findings"),
+  Command.withShortDescription("Checks the workspace documentation laws from cached package findings, none allowed"),
   Command.withDescription(
-    "Compares the package findings with the selected documentation ledgers and their Git history"
+    "Checks the cached package findings of the selected documentation laws: no documentation law has a ledger, so any place found fails the check"
   ),
   examples([
-    { does: "Checks all workspace documentation ledgers" },
-    { words: "doc-tags --list", does: "Lists the forbidden documentation tags and checks their ledger" }
+    { does: "Checks every documentation law over the workspace" },
+    { words: "doc-tags --list", does: "Lists the forbidden documentation tags and fails on any" }
   ])
 )
 
@@ -905,7 +903,7 @@ export const docFindingsCommand = Command.make("doc-findings", { list: docList }
 ).pipe(
   Command.withShortDescription("Extracts every documentation law's findings of the package it runs in, in one start"),
   Command.withDescription(
-    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` compares with the ledgers"
+    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` checks, with no place allowed"
   ),
   examples([
     { does: "Extracts the seven documentation laws' findings of the package it runs in" },
@@ -921,9 +919,9 @@ export const docFindingsCommand = Command.make("doc-findings", { list: docList }
 export const docLinksCommand = Command.make("doc-links", docLawFlags, docLaw("doc-links")).pipe(
   Command.withShortDescription("Every documentation link resolves and each see tag says why to follow it"),
   Command.withDescription(
-    "Every documentation link resolves and each see tag says why to follow it, against the ledger of existing places"
+    "Every documentation link resolves and each see tag says why to follow it, with no place allowed"
   ),
-  example({ does: "Checks the workspace against the doc-links ledger" })
+  example({ does: "Checks every documentation link in the workspace" })
 )
 
 /**
@@ -933,10 +931,8 @@ export const docLinksCommand = Command.make("doc-links", docLawFlags, docLaw("do
  */
 export const docOverloadsCommand = Command.make("doc-overloads", docLawFlags, docLaw("doc-overloads")).pipe(
   Command.withShortDescription("A dual documents its shared behavior and each calling form"),
-  Command.withDescription(
-    "A dual documents its shared behavior and each calling form, against the ledger of existing places"
-  ),
-  example({ does: "Checks the workspace against the doc-overloads ledger" })
+  Command.withDescription("A dual documents its shared behavior and each calling form, with no place allowed"),
+  example({ does: "Checks the overload blocks of every dual in the workspace" })
 )
 
 /**
@@ -946,10 +942,8 @@ export const docOverloadsCommand = Command.make("doc-overloads", docLawFlags, do
  */
 export const docTagsCommand = Command.make("doc-tags", docLawFlags, docLaw("doc-tags")).pipe(
   Command.withShortDescription("A declaration uses only the four allowed documentation tags"),
-  Command.withDescription(
-    "A declaration uses only the four allowed documentation tags, against the ledger of existing places"
-  ),
-  example({ does: "Checks the workspace against the doc-tags ledger" })
+  Command.withDescription("A declaration uses only the four allowed documentation tags, with no place allowed"),
+  example({ does: "Checks every documentation tag in the workspace" })
 )
 
 /**
@@ -1017,22 +1011,7 @@ export const hazardsCommand = Command.make("hazards", {}, () => Effect.flatMap(h
 )
 
 /**
- * `laws comment-ledgers`: the comment laws' ledgers written from the tree until main holds them; then they only fall.
- *
- * @category programs
- */
-export const commentLedgersCommand = Command.make("comment-ledgers", {}, () =>
-  Effect.flatMap(commentLedgers(), emit(LedgerWritten.ledgerWrittenSentence))
-).pipe(
-  Command.withShortDescription("Writes each comment law's ledger from what it finds, until main holds it"),
-  Command.withDescription(
-    "Writes the ledger of each comment law (provenance, comment-paths, decision-pointers, hazards) from what it finds, again on each run until main holds it; a ledger on main only falls (`docs/laws.md`)"
-  ),
-  example({ does: "Writes each comment law's ledger from the tree, or leaves one main holds as it is" })
-)
-
-/**
- * `laws unrun-examples`: every `ts` fence of a doc block runs as a test, but in the files its ledger lists.
+ * `laws unrun-examples`: every `ts` fence of a doc block runs as a test, but a `ts check` one in the files its ledger lists.
  *
  * @category programs
  */
@@ -1043,27 +1022,12 @@ export const unrunExamplesCommand = Command.make("unrun-examples", {}, () =>
   )
 ).pipe(
   Command.withShortDescription(
-    "Every ts fence of a doc block runs as a test: one opened ts check or ts broken only where its ledger lists it"
+    "Every ts fence of a doc block runs as a test: one opened ts check only where its ledger lists it, none ts broken"
   ),
   Command.withDescription(
-    "Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) or `ts broken` (failing today, neither type-checked nor run) only in the files its ledger lists (`docs/laws.md`)"
+    "Every `ts` fence of a doc block runs as a test (`docs examples`); a fence opened `ts check` (type-checked only, for one that needs a service) only in the files its ledger lists, and none opened `ts broken` (`docs/laws.md`)"
   ),
-  example({ does: "Checks that no fence of a doc block is left out of the tests but where its ledger lists it" })
-)
-
-/**
- * `laws example-ledger`: the ledger of the fences not run, written from the tree until main holds it.
- *
- * @category programs
- */
-export const exampleLedgerCommand = Command.make("example-ledger", {}, () =>
-  Effect.flatMap(exampleLedger, emit(LedgerWritten.ledgerWrittenSentence))
-).pipe(
-  Command.withShortDescription("Writes separate ledgers for type-check-only and broken fences until main holds them"),
-  Command.withDescription(
-    "Writes separate per-file counts for `ts check` and `ts broken` fences. Once main holds a ledger its counts can only fall (`docs/laws.md`)"
-  ),
-  example({ does: "Writes the ledger of the fences not run from the tree, or leaves one main holds as it is" })
+  example({ does: "Checks that no fence of a doc block is left out of the tests but a ts check one its ledger lists" })
 )
 
 /**
@@ -1774,7 +1738,6 @@ export const lawsCommand = Command.make("laws").pipe(
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
-    commentLedgersCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
     configsCommand.pipe(withReach("own")),
@@ -1799,7 +1762,6 @@ export const lawsCommand = Command.make("laws").pipe(
     emptyChecksCommand.pipe(withReach("offered to beep-effect")),
     encodedCommand.pipe(withReach("offered to beep-effect")),
     eventPropsCommand.pipe(withReach("own")),
-    exampleLedgerCommand.pipe(withReach("offered to beep-effect")),
     exportsCommand.pipe(withReach("offered to beep-effect")),
     fallowProjectsCommand.pipe(withReach("own")),
     fastRefreshCommand.pipe(withReach("offered to the kit")),

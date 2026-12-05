@@ -303,7 +303,7 @@ export const inventory = Effect.gen(function* () {
     })
     return { traces: traces.name, logs: logs.name }
   })
-  const destinations = yield* Effect.transposeOption(O.map(sendsTo, declareDestinations))
+  const destinations = yield* sendsTo.pipe(O.map(declareDestinations), Effect.transposeOption)
   const headSamplingRate = yield* traceSamplingRate
 
   // The test accounts of a deployed stage never take the password written in the repository. A test stage mints
@@ -359,7 +359,10 @@ export const inventory = Effect.gen(function* () {
     ),
     Effect.provideService(
       ModelWorkerCollector,
-      O.map(modelCollectorFor(sendsTo), (to) => Collector.make(to))
+      sendsTo.pipe(
+        modelCollectorFor,
+        O.map((to) => Collector.make(to))
+      )
     )
   )
 
@@ -469,8 +472,8 @@ export const inventory = Effect.gen(function* () {
       })
 
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
-  const docs = yield* Effect.transposeOption(
-    O.map(docsHost, (hostname) =>
+  const docs = yield* docsHost.pipe(
+    O.map((hostname) =>
       DocumentationHostname.decodeEffect(hostname).pipe(
         Effect.flatMap((domain) =>
           Cloudflare.Website.StaticSite("Documentation", {
@@ -485,7 +488,8 @@ export const inventory = Effect.gen(function* () {
           })
         )
       )
-    )
+    ),
+    Effect.transposeOption
   )
 
   return {
@@ -537,10 +541,11 @@ export const inventory = Effect.gen(function* () {
  */
 export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
   Layer.provideMerge(
-    Layer.unwrap(
-      Effect.map(Alchemy.Stage, (stage) =>
+    Alchemy.Stage.pipe(
+      Effect.map((stage) =>
         AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
-      )
+      ),
+      Layer.unwrap
     )
   )
 )

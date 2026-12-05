@@ -269,12 +269,18 @@ const handedWithFile = handedOver((state) => ({
 const byRow = Order.mapInput(Order.String, (row: DecisionRow) => row.row)
 /** The rows the twin holds for the import, in row order. */
 const rowsOf = (state: DraftRowsState) =>
-  O.map(HashMap.get(state.decisions, id), (rows) => rows.pipe(HashMap.toValues, A.sort(byRow)))
+  state.decisions.pipe(
+    HashMap.get(id),
+    O.map((rows) => rows.pipe(HashMap.toValues, A.sort(byRow)))
+  )
 const rowOf: {
   (row: string): (state: DraftRowsState) => O.Option<DecisionRow>
   (state: DraftRowsState, row: string): O.Option<DecisionRow>
 } = dual(2, (state: DraftRowsState, row: string): O.Option<DecisionRow> =>
-  O.flatMap(HashMap.get(state.decisions, id), (rows) => HashMap.get(rows, RowId.make(row)))
+  state.decisions.pipe(
+    HashMap.get(id),
+    O.flatMap((rows) => HashMap.get(rows, RowId.make(row)))
+  )
 )
 const historyOf = (state: DraftRowsState) => HashMap.get(state.history, id)
 const takenBackOf = (state: DraftRowsState) => HashMap.get(state.takenBack, id)
@@ -625,7 +631,10 @@ describe("DraftRows, through the handler its Layer builds", () => {
 
     describe("its Matched a column line", () => {
       const linesOf = (state: DraftRowsState) =>
-        O.map(HashMap.get(state.activity, id), (lines) => A.filter(lines, DraftMatchActivity.is))
+        state.activity.pipe(
+          HashMap.get(id),
+          O.map((lines) => A.filter(lines, DraftMatchActivity.is))
+        )
       const recorded = ofImport(
         ColumnMatched.Event.make({
           change: 4,

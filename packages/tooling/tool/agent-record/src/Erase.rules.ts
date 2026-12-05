@@ -133,4 +133,4 @@ export const eraseSession = <E, R>(
   input: Parameters<typeof prepareSessionErase>[0] & {
     readonly commit: (changes: SessionEraseChanges) => Effect.Effect<void, E, R>
   }
-) => Effect.flatMap(Effect.fromResult(prepareSessionErase(input)), input.commit)
+) => prepareSessionErase(input).pipe(Effect.fromResult, Effect.flatMap(input.commit))

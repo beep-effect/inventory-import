@@ -196,16 +196,20 @@ export const reasonOf = (input: {
     // A fix carries the evidence for itself: the next best sentence when the caller gave no reason.
     const fix = Problem.fixOf(problem)
     if (O.isSome(fix) && Str.isNonEmpty(fix.value.why.basis)) return fix.value.why.basis
-    return O.match(HashMap.get(input.kinds, problem.kind), {
-      onNone: () => problem.kind,
-      // A blank help is absent: the kind's label says it instead, so no Reason cell is empty.
-      onSome: (kind) => O.match(O.filter(kind.help, isSaid), { onNone: () => kind.label, onSome: (help) => help })
-    })
+    return input.kinds.pipe(
+      HashMap.get(problem.kind),
+      O.match({
+        onNone: () => problem.kind,
+        // A blank help is absent: the kind's label says it instead, so no Reason cell is empty.
+        onSome: (kind) =>
+          kind.help.pipe(O.filter(isSaid), O.match({ onNone: () => kind.label, onSome: (help) => help }))
+      })
+    )
   }
   return RowView.match(input.view, {
     // A blank sentence from the caller's rule is absent: the status word says it, so no Reason cell is empty
     //. The row stays left out either way.
-    Out: (view) => O.match(O.filter(view.leftOut, isSaid), { onNone: () => words.out, onSome: (why) => why }),
+    Out: (view) => view.leftOut.pipe(O.filter(isSaid), O.match({ onNone: () => words.out, onSome: (why) => why })),
     Stored: () => words.stored,
     Ready: () => "",
     Needs: problemReason,
@@ -357,9 +361,9 @@ export const valueText: {
     value: string
   ): string => {
     const at = Why.choicePosition(fix, value)
-    return O.match(
-      O.flatMap(at, (at) => A.get(fix.why.labels, at)),
-      { onNone: () => value, onSome: (label) => label }
+    return at.pipe(
+      O.flatMap((at) => A.get(fix.why.labels, at)),
+      O.match({ onNone: () => value, onSome: (label) => label })
     )
   }
 )
@@ -422,9 +426,9 @@ export const columnFor: {
     value: string
   ): string => {
     const at = Why.choicePosition(fix, value)
-    return O.match(
-      O.flatMap(at, (at) => A.get(fix.why.targets, at)),
-      { onNone: () => fix.column, onSome: (column) => column }
+    return at.pipe(
+      O.flatMap((at) => A.get(fix.why.targets, at)),
+      O.match({ onNone: () => fix.column, onSome: (column) => column })
     )
   }
 )
@@ -582,18 +586,17 @@ export const choiceText = Choice.buttonText
  * @category getters
  */
 export const pickedChoice = (view: RowView): O.Option<Choice> =>
-  O.flatMap(
-    O.filter(
-      O.map(ReviewRow.problemOf(view.row), (problem) => problem.answer),
-      ProblemAnswer.guards.Pick
-    ),
-    ({ column, choices }) =>
+  ReviewRow.problemOf(view.row).pipe(
+    O.map((problem) => problem.answer),
+    O.filter(ProblemAnswer.guards.Pick),
+    O.flatMap(({ column, choices }) =>
       O.exists(R.get(view.marks, column), (mark) => CellMark.guards.Applied(mark) && AppliedHow.guards.Typed(mark.how))
         ? O.match(TotalCells.text(view.cells, column), {
             onNone: () => A.findFirst(choices, (choice) => Str.isEmpty(choice.value)),
             onSome: (text) => A.findFirst(choices, (choice) => choice.value === text)
           })
         : O.none()
+    )
   )
 
 /**

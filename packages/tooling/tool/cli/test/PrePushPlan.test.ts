@@ -64,7 +64,7 @@ import {
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
-import { tableInMemory } from "./support/proc.ts"
+import { meminfoText, tableInMemory } from "./support/proc.ts"
 import { inTree, json } from "./support/tree.ts"
 
 /** What a test here may fail with: the repository, a variable, the platform. */
@@ -96,12 +96,9 @@ const planWith = (documents: boolean) =>
 
 /** What a step checks, without its widths: the words after `turbo` (or after `beep` for a check command). */
 const checkedWords = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const from = O.getOrElse(
-    O.orElse(
-      A.findFirstIndex(args, (arg) => arg === "turbo"),
-      () => A.findFirstIndex(args, (arg) => arg === "beep")
-    ),
-    () => -1
+  const from = A.findFirstIndex(args, (arg) => arg === "turbo").pipe(
+    O.orElse(() => A.findFirstIndex(args, (arg) => arg === "beep")),
+    O.getOrElse(() => -1)
   )
   const words = A.filter(A.drop(args, from + 1), (arg) => !Str.startsWith("--concurrency")(arg))
   return O.contains(A.last(words), "--") ? A.dropRight(words, 1) : words
@@ -669,6 +666,7 @@ describe("a push among the host's check runs", () => {
         inTree(
           {
             ".turbo/runs/.keep": "",
+            "proc/meminfo": meminfoText({ total: 134217728, available: 104857600, swapTotal: 0, swapFree: 0 }),
             "host/budget.json": json({
               schema: "fleet-host-budget/v1",
               budget: { turbo_concurrency: 4, vitest_max_workers: 4 }
@@ -690,7 +688,7 @@ describe("a push among the host's check runs", () => {
             const fs = yield* FileSystem.FileSystem
             yield* fs.chmod(repo.join(repo.root, "bin/turbo"), 0o755)
             const runs = repo.join(repo.root, "home/.cache/beep/host-runs")
-            const built = yield* Layer.build(HostBudget.layer)
+            const built = yield* Layer.build(HostBudget.layerAt({ procRoot: repo.join(repo.root, "proc") }))
             const host = Context.get(built, HostBudget)
             const listings = yield* Ref.make(0)
             const records = repo.join(repo.root, "records")

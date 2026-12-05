@@ -16,6 +16,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -253,18 +254,13 @@ export const pinnedFile: {
  * @category formatting
  */
 export const pythonJson = ({ value, indent }: { readonly value: unknown; readonly indent?: number }): string =>
-  A.join(
-    A.map(
-      Str.split(
-        O.getOrElse(S.encodeUnknownOption(S.fromJsonString(S.Unknown, { space: indent }))(value), () => "null"),
-        ""
-      ),
-      (unit) =>
-        unit >= "\u007f"
-          ? `\\u${Str.padStart(4, "0")(O.getOrElse(Str.charCodeAt(0)(unit), () => 0).toString(16))}`
-          : unit
+  S.encodeUnknownOption(S.fromJsonString(S.Unknown, { space: indent }))(value).pipe(
+    O.getOrElse(() => "null"),
+    Str.split(""),
+    A.map((unit) =>
+      unit >= "" ? `\\u${Str.padStart(4, "0")(O.getOrElse(Str.charCodeAt(0)(unit), () => 0).toString(16))}` : unit
     ),
-    ""
+    A.join("")
   )
 
 /** Text as Python's `repr` writes it: in single quotes unless it holds one and no double quote, the rest escaped. */
@@ -277,7 +273,9 @@ const pythonText = (text: string): string => {
       if (char === "\r") return "\\r"
       if (char === "\t") return "\\t"
       const code = O.getOrElse(Str.codePointAt(0)(char), () => 0)
-      return code < 0x20 || (code >= 0x7f && code <= 0xa0) ? `\\x${Str.padStart(2, "0")(code.toString(16))}` : char
+      return code < 0x20 || Num.between(code, { minimum: 0x7f, maximum: 0xa0 })
+        ? `\\x${Str.padStart(2, "0")(code.toString(16))}`
+        : char
     }),
     ""
   )
@@ -450,9 +448,9 @@ export const overridesWritten = ({
   readonly pin: Pin
 }): Result.Result<string, string> => {
   const manifest = UnknownValue.FromJson.decodeOption(raw)
-  const others = A.filter(
-    O.match(manifest, { onNone: () => [], onSome: entriesOf("overrides") }),
-    ([, spec]) => !Str.startsWith(`file:${vendorFolder}/`)(pythonStr(spec))
+  const others = manifest.pipe(
+    O.match({ onNone: A.empty<readonly [string, unknown]>, onSome: entriesOf("overrides") }),
+    A.filter(([, spec]) => !Str.startsWith(`file:${vendorFolder}/`)(pythonStr(spec)))
   )
   const merged = R.fromEntries([...others, ...expectedOverrides(pin)])
   const sorted = R.fromEntries(

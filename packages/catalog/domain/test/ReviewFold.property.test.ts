@@ -136,7 +136,7 @@ describe("one patch on a row's decision", () => {
   })
 
   it("a kept row left out remembers the keep, and is kept again when it is put back", () => {
-    const out = applyPatch(O.some(applyPatch(O.none(), keep)), leaveOut)
+    const out = O.none().pipe(applyPatch(keep), O.some, applyPatch(leaveOut))
     expect(out.place).toEqual(RowPlace.cases.LeftOut.make({ wasKept: true }))
     expect(applyPatch(O.some(out), putBack).place).toEqual(RowPlace.cases.Kept.make({}))
     expect(applyPatch(O.some(applyPatch(O.none(), leaveOut)), putBack)).toEqual(RowDecision.fromParts({}))

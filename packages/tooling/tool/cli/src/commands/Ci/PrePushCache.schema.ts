@@ -118,10 +118,14 @@ export declare namespace PushCache {
  * @category constructors
  */
 export const pushCacheOf = (variable: O.Option<string>): PushCache =>
-  O.match(O.filter(O.map(variable, Str.trim), CacheFolder.is), {
-    onNone: () => PushCache.cases.Own.make({}),
-    onSome: (folder) => PushCache.cases.Shared.make({ folder })
-  })
+  variable.pipe(
+    O.map(Str.trim),
+    O.filter(CacheFolder.is),
+    O.match({
+      onNone: () => PushCache.cases.Own.make({}),
+      onSome: (folder) => PushCache.cases.Shared.make({ folder })
+    })
+  )
 
 /**
  * Turbo's counts of several run summaries, summed; none when there are none.

@@ -160,9 +160,9 @@ export declare namespace Curie {
 export const localOf =
   (prefix: string) =>
   (curie: string): O.Option<string> =>
-    O.map(
-      O.filter(Curie.decodeOption(curie), (parts) => parts.prefix === prefix),
-      (parts) => parts.local
+    Curie.decodeOption(curie).pipe(
+      O.filter((parts) => parts.prefix === prefix),
+      O.map((parts) => parts.local)
     )
 
 /** A local name when the vocabulary has a class of that name.
@@ -379,15 +379,15 @@ export const propertyOf: {
    */
   (vocabulary: Vocabulary, local: string): O.Option<Property>
 } = dual(2, (vocabulary: Vocabulary, local: string): O.Option<Property> =>
-  O.orElse(
-    O.map(R.get(vocabulary.objectProperties, local), (term) =>
+  R.get(vocabulary.objectProperties, local).pipe(
+    O.map((term) =>
       ObjectProperty.make({
         key: local,
         domain: term.domain,
         range: term.range
       })
     ),
-    () =>
+    O.orElse(() =>
       O.map(R.get(vocabulary.datatypeProperties, local), (term) =>
         DatatypeProperty.make({
           key: local,
@@ -395,6 +395,7 @@ export const propertyOf: {
           datatype: term.datatype
         })
       )
+    )
   )
 )
 

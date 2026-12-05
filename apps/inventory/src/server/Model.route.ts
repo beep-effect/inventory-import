@@ -1,7 +1,6 @@
 /**
  * THE FORWARDING ROUTE (host-04, host-14). A member's page reaches each of the app's models on this origin at the
- * model's own address, `/api/model/<model>/member` (`/api/model/usage/member`; "A model's address", Benjamin,
- * 2026-11-29): a call is a POST there (or at a live read's address), and a live read is a WebSocket upgrade at
+ * model's own address, `/api/model/<model>/member` (`/api/model/usage/member`): a call is a POST there (or at a live read's address), and a live read is a WebSocket upgrade at
  * `/api/model/<model>/member?member=<member id>`. Older pages may still use a path suffix for the member. The library
  * puts the read itself in `read`. Each is handed to the member Api of the model it names (`Models.member`),
  * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a

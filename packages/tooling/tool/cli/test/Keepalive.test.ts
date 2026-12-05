@@ -70,7 +70,10 @@ const failingWrite = repoRunLayer((_, args) => {
 const provided =
   (layer: Layer.Layer<Repo, never, Repo>) =>
   <A, E>(effect: Effect.Effect<A, E, Repo>): Effect.Effect<A, E, Repo | Scope.Scope> =>
-    Effect.flatMap(Layer.build(layer), (context) => Effect.provideContext(effect, context))
+    layer.pipe(
+      Layer.build,
+      Effect.flatMap((context) => Effect.provideContext(effect, context))
+    )
 
 describe("the push keepalive", () => {
   it("writes the keepalive where the clone has no SSH command", () => {

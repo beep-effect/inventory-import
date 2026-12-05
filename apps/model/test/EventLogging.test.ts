@@ -84,9 +84,11 @@ const eventOn = Effect.fnUntraced(function* (options: {
   const override = yield* registered()
   const seen = yield* Ref.make<ReadonlyArray<Logger.Logger<unknown, unknown>>>([])
   // The exporter's loggers as it installed them: built from the same layer, which one build memoises.
-  const probe = Layer.effectDiscard(
-    Effect.flatMap(Logger.CurrentLoggers, (loggers) => Ref.set(seen, A.fromIterable(loggers)))
-  ).pipe(Layer.provide(boundExporter))
+  const probe = Logger.CurrentLoggers.pipe(
+    Effect.flatMap((loggers) => Ref.set(seen, A.fromIterable(loggers))),
+    Layer.effectDiscard,
+    Layer.provide(boundExporter)
+  )
   const eventOverride = O.match(override, { onNone: () => probe, onSome: (layer) => Layer.merge(layer, probe) })
   const scope = yield* Effect.scope
   const context = yield* TelemetryRuntime.buildEventTelemetry(Context.empty(), scope, eventOverride).pipe(
@@ -108,7 +110,7 @@ it.effect(
   "gives a served event the configured console logger and the trace event logger, beside the exporter's OTLP logger",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Scope.Scope> {
     const event = yield* eventOn({ settings: collected, http: answering })
-    const loggers = A.fromIterable(Context.get(event.context, Logger.CurrentLoggers))
+    const loggers = event.context.pipe(Context.get(Logger.CurrentLoggers), A.fromIterable)
     const exported = A.filter(event.exporterLoggers, (logger) => logger !== Logger.tracerLogger)
     // The exporter installed one OTLP logger beside Effect's own two. The event wraps the OTLP logger.
     expect(exported).toHaveLength(2)
@@ -125,7 +127,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Scope.Scope> {
     const event = yield* eventOn({ settings: collected, http: answering })
     expect(Context.get(event.context, References.MinimumLogLevel)).toBe("Debug")
-    const reporters = A.fromIterable(Context.get(event.context, ErrorReporter.CurrentErrorReporters))
+    const reporters = event.context.pipe(Context.get(ErrorReporter.CurrentErrorReporters), A.fromIterable)
     expect(reporters).toEqual([Logging.logReporter])
   }, Effect.scoped)
 )
@@ -134,7 +136,7 @@ it.effect(
   "gives a served event the console logger alone on a stage with no collector",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Scope.Scope> {
     const event = yield* eventOn({ settings: { LOG_FORMAT: "logfmt" }, http: answering })
-    const loggers = A.fromIterable(Context.get(event.context, Logger.CurrentLoggers))
+    const loggers = event.context.pipe(Context.get(Logger.CurrentLoggers), A.fromIterable)
     expect(loggers).toEqual([Logging.loggers.logfmt, Logger.tracerLogger])
   }, Effect.scoped)
 )

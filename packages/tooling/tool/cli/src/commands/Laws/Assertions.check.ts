@@ -1269,7 +1269,10 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
     R.toEntries(ledger),
     ([file, reasons]) => {
       const was = O.getOrElse(R.get(base.renamed, file), () => file)
-      const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
+      const held = R.get(before, was).pipe(
+        O.getOrElse(() => ({})),
+        countsOf
+      )
       return Effect.forEach(
         R.toEntries(reasons),
         ([reason, approval]) => {
@@ -1352,7 +1355,10 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   const total = A.reduce(called, 0, (sum, file) => sum + file.total)
   const mismatches = A.flatMap(A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger))), (file) => {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
-    const approved = countsOf(O.getOrElse(R.get(ledger, file), () => ({})))
+    const approved = R.get(ledger, file).pipe(
+      O.getOrElse(() => ({})),
+      countsOf
+    )
     return [
       ...(R.size(approved) === 0 && R.has(ledger, file) ? [`${file} has an empty unsafe approval: remove it`] : []),
       ...A.flatMap(A.dedupe(A.appendAll(R.keys(now), R.keys(approved))), (reason) => {

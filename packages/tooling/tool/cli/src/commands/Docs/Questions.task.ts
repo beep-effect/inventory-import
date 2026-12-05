@@ -105,7 +105,12 @@ export const docsPacket = Effect.fn("Docs.packet")(function* (
   const problems = packetProblems({ graph, goal, frozen })
   if (A.isReadonlyArrayNonEmpty(problems))
     return yield* print(A.map(problems, (reason) => err("docs packet incomplete: " + reason)))
-  if (!O.exists(HashMap.get(graph.documents, goal + "/SPEC.md"), (doc) => O.contains(doc.type, "Goal")))
+  if (
+    !graph.documents.pipe(
+      HashMap.get(goal + "/SPEC.md"),
+      O.exists((doc) => O.contains(doc.type, "Goal"))
+    )
+  )
     return yield* print([err(`docs packet: ${goal} is not an existing goal identifier; use goals/<slug>`)])
   const paths = packetPaths({ graph, goal, frozen })
   const repo = yield* Repo

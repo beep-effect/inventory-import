@@ -82,13 +82,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   // Worked out in each draw: the columns not grouping the rows yet, as the sort menu offers its own.
   const columns = A.filter(props.columns, (column) => !A.contains(props.keys, column.id))
   const labelOf = (key: string) =>
-    O.getOrElse(
-      O.map(
-        A.findFirst(props.columns, (column) => column.id === key),
-        (column) => column.label
-      ),
-      () => key
-    )
+    A.findFirst(props.columns, column => column.id === key).pipe(O.map(column => column.label), O.getOrElse(() => key))
   const removeLabel = (key: string) => `${groupWords.remove.before} ${labelOf(key)} ${groupWords.remove.after}`
 
   const contentId = `${id}-content`
@@ -101,10 +95,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
   function onRemove(key: string) {
     const left = A.filter(props.keys, (item) => item !== key)
     // The next grouping's Remove (the one before when the last went), else "Add grouping".
-    const next = O.orElse(
-      O.flatMap(A.findFirstIndex(props.keys, (item) => item === key), (at) => A.get(left, at)),
-      () => A.last(left)
-    )
+    const next = A.findFirstIndex(props.keys, item => item === key).pipe(O.flatMap(at => A.get(left, at)), O.orElse(() => A.last(left)))
     props.onChange(left)
     focusAfterDraw(
       content(),

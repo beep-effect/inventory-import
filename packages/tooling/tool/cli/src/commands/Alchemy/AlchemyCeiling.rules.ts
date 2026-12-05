@@ -161,7 +161,10 @@ export const exportTarget: {
   )
   return O.flatMap(A.head(patterns), ({ key, prefix, suffix }) => {
     const matched = Str.slice(prefix.length, subpath.length - suffix.length)(subpath)
-    return opened(O.map(conditionTarget(exports[key]), (target) => Str.replaceAll("*", matched)(target)))
+    return conditionTarget(exports[key]).pipe(
+      O.map((target) => Str.replaceAll("*", matched)(target)),
+      opened
+    )
   })
 })
 
@@ -195,25 +198,24 @@ const memberPaths = ({
           O.liftPredicate(node, (candidate) => candidate.type === "TSQualifiedName"),
           (name) => O.all({ from: childOf(name, "left"), name: nameIn(childOf(name, "right")) })
         )
-        return O.flatMap(
-          O.orElse(pair, () => qualified),
-          ({ from, name }) =>
-            O.map(
-              O.flatMap(
-                O.filter(textOf(from, "name"), () => from.type === syntaxNodeTypes.Identifier),
-                (local) => R.get(namespaces, local)
-              ),
-              (module) => {
-                const next = O.flatMap(
-                  O.filter(parent, (above) => {
+        return pair.pipe(
+          O.orElse(() => qualified),
+          O.flatMap(({ from, name }) =>
+            textOf(from, "name").pipe(
+              O.filter(() => from.type === syntaxNodeTypes.Identifier),
+              O.flatMap((local) => R.get(namespaces, local)),
+              O.map((module) => {
+                const next = parent.pipe(
+                  O.filter((above) => {
                     const inner = above.type === "MemberExpression" ? above["object"] : above["left"]
                     return inner === node && (above.type === "TSQualifiedName" || above["computed"] !== true)
                   }),
-                  (above) => nameIn(childOf(above, above.type === "MemberExpression" ? "property" : "right"))
+                  O.flatMap((above) => nameIn(childOf(above, above.type === "MemberExpression" ? "property" : "right")))
                 )
                 return { module, path: O.match(next, { onNone: () => [name], onSome: (second) => [name, second] }) }
-              }
+              })
             )
+          )
         )
       })
     )
@@ -241,7 +243,10 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
     A.filterMap(
       nodesOf(program["body"]),
       Filter.fromPredicateOption((statement) =>
-        O.map(O.flatMap(childOf(statement, "source"), textOf("value")), (module) => ({ statement, module }))
+        childOf(statement, "source").pipe(
+          O.flatMap(textOf("value")),
+          O.map((module) => ({ statement, module }))
+        )
       )
     ),
     ({ module }) => O.isSome(alchemyModule(module))
@@ -255,9 +260,10 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
             specifiersOf(entry),
             Filter.fromPredicateOption((specifier): O.Option<readonly [string, string]> =>
               specifier.type === "ImportNamespaceSpecifier"
-                ? O.map(
-                    O.filter(nameIn(childOf(specifier, "local")), (local) => local !== "__proto__"),
-                    (local) => [local, entry.module]
+                ? childOf(specifier, "local").pipe(
+                    nameIn,
+                    O.filter((local) => local !== "__proto__"),
+                    O.map((local) => [local, entry.module])
                   )
                 : O.none()
             )
@@ -274,7 +280,10 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
         if (specifier.type === "ImportNamespaceSpecifier") return O.some({ module, path: [] })
         if (specifier.type === "ImportDefaultSpecifier") return O.some({ module, path: ["default"] })
         const key = statement.type === "ImportDeclaration" ? "imported" : "local"
-        return O.map(nameIn(childOf(specifier, key)), (name) => ({ module, path: [name] }))
+        return childOf(specifier, key).pipe(
+          nameIn,
+          O.map((name) => ({ module, path: [name] }))
+        )
       })
     )
   })
@@ -282,9 +291,10 @@ export const blocksIn = ({ file, source }: { readonly file: string; readonly sou
     walk(program),
     Filter.fromPredicateOption(({ node }): O.Option<Read> =>
       node.type === "ImportExpression"
-        ? O.map(
-            O.filter(O.flatMap(childOf(node, "source"), textOf("value")), (module) => O.isSome(alchemyModule(module))),
-            (module) => ({ module, path: [] })
+        ? childOf(node, "source").pipe(
+            O.flatMap(textOf("value")),
+            O.filter((module) => O.isSome(alchemyModule(module))),
+            O.map((module) => ({ module, path: [] }))
           )
         : O.none()
     )
@@ -408,15 +418,16 @@ export const gapsIn = ({
   /** The file of a package a block's module opens, from the root of the files in memory. */
   const targetOf = (block: AlchemyBlock): O.Option<string> =>
     O.flatMap(alchemyModule(block.module), ({ name, subpath }) =>
-      O.map(
-        O.flatMap(O.flatten(R.get(manifests, name)), (read) =>
+      R.get(manifests, name).pipe(
+        O.flatten,
+        O.flatMap((read) =>
           read.exports === undefined
             ? subpath === "."
               ? O.some(Str.replace(/^\.\//, "")(read.types ?? "index.d.ts"))
               : O.none()
             : exportTarget(read.exports, subpath)
         ),
-        (file) => `/node_modules/${name}/${file}`
+        O.map((file) => `/node_modules/${name}/${file}`)
       )
     )
   // Every module is opened before the checker is taken: a checker taken earlier reads the program as it was then.
@@ -440,7 +451,13 @@ export const gapsIn = ({
   return A.filterMap(
     targets,
     Filter.fromPredicateOption(({ block, target }) => {
-      if (O.isNone(O.flatMap(alchemyModule(block.module), ({ name }) => R.get(manifests, name)))) return O.none()
+      if (
+        alchemyModule(block.module).pipe(
+          O.flatMap(({ name }) => R.get(manifests, name)),
+          O.isNone
+        )
+      )
+        return O.none()
       const opened = O.flatMap(target, moduleOf)
       if (O.isNone(opened)) return gap({ block, missing: "NoModule", at: block.module })
       const [first, second] = [A.get(block.path, 0), A.get(block.path, 1)]

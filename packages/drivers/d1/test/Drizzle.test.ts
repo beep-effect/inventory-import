@@ -68,7 +68,7 @@ const refusalOf = Effect.fnUntraced(function* ({
   readonly build: (db: DrizzleBuilders) => DrizzleBuilt
 }): Effect.fn.Return<D1Error, Statement.Statement<unknown>, Scope.Scope> {
   const built = yield* Layer.build(
-    Drizzle.layer.pipe(Layer.provide(Layer.succeed(D1Client.D1Client, countingClient(reads))))
+    Drizzle.layer.pipe(Layer.provide(reads.pipe(countingClient, Layer.succeed(D1Client.D1Client))))
   )
   return yield* Context.get(built, Drizzle).prepare(build).pipe(Effect.flip)
 })
@@ -135,7 +135,7 @@ describe("Drizzle without a database", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const reads = MutableHashSet.empty<string | symbol>()
       const built = yield* Layer.build(
-        Drizzle.layer.pipe(Layer.provide(Layer.succeed(D1Client.D1Client, countingClient(reads))))
+        Drizzle.layer.pipe(Layer.provide(reads.pipe(countingClient, Layer.succeed(D1Client.D1Client))))
       )
       const db = Context.get(built, Drizzle)
       const query = db.reads.select().from(checked).toSQL()

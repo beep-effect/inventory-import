@@ -119,14 +119,17 @@ it.effect(
           // The request goes as the browser keeps it when the page is left (`keepalive`): a person who leaves right
           // after pressing still has the import taken back.
           takeBack: ({ params, payload }) =>
-            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-              writes.push({
-                id: params.id,
-                seen: payload.seen,
-                keptAlive: O.exists(init, (asked) => asked.keepalive === true)
+            FetchHttpClient.RequestInit.pipe(
+              Effect.serviceOption,
+              Effect.flatMap((init) => {
+                writes.push({
+                  id: params.id,
+                  seen: payload.seen,
+                  keptAlive: O.exists(init, (asked) => asked.keepalive === true)
+                })
+                return Deferred.await(answer)
               })
-              return Deferred.await(answer)
-            })
+            )
         },
         items: {
           page: () =>
@@ -187,10 +190,13 @@ it.effect(
             }),
           // Sent as the browser keeps it when the page is left (`keepalive`), like the take-back.
           reopen: ({ params }) =>
-            Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-              asked.push({ id: params.id, keptAlive: O.exists(init, (given) => given.keepalive === true) })
-              return Deferred.await(answer)
-            })
+            FetchHttpClient.RequestInit.pipe(
+              Effect.serviceOption,
+              Effect.flatMap((init) => {
+                asked.push({ id: params.id, keptAlive: O.exists(init, (given) => given.keepalive === true) })
+                return Deferred.await(answer)
+              })
+            )
         }
       }
     })

@@ -157,7 +157,10 @@ describe("the visible footer", () => {
       expect(items).toEqual([...A.makeBy(6, (index) => `  - **Session ${index}**\\`), "  - and 3 more"])
       const rendered = yield* renderFooter(footer)
       assertSome(
-        O.map(O.flatMap(findFooter(rendered), readTwin), (read) => A.length(read.sessions)),
+        findFooter(rendered).pipe(
+          O.flatMap(readTwin),
+          O.map((read) => A.length(read.sessions))
+        ),
         9
       )
     })
@@ -221,12 +224,16 @@ describe("a title, sanitised at the schema's edge", () => {
       const rendered = yield* renderFooter(
         footerOf([line({ threadTitle: O.some("a --> b <!-- c & d") }, "Opened", 0)], {})
       )
-      const twin = O.getOrThrow(O.flatMap(findFooter(rendered), (place) => place.twin))
+      const twin = findFooter(rendered).pipe(
+        O.flatMap((place) => place.twin),
+        O.getOrThrow
+      )
       expect(Str.includes("-->")(twin)).toBe(false)
       expect(Str.includes("a --\\u003e b \\u003c!-- c \\u0026 d")(twin)).toBe(true)
       assertSome(
-        O.flatMap(O.flatMap(findFooter(rendered), readTwin), (read) =>
-          O.flatMap(A.head(read.sessions), (s) => s.threadTitle)
+        findFooter(rendered).pipe(
+          O.flatMap(readTwin),
+          O.flatMap((read) => O.flatMap(A.head(read.sessions), (s) => s.threadTitle))
         ),
         "a --> b <!-- c & d"
       )
@@ -283,7 +290,7 @@ describe("the JSON twin", () => {
         {}
       )
       const rendered = yield* renderFooter(footer)
-      const read = O.getOrThrow(O.flatMap(findFooter(`Body\n\n${rendered}`), readTwin))
+      const read = findFooter(`Body\n\n${rendered}`).pipe(O.flatMap(readTwin), O.getOrThrow)
       expect(Footer.equivalence(read, footer)).toBe(true)
     })
   )
@@ -293,7 +300,7 @@ describe("the JSON twin", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const corrupt =
         "Body\n\n---\n\n<!-- pr-provenance:start -->\n## Provenance\n\n<!-- pr-provenance\n{ not json\n-->\n<!-- pr-provenance:end -->\n"
-      assertNone(O.flatMap(findFooter(corrupt), readTwin))
+      findFooter(corrupt).pipe(O.flatMap(readTwin), assertNone)
       const stamped = yield* stamp({ live: corrupt, replacement: O.none(), context: context() })
       expect(stamped.twin).toBe("Unreadable")
       expect(A.length(stamped.footer.sessions)).toBe(1)

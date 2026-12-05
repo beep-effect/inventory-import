@@ -1022,7 +1022,10 @@ describe("what a file is", () => {
     "stops at a file that is not a workbook, a workbook with no sheet, and a part that is not there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | XlsxRead> {
       const kindOf = (bytes: Uint8Array) =>
-        Effect.map(Effect.flip(Xlsx.parse(bytes, XlsxReadOptions.default)), (error) => error.fatal.finding)
+        Xlsx.parse(bytes, XlsxReadOptions.default).pipe(
+          Effect.flip,
+          Effect.map((error) => error.fatal.finding)
+        )
       const builtKindOf = (recipe: RecipeInput) => Effect.flatMap(workbook(recipe), kindOf)
       const old = yield* kindOf(bytesOf(ole, "Workbook", true))
       expect(old).toMatchObject({ kind: "NotAWorkbook", container: "LegacyXls" })

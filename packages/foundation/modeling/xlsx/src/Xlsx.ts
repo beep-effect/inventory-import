@@ -142,12 +142,17 @@ const readSheets = Effect.fnUntraced(function* (input: {
             alone(stop(MalformedPart.make({ path: Str.slice(0, 1024)(entry.path), problem: "SharedBySheets" })))
           )
         }
-        return Effect.succeed(HashMap.set(reads, entry.path, readerOf(entry, opened)))
+        return reads.pipe(HashMap.set(entry.path, readerOf(entry, opened)), Effect.succeed)
       })
   )
   const parts = yield* bodiesOf({ bytes: opened.bytes, wanted: (path) => HashMap.has(readers, path) }).pipe(
     Stream.filterMap(
-      Filter.fromPredicateOption((part) => O.map(HashMap.get(readers, part.path), (reader) => ({ part, reader })))
+      Filter.fromPredicateOption((part) =>
+        readers.pipe(
+          HashMap.get(part.path),
+          O.map((reader) => ({ part, reader }))
+        )
+      )
     ),
     Stream.mapEffect(({ part, reader }) =>
       eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars }).pipe(
@@ -171,10 +176,13 @@ const readSheets = Effect.fnUntraced(function* (input: {
     Effect.mapError((fatal): Stopped => ({
       fatal,
       warnings: A.flatMap(input.wanted, (entry) =>
-        O.match(HashMap.get(readers, entry.path), {
-          onNone: A.empty<XlsxWarning>,
-          onSome: (reader) => A.fromIterable(reader.warnings)
-        })
+        readers.pipe(
+          HashMap.get(entry.path),
+          O.match({
+            onNone: A.empty<XlsxWarning>,
+            onSome: (reader) => A.fromIterable(reader.warnings)
+          })
+        )
       )
     }))
   )
@@ -316,13 +324,14 @@ const write: {
         )
       }
       const method = options.compression
-      return Effect.mapError(
-        Effect.flatMap(deflates(method), () =>
-          Effect.flatMap(Effect.fromResult(partsOf(XlsxWorkbook.canonical(workbook))), (parts) =>
-            archiveOf({ parts, method })
+      return deflates(method).pipe(
+        Effect.flatMap(() =>
+          partsOf(XlsxWorkbook.canonical(workbook)).pipe(
+            Effect.fromResult,
+            Effect.flatMap((parts) => archiveOf({ parts, method }))
           )
         ),
-        (error) => XlsxStringifyError.make({ reason: error.message })
+        Effect.mapError((error) => XlsxStringifyError.make({ reason: error.message }))
       )
     })
 )
@@ -354,7 +363,10 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
       const blank = XlsxBlank.make({})
       const defaults = A.getSomes(
         A.map(A.dedupe(A.map(header.cells, (cell) => cell.column)), (column) =>
-          O.map(HashMap.get(headings, column), (heading) => [heading, blank] as const)
+          headings.pipe(
+            HashMap.get(column),
+            O.map((heading) => [heading, blank] as const)
+          )
         )
       )
       return Result.succeed(
@@ -363,7 +375,10 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
             ...defaults,
             ...A.getSomes(
               A.map(row.cells, (cell) =>
-                O.map(HashMap.get(headings, cell.column), (heading) => [heading, cell.value] as const)
+                headings.pipe(
+                  HashMap.get(cell.column),
+                  O.map((heading) => [heading, cell.value] as const)
+                )
               )
             )
           ])
@@ -416,12 +431,10 @@ const fromRecords: {
     XlsxRow.make({
       number: index + 2,
       cells: A.filterMap(headings, (heading, column) =>
-        Result.map(
-          Result.fromOption(
-            O.filter(R.get(record, heading), (value) => !XlsxValue.guards.Blank(value)),
-            constUndefined
-          ),
-          (value) => XlsxCell.make({ column, value })
+        R.get(record, heading).pipe(
+          O.filter((value) => !XlsxValue.guards.Blank(value)),
+          Result.fromOption(constUndefined),
+          Result.map((value) => XlsxCell.make({ column, value }))
         )
       )
     })
@@ -612,8 +625,9 @@ export const outline: {
     return XlsxOutline.make({
       dateSystem: opened.dateSystem,
       sheets: A.map(opened.sheets, (entry) => {
-        const layout = O.flatMap(HashMap.get(reads, entry.path), (found) =>
-          O.map(found.finished, ({ layout }) => layout)
+        const layout = reads.pipe(
+          HashMap.get(entry.path),
+          O.flatMap((found) => O.map(found.finished, ({ layout }) => layout))
         )
         const { rows, rowsWithValues, cellsWithValues, lastRow, merges, hiddenColumns } = O.getOrElse(
           layout,
@@ -737,33 +751,27 @@ export const rows: {
    */
   (sheet: string, options: AnyReadOptions): (bytes: Uint8Array) => Stream.Stream<XlsxRow, XlsxParseError>
 } = dual(3, (bytes: Uint8Array, sheet: string, options: AnyReadOptions): Stream.Stream<XlsxRow, XlsxParseError> =>
-  Stream.unwrap(
-    Effect.map(
-      Effect.flatMap(checkedOptions(options), (checked) => open({ bytes, limits: checked.limits })),
-      (opened) => {
-        const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
-        if (O.isNone(entry)) {
-          return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
-        }
-        const reader = readerOf(entry.value, opened)
-        return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
-          Stream.take(1),
-          Stream.flatMap((part) =>
-            eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars })
-          ),
-          Stream.takeWhile(() => O.isNone(reader.failed)),
-          Stream.mapAccum(
-            () => reader,
-            (state, event) => [state, state.push(event)] as const
-          ),
-          Stream.map(toRow),
-          Stream.concat(
-            Stream.suspend(() => O.match(reader.failed, { onNone: () => Stream.empty, onSome: Stream.fail }))
-          )
-        )
+  checkedOptions(options).pipe(
+    Effect.flatMap((checked) => open({ bytes, limits: checked.limits })),
+    Effect.map((opened) => {
+      const entry = findSheetByName(opened.sheets, sheet, (found) => found.name)
+      if (O.isNone(entry)) {
+        return Stream.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) })))
       }
-    )
-  ).pipe(
+      const reader = readerOf(entry.value, opened)
+      return bodiesOf({ bytes, wanted: (path) => path === entry.value.path }).pipe(
+        Stream.take(1),
+        Stream.flatMap((part) => eventsOf({ path: part.path, body: part.body, cellChars: opened.limits.maxCellChars })),
+        Stream.takeWhile(() => O.isNone(reader.failed)),
+        Stream.mapAccum(
+          () => reader,
+          (state, event) => [state, state.push(event)] as const
+        ),
+        Stream.map(toRow),
+        Stream.concat(Stream.suspend(() => O.match(reader.failed, { onNone: () => Stream.empty, onSome: Stream.fail })))
+      )
+    }),
+    Stream.unwrap,
     Stream.mapError((fatal) => XlsxParseError.fromStopped(alone(fatal))),
     Stream.withSpan("Xlsx.rows")
   )
@@ -828,8 +836,9 @@ export const sheetLayout: {
       return yield* Effect.fail(alone(stop(MissingPart.make({ path: Str.slice(0, 1024)(`the sheet ${sheet}`) }))))
     }
     const reads = yield* readSheets({ opened, wanted: [entry.value], keep: false })
-    const layout = O.flatMap(HashMap.get(reads, entry.value.path), (found) =>
-      O.map(found.finished, ({ layout }) => layout)
+    const layout = reads.pipe(
+      HashMap.get(entry.value.path),
+      O.flatMap((found) => O.map(found.finished, ({ layout }) => layout))
     )
     return XlsxWorksheet.make({
       info: infoOf(entry.value, layout),
@@ -1002,17 +1011,20 @@ export const recordsFromBytes: {
       S.Record(S.String, XlsxValue).pipe(S.Array, S.toType),
       SchemaTransformation.transformEffect({
         decode: (bytes: Uint8Array) =>
-          Effect.flatMap(
-            Effect.mapError(readWorkbook(bytes, options.read), (fatal) =>
-              issue(XlsxParseError.fromStopped(fatal), bytes)
-            ),
-            (read) =>
+          readWorkbook(bytes, options.read).pipe(
+            Effect.mapError((fatal) => issue(XlsxParseError.fromStopped(fatal), bytes)),
+            Effect.flatMap((read) =>
               O.match(XlsxWorkbook.sheet(read.workbook, input.sheet), {
                 onNone: () => Effect.fail(issue({ message: `the workbook has no sheet ${input.sheet}` }, bytes)),
                 onSome: (sheet) =>
-                  Effect.mapError(Effect.fromResult(toRecords(sheet)), (message) => issue({ message }, bytes))
+                  toRecords(sheet).pipe(
+                    Effect.fromResult,
+                    Effect.mapError((message) => issue({ message }, bytes))
+                  )
               })
-          ).pipe(Effect.withSpan("Xlsx.recordsFromBytes.decode")),
+            ),
+            Effect.withSpan("Xlsx.recordsFromBytes.decode")
+          ),
         encode: (records: ReadonlyArray<XlsxRecord>) =>
           Effect.suspend(() =>
             Result.match(fromRecords(records, input.sheet), {
@@ -1046,7 +1058,8 @@ export const sheetFromBytes: {
    *
    * const input = { sheet: "Stock", header: "First" } as const
    * const row = S.Struct({ Quantity: S.toType(XlsxNumber) })
-   * const codec = Xlsx.bind(Xlsx.sheetFromBytes(row, input, XlsxCodecOptions.default))
+   * const sheet = Xlsx.sheetFromBytes(row, input, XlsxCodecOptions.default)
+   * const codec = Xlsx.bind(sheet)
    * const records = [{ Quantity: XlsxNumber.make({ value: 7 }) }]
    * const bytes = await Effect.runPromise(codec.encode(records))
    * const decoded = await Effect.runPromise(codec.decode(bytes))

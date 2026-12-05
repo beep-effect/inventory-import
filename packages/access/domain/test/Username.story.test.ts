@@ -14,11 +14,9 @@ import { Story } from "@alchemy.run/domain/Story"
 
 import { TypedUsername, Username } from "@inventory/access-contract/Session/values/Username.value"
 import { AccountUsername } from "@inventory/access-domain/Username/AccountUsername.aggregate"
-import { CurrentUsername } from "@inventory/access-domain/Username/CurrentUsername.query"
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
 import { UsernameChanged } from "@inventory/access-domain/Username/UsernameChanged.rejection"
 import { UsernameClaim } from "@inventory/access-domain/Username/UsernameClaim.aggregate"
-import { UsernameOwner } from "@inventory/access-domain/Username/UsernameOwner.query"
 import { UsernameTaken } from "@inventory/access-domain/Username/UsernameTaken.rejection"
 import * as ClaimUsername from "@inventory/access-domain/Username/commands/ClaimUsername.command"
 import * as ReplaceUsername from "@inventory/access-domain/Username/commands/ReplaceUsername.command"
@@ -26,6 +24,9 @@ import * as AccountUsernameSet from "@inventory/access-domain/Username/events/Ac
 import * as UsernameClaimed from "@inventory/access-domain/Username/events/UsernameClaimed.event"
 import * as UsernameReleased from "@inventory/access-domain/Username/events/UsernameReleased.event"
 import { UserId } from "@inventory/kernel/Ids"
+
+import { CurrentUsername } from "../src/Username/CurrentUsername.query.ts"
+import { UsernameOwner } from "../src/Username/UsernameOwner.query.ts"
 
 const story = Story.make(Usernames, { layer: UsernameReads })
 const dana = Username.make("dana")

@@ -32,18 +32,28 @@ const failed = <A, E>(result: AsyncResult.AsyncResult<A, E>): O.Option<Cause.Cau
  * @category converting
  */
 export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option<Said> =>
-  O.flatMap(failed(result), (cause) =>
-    O.match(O.filter(Cause.findErrorOption(cause), OrganizationNameRefused.is), {
-      // A client that did not load says why in the line itself ("A newer version is out. Reload to carry on."): the
-      // line has no title of its own.
-      onNone: () =>
-        O.map(sayCause(cause, { fields: {} }), (said) =>
-          O.exists(Cause.findErrorOption(cause), ChunkNotLoaded.is)
-            ? { ...said, sentence: `${said.title}. ${said.sentence}` }
-            : said
-        ),
-      onSome: (refused) => O.some({ title: "", sentence: refused.message, problems: [], reference: O.none() })
-    })
+  result.pipe(
+    failed,
+    O.flatMap((cause) =>
+      cause.pipe(
+        Cause.findErrorOption,
+        O.filter(OrganizationNameRefused.is),
+        O.match({
+          // A client that did not load says why in the line itself ("A newer version is out. Reload to carry on."): the
+          // line has no title of its own.
+          onNone: () =>
+            cause.pipe(
+              sayCause({ fields: {} }),
+              O.map((said) =>
+                cause.pipe(Cause.findErrorOption, O.exists(ChunkNotLoaded.is))
+                  ? { ...said, sentence: `${said.title}. ${said.sentence}` }
+                  : said
+              )
+            ),
+          onSome: (refused) => O.some({ title: "", sentence: refused.message, problems: [], reference: O.none() })
+        })
+      )
+    )
   )
 
 /** Whether the failure is a piece of the page's code that did not load: Reload, not trying again, is the way on.
@@ -51,7 +61,10 @@ export const refusalOf = <E>(result: AsyncResult.AsyncResult<void, E>): O.Option
  * @category predicates
  */
 export const reloadOffered = <A, E>(result: AsyncResult.AsyncResult<A, E>): boolean =>
-  O.exists(failed(result), (cause) => O.exists(Cause.findErrorOption(cause), ChunkNotLoaded.is))
+  result.pipe(
+    failed,
+    O.exists((cause) => cause.pipe(Cause.findErrorOption, O.exists(ChunkNotLoaded.is)))
+  )
 
 /** Where the account belongs, and as what: one line per organization ("Admin, Example Works (test)").
  *

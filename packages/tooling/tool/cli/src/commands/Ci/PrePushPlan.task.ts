@@ -207,18 +207,16 @@ export const prePushStepLine = (input: { readonly step: PrePushStep; readonly pu
     onSome: (each) => `, ${ceilingsWords(each)}`
   })
   const turbo = startsTurbo(step)
-  return O.match(
-    O.flatMap(input.push, (push) => push.run.file),
-    {
+  return input.push.pipe(
+    O.flatMap((push) => push.run.file),
+    O.match({
       onNone: () =>
         turbo
           ? `${command} The push is not counted among the host's check runs, so the step counts itself under the clone's home, where no other run looks, and takes the widths of a run alone${ceilings}.`
           : `${command} Not counted among the host's check runs; it starts no turbo, so it has no width to share.`,
       onSome: (file) =>
-        `${command} Counted among the host's check runs as ${file} (this push); ${
-          turbo ? `takes its part of the host's widths${ceilings}.` : "it starts no turbo, so it has no width to share."
-        }`
-    }
+        `${command} Counted among the host's check runs as ${file} (this push); ${turbo ? `takes its part of the host's widths${ceilings}.` : "it starts no turbo, so it has no width to share."}`
+    })
   )
 }
 

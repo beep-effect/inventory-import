@@ -193,21 +193,21 @@ describe("the screen and the server apply decisions the same way", () => {
               (problem) => O.isSome(Problem.choicesOf(problem)) && O.isSome(Problem.columnOf(problem))
             )
         )
-        O.map(
-          O.flatMap(picked, (picked) =>
+        picked.pipe(
+          O.flatMap((picked) =>
             O.all({
               rowId: O.some(picked.row.id),
-              choice: O.flatMap(
-                O.flatMap(RowView.openProblem(picked), (problem) => Problem.choicesOf(problem)),
-                A.head
+              choice: RowView.openProblem(picked).pipe(
+                O.flatMap((problem) => Problem.choicesOf(problem)),
+                O.flatMap(A.head)
               ),
               column: O.flatMap(RowView.openProblem(picked), (problem) => Problem.columnOf(problem))
             })
           ),
-          ({ rowId, choice, column }) => {
+          O.map(({ rowId, choice, column }) => {
             s.press({ type: "Edit" as const, rowId, column, value: choice.value })
             s.agree()
-          }
+          })
         )
         const rivals = A.findFirst(
           s.derive().views,
@@ -283,12 +283,10 @@ describe("the screen and the server apply decisions the same way", () => {
               ).toEqual(O.some("Out"))
             })
             // Two keeps of one SKU are a clash on both rows: neither is ready, here or on the server.
-            O.map(
-              O.flatMap(
-                O.flatMap(RowView.openProblem(rivals), (problem) => problem.rivals),
-                A.head
-              ),
-              (rival) => {
+            RowView.openProblem(rivals).pipe(
+              O.flatMap((problem) => problem.rivals),
+              O.flatMap(A.head),
+              O.map((rival) => {
                 // The rival holds no decision, so the screen offers it no keep: the second keep is another person's.
                 const both = { ...s.decisions, [rival]: RowDecision.fromFlags({ kept: true }) }
                 const clash = review({
@@ -321,7 +319,7 @@ describe("the screen and the server apply decisions the same way", () => {
                     (view) => view.status
                   )
                 ).toEqual(["Needs", "Needs"])
-              }
+              })
             )
           }
         })
@@ -439,9 +437,9 @@ describe("a row discontinued yet active, on the screen", () => {
         expect(row.status, answer).toBe("Ready")
         expect(A.filter(views, (candidate) => candidate.row.id === "row-45")[0]?.status, answer).toBe("Ready")
         expect(
-          O.map(
-            O.flatMap(O.fromUndefinedOr(row), (found) => found.item),
-            (item) => item.stocking
+          O.fromUndefinedOr(row).pipe(
+            O.flatMap((found) => found.item),
+            O.map((item) => item.stocking)
           ),
           answer
         ).toEqual(

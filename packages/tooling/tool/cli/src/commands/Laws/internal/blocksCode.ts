@@ -355,18 +355,18 @@ const membersOf = (written: string): Readonly<Record<string, BlockKind>> => {
 const requiredOf = (declaration: Node): Bindings => {
   const members = typeOnly(declaration)
     ? R.empty<string, BlockKind>()
-    : O.match(
-        O.flatMap(
-          O.filter(
-            child(declaration, "moduleReference"),
-            (reference) => reference.type === "TSExternalModuleReference"
-          ),
-          (reference) => stringOf(reference, "expression")
-        ),
-        { onNone: () => R.empty<string, BlockKind>(), onSome: membersOf }
+    : child(declaration, "moduleReference").pipe(
+        O.filter((reference) => reference.type === "TSExternalModuleReference"),
+        O.flatMap((reference) => stringOf(reference, "expression")),
+        O.match({ onNone: () => R.empty<string, BlockKind>(), onSome: membersOf })
       )
   const namespaces =
-    R.size(members) > 0 ? O.toArray(O.map(nameOf(declaration, "id"), (local) => [local, members] as const)) : []
+    R.size(members) > 0
+      ? nameOf(declaration, "id").pipe(
+          O.map((local) => [local, members] as const),
+          O.toArray
+        )
+      : []
   return { namespaces: R.fromEntries(namespaces), names: R.empty<string, BlockKind>() }
 }
 
@@ -375,7 +375,10 @@ const importEqualsOf = (statement: Node): ReadonlyArray<Node> =>
   statement.type === "TSImportEqualsDeclaration"
     ? A.of(statement)
     : statement.type === "ExportNamedDeclaration"
-      ? O.toArray(O.filter(child(statement, "declaration"), (inner) => inner.type === "TSImportEqualsDeclaration"))
+      ? child(statement, "declaration").pipe(
+          O.filter((inner) => inner.type === "TSImportEqualsDeclaration"),
+          O.toArray
+        )
       : []
 
 /** What one import declaration binds: the members a namespace of its module holds as makers, and each name it imports. */
@@ -387,19 +390,22 @@ const bindingsOf = (declaration: Node): Bindings => {
   const kept = typeOnly(declaration) ? [] : A.filter(specifiersOf(declaration), (specifier) => !typeOnly(specifier))
   const namespaces = A.flatMap(kept, (specifier) =>
     specifier.type === "ImportNamespaceSpecifier" && R.size(members) > 0
-      ? O.toArray(O.map(nameOf(specifier, "local"), (local) => [local, members] as const))
+      ? nameOf(specifier, "local").pipe(
+          O.map((local) => [local, members] as const),
+          O.toArray
+        )
       : []
   )
   const names = A.flatMap(kept, (specifier) =>
     specifier.type === "ImportSpecifier"
-      ? O.toArray(
-          O.flatMap(
-            O.orElse(nameOf(specifier, "imported"), () => stringOf(specifier, "imported")),
-            (imported) =>
-              O.flatMap(R.get(members, imported), (kind) =>
-                O.map(nameOf(specifier, "local"), (local) => [local, kind] as const)
-              )
-          )
+      ? nameOf(specifier, "imported").pipe(
+          O.orElse(() => stringOf(specifier, "imported")),
+          O.flatMap((imported) =>
+            O.flatMap(R.get(members, imported), (kind) =>
+              O.map(nameOf(specifier, "local"), (local) => [local, kind] as const)
+            )
+          ),
+          O.toArray
         )
       : []
   )
@@ -425,16 +431,22 @@ const kindOfCall: {
   (bindings: Bindings): (call: Node) => O.Option<BlockKind>
   (call: Node, bindings: Bindings): O.Option<BlockKind>
 } = dual(2, (call: Node, bindings: Bindings): O.Option<BlockKind> =>
-  O.flatMap(O.map(child(call, "callee"), unwrapped), (callee) =>
-    callee.type === syntaxNodeTypes.Identifier
-      ? O.flatMap(identifierOf(callee), (name) => R.get(bindings.names, name))
-      : callee.type === "MemberExpression"
-        ? O.flatMap(O.flatMap(child(callee, "object"), identifierOf), (space) =>
-            O.flatMap(R.get(bindings.namespaces, space), (members) =>
-              O.flatMap(memberOf(callee), (member) => R.get(members, member))
+  child(call, "callee").pipe(
+    O.map(unwrapped),
+    O.flatMap((callee) =>
+      callee.type === syntaxNodeTypes.Identifier
+        ? O.flatMap(identifierOf(callee), (name) => R.get(bindings.names, name))
+        : callee.type === "MemberExpression"
+          ? child(callee, "object").pipe(
+              O.flatMap(identifierOf),
+              O.flatMap((space) =>
+                O.flatMap(R.get(bindings.namespaces, space), (members) =>
+                  O.flatMap(memberOf(callee), (member) => R.get(members, member))
+                )
+              )
             )
-          )
-        : O.none()
+          : O.none()
+    )
   )
 )
 
@@ -574,14 +586,15 @@ export const readBlocks = (input: { readonly file: string; readonly source: stri
       onSome: (from) =>
         A.flatMap(specifiersOf(declaration), (specifier) =>
           specifier.type === "ImportSpecifier"
-            ? O.toArray(
-                O.map(writtenName(specifier, "imported"), (imported) =>
+            ? writtenName(specifier, "imported").pipe(
+                O.map((imported) =>
                   PickedAt.make({
                     imported,
                     from,
                     line: line(declaration.start)
                   })
-                )
+                ),
+                O.toArray
               )
             : []
         )

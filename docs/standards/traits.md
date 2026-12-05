@@ -59,6 +59,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`select-paths-with-path-filter`](../../.agents/traits/select-paths-with-path-filter.md) | Selecting files by a combination of include and exclude patterns. | — |
 | [`temporal-values-stay-canonical`](../../.agents/traits/temporal-values-stay-canonical.md) | whether interpreted time values stay canonical through application logic until their consumer requires encoding | — |
 | [`let-typed-failures-carry-exit-codes`](../../.agents/traits/let-typed-failures-carry-exit-codes.md) | whether a custom exit-code mapping needs the whole Effect exit | — |
+| [`compose-installed-ui-primitives`](../../.agents/traits/compose-installed-ui-primitives.md) | whether a feature reimplements an installed UI control or display component | — |
 
 Rung 2 (reuse the schema `effect/Schema` ships) is not a trait: a classifier matches what the trait shows it and does
 not know what ships. `bun run beep schema-idioms lookup <wire-type>` answers that

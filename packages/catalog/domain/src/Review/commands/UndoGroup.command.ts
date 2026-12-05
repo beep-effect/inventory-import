@@ -162,7 +162,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(groupStream, event)
    * }
    * const command = Command.make({ importId, step: groupId, undo: 1, opening: 0, seen: 0 })
-   * const after = Effect.runSync(Effect.provideService(decide(command)({ life, group }).pipe(Effect.flip), CurrentActor, actor))
+   * const after = decide(command)({ life, group }).pipe(Effect.flip, Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after._tag // => "NotYourStep"
    * ```
@@ -196,7 +196,7 @@ export const decide: {
    *   record: <E>(event: E) => Decision.recorded(groupStream, event)
    * }
    * const command = Command.make({ importId, step: groupId, undo: 1, opening: 0, seen: 0 })
-   * const after = Effect.runSync(Effect.provideService(decide({ life, group }, command).pipe(Effect.flip), CurrentActor, actor))
+   * const after = decide({ life, group }, command).pipe(Effect.flip, Effect.provideService(CurrentActor, actor), Effect.runSync)
    *
    * after._tag // => "NotYourStep"
    * ```

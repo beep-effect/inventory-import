@@ -258,10 +258,13 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
                           {/* Each row's own new value: under a `label` the rows of one group end in different values. */}
                           {O.match(choices, {
                             onNone: () =>
-                              O.match(O.flatMap(RowView.openProblem(view), Problem.fixOf), {
-                                onNone: () => group.to,
-                                onSome: (fix) => fix.to
-                              }),
+                              RowView.openProblem(view).pipe(
+                                O.flatMap(Problem.fixOf),
+                                O.match({
+                                  onNone: () => group.to,
+                                  onSome: (fix) => fix.to
+                                })
+                              ),
                             onSome: () => "?"
                           })}
                         </span>
@@ -288,25 +291,23 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
   const name = nameOf(view, A.head(props.columns), say)
   const problem = RowView.openProblem(view)
   const subject = O.flatMap(problem, Problem.columnOf)
-  const column = O.match(
-    O.flatMap(subject, (id) => A.findFirst(props.columns, (column) => column.id === id)),
-    {
+  const column = subject.pipe(
+    O.flatMap((id) => A.findFirst(props.columns, (column) => column.id === id)),
+    O.match({
       onNone: () => undefined,
       onSome: (column) => column
-    }
+    })
   )
   const mark = O.flatMap(subject, (column) => R.get(view.marks, column))
   const fix = O.map(proposedMark(view, subject), (mark) => mark.fix)
-  const rival = O.flatMap(
-    O.flatMap(
-      O.flatMap(problem, (problem) => problem.rivals),
-      A.head
-    ),
-    actions.peek
+  const rival = problem.pipe(
+    O.flatMap((problem) => problem.rivals),
+    O.flatMap(A.head),
+    O.flatMap(actions.peek)
   )
   const label = O.match(subject, {
     onNone: () => "",
-    onSome: (subject) => O.match(HashMap.get(labels, subject), { onNone: () => subject, onSome: (label) => label })
+    onSome: (subject) => labels.pipe(HashMap.get(subject), O.match({ onNone: () => subject, onSome: (label) => label }))
   })
   const extra = O.match(problem, {
     onNone: () => O.none(),
@@ -589,7 +590,8 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
   const rowAction = ownAnswer
   const actions = useAtomValue(region.rejects) ? table.actions : table.plainActions
   const groupActions = table.groupActions
-  const index = Math.min(at, Math.max(0, decisions.length - 1))
+  const lastIndex = Math.max(0, decisions.length - 1)
+  const index = Math.min(at, lastIndex)
   const entry = A.get(decisions, index)
   const key = useAtomValue(queueOf.card).key
   // After a decision the next card takes the decided one's place, and focus goes to its first button.

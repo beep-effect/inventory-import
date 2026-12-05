@@ -43,7 +43,7 @@ const checked = (input: {
       yield* onMain()
       yield* input.then
       const corpus = yield* Layer.build(CorpusLive)
-      return yield* Effect.provideContext(Effect.map(corpusCheck(), render(CorpusFinding.corpusSentence)), corpus)
+      return yield* corpusCheck().pipe(Effect.map(render(CorpusFinding.corpusSentence)), Effect.provideContext(corpus))
     })
   )
 
@@ -253,7 +253,7 @@ describe("docs check, the corpus", () => {
         Effect.gen(function* () {
           yield* onMain()
           const corpus = yield* Layer.build(CorpusLive)
-          return yield* Effect.provideContext(Effect.map(docsGraph(), render(GraphFinding.graphSentence)), corpus)
+          return yield* docsGraph().pipe(Effect.map(render(GraphFinding.graphSentence)), Effect.provideContext(corpus))
         })
       )
       const check = yield* checked({ tree, then: Effect.void })

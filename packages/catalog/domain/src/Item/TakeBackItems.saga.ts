@@ -190,7 +190,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: 1 }
         )
         const planOf = HashMap.fromIterable(staged)
-        const stagedOf = (confirm: string): O.Option<StagedConfirmPlan> => O.flatten(HashMap.get(planOf, confirm))
+        const stagedOf = (confirm: string): O.Option<StagedConfirmPlan> => planOf.pipe(HashMap.get(confirm), O.flatten)
         const restores = yield* Effect.forEach(
           A.reverse(
             A.filter(reached.replaced, (copy) =>

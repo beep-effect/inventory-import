@@ -48,6 +48,7 @@ export declare namespace AuditTrail {
     readonly actionLabel?: string
     readonly detail: string
     readonly agent?: DisplayName.Encoded | null
+    readonly operator?: DisplayName.Encoded | null
     readonly reference?: TraceId.Encoded | null
     readonly createdAt: string
   }>

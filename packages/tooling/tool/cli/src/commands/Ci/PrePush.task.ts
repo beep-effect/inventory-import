@@ -251,13 +251,16 @@ const installCheckout = Effect.fn("PrePush.install")(function* ({
   yield* Console.log(
     `TOOLS Bun ${bun}, ${node.value}; checkouts in the lease folder ${lease.folder}, TMPDIR ${lease.tmp}`
   )
-  yield* mustPrePushProcess({
-    cwd,
-    command: "bun",
-    args: ["install", "--frozen-lockfile"],
-    env: { TMPDIR: lease.tmp },
-    live: true
-  })
+  const install = (directory: string) =>
+    mustPrePushProcess({
+      cwd: directory,
+      command: "bun",
+      args: ["install", "--frozen-lockfile"],
+      env: { TMPDIR: lease.tmp },
+      live: true
+    })
+  yield* install(cwd)
+  if (yield* fs.exists(`${cwd}/scratchpad/bun.lock`)) yield* install(`${cwd}/scratchpad`)
 })
 
 /** Where a push's step runs and which of the push's steps it is. */
@@ -312,9 +315,9 @@ const stepNote = (input: { readonly step: PrePushStep; readonly counts: O.Option
     turbo: O.map(ceilings, (each) =>
       recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.turboCeiling, count: each.turbo }))
     ),
-    vitest: O.map(
-      O.flatMap(ceilings, (each) => each.vitest),
-      (count) => recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.vitestCeiling, count }))
+    vitest: ceilings.pipe(
+      O.flatMap((each) => each.vitest),
+      O.map((count) => recordWidthOf(Width.cases.Ceiling.make({ variable: hostVariables.vitestCeiling, count })))
     ),
     runs: O.none(),
     counts: input.counts
@@ -375,9 +378,11 @@ const recordedStep = Effect.fnUntraced(function* (
       })
     ),
     Effect.catchTag("CheckRunFailed", (failed) =>
-      Effect.map(
-        Ref.get(answered),
-        O.getOrElse((): StepOutcome => ({ answer: { code: failed.code, stdout: "", stderr: "" }, counts: O.none() }))
+      answered.pipe(
+        Ref.get,
+        Effect.map(
+          O.getOrElse((): StepOutcome => ({ answer: { code: failed.code, stdout: "", stderr: "" }, counts: O.none() }))
+        )
       )
     )
   )

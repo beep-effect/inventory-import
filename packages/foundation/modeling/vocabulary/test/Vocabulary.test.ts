@@ -77,13 +77,22 @@ describe("Vocabulary", () => {
         O.flatMap(publishedAt, (term) => term.domain),
         "Book"
       )
-      assertNone(O.flatMap(publishedAt, (term) => term.evidence))
-      assertNone(O.flatMap(publishedAt, (term) => term.subPropertyOf))
+      publishedAt.pipe(
+        O.flatMap((term) => term.evidence),
+        assertNone
+      )
+      publishedAt.pipe(
+        O.flatMap((term) => term.subPropertyOf),
+        assertNone
+      )
       assertSome(
         O.map(decodedBook, (term) => term.categoryParents),
         []
       )
-      assertNone(O.flatMap(decodedBook, (term) => term.deprecation))
+      decodedBook.pipe(
+        O.flatMap((term) => term.deprecation),
+        assertNone
+      )
       assertSome(
         O.map(decodedBook, (term) => O.isSome(term.identity)),
         true

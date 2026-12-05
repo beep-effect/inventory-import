@@ -50,7 +50,10 @@ const changeText =
       onSome: (decoded) => {
         const canonical = convert(decoded)
         const rewritten = O.filter(UnknownValue.FromJson.encodeOption(canonical), (encoded) =>
-          O.isNone(O.filter(UnknownValue.FromJson.encodeOption(decoded), (original) => original === encoded))
+          UnknownValue.FromJson.encodeOption(decoded).pipe(
+            O.filter((original) => original === encoded),
+            O.isNone
+          )
         )
         return O.isSome(rewritten) ? rewritten.value : text
       }

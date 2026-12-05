@@ -50,7 +50,7 @@ const seen = MutableHashMap.empty<string, number>()
 const TwoThenRefused = Layer.sync(AddressLimit, () => {
   const take: AddressLimitShape["take"] = Effect.fn("test.take")((key: string) =>
     Effect.sync(() => {
-      const before = O.match(MutableHashMap.get(seen, key), { onNone: () => 0, onSome: (count) => count })
+      const before = seen.pipe(MutableHashMap.get(key), O.match({ onNone: () => 0, onSome: (count) => count }))
       MutableHashMap.set(seen, key, before + 1)
       return before < 2
     })
@@ -137,7 +137,7 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
         headers: {}
       })
       const document = yield* Document.decodeUnknownEffect(answer.json)
-      const posted = (path: string) => O.isSome(O.flatMap(R.get(document.paths, path), R.get("post")))
+      const posted = (path: string) => R.get(document.paths, path).pipe(O.flatMap(R.get("post")), O.isSome)
       assertTrue(posted("/api/v1/imports/{id}/suggest"), "imports.suggest is a POST of the API")
       assertTrue(posted("/api/v1/assistant/view"), "assistant.view is a POST of the API")
       assertTrue(posted("/api/v1/system/ai-check"), "system.checkAi is a POST of the API")

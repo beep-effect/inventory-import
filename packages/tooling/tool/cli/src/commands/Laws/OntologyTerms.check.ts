@@ -498,28 +498,36 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
   const manifests = yield* Effect.forEach(
     A.filter(present, (file) => file === "package.json" || Str.endsWith("/package.json")(file)),
     (file) =>
-      Effect.map(Effect.option(Effect.flatMap(text(file), (json) => decodeJsonc(PackageJson)(file, json))), (decoded) =>
-        O.map(decoded, (manifest) => ({
-          folder: folderOf(file),
-          name: manifest.name,
-          exports: manifest.exports,
-          imports: manifest.imports
-        }))
+      text(file).pipe(
+        Effect.flatMap((json) => decodeJsonc(PackageJson)(file, json)),
+        Effect.option,
+        Effect.map((decoded) =>
+          O.map(decoded, (manifest) => ({
+            folder: folderOf(file),
+            name: manifest.name,
+            exports: manifest.exports,
+            imports: manifest.imports
+          }))
+        )
       ),
     { concurrency: 1 }
   ).pipe(Effect.map(A.getSomes))
   const readConfig = (file: string) =>
-    Effect.map(Effect.option(Effect.flatMap(text(file), (json) => decodeJsonc(TsConfig)(file, json))), (decoded) =>
-      O.map(decoded, (config) => ({
-        file,
-        // Only a configuration in the repository is followed: one a package ships has no alias of ours.
-        parents: A.map(A.filter(config.extends, Str.startsWith(".")), (parent) =>
-          fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
-        ),
-        own: O.flatMap(config.compilerOptions, ({ baseUrl, paths }) =>
-          O.map(paths, (map) => ({ base: fromRoot(folderOf(file), baseUrl), paths: map }))
-        )
-      }))
+    text(file).pipe(
+      Effect.flatMap((json) => decodeJsonc(TsConfig)(file, json)),
+      Effect.option,
+      Effect.map((decoded) =>
+        O.map(decoded, (config) => ({
+          file,
+          // Only a configuration in the repository is followed: one a package ships has no alias of ours.
+          parents: A.map(A.filter(config.extends, Str.startsWith(".")), (parent) =>
+            fromRoot(folderOf(file), Str.endsWith(".json")(parent) ? parent : `${parent}.json`)
+          ),
+          own: O.flatMap(config.compilerOptions, ({ baseUrl, paths }) =>
+            O.map(paths, (map) => ({ base: fromRoot(folderOf(file), baseUrl), paths: map }))
+          )
+        }))
+      )
     )
   const readConfigs = (files: ReadonlyArray<string>) =>
     Effect.map(Effect.forEach(files, readConfig, { concurrency: 1 }), A.getSomes)
@@ -628,8 +636,9 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
   )
   // A list that is there and cannot be read stops the law: with no list, rule 1 would pass every record.
   const enrolment = A.contains(present, enrolmentList)
-    ? yield* Effect.option(
-        Effect.flatMap(text(enrolmentList), (json) => decodeJsonc(EnrolmentList)(enrolmentList, json))
+    ? yield* text(enrolmentList).pipe(
+        Effect.flatMap((json) => decodeJsonc(EnrolmentList)(enrolmentList, json)),
+        Effect.option
       )
     : O.some<EnrolmentList>([])
   if (O.isNone(enrolment)) {

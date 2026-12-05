@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import type * as Brand from "effect/Brand"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -161,7 +162,7 @@ describe("a staged head's notes", () => {
     [Arbitrary.schema(StagedNote)],
     ([note]) => {
       // A label merged down a whole worksheet: 1,048,576 rows, Excel's last, far more than an import stages.
-      const sheet = A.makeBy(1_048_576, (n) => n + 1)
+      const sheet = A.makeBy(1048576, Num.increment)
       expect(sheet.length).toBeGreaterThan(maxStagedRows)
       expect(StagedNote.is({ ...note, rows: sheet })).toBe(true)
     },

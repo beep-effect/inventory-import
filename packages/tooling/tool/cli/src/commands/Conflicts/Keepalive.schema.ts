@@ -162,10 +162,13 @@ export declare namespace KeepaliveStep {
  * @category constructors
  */
 export const keepaliveStepOf = (reading: O.Option<string>): KeepaliveStep =>
-  O.match(O.map(reading, Str.trim), {
-    onNone: () => KeepaliveStep.cases.Write.make({}),
-    onSome: (found) =>
-      found === keepaliveCommand
-        ? KeepaliveStep.cases.AlreadySet.make({})
-        : KeepaliveStep.cases.LeaveOther.make({ found })
-  })
+  reading.pipe(
+    O.map(Str.trim),
+    O.match({
+      onNone: () => KeepaliveStep.cases.Write.make({}),
+      onSome: (found) =>
+        found === keepaliveCommand
+          ? KeepaliveStep.cases.AlreadySet.make({})
+          : KeepaliveStep.cases.LeaveOther.make({ found })
+    })
+  )

@@ -254,7 +254,7 @@ const make = Effect.gen(function* () {
         "The migration snapshot repeats a schema entry. Review its DDL before generating another migration."
       )
     for (const entity of current.ddl) {
-      const old = O.getOrUndefined(MutableHashMap.get(previous, key(entity)))
+      const old = previous.pipe(MutableHashMap.get(key(entity)), O.getOrUndefined)
       if (!isDeepStrictEqual(old, entity))
         return yield* fail(
           `Update the migration snapshot for ${key(entity)}. Stored ${Formatter.format(old)}. Declared ${Formatter.format(entity)}.`

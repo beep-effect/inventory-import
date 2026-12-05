@@ -419,6 +419,7 @@ describe("audit trail size", () => {
     action: "Imported items",
     detail: "Created 11 items from items.csv",
     agent: O.none(),
+    operator: O.none(),
     createdAt: DateTime.makeUnsafe("2026-11-18T09:30:00.000Z")
   })
 

@@ -154,7 +154,10 @@ const exportedNames = (program: Node): HashSet.HashSet<string> =>
   HashSet.fromIterable(
     A.flatMap(list(program, "body"), (statement): ReadonlyArray<string> => {
       if (statement.type === "ExportDefaultDeclaration")
-        return O.match(O.flatMap(bareAt(statement, "declaration"), identifierOf), { onNone: () => [], onSome: A.of })
+        return bareAt(statement, "declaration").pipe(
+          O.flatMap(identifierOf),
+          O.match({ onNone: () => [], onSome: A.of })
+        )
       return localNamedExports({ statement, includeTypeSpecifiers: false })
     })
   )
@@ -184,15 +187,15 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       declarations: [],
       findings: [],
       names: [],
-      unread: O.some(O.match(firstError, { onNone: () => "no program", onSome: (error) => error.message }))
+      unread: firstError.pipe(O.match({ onNone: () => "no program", onSome: (error) => error.message }), O.some)
     }
   const imports = importsOf(program)
   const resolvedImport = (module: string) =>
     Str.replace(/\.ts$/, "")(Str.startsWith(".")(module) ? normalised(`${folderOf(file)}/${module}`) : module)
   const ownImport = (module: string) => resolvedImport(module) === `${input.package.root}/src/internal/identity`
-  const composerImport = A.findFirst(
-    HashMap.toEntries(imports),
-    ([, imported]) => ownImport(imported.module) && O.contains(imported.imported, "$I")
+  const composerImport = imports.pipe(
+    HashMap.toEntries,
+    A.findFirst(([, imported]) => ownImport(imported.module) && O.contains(imported.imported, "$I"))
   )
   const bindings = bindingsOf(program)
   const makers = makerImports({ file, package: input.package, imports })
@@ -222,9 +225,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         if (O.isSome(value)) return value
       } else if (
         O.exists(field(property, "key"), (k) =>
-          O.contains(
-            O.orElse(identifierOf(k), () => textOf(k)),
-            at.key
+          identifierOf(k).pipe(
+            O.orElse(() => textOf(k)),
+            O.contains(at.key)
           )
         )
       )
@@ -278,7 +281,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       })
       if (
         decl.type === "TSModuleDeclaration" &&
-        O.exists(O.flatMap(field(decl, "id"), identifierOf), (n) => HashSet.has(names, n))
+        field(decl, "id").pipe(
+          O.flatMap(identifierOf),
+          O.exists((n) => HashSet.has(names, n))
+        )
       )
         return O.match(field(decl, "body"), {
           onNone: () => bound,
@@ -353,7 +359,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   }): ReadonlyArray<IdentityFinding> => {
     const { declaration, slot } = at
     const expected = declaration.name
-    const name = Str.capitalize(O.getOrElse(expected, () => ""))
+    const name = expected.pipe(
+      O.getOrElse(() => ""),
+      Str.capitalize
+    )
     if (O.isSome(slot.node) && O.isSome(expected))
       declarationNames = HashMap.set(declarationNames, slot.node.value.start, name)
     const call = (bound: string) => {
@@ -404,7 +413,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         finding({
           node: tag.value,
           rule: "R3",
-          message: `the tag ${quoted(O.getOrElse(textOf(tag.value), () => ""))} is not the name of the class, ${name}`,
+          message: `the tag ${textOf(tag.value).pipe(
+            O.getOrElse(() => ""),
+            quoted
+          )} is not the name of the class, ${name}`,
           replace: O.some({ node: tag.value, with: quoted(name) }),
           mechanical: false
         })
@@ -426,7 +438,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       readonly needsDescription: boolean
     }): string => {
       if (state.noName) return "; it has no name of its own to take one from"
-      if (state.differs) return `; the name written, ${quoted(O.getOrElse(slot.given, () => ""))}, is not ${name}`
+      if (state.differs)
+        return `; the name written, ${slot.given.pipe(
+          O.getOrElse(() => ""),
+          quoted
+        )}, is not ${name}`
       if (declaration.inFunction)
         return "; it is built inside a function, so every call makes one more of the same name"
       return state.needsDescription ? "; it has no description to give with its name" : ""
@@ -456,15 +472,15 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           const retained =
             describedIn(record) === "Literal" ? plain : "{ ⟪retain other fields⟫, description: ⟪quoted description⟫ }"
           const annotation = `$I.annotate(${quoted(name)}, ${retained})`
-          const receiver = O.filter(
-            O.flatMap(bareAt(step.value.node, "callee"), bareAt("object")),
-            (r) => r.start === schema.start
+          const receiver = bareAt(step.value.node, "callee").pipe(
+            O.flatMap(bareAt("object")),
+            O.filter((r) => r.start === schema.start)
           )
           return O.some({
             node: step.value.node,
-            with: O.getOrElse(
-              O.map(receiver, (node) => sourceOf(node) + ".pipe(" + annotation + ")"),
-              () => annotation
+            with: receiver.pipe(
+              O.map((node) => sourceOf(node) + ".pipe(" + annotation + ")"),
+              O.getOrElse(() => annotation)
             )
           })
         }
@@ -522,7 +538,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   /** A class's heritage, read as a declaration. */
   const classSeen = (at: { readonly node: Node; readonly scope: Scope }): ReadonlyArray<Seen> => {
     const { node, scope } = at
-    const name = O.orElse(O.flatMap(field(node, "id"), identifierOf), () => scope.binding)
+    const name = field(node, "id").pipe(
+      O.flatMap(identifierOf),
+      O.orElse(() => scope.binding)
+    )
     const isExported = scope.top && O.exists(name, (n) => HashSet.has(exported, n))
     return O.match(bareAt(node, "superClass"), {
       onNone: () => [],
@@ -658,9 +677,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                       findings: A.appendAll(
                         judged({ declaration, slot, node: heritage, verb: "id", tag: O.none() }),
                         middleware &&
-                          !O.exists(
-                            O.flatMap(field(first, "typeArguments"), (args) => A.head(list(args, "params"))),
-                            (self) => O.contains(name, selfName(self))
+                          !field(first, "typeArguments").pipe(
+                            O.flatMap((args) => A.head(list(args, "params"))),
+                            O.exists((self) => O.contains(name, selfName(self)))
                           )
                           ? [
                               finding({
@@ -670,7 +689,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                                 replace: O.some({
                                   node: first,
                                   with:
-                                    O.getOrElse(O.map(bareAt(first, "callee"), sourceOf), () => object + ".Service") +
+                                    bareAt(first, "callee").pipe(
+                                      O.map(sourceOf),
+                                      O.getOrElse(() => object + ".Service")
+                                    ) +
                                     "<" +
                                     O.getOrElse(name, () => "⟪own class⟫") +
                                     ">()"
@@ -742,9 +764,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   }
 
   const encodedAnnotation = (call: Node): boolean =>
-    O.exists(
-      O.flatMap(bareAt(call, "callee"), memberNames),
-      ({ object, property }) => property === "annotateEncoded" && isModule(object, [schemaModule], context)
+    bareAt(call, "callee").pipe(
+      O.flatMap(memberNames),
+      O.exists(({ object, property }) => property === "annotateEncoded" && isModule(object, [schemaModule], context))
     )
 
   /** R7: nothing that drops the identifier follows the composer's annotation, and `.annotate($I.named)` is refused. */
@@ -777,9 +799,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         rule: "R7",
         message: ".annotate($I.named(...)) drops a schema's statics: write .pipe($I.annotate(...))",
         replace: O.none(),
-        instead: O.getOrElse(
-          O.map(argumentAt(step.node, 0), (arg) => `.pipe(${Str.replace("$I.named(", "$I.annotate(")(sourceOf(arg))})`),
-          () => "⟪schema⟫.pipe($I.annotate(⟪quoted name⟫, ⟪description record⟫))"
+        instead: argumentAt(step.node, 0).pipe(
+          O.map((arg) => `.pipe(${Str.replace("$I.named(", "$I.annotate(")(sourceOf(arg))})`),
+          O.getOrElse(() => "⟪schema⟫.pipe($I.annotate(⟪quoted name⟫, ⟪description record⟫))")
         ),
         mechanical: true
       })
@@ -806,8 +828,8 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           rule: "R7",
           message: `${step.name} after the composer's annotation drops the identifier or cannot be verified to preserve it; move it before the annotation`,
           replace: O.none(),
-          instead: O.getOrElse(
-            O.map(at.chain, (chain) => {
+          instead: at.chain.pipe(
+            O.map((chain) => {
               const ordered = [...A.filter(chain.steps, (one) => !A.contains(annotations, one)), ...annotations]
               return A.reduce(ordered, sourceOf(chain.base), (expression, one) => {
                 const args = A.map(argumentsOf(one.node), sourceOf)
@@ -819,7 +841,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
                 return expression + ".pipe(" + sourceOf(one.node) + ")"
               })
             }),
-            () => "⟪schema with check applied⟫.pipe(⟪composer annotation⟫)"
+            O.getOrElse(() => "⟪schema with check applied⟫.pipe(⟪composer annotation⟫)")
           ),
           mechanical: true
         })
@@ -852,7 +874,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           isModule(object, [contextModule], context) && (property === "Reference" || property === "Service")
       )
     ) {
-      const slot = O.match(O.flatMap(call, argumentAt(0)), { onNone: () => unnamed, onSome: slotOf(context) })
+      const slot = call.pipe(O.flatMap(argumentAt(0)), O.match({ onNone: () => unnamed, onSome: slotOf(context) }))
       const declaration: Declaration = {
         ...base,
         kind: O.exists(member, (maker) => maker.property === "Reference") ? "Reference" : "Service",
@@ -881,7 +903,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       return [Seen.Declared({ declaration, findings: [] })]
     }
     // A factory handed the composer: factory($I, "X", ...).
-    if (O.exists(O.flatMap(call, argumentAt(0)), (first) => O.exists(identifierOf(first), isComposer(context)))) {
+    if (
+      call.pipe(
+        O.flatMap(argumentAt(0)),
+        O.exists((first) => O.exists(identifierOf(first), isComposer(context)))
+      )
+    ) {
       const nameNode = O.flatMap(call, argumentAt(1))
       const slot: Slot = {
         naming: "Composer",
@@ -912,7 +939,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const returnsSchema = (node: Node): boolean => {
         if (A.contains(functionTypes, node.type)) return false
         if (node.type === "ReturnStatement")
-          return O.exists(O.map(bareAt(node, "argument"), resolve), isSchemaValue(context))
+          return bareAt(node, "argument").pipe(O.map(resolve), O.exists(isSchemaValue(context)))
         return A.some(children(node), returnsSchema)
       }
       if (
@@ -979,9 +1006,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
             property === "Decision" ||
             (property === "make" && O.contains(moduleOf(object, context), "@alchemy.run/domain/Decision"))
         ) ||
-        O.exists(
-          O.flatMap(identifierOf(callee), (n) => HashMap.get(imports, n)),
-          (entry) => O.contains(entry.imported, "Decision")
+        identifierOf(callee).pipe(
+          O.flatMap((n) => HashMap.get(imports, n)),
+          O.exists((entry) => O.contains(entry.imported, "Decision"))
         )
     )
     const literal = argumentAt(call, 0)
@@ -1023,11 +1050,14 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   }
 
   function* importFindings(node: Node): IterableIterator<Seen> {
-    const module = O.getOrElse(O.flatMap(field(node, "source"), textOf), () => "")
+    const module = field(node, "source").pipe(
+      O.flatMap(textOf),
+      O.getOrElse(() => "")
+    )
     const specifiers = list(node, "specifiers")
     if (
       !isIdentityFileImport(resolvedImport(module)) &&
-      !A.some(specifiers, (specifier) => O.contains(O.flatMap(field(specifier, "imported"), identifierOf), "$I"))
+      !A.some(specifiers, (specifier) => field(specifier, "imported").pipe(O.flatMap(identifierOf), O.contains("$I")))
     )
       return
     const own = `${input.package.root}/src/internal/identity`
@@ -1073,7 +1103,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     const callee = bareAt(node, "callee")
     const verb = O.flatMap(callee, propertyOf)
     if (!O.exists(verb, (key) => A.contains(["annotate", "annotateEncoded", "annotateKey"], key))) return
-    const receiver = O.map(O.flatMap(callee, bareAt("object")), resolve)
+    const receiver = callee.pipe(O.flatMap(bareAt("object")), O.map(resolve))
     if (!O.exists(receiver, ordinaryReceiver)) markRecord(A.last(argumentsOf(node)))
   }
 
@@ -1090,7 +1120,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const message = "the package composer cannot be re-exported"
       if (
         node.type === "ExportAllDeclaration" &&
-        O.exists(O.flatMap(field(node, "source"), textOf), (module) => isIdentityFileImport(resolvedImport(module)))
+        field(node, "source").pipe(
+          O.flatMap(textOf),
+          O.exists((module) => isIdentityFileImport(resolvedImport(module)))
+        )
       )
         return refuse("R1", message, "export { ⟪public declaration names⟫ } from ⟪declaring module⟫")
       if (
@@ -1105,7 +1138,13 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       const object = O.flatMap(bareAt(node, "object"), identifierOf)
       if (!O.exists(object, isComposer(context))) return undefined
       const call = O.filter(parent, (above) => above.type === "CallExpression")
-      if (O.exists(O.flatMap(call, bareAt("callee")), (callee) => callee.start === node.start)) return undefined
+      if (
+        call.pipe(
+          O.flatMap(bareAt("callee")),
+          O.exists((callee) => callee.start === node.start)
+        )
+      )
+        return undefined
       return refuse(
         "R1",
         "call the composer verb where it names the declaration",
@@ -1121,7 +1160,12 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       if (O.isSome(verb) && verb.value !== "id") {
         const record = recordArgumentOf({ call: node, verb: verb.value })
         const description = O.flatMap(record, (r) => O.flatMap(propertyIn(r, "description"), bareAt("value")))
-        if (O.exists(O.flatMap(description, textOf), (text) => Str.isEmpty(Str.trim(text))))
+        if (
+          description.pipe(
+            O.flatMap(textOf),
+            O.exists((text) => Str.isEmpty(Str.trim(text)))
+          )
+        )
           return Seen.Finding({
             finding: finding({
               node,
@@ -1141,10 +1185,13 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
         return refuse(
           "R7",
           "$I.id belongs in an identifier argument",
-          O.match(HashMap.get(identifierRecords, node), {
-            onSome: withoutIdentifier,
-            onNone: () => "Use the declaration’s identifier argument: ⟪constructor⟫($I.id(⟪class name in quotes⟫))"
-          })
+          identifierRecords.pipe(
+            HashMap.get(node),
+            O.match({
+              onSome: withoutIdentifier,
+              onNone: () => "Use the declaration’s identifier argument: ⟪constructor⟫($I.id(⟪class name in quotes⟫))"
+            })
+          )
         )
       return undefined
     }
@@ -1242,7 +1289,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
 
     function* factoryName(): IterableIterator<Seen> {
       // A factory handed the composer gives a name too.
-      const isPipe = O.exists(O.flatMap(bareAt(node, "callee"), identifierOf), (name) => name === "pipe")
+      const isPipe = bareAt(node, "callee").pipe(
+        O.flatMap(identifierOf),
+        O.exists((name) => name === "pipe")
+      )
       if (
         node.type === "CallExpression" &&
         !isPipe &&
@@ -1277,7 +1327,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       if (
         O.isSome(verb) &&
         !pipeableNamed &&
-        O.isNone(O.flatMap(nameArgumentOf({ call: node, verb: verb.value }), textOf))
+        nameArgumentOf({ call: node, verb: verb.value }).pipe(O.flatMap(textOf), O.isNone)
       )
         return Seen.Finding({
           finding: finding({
@@ -1290,10 +1340,13 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
               " → replace the name argument with ⟪declaration name in quotes⟫",
             replace: O.map(nameArgumentOf({ call: node, verb: verb.value }), (arg) => ({
               node: arg,
-              with: O.match(HashMap.get(declarationNames, node.start), {
-                onSome: quoted,
-                onNone: () => "⟪declaration name in quotes⟫"
-              })
+              with: declarationNames.pipe(
+                HashMap.get(node.start),
+                O.match({
+                  onSome: quoted,
+                  onNone: () => "⟪declaration name in quotes⟫"
+                })
+              )
             })),
             mechanical: false
           })
@@ -1412,7 +1465,11 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
     if (node.type === "TSModuleDeclaration") {
       const reachable =
         scope.exported ||
-        (scope.top && O.exists(O.flatMap(field(node, "id"), identifierOf), (name) => HashSet.has(exported, name)))
+        (scope.top &&
+          field(node, "id").pipe(
+            O.flatMap(identifierOf),
+            O.exists((name) => HashSet.has(exported, name))
+          ))
       return A.appendAll(own, A.flatMap(children(node), visitIn({ ...inner, exported: reachable })))
     }
     if (node.type === "TSModuleBlock")
@@ -1443,7 +1500,10 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
       )
     }
     if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
-      const named = O.orElse(O.flatMap(field(node, "id"), identifierOf), () => scope.binding)
+      const named = field(node, "id").pipe(
+        O.flatMap(identifierOf),
+        O.orElse(() => scope.binding)
+      )
       const classScope: Scope = { ...scope, binding: named }
       return A.appendAll(
         A.appendAll(own, classSeen({ node, scope: classScope })),
@@ -1483,9 +1543,9 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
           bareAt(identifier.value, "value"),
           (value) =>
             value.type === "CallExpression" &&
-            O.contains(O.flatMap(bareAt(value, "callee"), identifierOf), "id") &&
+            bareAt(value, "callee").pipe(O.flatMap(identifierOf), O.contains("id")) &&
             A.length(argumentsOf(value)) === 1 &&
-            O.contains(O.flatMap(argumentAt(value, 0), identifierOf), "name")
+            argumentAt(value, 0).pipe(O.flatMap(identifierOf), O.contains("name"))
         )
       return generated
         ? O.none()
@@ -1547,7 +1607,10 @@ export const readIdentityFile = (input: {
   const instead = `import * as Identity from "@beep/identity/Identity"\n  export const $I = Identity.make(${quoted(input.packageName)})`
   const lineAt = linesOf(input.source)
   const textAt = (node: Node) =>
-    Str.trim(O.getOrElse(A.head(Str.split(Str.slice(node.start, node.end)(input.source), "\n")), () => ""))
+    A.head(Str.split(Str.slice(node.start, node.end)(input.source), "\n")).pipe(
+      O.getOrElse(() => ""),
+      Str.trim
+    )
   /** A refusal at a statement, or at the top of the file when there is none to point at. */
   const refuse = (at: { readonly message: string; readonly node: O.Option<Node> }): IdentityFinding => ({
     rule: "R1",
@@ -1563,27 +1626,38 @@ export const readIdentityFile = (input: {
   const identityImports = HashMap.filter(importsOf(program), (imported) => isIdentityModule(imported.module))
   const oneStatement = `src/internal/identity.ts is one statement: export const $I = Identity.make("<package.json name>")`
   const one = (statement: Node): ReadonlyArray<IdentityFinding> => {
-    const declarator = O.flatMap(
-      O.filter(field(statement, "declaration"), (d) => d.type === "VariableDeclaration" && d["kind"] === "const"),
-      (d) => (A.length(list(d, "declarations")) === 1 ? A.head(list(d, "declarations")) : O.none())
+    const declarator = field(statement, "declaration").pipe(
+      O.filter((d) => d.type === "VariableDeclaration" && d["kind"] === "const"),
+      O.flatMap((d) => (A.length(list(d, "declarations")) === 1 ? A.head(list(d, "declarations")) : O.none()))
     )
-    const call = O.filter(O.flatMap(declarator, bareAt("init")), (init) => init.type === "CallExpression")
-    const isMake = O.exists(
-      O.flatMap(call, bareAt("callee")),
-      (callee) =>
-        O.exists(
-          memberNames(callee),
-          ({ object, property }) => property === "make" && HashMap.has(identityImports, object)
-        ) ||
-        O.exists(identifierOf(callee), (name) =>
-          O.exists(HashMap.get(identityImports, name), (i) => O.contains(i.imported, "make"))
-        )
+    const call = declarator.pipe(
+      O.flatMap(bareAt("init")),
+      O.filter((init) => init.type === "CallExpression")
     )
-    const named$I = O.exists(O.flatMap(declarator, field("id")), (id) => O.contains(identifierOf(id), "$I"))
-    const oneArgument = A.length(O.match(call, { onNone: () => [], onSome: argumentsOf })) === 1
+    const isMake = call.pipe(
+      O.flatMap(bareAt("callee")),
+      O.exists(
+        (callee) =>
+          O.exists(
+            memberNames(callee),
+            ({ object, property }) => property === "make" && HashMap.has(identityImports, object)
+          ) ||
+          O.exists(identifierOf(callee), (name) =>
+            identityImports.pipe(
+              HashMap.get(name),
+              O.exists((i) => O.contains(i.imported, "make"))
+            )
+          )
+      )
+    )
+    const named$I = declarator.pipe(
+      O.flatMap(field("id")),
+      O.exists((id) => O.contains(identifierOf(id), "$I"))
+    )
+    const oneArgument = call.pipe(O.match({ onNone: () => [], onSome: argumentsOf }), A.length) === 1
     if (statement.type !== "ExportNamedDeclaration" || !named$I || !isMake || !oneArgument)
       return [refuse({ message: oneStatement, node: O.some(statement) })]
-    const literal = O.flatMap(O.flatMap(call, argumentAt(0)), textOf)
+    const literal = call.pipe(O.flatMap(argumentAt(0)), O.flatMap(textOf))
     if (O.contains(literal, input.packageName)) return []
     return [
       refuse({
@@ -1600,13 +1674,13 @@ export const readIdentityFile = (input: {
     list(program, "body"),
     (statement) =>
       statement.type === "ImportDeclaration" &&
-      O.exists(O.flatMap(field(statement, "source"), textOf), isIdentityModule) &&
+      field(statement, "source").pipe(O.flatMap(textOf), O.exists(isIdentityModule)) &&
       list(statement, "specifiers").length === 1 &&
       A.some(
         list(statement, "specifiers"),
         (specifier) =>
           specifier.type === "ImportNamespaceSpecifier" &&
-          O.contains(O.flatMap(field(specifier, "local"), identifierOf), "Identity")
+          field(specifier, "local").pipe(O.flatMap(identifierOf), O.contains("Identity"))
       )
   )
   if (!canonical || list(program, "body").length !== 2 || A.length(statements) !== 1)

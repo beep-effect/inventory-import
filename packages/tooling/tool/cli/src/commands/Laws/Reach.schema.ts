@@ -78,7 +78,7 @@ import * as Command from "effect/cli/Command"
  * import { LawReach, withReach } from "./Reach.schema.ts"
  *
  * const command = Command.make("sample").pipe(withReach("offered to beep-effect"))
- * O.map(Context.getOption(command.annotations, LawReach), (entry) => entry.reach) // => O.some("offered to beep-effect")
+ * command.annotations.pipe(Context.getOption(LawReach), O.map(entry => entry.reach)) // => O.some("offered to beep-effect")
  * ```
  *
  * @category combinators

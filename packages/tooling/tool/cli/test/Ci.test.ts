@@ -71,9 +71,25 @@ const standIn = (input: {
     kept(`comment on #${comment.number} in ${comment.repository}: ${comment.body}`)
   const openIssue: CiGitHubShape["openIssue"] = (issue) =>
     kept(`open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`)
+  const repository: CiGitHubShape["repository"] = O.getOrElse(O.fromUndefinedOr(input.given.repository), () =>
+    unexpected("repository")()
+  )
+  const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(input.given.runsIn), () => unexpected("runsIn"))
+  const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(input.given.jobsOf), () => unexpected("jobsOf"))
   return Layer.succeed(
     CiGitHub,
-    CiGitHub.of({ passingPushHeads, pullRequestLabels, comments, editComment, addComment, openWithLabel, openIssue })
+    CiGitHub.of({
+      passingPushHeads,
+      pullRequestLabels,
+      comments,
+      editComment,
+      addComment,
+      openWithLabel,
+      openIssue,
+      repository,
+      runsIn,
+      jobsOf
+    })
   )
 }
 
@@ -123,11 +139,12 @@ const step = Effect.fn("CiTest.step")(function* (
   const given = O.getOrElse(O.fromUndefinedOr(run.github), () => ({}))
   // The host of a run alone, counted by nobody: no test writes under the real home.
   const services = Layer.mergeAll(RunnerLive, standIn({ given, writes }), HostBudget.layerOf(testHost))
-  const context = yield* Layer.build(
-    O.match(O.fromUndefinedOr(run.tools), {
+  const context = yield* O.fromUndefinedOr(run.tools).pipe(
+    O.match({
       onNone: () => services,
       onSome: (tools) => Layer.merge(services, tools)
-    })
+    }),
+    Layer.build
   )
   const result = yield* ci(run.args).pipe(
     Effect.provideContext(context),

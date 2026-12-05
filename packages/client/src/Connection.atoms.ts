@@ -40,7 +40,7 @@ export const askedAgainWhenBack = <A, E>(input: {
   const mayPass = input.mayPass
   /** Whether the read stands failed, with a failure that may pass, and nothing is asking it now. */
   const standsFailed = (now: AsyncResult.AsyncResult<A, E>): boolean =>
-    AsyncResult.isFailure(now) && !now.waiting && O.exists(failureOf(now.cause), mayPass)
+    AsyncResult.isFailure(now) && !now.waiting && now.cause.pipe(failureOf, O.exists(mayPass))
   // Started again each time the read changes: a new failure waits the whole time again, and an answer stops it.
   const timer = apiRuntime.atom((get) =>
     standsFailed(get(input.read))

@@ -112,7 +112,7 @@ const typeOne = Effect.fn("journey.gridKeys.typeOne")(function* (input: {
     Effect.succeed(typed.each.commit)
   )
   // A value that must not change is read after the grid has had time to store a wrong one.
-  yield* Effect.when(Effect.sleep("500 millis"), Effect.succeed(O.contains(before, typed.wanted)))
+  yield* Effect.when(Effect.sleep("500 millis"), before.pipe(O.contains(typed.wanted), Effect.succeed))
   const settled = yield* settles({ page, typed })
   const after = yield* storedText({ page, typed })
   const exact = A.every([settled, O.contains(after, typed.wanted)], (holds) => holds)
@@ -143,10 +143,13 @@ const typeAll = Effect.fn("journey.gridKeys.typeAll")(function* (input: {
     try: () => page.locator('[data-slot="data-grid-cell"]').first().waitFor(),
     catch: StepThrew.fromCause
   })
-  yield* Effect.forEach(typedAt(input.delay), (typed) => typeOne({ page, typed, failures }), {
-    concurrency: 1,
-    discard: true
-  })
+  yield* input.delay.pipe(
+    typedAt,
+    Effect.forEach((typed) => typeOne({ page, typed, failures }), {
+      concurrency: 1,
+      discard: true
+    })
+  )
   yield* Effect.tryPromise({ try: () => page.close(), catch: StepThrew.fromCause })
   return MutableRef.get(failures)
 })

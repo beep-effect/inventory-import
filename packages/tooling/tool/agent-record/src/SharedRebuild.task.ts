@@ -139,7 +139,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     senders,
     observeUnread: ({ repository, source }) => {
       unreadByRepository = HashMap.modifyAt(unreadByRepository, repository, (sources) =>
-        O.some(HashSet.add(O.getOrElse(sources, HashSet.empty<string>), source))
+        sources.pipe(O.getOrElse(HashSet.empty<string>), HashSet.add(source), O.some)
       )
     },
     publishRepositoryPartition: ({ file, repository, table, partition }) =>
@@ -155,7 +155,11 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     yield* build({
       data,
       unread: (repository) =>
-        O.map(HashMap.get(unreadByRepository, repository), HashSet.size).pipe(O.getOrElse(() => 0)),
+        unreadByRepository.pipe(
+          HashMap.get(repository),
+          O.map(HashSet.size),
+          O.getOrElse(() => 0)
+        ),
       publish: (payload) =>
         client
           .briefing({ query: { generation }, payload })

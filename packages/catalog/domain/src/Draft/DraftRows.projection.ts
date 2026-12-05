@@ -188,45 +188,43 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
     byMatching
   )
   const columnsAt = A.filterMap(matched, (fact) =>
-    kept(
-      O.map(ColumnsText.decodeOption(fact.columns), (columns) =>
-        MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })
-      )
+    ColumnsText.decodeOption(fact.columns).pipe(
+      O.map((columns) => MatchingColumns.make({ matching: fact.matching, change: fact.change, columns })),
+      kept
     )
   )
   // A row that holds no decision after its last act has nothing of its own.
-  const own = A.filterMap(R.values(latestOwn(facts)), (fact) =>
-    kept(
-      O.flatMap(fact.holds, (change) =>
+  const own = A.filterMap(R.values(latestOwn(facts)), (fact) => {
+    const holds: O.Option<number> = fact.holds
+    return holds.pipe(
+      O.flatMap((change) =>
         O.map(
           FlagsText.decodeOption(fact.flags),
           (decision) => [fact.row, { made: { change, madeOn: fact.madeOn, decision }, by: fact.by }] as const
         )
-      )
+      ),
+      kept
     )
-  )
+  })
   const undone = undoneOf(facts)
   const groups = A.filterMap(
     A.dedupeWith(groupOf(facts), (a, b) => a.step === b.step),
     (fact) =>
-      kept(
-        O.zipWith(
-          GroupPatches.decodeOption(fact.patch),
-          GroupRows.decodeOption(fact.rows),
-          (patches, rows): GroupKnown => ({
-            step: fact.step,
-            by: fact.by,
-            change: fact.change,
-            madeOn: fact.madeOn,
-            // 0 while it is in force, as the group's own state holds it.
-            undoneAt: A.reduce(
-              A.filter(undone, (one) => one.step === fact.step),
-              0,
-              (latest, one) => Math.max(latest, one.change)
-            ),
-            parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }))
-          })
-        )
+      GroupPatches.decodeOption(fact.patch).pipe(
+        O.zipWith(GroupRows.decodeOption(fact.rows), (patches, rows): GroupKnown => ({
+          step: fact.step,
+          by: fact.by,
+          change: fact.change,
+          madeOn: fact.madeOn,
+          // 0 while it is in force, as the group's own state holds it.
+          undoneAt: A.reduce(
+            A.filter(undone, (one) => one.step === fact.step),
+            0,
+            (latest, one) => Math.max(latest, one.change)
+          ),
+          parts: A.zipWith(patches, rows, (patch, named) => Part.make({ patch, rows: named }))
+        })),
+        kept
       )
   )
   return { columnsAt, own: R.fromEntries(own), groups }
@@ -243,9 +241,9 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
       // A decision holds its own change. An undo holds the earlier decision, or none.
       const isUndo = O.match(fact.holds, { onNone: () => true, onSome: (held) => held < fact.act })
       const change = isUndo
-        ? O.map(
-            O.flatMap(before, (one) => one.holds),
-            (held) => [fact.row, held] as const
+        ? before.pipe(
+            O.flatMap((one) => one.holds),
+            O.map((held) => [fact.row, held] as const)
           )
         : O.none()
       return [HashMap.set(previous, fact.row, fact), change]
@@ -593,9 +591,9 @@ const shapedBy: {
       !O.exists(own, (mine) => group.change <= mine.made.change) &&
       A.some(group.parts, (part) => A.contains(part.rows, row))
   )
-  return O.orElse(
-    O.map(A.last(A.sort(over, byChange)), (group) => ({ holds: group.change, by: group.by })),
-    () => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by }))
+  return A.last(A.sort(over, byChange)).pipe(
+    O.map((group) => ({ holds: group.change, by: group.by })),
+    O.orElse(() => O.map(own, (mine) => ({ holds: mine.made.change, by: mine.by })))
   )
 })
 
@@ -640,12 +638,12 @@ const matchedLineOf = (input: {
       after: ColumnsText.decodeOption(match.columns)
     }),
     ({ id, by, before, after }) => {
-      const byName = O.match(
-        O.orElse(match.byName, () => R.get(input.names, by)),
-        {
+      const byName = match.byName.pipe(
+        O.orElse(() => R.get(input.names, by)),
+        O.match({
           onNone: () => formerMember,
           onSome: (name) => name
-        }
+        })
       )
       const line = matchedLine({
         fileName: fileSays(input.compared).fileName,

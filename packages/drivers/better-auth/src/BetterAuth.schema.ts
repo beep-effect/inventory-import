@@ -115,6 +115,13 @@ export class AuthSession extends S.Opaque<AuthSession, { readonly brand: unique 
   S.Struct({
     userId: AuthUserId.pipe(S.annotateKey({ description: "Who signed in" })),
     email: AuthEmail.pipe(S.annotateKey({ description: "The email the person signed in with, for the account menu" })),
+    impersonatorName: S.NonEmptyString.pipe(
+      S.annotateKey({
+        description: "The operator's name while this session is signed in as the person. None: the person signed in"
+      }),
+      S.OptionFromOptionalNullOr,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     activeOrganizationId: AuthOrganizationId.pipe(
       S.annotateKey({ description: "The organization the person last chose. None until they belong to one" }),
       S.OptionFromOptionalNullOr
@@ -141,6 +148,7 @@ export declare namespace AuthSession {
   export interface Encoded {
     readonly userId: AuthUserId.Encoded
     readonly email: AuthEmail.Encoded
+    readonly impersonatorName?: string | null
     readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
     readonly expiresAt: DateTime.Utc
   }
@@ -161,7 +169,8 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
     session: S.Struct({
       userId: AuthUserId,
       activeOrganizationId: AuthSession.fields.activeOrganizationId,
-      expiresAt: S.DateTimeUtcFromDate
+      expiresAt: S.DateTimeUtcFromDate,
+      impersonatorName: S.NonEmptyString.pipe(S.NullOr, S.optionalKey)
     }),
     user: S.Struct({ email: AuthEmail })
   }).pipe(
@@ -173,10 +182,16 @@ export const AuthSessionAnswer = S.OptionFromNullOr(
             userId: session.userId,
             email: user.email,
             activeOrganizationId: session.activeOrganizationId,
-            expiresAt: session.expiresAt
+            expiresAt: session.expiresAt,
+            impersonatorName: O.filter(O.fromNullishOr(session.impersonatorName), (name) => Str.isNonEmpty(name))
           }),
-        encode: ({ userId, email, activeOrganizationId, expiresAt }) => ({
-          session: { userId, activeOrganizationId, expiresAt },
+        encode: ({ userId, email, activeOrganizationId, expiresAt, impersonatorName }) => ({
+          session: {
+            userId,
+            activeOrganizationId,
+            expiresAt,
+            impersonatorName: O.getOrNull(impersonatorName ?? O.none())
+          },
           user: { email }
         })
       })
@@ -204,6 +219,7 @@ export declare namespace AuthSessionAnswer {
       readonly userId: AuthUserId.Encoded
       readonly activeOrganizationId?: AuthOrganizationId.Encoded | null | undefined
       readonly expiresAt: Date
+      readonly impersonatorName?: string | null
     }
     readonly user: { readonly email: AuthEmail.Encoded }
   } | null

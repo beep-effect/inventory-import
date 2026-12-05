@@ -239,12 +239,14 @@ export const collector = (build: { readonly production: boolean }) =>
         return Effect.fnUntraced(function* (scope: Scope.Scope): Effect.fn.Return<RequestExports> {
           const now = yield* DateTime.now
           if (
-            O.exists(collectorMissedAt, (at) => Duration.isLessThanOrEqualTo(DateTime.distance(at, now), missBackOff))
+            O.exists(collectorMissedAt, (at) =>
+              at.pipe(DateTime.distance(now), Duration.isLessThanOrEqualTo(missBackOff))
+            )
           ) {
             return { tracer: Tracer.nativeTracer, context: metrics }
           }
           const context = yield* Layer.buildWithScope(exporters, scope)
-          const tracer = Span.withoutExceptionDetails(Context.get(context, Tracer.Tracer))
+          const tracer = context.pipe(Context.get(Tracer.Tracer), Span.withoutExceptionDetails)
           // Decide once per request. An unselected request still has trace ids, logs and metrics.
           const selected = settings.traceSamplingRate === 1 || (yield* Random.next) < settings.traceSamplingRate
           return {
@@ -424,7 +426,10 @@ const forwardBatch: {
       HttpClient.tap((response) =>
         response.status >= 200 && response.status < 300
           ? Effect.void
-          : Effect.flatMap(collectorRefused(response), (answer) => Ref.set(refused, O.some(answer)))
+          : response.pipe(
+              collectorRefused,
+              Effect.flatMap((answer) => Ref.set(refused, O.some(answer)))
+            )
       ),
       HttpClient.timeout(collectorWaits)
     )

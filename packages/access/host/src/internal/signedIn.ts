@@ -67,7 +67,9 @@ export declare namespace SignedInUserFromAuthSession {
  * @category converting
  */
 export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option<SignedInUser>> =>
-  Effect.transposeOption(O.map(session, SignedInUserFromAuthSession.decodeEffect)).pipe(
+  session.pipe(
+    O.map(SignedInUserFromAuthSession.decodeEffect),
+    Effect.transposeOption,
     Effect.catchTag("SchemaError", () =>
       Effect.die(Invariant.make({ message: "a decoded Better Auth session did not read as a signed-in user" }))
     )
@@ -101,10 +103,12 @@ export class RequestSession extends Context.Service<RequestSession, RequestSessi
  * @category programs
  */
 export const requestSession = (input: { readonly auth: BetterAuthShape; readonly headers: Headers }) =>
-  Effect.flatMap(
-    Effect.serviceOption(RequestSession),
-    O.match({
-      onNone: () => input.auth.session(input.headers),
-      onSome: ({ session }) => Effect.succeed(session)
-    })
+  RequestSession.pipe(
+    Effect.serviceOption,
+    Effect.flatMap(
+      O.match({
+        onNone: () => input.auth.session(input.headers),
+        onSome: ({ session }) => Effect.succeed(session)
+      })
+    )
   )

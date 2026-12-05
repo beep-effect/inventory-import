@@ -104,23 +104,26 @@ export const textWidth: {
   const medium = options.medium
   const mono = options.mono
   const key = `${medium ? "m" : "r"}${mono ? "c" : "t"}${text}`
-  return O.match(MutableHashMap.get(cache, key), {
-    onSome: (known) => known,
-    onNone: () =>
-      O.match(canvasContext(), {
-        onNone: () => text.length * 7.5,
-        onSome: (context) => {
-          const font = O.map(fontFamilies(), (families) => (mono ? families.mono : families.sans))
-          return O.match(font, {
-            onNone: () => text.length * 7.5,
-            onSome: (family) => {
-              context.font = `${medium ? 500 : 400} ${tableTextSize}px ${family}`
-              const width = context.measureText(text).width
-              MutableHashMap.set(cache, key, width)
-              return width
-            }
-          })
-        }
-      })
-  })
+  return cache.pipe(
+    MutableHashMap.get(key),
+    O.match({
+      onSome: (known) => known,
+      onNone: () =>
+        O.match(canvasContext(), {
+          onNone: () => text.length * 7.5,
+          onSome: (context) => {
+            const font = O.map(fontFamilies(), (families) => (mono ? families.mono : families.sans))
+            return O.match(font, {
+              onNone: () => text.length * 7.5,
+              onSome: (family) => {
+                context.font = `${medium ? 500 : 400} ${tableTextSize}px ${family}`
+                const width = context.measureText(text).width
+                MutableHashMap.set(cache, key, width)
+                return width
+              }
+            })
+          }
+        })
+    })
+  )
 })

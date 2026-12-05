@@ -15,6 +15,7 @@ import { setSessionCookie } from "better-auth/cookies"
 import { oneTimeToken } from "better-auth/plugins/one-time-token"
 
 import { hook } from "@beep/better-auth/Hooks"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
@@ -36,6 +37,12 @@ const issuingRequest = ({
       APIError.from("FORBIDDEN", { code: "HANDOFF_ORIGIN", message: "Open Inventory on the issuing site." })
     )
   )
+
+/** The new session keeps the source's organization; the stored row says none as NULL. */
+const StoredOrganization = S.OptionFromNullOr(S.String).pipe(
+  $I.annotate("StoredOrganization", { description: "The handed-off session's organization as its stored row says it" }),
+  withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+)
 
 /** Include the issuing origin in the lookup even when two hostnames reach the same database. */
 const tokensAt = (origin: string) =>
@@ -121,6 +128,10 @@ export const browserHandoff: AuthPluginDeclaration = {
               })
               const source = session.session
               const scope = HandoffOrganization.decodeUnknownOption(source)
+              const organization = scope.pipe(O.map((value) => value.activeOrganizationId))
+              const activeOrganizationId = yield* StoredOrganization.encodeEffect(organization).pipe(
+                Effect.mapError(handoffRefused)
+              )
               const independent = yield* Effect.tryPromise({
                 try: () =>
                   ctx.context.internalAdapter.createSession(
@@ -130,10 +141,7 @@ export const browserHandoff: AuthPluginDeclaration = {
                       token: newHandoffToken(source.expiresAt),
                       expiresAt: source.expiresAt,
                       createdAt: source.createdAt,
-                      activeOrganizationId: scope.pipe(
-                        O.map((value) => value.activeOrganizationId),
-                        O.getOrNull
-                      )
+                      activeOrganizationId
                     },
                     true
                   ),

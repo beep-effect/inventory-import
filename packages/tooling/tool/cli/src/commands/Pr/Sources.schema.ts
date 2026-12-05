@@ -31,7 +31,7 @@ const jsonOption =
       S.decodeTo(
         S.Option(S.toType(value)),
         SchemaTransformation.transformOptional<O.Option<Value["Type"]>, Value["Type"] | null>({
-          decode: (present) => O.some(O.filter(present, P.isNotNull)),
+          decode: (present) => present.pipe(O.filter(P.isNotNull), O.some),
           encode: O.flatten
         })
       )

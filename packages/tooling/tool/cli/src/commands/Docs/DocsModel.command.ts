@@ -58,7 +58,11 @@ export const docsModelCommand = Command.make(
       Effect.flatMap((taskHash) =>
         docsModel({ ...flags, usePreparedInputs: flags.usePreparedInputs && O.isSome(taskHash) })
       ),
-      (model) => Effect.flatMap(Layer.build(DocExtractorLive), (extractor) => Effect.provideContext(model, extractor)),
+      (model) =>
+        DocExtractorLive.pipe(
+          Layer.build,
+          Effect.flatMap((extractor) => Effect.provideContext(model, extractor))
+        ),
       Effect.flatMap(emit(ModelFinding.modelSentence))
     )
 ).pipe(

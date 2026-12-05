@@ -411,13 +411,13 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
       problems: [],
       reference: O.none()
     })
-    expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(O.some(sayError(moved, { fields: {} })))
+    expect(sayCause(Cause.fail(moved), { fields: {} })).toEqual(moved.pipe(sayError({ fields: {} }), O.some))
   })
 
   it("renders the reload toast and located request errors in the reader's Spanish", () => {
     const reader = wordsFor(Formatters.make(Reader.make({ ...English.formatters.reader, tag: readerTags.spanish })))
     toasted.length = 0
-    toastCause(Cause.fail(unloaded), { reader, lead: O.none() })
+    unloaded.pipe(Cause.fail, toastCause({ reader, lead: O.none() }))
     expect(toasted).toMatchObject([
       {
         title: "Ya hay una versión nueva disponible",
@@ -444,7 +444,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     toasted.length = 0
     toastError(unloaded, { lead: O.none() })
-    toastCause(Cause.fail(unloaded), { lead: O.none() })
+    unloaded.pipe(Cause.fail, toastCause({ lead: O.none() }))
     // A button the screen gives wins.
     const own = { label: "Open", onClick: () => undefined }
     toastError(unloaded, { lead: O.none(), action: own })

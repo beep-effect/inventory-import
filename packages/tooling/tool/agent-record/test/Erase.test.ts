@@ -130,11 +130,17 @@ describe("sender-scoped erase transaction", () => {
       expect(HashMap.has(objects, located(sender)(`segments/${shared}.seg`))).toBe(true)
       expect(HashMap.get(objects, located(other)("manifest.json"))).toEqual(O.some(contents))
       expect(HashMap.has(objects, located(other)(`segments/${unique}.seg`))).toBe(true)
-      const kept = yield* Manifest.FromJson.decodeEffect(
-        O.getOrElse(HashMap.get(objects, located(sender)("manifest.json")), () => "")
+      const kept = yield* objects.pipe(
+        HashMap.get(located(sender)("manifest.json")),
+        O.getOrElse(() => ""),
+        Manifest.FromJson.decodeEffect
       )
       expect(A.map(kept.segments, (entry) => entry.file)).toEqual(["sibling.jsonl"])
-      const receipt = yield* Tombstone.FromJson.decodeEffect(O.getOrElse(HashMap.get(objects, "tombstone"), () => ""))
+      const receipt = yield* objects.pipe(
+        HashMap.get("tombstone"),
+        O.getOrElse(() => ""),
+        Tombstone.FromJson.decodeEffect
+      )
       expect(receipt.erased).toEqual(ErasedSession.make({ ...target, sender }))
       expect(receipt.objects).toBe(1)
       expect(receipt.by).toEqual(first.writer)

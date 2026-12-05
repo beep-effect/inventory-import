@@ -217,6 +217,10 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - name: Install scratchpad dependencies
+        if: ${{ matrix.shard == 'root' && hashFiles('scratchpad/bun.lock') != '' }}
+        working-directory: scratchpad
+        run: bun install --frozen-lockfile
       # On a push, compare the ledgers with an earlier passing push so an increase in a failed or skipped run is
       # still seen. A newer main run can finish first, so a candidate must give a base older than HEAD. Only pushes count: a
       # pull request's run reports its own head branch, which a fork may call main. Each candidate is taken only when

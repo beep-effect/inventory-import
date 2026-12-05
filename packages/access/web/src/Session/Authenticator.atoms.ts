@@ -12,6 +12,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { perKey } from "@beep/browser/PerKey"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -134,36 +135,49 @@ class RecoveryReset extends S.Opaque<RecoveryReset, { readonly brand: unique sym
 }
 
 /**
- * Load the current member's private recovery history for this opening of account settings.
+ * The current member's private recovery history, fetched anew each time account settings open.
  *
- * @category constructors
+ * @category constants
  */
-export const recoveryHistory = () =>
-  Atom.make(
-    json({ path: "account-recovery/activity", init: { method: "GET" } }).pipe(
-      Effect.flatMap(RecoveryActivity.decodeUnknownEffect)
-    )
+export const recoveryHistory = Atom.make(
+  json({ path: "account-recovery/activity", init: { method: "GET" } }).pipe(
+    Effect.flatMap(RecoveryActivity.decodeUnknownEffect)
   )
+)
 
 /**
  * Review one exact address before confirming recovery against the returned stable account ID.
  *
- * @category constructors
+ * @category constants
  */
-export const operatorReview = () =>
-  Atom.fn((email: Redacted.Redacted<string>) =>
-    post({ path: "account-recovery/review", fields: { email: Redacted.value(email) } }).pipe(
-      Effect.flatMap(ReviewedAccount.decodeUnknownEffect)
-    )
+export const operatorReview = Atom.fn((email: Redacted.Redacted<string>) =>
+  post({ path: "account-recovery/review", fields: { email: Redacted.value(email) } }).pipe(
+    Effect.flatMap(ReviewedAccount.decodeUnknownEffect)
   )
+)
 
 /**
- * Bind one operator confirmation and its retries to the reviewed member.
+ * The address an operator types to review another member's account.
  *
- * @category constructors
+ * @category constants
  */
-export const reviewedRecovery = (target: UserId) => {
-  const operationId = SecureRandom.uuidV4Unsafe()
+export const reviewAddress = Atom.make("")
+
+/**
+ * Whether the operator ticked that they verified the reviewed member's identity.
+ *
+ * @category constants
+ */
+export const recoveryVerified = Atom.make(false)
+
+/**
+ * Bind one operator confirmation and its retries to the reviewed member. The operation is drawn anew each time the
+ * member is reviewed, and kept while that review is open.
+ *
+ * @category constants
+ */
+export const reviewedRecoveryOf = perKey((target: UserId) => {
+  const operation = Atom.make(() => SecureRandom.uuidV4Unsafe())
   const activity = Atom.make(
     json({ path: "account-recovery/activity?target=" + encodeURIComponent(target), init: { method: "GET" } }).pipe(
       Effect.flatMap(RecoveryActivity.decodeUnknownEffect)
@@ -172,14 +186,17 @@ export const reviewedRecovery = (target: UserId) => {
   return {
     activity,
     reset: Atom.fn((confirmation: { readonly identityVerified: boolean; readonly factorId: string }, get) =>
-      post({ path: "account-recovery/reset", fields: { target, operationId, ...confirmation } }).pipe(
+      post({
+        path: "account-recovery/reset",
+        fields: { target, operationId: get(operation), ...confirmation }
+      }).pipe(
         Effect.flatMap(RecoveryReset.decodeUnknownEffect),
         Effect.tap(() => Effect.sync(() => get.refresh(activity))),
         Effect.asVoid
       )
     )
   }
-}
+})
 
 /**
  * Whether the account menu has opened authenticator settings.
@@ -189,11 +206,12 @@ export const reviewedRecovery = (target: UserId) => {
 export const authenticatorOpen = Atom.make(false)
 
 /**
- * Create the settings and pending requests for one opening of this member's dialog.
+ * The settings and pending requests of this member's dialog. Each opening fetches the settings anew, and closing the
+ * dialog lets go of the setup material.
  *
- * @category constructors
+ * @category constants
  */
-export const enrollmentActions = () => ({
+export const enrollment = {
   status: Atom.make(
     json({ path: "authenticator/settings", init: { method: "GET" } }).pipe(
       Effect.flatMap(AuthenticatorSettings.decodeUnknownEffect)
@@ -222,21 +240,34 @@ export const enrollmentActions = () => ({
   activate: Atom.fn((code: Redacted.Redacted<string>) =>
     post({ path: "two-factor/verify-totp", fields: { code: Redacted.value(code) } }).pipe(Effect.asVoid)
   )
-})
+}
+
+/**
+ * Whether the second sign-in step takes a recovery code instead of the authenticator's code.
+ *
+ * @category constants
+ */
+export const recoveryCodeChosen = Atom.make(false)
+
+/**
+ * Whether the member asked this browser to be trusted for later sign-ins.
+ *
+ * @category constants
+ */
+export const browserTrusted = Atom.make(false)
 
 /**
  * Verify the outstanding browser sign-in and reopen the same Inventory site with its session cookie.
  *
- * @category constructors
+ * @category constants
  */
-export const secondFactorAction = () =>
-  Atom.fn(
-    (input: { readonly recovery: boolean; readonly trustBrowser: boolean; readonly code: Redacted.Redacted<string> }) =>
-      post({
-        path: input.recovery ? "two-factor/verify-backup-code" : "two-factor/verify-totp",
-        fields: { code: Redacted.value(input.code), trustDevice: !input.recovery && input.trustBrowser }
-      }).pipe(
-        Effect.tap(() => Effect.sync(() => window.location.replace("/"))),
-        Effect.asVoid
-      )
-  )
+export const secondFactor = Atom.fn(
+  (input: { readonly recovery: boolean; readonly trustBrowser: boolean; readonly code: Redacted.Redacted<string> }) =>
+    post({
+      path: input.recovery ? "two-factor/verify-backup-code" : "two-factor/verify-totp",
+      fields: { code: Redacted.value(input.code), trustDevice: !input.recovery && input.trustBrowser }
+    }).pipe(
+      Effect.tap(() => Effect.sync(() => window.location.replace("/"))),
+      Effect.asVoid
+    )
+)

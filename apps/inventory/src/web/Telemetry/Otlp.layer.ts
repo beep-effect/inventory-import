@@ -71,8 +71,8 @@ export const pageRoute = (path: string): string => {
 const startedIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.fn.Return<void> {
   const context = yield* Layer.buildWithScope(exporters, scope)
   plugIn({
-    tracer: Span.withoutExceptionDetails(Context.get(context, Tracer.Tracer)),
-    loggers: A.map(A.fromIterable(Context.get(context, Logger.CurrentLoggers)), exportedLogger)
+    tracer: context.pipe(Context.get(Tracer.Tracer), Span.withoutExceptionDetails),
+    loggers: context.pipe(Context.get(Logger.CurrentLoggers), A.fromIterable, A.map(exportedLogger))
   })
   const flusher = Context.get(context, OtlpExporter.Flusher)
   const services = yield* Effect.context<never>()

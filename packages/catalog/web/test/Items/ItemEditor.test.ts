@@ -172,13 +172,16 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
     endpoints: {
       items: {
         edit: ({ payload }) =>
-          Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
-            requests.push(payload)
-            keptAlive.push(O.exists(init, (given) => given.keepalive === true))
-            const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
-            answers.push(answer)
-            return Deferred.await(answer)
-          }),
+          FetchHttpClient.RequestInit.pipe(
+            Effect.serviceOption,
+            Effect.flatMap((init) => {
+              requests.push(payload)
+              keptAlive.push(O.exists(init, (given) => given.keepalive === true))
+              const answer = Deferred.makeUnsafe<StoredItem, Refusal>()
+              answers.push(answer)
+              return Deferred.await(answer)
+            })
+          ),
         page: () => Effect.succeed(ItemPage.make({ data: [MutableRef.get(server)], total: 1, pageCount: 1 })),
         facets: () => Effect.succeed(emptyFacets)
       }
@@ -251,7 +254,11 @@ describe("Save, Edit again, then Save", () => {
       )
       const answered = Effect.exit(AtomRegistry.getResult(registry, editItemOf(itemId), { suspendOnWaiting: true }))
 
-      const shown = () => O.flatMap(AsyncResult.value(registry.get(itemsPage)), (page) => A.head(page.data))
+      const shown = () =>
+        registry.get(itemsPage).pipe(
+          AsyncResult.value,
+          O.flatMap((page) => A.head(page.data))
+        )
       registry.set(openEditorOf(itemId), item)
       const { form: first } = openForm(registry)
       first.setFieldValue("name", typed.name)

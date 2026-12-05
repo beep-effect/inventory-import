@@ -225,7 +225,7 @@ describe("a references file that is there but cannot be read", () => {
       "stops the stack, naming the file, and no committed reference stands in for it",
       // Flipped: the references the file would have given are the failure here.
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Record<string, string>, ReferenceServices> {
-        const refusal = yield* inProcess(Effect.flip(wanted), {})
+        const refusal = yield* wanted.pipe(Effect.flip, inProcess({}))
         expect(refusal).toBeInstanceOf(ReferenceFileUnreadable)
         expect(refusal).toMatchObject({ file: ownEnvFile, cause: unreadable })
         expect(refusal.message).toBe(
@@ -299,7 +299,7 @@ layer(vaultServices)("the stack's vault provider", (it) => {
       vault.mockReturnValue(
         new OnePassword.OnePasswordSecretsProvider({ layer: Layer.effectDiscard(Effect.fail(cause)) })
       )
-      const exit = yield* inProcess(Effect.exit(buildReferences), {})
+      const exit = yield* buildReferences.pipe(Effect.exit, inProcess({}))
       const refusal = SecretReferencesError.make({ cause })
       assertExitFailure(exit, Cause.fail(refusal))
       expect(refusal.message).toBe(

@@ -29,6 +29,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -415,8 +416,8 @@ export const planSteps = (body: {
     planTables(body),
     (table) => O.isSome(table.status) && /^(?:#|step)$/i.test(table.heading[0] ?? "")
   )
-  return O.getOrElse(
-    O.map(steps, (table) =>
+  return steps.pipe(
+    O.map((table) =>
       R.map(
         A.groupBy(
           A.getSomes(
@@ -432,7 +433,7 @@ export const planSteps = (body: {
         (rows) => A.map(rows, ({ line }) => line)
       )
     ),
-    () => ({})
+    O.getOrElse(() => ({}))
   )
 }
 
@@ -477,16 +478,19 @@ const rowsAgainst = (input: {
 }): ReadonlyArray<PlanChangesFinding> => {
   const now = byKey({ items: input.after.rows, key: keyOf })
   return A.flatMap(numbered({ items: input.before.rows, key: keyOf }), ([id, row]) =>
-    O.match(HashMap.get(now, id), {
-      onNone: () => [PlanChangesFinding.cases.RowRemoved.make({ file: input.file, key: keyOf(row) })],
-      onSome: (kept) =>
-        A.makeEquivalence(Str.Equivalence)(
-          outsideStatus({ row, status: input.before.status }),
-          outsideStatus({ row: kept, status: input.after.status })
-        )
-          ? A.empty<PlanChangesFinding>()
-          : [PlanChangesFinding.cases.RowChanged.make({ file: input.file, line: kept.line, key: keyOf(row) })]
-    })
+    now.pipe(
+      HashMap.get(id),
+      O.match({
+        onNone: () => [PlanChangesFinding.cases.RowRemoved.make({ file: input.file, key: keyOf(row) })],
+        onSome: (kept) =>
+          A.makeEquivalence(Str.Equivalence)(
+            outsideStatus({ row, status: input.before.status }),
+            outsideStatus({ row: kept, status: input.after.status })
+          )
+            ? A.empty<PlanChangesFinding>()
+            : [PlanChangesFinding.cases.RowChanged.make({ file: input.file, line: kept.line, key: keyOf(row) })]
+      })
+    )
   )
 }
 
@@ -506,12 +510,18 @@ const proseAgainst = (input: {
   )
   const [left, added] = A.mapAccum(input.after, counted, (left, row) => {
     const text = textOf(row)
-    return O.exists(HashMap.get(left, text), (count) => count > 0)
-      ? [HashMap.modify(left, text, (count) => count - 1), O.none<PlanChangesFinding>()]
+    return left.pipe(
+      HashMap.get(text),
+      O.exists((count) => count > 0)
+    )
+      ? [HashMap.modify(left, text, Num.decrement), O.none<PlanChangesFinding>()]
       : [left, O.some(PlanChangesFinding.cases.ProseAdded.make({ file: input.file, line: row.line }))]
   })
   const gone = A.flatMap(
-    A.filter(HashMap.toEntries(left), ([, count]) => count > 0),
+    left.pipe(
+      HashMap.toEntries,
+      A.filter(([, count]) => count > 0)
+    ),
     ([text, count]) => A.makeBy(count, () => PlanChangesFinding.cases.ProseRemoved.make({ file: input.file, text }))
   )
   return A.appendAll(A.getSomes(added), gone)
@@ -534,10 +544,13 @@ export const planAgainstMain = (input: {
   const now = byKey({ items: after.tables, key: headingOf })
   const onMain = byKey({ items: before.tables, key: headingOf })
   const tables = A.flatMap(numbered({ items: before.tables, key: headingOf }), ([id, table]) =>
-    O.match(HashMap.get(now, id), {
-      onNone: () => [PlanChangesFinding.cases.TableRemoved.make({ file: input.file, heading: headingOf(table) })],
-      onSome: (kept) => rowsAgainst({ file: input.file, before: table, after: kept })
-    })
+    now.pipe(
+      HashMap.get(id),
+      O.match({
+        onNone: () => [PlanChangesFinding.cases.TableRemoved.make({ file: input.file, heading: headingOf(table) })],
+        onSome: (kept) => rowsAgainst({ file: input.file, before: table, after: kept })
+      })
+    )
   )
   const added = A.flatMap(numbered({ items: after.tables, key: headingOf }), ([id, table]) =>
     HashMap.has(onMain, id)

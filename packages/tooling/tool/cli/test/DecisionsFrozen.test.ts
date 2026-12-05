@@ -289,7 +289,7 @@ describe("the freeze lets through", () => {
       const newer = "explorations/a/decisions/2026-12-04-new"
       // The text a mark writes; the test fails with the finding, or with no change, when there is none.
       const written = (input: Parameters<typeof markedText>[0]) =>
-        Effect.flatMap(Effect.fromResult(markedText(input)), Effect.fromOption)
+        markedText(input).pipe(Effect.fromResult, Effect.flatMap(Effect.fromOption))
       const part = yield* written({
         file,
         text: before,
@@ -1135,8 +1135,11 @@ describe("the comparison with main the plan law and the freeze share", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const source = "docs/guide.md"
       const link = (target: string) => `[The decision](/${target})\n`
-      const check = Effect.flatMap(Layer.build(CorpusLive), (context) =>
-        corpusCheck().pipe(Effect.provideContext(context), Effect.map(render(CorpusFinding.corpusSentence)))
+      const check = CorpusLive.pipe(
+        Layer.build,
+        Effect.flatMap((context) =>
+          corpusCheck().pipe(Effect.provideContext(context), Effect.map(render(CorpusFinding.corpusSentence)))
+        )
       )
       const reports = yield* inTree(
         { [file]: answered, [source]: link(file) },

@@ -46,7 +46,9 @@ class NewPullRequest extends S.Opaque<NewPullRequest, { readonly brand: unique s
 const PrNumberFromAddress = S.String.pipe(
   S.decodeTo(S.String, {
     decode: SchemaGetter.transformEffect((said: string) =>
-      Effect.fromOption(O.flatMap(Str.match(/\/pull\/(\d+)/)(said), (found) => A.get(found, 1))).pipe(
+      Str.match(/\/pull\/(\d+)/)(said).pipe(
+        O.flatMap((found) => A.get(found, 1)),
+        Effect.fromOption,
         Effect.mapError(() => new SchemaIssue.InvalidValue({ message: "no pull request address" }, O.some(said)))
       )
     ),

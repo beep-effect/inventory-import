@@ -170,7 +170,10 @@ const moduleView = (module: EffectInstalledModule): string =>
   `${module.specifier} ${module.packageName}@${SemVer.format(module.version)} ${O.match(module.summary, { onNone: () => "-", onSome: (text) => text })}`
 
 const failureMessage = <A, R>(effect: Effect.Effect<A, { readonly message: string }, R>) =>
-  Effect.map(Effect.flip(effect), (error) => error.message)
+  effect.pipe(
+    Effect.flip,
+    Effect.map((error) => error.message)
+  )
 
 const driftView = (drift: IdiomIndexDrift): string =>
   `${drift.file} ${IdiomIndexDriftChange.idiomIndexDriftWords(drift.change)}`

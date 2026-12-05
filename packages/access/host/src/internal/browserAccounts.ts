@@ -11,7 +11,7 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import type { AuthContext } from "better-auth"
-import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api"
+import { APIError, createAuthEndpoint, getSessionFromCtx, sessionMiddleware } from "better-auth/api"
 import { multiSession } from "better-auth/plugins/multi-session"
 
 import { hook } from "@beep/better-auth/Hooks"
@@ -34,7 +34,7 @@ const changed = () =>
     message: "The accounts on this browser changed. Open the account menu again."
   })
 const list = (input: { readonly headers: Headers; readonly context: AuthContext }) =>
-  Effect.tryPromise({ try: () => native.endpoints.listDeviceSessions(input), catch: unavailable })
+  Effect.tryPromise({ try: () => native.endpoints.listDeviceSessions(input), catch: () => unavailable() })
 
 const SessionCookieSuffix = S.String.pipe(
   S.decodeTo(S.String, SchemaTransformation.toLowerCase()),
@@ -71,7 +71,7 @@ const change = (action: typeof native.endpoints.setActiveSession | typeof native
           body: { sessionToken: target.value.session.token },
           returnHeaders: true
         }),
-      catch: changed
+      catch: () => changed()
     })
     for (const cookie of headers.getSetCookie()) input.output.append("set-cookie", cookie)
     return { status: true }
@@ -79,8 +79,55 @@ const change = (action: typeof native.endpoints.setActiveSession | typeof native
 const select = change(native.endpoints.setActiveSession)
 const remove = change(native.endpoints.revokeDeviceSession)
 
+const continuation = S.toStandardSchemaV1(S.Struct({ account: UserId }))
+const currentSession = (ctx: Parameters<typeof getSessionFromCtx>[0]) =>
+  Effect.tryPromise({ try: () => getSessionFromCtx(ctx, { disableRefresh: true }), catch: unavailable }).pipe(
+    Effect.map(O.fromNullishOr)
+  )
+
+const remaining = Effect.fn("BrowserAccounts.remaining")(function* (
+  ctx: Parameters<typeof getSessionFromCtx>[0]
+): Effect.fn.Return<
+  { readonly accounts: ReadonlyArray<{ readonly id: string; readonly name: string; readonly email: string }> },
+  APIError
+> {
+  const active = yield* currentSession(ctx)
+  if (O.isSome(active)) return { accounts: [] }
+  const accounts = yield* list({ context: ctx.context, headers: new Headers(ctx.headers) })
+  return { accounts: A.map(accounts, ({ user }) => ({ id: user.id, name: user.name, email: user.email })) }
+})
+
+const resume = Effect.fn("BrowserAccounts.continue")(function* (input: {
+  readonly ctx: Parameters<typeof getSessionFromCtx>[0]
+  readonly output: Headers
+  readonly account: string
+}): Effect.fn.Return<{ readonly status: true }, APIError> {
+  const active = yield* currentSession(input.ctx)
+  if (O.isSome(active)) return yield* Effect.fail(changed())
+  const headers = new Headers(input.ctx.headers)
+  const accounts = yield* list({ context: input.ctx.context, headers })
+  const target = A.findFirst(accounts, ({ user }) => user.id === input.account)
+  if (O.isNone(target)) return yield* Effect.fail(changed())
+  const set = yield* Effect.tryPromise<{ readonly headers: Headers }, APIError>({
+    try: () =>
+      native.endpoints.setActiveSession({
+        context: input.ctx.context,
+        headers,
+        body: { sessionToken: target.value.session.token },
+        returnHeaders: true
+      }),
+    catch: changed
+  })
+  for (const cookie of set.headers.getSetCookie()) input.output.append("set-cookie", cookie)
+  return { status: true }
+})
+
 /**
  * List and select by stable account ID. Better Auth reads the matching token only from this browser's signed cookies.
+ * When the active account's session has ended (signed out elsewhere, or reset by an operator), the browser offers the
+ * accounts still signed in on it and opens one only once someone chooses it.
+ *
+ * decision: 2026-12-05-a-browser-offers-continue-as-the-account-still-signed-in
  *
  * @category constants
  */
@@ -127,7 +174,7 @@ export const browserAccounts: AuthPluginDeclaration = {
                     ctx.context.secret,
                     cookie.attributes
                   ),
-                catch: unavailable
+                catch: () => unavailable()
               })
               return { status: true }
             })
@@ -143,6 +190,16 @@ export const browserAccounts: AuthPluginDeclaration = {
             expected: ctx.body.current,
             account: ctx.body.account
           }).pipe(hook)
+        ),
+        remainingBrowserAccounts: createAuthEndpoint(
+          "/browser-accounts/remaining",
+          { method: "GET", requireHeaders: true, metadata: { noStore: true } },
+          (ctx) => remaining(ctx).pipe(hook)
+        ),
+        continueBrowserAccount: createAuthEndpoint(
+          "/browser-accounts/continue",
+          { method: "POST", body: continuation, requireHeaders: true, metadata: { noStore: true } },
+          (ctx) => resume({ ctx, output: ctx.responseHeaders, account: ctx.body.account }).pipe(hook)
         ),
         removeBrowserAccount: createAuthEndpoint("/browser-accounts/remove", options, (ctx) =>
           remove({
