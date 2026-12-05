@@ -17,7 +17,8 @@
  * - `literal-aliases:check`: a named set of words is a `LiteralKit` of `@beep/schema` and its type, never a type alias
  *   that is a union of string literals. An alias inside a `declare namespace` (a schema's encoded side) is not read.
  * - `test-bodies:check`: a test body that runs a generator is `Effect.fnUntraced(function* () { … })`, never an arrow
- *   that gives back `Effect.gen(…)`. Only test files are read.
+ *   that gives back `Effect.gen(…)`. Only test files are read. Its safe fix writes the arrow as `Effect.fnUntraced`
+ *   where that runs the body as the arrow did (`testBodyRewrites`).
  *
  * What none of them reads is what the shapes laws leave out (`shapesLeftOut`), with the kit's hashed files.
  *
@@ -35,7 +36,13 @@ import { isTest } from "./internal/idiomsCode.ts"
 import { ledgerShard } from "./internal/ledger.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLaw, listedSentence } from "./internal/listed.ts"
-import { handNarrowings, identityMatches, literalUnionAliases, thunkedGenerators } from "./internal/loopLawsCode.ts"
+import {
+  handNarrowings,
+  identityMatches,
+  literalUnionAliases,
+  testBodyRewrites,
+  thunkedGenerators
+} from "./internal/loopLawsCode.ts"
 import { optionIdentityRewrites } from "./internal/optionIdentityFix.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
@@ -113,6 +120,9 @@ export const testBodiesSpec: ListedSpec = {
   leavesHashedKit: true,
   offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
     isTest(read.file) ? thunkedGenerators(program) : A.empty()
+  ),
+  fix: dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+    isTest(read.file) ? testBodyRewrites({ program, source: read.source }) : A.empty()
   ),
   exceptions: []
 }

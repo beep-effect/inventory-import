@@ -15,6 +15,9 @@ import type { ListedSpec } from "../../src/commands/Laws/internal/listed.ts"
 /** The file a fix is tried on: code in a package's source, which a law that reads code reads. */
 export const fixedFile = "packages/fixed/src/Fixed.ts"
 
+/** The test file a fix is tried on, for a law that reads only tests. */
+export const fixedTestFile = "packages/fixed/test/Fixed.test.ts"
+
 /**
  * Asserts that `spec`'s fix reads `at.source` as `at.file`, settles it within the passes allowed, and writes nothing
  * on a second run over what it wrote: for a law that reads only some files.

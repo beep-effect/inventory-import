@@ -458,8 +458,13 @@ copied tests included, with no override.
   alias that is a union of string literals; an alias inside a `declare namespace`, where a schema's encoded side is
   written out, is not read (`literal-aliases:check`). A test body that runs a generator is
   `Effect.fnUntraced(function* () { … })`, never an arrow that gives back `Effect.gen(…)` or
-  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Each reads
-  the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
+  `Effect.scoped(Effect.gen(…))` (`test-bodies:check`). The first and the last read only tests (`isTest`). Two of the
+  four have a safe fix (`safeFixSpecs` in `Fix/SafeFixes.data.ts`), which rewrites only a place its law refuses and
+  only where what the code does is kept, and leaves every other place refused: `option-identity`'s writes the
+  `O.match` as `O.getOrElse` where `O` and the `identity` it names can only be Effect's (`optionIdentityRewrites`), and
+  `test-bodies`'s writes the arrow as `Effect.fnUntraced(G)`, or `Effect.fnUntraced(G, Effect.scoped)`, where the
+  arrow is plain, the generator `G` reads neither `this` nor `arguments`, and `Effect` is the module, declared nowhere
+  else (`testBodyRewrites`). Each reads the syntax tree, so a word in a comment or a string is no place. Each leaves out what the shapes laws leave out, and
   the kit's hashed files. Each has a ledger of the places on 2026-12-01 (`ledgers/<law>.json` in each package: 707,
   44, 33 and 64), and the number only falls. What they do not see, each passed as no place: a guard called through
   another name, `expect(...).toEqual(true)`, an `O.match` reached through a helper, a union alias

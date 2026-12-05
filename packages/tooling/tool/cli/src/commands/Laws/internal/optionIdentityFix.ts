@@ -15,11 +15,13 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
+import type { Edge, ImportUse, WantedImport } from "./fixReads.ts"
+import { declaredIn, edgesIn, importOf, plainArrow } from "./fixReads.ts"
 import type { ListedSource } from "./listed.ts"
 import type { IdentityMatch } from "./loopLawsCode.ts"
 import { identityMatchOf } from "./loopLawsCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, nodesIn, preorder, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
+import { child, isNode, nameOf, nodes, nodesIn, syntaxNodeTypes } from "./tryCode.ts"
 
 /** A span of the text: from its start to the offset after its last character. */
 interface Span {
@@ -35,78 +37,25 @@ interface Facts {
   readonly declared: ReadonlyArray<Node>
 }
 
-/** A name a place's `onSome` reads through an import: the name, and the import that declares it. */
-interface Used {
-  readonly name: string
-  readonly declaration: Node
-  readonly specifier: Node
-}
-
 /** A place the fix rewrites: its match, its member name `match`, its `onNone`, and the import its `onSome` reads. */
 interface Place {
   readonly match: IdentityMatch
   readonly member: Node
   readonly onNone: Node
-  readonly used: O.Option<Used>
+  readonly used: O.Option<ImportUse>
 }
 
 /** A place whose `onSome` reads an import, with that import. */
 interface UsingPlace {
   readonly place: Place
-  readonly used: Used
-}
-
-/** What one name must be for a place to be rewritten: imported from `source` as `kind`, and declared nowhere else. */
-interface Wanted {
-  readonly name: string
-  readonly source: string
-  readonly kind: string
-}
-
-/** A node, the field of its parent it sits in, and that parent. */
-interface Edge {
-  readonly parent: Node
-  readonly key: string
-  readonly node: Node
+  readonly used: ImportUse
 }
 
 /** The `O` an `O.match` must be: Effect's `Option`, imported whole. */
-const optionImport: Wanted = { name: "O", source: "effect/Option", kind: "ImportNamespaceSpecifier" }
+const optionImport: WantedImport = { name: "O", source: "effect/Option", kind: "ImportNamespaceSpecifier" }
 
 /** The `identity` an `onSome` may be: Effect's own, imported by that name. */
-const identityImport: Wanted = { name: "identity", source: "effect/Function", kind: "ImportSpecifier" }
-
-/** The fields of a declaration that declare a name, by the declaration's type: a value, a parameter or a type. */
-const declaringFields: Readonly<Record<string, ReadonlyArray<string>>> = {
-  VariableDeclarator: ["id"],
-  FunctionDeclaration: ["id", "params"],
-  FunctionExpression: ["id", "params"],
-  ArrowFunctionExpression: ["params"],
-  TSDeclareFunction: ["id", "params"],
-  TSEmptyBodyFunctionExpression: ["params"],
-  ClassDeclaration: ["id"],
-  ClassExpression: ["id"],
-  CatchClause: ["param"],
-  ImportSpecifier: ["local"],
-  ImportDefaultSpecifier: ["local"],
-  ImportNamespaceSpecifier: ["local"],
-  TSImportEqualsDeclaration: ["id"],
-  TSEnumDeclaration: ["id"],
-  TSModuleDeclaration: ["id"],
-  TSTypeAliasDeclaration: ["id"],
-  TSInterfaceDeclaration: ["id"],
-  TSTypeParameter: ["name"]
-}
-
-/** The fields of a pattern that declare a name; a default's value is read, never declared. */
-const patternFields: Readonly<Record<string, ReadonlyArray<string>>> = {
-  ObjectPattern: ["properties"],
-  ArrayPattern: ["elements"],
-  Property: ["value"],
-  AssignmentPattern: ["left"],
-  RestElement: ["argument"],
-  TSParameterProperty: ["parameter"]
-}
+const identityImport: WantedImport = { name: "identity", source: "effect/Function", kind: "ImportSpecifier" }
 
 /** Whether an offset lies in a span. */
 const within =
@@ -119,38 +68,6 @@ const spanOf = (comment: unknown): O.Option<Span> =>
   P.isObject(comment) && P.isNumber(comment["start"]) && P.isNumber(comment["end"])
     ? O.some({ start: comment["start"], end: comment["end"] })
     : O.none()
-
-/** The nodes under the fields `table` names for a node's type: a list's nodes, or the one node a field holds. */
-const fieldNodes =
-  (table: Readonly<Record<string, ReadonlyArray<string>>>) =>
-  (node: Node): ReadonlyArray<Node> =>
-    A.flatMap(
-      O.getOrElse(R.get(table, node.type), () => A.empty<string>()),
-      (field) => A.appendAll(nodes(node[field]), O.toArray(child(node, field)))
-    )
-
-/** The identifiers a pattern declares: the identifier itself, or each one inside a destructuring, a default or a rest. */
-const declaredBy = (pattern: Node): ReadonlyArray<Node> =>
-  A.filter(
-    A.fromIterable(preorder([pattern], fieldNodes(patternFields))),
-    (node) => node.type === syntaxNodeTypes.Identifier
-  )
-
-/** Every node of a node's fields, with the field and the node, its parent left out. */
-const edgesOf = (parent: Node): ReadonlyArray<Edge> =>
-  A.flatMap(R.toEntries(parent), ([key, value]) =>
-    key === "parent"
-      ? A.empty()
-      : A.map(A.appendAll(nodes(value), O.toArray(O.liftPredicate(value, isNode))), (node) => ({ parent, key, node }))
-  )
-
-/** Every node under `program` with its parent and field, in the order of the source. */
-const edgesIn = (program: Node): ReadonlyArray<Edge> =>
-  A.fromIterable(preorder(edgesOf(program), (edge: Edge) => edgesOf(edge.node)))
-
-/** Every identifier the file declares a name with, anywhere in it: a variable, a parameter, a function, an import. */
-const declaredIn = (program: Node): ReadonlyArray<Node> =>
-  A.flatMap(edgesIn(program), (edge) => A.flatMap(fieldNodes(declaringFields)(edge.node), declaredBy))
 
 /** Whether an identifier is the name of a member read off an object (`x.identity`), not a name in scope. */
 const memberName = (edge: Edge): boolean =>
@@ -178,55 +95,10 @@ const readsOf =
       (edge) => edge.node
     )
 
-/** The imports of values at the top of the file from one module. */
-const valueImportsFrom =
-  (program: Node) =>
-  (source: string): ReadonlyArray<Node> =>
-    A.filter(
-      nodes(program["body"]),
-      (statement) =>
-        statement.type === "ImportDeclaration" && statement["importKind"] !== "type" && sourceOf(statement) === source
-    )
-
-/** Whether a specifier imports a value as `wanted` asks: of its kind, under its name, never renamed. */
-const importsAsWanted =
-  (wanted: Wanted) =>
-  (specifier: Node): boolean =>
-    specifier.type === wanted.kind &&
-    specifier["importKind"] !== "type" &&
-    O.exists(child(specifier, "local"), (local) => nameOf(local) === wanted.name) &&
-    (specifier.type !== "ImportSpecifier" || specifierName(child(specifier, "imported")) === wanted.name)
-
-/** The import that declares `wanted.name`, when it is the one declaration of that name in the whole file. */
-const importOf =
-  (facts: Facts) =>
-  (wanted: Wanted): O.Option<Used> =>
-    A.length(A.filter(facts.declared, (declared) => nameOf(declared) === wanted.name)) === 1
-      ? pipe(
-          valueImportsFrom(facts.program)(wanted.source),
-          A.flatMap((declaration) =>
-            A.map(A.filter(nodes(declaration["specifiers"]), importsAsWanted(wanted)), (specifier) => ({
-              name: wanted.name,
-              declaration,
-              specifier
-            }))
-          ),
-          A.head
-        )
-      : O.none()
-
-/** Whether every parameter of an arrow is a bare name: no type written on it, and not optional. */
-const bareParameters = (arrow: Node): boolean =>
-  A.every(nodes(arrow["params"]), (param) => !isNode(param["typeAnnotation"]) && param["optional"] !== true)
-
-/** Whether an identity arrow gives back exactly what it is given: not async, and with no type written on it. */
-const plainArrow = (arrow: Node): boolean =>
-  arrow["async"] !== true && !isNode(arrow["typeParameters"]) && !isNode(arrow["returnType"]) && bareParameters(arrow)
-
 /** The import an `onSome` member (`F.identity`) reads: `F`, imported whole from `effect/Function`. */
 const ownerImport =
   (facts: Facts) =>
-  (member: Node): O.Option<Used> =>
+  (member: Node): O.Option<ImportUse> =>
     O.flatMap(child(member, "object"), (owner) =>
       importOf(facts)({ name: nameOf(owner), source: "effect/Function", kind: "ImportNamespaceSpecifier" })
     )
@@ -237,7 +109,7 @@ const ownerImport =
  */
 const handlerOf =
   (facts: Facts) =>
-  (onSome: Node): O.Option<O.Option<Used>> => {
+  (onSome: Node): O.Option<O.Option<ImportUse>> => {
     if (onSome.type === syntaxNodeTypes.Identifier) return O.map(importOf(facts)(identityImport), O.some)
     if (onSome.type === "MemberExpression") return O.map(ownerImport(facts)(onSome), O.some)
     return plainArrow(onSome) ? O.some(O.none()) : O.none()
@@ -333,7 +205,7 @@ const withLineBreak =
     Str.slice(end, end + 1)(source) === "\n" ? end + 1 : end
 
 /** The span of a specifier with the comma and space between it and its neighbour: the next one, or else the one before. */
-const besideSpan = (used: Used): O.Option<Span> => {
+const besideSpan = (used: ImportUse): O.Option<Span> => {
   const specifiers = nodes(used.declaration["specifiers"])
   return O.flatMap(
     A.findFirstIndex(specifiers, (specifier) => specifier.start === used.specifier.start),
@@ -358,7 +230,7 @@ const uncommented =
  */
 const removedSpan =
   (source: string) =>
-  (used: Used): O.Option<Span> => {
+  (used: ImportUse): O.Option<Span> => {
     const specifiers = nodes(used.declaration["specifiers"])
     if (A.length(specifiers) === 1) {
       return O.some({ start: used.declaration.start, end: withLineBreak(source)(used.declaration.end) })
@@ -369,7 +241,7 @@ const removedSpan =
 /** The edit that removes an import a group leaves unread, when no comment would be lost with it. */
 const removalOf =
   (facts: Facts) =>
-  (used: Used): O.Option<SpanEdit> =>
+  (used: ImportUse): O.Option<SpanEdit> =>
     pipe(
       removedSpan(facts.source)(used),
       O.filter(uncommented(facts.comments)),
