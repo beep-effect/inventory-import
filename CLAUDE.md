@@ -104,16 +104,26 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
 - A decision may name the one goal, numbered step or exploration it decides with a scalar `decides:`, for
   example `decides: goals/forms#7`. Its folder already establishes packet membership. A product decision may
   omit the field. `bun run beep docs packet goals/forms` prints the goal's files, its deciding files and cited frozen logs.
-- **Sign-ins.** Follow [Asking Benjamin](AGENTS.md#sign-ins-and-credentials). Try the 1Password service account with
-  `op-clip` and Claude in Chrome first. If it cannot sign in, put an `op-human` script in
-  `~/.local/share/agent-handoffs/` and ask Benjamin to run the one-line command.
+- **Sign-ins.** Try the API or CLI first. In a browser, paste the password and one-time code from 1Password with
+  `op-clip`. If a passkey with no other method, a device approval or a CAPTCHA stops you, name the screen and
+  ask with the harness's ask tool. Write no script for Benjamin to run. See [Asking Benjamin](AGENTS.md#sign-ins-and-credentials).
+- **Do it yourself.** Store secrets, mint tokens, sign in, change console settings, deploy outside production,
+  push your feature branch, pick a free port and run your own dev server, remove your own merged worktree, and
+  merge your own green pull request through the gate. Run checks without a slot. Plan these as your work.
+  Use Alchemy or the API first for staging, previews, the GitHub stack and account settings. Record account
+  changes in the goal plan. See [deploy and account settings](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md),
+  [merge through the gate](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and [pushes, ports, checks and cleanup](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-push-ports-slots-and-cleanup-need-no-ask.md).
+- **Still his.** Product and architecture decisions, production releases and production data exports. The
+  [hard stops](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-the-hard-stops-are-money-deletion-people-and-dns.md) also stay his whatever a goal says. They cover payment methods and
+  paid plans, deleting or archiving a 1Password item or vault, deleting a repository, database or resource that
+  holds data, adding or removing organization or account members, and DNS or registrar records of a live domain.
 - **Product decisions are Benjamin's.** What a rule means, which outcome a kind of row gets, who may do what, a
   threshold, how an ambiguous value is read, what a second load does to a changed record: each is his, not a default,
   even one that only holds rows back.
 - **Finished work becomes a pull request, without being asked** (Benjamin, 2026-11-26). Work is done on a branch,
-  never on `main`. Check `git remote get-url --push origin` before the first push. Use the
-  [command for that remote](docs/publication.md#first-push-from-a-fresh-https-clone) so the publication gate checks the branch.
-  A fresh GitHub HTTPS clone uses the `gh` credential helper on its first push. Then open a pull request into
+  never on `main`. Agents publish their current feature branch with `bun run beep push`. The
+  [publication guide](docs/publication.md#push-a-feature-branch) covers credentials and the pre-push check.
+  Then open a pull request into
   `main` with `bun run beep pr open --title <title> --body-file <md>`: a title in the
   commit style, and a body that says what changed, what was checked and what was not. It ends the body with a
   provenance footer naming the session that owns the pull request. A branch that already has a pull request is
@@ -124,11 +134,12 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   A sub-agent given a lane of a split commits and hands back; the agent that owns the branch pushes and opens the
   pull request.
 - **Worktrees go under `.claude/worktrees/<lane>`**, where the Claude app puts them; the global rule that puts
-  workstation apps' worktrees under `~/YeeBois/workstation-apps/worktrees/` does not cover this repository. Once a
-  worktree's commit is in main and it is clean, remove it (`git worktree remove`, then `git worktree prune`); one
-  with changes or an unmerged branch may be another session's, so it is listed for Benjamin, never removed.
-- **Never** commit a secret. Never push to `main` or a `release/*` branch, force-push, push a tag, merge a pull
-  request or deploy unless Benjamin asks in that message.
+  workstation apps' worktrees under `~/YeeBois/workstation-apps/worktrees/` does not cover this repository. Once your
+  worktree's commit is in main and the worktree is clean, remove it without asking (`git worktree remove`, then
+  `git worktree prune`) and delete its local branch. List any worktree with changes or an unmerged branch for
+  Benjamin. Never remove it.
+- **Never** commit a secret. Never push to `main` or a `release/*` branch, force-push or push a tag. Merge your own
+  green pull request on work Benjamin has started and tell him after it lands.
 - **A goal is done when a command says so, never before** (Benjamin, 2026-12-04). A goal packet is done when all its
   success criteria are met and its pull requests are all merged into `main`, and the one proof is
   `bun run beep goals done <slug>` printing `goals/<slug>: complete`. Until it printed that in your run, never say
@@ -137,10 +148,11 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   for the merge of that goal's pull requests when green, through the gate below and nothing else: no deploy, and no
   step the plan names as his. Wait for checks and merges inside the turn (the gate's `--wait`, run in the
   background), never by ending it. Where the work left is his, ask him with the ask tool and hold the turn.
-- **When Benjamin asks for a merge**, it is `bun run beep pr merge <n> --wait --head <sha>`: the gate refuses while `main` or the
-  pull request's own run is red, and submits at once with `--match-head-commit`; when `main` has moved since that run,
+- **Merge through the gate** with `bun run beep pr merge <n> --wait --head <sha>`. The gate refuses while `main` or the
+  pull request's own run is red, and submits that head at once, to `main`'s merge queue with GitHub's enqueue (where
+  `main` has no queue, `gh pr merge --match-head-commit`); when `main` has moved since that run,
   `main`'s merge queue checks the head merged with it before it lands (Benjamin, 2026-12-04; where `main` has no
-  queue, the gate checks that merge here first); its branch is deleted. `--auto` is gone: it merged later, on a `main`
+  queue, the gate checks that merge here first). It deletes the branch. `--auto` is gone: it merged later, on a `main`
   nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.
 
 ## Rules for an import

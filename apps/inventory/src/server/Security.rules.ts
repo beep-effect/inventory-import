@@ -36,18 +36,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { docsPath } from "../api/v1/Api.contract.ts"
 import { $I } from "../internal/identity.ts"
-
-const headers: ReadonlyArray<readonly [string, string]> = [
-  ["Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"],
-  ["Strict-Transport-Security", "max-age=63072000; includeSubDomains"],
-  ["X-Content-Type-Options", "nosniff"],
-  ["X-Frame-Options", "DENY"],
-  ["Referrer-Policy", "no-referrer"],
-  ["Cross-Origin-Resource-Policy", "same-origin"],
-  ["Cross-Origin-Opener-Policy", "same-origin"],
-  ["Cross-Origin-Embedder-Policy", "require-corp"],
-  ["Cache-Control", "no-store"]
-]
+import { secure } from "./ApiResponse.rules.ts"
 
 /**
  * The content security policy of the API reference page (development only). Scalar's page is one HTML document with
@@ -107,12 +96,6 @@ export declare namespace UnreadablePage {
   }
 }
 
-/** `response` with the headers above set on it, replacing any it had: a fresh response, made by the caller. */
-const secure = (response: Response): Response => {
-  A.forEach(headers, ([name, value]) => response.headers.set(name, value))
-  return response
-}
-
 /**
  * The API response with the headers above set, replacing any the handler chose. The API reference page, which only a
  * development build serves, gets its own content security policy instead of the API's, from the hashes of its inline
@@ -149,12 +132,6 @@ export const withSecurityHeaders: {
     return page
   })
 )
-
-/**
- * The answer when a response could not be given its headers: a bare 500 that carries them, so nothing leaves the
- * Worker without the API's policies.
- */
-export const unsecuredAnswer = (): Response => secure(new Response(null, { status: 500 }))
 
 /** The address a path is read against: a path that resolves anywhere else names another site. */
 const redirectBase = "https://this.invalid"

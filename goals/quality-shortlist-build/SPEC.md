@@ -2,7 +2,7 @@
 type: Goal
 title: "Build the quality loop's shortlist"
 description: Build what Benjamin decided on the package quality loop's shortlist on 2026-12-01, 27 answers settling 255 held findings, one pull request a package, each part after the running goal that moves its package, with four new laws and the beep-effect list.
-status: active
+status: done
 from: explorations/ideal-architecture
 carriedFrom: goals/package-quality-loop
 ---
@@ -55,7 +55,8 @@ here.
   `access/web`, `catalog/web` and the app's web folder; [schema-and-unions](../schema-and-unions/PLAN.md) for
   `packages/review` (its step 4), then for each package in its lanes; and
   [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) for the catalog's write side (Confirm, the take-back,
-  `CreateItems`, the catalog model and its host). Before a part that waits starts, the orchestrator asks Benjamin.
+  `CreateItems`, the catalog model and its host). Once the dependency lands, the orchestrator starts any part
+  covered by an answered decision. New product or architecture decisions still go to Benjamin.
 - **One pull request a package, for each answer.** An answer that settles findings in three packages is three pull
   requests. When the answer names its own split (the repository CLI's and the ontology gate's findings, one pull
   request each), that split is used.
@@ -70,29 +71,32 @@ here.
 - **A new ledger only falls.** A new law comes in with today's places in its ledger, one part a package
   (`<package>/ledgers/<law>.json`). A lane of a running goal that removes a place lowers the ledger in the same change
   (`bun run beep laws lower`).
-- **A merge waits for Benjamin.** A pull request is watched until its checks pass. It is merged only after Benjamin
-  authorizes the merge.
+- **Merge through the gate.** The agent watches its pull request until the checks pass, then merges through
+  the gate and reports the merge. See the [standing merge decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md).
 
 ## Acceptance
 
-- [ ] **The four laws refuse.** `bun run beep laws <law>` refuses a new place of each rule and prints the fix. Each
+- [x] **The four laws refuse.** `bun run beep laws <law>` refuses a new place of each rule and prints the fix. Each
       law's test refuses each spelling of its rule and passes the correct one (`packages/tooling/tool/cli/test/`).
       `docs/laws.md` and `docs/commands.md` name the four laws: `bun run beep docs check`.
-- [ ] **A slow test's cached result is keyed on its property runs.** `turbo.json` lists `PROPERTY_RUNS` in the `env`
+- [x] **A slow test's cached result is keyed on its property runs.** `turbo.json` lists `PROPERTY_RUNS` in the `env`
       of `test:slow` and `test:live`, and `slowLimits` provides `propertyRuns`. A dry run (`turbo run test:slow
       --dry=json`) gives a different hash for each of `PROPERTY_RUNS=short` and `PROPERTY_RUNS=full`.
-- [ ] **No reader shows a wrong value or fails a whole file over one cell.** For each of the 26 findings in `@beep/xlsx`
+- [x] **No reader shows a wrong value or fails a whole file over one cell.** For each of the 26 findings in `@beep/xlsx`
       and `@beep/csv`, a test reads a file that has the case. The reader gives an unreadable cell with its reason, or
       the typed error that the answer names. The messy sample, with one such cell added, is seen on screen in Review:
       the cell is named with its reason, and every other row imports.
-- [ ] **Each other part is done or waits with its reason.** Each row of [PLAN.md](PLAN.md) is `done`, with its
+- [x] **Each other part is done or waits with its reason.** Each row of [PLAN.md](PLAN.md) is `done`, with its
       pull request, or `dropped`, with Benjamin's decision. A part that a person sees was seen on screen. Its pull
       request says what was typed and what was read.
-- [ ] **The beep-effect list is ready.** [PLAN.md](PLAN.md), "For beep-effect", names the four pull requests: each
+- [x] **The beep-effect list is ready.** [PLAN.md](PLAN.md), "For beep-effect", names the four pull requests: each
       package, its findings in order (the 85 that break a stated rule first), and the `vendor sync` that brings each
       back.
-- [ ] **Close.** `bun run check:full` passes on main after the last part. The closing note in PLAN.md says what was
+- [x] **Close.** `bun run check:full` passes on main after the last part. The closing note in PLAN.md says what was
       built, what was seen, and what stays open.
+
+[Closure evidence](history/2026-12-04-closed.md) records each row's merged pull requests, main's hosted CI at the
+close, and what was not run.
 
 ## Decisions
 

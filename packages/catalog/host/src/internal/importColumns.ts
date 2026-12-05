@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -14,11 +15,16 @@ import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
-import type * as Statement from "effect/sql/Statement"
 
-import { D1, NoRows } from "@beep/d1/D1"
+import type { SQL } from "drizzle-orm"
+import { and, desc, eq, exists, sql } from "drizzle-orm"
+
+import { NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
+import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -35,9 +41,16 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { importBatch } from "../ImportBatch.table.ts"
+import { importChange } from "../ImportChange.table.ts"
+import { importDecision } from "../ImportDecision.table.ts"
+import { importDraft } from "../ImportDraft.table.ts"
+import { importOutcome } from "../ImportOutcome.table.ts"
 import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
+import { Scope } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
+import { guardOf, itemsAsRead } from "./importLists.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
 import { ownValue } from "./ownValue.ts"
@@ -48,20 +61,63 @@ class MatchContention extends S.TaggedError<MatchContention, { readonly brand: u
   $I.id("MatchContention")
 )("MatchContention", {}, { description: "The draft changed while the column match was being saved." }) {}
 
-/** The members that read and match columns, and the reads of stored items. */
-export const columnsOf = (
+// The match's own audit line is stored: every statement of a match after it checks it.
+const thisMatch = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly activity: string }): SQL =>
+  exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(activity)
+      .where(and(eq(activity.organizationId, input.org), eq(activity.id, input.activity)))
+  )
+// The draft is open at the revision and with the choices the match was worked out from.
+const matchedFrom = (input: {
+  readonly org: string
+  readonly id: string
+  readonly revision: number
+  readonly before: string
+}): SQL | undefined =>
+  and(
+    eq(importDraft.organizationId, input.org),
+    eq(importDraft.id, input.id),
+    eq(importDraft.status, sql`'Open'`),
+    eq(importDraft.revision, input.revision),
+    eq(importDraft.choicesJson, input.before)
+  )
+
+/**
+ * What `columnsOf` gives: the members that read and match columns, and the count of what rules fixed.
+ *
+ * @category models
+ */
+export interface ImportColumns extends Pick<
+  ImportStoreShape,
+  "choices" | "matchColumn" | "createdRows" | "storedAmong"
+> {
+  readonly findFixed: (
+    request: Scope
+  ) => Effect.Effect<
+    { readonly rows: number; readonly cells: number },
+    S.SchemaError | D1Error | Cause.NoSuchElementError
+  >
+}
+
+/**
+ * The members that read and match columns, and the reads of stored items, their statements resolved once.
+ *
+ * @category constructors
+ */
+export const columnsOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit &
     Pick<ImportReads, "findDraft" | "findCreatedRows" | "findStored"> &
-    Pick<ImportLists, "dropLists" | "guardOf" | "putRead" | "itemsAsRead"> & {
+    Pick<ImportLists, "dropLists" | "putRead"> & {
       readonly decisions: ImportStoreShape["decisions"]
     }
-) => {
+): Effect.fn.Return<ImportColumns, never, Drizzle> {
   const {
-    sql,
+    query,
     batch,
     random,
     now,
-    Scope,
     Ids,
     DecisionEntry,
     ItemsGuard,
@@ -75,9 +131,7 @@ export const columnsOf = (
     findCreatedRows,
     findStored,
     dropLists,
-    guardOf,
     putRead,
-    itemsAsRead,
     decisions
   } = deps
 
@@ -92,47 +146,76 @@ export const columnsOf = (
   // The audit line, written only while the import is open at the revision and with the choices the match was worked
   // out from, and the stored items its review read are as read. It is the match's own row: every statement after it
   // checks it, as a confirm's do, so a match worked out from anything that changed since writes nothing at all.
-  const matchedLine = D1.statement({
+  const matchedLine = yield* Drizzle.statement({
     Request: S.Struct({ ...MatchRequest.fields, ...ItemsGuard.fields }),
     Result: NoRows,
-    execute: (r) => sql`INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, createdAt, fact)
-        SELECT ${r.activity}, ${r.org}, ${r.actor}, ${r.name}, 'Matched', '', ${r.at}, ${r.fact}
-        WHERE EXISTS (SELECT 1 FROM importDraft WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open'
-          AND revision = ${r.revision} AND choicesJson = ${r.before})
-          AND ${itemsAsRead(r.org, r.id, r)}`
+    build: ({ request: r, db }) =>
+      db.insert(activity).select(
+        db
+          .select({
+            id: sql`${r.activity}`.as("id"),
+            organizationId: sql`${r.org}`.as("organizationId"),
+            actorId: sql`${r.actor}`.as("actorId"),
+            actorName: sql`${r.name}`.as("actorName"),
+            action: sql`'Matched'`.as("action"),
+            detail: sql`''`.as("detail"),
+            createdAt: sql`${r.at}`.as("createdAt"),
+            fact: sql`${r.fact}`.as("fact")
+          })
+          .from(sql`(SELECT 1)`)
+          .where(
+            and(
+              exists(
+                db
+                  .select({ one: sql`1` })
+                  .from(importDraft)
+                  .where(matchedFrom(r))
+              ),
+              itemsAsRead({ db, org: r.org, id: r.id, guard: r })
+            )
+          )
+      )
   })
-  const thisMatch: {
-    (activity: string): (org: string) => Statement.Fragment
-    (org: string, activity: string): Statement.Fragment
-  } = dual(
-    2,
-    (org: string, activity: string): Statement.Fragment =>
-      sql`EXISTS (SELECT 1 FROM activity WHERE organizationId = ${org} AND id = ${activity})`
-  )
   // The choices, the moves and what was taken back that the match leaves, at the revision it moves the draft to,
   // under the same condition and only when this batch wrote the match's audit line.
-  const saveChoice = D1.statement({
+  const saveChoice = yield* Drizzle.statement({
     Request: S.Struct({ ...MatchRequest.fields, choices: ChoicesJson, moves: MovesJson, takenBack: TakenBackJson }),
     Result: Ids,
-    execute: (r) => sql`UPDATE importDraft SET choicesJson = ${r.choices}, movesJson = ${r.moves},
-          takenBackJson = ${r.takenBack}, revision = revision + 1
-        WHERE organizationId = ${r.org} AND id = ${r.id} AND status = 'Open' AND revision = ${r.revision}
-          AND choicesJson = ${r.before} AND ${thisMatch(r.org, r.activity)}
-        RETURNING id`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDraft)
+        .set({
+          choicesJson: r.choices,
+          movesJson: r.moves,
+          takenBackJson: r.takenBack,
+          revision: sql`${importDraft.revision} + 1`
+        })
+        .where(and(matchedFrom(r), thisMatch({ db, org: r.org, activity: r.activity })))
+        .returning({ id: importDraft.id })
   })
   // The stored decisions the match takes back, as the match worked them out, whoever made them (who made them
   // stays); only when this batch wrote the match's audit line. Each entry of the piece finds its row by the key first
   // (the CROSS JOIN keeps that order, LIMIT -1 keeps the subquery whole), and the rows found are written by rowid:
   // a match that rewrites every row of a large file reads each row once a piece, never once for each entry.
-  const rewriteDecisions = D1.statement({
+  const rewriteDecisions = yield* Drizzle.statement({
     Request: S.Struct({ org: OrganizationId, id: S.String, activity: S.String, entries: piece(DecisionEntry) }),
     Result: NoRows,
-    execute: (r) => sql`UPDATE importDecision SET decisionJson = e.json
-        FROM (SELECT found.rowid AS at, json_extract(j.value, '$.json') AS json FROM json_each(${r.entries}) AS j
-          CROSS JOIN importDecision AS found ON found.organizationId = ${r.org} AND found.importId = ${r.id}
-            AND found.rowId = json_extract(j.value, '$.rowId') LIMIT -1) AS e
-        WHERE importDecision.rowid = e.at AND importDecision.organizationId = ${r.org}
-          AND ${thisMatch(r.org, r.activity)}`
+    build: ({ request: r, db }) =>
+      db
+        .update(importDecision)
+        .set({ decisionJson: sql`e.json` })
+        .from(
+          sql`(SELECT found.rowid AS at, json_extract(j.value, '$.json') AS json FROM json_each(${r.entries}) AS j
+            CROSS JOIN ${importDecision} AS found ON found.organizationId = ${r.org} AND found.importId = ${r.id}
+              AND found.rowId = json_extract(j.value, '$.rowId') LIMIT -1) AS e`
+        )
+        .where(
+          and(
+            sql`${importDecision}.rowid = e.at`,
+            eq(importDecision.organizationId, r.org),
+            thisMatch({ db, org: r.org, activity: r.activity })
+          )
+        )
   })
 
   const matchColumn: ImportStoreShape["matchColumn"] = dual(
@@ -204,11 +287,11 @@ export const columnsOf = (
           }
           // A match that compared nothing read nothing: its guard holds over the empty read.
           const read = O.match(plan.read, { onNone: () => noItemsRead, onSome: identity })
-          const reads = yield* putRead({ org, id: draft.id, write: activity }, read)
+          const reads = yield* putRead({ org, id: draft.id, write: activity, read })
           const rewrites = yield* decisionPieces(plan.rewrites)
           const answers = yield* batch([
             ...reads,
-            matchedLine({ ...request, ...guardOf(activity, read) }),
+            matchedLine({ ...request, ...guardOf({ write: activity, read }) }),
             saveChoice({
               ...request,
               choices: plan.choices,
@@ -271,14 +354,41 @@ export const columnsOf = (
     Request: Scope,
     Result: S.Struct({ rows: S.Int, cells: S.Int }),
     execute: ({ org, id }) =>
-      sql`SELECT COUNT(DISTINCT c.rowNumber || '.' || c.part) AS rows, COUNT(*) AS cells FROM importChange c
-          JOIN importOutcome o ON o.organizationId = c.organizationId AND o.importId = c.importId
-            AND o.rowNumber = c.rowNumber AND o.part = c.part
-          WHERE c.organizationId = ${org} AND c.importId = ${id} AND c.how IN ('AppliedByRule', 'appliedByRule')
-            AND o.outcome IN ('Created', 'Updated')
-            AND c.batchId = (SELECT b.id FROM importBatch b WHERE b.organizationId = ${org} AND b.importId = ${id}
-              ORDER BY b.confirmedAt DESC, b.id DESC LIMIT 1)`
+      query((db) =>
+        db
+          .select({
+            rows: sql`COUNT(DISTINCT ${importChange.rowNumber} || '.' || ${importChange.part})`,
+            cells: sql`COUNT(*)`
+          })
+          .from(importChange)
+          .innerJoin(
+            importOutcome,
+            and(
+              eq(importOutcome.organizationId, importChange.organizationId),
+              eq(importOutcome.importId, importChange.importId),
+              eq(importOutcome.rowNumber, importChange.rowNumber),
+              eq(importOutcome.part, importChange.part)
+            )
+          )
+          .where(
+            and(
+              eq(importChange.organizationId, org),
+              eq(importChange.importId, id),
+              sql`${importChange.how} IN ('AppliedByRule', 'appliedByRule')`,
+              sql`${importOutcome.outcome} IN ('Created', 'Updated')`,
+              eq(
+                importChange.batchId,
+                sql`${db
+                  .select({ id: importBatch.id })
+                  .from(importBatch)
+                  .where(and(eq(importBatch.organizationId, org), eq(importBatch.importId, id)))
+                  .orderBy(desc(importBatch.confirmedAt), desc(importBatch.id))
+                  .limit(1)}`
+              )
+            )
+          )
+      )
   })
 
   return { choices, matchColumn, createdRows, storedAmong, findFixed }
-}
+})
