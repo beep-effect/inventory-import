@@ -74,7 +74,17 @@ const trialBrowser = (auth: BetterAuthShape) => {
     )
   const select = (input: { readonly current: string; readonly account: string }) =>
     send("browser-accounts/select", { method: "POST", body: encode(input) })
-  return { signIn, list, select }
+  const remaining = () =>
+    send("browser-accounts/remaining", { method: "GET" }).pipe(
+      Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200))),
+      Effect.flatMap((response) =>
+        Effect.promise(() => response.text()).pipe(Effect.flatMap(S.decodeUnknownEffect(S.fromJsonString(S.Json))))
+      )
+    )
+  const continueAs = (account: string) =>
+    send("browser-accounts/continue", { method: "POST", body: encode({ account }) })
+  const session = () => send("get-session", { method: "GET" })
+  return { signIn, list, select, remaining, continueAs, session }
 }
 
 const requests = (auth: BetterAuthShape) => ({
@@ -277,6 +287,54 @@ layer(Layer.merge(TestDatabase, NodeFileSystem.layer))("account-private authenti
       expect(entries.entries[0]).toMatchObject({ actorId: f.member, actorName: "Trial Member" })
     }),
     60000
+  )
+
+  it.effect(
+    "offers the account still signed in on a shared browser after the active member is reset, and opens it only when chosen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof fixture> | Effect.Error<ReturnType<BetterAuthShape["handle"]>> | S.SchemaError,
+      D1Binding | FileSystem.FileSystem | Scope.Scope
+    > {
+      const f = yield* fixture
+      const target = f.member
+      const chosen = yield* f.shared.select({ current: f.other, account: target })
+      expect(chosen.status).toBe(200)
+      expect(yield* f.shared.list()).toMatchObject({ current: target })
+      expect(yield* f.shared.remaining()).toEqual({ accounts: [] })
+      const whileActive = yield* f.shared.continueAs(f.other)
+      expect(whileActive.status).toBe(409)
+      expect(yield* f.shared.list()).toMatchObject({ current: target })
+
+      const reset = yield* f.reset({
+        target,
+        factorId: "factor-" + target,
+        operationId,
+        cookie: f.operatorCookie,
+        identityVerified: true
+      })
+      expect(reset.status).toBe(200)
+
+      const closed = yield* f.shared.session()
+      expect(yield* Effect.promise(() => closed.text())).toBe("null")
+      expect(yield* f.shared.remaining()).toEqual({
+        accounts: [{ id: f.other, name: "Other Member", email: "other@example.test" }]
+      })
+      const stillClosed = yield* f.shared.session()
+      expect(yield* Effect.promise(() => stillClosed.text())).toBe("null")
+      const recoveredChoice = yield* f.shared.continueAs(target)
+      expect(recoveredChoice.status).toBe(409)
+
+      const continued = yield* f.shared.continueAs(f.other)
+      expect(continued.status).toBe(200)
+      expect(yield* f.shared.list()).toEqual({
+        current: f.other,
+        accounts: [{ id: f.other, name: "Other Member", email: "other@example.test" }]
+      })
+      expect(yield* f.shared.remaining()).toEqual({ accounts: [] })
+      const otherState = yield* securityState({ pool: f.pool, target: f.other })
+      expect(otherState).toEqual([enrolled])
+    })
   )
 
   it.effect(
