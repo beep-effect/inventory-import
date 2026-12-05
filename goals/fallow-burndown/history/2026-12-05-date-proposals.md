@@ -20,3 +20,11 @@ The hosted comparison uses the same catalog fast-suite command, Node and Bun pin
 TypeScript under the package's `src` on each revision. The changed revision is `d6a96b873`, which adds four
 test cases. [Base run on 742e49ecc](https://github.com/beep-effect/inventory-import/actions/runs/47522042626/job/145680326908)
 and [changed run on d6a96b873](https://github.com/beep-effect/inventory-import/actions/runs/47523728446).
+
+The complete fast suite passed 576 tests on `742e49ecc` and 580 on `d6a96b873`.
+With full-package coverage, `dateProposal` moved from 9 cyclomatic, 10 cognitive and
+33.0 measured CRAP at 33.3% coverage to 7 cyclomatic, 6 cognitive and 7.0 measured
+CRAP at 100% coverage. The catalog had 29 measured functions at or above 30 CRAP
+on the base and 28 after this change. These counts describe this branch independently
+of the total-row warning fixtures.
+[Base report](https://github.com/beep-effect/inventory-import/actions/runs/47522042626/artifacts/15936095334) · [Changed report](https://github.com/beep-effect/inventory-import/actions/runs/47523728446/artifacts/15935882620)
