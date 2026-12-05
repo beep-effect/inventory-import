@@ -360,7 +360,8 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
           })
         )
         .pipe(Effect.flip)
-      assertTrue(isRefused(later))
+      const laterRefused = isRefused(later)
+      assertTrue(laterRefused)
       const reopened = yield* reopenedJournal.read
       expect(reopened).toEqual(beforeReopen.expected)
       const saved = yield* readDisk(target)
@@ -407,7 +408,8 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
             })
           })
           .pipe(Effect.flip)
-        assertTrue(isRefused(blocked))
+        const blockedRefused = isRefused(blocked)
+        assertTrue(blockedRefused)
         for (const lookup of [
           () => ({ exhaustive: true, matches: [] }),
           (name: string) => ({ exhaustive: false, matches: [{ name, id: "a", createdVersion: "1" }] }),

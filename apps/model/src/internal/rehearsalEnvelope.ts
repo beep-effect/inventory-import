@@ -441,7 +441,8 @@ export const verifyRehearsalRequest: {
    *     objectId: "2222222222222222222222222222222222222222222222222222222222222222"
    *   }
    * }
-   * const verifying = verifyRehearsalRequest(run, scope, capture, "A".repeat(43))
+   * const unsigned = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   * const verifying = verifyRehearsalRequest(run, scope, capture, unsigned)
    * const checking = Effect.exit(verifying)
    * const verdict = await Effect.runPromise(checking)
    * Exit.isFailure(verdict)
@@ -707,6 +708,7 @@ export const sealRehearsalSnapshot: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as Effect from "effect/Effect"
+   * import * as Str from "effect/String"
    *
    * import type { RehearsalRun, RehearsalScope } from "./rehearsalEnvelope.ts"
    * import { sealRehearsalSnapshot } from "./rehearsalEnvelope.ts"
@@ -722,7 +724,7 @@ export const sealRehearsalSnapshot: {
    * const sealFor = sealRehearsalSnapshot(scope, { kv: [["greeting", "hello"]] })
    * const sealing = sealFor(run)
    * const envelope = await Effect.runPromise(sealing)
-   * envelope.includes("hello")
+   * Str.includes("hello")(envelope)
    * // => false
    * ```
    */
@@ -751,8 +753,8 @@ export const sealRehearsalSnapshot: {
    * const envelope = await Effect.runPromise(sealing)
    * const opening = openRehearsalSnapshot(run, scope, envelope)
    * const reopened = await Effect.runPromise(opening)
-   * JSON.stringify(reopened)
-   * // => '{"kv":[["greeting","hello"]]}'
+   * reopened
+   * // => { kv: [["greeting", "hello"]] }
    * ```
    */
   (run: RehearsalRun, scope: RehearsalScope, snapshot: unknown): Effect.Effect<string, RehearsalEnvelopeRefused>
@@ -821,8 +823,8 @@ export const openRehearsalSnapshot: {
    * const openFor = openRehearsalSnapshot(scope, envelope)
    * const opening = openFor(run)
    * const reopened = await Effect.runPromise(opening)
-   * JSON.stringify(reopened)
-   * // => '{"rows":[1,2,3]}'
+   * reopened
+   * // => { rows: [1, 2, 3] }
    * ```
    */
   (scope: RehearsalScope, envelope: string): (run: RehearsalRun) => Effect.Effect<unknown, RehearsalEnvelopeRefused>

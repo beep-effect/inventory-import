@@ -134,7 +134,8 @@ export const readCapsule: {
    *
    * import { readCapsule } from "./rehearsalCapsules.ts"
    *
-   * const readReceipt = readCapsule("a".repeat(64))
+   * const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   * const readReceipt = readCapsule(digest)
    * const fromBuffer = (db: D1Database) => readReceipt(db)
    * typeof fromBuffer
    * // => "function"

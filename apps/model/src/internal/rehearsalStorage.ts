@@ -512,7 +512,8 @@ export const restore: {
    *
    * import { restore } from "./rehearsalStorage.ts"
    *
-   * const restoreSnapshot = restore({ kv: [], schema: [], tables: [] }, "a".repeat(64))
+   * const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   * const restoreSnapshot = restore({ kv: [], schema: [], tables: [] }, digest)
    * const intoTarget = (storage: DurableObjectStorage) => restoreSnapshot(storage)
    * typeof intoTarget
    * // => "function"
@@ -532,7 +533,8 @@ export const restore: {
    * import { restore } from "./rehearsalStorage.ts"
    *
    * const restoreEmpty = Effect.fn("restoreEmpty")(function* (storage: DurableObjectStorage) {
-   *   const receipt = yield* restore(storage, { kv: [], schema: [], tables: [] }, "a".repeat(64))
+   *   const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   *   const receipt = yield* restore(storage, { kv: [], schema: [], tables: [] }, digest)
    *   return receipt.disposition
    * })
    * typeof restoreEmpty
