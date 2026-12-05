@@ -636,11 +636,45 @@ export const repaired =
  * @category programs
  */
 export const settle: {
+  /**
+   * Data-last. Retaining an unrepaired problem in a dry run.
+   *
+   * **Example** (Retaining an unrepaired problem in a dry run)
+   *
+   * ```ts
+   * import { settle } from "./Sync.schema.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Plan, Problem } from "./Sync.schema.ts"
+   * import { inTree } from "../test/support/tree.ts"
+   *
+   * const plan = Plan.make({ checked: 1, problems: [Problem.make({ file: "items.json", message: "Missing name" })] })
+   * const report = settle({ mode: "DryRun", command: "sync", repair: "add a name" })(plan)
+   * const findings = await Effect.runPromise(inTree({}, report))
+   * findings[1]?._tag // => "Unrepaired"
+   * ```
+   */
   (options: {
     readonly command: string
     readonly repair: string
     readonly mode: Mode
   }): (self: Plan) => Effect.Effect<ReadonlyArray<SyncFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting agreement when every place matches.
+   *
+   * **Example** (Reporting agreement when every place matches)
+   *
+   * ```ts
+   * import { settle } from "./Sync.schema.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Plan, Problem } from "./Sync.schema.ts"
+   * import { inTree } from "../test/support/tree.ts"
+   *
+   * const plan = Plan.make({ checked: 3 })
+   * const report = settle(plan, { mode: "Check", command: "sync", repair: "edit the source" })
+   * const findings = await Effect.runPromise(inTree({}, report))
+   * findings[0]?._tag // => "Agrees"
+   * ```
+   */
   (
     self: Plan,
     options: { readonly command: string; readonly repair: string; readonly mode: Mode }

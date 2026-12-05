@@ -152,9 +152,10 @@ export const undoneAt: {
    * import * as Effect from "effect/Effect"
    * import * as S from "effect/Schema"
    * import { undoneAt } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * import { Catalog } from "@inventory/catalog-domain/Catalog.model"
    * 
-   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
+   * const [review] = Catalog.queries
+   * const read = Effect.runSync(S.decodeEffect(review.definition.success)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
@@ -176,9 +177,10 @@ export const undoneAt: {
    * import * as Effect from "effect/Effect"
    * import * as S from "effect/Schema"
    * import { undoneAt } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * import { Catalog } from "@inventory/catalog-domain/Catalog.model"
    * 
-   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
+   * const [review] = Catalog.queries
+   * const read = Effect.runSync(S.decodeEffect(review.definition.success)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
@@ -210,9 +212,10 @@ export const coveredAfter: {
    * import * as Effect from "effect/Effect"
    * import * as S from "effect/Schema"
    * import { coveredAfter } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * import { Catalog } from "@inventory/catalog-domain/Catalog.model"
    * 
-   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
+   * const [review] = Catalog.queries
+   * const read = Effect.runSync(S.decodeEffect(review.definition.success)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],
@@ -234,9 +237,10 @@ export const coveredAfter: {
    * import * as Effect from "effect/Effect"
    * import * as S from "effect/Schema"
    * import { coveredAfter } from "@inventory/catalog-web/Draft/ReviewPressAct.rules"
-   * import { ImportReviewRead } from "@inventory/catalog-domain/Draft/ImportReview.query"
+   * import { Catalog } from "@inventory/catalog-domain/Catalog.model"
    * 
-   * const read = Effect.runSync(S.decodeEffect(ImportReviewRead)({
+   * const [review] = Catalog.queries
+   * const read = Effect.runSync(S.decodeEffect(review.definition.success)({
    *   place: { change: 4, standing: "Open" }, decisions: [], own: {}, namesByChange: {},
    *   undone: { "row-2": 3 }, lastGroup: 4, opening: 0,
    *   groups: [{ step: "hold", change: 4, madeOn: 0, by: "Dana", parts: [{ rows: ["row-2"], patch: { kind: "LeaveOut" } }] }],

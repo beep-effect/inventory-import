@@ -482,7 +482,35 @@ export const diagnoseOp = "Run `op-doctor` and address the failing line before r
  * @category formatting
  */
 export const onePasswordFailed: {
+  /**
+   * Data-last. Distinguishing an unavailable client from an access refusal.
+   *
+   * **Example** (Distinguishing an unavailable client from an access refusal)
+   *
+   * ```ts
+   * import { onePasswordFailed } from "./InfraSetup.rules.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as Str from "effect/String"
+   *
+   * const refusal = await onePasswordFailed("error initializing client", "vault access")("reading the profile").pipe(Effect.flip, Effect.runPromise)
+   * Str.includes("was never asked")(refusal.message) // => true
+   * ```
+   */
   (stderr: string, refused: string): (what: string) => Effect.Effect<never, SetupStopped>
+  /**
+   * Data-first. Reporting a locked vault while reading a profile.
+   *
+   * **Example** (Reporting a locked vault while reading a profile)
+   *
+   * ```ts
+   * import { onePasswordFailed } from "./InfraSetup.rules.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as Str from "effect/String"
+   *
+   * const refusal = await onePasswordFailed("reading the profile", "vault is locked", "vault access").pipe(Effect.flip, Effect.runPromise)
+   * Str.includes("did not let reading the profile through")(refusal.message) // => true
+   * ```
+   */
   (what: string, stderr: string, refused: string): Effect.Effect<never, SetupStopped>
 } = dual(3, (what: string, stderr: string, refused: string) => {
   const words = reasonOf({ stdout: "", stderr })

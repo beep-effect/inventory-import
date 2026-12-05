@@ -196,7 +196,57 @@ export const generateEffectModuleIndexFiles = Effect.fn("EffectIdioms.generateEf
  * @category programs
  */
 export const diffEffectModuleIndexFiles: {
+  /**
+   * Data-last. Recognizing a changed index page.
+   *
+   * **Example** (Recognizing a changed index page)
+   *
+   * ```ts
+   * import { diffEffectModuleIndexFiles } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
+   *
+   * const folder = EFFECT_MODULE_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "resilience.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const drift = yield* diffEffectModuleIndexFiles([page])(repo.root)
+   *   return drift[0]?.change
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
+   * result // => "Changed"
+   * ```
+   */
   (files: IndexFiles): (self: string) => IndexDrift
+  /**
+   * Data-first. Reporting a missing generated page.
+   *
+   * **Example** (Reporting a missing generated page)
+   *
+   * ```ts
+   * import { diffEffectModuleIndexFiles } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
+   *
+   * const folder = EFFECT_MODULE_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "resilience.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const drift = yield* diffEffectModuleIndexFiles(repo.root, [page])
+   *   return drift[0]?.change
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/notes.txt"]: "kept" }, task))
+   * result // => "Missing"
+   * ```
+   */
   (self: string, files: IndexFiles): IndexDrift
 } = dual(2, (self: string, files: IndexFiles): IndexDrift => diffIdiomIndexDirectory(moduleIndexDirectory(self), files))
 
@@ -216,7 +266,56 @@ export const diffEffectModuleIndexFiles: {
  * @category programs
  */
 export const writeEffectModuleIndexFiles: {
+  /**
+   * Data-last. Leaving an up-to-date index alone.
+   *
+   * **Example** (Leaving an up-to-date index alone)
+   *
+   * ```ts
+   * import { writeEffectModuleIndexFiles } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
+   *
+   * const folder = EFFECT_MODULE_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "resilience.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   return yield* writeEffectModuleIndexFiles([page])(repo.root)
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
+   * result // => []
+   * ```
+   */
   (files: IndexFiles): (self: string) => IndexDrift
+  /**
+   * Data-first. Writing a missing index page.
+   *
+   * **Example** (Writing a missing index page)
+   *
+   * ```ts
+   * import { writeEffectModuleIndexFiles } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
+   *
+   * const folder = EFFECT_MODULE_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "resilience.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* writeEffectModuleIndexFiles(repo.root, [page])
+   *   return yield* repo.text(repo.join(repo.root, folder, page.file))
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => "# Reference"
+   * ```
+   */
   (self: string, files: IndexFiles): IndexDrift
 } = dual(2, (self: string, files: IndexFiles): IndexDrift =>
   writeIdiomIndexDirectory(moduleIndexDirectory(self), files)
@@ -237,7 +336,52 @@ export const writeEffectModuleIndexFiles: {
  * @category programs
  */
 export const readEffectModuleIndexSlice: {
+  /**
+   * Data-last. Reporting an absent topic page.
+   *
+   * **Example** (Reporting an absent topic page)
+   *
+   * ```ts
+   * import { readEffectModuleIndexSlice } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
+   *
+   * const file = EFFECT_MODULE_INDEX_DIRECTORY + "/resilience.md"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const failure = yield* Effect.flip(readEffectModuleIndexSlice("resilience")(repo.root))
+   *   return failure._tag
+   * })
+   * const result = await Effect.runPromise(inTree({ [file + ".bak"]: "# Old" }, task))
+   * result // => "RepoError"
+   * ```
+   */
   (need: EffectNeed): (self: string) => SliceRead
+  /**
+   * Data-first. Reading the committed topic page.
+   *
+   * **Example** (Reading the committed topic page)
+   *
+   * ```ts
+   * import { readEffectModuleIndexSlice } from "./EffectIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
+   *
+   * const file = EFFECT_MODULE_INDEX_DIRECTORY + "/resilience.md"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   return yield* readEffectModuleIndexSlice(repo.root, "resilience")
+   * })
+   * const result = await Effect.runPromise(inTree({ [file]: "# Current" }, task))
+   * result // => "# Current"
+   * ```
+   */
   (self: string, need: EffectNeed): SliceRead
 } = dual(
   2,

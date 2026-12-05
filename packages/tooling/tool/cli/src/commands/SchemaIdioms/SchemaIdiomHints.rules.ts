@@ -532,7 +532,39 @@ export const schemaIdiomHints = (input: SchemaIdiomHintInput): ReadonlyArray<Sch
  * @category getters
  */
 export const schemaIdiomHintsOfParse: {
+  /**
+   * Data-last. Skipping hints while a schema declaration is unfinished.
+   *
+   * **Example** (Skipping hints while a schema declaration is unfinished)
+   *
+   * ```ts
+   * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
+   * import * as O from "effect/Option"
+   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
+   *
+   * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "export const Row =", written: O.none() })
+   * const parsed = parseIdiomSource(input.file, input.text)
+   * schemaIdiomHintsOfParse(parsed)(input) // => []
+   * ```
+   */
   (parsed: ParseResult): (input: SchemaIdiomHintInput) => ReadonlyArray<SchemaIdiomHint>
+  /**
+   * Data-first. Identifying a timestamp represented by a date string.
+   *
+   * **Example** (Identifying a timestamp represented by a date string)
+   *
+   * ```ts
+   * import { schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
+   * import * as O from "effect/Option"
+   * import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+   * import { SchemaIdiomHintInput } from "./SchemaIdiomHints.schema.ts"
+   *
+   * const input = SchemaIdiomHintInput.make({ file: "row.ts", text: "import * as S from \"effect/Schema\"; export const Row = S.Struct({ createdAt: S.DateFromString });", written: O.none() })
+   * const parsed = parseIdiomSource(input.file, input.text)
+   * schemaIdiomHintsOfParse(input, parsed)[0]?.kind // => "Instant"
+   * ```
+   */
   (input: SchemaIdiomHintInput, parsed: ParseResult): ReadonlyArray<SchemaIdiomHint>
 } = dual(2, (input: SchemaIdiomHintInput, parsed: ParseResult): ReadonlyArray<SchemaIdiomHint> => {
   if (A.isReadonlyArrayNonEmpty(parsed.errors)) {

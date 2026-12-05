@@ -198,10 +198,35 @@ export declare namespace LockfileFinding {
  * @category getters
  */
 export const fileTargets: {
+  /**
+   * Data-last. Ignoring workspace and registry dependencies.
+   *
+   * **Example** (Ignoring workspace and registry dependencies)
+   *
+   * ```ts
+   * import { fileTargets } from "./DepsLockfile.task.ts"
+   * import { posix } from "node:path"
+   *
+   * const local = fileTargets("app", posix.join)
+   * local({ core: "workspace:*", tool: "latest" }) // => []
+   * ```
+   */
   (
     dir: string,
     join: (...segments: ReadonlyArray<string>) => string
   ): (dependencies: { readonly [x: string]: unknown }) => ReadonlyArray<string>
+  /**
+   * Data-first. Resolving a local tarball beside the manifest.
+   *
+   * **Example** (Resolving a local tarball beside the manifest)
+   *
+   * ```ts
+   * import { fileTargets } from "./DepsLockfile.task.ts"
+   * import { posix } from "node:path"
+   *
+   * fileTargets({ local: "file:lib.tgz", other: "2.0.0" }, "app", posix.join) // => ["app/lib.tgz"]
+   * ```
+   */
   (
     dependencies: { readonly [x: string]: unknown },
     dir: string,

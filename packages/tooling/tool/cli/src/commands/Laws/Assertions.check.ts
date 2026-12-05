@@ -1074,7 +1074,29 @@ const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
  * @category predicates
  */
 export const holdsPath: {
+  /**
+   * Data-last. Rejecting a longer path with the same prefix.
+   *
+   * **Example** (Rejecting a longer path with the same prefix)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("src/reader.ts")("src/reader.tsx is approved") // => false
+   * ```
+   */
   (path: string): (text: string) => boolean
+  /**
+   * Data-first. Matching the approved source file as a whole.
+   *
+   * **Example** (Matching the approved source file as a whole)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("Approved: src/reader.ts.", "src/reader.ts") // => true
+   * ```
+   */
   (text: string, path: string): boolean
 } = dual(2, (text: string, path: string): boolean => {
   const name = collapsedSpace(path)

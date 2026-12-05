@@ -1166,7 +1166,44 @@ export const bunTests: RunTests = Effect.fn("Scratch.bunTests")(function* (
  * @category programs
  */
 export const scratchTest: {
+  /**
+   * Data-last. Returning a failed test run to the command.
+   *
+   * **Example** (Returning a failed test run to the command)
+   *
+   * ```ts
+   * import { scratchTest } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const files = { "scratchpad/package.json": '{"name":"scratch"}', "scratchpad/experiments/.keep": "" }
+   *
+   * const run = () => Effect.succeed({ code: 1, output: "mismatch" })
+   * const report = scratchTest(run)(O.none())
+   * const findings = await Effect.runPromise(inTree(files, report))
+   * findings[0]?._tag // => "TestsFailed"
+   * ```
+   */
   (run: RunTests): (name: O.Option<string>) => Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
+  /**
+   * Data-first. Reporting the result for the whole scratchpad.
+   *
+   * **Example** (Reporting the result for the whole scratchpad)
+   *
+   * ```ts
+   * import { scratchTest } from "./Scratch.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const files = { "scratchpad/package.json": '{"name":"scratch"}', "scratchpad/experiments/.keep": "" }
+   *
+   * const report = scratchTest(O.none(), () => Effect.succeed({ code: 0, output: "passed" }))
+   * const findings = await Effect.runPromise(inTree(files, report))
+   * findings[0]?._tag // => "TestsPassed"
+   * ```
+   */
   (name: O.Option<string>, run: RunTests): Effect.Effect<ReadonlyArray<ScratchFinding>, RepoError, Repo>
 } = dual(
   2,

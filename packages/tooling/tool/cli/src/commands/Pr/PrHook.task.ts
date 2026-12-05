@@ -44,7 +44,41 @@ export const prHookOutput = (stdin: string): O.Option<string> =>
  * @category programs
  */
 export const pushHookOutput: {
+  /**
+   * Data-last. Ignoring an incomplete shell payload.
+   *
+   * **Example** (Ignoring an incomplete shell payload)
+   *
+   * ```ts
+   * import { pushHookOutput } from "./PrHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { CheckedOut } from "./CheckedOut.service.ts"
+   *
+   * const checkout = CheckedOut.of({ branchIn: () => Effect.succeed(O.some("feature")) })
+   *
+   * const result = await pushHookOutput(O.none())("{}").pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
+   * O.isNone(result) // => true
+   * ```
+   */
   (home: O.Option<string>): (stdin: string) => Effect.Effect<O.Option<string>, never, CheckedOut>
+  /**
+   * Data-first. Leaving a read-only Git command alone.
+   *
+   * **Example** (Leaving a read-only Git command alone)
+   *
+   * ```ts
+   * import { pushHookOutput } from "./PrHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { CheckedOut } from "./CheckedOut.service.ts"
+   *
+   * const checkout = CheckedOut.of({ branchIn: () => Effect.succeed(O.some("feature")) })
+   *
+   * const result = await pushHookOutput('{"tool_name":"Bash","session_id":"example","cwd":"/work","tool_input":{"command":"git status"}}', O.none()).pipe(Effect.provideService(CheckedOut, checkout), Effect.runPromise)
+   * O.isNone(result) // => true
+   * ```
+   */
   (stdin: string, home: O.Option<string>): Effect.Effect<O.Option<string>, never, CheckedOut>
 } = dual(
   2,

@@ -85,9 +85,59 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
  * @category programs
  */
 export const diffSchemaIndexFiles: {
+  /**
+   * Data-last. Recognizing a changed index page.
+   *
+   * **Example** (Recognizing a changed index page)
+   *
+   * ```ts
+   * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+   *
+   * const folder = SCHEMA_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const drift = yield* diffSchemaIndexFiles([page])(repo.root)
+   *   return drift[0]?.change
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
+   * result // => "Changed"
+   * ```
+   */
   (
     files: ReadonlyArray<IdiomIndexFile>
   ): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+  /**
+   * Data-first. Reporting a missing generated page.
+   *
+   * **Example** (Reporting a missing generated page)
+   *
+   * ```ts
+   * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+   *
+   * const folder = SCHEMA_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const drift = yield* diffSchemaIndexFiles(repo.root, [page])
+   *   return drift[0]?.change
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/notes.txt"]: "kept" }, task))
+   * result // => "Missing"
+   * ```
+   */
   (
     repoRoot: string,
     files: ReadonlyArray<IdiomIndexFile>
@@ -117,9 +167,58 @@ export const diffSchemaIndexFiles: {
  * @category programs
  */
 export const writeSchemaIndexFiles: {
+  /**
+   * Data-last. Leaving an up-to-date index alone.
+   *
+   * **Example** (Leaving an up-to-date index alone)
+   *
+   * ```ts
+   * import { writeSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+   *
+   * const folder = SCHEMA_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   return yield* writeSchemaIndexFiles([page])(repo.root)
+   * })
+   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
+   * result // => []
+   * ```
+   */
   (
     files: ReadonlyArray<IdiomIndexFile>
   ): (repoRoot: string) => Effect.Effect<ReadonlyArray<IdiomIndexDrift>, RepoError, FileSystem.FileSystem | Path.Path>
+  /**
+   * Data-first. Writing a missing index page.
+   *
+   * **Example** (Writing a missing index page)
+   *
+   * ```ts
+   * import { writeSchemaIndexFiles } from "./SchemaIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
+   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+   *
+   * const folder = SCHEMA_INDEX_DIRECTORY
+   * const page = IdiomIndexFile.make({ file: "wire-number.md", entries: 1, content: "# Reference" })
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* writeSchemaIndexFiles(repo.root, [page])
+   *   return yield* repo.text(repo.join(repo.root, folder, page.file))
+   * })
+   * const result = await Effect.runPromise(inTree({}, task))
+   * result // => "# Reference"
+   * ```
+   */
   (
     repoRoot: string,
     files: ReadonlyArray<IdiomIndexFile>
@@ -148,9 +247,54 @@ export const writeSchemaIndexFiles: {
  * @category programs
  */
 export const readSchemaIndexSlice: {
+  /**
+   * Data-last. Reporting an absent topic page.
+   *
+   * **Example** (Reporting an absent topic page)
+   *
+   * ```ts
+   * import { readSchemaIndexSlice } from "./SchemaIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+   *
+   * const file = SCHEMA_INDEX_DIRECTORY + "/wire-number.md"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const failure = yield* Effect.flip(readSchemaIndexSlice("number")(repo.root))
+   *   return failure._tag
+   * })
+   * const result = await Effect.runPromise(inTree({ [file + ".bak"]: "# Old" }, task))
+   * result // => "RepoError"
+   * ```
+   */
   (
     topic: SchemaIdiomsLookupTopic
   ): (repoRoot: string) => Effect.Effect<string, RepoError, FileSystem.FileSystem | Path.Path>
+  /**
+   * Data-first. Reading the committed topic page.
+   *
+   * **Example** (Reading the committed topic page)
+   *
+   * ```ts
+   * import { readSchemaIndexSlice } from "./SchemaIdioms.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
+   *
+   * const file = SCHEMA_INDEX_DIRECTORY + "/wire-number.md"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   return yield* readSchemaIndexSlice(repo.root, "number")
+   * })
+   * const result = await Effect.runPromise(inTree({ [file]: "# Current" }, task))
+   * result // => "# Current"
+   * ```
+   */
   (
     repoRoot: string,
     topic: SchemaIdiomsLookupTopic

@@ -311,7 +311,39 @@ export const zoneCall = toolCall({
  * @category getters
  */
 export const accountOf: {
+  /**
+   * Data-last. Keeping the production account unset until chosen.
+   *
+   * **Example** (Keeping the production account unset until chosen)
+   *
+   * ```ts
+   * import { accountOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   *
+   * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
+   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   *
+   * O.isNone(accountOf("Production")(found)) // => true
+   * ```
+   */
   (role: Role): (found: Found) => O.Option<Account>
+  /**
+   * Data-first. Reading the named preview account.
+   *
+   * **Example** (Reading the named preview account)
+   *
+   * ```ts
+   * import { accountOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   *
+   * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
+   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   *
+   * O.map(accountOf(found, "Preview"), (chosen) => chosen.name) // => O.some("Preview")
+   * ```
+   */
   (found: Found, role: Role): O.Option<Account>
 } = dual(2, (found: Found, role: Role) =>
   Role.match(role, { Preview: () => previewChosen(found.preview), Production: () => found.production })
