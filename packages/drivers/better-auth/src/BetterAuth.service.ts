@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
@@ -174,9 +175,11 @@ const endpointTemplate: {
  *
  * @category models
  */
-export type McpBearerVerdict =
-  | { readonly _tag: "Verified"; readonly claims: Readonly<Record<string, unknown>> }
-  | { readonly _tag: "Rejected"; readonly response: Response }
+export type McpBearerVerdict = Data.TaggedEnum<{
+  Verified: { readonly claims: Readonly<Record<string, unknown>> }
+  Rejected: { readonly response: Response }
+}>
+export const McpBearerVerdict = Data.taggedEnum<McpBearerVerdict>()
 
 /** The auth instance's stored key set and consent rows, as the MCP check reads them. */
 interface GrantStore {
@@ -203,7 +206,8 @@ const bearerChallenge = (status: 401 | 403): Response => {
   })
 }
 
-const rejected = (status: 401 | 403): McpBearerVerdict => ({ _tag: "Rejected", response: bearerChallenge(status) })
+const rejected = (status: 401 | 403): McpBearerVerdict =>
+  McpBearerVerdict.Rejected({ response: bearerChallenge(status) })
 
 type StoredKey = { readonly id?: string; readonly publicKey?: string; readonly expiresAt?: unknown }
 
@@ -296,7 +300,7 @@ export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")
   }).pipe(Effect.option)
   if (O.isNone(verified)) return rejected(401)
   if (!grantsScope(verified.value.payload.scope, options.scope)) return rejected(403)
-  return { _tag: "Verified", claims: { ...verified.value.payload } }
+  return McpBearerVerdict.Verified({ claims: { ...verified.value.payload } })
 })
 
 /**

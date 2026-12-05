@@ -16,7 +16,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -82,7 +82,9 @@ const GrantClaims = S.Struct({
 )
 
 const RpcCall = S.Struct({
-  jsonrpc: S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
+  jsonrpc:
+    // literal-case: JSON-RPC writes the version as 2.0
+    S.Literal("2.0").pipe(S.annotateKey({ description: "JSON-RPC version" })),
   id: S.Union([S.String, S.Finite, S.Null]).pipe(S.annotateKey({ description: "The caller's request id" })),
   method: S.String.pipe(S.annotateKey({ description: "The MCP method" })),
   params: S.Struct({
@@ -252,8 +254,8 @@ const answerMcp = (auth: BetterAuthShape) =>
     const issuer = mcpIssuer(auth.publicOrigin)
     const verdict = yield* bearer
       .verify(web, { issuer, audience: mcpResourceOf(issuer), scope: itemsReadScope })
-      .pipe(Effect.orElseSucceed(() => ({ _tag: "Rejected" as const, response: new Response(null, { status: 401 }) })))
-    if (verdict._tag === "Rejected") return HttpServerResponse.fromWeb(verdict.response)
+      .pipe(Effect.orElseSucceed(() => McpBearerVerdict.Rejected({ response: new Response(null, { status: 401 }) })))
+    if (McpBearerVerdict.$is("Rejected")(verdict)) return HttpServerResponse.fromWeb(verdict.response)
     return yield* answerVerified(web, bearer, verdict.claims)
   })
 
