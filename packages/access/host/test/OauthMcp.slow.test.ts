@@ -21,7 +21,6 @@ import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
 import { oauthConsentStands, verifyMcpAccessToken } from "@beep/better-auth/BetterAuth"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import {
   AccessMemoryRef,
@@ -39,6 +38,7 @@ import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
+import { $I } from "../src/internal/identity.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
 const asGrant = (auth: object) => auth as never
@@ -211,9 +211,13 @@ const consent = (
   })
 }
 
-const Redirected = S.Struct({ url: S.String }).pipe(
-  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
-)
+class Redirected extends S.Opaque<Redirected, { readonly brand: unique symbol }>()(
+  S.Struct({ url: S.String }).pipe(
+    $I.annotate("Redirected", { description: "An authorization answer naming where to go next" })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 const redirectedTo = (response: Response) =>
   Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall }).pipe(

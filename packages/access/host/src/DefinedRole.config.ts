@@ -24,6 +24,8 @@ import { PluginPermissions } from "@inventory/access-contract/People/values/Plug
 import { permissionsFitBase, teamActionAllowed } from "@inventory/access-domain/People/PluginPermission.rules"
 import { Role } from "@inventory/kernel/Role"
 
+import { $I } from "./internal/identity.ts"
+
 const beyondBase = APIError.from("BAD_REQUEST", {
   code: "DEFINED_ROLE_BEYOND_BASE",
   message: "A defined role can only keep permissions its base role already has."
@@ -113,9 +115,13 @@ const teamActionOf = (path: string): TeamAction => {
   return "delete"
 }
 
-const OrganizationBody = S.Struct({ organizationId: S.String }).pipe(
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
-)
+class OrganizationBody extends S.Opaque<OrganizationBody, { readonly brand: unique symbol }>()(
+  S.Struct({ organizationId: S.String }).pipe(
+    $I.annotate("OrganizationBody", { description: "A team request body that names its organization" })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 interface TeamScope {
   readonly organizationId: string
