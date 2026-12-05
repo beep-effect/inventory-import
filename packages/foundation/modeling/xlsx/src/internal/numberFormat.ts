@@ -386,7 +386,7 @@ const dateLetterFrom: {
 
 /** A month letter just before seconds is minutes, as in "mm:ss". */
 const resolveMinutes = (tokens: ReadonlyArray<DateToken>): ReadonlyArray<DateToken> => {
-  const [, resolved] = A.mapAccum(A.reverse(tokens), "", (after, token) => {
+  const [, resolved] = A.mapAccum(A.reverse(tokens), "", (after, token): readonly [string, DateToken] => {
     if (DateToken.isAnyOf(["Text", "AmPm"])(token)) return [after, token]
     if (DateToken.guards.Month(token) && after === "Second") return [after, DateToken.cases.Minute.make({ n: token.n })]
     return [token.t, token]

@@ -21,6 +21,7 @@ The [trait](../../.agents/traits/derive-traversal-results.md) asks what a traver
 
 ## Cost and representation
 
+- When branches of an `A.mapAccum` callback emit different members of a tagged union, annotate the returned tuple with the full output type. The XLSX minute resolver returns `readonly [string, DateToken]` because its first branch narrows the token to text or meridiem while later branches emit calendar fields.
 - Appending to a new array or spreading a record on every iteration copies the growing prefix. Prefer a collecting transform, one final entry construction, or a persistent collection for incremental lookup.
 - `A.makeBy` and `Iterable.makeBy` normalize a supplied count to at least one in this pin. Guard zero when replacing an empty loop. `A.dedupe` uses hash buckets and preserves encounter order here. `A.dedupeWith` searches earlier values using the supplied equivalence.
 - A HashMap's iteration order and equality can differ from a native map. Check the winner and its position separately when overwrites and ties affect output. An array of keys or a stored first position can preserve the contract.
