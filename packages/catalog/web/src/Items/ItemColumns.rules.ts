@@ -253,7 +253,7 @@ export const buildColumns = (canImport: boolean) => {
       meta: { label: labels.quantityOnHand },
       size: widths.quantityOnHand[0]
     }),
-    col.accessor((item) => O.match(item.aisleLabel, { onNone: () => "", onSome: identity }), {
+    col.accessor("aisleLabel", {
       id: "aisleLabel",
       header: labels.aisleLabel,
       cell: ItemCellAisleLabel,

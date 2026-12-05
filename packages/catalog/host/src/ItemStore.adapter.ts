@@ -40,6 +40,7 @@ import { activity } from "@inventory/access-host/Activity.table"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemPage, itemFilterVariants } from "@inventory/catalog-contract/Item/ItemQuery.payload"
+import { AisleLabelEntry } from "@inventory/catalog-contract/Item/values/AisleLabel.value"
 import { FilterOperator } from "@inventory/catalog-contract/Item/values/FilterOperator.value"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemFilterColumn } from "@inventory/catalog-contract/Item/values/ItemFilterColumn.value"
@@ -271,12 +272,20 @@ class AsTyped extends S.Opaque<AsTyped, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-const { revision: editRevision, stocking: _stocking, lotTracked: _lotTracked, ...editFields } = ItemEdit.fields
+const {
+  revision: editRevision,
+  stocking: _stocking,
+  lotTracked: _lotTracked,
+  aisleLabel: _aisleLabel,
+  ...editFields
+} = ItemEdit.fields
 class EditColumns extends S.Opaque<EditColumns, { readonly brand: unique symbol }>()(
   S.Struct({
     revision: editRevision,
     columns: S.Struct({
       ...editFields,
+      // Always bound, null for none: the edit's own key may be left out, a stored column never is.
+      aisleLabel: AisleLabelEntry,
       ...stockingColumns,
       lotTracked: S.BooleanFromBit
     })
@@ -332,7 +341,7 @@ export declare namespace EditRequest {
         readonly quantityOnHand: ItemEdit.Encoded["quantityOnHand"]
         readonly reorderPoint: ItemEdit.Encoded["reorderPoint"]
         readonly firstReceivedOn: ItemEdit.Encoded["firstReceivedOn"]
-        readonly aisleLabel?: string | null
+        readonly aisleLabel: string | null
         readonly isActive: 0 | 1
         readonly lotTracked: 0 | 1
         readonly discontinuedOn: string | null

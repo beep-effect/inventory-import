@@ -86,11 +86,11 @@ describe("an item edit's aisle label", () => {
   )
 
   it.effect(
-    "refuses a label longer than 40 characters at aisleLabel",
+    "refuses a label longer than 40 characters at the aisle label's value",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ItemEdit> {
       const issue = yield* Effect.flip(editDecoding.decodeUnknownEffect({ ...edit, aisleLabel: `${atLimit}a` }))
       expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(issue).issues, (entry) => entry.path)).toEqual([
-        ["aisleLabel"]
+        ["aisleLabel", "value"]
       ])
     })
   )

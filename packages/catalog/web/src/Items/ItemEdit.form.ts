@@ -72,7 +72,11 @@ export const nameTooLong = `Name is longer than ${maxNameLength} characters. Sho
 export const descriptionTooLong = (length: number): string =>
   `Description is ${count.format(length)} characters long. It can hold ${count.format(maxDescriptionLength)}: shorten it.`
 
-/** What the aisle label box says of a label longer than an item's may be. */
+/**
+ * What the aisle label box says of a label longer than an item's may be.
+ *
+ * @category constants
+ */
 export const aisleLabelTooLong = `Aisle label is longer than ${maxAisleLabelLength} characters. Shorten it.`
 
 /** What the unit cost box says of what is not an amount. */

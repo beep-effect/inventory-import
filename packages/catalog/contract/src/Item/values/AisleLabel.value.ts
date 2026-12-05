@@ -38,6 +38,11 @@ export const AisleLabel = S.String.check(S.isMinLength(1), S.isMaxLength(maxAisl
 )
 export type AisleLabel = typeof AisleLabel.Type
 export declare namespace AisleLabel {
+  /**
+   * The aisle label as text, 1 to 40 characters with no spaces round it.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -66,5 +71,10 @@ export const AisleLabelEntry = S.OptionFromNullOr(
 )
 export type AisleLabelEntry = typeof AisleLabelEntry.Type
 export declare namespace AisleLabelEntry {
+  /**
+   * The aisle label an edit sends: a text, or null for none.
+   *
+   * @category models
+   */
   export type Encoded = string | null
 }

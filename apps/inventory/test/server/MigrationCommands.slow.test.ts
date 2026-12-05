@@ -86,6 +86,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer), { timeout: "60 sec
             const migration = yield* fs.readFileString(app.file("migrations", folder, "migration.sql"))
             db.exec(migration)
           }
+          // The audit reads today's declarations: a column added since those migrations is added here as it was added.
+          db.exec("ALTER TABLE item ADD COLUMN aisleLabel text")
           db.exec(`INSERT INTO rateLimit (rowid, id, key, count, lastRequest) VALUES
             (9007199254740994, 'bad-two', 'private-two', -1, 0),
             (9007199254740993, 'bad-one', 'private-one', -2, 0),

@@ -69,7 +69,17 @@ export const ItemCellQuantity = ({ row }: ItemCellQuantityProps) => (
     {wholeNumber.format(row.original.quantityOnHand)} {row.original.uom}
   </div>
 )
+/**
+ * What the Items table's aisle label cell is given: the row it shows.
+ *
+ * @category models
+ */
 export type ItemCellAisleLabelProps = ItemCellRow
+/**
+ * Shows where the item sits in the store, as the person labelled it, or "Not set" when it has no label.
+ *
+ * @category constructors
+ */
 export const ItemCellAisleLabel = ({ row }: ItemCellAisleLabelProps) =>
   O.match(row.original.aisleLabel, {
     onNone: () => <NotSet />,
