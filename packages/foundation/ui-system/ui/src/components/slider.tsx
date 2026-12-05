@@ -56,4 +56,11 @@ function Slider({
   )
 }
 
-export { Slider }
+export {
+  /**
+   * Adjust one value or a range by moving the thumb for each supplied value.
+   *
+   * @category constructors
+   */
+  Slider
+}
