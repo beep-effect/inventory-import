@@ -445,6 +445,119 @@ interface Sections {
 const sectionKey = (heading: string): keyof Sections =>
   heading === "**When to use**" ? "whenToUse" : heading === "**Details**" ? "details" : "gotchas"
 
+const startsDescriptionPart = (line: O.Option<string>): boolean => isHeadingLine(line) || O.exists(line, isFenceLine)
+
+const descriptionLead = (lines: ReadonlyArray<string>) => {
+  const line = lineAt(lines)
+  const blank = blankAt(lines)
+  const paragraph = A.takeWhile(lines, (written) => !isBlank(written) && !startsDescriptionPart(O.some(written)))
+  const next = paragraph.length
+  const lead = nonEmpty(joinBody(paragraph))
+  const problems = A.empty<LineProblem>()
+  if (lead === null) problems.push(problem(0)("missing-description")("JSDoc must include a short description"))
+  if (blank(next) && next + 1 < lines.length && !startsDescriptionPart(line(next + 1))) {
+    problems.push(problem(next)("multiple-description-paragraphs")("JSDoc short description must be one paragraph"))
+  }
+  return { lead, next, problems }
+}
+
+/** A heading beside the lead or after several blank lines still starts its own section. */
+const separatorAt = (lines: ReadonlyArray<string>) => (start: number) => {
+  const blank = blankAt(lines)
+  let next = start
+  while (blank(next)) next += 1
+  const gap = next - start
+  const tight = gap === 0 && start > 0 && isHeadingLine(lineAt(lines)(start))
+  const problems =
+    gap > 1 || tight
+      ? [problem(start)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")]
+      : []
+  return { next, problems }
+}
+
+const unrecognizedHeading = ({ heading, index }: { readonly heading: string; readonly index: number }) => {
+  if (isNearMissHeading(heading)) return problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${heading}`)
+  if (isBoldOnlyLine(heading)) return problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${heading}`)
+  if (isMarkdownHeading(heading))
+    return problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
+  return problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
+}
+
+const skipPassage = (lines: ReadonlyArray<string>) => (index: number) => {
+  const heading = Str.trim(lines[index] ?? "")
+  let next = index + 1
+  if (isFenceLine(heading)) {
+    while (next < lines.length && !O.exists(lineAt(lines)(next), isFenceClose)) next += 1
+    return { next: next + 1, problems: [] }
+  }
+  while (next < lines.length && !blankAt(lines)(next)) next += 1
+  return { next, problems: [unrecognizedHeading({ heading, index })] }
+}
+
+interface ReadSections {
+  readonly sections: Sections
+  readonly order: number
+  readonly whenToUseIndex: number
+}
+
+const readSection =
+  (lines: ReadonlyArray<string>) =>
+  (input: {
+    readonly prior: ReadSections
+    readonly index: number
+    readonly heading: string
+    readonly afterExample: boolean
+  }) => {
+    const { prior, index, heading, afterExample } = input
+    const problems = A.empty<LineProblem>()
+    if (afterExample) problems.push(problem(index)("section-after-example")(`${heading} must appear before examples`))
+    const order = O.getOrElse(
+      A.findFirstIndex(standardHeadings, (candidate) => candidate === heading),
+      () => prior.order
+    )
+    if (order <= prior.order)
+      problems.push(problem(index)("section-out-of-order")(`${heading} is out of order or duplicated`))
+    const step = sectionAt(lines)(index)
+    problems.push(...step.problems)
+    const key = sectionKey(heading)
+    let { sections, whenToUseIndex } = prior
+    if (sections[key] !== null) {
+      problems.push(problem(index)("duplicate-section")(`${heading} may appear at most once`))
+    } else {
+      sections = { ...sections, [key]: O.match(step.value, { onNone: () => null, onSome: (text) => text }) }
+      if (key === "whenToUse") whenToUseIndex = index
+    }
+    return { next: step.next, problems, result: { sections, whenToUseIndex, order: Math.max(order, prior.order) } }
+  }
+
+const readExample =
+  (lines: ReadonlyArray<string>) =>
+  ({ index, earlier }: { readonly index: number; readonly earlier: ReadonlyArray<DocExample.Encoded> }) => {
+    const step = exampleAt(lines)(index)
+    if (O.isNone(step.value)) return step
+    const { title } = step.value.value
+    const key = Str.toLowerCase(title)
+    if (!A.some(earlier, (example) => Str.toLowerCase(example.title) === key)) return step
+    return {
+      ...step,
+      problems: A.append(step.problems, problem(index)("duplicate-example")(`Duplicate example title: ${title}`))
+    }
+  }
+
+const whenToUseProblems = ({ sections, whenToUseIndex }: ReadSections): ReadonlyArray<LineProblem> => {
+  if (sections.whenToUse === null) return []
+  const written = Str.trimStart(sections.whenToUse)
+  if (A.some(whenToUsePrefixes, (prefix) => written === prefix || Str.startsWith(`${prefix} `)(written))) return []
+  return [
+    problem(whenToUseIndex)("when-to-use-format")(
+      `**When to use** must start with one of: ${A.join(
+        A.map(whenToUsePrefixes, (prefix) => `\`${prefix}\``),
+        ", "
+      )}`
+    )
+  ]
+}
+
 // The lead, the sections and the examples of the lines before the first tag: Effect's `parseDescriptionContent`.
 const descriptionOf = (
   lines: ReadonlyArray<string>
@@ -454,152 +567,46 @@ const descriptionOf = (
   readonly exampleFences: ReadonlyArray<number>
   readonly problems: ReadonlyArray<LineProblem>
 } => {
-  const line = lineAt(lines)
-  let problems = A.empty<LineProblem>()
-  let index = 0
-  while (
-    index < lines.length &&
-    !blankAt(lines)(index) &&
-    !isHeadingLine(line(index)) &&
-    !O.exists(line(index), isFenceLine)
-  )
-    index += 1
-  const lead = joinBody(A.take(lines, index))
-  if (Str.isEmpty(Str.trim(lead))) {
-    problems = A.append(problems, problem(0)("missing-description")("JSDoc must include a short description"))
+  const lead = descriptionLead(lines)
+  const problems = [...lead.problems]
+  let sections: ReadSections = {
+    sections: { whenToUse: null, details: null, gotchas: null },
+    order: -1,
+    whenToUseIndex: 0
   }
-  if (
-    blankAt(lines)(index) &&
-    index + 1 < lines.length &&
-    !isHeadingLine(line(index + 1)) &&
-    !O.exists(line(index + 1), isFenceLine)
-  ) {
-    problems = A.append(
-      problems,
-      problem(index)("multiple-description-paragraphs")("JSDoc short description must be one paragraph")
-    )
-  }
-  let sections: Sections = { whenToUse: null, details: null, gotchas: null }
-  let examples = A.empty<DocExample.Encoded>()
-  let exampleFences = A.empty<number>()
-  let whenToUseIndex = 0
-  let order = -1
+  const examples = A.empty<DocExample.Encoded>()
+  const exampleFences = A.empty<number>()
   let examplesStarted = false
-  while (index < lines.length) {
-    if (blankAt(lines)(index)) {
-      if (blankAt(lines)(index + 1)) {
-        problems = A.append(
-          problems,
-          problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
-        )
-        while (blankAt(lines)(index + 1)) index += 1
-      }
-      index += 1
-      if (index >= lines.length) break
-    } else if (!isHeadingLine(line(index)) && !O.exists(line(index), isFenceLine)) {
-      // A paragraph under no heading: named, then passed over to the next blank line.
-      problems = A.append(
-        problems,
-        problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
-      )
-      while (index < lines.length && !blankAt(lines)(index)) index += 1
-      continue
-    } else if (index > 0 && isHeadingLine(line(index))) {
-      // A heading straight after the lead, with no blank line between them: named, and its section still read.
-      problems = A.append(
-        problems,
-        problem(index)("invalid-spacing")("JSDoc sections must be separated by exactly one blank line")
-      )
-    }
-    const trimmed = O.getOrElse(O.map(line(index), Str.trim), () => "")
-    if (isExampleLine(trimmed)) {
+  let next = lead.next
+  while (next < lines.length) {
+    const gap = separatorAt(lines)(next)
+    problems.push(...gap.problems)
+    const index = gap.next
+    if (index >= lines.length) break
+    const heading = Str.trim(lines[index] ?? "")
+    if (isExampleLine(heading)) {
       examplesStarted = true
-      const step = exampleAt(lines)(index)
-      problems = A.appendAll(problems, step.problems)
-      if (O.isSome(step.fence)) exampleFences = A.append(exampleFences, step.fence.value)
-      if (O.isSome(step.value)) {
-        const key = Str.toLowerCase(step.value.value.title)
-        if (A.some(examples, (example) => Str.toLowerCase(example.title) === key)) {
-          problems = A.append(
-            problems,
-            problem(index)("duplicate-example")(`Duplicate example title: ${step.value.value.title}`)
-          )
-        }
-        examples = A.append(examples, step.value.value)
-      }
-      index = Math.max(step.next, index + 1)
-      continue
-    }
-    if (isStandardHeading(trimmed)) {
-      if (examplesStarted) {
-        problems = A.append(problems, problem(index)("section-after-example")(`${trimmed} must appear before examples`))
-      }
-      const at = A.findFirstIndex(standardHeadings, (heading) => heading === trimmed)
-      const headingOrder = O.getOrElse(at, () => order)
-      if (headingOrder <= order) {
-        problems = A.append(
-          problems,
-          problem(index)("section-out-of-order")(`${trimmed} is out of order or duplicated`)
-        )
-      }
-      order = Math.max(order, headingOrder)
-      const key = sectionKey(trimmed)
-      const step = sectionAt(lines)(index)
-      problems = A.appendAll(problems, step.problems)
-      if (sections[key] !== null) {
-        problems = A.append(problems, problem(index)("duplicate-section")(`${trimmed} may appear at most once`))
-      } else {
-        sections = { ...sections, [key]: O.getOrNull(step.value) }
-        if (key === "whenToUse") whenToUseIndex = index
-      }
-      index = Math.max(step.next, index + 1)
-      continue
-    }
-    if (isNearMissHeading(trimmed)) {
-      problems = A.append(problems, problem(index)("invalid-heading")(`Invalid JSDoc section heading: ${trimmed}`))
-    } else if (isBoldOnlyLine(trimmed)) {
-      problems = A.append(problems, problem(index)("unknown-heading")(`Unknown JSDoc section heading: ${trimmed}`))
-    } else if (isMarkdownHeading(trimmed)) {
-      problems = A.append(
-        problems,
-        problem(index)("invalid-heading")("Markdown headings are not allowed in JSDoc descriptions")
-      )
-    } else if (isFenceLine(trimmed)) {
-      index += 1
-      while (index < lines.length && !O.exists(line(index), isFenceClose)) index += 1
-      index += 1
-      continue
+      const step = readExample(lines)({ index, earlier: examples })
+      problems.push(...step.problems)
+      examples.push(...O.toArray(step.value))
+      exampleFences.push(...O.toArray(step.fence))
+      next = Math.max(index + 1, step.next)
+    } else if (isStandardHeading(heading)) {
+      const step = readSection(lines)({ index, heading, prior: sections, afterExample: examplesStarted })
+      problems.push(...step.problems)
+      sections = step.result
+      next = Math.max(index + 1, step.next)
     } else {
-      problems = A.append(
-        problems,
-        problem(index)("invalid-description")("JSDoc description content must appear under a standard section heading")
-      )
+      const step = skipPassage(lines)(index)
+      problems.push(...step.problems)
+      next = step.next
     }
-    while (index < lines.length && !blankAt(lines)(index)) index += 1
-  }
-  const whenToUse = sections.whenToUse
-  if (
-    whenToUse !== null &&
-    !A.some(whenToUsePrefixes, (prefix) => {
-      const written = Str.trimStart(whenToUse)
-      return written === prefix || Str.startsWith(`${prefix} `)(written)
-    })
-  ) {
-    problems = A.append(
-      problems,
-      problem(whenToUseIndex)("when-to-use-format")(
-        `**When to use** must start with one of: ${A.join(
-          A.map(whenToUsePrefixes, (prefix) => `\`${prefix}\``),
-          ", "
-        )}`
-      )
-    )
   }
   return {
-    description: { lead: nonEmpty(lead), ...sections },
+    description: { lead: lead.lead, ...sections.sections },
     examples,
     exampleFences,
-    problems
+    problems: [...problems, ...whenToUseProblems(sections)]
   }
 }
 
