@@ -167,6 +167,12 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
   )
 })
 
+// Preserve the compiler's diagnostic and location, then give the import used for Effect Option in this repository.
+const compilerMessage = (text: string): string =>
+  Str.endsWith("error TS2304: Cannot find name 'O'.")(text)
+    ? text + ' If O is Effect Option, add import * as O from "effect/Option".'
+    : text
+
 /** Prints the final block with each task's diagnostic lines and the log holding the rest. */
 export const checkSentence = CheckFinding.match({
   NoRun: ({ runs }) => err(`No turbo run summary in ${runs}; run turbo with --summarize`),
@@ -188,7 +194,7 @@ export const checkSentence = CheckFinding.match({
                   Str.startsWith(file)(line.text)
                     ? ""
                     : `${file}${O.match(line.line, { onNone: () => "", onSome: (n) => `:${n}` })}  `
-              })}${line.text}`
+              })}${compilerMessage(line.text)}`
           ),
           ...(shown > lines.length ? [`  and ${shown - lines.length} more in ${log}`] : []),
           `  log: ${log}`

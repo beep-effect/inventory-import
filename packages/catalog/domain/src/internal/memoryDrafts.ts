@@ -1,5 +1,5 @@
 /**
- * The import store in memory, its drafts: an import being reviewed, its decisions, and its reopening
+ * The import store in memory, its drafts: an import being reviewed, its stored decisions, and its reopening
  * and removal. Its package's own: `ImportStoreMemory` in `Catalog.memory.ts` is built from it.
  *
  * @packageDocumentation
@@ -11,12 +11,10 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import type { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -27,18 +25,12 @@ import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemDecision, MemDraft } from "../CatalogRows.memory.ts"
 import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
-import { ComparedAt } from "../Import/ImportStore.port.ts"
-import { stillAsRead } from "../Import/Rematch.rules.ts"
-import { Decided } from "../Import/values/Decided.value.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import type { ImportListQuery } from "../Import/values/ImportListQuery.value.ts"
-import type { ItemsAsRead } from "../Import/values/ItemsAsRead.value.ts"
 import { SavedDecisionRow, StoredDecisions } from "../Import/values/StoredDecisions.value.ts"
-import { FlagsText } from "../values/FlagsText.value.ts"
 import type { TwinParts } from "./memoryState.ts"
-import { ChoicesJson, inForce, isOpen, line, mapDraft, readNow, sameDraft } from "./memoryState.ts"
-import { withSaved } from "./memorySteps.ts"
+import { ChoicesJson, inForce, isOpen, line, mapDraft, sameDraft } from "./memoryState.ts"
 import { ownValue } from "./ownValue.ts"
 
 /**
@@ -51,81 +43,8 @@ export const memoryDrafts = ({
   random
 }: TwinParts): Pick<
   ImportStoreShape,
-  "find" | "listOpen" | "remove" | "decisions" | "decide" | "choices" | "reopen" | "table"
+  "find" | "listOpen" | "remove" | "decisions" | "choices" | "reopen" | "table"
 > => {
-  const decideBy: {
-    (
-      draft: Draft,
-      delta: DecisionDelta,
-      read: ItemsAsRead,
-      expected: O.Option<ComparedAt>
-    ): (actor: Member) => Effect.Effect<Decided>
-    (
-      actor: Member,
-      draft: Draft,
-      delta: DecisionDelta,
-      read: ItemsAsRead,
-      expected: O.Option<ComparedAt>
-    ): Effect.Effect<Decided>
-  } = dual(
-    5,
-    Effect.fnUntraced(function* (
-      actor: Member,
-      draft: Draft,
-      delta: DecisionDelta,
-      read: ItemsAsRead,
-      expected: O.Option<ComparedAt>
-    ): Effect.fn.Return<Decided, S.SchemaError> {
-      const sets = yield* Effect.forEach(
-        R.toEntries(delta.set),
-        ([rowId, decision]) => Effect.map(S.encodeEffect(FlagsText)(decision), (json) => ({ rowId, json, decision })),
-        { concurrency: 1 }
-      )
-      return yield* Ref.modify(ref, (state): readonly [Decided, CatalogState] => {
-        const org = actor.organizationId
-        const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
-        if (O.isNone(found) || !DraftStatus.is.Open(found.value.draft.status))
-          return [Decided.cases.Closed.make({}), state]
-        // Checked against other choices than the draft has now: a match came between, and nothing is saved.
-        if (found.value.draft.choicesJson !== draft.choicesJson) return [Decided.cases.Rematched.make({}), state]
-        // Its rows that waited were compared at another revision than the draft is at, or another save has named a row
-        // since (one that changed nothing moves no revision): nothing is saved.
-        const now = ComparedAt.make({ revision: found.value.draft.revision, saves: found.value.saves })
-        if (O.exists(expected, (at) => at.revision !== now.revision || at.saves !== now.saves)) {
-          return [Decided.cases.Moved.make({}), state]
-        }
-        // Judged against stored items, created rows or suggestions that changed since (a Replace or Keep-stored across a
-        // re-match): nothing is saved.
-        if (!stillAsRead(read)(readNow(state, org, draft.id))) return [Decided.cases.ItemsChanged.make({}), state]
-        const stored = found.value
-        const differs = A.some(
-          sets,
-          (set) => !A.some(stored.decisions, (old) => old.rowId === set.rowId && old.json === set.json)
-        )
-        const clears = A.some(stored.decisions, (old) => A.contains(delta.clear, old.rowId))
-        const revision = stored.draft.revision + (differs || clears ? 1 : 0)
-        const decisions = withSaved(stored.decisions, {
-          sets,
-          clear: delta.clear,
-          author: actor.name,
-          authorId: actor.id,
-          savedAt: revision,
-          savedOn: stored.draft.revision
-        })
-        const named = sets.length + delta.clear.length > 0
-        return [
-          Decided.cases.Saved.make({ revision, changed: differs || clears }),
-          mapDraft(state, org, draft.id, (entry) => ({
-            ...entry,
-            decisions,
-            saves: entry.saves + (named ? 1 : 0),
-            draft: { ...entry.draft, revision }
-          }))
-        ]
-      })
-    }, ownValue("ImportStore.decide: a decision's flags did not encode"))
-  )
-
   const reopenBy: {
     (draft: Draft, audit: boolean): (actor: Member) => Effect.Effect<void>
     (actor: Member, draft: Draft, audit: boolean): Effect.Effect<void>
@@ -272,11 +191,6 @@ export const memoryDrafts = ({
     )
     return perform(organizationId, self)
   })
-  const decide: ImportStoreShape["decide"] = dual(
-    5,
-    (self: Draft, actor: Member, delta: DecisionDelta, read: ItemsAsRead, expected: O.Option<ComparedAt>) =>
-      decideBy(actor, self, delta, read, expected)
-  )
   const choices: ImportStoreShape["choices"] = Effect.fnUntraced(function* (
     draft: Draft
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
@@ -310,5 +224,5 @@ export const memoryDrafts = ({
     )
     return perform(organizationId, self)
   })
-  return { find, listOpen, remove, decisions, decide, choices, reopen, table }
+  return { find, listOpen, remove, decisions, choices, reopen, table }
 }

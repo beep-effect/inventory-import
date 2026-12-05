@@ -7,12 +7,15 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -36,6 +39,7 @@ import { Email } from "@beep/schema/Email"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { trialMailProblem } from "./TrialMailBindings.rules.ts"
+import { RemovalRecord, trialRun } from "./TrialRemoval.task.ts"
 import { matchesTrialWidget, trialWidgetBindingProblem } from "./TrialWidget.rules.ts"
 
 const failed = (message: string) => CommandFailed.make({ message })
@@ -303,26 +307,42 @@ const checkWorkers = Effect.fn("auth.checkTrialWorkers")(function* ({
   return model.value.service
 })
 
-/** Compare the branch returned by Neon with the origin Hyperdrive actually uses. */
-const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
-  accountId,
-  projectId,
-  branchId,
-  parentId,
-  orgId,
-  hyperdriveId
-}: {
-  readonly accountId: string
+type TrialBranch = {
   readonly projectId: string
+  readonly orgId: string
   readonly branchId: string
   readonly parentId: string
-  readonly orgId: string
-  readonly hyperdriveId: string
-}): Effect.fn.Return<
-  Redacted.Redacted<string>,
-  CommandFailed,
-  CfCredentials | NeonCredentials | HttpClient.HttpClient
-> {
+}
+
+const isSyntheticParent: {
+  (ids: TrialBranch): (branch: Neon.Branch) => boolean
+  (branch: Neon.Branch, ids: TrialBranch): boolean
+} = dual(
+  2,
+  (branch: Neon.Branch, ids: TrialBranch): boolean =>
+    branch.id === ids.parentId &&
+    branch.project_id === ids.projectId &&
+    branch.default &&
+    branch.name === "synthetic-parent"
+)
+
+const isTrialChild: {
+  (ids: TrialBranch): (branch: Neon.Branch) => boolean
+  (branch: Neon.Branch, ids: TrialBranch): boolean
+} = dual(
+  2,
+  (branch: Neon.Branch, ids: TrialBranch): boolean =>
+    branch.id === ids.branchId &&
+    branch.project_id === ids.projectId &&
+    !branch.default &&
+    branch.parent_id === ids.parentId
+)
+
+/** Check both branch identities under the organization-owned project before resolving a connection. */
+const verifyAncestry = Effect.fn("auth.verifyTrialAncestry")(function* (
+  ids: TrialBranch
+): Effect.fn.Return<void, CommandFailed, NeonCredentials | HttpClient.HttpClient> {
+  const { projectId, parentId, branchId } = ids
   const project = yield* Neon.getProject({ project_id: projectId }).pipe(read("Neon could not read the trial project."))
   const branch = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: branchId }).pipe(
     read("Neon could not read the trial branch.")
@@ -330,14 +350,18 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
   const parent = yield* Neon.getProjectBranch({ project_id: projectId, branch_id: parentId }).pipe(
     read("Neon could not read the synthetic parent.")
   )
-  if (
-    project.project.org_id !== orgId ||
-    !parent.branch.default ||
-    parent.branch.name !== "synthetic-parent" ||
-    branch.branch.default ||
-    branch.branch.parent_id !== parentId
-  )
-    return yield* failed("The observed Neon organization or branch ancestry differs from the trial.")
+  if (project.project.id !== projectId || project.project.org_id !== ids.orgId)
+    return yield* failed("The Neon project or organization differs from the deployment.")
+  if (!isSyntheticParent(parent.branch, ids) || !isTrialChild(branch.branch, ids))
+    return yield* failed("The observed Neon branch identities or ancestry differ from the trial.")
+})
+
+/** Compare the verified Neon branch with the endpoint configured in Hyperdrive. */
+const checkBranch = Effect.fn("auth.checkTrialBranch")(function* (
+  ids: TrialBranch & { readonly accountId: string; readonly hyperdriveId: string }
+): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
+  yield* verifyAncestry(ids)
+  const { projectId, branchId, accountId, hyperdriveId } = ids
   const hd = yield* Hyperdrive.getConfig({ accountId, hyperdriveId }).pipe(
     read("Cloudflare could not read the Hyperdrive configuration.")
   )
@@ -348,16 +372,72 @@ const checkBranch = Effect.fn("auth.checkTrialBranch")(function* ({
     role_name: hd.origin.user,
     pooled: false
   }).pipe(read("Neon could not resolve the trial endpoint."))
+  if (hd.id !== hyperdriveId) return yield* failed("Cloudflare returned a different Hyperdrive configuration.")
   if (!hd.caching.disabled || !("host" in hd.origin) || new URL(connection.uri).hostname !== hd.origin.host) {
     return yield* failed("Hyperdrive must point at the trial branch with caching disabled.")
   }
   return Redacted.make(connection.uri)
 })
 
-const trial = Effect.fn("auth.trial")(function* ({
-  prepare: seed,
+/** Retain only identifiers from the live readback of the dedicated inbox deployment. */
+const recordDeployment = Effect.fn("auth.recordDeployment")(function* ({
+  inbox,
+  ...ids
+}: {
+  readonly inbox: boolean
+  readonly accountId: string
+  readonly organization: string
+  readonly site: string
+  readonly hostname: string
+  readonly model: string
+  readonly databaseId: string
+  readonly hyperdriveId: string
+  readonly project: string
+  readonly child: string
+  readonly parent: string
+}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
+  const sitekey = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_SITE_KEY")
+  const hostname = yield* Config.NonEmptyString("AUTH_INTEGRATION_TURNSTILE_HOST")
+  if (!inbox || hostname !== ids.hostname || !Str.startsWith(ids.site, "inventory-website-auth-integration-"))
+    return yield* failed("Removal evidence requires the deployed Turnstile inbox stage.")
+  const roster = yield* D1.getDatabase({ accountId: ids.accountId, databaseId: ids.databaseId }).pipe(
+    read("Could not read the deployed D1 roster.")
+  )
+  if (roster.uuid !== ids.databaseId) return yield* failed("The D1 roster does not match the deployment.")
+  const identifiers = { ...(yield* trialRun), ...ids, sitekey }
+  const observedAt = yield* DateTime.now
+  const encoded = yield* S.encodeEffect(RemovalRecord)({ observedAt, identifiers }).pipe(
+    read("Could not encode the trial removal record.")
+  )
+  yield* Console.log(`removalRecord=${encoded}`)
+})
+
+/** Resolve the stage's website and mailbox according to its configured delivery mode. */
+const trialSite = Effect.fn("auth.trialSite")(function* ({
+  accountId,
   accessOnly
 }: {
+  readonly accountId: string
+  readonly accessOnly: boolean
+}): Effect.fn.Return<
+  { readonly target: TrialSite; readonly resendFrom: O.Option<Redacted.Redacted<string>> },
+  CommandFailed | Config.ConfigError,
+  CfCredentials | HttpClient.HttpClient
+> {
+  const resendFrom = yield* Config.schema(Email, "AUTH_INTEGRATION_RESEND_FROM").pipe(Config.option)
+  if (accessOnly && O.isSome(resendFrom)) return yield* failed("The access-only trial cannot use a Resend sender.")
+  const address = yield* accessOnly || O.isSome(resendFrom) ? accessSite(accountId) : emailSite(accountId)
+  const mailbox = O.isSome(resendFrom) ? yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX") : address.mailbox
+  const target = { ...address, mailbox }
+  return { target, resendFrom }
+})
+
+const trial = Effect.fn("auth.trial")(function* ({
+  prepare: seed,
+  recordRemoval,
+  accessOnly
+}: {
+  readonly recordRemoval: boolean
   readonly prepare: boolean
   readonly accessOnly: boolean
 }): Effect.fn.Return<
@@ -372,16 +452,26 @@ const trial = Effect.fn("auth.trial")(function* ({
   const parentId = yield* Config.NonEmptyString("AUTH_INTEGRATION_PARENT_ID")
   const databaseId = yield* Config.NonEmptyString("AUTH_INTEGRATION_ROSTER_ID")
   const hyperdriveId = yield* Config.NonEmptyString("AUTH_INTEGRATION_HYPERDRIVE_ID")
-  const resendFrom = yield* Config.schema(Email, "AUTH_INTEGRATION_RESEND_FROM").pipe(Config.option)
-  if (accessOnly && O.isSome(resendFrom)) return yield* failed("The access-only trial cannot use a Resend sender.")
-  const address = yield* accessOnly || O.isSome(resendFrom) ? accessSite(accountId) : emailSite(accountId)
-  const mailbox = O.isSome(resendFrom) ? yield* Config.schema(Email, "AUTH_INTEGRATION_MAILBOX") : address.mailbox
-  const target = { ...address, mailbox }
+  const { target, resendFrom } = yield* trialSite({ accountId, accessOnly })
   const model = yield* checkWorkers({ ...target, accountId, databaseId, hyperdriveId, accessOnly, resendFrom })
   const connection = yield* checkBranch({ accountId, projectId, branchId, parentId, orgId, hyperdriveId })
   yield* Console.log(
     `Verified ${target.hostname}, Workers ${target.site} and ${model}, D1 ${databaseId}, Hyperdrive ${hyperdriveId}, Neon ${projectId}/${branchId}.`
   )
+  if (recordRemoval)
+    yield* recordDeployment({
+      accountId,
+      organization: orgId,
+      site: target.site,
+      hostname: target.hostname,
+      model,
+      databaseId,
+      hyperdriveId,
+      project: projectId,
+      child: branchId,
+      parent: parentId,
+      inbox: O.isSome(resendFrom)
+    })
   if (seed) yield* prepare({ accountId, databaseId, connection, mailbox: target.mailbox, accessOnly })
 })
 
@@ -395,6 +485,10 @@ export const authTrialCommand = Command.make(
   {
     accessOnly: Flag.Boolean("access-only").pipe(
       Flag.withDescription("Read the dedicated workers.dev access trial with email disabled"),
+      Flag.withDefault(false)
+    ),
+    recordRemoval: Flag.Boolean("record-removal").pipe(
+      Flag.withDescription("Emit the verified inbox deployment identifiers for a later teardown check"),
       Flag.withDefault(false)
     ),
     prepare: Flag.Boolean("prepare").pipe(
