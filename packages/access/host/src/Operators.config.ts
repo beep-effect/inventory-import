@@ -28,10 +28,10 @@ import { admin } from "better-auth/plugins/admin"
 import { userAc } from "better-auth/plugins/admin/access"
 
 import { hook } from "@beep/better-auth/Hooks"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import { $I } from "./internal/identity.ts"
 
 /** How long an operator may stay signed in as a person. */
 const impersonationHour = 60 * 60 * 1000
@@ -68,9 +68,13 @@ interface OperatorSession {
   readonly session: { readonly token: string; readonly impersonatedBy?: string | null }
 }
 
-const Impersonation = S.Struct({ impersonatedBy: S.String.pipe(S.NullOr, S.optional) }).pipe(
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
-)
+class Impersonation extends S.Opaque<Impersonation, { readonly brand: unique symbol }>()(
+  S.Struct({ impersonatedBy: S.String.pipe(S.NullOr, S.optional) }).pipe(
+    $I.annotate("Impersonation", { description: "The operator a session impersonates for, when it is marked" })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 const marked = (session: unknown) =>
   O.match(Impersonation.decodeUnknownOption(session), {

@@ -24,8 +24,9 @@ export const registrationRefusal = "Ask an admin of this organization to registe
 const registersClient = (path: string | undefined): boolean =>
   path === "/oauth2/create-client" || path === "/admin/oauth2/create-client"
 
-const organizationOf = (session: Readonly<Record<string, unknown>>): O.Option<string> => {
-  const id = session["activeOrganizationId"]
+const organizationOf = (session: object): O.Option<string> => {
+  if (!("activeOrganizationId" in session)) return O.none()
+  const id = session.activeOrganizationId
   return typeof id === "string" && id.length > 0 ? O.some(id) : O.none()
 }
 
@@ -42,15 +43,17 @@ const membership = (ctx: GenericEndpointContext, userId: string, organizationId:
     })
   )
 
-const guardRegistration = (ctx: GenericEndpointContext) =>
-  Effect.gen(function* () {
-    const session = yield* Effect.promise(() => getSessionFromCtx(ctx))
-    if (!session) return yield* Effect.fail(refused())
-    const organizationId = organizationOf(session.session)
-    if (O.isNone(organizationId)) return yield* Effect.fail(refused())
-    const row = yield* membership(ctx, session.user.id, organizationId.value)
-    if (row?.role !== "admin") return yield* Effect.fail(refused())
-  })
+const guardRegistration = Effect.fn("guardRegistration")(function* (
+  ctx: GenericEndpointContext
+): Effect.fn.Return<void, HookRefused> {
+  const found = yield* Effect.promise(() => getSessionFromCtx(ctx))
+  const session = O.fromNullishOr(found)
+  if (O.isNone(session)) return yield* refused()
+  const organizationId = organizationOf(session.value.session)
+  if (O.isNone(organizationId)) return yield* refused()
+  const row = yield* membership(ctx, session.value.user.id, organizationId.value)
+  if (row?.role !== "admin") return yield* refused()
+})
 
 const requireOrganizationAdmin = createAuthMiddleware((ctx) => guardRegistration(ctx).pipe(hook))
 

@@ -7,6 +7,7 @@
 
 import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -29,9 +30,9 @@ import { roleWords } from "../Access.data.ts"
 import {
   addMemberToTeam,
   createNamedTeam,
+  defineNamedRole,
   definedGrants,
   definedRoles,
-  defineNamedRole,
   deleteNamedTeam,
   grantNamedRole,
   keptPermissions,
@@ -55,7 +56,7 @@ const nameOf = (members: ReadonlyArray<Person>, memberId: string): string => {
 }
 
 const membersOf = (peopleList: AsyncResult.AsyncResult<ReadonlyArray<Person>, unknown>): ReadonlyArray<Person> =>
-  O.getOrElse(AsyncResult.value(peopleList), () => A.empty<Person>())
+  AsyncResult.value(peopleList).pipe(O.getOrElse(() => A.empty<Person>()))
 
 function CreateTeam() {
   const [name, setName] = useAtom(teamName)
@@ -146,7 +147,11 @@ function TeamList() {
   useAtomMount(addMemberToTeam)
   useAtomMount(removeMemberFromTeam)
   if (AsyncResult.isFailure(teamList)) {
-    return <p className="text-sm text-destructive">{sayError(failureOf(teamList.cause), { fields: {} }).sentence}</p>
+    return (
+      <p className="text-sm text-destructive">
+        {pipe(teamList.cause, failureOf, (words) => sayError(words, { fields: {} })).sentence}
+      </p>
+    )
   }
   const rows = AsyncResult.value(teamList)
   if (O.isNone(rows)) return null
@@ -280,7 +285,7 @@ function GrantOption(props: { readonly person: Person; readonly role: DefinedRol
 
 function GrantControl() {
   const grant = useAtomSet(grantNamedRole)
-  const roles = O.getOrElse(AsyncResult.value(useAtomValue(definedRoles)), () => A.empty<DefinedRole>())
+  const roles = AsyncResult.value(useAtomValue(definedRoles)).pipe(O.getOrElse(() => A.empty<DefinedRole>()))
   const members = membersOf(useAtomValue(people))
   useAtomMount(grantNamedRole)
   const choose = (value: string) => {

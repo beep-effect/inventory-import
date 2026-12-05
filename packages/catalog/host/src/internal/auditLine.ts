@@ -8,11 +8,13 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
-import { type SQL, sql } from "drizzle-orm"
+import type { SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 
 import { NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
@@ -130,22 +132,22 @@ export const actingOperatorName: Effect.Effect<string | null> = Effect.serviceOp
   Effect.map(O.match({ onNone: () => null, onSome: (acting) => acting.name }))
 )
 
-/**
- * The activity columns every catalog insert shares: who, the operator beside them, and what happened.
- *
- * @category constructors
- */
-export const activityColumns = (
-  line: {
-    readonly activity: string
-    readonly org: string
-    readonly actor: string
-    readonly name: string
-    readonly operator: string | null
-    readonly at: string
-  },
-  rest: { readonly action: SQL | SQL.Aliased; readonly detail: SQL | SQL.Aliased; readonly fact: SQL | SQL.Aliased }
-) => ({
+interface ActivityWho {
+  readonly activity: string
+  readonly org: string
+  readonly actor: string
+  readonly name: string
+  readonly operator: string | null
+  readonly at: string
+}
+
+interface ActivityWhat {
+  readonly action: SQL | SQL.Aliased
+  readonly detail: SQL | SQL.Aliased
+  readonly fact: SQL | SQL.Aliased
+}
+
+const columnsOf = (line: ActivityWho, rest: ActivityWhat) => ({
   id: sql`${line.activity}`.as("id"),
   organizationId: sql`${line.org}`.as("organizationId"),
   actorId: sql`${line.actor}`.as("actorId"),
@@ -156,6 +158,18 @@ export const activityColumns = (
   createdAt: sql`${line.at}`.as("createdAt"),
   fact: rest.fact
 })
+
+type ActivityColumns = ReturnType<typeof columnsOf>
+
+/**
+ * The activity columns every catalog insert shares: who, the operator beside them, and what happened.
+ *
+ * @category constructors
+ */
+export const activityColumns: {
+  (rest: ActivityWhat): (line: ActivityWho) => ActivityColumns
+  (line: ActivityWho, rest: ActivityWhat): ActivityColumns
+} = dual(2, columnsOf)
 
 /**
  * The two original columns of a historical line, or the code of the fact recorded today.
