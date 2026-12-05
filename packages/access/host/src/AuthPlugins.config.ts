@@ -21,6 +21,7 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { loopbackIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
@@ -45,9 +46,12 @@ export const authPlugins = (input: {
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
+  /** The origin that signs MCP access tokens. Unset uses the loopback issuer. */
+  readonly issuer?: string
   /** Accounts named as operators. None means the stage named nobody. */
   readonly operators?: ReadonlyArray<string>
 }): ReadonlyArray<AuthPluginDeclaration> => [
+  oauthAndMcp(input.issuer ?? loopbackIssuer),
   ...O.toArray(input.challenge),
   authenticator,
   accountOperators({ operators: input.operators ?? [] }),

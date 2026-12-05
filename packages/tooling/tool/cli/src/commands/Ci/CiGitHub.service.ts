@@ -182,7 +182,7 @@ export declare namespace NewIssue {
 export class RunsQuery extends S.Opaque<RunsQuery, { readonly brand: unique symbol }>()(
   S.Struct({
     repository,
-    span: CensusSpan.pipe(S.annotateKey({ description: "The window the runs were made in" }))
+    span: CensusSpan
   }).pipe($I.annotate("RunsQuery", { description: "The completed runs of ci.yml made in a window" }))
 ) {}
 

@@ -256,6 +256,7 @@ const memberRow = MemberRow.make({
   userId: O.some(userRow.id),
   name: "Rhea Round",
   role: "admin",
+  definedRole: O.none(),
   createdAt: DateTime.makeUnsafe(at),
   removedAt: O.none()
 })
@@ -269,6 +270,7 @@ const sessionRow = SessionRow.make({
   userAgent: O.none(),
   userId: userRow.id,
   activeOrganizationId: O.some(organizationRow.id),
+  activeTeamId: O.none(),
   impersonatedBy: O.none(),
   impersonatorName: O.none()
 })
@@ -312,7 +314,8 @@ const invitationRow = InvitationRow.make({
   status: "pending",
   expiresAt: DateTime.makeUnsafe(later),
   createdAt: DateTime.makeUnsafe(at),
-  inviterId: userRow.id
+  inviterId: userRow.id,
+  teamId: O.none()
 })
 const rateLimitRow = RateLimitRow.make({
   id: "rl_round",

@@ -1,0 +1,87 @@
+/**
+ * The consent screen's reads and its Allow and Deny presses. The address carries the signed authorization query.
+ * Allow and Deny post it back to Better Auth, which redirects the client with a code or with `access_denied`.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+
+import { location } from "@inventory/ui/Route.atoms"
+
+import { $I } from "../internal/identity.ts"
+
+const PublicClient = S.Struct({
+  client_name: S.String.pipe(S.annotateKey({ description: "The name the client registered" }), S.optionalKey)
+}).pipe($I.annotate("PublicClient", { description: "The public fields of a registered OAuth client" }))
+
+const ConsentRedirect = S.Struct({
+  redirect: S.Literal(true).pipe(S.annotateKey({ description: "Better Auth always asks the page to follow `url`" })),
+  url: S.String.pipe(S.annotateKey({ description: "Where the client goes next" }))
+}).pipe($I.annotate("ConsentRedirect", { description: "The consent endpoint's redirect" }))
+
+/**
+ * The client id on the consent address, when the authorization redirect put one there.
+ *
+ * @category atoms
+ */
+export const consentClientId: Atom.Atom<O.Option<string>> = Atom.map(location, ({ params }) =>
+  O.fromNullishOr(params.get("client_id"))
+)
+
+const signedQuery = Atom.map(location, ({ params }) => params.toString())
+
+/**
+ * The registered client's name. A missing client reads as a failure the screen says in words.
+ *
+ * @category atoms
+ */
+export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string>> = Atom.make((get) => {
+  const id = get(consentClientId)
+  if (O.isNone(id)) return Effect.fail("This address does not name a client.")
+  return Effect.tryPromise({
+    try: async () => {
+      const response = await fetch(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id.value)}`, {
+        credentials: "include"
+      })
+      if (!response.ok) throw new Error("missing")
+      return await response.json()
+    },
+    catch: () => "This client could not be read."
+  }).pipe(
+    Effect.flatMap((body) =>
+      S.decodeUnknownEffect(PublicClient)(body).pipe(Effect.mapError(() => "This client could not be read."))
+    ),
+    Effect.map((client) => client.client_name ?? "This application")
+  )
+})
+
+/**
+ * Posts Allow or Deny. A successful answer leaves this page for the address Better Auth returns.
+ *
+ * @category atoms
+ */
+export const decideConsent = Atom.fn((accept: boolean, get) =>
+  Effect.tryPromise({
+    try: () =>
+      fetch("/api/auth/oauth2/consent", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accept, oauth_query: get(signedQuery) })
+      }).then(async (response) => {
+        if (!response.ok) throw new Error("refused")
+        return await response.json()
+      }),
+    catch: () => "The choice could not be saved."
+  }).pipe(
+    Effect.flatMap((body) =>
+      S.decodeUnknownEffect(ConsentRedirect)(body).pipe(Effect.mapError(() => "The choice could not be saved."))
+    ),
+    Effect.tap((answer) => Effect.sync(() => window.location.assign(answer.url)))
+  )
+)
