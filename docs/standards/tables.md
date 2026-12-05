@@ -206,8 +206,11 @@ rest (a length over ASCII text; over text of any code points, every text its sch
 `D1CheckRefused` with the helper's name. The property on the nullable integer with no upper end (`order`) draws no
 whole number beyond the safe integers; a test of its own writes 2^53, 2^53 + 2 and 2^62 there and sees each taken, and
 2^63 and 10^300 refused. Another writes a list of 1e21, -2^63, 2^62 and 2 on an INTEGER and a NUMERIC column, and a
-range from 2^62, and sees each take exactly what its schema takes. Not built: step 15's law (TB-7); the property twin
-of a hand-written rule is each table's own (step 12).
+range from 2^62, and sees each take exactly what its schema takes. The twins of the hand-written rules: the auth
+tables' in `apps/inventory/test/server/AuthChecks.slow.test.ts`; the item's SKU, key and cost, and the replaced copy's
+cost, in `apps/inventory/test/server/ItemChecks.slow.test.ts`; `importBatch`'s, `importBatchRow`'s and the
+discontinued item's rules across columns in `packages/catalog/host/test/HandWrittenChecks.slow.test.ts`; and
+`activity_reference_trace` in `packages/access/host/test/ActivityChecks.slow.test.ts`.
 
 Judged: the reviewer (`.claude/agents/reviewer.md`), until its check is built
 
