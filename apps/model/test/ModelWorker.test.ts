@@ -8,18 +8,22 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as Str from "effect/String"
+import * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import type * as RpcMessage from "effect/rpc/RpcMessage"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import * as Domain from "@alchemy.run/domain"
@@ -33,7 +37,7 @@ import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejectio
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
-import { HostedModel, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
+import { HostedModel, addressedMemberHeader, memberPathOf, serverPathOf } from "@inventory/model-app/HostedModel"
 import type { HostedModels } from "@inventory/model-app/Models"
 import { modelsOn, modelsWorker } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
@@ -200,6 +204,51 @@ describe("the model's Worker", () => {
       modelsOn({ platform: Domain.InMemory, sessions: PeopleStillIn, catalogStores: CatalogTwins })
     )
   )("behind a session", (it) => {
+    it.effect(
+      "keeps HTTP RPC metadata from choosing the session address or the server trace",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        HttpClientError.HttpClientError | S.SchemaError,
+        HostedModels | Scope.Scope
+      > {
+        const tag = "AllowanceToday.get"
+        const callerTrace = "55aabe889765432155aabe8897654321"
+        const spans: Array<Tracer.Span> = []
+        const tracer = Tracer.make({
+          span: (options) => {
+            const span = new Tracer.NativeSpan(options)
+            spans.push(span)
+            return span
+          }
+        })
+        const { Request } = Data.taggedEnum<RpcMessage.FromClientEncoded>()
+        const frame = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(
+          Request({
+            id: "1",
+            tag,
+            payload: { key: ana.organizationId },
+            headers: [[addressedMemberHeader, hal.memberId]],
+            traceId: callerTrace,
+            spanId: "55aabe8897654321",
+            sampled: false
+          })
+        )
+        const client = yield* binding
+        const response = yield* client
+          .execute(
+            HttpClientRequest.post(at(usageMember), as(ana)).pipe(
+              HttpClientRequest.bodyText(`${frame}\n`, "application/ndjson")
+            )
+          )
+          .pipe(Effect.withTracer(tracer))
+        const body = yield* response.text
+        expect(response.status).toBe(200)
+        expect(body).toContain('"_tag":"Success"')
+        expect(A.some(spans, (span) => span.kind === "server" && Str.endsWith(tag)(span.name))).toBe(true)
+        expect(A.some(spans, (span) => span.traceId === callerTrace)).toBe(false)
+      }, Effect.scoped)
+    )
+
     it.effect(
       "takes TakeCall at usage's server address, and a member reads the count at its member address",
       Effect.fnUntraced(function* (): Effect.fn.Return<

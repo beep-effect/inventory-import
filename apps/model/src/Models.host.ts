@@ -39,6 +39,13 @@ import { CatalogServerSession, CatalogSession, UsageSession } from "./Session.la
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
 
+/**
+ * Apply the hosted model's WebSocket membership check when the site serves a member API in memory.
+ *
+ * @category combinators
+ */
+export { serveMemberRequest } from "./Session.layer.ts"
+
 /** The usage model with the Worker's session in front of it. */
 const usageModel = Layer.merge(UsageSession, UsageHosted)
 

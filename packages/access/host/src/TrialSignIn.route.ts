@@ -32,6 +32,7 @@ import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDir
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { authSettings } from "./Auth.config.ts"
+import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
@@ -65,6 +66,7 @@ export const trialSignIn = (input: {
   readonly d1: D1Database
   readonly credential: Redacted.Redacted<string>
   readonly delivery: O.Option<SignInCodeDeliveryShape>
+  readonly challenge: O.Option<AuthPluginDeclaration>
   readonly production: boolean
 }) =>
   Layer.effect(
@@ -102,6 +104,7 @@ export const trialSignIn = (input: {
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
+              challenge: directory ? O.none() : input.challenge,
               usernames: directory ? O.none() : O.map(registry, ({ client }) => client),
               signInCodes: directory ? O.none() : input.delivery,
               directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none()

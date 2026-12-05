@@ -1,16 +1,20 @@
 /**
  * Checks the proposed GitHub merge of the pushed commit and a newly fetched main. A scratch clone shares Git
- * objects with the source but owns the index, configuration, dependencies, and cache used by the checks.
+ * objects with the source but owns the index, configuration, dependencies, and cache used by the checks. Every clone
+ * and the draft baseline live in one lease folder on disk (`PrePushLeases.service.ts`), made before anything else of
+ * the run and removed when it ends; each start first removes the leases whose process is gone. The install and the
+ * steps keep the host's TMPDIR: the lease folder's path is too long for a Unix socket made under it.
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import * as Path from "effect/Path"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -35,6 +39,9 @@ import { CurrentRecording, recordedWhenGiven } from "../Check/CheckRecorder.serv
 import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
+import type { HeldLease } from "./PrePushLeases.schema.ts"
+import { checkoutOf, sweepLines } from "./PrePushLeases.schema.ts"
+import { PrePushLeases } from "./PrePushLeases.service.ts"
 import type { PrePushStep } from "./PrePushPlan.task.ts"
 import { asPush, prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
@@ -43,7 +50,7 @@ import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 type PrePushError = RepoError | Config.ConfigError | PlatformError.PlatformError
 type Process = ChildProcessSpawner.ChildProcessSpawner
 type CheckoutServices = Process | FileSystem.FileSystem
-type PrePushServices = CheckoutServices | Path.Path | Repo | HostBudget
+type PrePushServices = CheckoutServices | Path.Path | Repo | HostBudget | PrePushLeases
 
 interface PushRow {
   readonly head: string
@@ -86,26 +93,16 @@ const isFeatureBranch = (destination: string) =>
 
 const gitAt = (cwd: string) => (args: ReadonlyArray<string>) => mustPrePushProcess({ cwd, command: "git", args })
 
-const cleanupRef = ({ cwd, ref }: { readonly cwd: string; readonly ref: string }) =>
-  gitAt(cwd)(["update-ref", "-d", ref]).pipe(
-    Effect.catch((error) =>
-      Console.error(`Publication cleanup: ${error.message}. Remove ${ref} with git update-ref -d.`)
-    )
-  )
-
+/** Fetches main into the lease's ref, which the lease's release deletes, and answers the commit it names. */
 const prePushBase = Effect.fn("PrePush.fetchMain")(function* ({
   cwd,
-  remote
+  remote,
+  ref
 }: {
   readonly cwd: string
   readonly remote: string
-}): Effect.fn.Return<string, PrePushError, CheckoutServices | Path.Path | Scope.Scope> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "beep-base-" })
-  const ref = yield* Effect.acquireRelease(Effect.succeed(`refs/beep/pre-push/${path.basename(scratch)}`), (ref) =>
-    cleanupRef({ cwd, ref })
-  )
+  readonly ref: string
+}): Effect.fn.Return<string, PrePushError, Process> {
   const transport = yield* Config.all({
     authSocket: Config.option(Config.String("SSH_AUTH_SOCK")),
     askPass: Config.option(Config.String("SSH_ASKPASS")),
@@ -136,6 +133,81 @@ const prePushBase = Effect.fn("PrePush.fetchMain")(function* ({
   return yield* gitAt(cwd)(["rev-parse", "--verify", `${ref}^{commit}`])
 })
 
+/**
+ * A shared clone of `from` at `into`, a folder of the lease, removed when the scope closes so a push of several heads
+ * holds one checkout at a time.
+ */
+const clonedInto = Effect.fnUntraced(function* (input: {
+  readonly from: string
+  readonly into: string
+}): Effect.fn.Return<string, PrePushError, CheckoutServices | Scope.Scope> {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.acquireRelease(
+    gitAt(input.from)([
+      "clone",
+      "--quiet",
+      "--shared",
+      "--no-checkout",
+      "--no-tags",
+      "--",
+      input.from,
+      input.into
+    ]).pipe(Effect.as(input.into)),
+    (folder) =>
+      fs
+        .remove(folder, { recursive: true, force: true })
+        .pipe(
+          Effect.catch((error) =>
+            Console.error(
+              `Publication cleanup: ${folder} could not be removed (${error.message}); the lease's end removes it.`
+            )
+          )
+        ),
+    { interruptible: true }
+  )
+})
+
+/**
+ * The sweep of leases whose process is gone, then this run's lease, before anything else of the run: the CLEANED line
+ * when the sweep removed anything, a KEPT line naming each lease it could not prove gone or could not remove, and the
+ * LEASE line.
+ */
+const leased = Effect.fnUntraced(function* (): Effect.fn.Return<HeldLease, RepoError, PrePushLeases | Scope.Scope> {
+  const leases = yield* PrePushLeases
+  const swept = yield* leases.sweep
+  yield* Effect.forEach(
+    sweepLines({ report: swept, what: "leftovers of pushes whose process is gone" }),
+    (line) => Console.log(line),
+    { concurrency: 1, discard: true }
+  )
+  const lease = yield* leases.open
+  yield* Console.log(
+    `LEASE ${lease.name} in ${lease.folder} (${O.getOrElse(lease.fileSystem, () => "file system not read")})`
+  )
+  return lease
+})
+
+/**
+ * The line a passing head ends on: what passed, and in how many minutes. Over ten minutes it adds what to check: a
+ * push this long can still be lost after its hook passes, which git shows as exit 141 or no ref update.
+ *
+ * @category formatting
+ */
+export const passLine = (input: {
+  readonly destination: string
+  readonly head: string
+  readonly base: string
+  readonly tree: string
+  readonly remote: string
+  readonly minutes: number
+}): string => {
+  const minutes = Math.max(0, Math.round(input.minutes))
+  const line = `PASS preflight ${input.destination}: head=${input.head} base=${input.base} tree=${input.tree} in ${minutes} min`
+  return input.minutes > 10
+    ? `${line}. The check took over ten minutes. If git push now exits 141 or prints no ref update, the push was lost on its way to the remote all the same: run git ls-remote ${input.remote} ${input.destination} before pushing again.`
+    : line
+}
+
 const checkTool = Effect.fn("PrePush.tool")(function* ({
   cwd,
   command,
@@ -153,9 +225,13 @@ const checkTool = Effect.fn("PrePush.tool")(function* ({
     })
 })
 
-const installCheckout = Effect.fn("PrePush.install")(function* (
-  cwd: string
-): Effect.fn.Return<void, PrePushError, CheckoutServices> {
+const installCheckout = Effect.fn("PrePush.install")(function* ({
+  cwd,
+  lease
+}: {
+  readonly cwd: string
+  readonly lease: HeldLease
+}): Effect.fn.Return<void, PrePushError, CheckoutServices> {
   const fs = yield* FileSystem.FileSystem
   const bunVersion = yield* fs.readFileString(`${cwd}/.bun-version`)
   const bun = Str.trim(bunVersion)
@@ -165,8 +241,13 @@ const installCheckout = Effect.fn("PrePush.install")(function* (
     return yield* RepoError.make({ path: ".tool-versions", message: "The prospective tree has no Node pin." })
   yield* checkTool({ cwd, command: "bun", expected: bun })
   yield* checkTool({ cwd, command: "node", expected: `v${Str.trim(Str.slice(5)(node.value))}` })
-  yield* Console.log(`TOOLS Bun ${bun}, ${node.value}; temporary cache (local to this check)`)
-  yield* mustPrePushProcess({ cwd, command: "bun", args: ["install", "--frozen-lockfile"], live: true })
+  yield* Console.log(`TOOLS Bun ${bun}, ${node.value}; checkouts and cache in the lease folder ${lease.folder}`)
+  yield* mustPrePushProcess({
+    cwd,
+    command: "bun",
+    args: ["install", "--frozen-lockfile"],
+    live: true
+  })
 })
 
 /** Where a push's step runs and which of the push's steps it is. */
@@ -178,6 +259,7 @@ interface StepPlace {
   readonly index: number
   readonly of: number
   readonly checkout: PushCheckout
+  readonly tmp: string
   readonly capture?: boolean
 }
 
@@ -240,7 +322,7 @@ const recordedStep = Effect.fnUntraced(function* (
   place: StepPlace
 ): Effect.fn.Return<PrePushProcessResult, PrePushError, CheckoutServices> {
   const { cwd, step } = place
-  const run = runPrePushStep({ cwd, step, capture: place.capture === true })
+  const run = runPrePushStep({ cwd, step, tmp: place.tmp, capture: place.capture === true })
   const push = yield* CurrentRecording
   if (O.isNone(push)) return yield* run
   const fs = yield* FileSystem.FileSystem
@@ -359,8 +441,9 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   readonly base: string
   readonly steps: ReadonlyArray<PrePushStep>
   readonly draft: DraftEvidence
+  readonly lease: HeldLease
 }): Effect.fn.Return<ReadonlyArray<string>, PrePushError, Repo | CheckoutServices | Scope.Scope> {
-  const { cwd, root, head, base, steps, draft } = input
+  const { cwd, root, head, base, steps, draft, lease } = input
   const placeOf = (place: { readonly cwd: string; readonly step: PrePushStep; readonly checkout: PushCheckout }) => ({
     ...place,
     root,
@@ -371,6 +454,7 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
         () => 0
       ) + 1,
     of: steps.length,
+    tmp: lease.tmp,
     capture: true
   })
   const attempted = yield* Effect.forEach(
@@ -380,13 +464,11 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   )
   const failures = A.filter(attempted, ({ result }) => result.code !== 0)
   if (!A.isReadonlyArrayNonEmpty(failures)) return ["The prospective merge passed the local checks."]
-  const fs = yield* FileSystem.FileSystem
-  const baseline = yield* fs.makeTempDirectoryScoped({ prefix: "beep-baseline-" })
-  yield* gitAt(cwd)(["clone", "--quiet", "--shared", "--no-checkout", "--no-tags", "--", cwd, baseline])
+  const baseline = yield* clonedInto({ from: cwd, into: lease.baseline })
   yield* gitAt(baseline)(["update-ref", "refs/remotes/origin/main", base])
   yield* gitAt(baseline)(["checkout", "--quiet", "--detach", base])
   yield* verifyPrePushWorkflows(baseline)
-  yield* installCheckout(baseline)
+  yield* installCheckout({ cwd: baseline, lease })
   yield* Console.log(`UNTOUCHED MAIN ${base} for draft exception ${draft.repair}`)
   return yield* Effect.forEach(
     failures,
@@ -420,12 +502,14 @@ export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
   cwd,
   root,
   head,
-  steps
+  steps,
+  tmp
 }: {
   readonly cwd: string
   readonly root: string
   readonly head: string
   readonly steps: ReadonlyArray<PrePushStep>
+  readonly tmp: string
 }): Effect.fn.Return<void, PrePushError, CheckoutServices> {
   yield* Effect.forEach(
     steps,
@@ -440,7 +524,8 @@ export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
         step,
         index: index + 1,
         of: steps.length,
-        checkout: "Merge"
+        checkout: "Merge",
+        tmp
       })
       if (answer.code !== 0)
         return yield* RepoError.make({ path: step.name, message: `${step.name} exited ${answer.code}` })
@@ -458,19 +543,22 @@ interface CheckoutUnderTest {
   readonly tree: string
   readonly destination: string
   readonly draft: O.Option<DraftEvidence>
+  readonly lease: HeldLease
+  readonly remote: string
+  readonly started: number
 }
 
 /** The checks of a prospective merge once it is checked out: the workflows, the install, the plan and its steps. */
 const checkCheckout = Effect.fn("PrePush.checkout")(function* (
   checkout: CheckoutUnderTest
 ): Effect.fn.Return<void, PrePushError, Repo | CheckoutServices | Scope.Scope> {
-  const { cwd, root, base, head, tree, destination, draft } = checkout
+  const { cwd, root, base, head, tree, destination, draft, lease } = checkout
   const fs = yield* FileSystem.FileSystem
   yield* verifyPrePushWorkflows(cwd)
-  yield* installCheckout(cwd)
+  yield* installCheckout({ cwd, lease })
   const steps = yield* prePushPlan({ cwd, base })
   if (O.isSome(draft)) {
-    const receipts = yield* checkDraftSteps({ cwd, root, head, base, steps, draft: draft.value })
+    const receipts = yield* checkDraftSteps({ cwd, root, head, base, steps, draft: draft.value, lease })
     yield* fs.writeFileString(
       draft.value.receipt,
       A.join(
@@ -488,8 +576,11 @@ const checkCheckout = Effect.fn("PrePush.checkout")(function* (
     yield* Console.log(`DRAFT ONLY ${destination}: head=${head} base=${base} tree=${tree}`)
     return
   }
-  yield* checkGreenSteps({ cwd, root, head, steps })
-  yield* Console.log(`PASS preflight ${destination}: head=${head} base=${base} tree=${tree}`)
+  yield* checkGreenSteps({ cwd, root, head, steps, tmp: lease.tmp })
+  const now = yield* Clock.currentTimeMillis
+  yield* Console.log(
+    passLine({ destination, head, base, tree, remote: checkout.remote, minutes: (now - checkout.started) / 60_000 })
+  )
 })
 
 const checkHead = Effect.fn("PrePush.head")(function* ({
@@ -498,6 +589,9 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   head,
   destination,
   via,
+  lease,
+  remote,
+  started,
   draft = O.none()
 }: {
   readonly root: string
@@ -505,11 +599,12 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   readonly head: string
   readonly destination: string
   readonly via: PushVia
+  readonly lease: HeldLease
+  readonly remote: string
+  readonly started: number
   readonly draft?: O.Option<DraftEvidence>
 }): Effect.fn.Return<void, PrePushError, Repo | CheckoutServices | Scope.Scope> {
-  const fs = yield* FileSystem.FileSystem
-  const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "beep-pre-push-" })
-  yield* gitAt(root)(["clone", "--quiet", "--shared", "--no-checkout", "--no-tags", "--", root, cwd])
+  const cwd = yield* clonedInto({ from: root, into: checkoutOf({ lease, head }) })
   yield* gitAt(cwd)(["update-ref", "refs/remotes/origin/main", base])
 
   // An isolated clone has none of this checkout's merge drivers. This is the merge GitHub would ordinarily make.
@@ -536,7 +631,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   yield* gitAt(cwd)(["checkout", "--quiet", "--detach", commit])
   yield* Console.log(`PREFLIGHT ${destination}: head=${head} base=${base} tree=${tree}`)
   // The push is one recorded run from here (the hook's own process is its tree's root), each step a part of it.
-  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft }).pipe(
+  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft, lease, remote, started }).pipe(
     recordedWhenGiven(
       RunStart.make({
         subject: RunSubject.cases.Push.make({ via, destination, head, base }),
@@ -572,12 +667,16 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
   // The push is one check run among the host's for its whole life, every step counted as it.
   yield* Effect.scoped(
     Effect.gen(function* () {
-      const base = yield* prePushBase({ cwd: repo.root, remote })
+      const started = yield* Clock.currentTimeMillis
+      const lease = yield* leased()
+      const base = yield* prePushBase({ cwd: repo.root, remote, ref: lease.ref })
       const unique = A.dedupeWith(heads, (first, second) => first.head === second.head)
       yield* Effect.forEach(
         unique,
         ({ head, destination }) =>
-          Effect.scoped(checkHead({ root: repo.root, base, head, destination, via: "Hook", draft })),
+          Effect.scoped(
+            checkHead({ root: repo.root, base, head, destination, via: "Hook", lease, remote, started, draft })
+          ),
         { concurrency: 1, discard: true }
       )
       const duplicates = A.filter(heads, (row) => !A.contains(unique, row))
@@ -609,8 +708,10 @@ export const preflight = Effect.fn("PrePush.preflight")(function* ({
   yield* Effect.scoped(
     Effect.gen(function* () {
       const head = yield* gitAt(repo.root)(["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`])
-      const base = yield* prePushBase({ cwd: repo.root, remote })
-      yield* checkHead({ root: repo.root, base, head, destination: ref, via: "Preflight" })
+      const started = yield* Clock.currentTimeMillis
+      const lease = yield* leased()
+      const base = yield* prePushBase({ cwd: repo.root, remote, ref: lease.ref })
+      yield* checkHead({ root: repo.root, base, head, destination: ref, via: "Preflight", lease, remote, started })
     }).pipe(asPush)
   )
 })

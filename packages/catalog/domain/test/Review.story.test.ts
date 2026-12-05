@@ -1316,6 +1316,23 @@ it.effect("when someone else decided the row first, the act is refused with whos
   )
 )
 it.effect(
+  "use mine: an act refused for a decision made since is sent again naming that decision as seen, and is taken over it",
+  () =>
+    story(
+      Story.given(life, staged),
+      Story.provide(CurrentActor, dana),
+      Story.when(act({ row: "row-12", step: "d1", saw: 0, flags: kept })),
+      ...recorded({ change: 1, by: "dana", step: "d1", flags: kept }, row12, "row-12"),
+      // Ana's screen showed row 12 empty: her act is refused, naming Dana's decision.
+      Story.provide(CurrentActor, ana),
+      Story.when(act({ row: "row-12", step: "a1", saw: 0, flags: leftOut })),
+      Story.rejected(DecidedSince.make({ by: "dana", change: 1 })),
+      // She has seen Dana's decision and keeps her own: the same act, now naming Dana's as what she saw, is taken.
+      Story.when(act({ row: "row-12", step: "a1", saw: 1, flags: leftOut })),
+      ...recorded({ change: 2, by: "ana", step: "a1", flags: leftOut }, row12, "row-12")
+    )
+)
+it.effect(
   "when the decision its sender saw was taken back and an older one is there again, the refusal says so: Ana leaves row 12 out, Dana keeps it and takes that back, and the admin, who has not received the undo, types a name",
   () =>
     story(

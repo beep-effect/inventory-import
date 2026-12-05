@@ -28,6 +28,8 @@ import { memberUsernames } from "./Username.config.ts"
  * @category constants
  */
 export const authPlugins = (input: {
+  /** The browser challenge configured for this website. */
+  readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
   readonly usernames: O.Option<UsernameClient>
   /** Where sign-in codes go; none offers no sign-in by code. */
@@ -35,6 +37,7 @@ export const authPlugins = (input: {
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
+  ...O.toArray(input.challenge),
   ...O.toArray(O.map(input.usernames, memberUsernames)),
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)

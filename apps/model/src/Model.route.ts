@@ -27,6 +27,7 @@ import { usernameServerPath } from "@inventory/access-domain/Username/UsernameSe
 import type { HostedModel } from "./HostedModel.schema.ts"
 import type { ApiSegment } from "./HostedModel.schema.ts"
 import { ModelAddress } from "./HostedModel.schema.ts"
+import { serveMemberRequest } from "./Session.layer.ts"
 
 /** The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends. */
 export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
@@ -51,5 +52,6 @@ export const routeByModel = Effect.fnUntraced(function* (
   const served = O.flatMap(url, (url) => S.decodeOption(ModelAddress)(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
-  return yield* hosted[model][api].fetch
+  const fetch = hosted[model][api].fetch
+  return yield* api === "member" ? serveMemberRequest({ model, fetch }) : fetch
 })
