@@ -497,3 +497,14 @@ sets its default to false at `bab7f6685`. Its hosted result and landing were pen
 The [root laws on the merge commit](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678248963)
 also reproduced the refusal at `TableRowParity.test.ts:24`. [#1296](https://github.com/beep-effect/inventory-import/pull/1296)
 corrects that helper. Its result is tracked with the [item-field trial](2026-12-05-item-field-5.md#sixth-trial-score).
+
+[Auth test repair #1315](https://github.com/beep-effect/inventory-import/pull/1315) starts recording logs before the handler is built and keeps recording through sign-in. The test still checks both warnings, silence at Error level and redaction.
+[Example repair #1318](https://github.com/beep-effect/inventory-import/pull/1318) replaces all ten stale imports at `045a3a57`.
+Its [dedicated hosted job](https://github.com/beep-effect/inventory-import/actions/runs/47526904634/job/145695358014) was queued.
+
+The remaining package shard failed on the same two tasks on both revisions. The access host typecheck flagged
+an immediately invoked `Effect.fnUntraced` at `BrowserHandoff.config.ts:100`. #1289 changes it to `Effect.gen`.
+The access web lint rejected `border-t` and `pt-4` on the collapsible in `BrowserHandoff.component.tsx:77`.
+The orchestrator received that finding for the browser-handoff owner.
+[First-parent package job](https://github.com/beep-effect/inventory-import/actions/runs/47521358817/job/145678223553) ·
+[#1286 main package job](https://github.com/beep-effect/inventory-import/actions/runs/47521367314/job/145678249067)
