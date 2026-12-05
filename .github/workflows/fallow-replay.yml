@@ -1,4 +1,4 @@
-name: Compare Cloudflare account selection on matched workstation fixtures
+name: Measure the plan merge driver with real Git file fixtures
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [f693e072e43e771f22772b75dc03038d20d1ada0, 016aba99bf0337dc526696344ea250e8166ef23c]
+        source: [89c5d026719d660f007cd34a4b27e7a90a3f8040, 45e321d70c71c144954199c3a38ebb44cdb128f4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,12 +29,12 @@ jobs:
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/InfraSetup.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Infra/InfraSetup.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+        run: bun run test test/Conflicts.test.ts test/PlanMerge.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Conflicts/Driver.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: cloudflare-accounts-${{ matrix.source }}
+          name: plan-driver-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
             ${{ runner.temp }}/laws/coverage-final.json
