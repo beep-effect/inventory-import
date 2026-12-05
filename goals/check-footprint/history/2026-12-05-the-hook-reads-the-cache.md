@@ -12,7 +12,7 @@ read the shared cache, write nothing. It is built on the hook's lease folder of 
 ([the hook cleans up](2026-12-05-the-hook-cleans-up.md), pull request 1149) and changes none of its leases, sweep or
 process marks.
 
-## Where the cache was, and where it is now
+## First implementation
 
 - **The shared cache** is the folder the workstation's shell names in `TURBO_CACHE_DIR` (set in the login shell's
   environment and in the session's `environment.d`), which `bun run check` reads and writes. Turbo takes it from the
@@ -66,7 +66,7 @@ written again from it.
 - **The hash experiment of the constraints** is not needed: no task's inputs were narrowed and no task was made
   cacheable.
 
-## What the tests hold
+## Checks on the first implementation
 
 `test/PrePushPlan.test.ts`: a step's environment names the shared folder with `local:r`, and the step's process sees
 exactly that (the shell's `TURBO_CACHE_DIR=/shared` reaches it read only); without one it sees `local:rw` and no
@@ -75,7 +75,7 @@ stand-in steps, two writing run summaries and one not, answers the summed counts
 REPLAYED line per summarising step. `CheckRecorder.test.ts` and `PrePushLeases.test.ts` pass unchanged. Run one file
 at a time on the workstation: 17, 18 and 23 tests passed; the CLI's `tsrs -p tsconfig.test.json` passed.
 
-## Not verified
+## Before the hosted acceptance run
 
 - **The acceptance line on the host**, which needs a real push: the shared folder's newest file before and after one
   hooked push or `ci preflight`, and the receipt's REPLAYED line. Not run: the workstation's baseline forbade a full
@@ -84,3 +84,9 @@ at a time on the workstation: 17, 18 and 23 tests passed; the CLI's `tsrs -p tsc
   above shows it.
 - How many tasks a push replays now. The audit's reading of the nine pushes (193 to 230 of about 585 cacheable) is
   the estimate; step 13 measures it.
+
+## Hosted replay and restore manifests
+
+On head `e2a7b6666` and base `451752d84`, the hosted preflight passed in 51 minutes 27 seconds. It replayed both seeded package lint tasks, two of 440 tasks overall. The before and after manifests contained the same six paths and sizes. Both hit entries’ `-manifest.json` files had newer modification times, so the no-write check failed. [Run and evidence](https://github.com/beep-effect/inventory-import/actions/runs/47509227755).
+
+Turbo 2.11.13 replaces the restore manifest when it extracts a local archive. The hook now gives each checkout a cache directory in the lease with links to the shared archives and their duration metadata. Turbo creates the restore manifests there. A focused regression test checks the archive and metadata are readable and that writing a restore manifest leaves the original intact. The full hosted check still requires a real replay, a successful preflight and an unchanged shared cache.

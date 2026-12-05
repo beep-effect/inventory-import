@@ -52,17 +52,12 @@ import {
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { checkGreenSteps, draftVerdict } from "../src/commands/Ci/PrePush.task.ts"
-import {
-  PushCache,
-  pushCacheEnv,
-  pushCacheOf,
-  pushReplayLine,
-  stepReplayLine
-} from "../src/commands/Ci/PrePushCache.schema.ts"
+import { PushCache, pushCacheOf, pushReplayLine, stepReplayLine } from "../src/commands/Ci/PrePushCache.schema.ts"
 import type { PrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
 import {
   CurrentPush,
   asPush,
+  prepareStepCache,
   prePushPlan,
   prePushStepEnv,
   prePushStepLine,
@@ -381,7 +376,7 @@ describe("a step's environment", () => {
         tmp: "/cache/beep/t/k3",
         push: O.some(push),
         recordedBy: { BEEP_CHECK_RECORD: "0" },
-        cache: PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" })
+        cacheEnv: { TURBO_CACHE: "local:r", TURBO_CACHE_DIR: "/cache/beep/t/k3/turbo-test" }
       })
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
@@ -392,7 +387,7 @@ describe("a step's environment", () => {
       BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json",
       BEEP_CHECK_RECORD: "0",
       TURBO_CACHE: "local:r",
-      TURBO_CACHE_DIR: "/people/u/.cache/beep/turbo"
+      TURBO_CACHE_DIR: "/cache/beep/t/k3/turbo-test"
     })
   })
 
@@ -404,13 +399,33 @@ describe("a step's environment", () => {
     expect(pushCacheOf(O.some(".cache/turbo"))).toEqual(PushCache.cases.Own.make({}))
     expect(pushCacheOf(O.some(""))).toEqual(PushCache.cases.Own.make({}))
     expect(pushCacheOf(O.none())).toEqual(PushCache.cases.Own.make({}))
-    // Read only: turbo's `local:r` reads the folder and writes no result to it.
-    expect(pushCacheEnv(PushCache.cases.Shared.make({ folder: "/people/u/.cache/beep/turbo" }))).toEqual({
-      TURBO_CACHE: "local:r",
-      TURBO_CACHE_DIR: "/people/u/.cache/beep/turbo"
-    })
-    expect(pushCacheEnv(PushCache.cases.Own.make({}))).toEqual({ TURBO_CACHE: "local:rw" })
   })
+
+  it.effect(
+    "reads the seeded archive and metadata while restore manifests stay private to the lease",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const hash = "1234567890abcdef"
+      yield* inTree(
+        {
+          [`shared/${hash}.tar.zst`]: "archive",
+          [`shared/${hash}-meta.json`]: "duration",
+          [`shared/${hash}-manifest.json`]: "original"
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          const shared = repo.join(repo.root, "shared")
+          const env = yield* prepareStepCache(repo.root).pipe(withEnvironment({ TURBO_CACHE_DIR: shared }))
+          const view = env["TURBO_CACHE_DIR"]
+          expect(yield* fs.readFileString(`${view}/${hash}.tar.zst`)).toBe("archive")
+          expect(yield* fs.readFileString(`${view}/${hash}-meta.json`)).toBe("duration")
+          expect(yield* fs.exists(`${view}/${hash}-manifest.json`)).toBe(false)
+          yield* fs.writeFileString(`${view}/${hash}-manifest.json`, "restored")
+          expect(yield* fs.readFileString(`${shared}/${hash}-manifest.json`)).toBe("original")
+        })
+      )
+    })
+  )
 
   it.effect(
     "reaches the step's process with the shell's turbo cache read only and nothing of the shell's widths",
@@ -446,7 +461,7 @@ describe("a step's environment", () => {
         BEEP_VITEST_CEILING: "2",
         TURBO_CONCURRENCY: null,
         TURBO_CACHE: "local:r",
-        TURBO_CACHE_DIR: "/shared",
+        TURBO_CACHE_DIR: expect.stringContaining(`${said.root}/turbo-`),
         VITEST_MAX_WORKERS: null
       })
     })

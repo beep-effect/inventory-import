@@ -26,8 +26,7 @@ import { tierTasks } from "../Check/CheckTier.schema.ts"
 import { Ceilings, PushHost, ceilingsEnv, ceilingsWords, hostRunEnv } from "../Check/HostBudget.schema.ts"
 import { HostBudget } from "../Check/HostBudget.service.ts"
 import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
-import type { PushCache } from "./PrePushCache.schema.ts"
-import { pushCacheEnv, pushCacheOf } from "./PrePushCache.schema.ts"
+import { PushCache, pushCacheOf } from "./PrePushCache.schema.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 import { plannedWorkflows } from "./PrePushWorkflows.data.ts"
@@ -147,6 +146,37 @@ export const prePushCache = Effect.fn("PrePush.cache")(function* (): Effect.fn.R
 })
 
 /**
+ * Prepares one cache directory for a checkout's steps. Turbo replaces restore manifests even on a read-only hit.
+ * Only archives and their duration metadata are linked from the shared cache. Restored manifests stay in the lease.
+ *
+ * @category programs
+ */
+export const prepareStepCache = Effect.fn("PrePush.prepareStepCache")(function* (
+  tmp: string
+): Effect.fn.Return<
+  Readonly<Record<string, string>>,
+  Config.ConfigError | PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  const cache = yield* prePushCache()
+  if (PushCache.guards.Own(cache)) {
+    const own: Readonly<Record<string, string>> = { TURBO_CACHE: "local:rw" }
+    return own
+  }
+  const fs = yield* FileSystem.FileSystem
+  const folder = yield* fs.makeTempDirectory({ directory: tmp, prefix: "turbo-" })
+  const names = yield* fs
+    .readDirectory(cache.folder)
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
+  const artifacts = A.filter(names, (name) => /^[a-f0-9]{16}(?:\.tar\.zst|-meta\.json)$/.test(name))
+  yield* Effect.forEach(artifacts, (name) => fs.symlink(`${cache.folder}/${name}`, `${folder}/${name}`), {
+    concurrency: 8,
+    discard: true
+  })
+  return { TURBO_CACHE: "local:r", TURBO_CACHE_DIR: folder }
+})
+
+/**
  * A step's environment: its own variables, its ceilings, the push's host variables, the recording that measures it,
  * the push's cache policy, the lease's short TMPDIR and the clone's home. The last three take precedence.
  *
@@ -158,13 +188,13 @@ export const prePushStepEnv = (input: {
   readonly tmp: string
   readonly push: O.Option<PushHost>
   readonly recordedBy: Readonly<Record<string, string>>
-  readonly cache: PushCache
+  readonly cacheEnv: Readonly<Record<string, string>>
 }): Readonly<Record<string, string>> => ({
   ...input.step.env,
   ...O.match(O.fromNullishOr(input.step.ceilings), { onNone: () => ({}), onSome: ceilingsEnv }),
   ...O.match(input.push, { onNone: () => ({}), onSome: (push) => push.env }),
   ...input.recordedBy,
-  ...pushCacheEnv(input.cache),
+  ...input.cacheEnv,
   TMPDIR: input.tmp,
   HOME: input.home
 })
@@ -418,11 +448,13 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   cwd,
   step,
   tmp,
+  cacheEnv,
   capture = false
 }: {
   readonly cwd: string
   readonly step: PrePushStep
   readonly tmp: string
+  readonly cacheEnv?: Readonly<Record<string, string>>
   readonly capture?: boolean
 }): Effect.fn.Return<
   PrePushProcessResult,
@@ -442,13 +474,13 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   yield* fs.makeDirectory(home, { recursive: true })
   // The step is counted as the push it is part of, and reads the host's budget file, both named to it by path.
   const push = yield* CurrentPush
-  const cache = yield* prePushCache()
+  const prepared = cacheEnv ?? (yield* prepareStepCache(tmp))
   yield* Console.log(prePushStepLine({ step, push }))
   const answer = yield* prePushProcess({
     cwd: step.directory === undefined ? cwd : `${cwd}/${step.directory}`,
     command: "bun",
     args: step.args,
-    env: prePushStepEnv({ step, home, tmp, push, recordedBy, cache }),
+    env: prePushStepEnv({ step, home, tmp, push, recordedBy, cacheEnv: prepared }),
     live: !capture,
     // The guard ends the step if the push is killed outright.
     guarded: true

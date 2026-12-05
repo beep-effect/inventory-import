@@ -44,7 +44,14 @@ import type { HeldLease } from "./PrePushLeases.schema.ts"
 import { checkoutOf, sweepLines } from "./PrePushLeases.schema.ts"
 import { PrePushLeases } from "./PrePushLeases.service.ts"
 import type { PrePushStep } from "./PrePushPlan.task.ts"
-import { asPush, prePushCache, prePushPlan, runPrePushStep, verifyPrePushWorkflows } from "./PrePushPlan.task.ts"
+import {
+  asPush,
+  prepareStepCache,
+  prePushCache,
+  prePushPlan,
+  runPrePushStep,
+  verifyPrePushWorkflows
+} from "./PrePushPlan.task.ts"
 import type { PrePushProcessResult } from "./PrePushProcess.task.ts"
 import { mustPrePushProcess, prePushProcess } from "./PrePushProcess.task.ts"
 
@@ -263,6 +270,7 @@ interface StepPlace {
   readonly index: number
   readonly of: number
   readonly checkout: PushCheckout
+  readonly cacheEnv: Readonly<Record<string, string>>
   readonly tmp: string
   readonly capture?: boolean
 }
@@ -328,7 +336,13 @@ const recordedStep = Effect.fnUntraced(function* (
   const cache = yield* prePushCache()
   const before = yield* fs.readDirectory(`${cwd}/.turbo/runs`).pipe(Effect.orElseSucceed(() => A.empty<string>()))
   const counted = Effect.gen(function* () {
-    const answer = yield* runPrePushStep({ cwd, step, tmp: place.tmp, capture: place.capture === true })
+    const answer = yield* runPrePushStep({
+      cwd,
+      step,
+      tmp: place.tmp,
+      cacheEnv: place.cacheEnv,
+      capture: place.capture === true
+    })
     const counts = yield* newCounts({ cwd, before })
     if (O.isSome(counts)) yield* Console.log(stepReplayLine({ step: step.name, counts: counts.value, cache }))
     return { answer, counts }
@@ -452,7 +466,13 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   readonly lease: HeldLease
 }): Effect.fn.Return<ReadonlyArray<string>, PrePushError, Repo | CheckoutServices | Scope.Scope> {
   const { cwd, root, head, base, steps, draft, lease } = input
-  const placeOf = (place: { readonly cwd: string; readonly step: PrePushStep; readonly checkout: PushCheckout }) => ({
+  const cacheEnv = yield* prepareStepCache(lease.tmp)
+  const placeOf = (place: {
+    readonly cwd: string
+    readonly step: PrePushStep
+    readonly checkout: PushCheckout
+    readonly cacheEnv: Readonly<Record<string, string>>
+  }) => ({
     ...place,
     root,
     head,
@@ -468,7 +488,7 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   const attempted = yield* Effect.forEach(
     steps,
     (step) =>
-      recordedStep(placeOf({ cwd, step, checkout: "Merge" })).pipe(
+      recordedStep(placeOf({ cwd, step, checkout: "Merge", cacheEnv })).pipe(
         Effect.map((outcome) => ({ step, result: outcome.answer }))
       ),
     { concurrency: 1 }
@@ -480,6 +500,7 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   yield* gitAt(baseline)(["checkout", "--quiet", "--detach", base])
   yield* verifyPrePushWorkflows(baseline)
   yield* installCheckout({ cwd: baseline, lease })
+  const controlCache = yield* prepareStepCache(lease.tmp)
   yield* Console.log(`UNTOUCHED MAIN ${base} for draft exception ${draft.repair}`)
   return yield* Effect.forEach(
     failures,
@@ -490,7 +511,7 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
       readonly step: PrePushStep
       readonly result: PrePushProcessResult
     }): Effect.fn.Return<string, PrePushError, CheckoutServices> {
-      const control = yield* recordedStep(placeOf({ cwd: baseline, step, checkout: "Main" }))
+      const control = yield* recordedStep(placeOf({ cwd: baseline, step, checkout: "Main", cacheEnv: controlCache }))
       return yield* Effect.fromResult(
         draftVerdict({ step, base, merged: { cwd, result }, main: { cwd: baseline, result: control.answer } })
       )
@@ -524,6 +545,7 @@ export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
   readonly steps: ReadonlyArray<PrePushStep>
   readonly tmp: string
 }): Effect.fn.Return<O.Option<TurboCounts>, PrePushError, CheckoutServices> {
+  const cacheEnv = yield* prepareStepCache(tmp)
   const counts = yield* Effect.forEach(
     steps,
     Effect.fnUntraced(function* (
@@ -538,6 +560,7 @@ export const checkGreenSteps = Effect.fn("PrePush.greenSteps")(function* ({
         index: index + 1,
         of: steps.length,
         checkout: "Merge",
+        cacheEnv,
         tmp
       })
       if (outcome.answer.code !== 0)

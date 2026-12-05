@@ -121,17 +121,6 @@ export const pushCacheOf = (variable: O.Option<string>): PushCache =>
   })
 
 /**
- * What a step's turbo is told of its cache: the shared folder, read only (`TURBO_CACHE=local:r`), or the clone's own
- * folder, read and written as before.
- *
- * @category converting
- */
-export const pushCacheEnv: (cache: PushCache) => Readonly<Record<string, string>> = PushCache.match({
-  Shared: ({ folder }) => ({ TURBO_CACHE: "local:r", TURBO_CACHE_DIR: folder }),
-  Own: () => ({ TURBO_CACHE: "local:rw" })
-})
-
-/**
  * Turbo's counts of several run summaries, summed; none when there are none.
  *
  * @category getters
