@@ -54,6 +54,8 @@ const readStored = S.decodeUnknownResult(StoredTheme)
  * which the pre-paint script (`public/theme-init.js`) does not read, and every choice already stored would be lost.
  * The browser's storage may refuse (a private window, blocked site data, a full disk): a refused read is light, and a
  * refused write lasts until reload.
+ *
+ * @category constants
  */
 export const theme: Atom.Writable<Theme> = Atom.writable(
   () =>
@@ -76,7 +78,11 @@ const deviceDark: Atom.Atom<boolean> = Atom.readable((get) => {
   return query.matches
 })
 
-/** The theme the page shows: the person's choice, or the device's when they chose System. */
+/**
+ * The theme the page shows: the person's choice, or the device's when they chose System.
+ *
+ * @category constants
+ */
 export const resolvedTheme: Atom.Atom<Resolved> = Atom.readable((get) => {
   const chosen = get(theme)
   return Theme.is.System(chosen) ? (get(deviceDark) ? Theme.Enum.Dark : Theme.Enum.Light) : chosen
@@ -85,6 +91,8 @@ export const resolvedTheme: Atom.Atom<Resolved> = Atom.readable((get) => {
 /**
  * Puts the theme on the page (the class on <html>, the bar colour) whenever it changes, while mounted. Mounted only by
  * `ThemeProvider`.
+ *
+ * @category constants
  */
 export const themeOnPage: Atom.Atom<void> = Atom.readable((get) => {
   get.subscribe(

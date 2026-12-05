@@ -13,13 +13,21 @@ import * as O from "effect/Option"
 
 import { leavingApp } from "./Route.data.ts"
 
-/** The current path and query as one string, as the browser holds them now. */
+/**
+ * The current path and query as one string, as the browser holds them now.
+ *
+ * @category getters
+ */
 export const addressNow = (): string => `${window.location.pathname}${window.location.search}`
 
 // Told when `navigate` changes the address: the address atom, while something reads it.
 let followers: ReadonlyArray<() => void> = []
 
-/** Tells `follow` each time `navigate` changes the address, until the function it answers is called. */
+/**
+ * Tells `follow` each time `navigate` changes the address, until the function it answers is called.
+ *
+ * @category programs
+ */
 export const followNavigate = (follow: () => void): (() => void) => {
   followers = [...followers, follow]
   return () => {
@@ -27,7 +35,11 @@ export const followNavigate = (follow: () => void): (() => void) => {
   }
 }
 
-/** Goes to an address inside the app without a page load. `replace` keeps the back button on the previous screen. */
+/**
+ * Goes to an address inside the app without a page load. `replace` keeps the back button on the previous screen.
+ *
+ * @category programs
+ */
 export const navigate: {
   (options: { readonly replace: boolean }): (to: string) => void
   (to: string, options: { readonly replace: boolean }): void
@@ -38,7 +50,11 @@ export const navigate: {
   for (const follow of followers) follow()
 })
 
-/** Leaves the app for `to` with a page load, on purpose: nothing asks before the page goes. */
+/**
+ * Leaves the app for `to` with a page load, on purpose: nothing asks before the page goes.
+ *
+ * @category programs
+ */
 export const leaveApp = (to: string): void => {
   window.dispatchEvent(new Event(leavingApp))
   window.location.assign(to)
@@ -57,6 +73,8 @@ type InternalLink = {
 /**
  * What a link inside the app takes: the address, and a click that goes there without a page load. A click with a
  * modifier key is left to the browser, so "open in a new tab" still works.
+ *
+ * @category constructors
  */
 export const linkTo: {
   (after: O.Option<() => void>): (to: string) => InternalLink

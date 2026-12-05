@@ -108,6 +108,8 @@ const optionsOf: {
  * What one list works out from the columns and the rows it is given: the table's config and its column definitions,
  * each made again only when what it is made from changes, so the vendored table keeps its state (its sort, its page,
  * an open row) while the page around it is drawn again.
+ *
+ * @category constructors
  */
 export const makeList = <Row extends RowData>(input: ListInput<Row>) => {
   // The column without a width takes the room the others leave, never less than `leastFlexible`: only then does

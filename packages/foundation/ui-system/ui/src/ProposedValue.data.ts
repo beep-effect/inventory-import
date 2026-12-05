@@ -6,7 +6,11 @@
 
 import type { ChangeState } from "./values/ChangeState.value.ts"
 
-/** How a chip's state is read aloud before its value. */
+/**
+ * How a chip's state is read aloud before its value.
+ *
+ * @category constants
+ */
 export const changeStateWords: Readonly<Record<Exclude<ChangeState, "Applied">, string>> = {
   Proposed: "proposed",
   Accepted: "accepted"

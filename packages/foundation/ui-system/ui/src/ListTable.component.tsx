@@ -73,6 +73,8 @@ const drawing: ListDrawing = {
 /**
  * A list the page already holds, as a data table the person sorts from its headings, searches, filters by the
  * values a column has, and narrows to the columns they want; on a page as narrow as a phone, the same rows as cards.
+ *
+ * @category constructors
  */
 export function ListTable<Row extends RowData>({ maxWidth = Number.POSITIVE_INFINITY, ...props }: ListTableProps<Row>) {
   return (

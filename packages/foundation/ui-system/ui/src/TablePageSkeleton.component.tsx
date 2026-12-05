@@ -23,7 +23,11 @@ export type TablePageSkeletonProps = {
   readonly views?: number
 }
 
-/** A page that is a header and a table, while its code or its rows are on their way. */
+/**
+ * A page that is a header and a table, while its code or its rows are on their way.
+ *
+ * @category constructors
+ */
 export function TablePageSkeleton(props: TablePageSkeletonProps) {
   return (
     <div className="flex h-full flex-col" aria-busy="true">

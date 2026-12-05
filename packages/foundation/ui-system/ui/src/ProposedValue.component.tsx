@@ -32,6 +32,8 @@ export type ProposedValueSourceProps = {
  * The mark beside a proposed value that says who is behind it, with the words on hover and for a screen reader: a
  * sparkle for a model, a question mark for a suggestion whose source the caller did not name, and screen-reader text alone for a
  * fixed rule or a person's proposal. The caller can replace the default screen-reader text and optionally the hover tip.
+ *
+ * @category constructors
  */
 export function ProposedValueSource(props: ProposedValueSourceProps) {
   const source = O.fromUndefinedOr(props.source)
@@ -80,6 +82,8 @@ export type ProposedValueChipProps = {
  * The new value of a change, in one of its states. `Proposed` is not applied yet: an outlined chip, no colour.
  * `Accepted` is what the person took: green with a tick. Never colour alone: the outline, the tick and the hidden
  * word differ too.
+ *
+ * @category constructors
  */
 export function ProposedValueChip(props: ProposedValueChipProps) {
   return O.exists(O.fromUndefinedOr(props.state), ChangeState.is.Accepted) ? (
@@ -123,6 +127,8 @@ export type ProposedValueProps = {
  * `state` picks the look a review table uses: `Proposed` waits for the person (an outlined chip after an arrow),
  * `Applied` is in force (plain, with a check). With `state`, the value carries its source's mark (`ProposedValueSource`): a
  * sparkle only when the caller says a model made it.
+ *
+ * @category constructors
  */
 export function ProposedValue(props: ProposedValueProps) {
   const mark = props.source === undefined ? null : <ProposedValueSource source={props.source} />

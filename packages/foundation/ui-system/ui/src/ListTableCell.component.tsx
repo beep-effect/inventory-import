@@ -45,7 +45,11 @@ const faces: Readonly<Record<ListTableCellLook, string>> = {
   Plain: "block truncate"
 }
 
-/** One cell of a held list's column that has a value. */
+/**
+ * One cell of a held list's column that has a value.
+ *
+ * @category constructors
+ */
 export function ListTableCell(props: ListTableCellProps) {
   const hover = O.orElse(props.title, () => O.liftPredicate(props.content, P.isString))
   return (
@@ -66,7 +70,11 @@ export type ListTableCellHeaderProps<Row extends RowData> = {
   readonly align: "right" | undefined
 }
 
-/** The sortable heading of a held list's column that has a value. */
+/**
+ * The sortable heading of a held list's column that has a value.
+ *
+ * @category constructors
+ */
 export function ListTableCellHeader<Row extends RowData>(props: ListTableCellHeaderProps<Row>) {
   return <DataTableColumnHeader column={props.column} className={props.align === "right" ? "justify-end" : undefined} />
 }

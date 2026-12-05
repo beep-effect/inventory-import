@@ -25,6 +25,8 @@ export type PageHeaderProps = { readonly children: React.ReactNode }
  * The top of a screen: its content (the job as the `h1`, one grey line of facts under it) and the actions at the
  * right. The content asks for 15rem before the actions may sit beside it: on a phone the actions go under it instead
  * of cutting the title short.
+ *
+ * @category constructors
  */
 export function PageHeader(props: PageHeaderProps) {
   return (
@@ -41,7 +43,11 @@ export function PageHeader(props: PageHeaderProps) {
  */
 export type PageHeaderContentProps = { readonly children: React.ReactNode }
 
-/** The column that holds the title and its line, beside the actions while there is room. */
+/**
+ * The column that holds the title and its line, beside the actions while there is room.
+ *
+ * @category constructors
+ */
 export function PageHeaderContent(props: PageHeaderContentProps) {
   return (
     <div data-slot="page-header-content" className="min-w-0 flex-1 basis-60">
@@ -57,7 +63,11 @@ export function PageHeaderContent(props: PageHeaderContentProps) {
  */
 export type PageHeaderTitleProps = { readonly children: React.ReactNode }
 
-/** The page's `h1`: the job ("Review records"), never the file name. */
+/**
+ * The page's `h1`: the job ("Review records"), never the file name.
+ *
+ * @category constructors
+ */
 export function PageHeaderTitle(props: PageHeaderTitleProps) {
   return (
     <h1 data-slot="page-header-title" className="truncate text-xl font-semibold tracking-tight">
@@ -78,6 +88,8 @@ export type PageHeaderLineProps = { readonly children?: React.ReactNode; readonl
  * line holds its place, so the table under it does not move when the facts arrive. Where the page has a phone's room
  * (`isNarrow`) the line wraps, so who, when and what was fixed are all read; with more room it stays one line, cut
  * short at the edge.
+ *
+ * @category constructors
  */
 export function PageHeaderLine({ children, loading = false }: PageHeaderLineProps) {
   const narrow = useAtomValue(isNarrow)
@@ -106,7 +118,11 @@ export function PageHeaderLine({ children, loading = false }: PageHeaderLineProp
  */
 export type PageHeaderActionsProps = { readonly children: React.ReactNode }
 
-/** The actions at the right of the title, or under it on a phone. */
+/**
+ * The actions at the right of the title, or under it on a phone.
+ *
+ * @category constructors
+ */
 export function PageHeaderActions(props: PageHeaderActionsProps) {
   return (
     <div data-slot="page-header-actions" className="flex flex-wrap items-center gap-2">
@@ -129,6 +145,8 @@ export type PageHeaderSkeletonProps = {
 /**
  * A page's top while the page's code is on its way, drawn with the header's own parts: its title (a bar when even
  * that depends on data), the grey line while it loads and the place of an action.
+ *
+ * @category constructors
  */
 export function PageHeaderSkeleton(props: PageHeaderSkeletonProps) {
   return (

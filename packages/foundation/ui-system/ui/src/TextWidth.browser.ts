@@ -60,6 +60,8 @@ type TextWidthOptions = { readonly medium: boolean; readonly mono: boolean }
 /**
  * The width of `text` in the table's face: the text face, or the mono face a SKU is set in; `medium` is the weight
  * a proposed value's chip uses. The same text is measured once.
+ *
+ * @category getters
  */
 export const textWidth: {
   (options: TextWidthOptions): (text: string) => number

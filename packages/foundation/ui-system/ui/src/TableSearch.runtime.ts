@@ -126,7 +126,11 @@ interface BoxScoped {
   readonly clear: () => void
 }
 
-/** Builds the search controller used by the mounted table search field. */
+/**
+ * Builds the search controller used by the mounted table search field.
+ *
+ * @category constructors
+ */
 export const makeBox: {
   (registry: AtomRegistry.AtomRegistry): (input: { readonly fieldId: string; readonly table: Searched }) => BoxScoped
   (input: { readonly fieldId: string; readonly table: Searched }, registry: AtomRegistry.AtomRegistry): BoxScoped

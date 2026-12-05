@@ -32,7 +32,11 @@ export type StatusPillProps = {
   readonly className?: string
 }
 
-/** A small status label. Colour is never the only signal: always pass words, and an icon where it helps. */
+/**
+ * A small status label. Colour is never the only signal: always pass words, and an icon where it helps.
+ *
+ * @category constructors
+ */
 export function StatusPill(props: StatusPillProps) {
   return (
     <span

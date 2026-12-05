@@ -53,6 +53,8 @@ export type AgentRunProps = {
 /**
  * The visible record of a run: who ran it, then one line per step, each opening to show its input and output.
  * It is a log the person can audit, not a chat. `producer` says which path made the result ("AI" or "Rules").
+ *
+ * @category constructors
  */
 export function AgentRun(props: AgentRunProps) {
   const running = A.some(props.steps, (step) => RunStatus.is.Running(step.status))

@@ -22,7 +22,11 @@ export const readBrowserDateText = (text: string): O.Option<DateTime.Utc> => dec
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
-/** A moment from the server, decoded where its payload is read, as the person's own date and time. */
+/**
+ * A moment from the server, decoded where its payload is read, as the person's own date and time.
+ *
+ * @category formatting
+ */
 export const when = (at: DateTime.Utc): string => DateTime.formatIntl(at, dateTime)
 
 const dayTime = new Intl.DateTimeFormat(undefined, {
@@ -41,7 +45,11 @@ const isThisYear: {
   return year(at) === year(now)
 })
 
-/** A date and time for a table column: the year is left out while it is this year ("Nov 14, 5:28 AM"). */
+/**
+ * A date and time for a table column: the year is left out while it is this year ("Nov 14, 5:28 AM").
+ *
+ * @category formatting
+ */
 export const whenShort: {
   (now: DateTime.Utc): (at: DateTime.Utc) => string
   (at: DateTime.Utc, now: DateTime.Utc): string
@@ -52,7 +60,11 @@ export const whenShort: {
 const dayOnly = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const dayAndYear = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
 
-/** A moment as the person's own date, for a column too narrow for the time. The year shows once it is not this one. */
+/**
+ * A moment as the person's own date, for a column too narrow for the time. The year shows once it is not this one.
+ *
+ * @category formatting
+ */
 export const day: typeof whenShort = dual(2, (at: DateTime.Utc, now: DateTime.Utc): string =>
   DateTime.formatIntl(at, isThisYear(at, now) ? dayOnly : dayAndYear)
 )

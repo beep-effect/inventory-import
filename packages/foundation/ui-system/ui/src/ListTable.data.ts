@@ -4,7 +4,11 @@
  * @packageDocumentation
  */
 
-/** The page sizes a held list offers; the second is where it starts. */
+/**
+ * The page sizes a held list offers; the second is where it starts.
+ *
+ * @category constants
+ */
 export const pageSizes = [25, 50, 100, 200] as const
 
 /**
@@ -14,7 +18,11 @@ export const pageSizes = [25, 50, 100, 200] as const
  */
 export const maxSearch = 200
 
-/** The page's gutters on a desk (sm:px-9) and the frame's border: what the table's columns cannot use of the page. */
+/**
+ * The page's gutters on a desk (sm:px-9) and the frame's border: what the table's columns cannot use of the page.
+ *
+ * @category constants
+ */
 export const chrome = 36 * 2 + 2
 
 /**

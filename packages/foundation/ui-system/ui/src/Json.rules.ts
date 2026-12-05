@@ -15,13 +15,25 @@ import type * as SchemaAST from "effect/SchemaAST"
 const codec = S.fromJsonString(S.Unknown)
 const encodeJson = S.encodeResult(codec)
 
-/** Encodes JSON text for callers that can recover from an encoding failure. */
+/**
+ * Encodes JSON text for callers that can recover from an encoding failure.
+ *
+ * @category converting
+ */
 export const stringifyResult = (value: object | null) => encodeJson(value)
 
-/** JSON text for browser state and cells, preserving property order and omitted optional values. */
+/**
+ * JSON text for browser state and cells, preserving property order and omitted optional values.
+ *
+ * @category converting
+ */
 export const stringify = (value: object | null): string => Result.getOrThrowWith(stringifyResult(value), identity)
 
-/** Reads JSON as an Effect for the caller to run at its browser boundary. */
+/**
+ * Reads JSON as an Effect for the caller to run at its browser boundary.
+ *
+ * @category converting
+ */
 export const parse: {
   (input: string, options?: SchemaAST.ParseOptions): Effect.Effect<unknown, S.SchemaError>
   (options?: SchemaAST.ParseOptions): (input: string) => Effect.Effect<unknown, S.SchemaError>
