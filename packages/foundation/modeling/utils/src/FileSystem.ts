@@ -1,4 +1,4 @@
-// Vendored from beep-effect a184c5ba4bb8:packages/foundation/modeling/utils/src/FileSystem.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect 3f1d4f9d589e:packages/foundation/modeling/utils/src/FileSystem.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * A module containing utilities for interacting with the file system.
  *

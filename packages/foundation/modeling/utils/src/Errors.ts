@@ -1,4 +1,4 @@
-// Vendored from beep-effect a184c5ba4bb8:packages/foundation/modeling/utils/src/Errors.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect 3f1d4f9d589e:packages/foundation/modeling/utils/src/Errors.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Error-channel mapping helpers for dual `Effect.mapError` wrappers.
  *

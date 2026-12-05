@@ -1,4 +1,4 @@
-// Vendored from beep-effect a184c5ba4bb8:packages/foundation/modeling/utils/test/Errors.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect 3f1d4f9d589e:packages/foundation/modeling/utils/test/Errors.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { it } from "@effect/vitest";
 import { Err } from "@beep/utils";
 import { describe, expect } from "@effect/vitest";
