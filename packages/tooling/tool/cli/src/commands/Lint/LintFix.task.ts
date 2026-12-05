@@ -184,7 +184,7 @@ const addBatch = 400
  * @category programs
  */
 export const lintFixStaged = Effect.fn("Lint.fixStaged")(
-  function* (): Effect.fn.Return<void, never, Repo | ChildProcessSpawner.ChildProcessSpawner> {
+  function* (): Effect.fn.Return<void, RepoError, Repo | ChildProcessSpawner.ChildProcessSpawner> {
     const repo = yield* Repo
     const merging = yield* repo.run("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"])
     if (merging.code === 0) return yield* Console.log("lint:fix --staged: a merge is being committed; nothing fixed")
