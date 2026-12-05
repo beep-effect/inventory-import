@@ -10,9 +10,9 @@ import {
   DataTableCell,
   DataTableEmpty,
   DataTableHead,
-  DataTableRow,
-  scrollPadding
+  DataTableRow
 } from "@inventory/data-table/DataTable.component"
+import { scrollPadding } from "@inventory/data-table/DataTable.rules"
 import { DataTableColumnHeader } from "@inventory/data-table/DataTableColumnHeader.component"
 import { marksAnEdit } from "@inventory/data-table/Definition.rules"
 

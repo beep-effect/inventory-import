@@ -21,7 +21,7 @@ import {
   GridKey,
   GridLine,
   GridOutline
-} from "@inventory/data-table/values/GridMove.value"
+} from "@inventory/data-table/values/GridState.value"
 
 describe("the grid's moves as schemas", () => {
   it.each([

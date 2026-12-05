@@ -12,17 +12,9 @@ import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 
+import { virtualFrom } from "./RowWindow.data.ts"
 import type { BodyLineKind, WindowInput } from "./values/RowWindow.value.ts"
 import { LinePitch, RowSegment, RowWindow, ScrollBand } from "./values/RowWindow.value.ts"
-
-/**
- * Decided (a list over 500 rows draws only the rows near the view): a body of more than 500 lines draws a window of
- * them; one of 500 or fewer draws every line, exactly as before, so a short list keeps every row in the document
- * (find-in-page, a screen reader's table commands).
- *
- * @category constants
- */
-export const virtualFrom = 500
 
 /**
  * Whether a body of `count` lines draws only a window of them.
@@ -30,23 +22,6 @@ export const virtualFrom = 500
  * @category rules
  */
 export const isWindowed = (count: number): boolean => count > virtualFrom
-
-/**
- * The lines drawn beyond the view on each side, so a quick scroll or a key that moves a line or two finds them drawn.
- *
- * PROVISIONAL, a tuning value that was not asked: ten lines (370 pixels) are taken to cover a frame's scroll between
- * two draws.
- *
- * @category constants
- */
-export const overscanLines = 10
-
-/**
- * How many lines' height the view moves before the window is worked out again.
- *
- * @category constants
- */
-export const scrollStepLines = 4
 
 /**
  * How tall a line is taken to be until one is measured: 36 pixels of cell and the 1 pixel line under it, as both kinds

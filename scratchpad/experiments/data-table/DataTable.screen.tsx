@@ -49,8 +49,8 @@ import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
 import { EditableCell } from "@inventory/data-table/EditableCell.component"
 import { EditLineBar } from "@inventory/data-table/EditLineBar.component"
 import { theirValue } from "@inventory/data-table/CellEditor.rules"
-import { EditIntent } from "@inventory/data-table/values/EditKeys.value"
-import type { EditAccess } from "@inventory/data-table/values/EditKeys.value"
+import { EditIntent } from "@inventory/data-table/values/EditorKey.value"
+import type { EditAccess } from "@inventory/data-table/values/EditorKey.value"
 import { harnessWords } from "@inventory/data-table/EditWords.data"
 import { alignsRight, formatCount, formatWhole } from "@inventory/data-table/CellFormat.rules"
 import {
@@ -65,7 +65,8 @@ import {
   DataTableSubhead
 } from "@inventory/data-table/DataTable.component"
 import type { DataTableColumnHeaderProps, HeadingFormats } from "@inventory/data-table/DataTableColumnHeader.component"
-import { DataTableColumnHeader, headingFactsOf } from "@inventory/data-table/DataTableColumnHeader.component"
+import { DataTableColumnHeader } from "@inventory/data-table/DataTableColumnHeader.component"
+import { headingFactsOf } from "@inventory/data-table/DataTableColumnHeader.rules"
 import type { ColumnResize, DataTableLines } from "@inventory/data-table/DataTable.component"
 import { marksAnEdit } from "@inventory/data-table/Definition.rules"
 import type { DragStart } from "@inventory/data-table/ColumnResize.atoms"
@@ -121,37 +122,8 @@ import {
 import { QueryRefused } from "@beep/table-schema/QueryRefused"
 import type { TableQuery } from "@beep/table-schema/TableQuery"
 import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
-import {
-  chooseFormat,
-  chooseTotal,
-  heldInRoom,
-  hideColumn,
-  iconRoom,
-  inViewOrder,
-  isClosed,
-  clampWidth,
-  drawnEdge,
-  laidOutApart,
-  moveColumn,
-  pinColumn,
-  placeHeld,
-  reorderColumns,
-  resetColumns,
-  resetWidth,
-  resizeColumn,
-  runOf,
-  shownColumns,
-  shownWidths,
-  switchCoverage,
-  switchTypeIcons,
-  toggleColumn,
-  toggleGroup,
-  toggleGroupBy,
-  unpinColumn,
-  widthForEdge,
-  widthRange,
-  widthStep
-} from "@inventory/data-table/TableView.rules"
+import { chooseFormat, chooseTotal, heldInRoom, hideColumn, iconRoom, inViewOrder, isClosed, clampWidth, drawnEdge, laidOutApart, moveColumn, pinColumn, placeHeld, reorderColumns, resetColumns, resetWidth, resizeColumn, runOf, shownColumns, shownWidths, switchCoverage, switchTypeIcons, toggleColumn, toggleGroup, toggleGroupBy, unpinColumn, widthForEdge, widthRange } from "@inventory/data-table/TableView.rules"
+import { widthStep } from "@inventory/data-table/TableView.data"
 import type { ColumnPin, TableView } from "@beep/table-schema/TableView"
 import { titleAt } from "@inventory/data-table/TitleColumn.rules"
 import { calculationsOf, offers } from "@inventory/data-table/TotalChoice.rules"

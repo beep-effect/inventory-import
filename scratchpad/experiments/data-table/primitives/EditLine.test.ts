@@ -15,7 +15,7 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { loadSampleItems } from "../source/SampleItems.layer.ts"
 import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
-import { Message } from "@inventory/data-table/CellEdit.state"
+import { Message } from "@inventory/data-table/values/Message.value"
 import { EditLine } from "@inventory/data-table/values/EditLine.value"
 import { cellWords, lineAfterStep } from "@inventory/data-table/EditLine.rules"
 

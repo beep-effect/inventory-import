@@ -21,22 +21,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import type { GridAt, GridBox, GridKey, GridLine, GridOutline } from "./values/GridMove.value.ts"
-import { GridFocus, GridIntent, GridLine as Line } from "./values/GridMove.value.ts"
-
-/**
- * The heading row's line key.
- *
- * @category constants
- */
-export const headingLine = "heading"
-
-/**
- * The totals row's line key.
- *
- * @category constants
- */
-export const totalsLine = "totals"
+import { headingLine, totalsLine } from "./GridMove.data.ts"
+import type { GridAt, GridBox, GridKey, GridLine, GridOutline } from "./values/GridState.value.ts"
+import { GridFocus, GridIntent, GridLine as Line } from "./values/GridState.value.ts"
 
 /**
  * An item's line key, from the row's key.

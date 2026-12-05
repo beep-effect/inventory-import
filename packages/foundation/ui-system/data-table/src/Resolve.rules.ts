@@ -15,7 +15,6 @@ import * as Result from "effect/Result"
 
 import * as React from "react"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { GroupByKind, PropertyMetricKind } from "@beep/table-schema/Aggregation"
 import { DecimalType, DoubleType, IntegerType, LongType } from "@beep/table-schema/DataType"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
@@ -36,37 +35,7 @@ import { Drawn } from "./Kit.rules.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.rules.ts"
 import { isBlank } from "./Order.rules.ts"
-import { $I } from "./internal/identity.ts"
-
-/**
- * The three levels of the match, most specific first.
- *
- * @category models
- */
-export const Level = LiteralKit(["Property", "ValueType", "DataType"]).pipe(
-  $I.annotate("Level", { description: "Which level of the match gave a part of a column." })
-)
-
-/**
- * Runtime type of {@link Level}.
- *
- * @category models
- */
-export type Level = typeof Level.Type
-
-/**
- * Companion namespace for {@link Level}.
- *
- * @category type-level
- */
-export declare namespace Level {
-  /**
-   * Encoded form of {@link Level}.
-   *
-   * @category type-level
-   */
-  export type Encoded = typeof Level.Encoded
-}
+import { Level } from "./values/Level.value.ts"
 
 /**
  * What an override may take away. It can never add an offer, so it can never offer what the policy forbids.

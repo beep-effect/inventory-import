@@ -13,8 +13,9 @@ import * as O from "effect/Option"
 import type * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { gridMarks } from "./GridRegion.runtime.ts"
-import { measuredPitch, scrollBand, scrollStepLines } from "./RowWindow.rules.ts"
+import { gridMarks } from "./GridRegion.data.ts"
+import { scrollStepLines } from "./RowWindow.data.ts"
+import { measuredPitch, scrollBand } from "./RowWindow.rules.ts"
 import type { BodyLineKind, LinePitch, ScrollBand } from "./values/RowWindow.value.ts"
 
 /**

@@ -12,8 +12,13 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { CellAt, EditValue } from "@beep/table-schema/Edit"
 
-import type { Step } from "@inventory/data-table/CellEdit.state"
-import { DraftReading, Intent, Message, SaveAnswer, State, update } from "@inventory/data-table/CellEdit.state"
+import type { Step } from "@inventory/data-table/CellEdit.rules"
+import { update } from "@inventory/data-table/CellEdit.rules"
+import { DraftReading } from "@inventory/data-table/values/DraftReading.value"
+import { Intent } from "@inventory/data-table/values/Intent.value"
+import { Message } from "@inventory/data-table/values/Message.value"
+import { SaveAnswer } from "@inventory/data-table/values/SaveAnswer.value"
+import { State } from "@inventory/data-table/values/State.value"
 
 const sameValue = S.toEquivalence(EditValue)
 const Messages = S.Array(Message).check(S.isMaxLength(10))

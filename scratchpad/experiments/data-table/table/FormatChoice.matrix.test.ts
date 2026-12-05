@@ -27,7 +27,8 @@ import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schem
 import { NumberFormatKind } from "@beep/table-schema/ValueFormatValues"
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
 import { todayOf } from "@inventory/data-table/DayOnInstant.rules"
-import { everyDigitOptions, formatChoicesFor, keptInItsUnit, withheldKinds } from "@inventory/data-table/FormatChoice.rules"
+import { everyDigitOptions, formatChoicesFor, keptInItsUnit } from "@inventory/data-table/FormatChoice.rules"
+import { withheldKinds } from "@inventory/data-table/FormatChoice.data"
 import { Drawn } from "@inventory/data-table/Kit.rules"
 import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 

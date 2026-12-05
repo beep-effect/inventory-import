@@ -41,12 +41,14 @@ import {
 
 import { resizeKey } from "./ColumnResize.rules.ts"
 import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
+import { scrollPadding } from "./DataTable.rules.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
-import { headingLine, totalsLine } from "./GridMove.rules.ts"
+import { headingLine, totalsLine } from "./GridMove.data.ts"
+import { gridMarks } from "./GridRegion.data.ts"
 import type { BodyLines, GridEdit } from "./GridRegion.runtime.ts"
-import { gridMarks } from "./GridRegion.runtime.ts"
 import { RowWindowScope } from "./RowWindow.atoms.ts"
-import { heightOf, isWindowed, lineTops, overscanLines, rowWindow } from "./RowWindow.rules.ts"
+import { overscanLines } from "./RowWindow.data.ts"
+import { heightOf, isWindowed, lineTops, rowWindow } from "./RowWindow.rules.ts"
 import { WindowInput } from "./values/RowWindow.value.ts"
 
 /**
@@ -133,26 +135,6 @@ const placeClass = (column: FrameColumn): string =>
 // A cell held at the start says so, so the region can draw the held columns' trailing edge (`regionClass`).
 const pinMark = (column: FrameColumn): { readonly "data-pin"?: "start" } =>
   ColumnPin.is.Start(column.pin) ? { "data-pin": "start" } : {}
-
-// How wide the held columns are at each edge.
-const heldWidth = (columns: ReadonlyArray<FrameColumn>, pin: ColumnPin): number =>
-  A.reduce(
-    A.filter(columns, (column) => column.pin === pin),
-    0,
-    (sum, column) => Num.sum(sum, column.width)
-  )
-
-/**
- * The scrolling region's inline padding: the held columns' widths at each edge, as today's `scroll-pt-10` keeps the
- * held heading row clear. A cell the browser scrolls into view (a heading's menu reached with Tab, a focused cell) is
- * brought to the held columns' inner edge, never left under them.
- *
- * @category rules
- */
-export const scrollPadding = (columns: ReadonlyArray<FrameColumn>): React.CSSProperties => ({
-  scrollPaddingInlineStart: `${heldWidth(columns, "Start")}px`,
-  scrollPaddingInlineEnd: `${heldWidth(columns, "End")}px`
-})
 
 // A cell the keys can focus: never a Tab stop of its own (the grid's one stop is set as focus moves), its ring the
 // theme's, drawn inside the cell as a heading's menu draws its own.

@@ -15,12 +15,12 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { Leave } from "./CellEdit.state.ts"
-import { EditorKind } from "./EditPolicy.rules.ts"
 import { gridIntent, gridKeyOf, settle } from "./GridMove.rules.ts"
-import { EditAccess, EditIntent, EditKey, EditorKey } from "./values/EditKeys.value.ts"
-import type { GridAt, GridOutline } from "./values/GridMove.value.ts"
-import { GridIntent, GridLine } from "./values/GridMove.value.ts"
+import { EditAccess, EditIntent, EditKey, EditorKey } from "./values/EditorKey.value.ts"
+import { EditorKind } from "./values/EditorKind.value.ts"
+import type { GridAt, GridOutline } from "./values/GridState.value.ts"
+import { GridIntent, GridLine } from "./values/GridState.value.ts"
+import { Leave } from "./values/Leave.value.ts"
 
 /**
  * A key press as the rules read it.

@@ -14,8 +14,7 @@
     "./*.rules": "./src/*.rules.ts",
     "./*.runtime": "./src/*.runtime.ts",
     "./*.data": "./src/*.data.ts",
-    "./*.value": "./src/*.value.ts",
-    "./CellEdit.state": "./src/CellEdit.state.ts"
+    "./*.value": "./src/*.value.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.json && tsrs -p tsconfig.test.json",

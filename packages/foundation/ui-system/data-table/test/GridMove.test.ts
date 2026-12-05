@@ -3,19 +3,18 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 
+import { headingLine, totalsLine } from "@inventory/data-table/GridMove.data"
 import {
   gridIntent,
   gridKeyOf,
   groupLine,
-  headingLine,
   itemLine,
   pageLines,
   revealDelta,
-  settle,
-  totalsLine
+  settle
 } from "@inventory/data-table/GridMove.rules"
-import type { GridKey, GridOutline } from "@inventory/data-table/values/GridMove.value"
-import { GridAt, GridFocus, GridIntent, GridLine } from "@inventory/data-table/values/GridMove.value"
+import type { GridKey, GridOutline } from "@inventory/data-table/values/GridState.value"
+import { GridAt, GridFocus, GridIntent, GridLine } from "@inventory/data-table/values/GridState.value"
 
 const columns = ["name", "sku", "unitCost"] as const
 

@@ -26,10 +26,11 @@ import { checkFormat, checkFormatSibling } from "@beep/table-schema/ValueFormatP
 
 import type { HeldField } from "./Classify.rules.ts"
 import { heldMismatch, heldRepresentation } from "./Classify.rules.ts"
-import { EditorKind, editorOf } from "./EditPolicy.rules.ts"
+import { editorOf } from "./EditPolicy.rules.ts"
 import type { CellEntry, Kit } from "./Kit.rules.ts"
 import { conditionKindOf } from "./QueryEdit.rules.ts"
 import { inheritedOffers } from "./Resolve.rules.ts"
+import { EditorKind } from "./values/EditorKind.value.ts"
 
 /**
  * The facts about a row that a definition reads from its metadata.

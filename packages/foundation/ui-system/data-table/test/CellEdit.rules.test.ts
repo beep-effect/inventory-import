@@ -10,8 +10,14 @@ import * as O from "effect/Option"
 import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
-import type { Refusal } from "@inventory/data-table/CellEdit.state"
-import { DraftReading, initial, Intent, Message, SaveAnswer, State, update } from "@inventory/data-table/CellEdit.state"
+import { initial } from "@inventory/data-table/CellEdit.data"
+import { update } from "@inventory/data-table/CellEdit.rules"
+import { DraftReading } from "@inventory/data-table/values/DraftReading.value"
+import { Intent } from "@inventory/data-table/values/Intent.value"
+import { Message } from "@inventory/data-table/values/Message.value"
+import type { Refusal } from "@inventory/data-table/values/Refusal.value"
+import { SaveAnswer } from "@inventory/data-table/values/SaveAnswer.value"
+import { State } from "@inventory/data-table/values/State.value"
 
 const cell = CellAt.make({
   row: RecordKey.make("00000001-0000-4000-8000-000000000012"),

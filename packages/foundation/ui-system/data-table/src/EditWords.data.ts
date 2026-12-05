@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import type { EditorKind } from "./EditPolicy.rules.ts"
+import type { EditorKind } from "./values/EditorKind.value.ts"
 
 /**
  * What follows a column's heading when its box holds what the floor cannot read, by the column's editor.

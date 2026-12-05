@@ -12,7 +12,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { SaveAnswer } from "@inventory/data-table/CellEdit.state"
+import { SaveAnswer } from "@inventory/data-table/values/SaveAnswer.value"
 import { sampleItemsLayer } from "../source/SampleItems.layer.ts"
 import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
 import type { UndoSent } from "./EditLog.fixture.ts"

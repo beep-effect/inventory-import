@@ -42,6 +42,7 @@ import type { ScalarValue } from "@beep/table-schema/Value"
 import { daysOfInstantFilter, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import type { PropertyDescription } from "./Metadata.rules.ts"
 import { sortable } from "./Order.rules.ts"
+import { operatorOrder } from "./QueryEdit.data.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
@@ -1005,23 +1006,6 @@ export const setSearch: {
 // -----------------------------------------------------------------------------
 // What the filter popup offers
 // -----------------------------------------------------------------------------
-
-/**
- * The comparisons each kind of column offers, in today's order (`data-table-utils.ts`'s lists per variant), then the
- * additions after them: "starts with" and "ends with" on text, and a list's "has any of", "has all of" and "has none
- * of" (today's table filters no list).
- *
- * @category policies
- */
-export const operatorOrder = {
-  Text: ["Contains", "DoesNotContain", "Is", "IsNot", "IsNotSet", "IsSet", "StartsWith", "EndsWith"],
-  Number: ["Is", "IsNot", "Lt", "Lte", "Gt", "Gte", "Between", "IsNotSet", "IsSet"],
-  Date: ["Is", "IsNot", "Lt", "Gt", "Lte", "Gte", "Between", "IsNotSet", "IsSet"],
-  Select: ["IsAnyOf", "IsNoneOf", "Is", "IsNot", "IsNotSet", "IsSet"],
-  Boolean: ["Is", "IsNot"],
-  List: ["HasAnyOf", "HasAllOf", "HasNoneOf", "IsNotSet", "IsSet"],
-  Fields: ["IsNotSet", "IsSet"]
-} as const satisfies { readonly [K in ConditionKind]: A.NonEmptyReadonlyArray<ConditionOperator> }
 
 /**
  * The kind of column a property is, for its comparisons and their words: a property that lists its values is a

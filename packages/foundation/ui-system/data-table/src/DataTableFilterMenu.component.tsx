@@ -18,6 +18,7 @@ import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 import * as React from "react"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
@@ -67,13 +68,14 @@ import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 import { draftOf, textsFor } from "./FilterMenu.rules.ts"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
-import type { FilterMenuRow } from "./values/FilterMenu.value.ts"
-import type { RowDraft } from "./values/FilterMenu.value.ts"
+import type { FilterMenuRow } from "./values/FilterMenuState.value.ts"
+import type { RowDraft } from "./values/FilterMenuState.value.ts"
 
 // The pause after the last key before a typed value filters the rows, as today's table waits (`use-data-table.ts`).
 const TYPING_PAUSE_MS = 300
 
-type FilterSelector = "field" | "operator" | "value"
+const FilterSelector = LiteralKit(["Field", "Operator", "Value"])
+type FilterSelector = typeof FilterSelector.Type
 
 const isNoValue = S.is(NoValueOperator)
 const isSeveral = S.is(SeveralValueOperator)
@@ -360,7 +362,7 @@ function DataTableFilterItem({
           columns={columns}
           listboxId={`${filterItemId}-field-listbox`}
           onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps("field")}
+          {...getSelectorProps("Field")}
         />
         <FilterOperatorSelector
           filterKey={filter.key}
@@ -369,7 +371,7 @@ function DataTableFilterItem({
           label={label}
           listboxId={`${filterItemId}-operator-listbox`}
           onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps("operator")}
+          {...getSelectorProps("Operator")}
         />
         <div className="w-full min-w-0 max-md:col-span-3 max-md:col-start-2 max-md:row-start-3">
           <FilterValueInput
@@ -379,7 +381,7 @@ function DataTableFilterItem({
             locale={locale}
             inputId={`${filterItemId}-input`}
             onFilterUpdate={onFilterUpdate}
-            {...getSelectorProps("value")}
+            {...getSelectorProps("Value")}
           />
         </div>
         <Button

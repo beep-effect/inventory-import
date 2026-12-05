@@ -9,34 +9,8 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { $I } from "./internal/identity.ts"
-
-/**
- * What a key does at a resize handle, or at the heading it belongs to.
- *
- * @category models
- */
-export const ResizeKey = LiteralKit(["Narrow", "Widen", "Reset", "Enter", "Leave"]).pipe(
-  $I.annotate("ResizeKey", {
-    description: "What a key does at a resize handle: narrow, widen, reset, enter the handle or leave it."
-  })
-)
-
-/**
- * Runtime type of {@link ResizeKey}.
- *
- * @category models
- */
-export type ResizeKey = typeof ResizeKey.Type
-
-/**
- * Where the key was pressed: on the resize handle, or on its heading's menu button.
- *
- * @category models
- */
-export type ResizeKeyAt = "Handle" | "Heading"
+import { ResizeKey } from "./values/ResizeKey.value.ts"
+import type { ResizeKeyAt } from "./values/ResizeKeyAt.value.ts"
 
 /**
  * What `key` does where it was pressed; none where the handle leaves it alone (Home, End, Tab and the rest), so the

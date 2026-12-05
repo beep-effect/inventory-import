@@ -22,7 +22,7 @@ import type { PropertyApiName } from "@beep/table-schema/Identifier"
 import { PropertySelector, PropertyType } from "@beep/table-schema/Property"
 
 import type { PropertyDescription } from "./Metadata.rules.ts"
-import type { RowDraft } from "./values/FilterMenu.value.ts"
+import type { RowDraft } from "./values/FilterMenuState.value.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
 

@@ -7,9 +7,9 @@
 
 import * as S from "effect/Schema"
 
-import { Leave } from "../CellEdit.state.ts"
 import { $I } from "../internal/identity.ts"
-import { GridCell, GridIntent, GridKey } from "./GridMove.value.ts"
+import { GridCell, GridIntent, GridKey } from "./GridState.value.ts"
+import { Leave } from "./Leave.value.ts"
 
 /**
  * A key the grid reads while no editor is open: one of the grid's own (`Grid`), F2, or undo (Ctrl+Z or Cmd+Z).

@@ -5,12 +5,9 @@
  * @packageDocumentation
  */
 
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
+import type { ConditionKind } from "@beep/table-schema/Condition"
 
-import type { ConditionKind, ConditionOperator } from "@beep/table-schema/Condition"
-
-import type { operatorOrder } from "./QueryEdit.rules.ts"
+import type { operatorOrder } from "./QueryEdit.data.ts"
 
 const isEmpty = "Is empty"
 const isNotEmpty = "Is not empty"
@@ -105,16 +102,3 @@ export const queryWords = {
   }
   readonly [key: string]: unknown
 }
-
-/**
- * What a comparison says on a kind of column; none where the kind does not offer it.
- *
- * @category getters
- */
-export const operatorWord: {
-  (operator: ConditionOperator): (kind: ConditionKind) => O.Option<string>
-  (kind: ConditionKind, operator: ConditionOperator): O.Option<string>
-} = dual(2, (kind: ConditionKind, operator: ConditionOperator): O.Option<string> => {
-  const words: { readonly [Op in ConditionOperator]?: string } = queryWords.operators[kind]
-  return O.fromUndefinedOr(words[operator])
-})

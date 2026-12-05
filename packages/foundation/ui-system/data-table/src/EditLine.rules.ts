@@ -13,11 +13,11 @@ import * as S from "effect/Schema"
 
 import { CellAt, EditValue } from "@beep/table-schema/Edit"
 
-import { Message } from "./CellEdit.state.ts"
 import { heldOf } from "./EditReading.rules.ts"
 import { printFormatted, readerSettings, rowContext } from "./Formatted.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import type { EditLine } from "./values/EditLine.value.ts"
+import { Message } from "./values/Message.value.ts"
 
 const sameCell = S.toEquivalence(CellAt)
 

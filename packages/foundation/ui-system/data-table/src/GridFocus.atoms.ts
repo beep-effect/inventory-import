@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
 import { gridRegion } from "./GridRegion.runtime.ts"
-import { GridState } from "./values/GridMove.value.ts"
+import { GridState } from "./values/GridState.value.ts"
 
 /**
  * One drawn frame's grid: its state (no stop until the table first draws, focus not in it) and what its scrolling

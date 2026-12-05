@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
+import type { ConditionKind, ConditionOperator } from "@beep/table-schema/Condition"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { OperandFamily, PropertyOperator } from "@beep/table-schema/FilterPolicy"
 import { PropertySelector } from "@beep/table-schema/Property"
@@ -162,3 +163,16 @@ export const refusalSentence: {
       `${groupWords.notGrouped.before} ${labelOf(property).label}${groupWords.notGrouped.after}`
   })
 )
+
+/**
+ * What a comparison says on a kind of column; none where the kind does not offer it.
+ *
+ * @category getters
+ */
+export const operatorWord: {
+  (operator: ConditionOperator): (kind: ConditionKind) => O.Option<string>
+  (kind: ConditionKind, operator: ConditionOperator): O.Option<string>
+} = dual(2, (kind: ConditionKind, operator: ConditionOperator): O.Option<string> => {
+  const words: { readonly [Op in ConditionOperator]?: string } = queryWords.operators[kind]
+  return O.fromUndefinedOr(words[operator])
+})

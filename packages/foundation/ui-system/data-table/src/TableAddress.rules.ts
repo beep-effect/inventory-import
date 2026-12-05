@@ -46,6 +46,7 @@ import type { ScalarValue } from "@beep/table-schema/Value"
 
 import type { PropertyDescription } from "./Metadata.rules.ts"
 import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
+import { operatorNames } from "./TableAddress.data.ts"
 import { groupByPin } from "./TableView.rules.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
@@ -237,32 +238,6 @@ const readList = (text: string): ReadonlyArray<string> => {
 // -----------------------------------------------------------------------------
 // A condition's text
 // -----------------------------------------------------------------------------
-
-/**
- * Each comparison's name in the address: today's (`data-table-utils.ts` `FILTER_OPERATORS`), then the additions'.
- *
- * @category data
- */
-export const operatorNames: { readonly [K in ConditionOperator]: string } = {
-  Is: "eq",
-  IsNot: "neq",
-  Contains: "ilike",
-  DoesNotContain: "not.ilike",
-  Lt: "lt",
-  Lte: "lte",
-  Gt: "gt",
-  Gte: "gte",
-  Between: "between",
-  IsAnyOf: "in",
-  IsNoneOf: "not.in",
-  IsNotSet: "is.empty",
-  IsSet: "not.is.empty",
-  StartsWith: "starts",
-  EndsWith: "ends",
-  HasAnyOf: "has",
-  HasAllOf: "has.all",
-  HasNoneOf: "not.has"
-}
 
 // The longest name first, so "not.ilike" is not read as "not.in" or "has.all" as "has".
 const allNamesLongestFirst: ReadonlyArray<readonly [ConditionOperator, string]> = A.sort(

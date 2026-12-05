@@ -23,13 +23,8 @@ import { ColumnPin, ColumnRun } from "@beep/table-schema/TableView"
 import { ColumnView, TableView } from "@beep/table-schema/TableView"
 import type { Calculation } from "@beep/table-schema/Totals"
 
-/**
- * The least a column with no width gets when the others take the room: a sentence still shows a few words (today's
- * held lists, `ListTable.data.ts`).
- *
- * @category constants
- */
-export const leastFlexible = 160
+import { leastFlexible, typeIconRoom, widthLeast, widthMost } from "./TableView.data.ts"
+import type { MoveSide } from "./values/MoveSide.value.ts"
 
 const widthOf = (layout: ColumnLayout): number => O.getOrElse(layout.width, () => leastFlexible)
 
@@ -222,13 +217,6 @@ export const shownColumns = (view: TableView): ReadonlyArray<ColumnView> =>
   A.filter(view.columns, (column) => !column.hidden)
 
 /**
- * The room a heading's type icon takes beside its label, in pixels: the icon (16) and the gap after it (6).
- *
- * @category constants
- */
-export const typeIconRoom = 22
-
-/**
  * What the view adds to every column it draws: {@link typeIconRoom} while the View list's "Type icons" is on, so a
  * label reads as whole beside its icon as it does without one (the rationale of decision
  * type-icons-are-off-until-switched-on-from-view: shown icons widen columns so their labels still read whole); nothing
@@ -381,13 +369,6 @@ export const heldByDefinition: {
 
 const indexOf = (view: TableView, property: PropertyApiName): O.Option<number> =>
   A.findFirstIndex(view.columns, (column) => column.property === property)
-
-/**
- * Where a column goes in a gesture: towards the start of the row (`Left`, the menu's "Move left") or its end.
- *
- * @category models
- */
-export type MoveSide = "Left" | "Right"
 
 /**
  * The shown column a move would swap a column with: the nearest shown one on that side held where it is held (a
@@ -710,29 +691,6 @@ export const widthRange: {
     : widthMost
   return [widthLeast, most] as const
 })
-
-/**
- * The least width a person may give a column, in pixels.
- *
- * @category constants
- */
-export const widthLeast = 48
-
-/**
- * The most width a person may give a column, in pixels.
- *
- * @category constants
- */
-export const widthMost = 800
-
-/**
- * The step a resize handle's arrow keys size a column by, in pixels.
- *
- * Decided (F2 reaches a column's resize handle, and a key press is 8 px): 8 pixels a press.
- *
- * @category constants
- */
-export const widthStep = 8
 
 /**
  * A width held to a range and made whole.

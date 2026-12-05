@@ -1,7 +1,8 @@
 import { describe, it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { HeadingEntry, HeadingFacts } from "@inventory/data-table/HeadingMenu.rules"
+import { HeadingEntry } from "@inventory/data-table/values/HeadingEntry.value"
+import { HeadingFacts } from "@inventory/data-table/values/HeadingFacts.value"
 
 describe("a heading's menu as a schema", () => {
   it.each([

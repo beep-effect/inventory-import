@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as O from "effect/Option"
 
-import { HeadingFacts, headingEntries, movesWithItsMenu, resizable } from "@inventory/data-table/HeadingMenu.rules"
+import { headingEntries, movesWithItsMenu, resizable } from "@inventory/data-table/HeadingMenu.rules"
+import { HeadingFacts } from "@inventory/data-table/values/HeadingFacts.value"
 
 const everything = { sortable: true, hideable: true, formats: true, groups: true }
 const still = { moveLeft: false, moveRight: false, pinnable: false, unpinnable: false }

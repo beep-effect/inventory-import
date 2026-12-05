@@ -11,7 +11,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type { TableQuery } from "@beep/table-schema/TableQuery"
 
 import { menuJoin, menuRows, queryOfRows } from "./FilterMenu.rules.ts"
-import { FilterMenuState } from "./values/FilterMenu.value.ts"
+import { FilterMenuState } from "./values/FilterMenuState.value.ts"
 
 /** One drawn filter menu's link to the table's query. */
 export const FilterMenuScope = ScopedAtom.make((query: Atom.Writable<TableQuery>) => {

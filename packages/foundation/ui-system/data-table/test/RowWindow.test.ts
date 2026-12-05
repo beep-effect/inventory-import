@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { virtualFrom } from "@inventory/data-table/RowWindow.data"
 import {
   drawnLines,
   estimatedPitch,
@@ -11,8 +12,7 @@ import {
   measuredPitch,
   rowWindow,
   sameWindow,
-  scrollBand,
-  virtualFrom
+  scrollBand
 } from "@inventory/data-table/RowWindow.rules"
 import { LinePitch, WindowInput } from "@inventory/data-table/values/RowWindow.value"
 

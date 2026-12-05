@@ -46,10 +46,11 @@ import {
 } from "@inventory/ui/components/dropdown-menu"
 
 import { columnWords } from "./ColumnWords.data.ts"
+import { hasFormats, headingFactsOf } from "./DataTableColumnHeader.rules.ts"
 import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"
-import { HeadingFacts, headingEntries } from "./HeadingMenu.rules.ts"
+import { headingEntries } from "./HeadingMenu.rules.ts"
 
 /**
  * One choice of the Format submenu: its id, its words, and the column's first value drawn in it (none when that value
@@ -179,28 +180,6 @@ const ActionItem = (props: {
         {props.words}
       </DropdownMenuItem>
     )
-  })
-
-const hasFormats = (formats: HeadingFormats | undefined): formats is HeadingFormats =>
-  formats !== undefined && A.isReadonlyArrayNonEmpty(formats.options)
-
-/**
- * What a heading offers, read from what it is given: the one place a heading's facts are made, for its menu
- * (`headingEntries`) and for whether it is sized (`resizable`).
- *
- * @category constructors
- */
-export const headingFactsOf = (props: DataTableColumnHeaderProps): HeadingFacts =>
-  HeadingFacts.make({
-    plain: props.plain === true,
-    sortable: props.canSort,
-    hideable: props.canHide,
-    formats: hasFormats(props.formats),
-    groups: props.grouping !== undefined,
-    moveLeft: O.isSome(props.moves?.left ?? O.none()),
-    moveRight: O.isSome(props.moves?.right ?? O.none()),
-    pinnable: O.isSome(props.moves?.pin ?? O.none()),
-    unpinnable: O.isSome(props.moves?.unpin ?? O.none())
   })
 
 /**

@@ -21,29 +21,12 @@ import type * as React from "react"
 
 import { doubleClickIntent, editIntent, editKeyOf } from "./EditKeys.rules.ts"
 import { pageLines, revealDelta, settle } from "./GridMove.rules.ts"
+import { gridMarks } from "./GridRegion.data.ts"
 import { getIsEditableTarget } from "./MenuKeys.rules.ts"
-import { EditAccess, EditIntent } from "./values/EditKeys.value.ts"
-import type { GridCell, GridFocus, GridLine, GridOutline } from "./values/GridMove.value.ts"
-import { GridAt, GridIntent, GridLine as Line, GridState } from "./values/GridMove.value.ts"
+import { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
+import type { GridCell, GridFocus, GridLine, GridOutline } from "./values/GridState.value.ts"
+import { GridAt, GridIntent, GridLine as Line, GridState } from "./values/GridState.value.ts"
 import type { BodyLineKind } from "./values/RowWindow.value.ts"
-
-/**
- * The marks the frame puts on the drawn table, read here.
- *
- * - `line`, `kind` and `open` on a row: its line key, its kind (`Heading`, `Group`, `Item`, `Totals`) and, on a group's
- *   row, whether it is open.
- * - `column` on a cell: its column's id.
- * - `target` on a cell's control: what focus goes to in that cell (on a group's row, its button).
- *
- * @category constants
- */
-export const gridMarks = {
-  line: "data-grid-line",
-  kind: "data-grid-kind",
-  open: "data-grid-open",
-  column: "data-grid-column",
-  target: "data-grid-target"
-} as const
 
 const handleSelector = "[data-slot=column-resize-handle]"
 const lineSelector = `tr[${gridMarks.line}]`

@@ -25,8 +25,8 @@ import * as Result from "effect/Result"
 import type { RecordKey, Revision } from "@beep/table-schema/Edit"
 import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
 
-import { SaveAnswer } from "./CellEdit.state.ts"
 import { cannotHoldWords, conflictWords, logWords } from "./EditWords.data.ts"
+import { SaveAnswer } from "./values/SaveAnswer.value.ts"
 
 /**
  * The log after an answer, and what its line says of it.

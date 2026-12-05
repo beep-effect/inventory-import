@@ -39,8 +39,8 @@ import {
 } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
-import type { Leave, State } from "./CellEdit.state.ts"
-import { DraftReading, initial, Intent, Message, SaveAnswer, update } from "./CellEdit.state.ts"
+import { initial } from "./CellEdit.data.ts"
+import { update } from "./CellEdit.rules.ts"
 import { formatWhole } from "./CellFormat.rules.ts"
 import { cellWords, lineAfterStep } from "./EditLine.rules.ts"
 import {
@@ -56,7 +56,7 @@ import {
   undoOf,
   undoRefusedSentence
 } from "./EditLog.rules.ts"
-import { EditorKind, editorOf } from "./EditPolicy.rules.ts"
+import { editorOf } from "./EditPolicy.rules.ts"
 import type { ColumnReading, EditReading, ReadColumn } from "./EditReading.rules.ts"
 import { heldOf, readingOf, rowValueOf } from "./EditReading.rules.ts"
 import { goneWords, unreadWords } from "./EditWords.data.ts"
@@ -65,11 +65,18 @@ import type { Kit } from "./Kit.rules.ts"
 import type { Metadata } from "./Metadata.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
-import { EditAccess, EditIntent } from "./values/EditKeys.value.ts"
+import { DraftReading } from "./values/DraftReading.value.ts"
 import { EditLine } from "./values/EditLine.value.ts"
-import type { GridCell } from "./values/GridMove.value.ts"
+import { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
+import { EditorKind } from "./values/EditorKind.value.ts"
+import type { GridCell } from "./values/GridState.value.ts"
+import { Intent } from "./values/Intent.value.ts"
+import type { Leave } from "./values/Leave.value.ts"
+import { Message } from "./values/Message.value.ts"
+import { SaveAnswer } from "./values/SaveAnswer.value.ts"
 import type { TableWrite } from "./values/SaveRefused.value.ts"
 import { SaveRefused } from "./values/SaveRefused.value.ts"
+import type { State } from "./values/State.value.ts"
 
 /**
  * What a table gives its editing: its columns and how each reads a box, its rows and their write side, and how a row

@@ -9,10 +9,9 @@
 import * as A from "effect/Array"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import { goneWords, heldWords } from "./EditWords.data.ts"
-import { $I } from "./internal/identity.ts"
+import { HeldMove } from "./values/HeldMove.value.ts"
 
 /**
  * The row held in place: its key, the place it had among the lines when its editor opened, and the line to draw for it.
@@ -23,48 +22,6 @@ export interface Held<A> {
   readonly key: string
   readonly index: number
   readonly item: A
-}
-
-/**
- * What the held row does when focus leaves it: goes, the table no longer holding it; leaves the table's query; moves
- * into another group (named); or moves in the order.
- *
- * @category models
- */
-export const HeldMove = S.TaggedUnion({
-  Removed: {},
-  Leaves: {},
-  Regroups: {
-    group: S.String.pipe(S.annotateKey({ description: "The group it moves into, as its heading names it." }))
-  },
-  Reorders: {}
-}).pipe($I.annotate("HeldMove", { description: "What an edited row held in place does when focus leaves it." }))
-
-/**
- * Runtime type of {@link HeldMove}.
- *
- * @category models
- */
-export type HeldMove = typeof HeldMove.Type
-
-/**
- * Companion namespace for {@link HeldMove}.
- *
- * @category type-level
- */
-export declare namespace HeldMove {
-  /**
-   * Encoded form of {@link HeldMove}.
-   *
-   * @category type-level
-   */
-  export type Encoded =
-    | { readonly _tag: "Removed" }
-    | { readonly _tag: "Leaves" }
-    | { readonly _tag: "Regroups"; readonly group: string }
-    | {
-        readonly _tag: "Reorders"
-      }
 }
 
 /**

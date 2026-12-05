@@ -34,19 +34,22 @@ import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import type { CellEditKit } from "./CellEdit.atoms.ts"
-import type { Intent, State } from "./CellEdit.state.ts"
-import { Intent as IntentOf, Message, State as StateOf } from "./CellEdit.state.ts"
 import { editorKeyOf, tabTarget } from "./EditKeys.rules.ts"
 import { conflictSentence } from "./EditLog.rules.ts"
-import { EditorKind } from "./EditPolicy.rules.ts"
 import { conflictWords, editorWords, logWords } from "./EditWords.data.ts"
 import { calendarOpenOf, highlightedOf } from "./EditableCell.atoms.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { itemLine } from "./GridMove.rules.ts"
-import { gridMarks } from "./GridRegion.runtime.ts"
+import { gridMarks } from "./GridRegion.data.ts"
 import { dateOfDay, dayOfDate } from "./RangeFilter.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
-import { EditAccess, EditorKey } from "./values/EditKeys.value.ts"
+import { EditAccess, EditorKey } from "./values/EditorKey.value.ts"
+import { EditorKind } from "./values/EditorKind.value.ts"
+import type { Intent } from "./values/Intent.value.ts"
+import { Intent as IntentOf } from "./values/Intent.value.ts"
+import { Message } from "./values/Message.value.ts"
+import type { State } from "./values/State.value.ts"
+import { State as StateOf } from "./values/State.value.ts"
 
 const editorMark = { "data-cell-editor": "" } as const
 

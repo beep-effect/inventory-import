@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { CellProblem } from "@inventory/data-table/NamedCell.rules"
+import { CellProblem } from "@inventory/data-table/values/CellProblem.value"
 
 it.each([
   ["CellProblem", CellProblem],

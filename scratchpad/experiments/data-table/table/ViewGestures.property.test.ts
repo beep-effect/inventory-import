@@ -17,27 +17,8 @@ import * as Str from "effect/String"
 import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
 import { readView, writeView } from "@inventory/data-table/TableAddress.rules"
-import {
-  groupByPin,
-  heldByDefinition,
-  heldInRoom,
-  hideColumn,
-  initialView,
-  laidOutApart,
-  leavesRoom,
-  moveColumn,
-  pinColumn,
-  reorderColumns,
-  resetColumns,
-  resetWidth,
-  resizeColumn,
-  switchTypeIcons,
-  toggleColumn,
-  unpinColumn,
-  widthForEdge,
-  widthLeast,
-  widthMost
-} from "@inventory/data-table/TableView.rules"
+import { groupByPin, heldByDefinition, heldInRoom, hideColumn, initialView, laidOutApart, leavesRoom, moveColumn, pinColumn, reorderColumns, resetColumns, resetWidth, resizeColumn, switchTypeIcons, toggleColumn, unpinColumn, widthForEdge } from "@inventory/data-table/TableView.rules"
+import { widthLeast, widthMost } from "@inventory/data-table/TableView.data"
 import { ColumnPin, ColumnView } from "@beep/table-schema/TableView"
 import type { TableView } from "@beep/table-schema/TableView"
 

@@ -31,8 +31,8 @@ import {
   withConditions
 } from "./QueryEdit.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
-import type { RowDraft, RowKey } from "./values/FilterMenu.value.ts"
-import { FilterMenuRow } from "./values/FilterMenu.value.ts"
+import type { RowDraft, RowKey } from "./values/FilterMenuState.value.ts"
+import { FilterMenuRow } from "./values/FilterMenuState.value.ts"
 
 const isNoValue = S.is(NoValueOperator)
 const isSeveral = S.is(SeveralValueOperator)

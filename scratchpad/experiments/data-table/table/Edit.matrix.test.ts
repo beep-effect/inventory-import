@@ -11,8 +11,9 @@ import * as Result from "effect/Result"
 import { itemsTable } from "../DataTable.data.tsx"
 import { everyTypeTable } from "../EveryType.data.tsx"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
-import type { EditorKind } from "@inventory/data-table/EditPolicy.rules"
-import { editorKind, editorOf } from "@inventory/data-table/EditPolicy.rules"
+import type { EditorKind } from "@inventory/data-table/values/EditorKind.value"
+import { editorOf } from "@inventory/data-table/EditPolicy.rules"
+import { editorKind } from "@inventory/data-table/EditPolicy.data"
 
 const everyType = Result.getOrThrow(everyTypeTable)
 const items = Result.getOrThrow(itemsTable)

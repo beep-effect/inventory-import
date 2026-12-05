@@ -9,7 +9,7 @@ import * as Result from "effect/Result"
 
 import { everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
-import { FilterMenuRow } from "@inventory/data-table/values/FilterMenu.value"
+import { FilterMenuRow } from "@inventory/data-table/values/FilterMenuState.value"
 import { rowFrom } from "@inventory/data-table/FilterMenu.rules"
 import { interpret } from "@inventory/data-table/Interpret.rules"
 import { TableQuery } from "@beep/table-schema/TableQuery"

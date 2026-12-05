@@ -38,9 +38,10 @@ import type { HeldField } from "./Classify.rules.ts"
 import { classify, classifyStructFields } from "./Classify.rules.ts"
 import type { PropertyDescription } from "./Metadata.rules.ts"
 import type { NamedCell } from "./NamedCell.rules.ts"
-import { CellProblem } from "./NamedCell.rules.ts"
 import type { OneDataType, ValueType } from "./ValueType.rules.ts"
-import { ValueTypeProblem, ValueTypes } from "./ValueType.rules.ts"
+import { ValueTypes } from "./ValueType.rules.ts"
+import { CellProblem } from "./values/CellProblem.value.ts"
+import { ValueTypeProblem } from "./values/ValueTypeProblem.value.ts"
 
 /**
  * A cell: a function component of its props.
