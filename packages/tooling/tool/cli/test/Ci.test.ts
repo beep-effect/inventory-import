@@ -719,6 +719,56 @@ const fallowSays = (report: unknown) =>
     })
   )
 
+layer(TestConsole.layer)("ci fallow-tests", (it) => {
+  const measured = {
+    path: "case.test.ts",
+    line: 42,
+    name: "<arrow>",
+    introduced: true,
+    cyclomatic: 7,
+    cognitive: 10
+  }
+  const callback = { ...measured, gate_exemption: "test-file" }
+  const atLimit = { ...callback, crap: 120 }
+  const inherited = { ...callback, introduced: false, cyclomatic: 22 }
+  const report = (findings: ReadonlyArray<unknown>) =>
+    json({
+      kind: "audit",
+      complexity: { findings, summary: { max_cyclomatic_threshold: 7, max_cognitive_threshold: 10 } }
+    })
+  it.effect("stops on either exceeded limit and prints each introduced test function", () =>
+    inTree(
+      { "audit.json": report([atLimit, inherited, { ...callback, cyclomatic: 8 }, { ...callback, cognitive: 11 }]) },
+      Effect.gen(function* () {
+        const ran = yield* step({ args: ["fallow-tests", "audit.json"] })
+        expect(ran.ended).toBe("stopped")
+        expect(ran.err).toEqual([
+          "case.test.ts:42 <arrow> (introduced test function): cyclomatic 8/7, cognitive 10/10",
+          "case.test.ts:42 <arrow> (introduced test function): cyclomatic 7/7, cognitive 11/10"
+        ])
+      })
+    )
+  )
+  it.effect("passes the inclusive limits, advisory CRAP, inherited tests and native production findings", () =>
+    inTree(
+      { "audit.json": report([atLimit, inherited, { ...measured, cyclomatic: 9 }]) },
+      Effect.gen(function* () {
+        const ran = yield* step({ args: ["fallow-tests", "audit.json"] })
+        expect(ran).toMatchObject({ ended: "ok", err: [] })
+      })
+    )
+  )
+  it.effect("refuses a report without a complexity section", () =>
+    inTree(
+      { "audit.json": json({ kind: "audit" }) },
+      Effect.gen(function* () {
+        const ran = yield* step({ args: ["fallow-tests", "audit.json"] })
+        expect(ran.ended).toContain("complexity")
+      })
+    )
+  )
+})
+
 const header = `${securityMarker}\n### fallow: security candidates on changed lines\n\n`
 
 layer(TestConsole.layer)("ci security", (it) => {
