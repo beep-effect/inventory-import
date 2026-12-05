@@ -384,7 +384,7 @@ export const authRules = (input: AuthRulesInput) => {
           // request. They switch with the plugin's `set-active`, which checks membership on the server.
           before: (session, context) =>
             hook(
-              O.match(O.fromNullOr(context), {
+              O.match(O.fromNullishOr(context), {
                 // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
                 onNone: () => Effect.undefined,
                 onSome: ({ context: { adapter } }) =>
