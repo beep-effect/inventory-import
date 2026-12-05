@@ -562,7 +562,8 @@ describe("the mounted auth route", () => {
     "answers a failed POST with an empty 503, defect spans and one bounded outcome log",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
       const console = yield* Console.Console
-      const before = A.length(yield* TestConsole.logLines)
+      const previousLogs = yield* TestConsole.logLines
+      const before = A.length(previousLogs)
       const mountedBefore = A.length(namedSpans(mountedSpans, "BetterAuth.mountRoute"))
       yield* Effect.acquireUseRelease(
         Effect.sync(() =>
@@ -602,7 +603,8 @@ describe("the mounted auth route", () => {
             catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
           })
           expect(body).toBe("")
-          const logs = A.drop(yield* TestConsole.logLines, before)
+          const recordedLogs = yield* TestConsole.logLines
+          const logs = A.drop(recordedLogs, before)
           const diagnostics = A.filter(
             logs,
             (line) =>
@@ -641,7 +643,8 @@ describe("the mounted auth route", () => {
     "bounds an extension method in the mounted guard's refusal log",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError> {
       const console = yield* Console.Console
-      const before = A.length(yield* TestConsole.logLines)
+      const previousLogs = yield* TestConsole.logLines
+      const before = A.length(previousLogs)
       const handledBefore = A.length(namedSpans(mountedSpans, "BetterAuth.handle"))
       yield* Effect.acquireUseRelease(
         Effect.sync(() =>
@@ -656,7 +659,8 @@ describe("the mounted auth route", () => {
           })
           expect(response.status).toBe(403)
           expect(namedSpans(mountedSpans, "BetterAuth.handle")).toHaveLength(handledBefore)
-          const logs = A.drop(yield* TestConsole.logLines, before)
+          const recordedLogs = yield* TestConsole.logLines
+          const logs = A.drop(recordedLogs, before)
           const outcomes = A.filter(
             logs,
             (line) => P.hasProperty(line, "message") && line.message === "Auth request answered"

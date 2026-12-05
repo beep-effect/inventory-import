@@ -30,7 +30,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The HTTP method as telemetry records it. Extension methods share the label `OTHER`.
  *
- * @category rules
+ * @category converting
  */
 export const httpMethod = (method: unknown): HttpMethod.HttpMethod | "OTHER" =>
   HttpMethod.isHttpMethod(method) ? method : "OTHER"

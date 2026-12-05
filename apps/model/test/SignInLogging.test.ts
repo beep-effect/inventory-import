@@ -20,10 +20,10 @@ vi.mock("@alchemy.run/better-auth/BetterAuth", () => ({
   BetterAuth: (options: BetterAuthProps) =>
     Effect.succeed({
       getSession: () =>
-        Effect.promise(() =>
-          Promise.resolve().then(() => {
+        Effect.callback<null>((resume) =>
+          queueMicrotask(() => {
             options.logger?.log?.("warn", "synthetic SDK text", { email: "private@example.test" })
-            return null
+            resume(Effect.succeed(null))
           })
         )
     })
@@ -42,7 +42,8 @@ layer(loggingOn("Warn"), { buildPerTest: true })("model sign-in with warnings en
     "writes the SDK warning as JSON with only the safe diagnostic message",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError | S.SchemaError, BetterAuth> {
       const auth = yield* BetterAuth
-      assertNone(yield* auth.session(new Headers()))
+      const session = yield* auth.session(new Headers())
+      assertNone(session)
       const lines = yield* TestConsole.logLines
       expect(lines).toHaveLength(1)
       const line = yield* S.decodeUnknownEffect(S.String)(lines[0])
@@ -59,8 +60,10 @@ layer(loggingOn("Error"), { buildPerTest: true })("model sign-in above the warni
     "suppresses the SDK warning during an asynchronous session lookup",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth> {
       const auth = yield* BetterAuth
-      assertNone(yield* auth.session(new Headers()))
-      expect(yield* TestConsole.logLines).toEqual([])
+      const session = yield* auth.session(new Headers())
+      assertNone(session)
+      const lines = yield* TestConsole.logLines
+      expect(lines).toEqual([])
     }, Effect.scoped)
   )
 })

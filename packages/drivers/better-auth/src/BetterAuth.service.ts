@@ -76,10 +76,9 @@ const answeredWrite = ({
       })
 
 /** The mounted route records the final outcome. Its selected driver supplies the registered template. */
-const MountedEndpoint = Context.Reference<O.Option<MutableRef.MutableRef<AuthEndpoint>>>(
-  $I.id("MountedEndpoint"),
-  { defaultValue: O.none }
-)
+const MountedEndpoint = Context.Reference<O.Option<MutableRef.MutableRef<AuthEndpoint>>>($I.id("MountedEndpoint"), {
+  defaultValue: O.none
+})
 
 const handlerFailure = Effect.logError("Better Auth could not answer an /api/auth request").pipe(
   Effect.annotateLogs("error.type", "BetterAuthError")

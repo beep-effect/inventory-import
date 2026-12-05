@@ -332,9 +332,7 @@ it.live(
                 expect.objectContaining({
                   kind: 2,
                   name: "OTHER other",
-                  attributes: expect.arrayContaining([
-                    { key: "http.request.method", value: { stringValue: "OTHER" } }
-                  ]),
+                  attributes: expect.arrayContaining([{ key: "http.request.method", value: { stringValue: "OTHER" } }]),
                   events: expect.arrayContaining([
                     expect.objectContaining({
                       name: "Sent HTTP response",

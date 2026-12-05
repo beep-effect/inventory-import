@@ -353,10 +353,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
                   credential: Redacted.make(credential),
                   delivery: emailCodes ? O.some(Context.get(mail, SignInCodeDelivery)) : O.none()
                 })
-              }).pipe(
-                Layer.provide(outcomeSettings),
-                Layer.provideMerge(Layer.succeed(Console.Console, console))
-              )
+              }).pipe(Layer.provide(outcomeSettings), Layer.provideMerge(Layer.succeed(Console.Console, console)))
             )
           ),
           (site) => site.dispose

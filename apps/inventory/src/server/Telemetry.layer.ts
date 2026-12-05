@@ -307,7 +307,10 @@ export const RequestReference = HttpRouter.middleware(
  */
 export const HttpTracing = Layer.mergeAll(
   Layer.succeed(HttpMiddleware.TracerDisabledWhen, (request) => Str.startsWith(otlpPrefix)(request.url)),
-  Layer.succeed(HttpMiddleware.SpanNameGenerator, (request) => `${Span.httpMethod(request.method)} ${routeOf(request.url)}`)
+  Layer.succeed(
+    HttpMiddleware.SpanNameGenerator,
+    (request) => `${Span.httpMethod(request.method)} ${routeOf(request.url)}`
+  )
 )
 
 // Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
