@@ -200,8 +200,6 @@ const failedOrBroke = <E>(cause: Cause.Cause<E>): boolean => !Cause.hasInterrupt
 
 /**
  * One form, defined: everything about it that is not drawn. `words` is the app's; `spec` is the form's.
- *
- * @example define(words)({ schema: ItemEditForm, across: [activeRule], submit: dual(2, (edit, _context) => save(edit)) })
  */
 const define =
   <Schema extends S.ConstraintDecoder<unknown>, A, E>(words: Words) =>
@@ -480,7 +478,28 @@ const focusing = <Props extends { readonly formApi: ErrorsHolder }>(onSubmit: (p
  * Builds the `make` of every form of one app, from the app's words. A made form is its definition, and opens on a
  * screen with `useForm`.
  *
- * @example makeForms(words).make({ schema: ItemEditForm, across: [activeRule], submit: dual(2, (edit, _context) => save(edit)) })
+ * **Example** (Reading a typed quantity before submission)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { dual } from "effect/Function"
+ * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { makeForms } from "@inventory/form/Form.runtime"
+ *
+ * const schema = S.Struct({ quantity: S.NumberFromString })
+ * const form = makeForms({ say: () => O.none(), issues: () => O.none() }).make({
+ *   schema,
+ *   submit: dual(2, (payload: typeof schema.Type, _context: { readonly values: typeof schema.Encoded }) =>
+ *     Effect.succeed(payload.quantity))
+ * })
+ * const decoded = form.read({ quantity: "12" })
+ * Result.isSuccess(decoded) && decoded.success.quantity
+ * // => 12
+ * Result.isFailure(form.read({ quantity: "many" }))
+ * // => true
+ * ```
  *
  * @category constructors
  */

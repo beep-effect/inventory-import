@@ -1,13 +1,13 @@
 /**
  * The design system's fields bound to TanStack's form: a box of text, a longer box, a choice, a switch, what is wrong
- * with the whole form, and its one filled button. `FormApp.hook.ts` hands them to TanStack under its own keys
+ * with the whole form, and its one filled button. The form hook registers them with TanStack under its own keys
  * (`field.TextField`, `form.SubmitButton`). TanStack owns the form's state; each box reads its field from TanStack's
  * context.
  *
  * **Details**
  *
- * This is the one module that reads TanStack's store through its hook. The package's `.oxlintrc.json` makes the
- * exception for this file alone, and `docs/standards/forms.md` describes how the bridge works.
+ * This is the one module that reads TanStack's store through its hook. The package’s lint configuration permits
+ * this here so that the other fields can use the same binding.
  *
  * @packageDocumentation
  */
@@ -72,7 +72,7 @@ export type FormTextFieldProps = {
  * box for somebody else's email is not filled with the person's own (`autoComplete="off"` keeps the browser's
  * suggestions away from a box they do not fit). `placeholder` is what an empty box shows ("Not set"). `autoFocus`
  * puts the caret in it as the form opens, and `touch` makes it a tap target of 44 px on a phone, as a panel opened
- * from a row needs (docs/standards/phone.md).
+ * from a row needs.
  * `maxLength` is the input's own too: nothing longer can be typed in, as a server's bound asks (a password of 128).
  *
  * @category constructors

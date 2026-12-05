@@ -377,7 +377,22 @@ export interface Submission<Values, A = unknown> {
 /**
  * A rule over more than one field, said on one of them.
  *
- * @example across<ItemValues>()("isActive", (typed) => ...)
+ * **Example** (Putting a closing-date conflict on the active field)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { across } from "@inventory/form/Form.rules"
+ *
+ * const check = across<{ active: boolean; closedOn: string }>()("active", ({ active, closedOn }) =>
+ *   active && closedOn !== "" ? O.some("An active supplier cannot have a closing date.") : O.none()
+ * )
+ * check.path
+ * // => "active"
+ * O.getOrNull(check.problem({ active: true, closedOn: "2026-03-04" }))
+ * // => "An active supplier cannot have a closing date."
+ * O.isNone(check.problem({ active: false, closedOn: "2026-03-04" }))
+ * // => true
+ * ```
  *
  * @category constructors
  */
@@ -389,7 +404,24 @@ export const across =
  * A field's codec from a reader: the text typed, read once into a value or refused with the reader's sentence.
  * Give an annotated source to document the encoded text key.
  *
- * @example fieldCodec(S.Finite)({ read: (text) => ..., show: (count) => `${count}` })
+ * **Example** (Reading whole counts and showing them as digits)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { fieldCodec } from "@inventory/form/Form.rules"
+ *
+ * const count = fieldCodec(S.Finite)({
+ *   read: (text) => /^\d+$/.test(text) ? Result.succeed(Number(text)) : Result.fail("Use whole digits."),
+ *   show: String
+ * })
+ * S.decodeUnknownSync(count)("007")
+ * // => 7
+ * S.encodeSync(count)(7)
+ * // => "7"
+ * Result.isFailure(S.decodeUnknownResult(count)("three"))
+ * // => true
+ * ```
  *
  * @category constructors
  */
