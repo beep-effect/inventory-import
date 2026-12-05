@@ -350,7 +350,9 @@ export declare namespace LimitExceeded {
  * **Details**
  *
  * How a part is not what the workbook says it is: a part named as a sheet that does not open with `<worksheet>`, or
- * one part named by two of the sheets read (Benjamin, 2026-12-01: "a selected alias sheet is refused as malformed").
+ * one part named by two selected sheets.
+ *
+ * decision: 2026-12-01-a-cell-the-readers-cannot-read-faithfully-is-unreadable-with-its-reason
  *
  * @category models
  */
