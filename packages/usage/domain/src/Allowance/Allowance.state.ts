@@ -157,12 +157,12 @@ export declare namespace State {
   export type Encoded = Fresh.Encoded | Counting.Encoded
 }
 /**
- * The guards, the cases and `isAnyOf` of `State`: the file read as a namespace reads as the state does.
+ * The guards on `AllowanceState` used by commands, transitions and proofs.
  *
  * @category models
  * @since 0.0.0
  */
-export const { guards, cases, isAnyOf } = State
+export const { guards } = State
 
 /** Preserve the guard name recorded in Usage.lock.json. */
 const AllowanceState = State

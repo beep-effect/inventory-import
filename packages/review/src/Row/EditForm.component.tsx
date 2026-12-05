@@ -36,12 +36,12 @@ export type EditFormProps = {
 export function EditForm(props: EditFormProps) {
   return (
     <EditScope.Provider value={props.value}>
-      <EditBody {...props} />
+      <EditBody label={props.label} size={props.size} onSave={props.onSave} />
     </EditScope.Provider>
   )
 }
 
-function EditBody(props: EditFormProps) {
+function EditBody(props: Omit<EditFormProps, "value">) {
   const say = useControls()
   const id = React.useId()
   const [value, setValue] = useAtom(EditScope.use())

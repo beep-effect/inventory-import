@@ -385,9 +385,10 @@ transforms (a trim, digits to a number) does not either: put it on the wire side
   success that is a bare array or struct carries its own description, or the page says only "Success".
 - **Names**: a struct used in more than one place takes `$I.annotate("Name", { description })` in its pipe, so the document holds it once
   as a component. Keep the shapes shown to a model inline (`ViewCommand` and its changes).
-- **Fields**: a moment is `instant("When ...")`, a person's name `personName("Who ...")` and an error's reason
-  `ReasonForPerson` (the first two in `packages/catalog/contract/src/internal/described.ts`, the reason in
-  `packages/catalog/contract/src/values/ReasonForPerson.value.ts`); `examples` come from the sample file and the seeded accounts.
+- Catalog timestamps use `Instant` from `@inventory/kernel/Text` with a description on each field. A person's name
+  uses `personName("Who ...")` from `packages/catalog/contract/src/internal/described.ts`. An error's reason uses
+  `ReasonForPerson` from `packages/catalog/contract/src/values/ReasonForPerson.value.ts`. Examples come from the sample
+  file and the seeded accounts.
 - **What only the document can say** is in `src/api/v1/Document.rules.ts`, an `OpenApi.Transform` on the `Api`: the session
   cookie as the security scheme, required on every operation that can answer 401; component names without Effect's
   `Encoded` suffix; and no 403 `CrossSiteRequest` on a GET or 400 on an operation with no input, which the server

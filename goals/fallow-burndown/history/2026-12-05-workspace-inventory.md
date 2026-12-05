@@ -1,0 +1,91 @@
+---
+type: History
+title: Workspace findings after the review-row cleanup
+description: Fallow measurements on merged source, the remaining complexity by package and measured coverage of the review-row builder.
+---
+
+# Workspace findings after the review-row cleanup
+
+The [hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47502898469) checked out
+`9e8896cb90d695f9eb41690611d880636d536f1d` and installed the frozen lockfile. Fallow 3.53.0's doctor found
+45 workspaces and passed all seven enabled checks. The reports use the checked-in configuration, including the
+first-party Inventory build helpers. The config excludes scratchpad, scratch files, other worktrees and web
+assets served by URL. [Full reports and coverage maps](https://github.com/beep-effect/inventory-import/actions/runs/47502898469/artifacts/15925966180)
+
+| Measure | Result |
+| --- | ---: |
+| Dead-code findings | 155 |
+| Clone groups / instances / duplicated lines | 253 / 610 / 5,779 |
+| Functions above 7 cyclomatic | 482 |
+| Functions above 10 cognitive | 282 |
+| Distinct functions above either limit | 507 |
+| Functions with estimated CRAP at least 30 | 200 |
+
+The 155 comprise two unused-file candidates, six unused exports, 130 namespace members, 13 duplicate export names,
+three duplicate export aliases and one unused component prop. The health report covers 51,792 functions.
+Of its 513 reported functions, 507 exceed the agreed complexity limits. The six other rows are in the artifact.
+The CRAP estimates below come from the scan without coverage. Each row counts functions in the nearest owning
+package. A function above both complexity limits contributes once.
+
+| Owner | Over either limit | Estimated CRAP ≥30 | Highest CRAP estimate in the report |
+| --- | ---: | ---: | --- |
+| `packages/tooling/tool/cli` | 314 | 123 | `read` in `ontologyTermsCode.ts` (733.4) |
+| `packages/catalog/domain` | 37 | 10 | `layoutSheet` in `SheetLayout.rules.ts` (892.3) |
+| `packages/foundation/modeling/xlsx` | 26 | 11 | `start` in `sheet.ts` (283.7) |
+| `packages/catalog/web` | 23 | 7 | `run` in `LiveReview.atoms.ts` (126.5) |
+| `packages/review` | 20 | 11 | `RegionBody` in `ReviewRegion.component.tsx` (2580) |
+| `apps/inventory` | 19 | 5 | `check` in `Migrations.service.ts` (79.4) |
+| `packages/tooling/tool/agent-record` | 19 | 13 | `runErase` in `Erase.command.ts` (1406) |
+| `packages/foundation/modeling/csv` | 8 | 4 | `plainStep` in `machine.ts` (71.3) |
+| `packages/drivers/agent-record-ingest` | 7 | 3 | `handle("start")` in `erase.ts` (148.4) |
+| `packages/catalog/contract` | 6 | 2 | `readGroup` in `ProposalGroup.value.ts` (63.6) |
+| `packages/ontology` | 6 | 3 | `<arrow>` in `Constructs.rules.ts` (79.4) |
+| `packages/foundation/ui-system/ui` | 5 | 3 | `onKey` in `TableSearch.runtime.ts` (49.5) |
+| `packages/access/web` | 4 | 0 | No score reported |
+| `packages/access/host` | 2 | 0 | No score reported |
+| `packages/client` | 2 | 1 | `run` in `Optimistic.atoms.ts` (148.4) |
+| `packages/drivers/d1` | 2 | 2 | `<arrow>` in `sqlText.ts` (79.4) |
+| `packages/foundation/modeling/utils` | 2 | 0 | No score reported |
+| `apps/taxonomy` | 1 | 0 | No score reported |
+| `packages/access/contract` | 1 | 1 | `negotiated` in `ReaderSettings.value.ts` (116.3) |
+| `packages/catalog/host` | 1 | 0 | No score reported |
+| `packages/foundation/primitive/locale` | 1 | 1 | `checkHook` in `IssueWords.ts` (31.6) |
+| `packages/patches` | 1 | 0 | No score reported |
+
+## Review-row results on merged code
+
+The review package's 343 tests passed. Vitest 5.1.2 and its matching V8 provider produced an Istanbul map scoped
+to `packages/review/src/Draft/Standing.rules.ts`. The [earlier suite](2026-12-04-first-cleanup.md) had 344 tests
+and the same source scope. Both measured complete coverage of `build`.
+
+| Function | Earlier cyclomatic / cognitive | Merged cyclomatic / cognitive | Earlier measured CRAP | Merged measured CRAP |
+| --- | --- | --- | ---: | ---: |
+| `build` | 46 / 70 | 7 / 6 | 46.0 | 7.0 |
+| `viewRows` | 14 / 37 | 14 / 37 | 14.2 | 14.2 |
+
+`viewRows` remains above both complexity limits at 89.2% coverage. It is the only remaining complexity exceedance
+in this file. The CSV suite passed 151 tests. The unmodified UTF-8 validator measured 20.0 CRAP, at 20 cyclomatic
+and 29 cognitive, establishing the base for its separate batch.
+
+## PR gate verification
+
+[PR 1213](https://github.com/beep-effect/inventory-import/pull/1213) merged at `88ebb4d` after its
+[hosted run](https://github.com/beep-effect/inventory-import/actions/runs/47496441999) passed. The
+[attribution history](2026-12-05-hosted-attribution.md) records real production violations, and the
+[first cleanup](2026-12-04-first-cleanup.md) records both CLI versions at the exact boundaries. The CLI fixtures
+run the test-function gate at 7/10 and over each cap independently (8/10 and 7/11). They also exercise inherited
+test complexity and advisory CRAP.
+
+## Dead-code traces
+
+The [native traces](https://github.com/beep-effect/inventory-import/actions/runs/47503575527/artifacts/15925991383)
+on `4a96c84a8` found no references or re-exports for the catalog's private `instant`, the ontology CLI's
+`examples`, or the usage allowance's module-level `cases` and `isAnyOf`. None is exposed by its package export
+map. Catalog fields already use the kernel's validated `Instant`. Ontology commands use the singular `example`.
+The usage module's `guards` is used by transitions, proofs and commands. The `State` schema still owns its
+tagged-union operations.
+
+The trace of the Inventory API's `apiPrefix` names the live import from the server telemetry layer. It stays.
+Fallow could not trace `EditBody` as an export because it is private. Source inspection shows that the public
+`EditForm` consumes `value` to initialize its provider, and the body reads the editing atom. Passing only
+`label`, `size` and `onSave` into the body keeps the public prop and removes the unused private one.
