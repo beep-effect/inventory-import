@@ -76,6 +76,12 @@ const standIn = (input: {
   )
   const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(input.given.runsIn), () => unexpected("runsIn"))
   const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(input.given.jobsOf), () => unexpected("jobsOf"))
+  const attemptJobs: CiGitHubShape["attemptJobs"] = O.getOrElse(O.fromUndefinedOr(input.given.attemptJobs), () =>
+    unexpected("attemptJobs")
+  )
+  const coreQuota: CiGitHubShape["coreQuota"] = O.getOrElse(O.fromUndefinedOr(input.given.coreQuota), () =>
+    unexpected("coreQuota")()
+  )
   return Layer.succeed(
     CiGitHub,
     CiGitHub.of({
@@ -88,7 +94,9 @@ const standIn = (input: {
       openIssue,
       repository,
       runsIn,
-      jobsOf
+      jobsOf,
+      attemptJobs,
+      coreQuota
     })
   )
 }
