@@ -112,8 +112,6 @@ export declare namespace PushCache {
  * The cache the hook's environment names: the shared folder when `TURBO_CACHE_DIR` is an absolute path, and the
  * clone's own otherwise.
  *
- * @example pushCacheOf(O.some("/cache/turbo")) // PushCache.cases.Shared.make({ folder: "/cache/turbo" })
- *
  * @category constructors
  */
 export const pushCacheOf = (variable: O.Option<string>): PushCache =>
@@ -135,8 +133,6 @@ export const pushCacheEnv: (cache: PushCache) => Readonly<Record<string, string>
 
 /**
  * Turbo's counts of several run summaries, summed; none when there are none.
- *
- * @example totalCounts([]) // O.none()
  *
  * @category getters
  */
