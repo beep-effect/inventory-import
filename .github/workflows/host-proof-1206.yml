@@ -9,6 +9,13 @@ jobs:
   preflight:
     name: Full prospective merge preflight, slow tests and browser
     runs-on: ubuntu-latest
+    outputs:
+      shard1: ${{ steps.outcomes.outputs.shard1 }}
+      shard2: ${{ steps.outcomes.outputs.shard2 }}
+      postgres: ${{ steps.outcomes.outputs.postgres }}
+      grid: ${{ steps.outcomes.outputs.grid }}
+      reviewers: ${{ steps.outcomes.outputs.reviewers }}
+      cleanup: ${{ steps.outcomes.outputs.cleanup }}
     timeout-minutes: 150
     env:
       PR_HEAD: 9172a4498b2d8b6d2d24f7967a0a457812454cfd
@@ -51,6 +58,30 @@ jobs:
         run: |
           set -euo pipefail
           bun run beep ci preflight HEAD --remote "$RUNNER_TEMP/pinned-main.git" 2>&1 | tee "$RUNNER_TEMP/preflight.log"
+      - name: Collect individual stage results
+        id: outcomes
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/preflight.log"
+          record() {
+            if grep -Eq "$2" "$log"; then
+              echo "$1=passed" >> "$GITHUB_OUTPUT"
+            else
+              echo "$1=unconfirmed" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          record shard1 '^PASS CI slow tests \(1/2\)'
+          record shard2 '^PASS CI slow tests \(2/2\)'
+          record postgres '(✓|✔|PASS).*ScimPostgres\.slow\.test'
+          record grid '^PASS CI data grid'
+          record reviewers '^PASS CI two reviewers'
+          lease=$(sed -nE 's/^LEASE .* in (.*) \([^()]+\)$/\1/p' "$log" | head -1)
+          tmp=$(sed -n 's/^TOOLS .*TMPDIR //p' "$log" | head -1)
+          if [[ -n "$lease" && -n "$tmp" && ! -e "$lease" && ! -e "$tmp" ]] && [[ -z "$(git for-each-ref --format='%(refname)' refs/beep/pre-push)" ]]; then
+            echo 'cleanup=confirmed' >> "$GITHUB_OUTPUT"
+          else
+            echo 'cleanup=unconfirmed' >> "$GITHUB_OUTPUT"
+          fi
       - name: Record stages and check lease cleanup
         if: always()
         run: |
@@ -76,3 +107,38 @@ jobs:
           path: ${{ runner.temp }}/preflight.log
           if-no-files-found: warn
           retention-days: 14
+  report:
+    name: Publish the hosted preflight receipt
+    needs: preflight
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post the tested revision and observed outcomes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.preflight.result }}
+          SHARD1: ${{ needs.preflight.outputs.shard1 }}
+          SHARD2: ${{ needs.preflight.outputs.shard2 }}
+          POSTGRES: ${{ needs.preflight.outputs.postgres }}
+          GRID: ${{ needs.preflight.outputs.grid }}
+          REVIEWERS: ${{ needs.preflight.outputs.reviewers }}
+          CLEANUP: ${{ needs.preflight.outputs.cleanup }}
+        run: |
+          cat > "$RUNNER_TEMP/receipt.md" <<EOF
+          Hosted full preflight for PR head \`9172a4498\` and base \`5a3658dcf\` **$RESULT**. The runner used merge \`f51e23dae\`, tree \`411bd3c8c\`.
+
+          | Evidence | Result |
+          | --- | --- |
+          | Slow shard 1 | ${SHARD1:-unconfirmed} |
+          | Slow shard 2 | ${SHARD2:-unconfirmed} |
+          | ScimPostgres test file | ${POSTGRES:-unconfirmed} |
+          | Browser data grid | ${GRID:-unconfirmed} |
+          | Two-reviewer browser journey | ${REVIEWERS:-unconfirmed} |
+          | Lease, temporary directory and ref cleanup | ${CLEANUP:-unconfirmed} |
+
+          [Hosted run and preflight log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+          EOF
+          gh pr comment 1206 --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/receipt.md"
