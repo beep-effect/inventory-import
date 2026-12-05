@@ -267,16 +267,19 @@ const make = Effect.fnUntraced(function* (input: {
       (db) =>
         Effect.try({
           try: () => db.exec("BEGIN IMMEDIATE"),
-          catch: (cause) => cause
-        }).pipe(
-          Effect.retry({
-            while: (cause) =>
+          catch: (cause) => ({
+            busy:
               (P.hasProperty(cause, "errcode") && cause.errcode === 5) ||
               (P.hasProperty(cause, "code") && cause.code === "SQLITE_BUSY"),
+            error: failure(cause)
+          })
+        }).pipe(
+          Effect.retry({
+            while: (lock) => lock.busy,
             schedule: Schedule.spaced("50 millis"),
             times: 600
           }),
-          Effect.mapError(failure),
+          Effect.mapError((lock) => lock.error),
           Effect.andThen(isFolder(input.root)),
           Effect.filterOrFail(
             (folder) => folder,
