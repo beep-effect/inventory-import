@@ -23,6 +23,7 @@ import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
 import { loopbackIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
+import { organizationKeys } from "./OrganizationKeys.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
@@ -52,6 +53,7 @@ export const authPlugins = (input: {
   readonly operators?: ReadonlyArray<string>
 }): ReadonlyArray<AuthPluginDeclaration> => [
   oauthAndMcp(input.issuer ?? loopbackIssuer),
+  organizationKeys,
   ...O.toArray(input.challenge),
   authenticator,
   accountOperators({ operators: input.operators ?? [] }),

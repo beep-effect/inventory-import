@@ -2,6 +2,7 @@
 import type { D1Database } from "@cloudflare/workers-types"
 import { drizzle } from "drizzle-orm/d1"
 
+import { apiKeyTables } from "./ApiKey.table.ts"
 import { authRelations, authTables } from "./Auth.relations.ts"
 import { oauthTables } from "./Oauth.tables.ts"
 
@@ -13,7 +14,7 @@ import { oauthTables } from "./Oauth.tables.ts"
 export const authAdapterOptions = {
   provider: "sqlite",
   camelCase: true,
-  schema: { ...authTables, ...oauthTables },
+  schema: { ...authTables, ...oauthTables, ...apiKeyTables },
   transaction: false
 } as const
 
