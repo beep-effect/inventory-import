@@ -4,6 +4,7 @@ title: "When AI cannot answer, the person is told at once and in the right words
 date: 2026-12-01
 state: answered
 governs:
+  - packages/catalog/contract/test/AiUnavailable.test.ts
   - packages/drivers/openrouter/src/internal/plan.ts
 ---
 

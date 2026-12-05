@@ -1,7 +1,8 @@
 /**
- * A catalog says only what a table can be: each column offers the comparisons its type allows, only a select column
- * lists values, and no column is named twice (decision 2026-12-01, schemas that admit states the code never builds are
- * tightened).
+ * Checks that each catalog column has a unique name and offers only comparisons supported by its type. Only select
+ * columns may list possible values.
+ *
+ * decision: 2026-12-01-schemas-admitting-impossible-states-tightened-stored-data-read-leniently
  *
  * @packageDocumentation
  */

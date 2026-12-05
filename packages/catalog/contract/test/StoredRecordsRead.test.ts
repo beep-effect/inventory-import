@@ -1,8 +1,8 @@
 /**
- * Stored import records: new writes are checked, stored ones read leniently (decision 2026-12-01). An upload's columns
- * each sit at their own place with their letter and a note names a row once; a match writes moves that move their
- * field and take-backs that name each row once; and a stored suggestion that breaks a rule is left out, not the list.
- * What is stored already reads as it is.
+ * Checks strict writes and compatible reads for stored import records. New column moves must move a field and
+ * take-backs must name distinct rows. An unreadable stored suggestion leaves the other suggestions available.
+ *
+ * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
  *
  * @packageDocumentation
  */

@@ -299,9 +299,10 @@ export const suggestionToStored = (suggestion: Suggestion) => {
 const decodeStored = S.decodeUnknownOption(Suggestion)
 
 /**
- * The suggestion the stored columns say, or none for a row that says no whole suggestion (a column with no
- * position, a row's suggestion with no row) or that breaks a rule written since: such a row is never shown, and the
- * others still are (Benjamin, 2026-12-01: "a single bad stored suggestion is dropped instead of hiding all of them").
+ * Decodes one stored suggestion. An incomplete row or invalid value yields none, so a bad row can be skipped
+ * while the rest of the suggestions remain available.
+ *
+ * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
  *
  * @category converting
  */

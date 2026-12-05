@@ -1,7 +1,6 @@
 /**
- * The contract's shared schemas of schema-and-unions step 5, order 4: a row id read into where its item is and
- * written back as the same text, the review's five outcomes, the Field registry that keeps every label and word, and
- * each command's refusals closed once, each keeping the HTTP status its endpoint answered with.
+ * Checks that row IDs round-trip, review outcomes stay distinct, the field registry preserves its labels, and
+ * command refusals retain the HTTP status of their endpoint.
  *
  * @packageDocumentation
  */

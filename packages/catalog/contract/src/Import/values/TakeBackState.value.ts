@@ -20,9 +20,10 @@ import { ChangedItem } from "./ChangedItem.value.ts"
 export const changedItemsShown = 20
 
 /**
- * Each named list is no longer than the total it names: the Result step shows a list by its total, so a list longer
- * than its total would name an item the screen hides (decision 2026-12-01, import counts are natural numbers that add
- * up). The store lists the first `changedItemsShown` of the items it counts.
+ * Checks that each list fits within its reported total. The store returns at most the first `changedItemsShown`
+ * items and the Result screen uses the total to decide whether to show the list.
+ *
+ * decision: 2026-12-01-import-counts-are-natural-numbers-that-add-up
  *
  * @category predicates
  */

@@ -1,7 +1,8 @@
 /**
- * The published API document of the catalog groups is complete and true (decision 2026-12-01, the published API
- * document applies all 14 fixes): every field it names is described, the decisions example is in the shape a caller
- * sends, nothing is shown with a default it does not have, and the list caps are set.
+ * Checks the catalog’s published request and response schemas. Fields have descriptions, the decision example uses
+ * the wire representation, list limits are present and advertised defaults match the decoder.
+ *
+ * decision: 2026-12-01-the-published-api-document-applies-all-fourteen-fixes
  *
  * @packageDocumentation
  */

@@ -1,22 +1,12 @@
 {
-  "packages/catalog/contract/src/Assistant/values/CatalogColumn.value.ts": 1,
   "packages/catalog/contract/src/Import/Decision.payload.ts": 1,
   "packages/catalog/contract/src/Import/values/Change.value.ts": 1,
   "packages/catalog/contract/src/Import/values/ColumnMove.value.ts": 3,
   "packages/catalog/contract/src/Import/values/MatchTakeBack.value.ts": 2,
   "packages/catalog/contract/src/Import/values/RowDecision.value.ts": 1,
   "packages/catalog/contract/src/Import/values/StaleAccept.value.ts": 2,
-  "packages/catalog/contract/src/Import/values/TakeBackState.value.ts": 1,
   "packages/catalog/contract/src/Item/Item.read.ts": 1,
   "packages/catalog/contract/src/Item/SkuKey.rules.ts": 1,
   "packages/catalog/contract/src/Item/values/IsoDate.value.ts": 1,
-  "packages/catalog/contract/src/Item/values/ItemFields.value.ts": 3,
-  "packages/catalog/contract/src/Suggestion/values/Suggestion.value.ts": 1,
-  "packages/catalog/contract/test/AiUnavailable.test.ts": 1,
-  "packages/catalog/contract/test/CatalogOpenApi.test.ts": 1,
-  "packages/catalog/contract/test/ColumnCatalog.test.ts": 1,
-  "packages/catalog/contract/test/CountsAddUp.test.ts": 1,
-  "packages/catalog/contract/test/ItemFieldsOnWrites.test.ts": 1,
-  "packages/catalog/contract/test/SharedSchemas.test.ts": 1,
-  "packages/catalog/contract/test/StoredRecordsRead.test.ts": 1
+  "packages/catalog/contract/src/Item/values/ItemFields.value.ts": 3
 }
