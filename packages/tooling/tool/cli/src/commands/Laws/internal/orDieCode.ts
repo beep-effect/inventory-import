@@ -21,16 +21,14 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
-import type { Stopped } from "./budget.ts"
-import { Unread, unreadable } from "./budget.ts"
+import type { Stopped, Unread } from "./budget.ts"
 import { bare } from "./idiomsCode.ts"
 import { linesOf } from "./lines.ts"
 import { nodesOf } from "./shapesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { identifierName, readProgram } from "./tryCode.ts"
 
 /** What reading one file gives: the lines of its places, or where and why the law stopped. */
 export interface OrDieRead {
@@ -43,19 +41,12 @@ export interface OrDieRead {
 /** The members of `Effect` that make every failure a defect. */
 export const orDieMembers: ReadonlyArray<string> = ["orDie", "orDieWith"]
 
-const nameOf = (node: unknown): O.Option<string> =>
-  isNode(node) &&
-  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
-  P.isString(node["name"])
-    ? O.some(node["name"])
-    : O.none()
-
 /** Whether a node is `Effect.orDie` or `Effect.orDieWith`. */
 const isOrDie = (node: Node): boolean =>
   node.type === "MemberExpression" &&
   node["computed"] !== true &&
-  O.exists(nameOf(bare(node["object"])), (name) => name === "Effect") &&
-  O.exists(nameOf(node["property"]), (name) => A.contains(orDieMembers, name))
+  O.exists(identifierName(bare(node["object"])), (name) => name === "Effect") &&
+  O.exists(identifierName(node["property"]), (name) => A.contains(orDieMembers, name))
 
 const byLine: Order.Order<number> = Order.Number
 
@@ -71,13 +62,9 @@ export const readOrDie = (input: { readonly file: string; readonly source: strin
     found: [],
     unread: O.some({ line: lineAt(stopped.at), unread: stopped.unread })
   })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const found = A.filterMap(nodesOf(whole.program.value), (node) =>
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
+  const found = A.filterMap(nodesOf(whole.success.program), (node) =>
     isOrDie(node) ? Result.succeed(lineAt(node.start)) : Result.failVoid
   )
   return { found: A.sort(found, byLine), unread: O.none() }

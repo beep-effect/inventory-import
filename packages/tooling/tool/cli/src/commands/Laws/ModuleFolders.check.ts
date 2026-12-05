@@ -47,16 +47,8 @@ import { err, out } from "../../Report.schema.ts"
 import { readFolderPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { Layer, layerOf } from "./Kinds.schema.ts"
-import type { Ledger } from "./internal/ledger.ts"
-import {
-  Standing,
-  ledgerAgainst,
-  ledgerFiles,
-  ledgerShard,
-  readLedger,
-  standingOf,
-  standingWords
-} from "./internal/ledger.ts"
+import type { Ledger, Standing } from "./internal/ledger.ts"
+import { ledgerAgainst, ledgerFiles, ledgerShard, readLedger, standingOf, standingWords } from "./internal/ledger.ts"
 import { committedFiles, ledgerLawCases, standingFindingFields } from "./internal/listed.ts"
 import {
   ModuleFault,
@@ -103,11 +95,7 @@ export const ModuleFoldersFinding = S.TaggedUnion({
     manifest: S.String.pipe(S.annotateKey({ description: "The package.json whose beep.modules does not hold" })),
     says: S.String.pipe(S.annotateKey({ description: "What is wrong with it, and what to write" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose standing moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  }
+  Standing: standingFindingFields("A listed file whose standing moved")
 }).pipe(
   $I.annotate("ModuleFoldersFinding", {
     description:

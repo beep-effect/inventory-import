@@ -37,10 +37,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, parsedAs } from "./tryCode.ts"
+import { child, nameOf, nodes, readProgram } from "./tryCode.ts"
 import type { UiComponent } from "./uiComponentsCode.ts"
 import { PropsType, uiComponentsOf } from "./uiComponentsCode.ts"
 
@@ -161,13 +161,9 @@ export const readPropsTypes = (input: { readonly file: string; readonly source: 
   const lineAt = linesOf(source)
   const unreadAt = (stopped: Stopped): PropsTypesRead =>
     LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const program = whole.program.value
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
+  const program = whole.success.program
   const declared = typesDeclaredIn(program)
   const found = A.filterMap(uiComponentsOf({ program, source }), (component) =>
     O.match(faultOf({ component, declared }), {

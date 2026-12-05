@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -41,6 +42,14 @@ export type Node = Readonly<Record<string, unknown>> & {
 /** Whether a value is a node of the syntax tree. */
 export const isNode = (value: unknown): value is Node =>
   P.isObject(value) && P.isString(value["type"]) && P.isNumber(value["start"]) && P.isNumber(value["end"])
+/** The name of an identifier or identifier-name node, if its name is a string. */
+export const identifierName = (node: unknown): O.Option<string> =>
+  isNode(node) &&
+  (node.type === syntaxNodeTypes.Identifier || node.type === "IdentifierName") &&
+  P.isString(node["name"])
+    ? O.some(node["name"])
+    : O.none()
+
 /** The nodes of a field that holds a list; none for anything else. */
 export const nodes = (value: unknown): ReadonlyArray<Node> => (A.isArray(value) ? A.filter(value, isNode) : [])
 /** The node under one key, if it holds one. */
@@ -582,6 +591,20 @@ export const parsedAs = ({ file, source }: { readonly file: string; readonly sou
     comments: result.comments,
     failed: parseFailure(result.errors)
   }
+}
+
+/** The syntax tree and comments for a law, or the first source-budget or parser failure. */
+export const readProgram = (input: {
+  readonly file: string
+  readonly source: string
+}): Result.Result<{ readonly program: Node; readonly comments: ReadonlyArray<unknown> }, Stopped> => {
+  const refused = O.fromUndefinedOr(unreadable(input.source))
+  if (O.isSome(refused)) return Result.fail(refused.value)
+  const whole = parsedAs(input)
+  if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
+  if (O.isNone(whole.program))
+    return Result.fail({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
+  return Result.succeed({ program: whole.program.value, comments: whole.comments })
 }
 
 /** A doc comment: a block comment whose text starts with `*`. */

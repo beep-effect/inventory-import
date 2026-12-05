@@ -49,7 +49,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import { codeFiles, ledgerLawCases, listedPlaces, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 
 /** The ledger's file, from the root. */
@@ -86,21 +86,13 @@ const isExcepted =
  * @category schemas
  */
 export const WaitsFinding = S.TaggedUnion({
-  Clean: {
-    listed: S.Int.pipe(
-      S.annotateKey({ description: "How many files the ledger still lists, each holding its number of places" })
-    )
-  },
+  Clean: listedPlaces,
   ...ledgerLawCases,
   At: {
     place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
     kind: WaitKind.pipe(S.annotateKey({ description: "What kind of place waits in real time or reads the wall clock" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of places moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields(),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annotate("WaitsFinding", {
