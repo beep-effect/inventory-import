@@ -148,6 +148,11 @@ jobs:
           path: apps/docs/.scratch/reference-*.png
           include-hidden-files: true
           if-no-files-found: warn
+      - name: Record Website startup CPU
+        if: ${{ !cancelled() && matrix.half == 'others' && steps.profile.outputs.documents != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: bun run beep app build startup
       # Turbo's own time for each task of this job (`--summarize` writes it), kept with the run: what a change to
       # the jobs is measured against (goals/ci-speed). The folder's name starts with a dot, which the action leaves
       # out unless told.

@@ -261,6 +261,16 @@ flowchart LR
   assistant --> ai
 ```
 
+The Website Worker loads the app, its auth and storage bindings, and its model client on the first
+request that reaches the Worker. The entry in `worker.main.ts` shares one build promise per isolate,
+including while the router and tracing layers are starting. If initialization fails, waiting requests
+get the API's empty 500 with its security headers, and the next request can retry. Cloudflare serves
+static files and the SPA directly. Each API request still finishes its tracing through `waitUntil`.
+
+CI records the local Wrangler startup profile's active CPU time in the job summary after the build.
+Run `bun run beep app build startup` to reproduce that measurement. The local number depends on the runner
+and carries no pass threshold.
+
 Dependencies point one way: the browser, the Worker and the domain all import the contract; the domain never imports a
 driver, a host or the server; and the browser never imports the server. The review screen and the confirm run the same
 pure `review` on the same staged rows and decisions, so the server refuses what the preview refused. Every model call
