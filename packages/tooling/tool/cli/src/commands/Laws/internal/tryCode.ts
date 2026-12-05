@@ -15,10 +15,12 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -273,6 +275,65 @@ export interface Finder<Form> {
 export type TryRead = StatementsRead<TryForm>
 
 /**
+ * Visits roots and their descendants in pre-order without recursive calls.
+ *
+ * @category getters
+ */
+export const preorder: {
+  /**
+   * The data-last form supplies the children reader before the roots.
+   *
+   * **Example** (Visiting leaves)
+   *
+   * ```ts
+   * import { preorder } from "./tryCode.ts"
+   *
+   * preorder((n: number) => n > 0 ? [n - 1] : [])([2])
+   * ```
+   */
+  <Item>(childrenOf: (node: Item) => Iterable<Item>): (roots: Iterable<Item>) => IterableIterator<Item>
+  /**
+   * The data-first form takes the roots followed by their children reader.
+   *
+   * **Example** (Walking down from a root)
+   *
+   * ```ts
+   * import { preorder } from "./tryCode.ts"
+   *
+   * preorder([2], (n) => n > 0 ? [n - 1] : [])
+   * ```
+   */
+  <Item>(roots: Iterable<Item>, childrenOf: (node: Item) => Iterable<Item>): IterableIterator<Item>
+} = dual(2, function* <
+  Item
+>(roots: Iterable<Item>, childrenOf: (node: Item) => Iterable<Item>): IterableIterator<Item> {
+  const pending = [roots[Symbol.iterator]()]
+  while (A.isArrayNonEmpty(pending)) {
+    const current = A.lastNonEmpty(pending).next()
+    if (current.done === true) {
+      pending.pop()
+    } else {
+      yield current.value
+      pending.push(childrenOf(current.value)[Symbol.iterator]())
+    }
+  }
+})
+
+/** A declaration or expression that opens a function's scope.
+ *
+ * @category predicates
+ */
+export const isFunction = (node: Node): boolean =>
+  typeIs(node, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"])
+
+/** Nodes under a body in source order, visiting nested functions without descending into them.
+ *
+ * @category getters
+ */
+export const functionBodyNodes = (body: Node): Iterable<Node> =>
+  preorder(children(body), (node) => (isFunction(node) ? [] : children(node)))
+
+/**
  * Every node under `program` that `pick` answers for, each node visited once, from a list of its own rather than the
  * stack, in the order of the source.
  *
@@ -283,14 +344,10 @@ export const nodesIn = <Form>(input: {
   readonly pick: (node: Node) => O.Option<Form>
 }): ReadonlyArray<Statement<Form>> => {
   const { pick, program } = input
-  const found: Array<Statement<Form>> = []
-  const left: Array<Node> = [program]
-  for (let node = left.pop(); node !== undefined; node = left.pop()) {
-    const form = pick(node)
-    if (O.isSome(form)) found.push({ at: node.start, form: form.value })
-    for (const next of A.reverse(children(node))) left.push(next)
-  }
-  return found
+  return A.filterMap(
+    preorder([program], children),
+    Filter.fromPredicateOption((node) => O.map(pick(node), (form) => ({ at: node.start, form })))
+  )
 }
 
 const formOf: {
@@ -436,57 +493,49 @@ const examplesOf: {
   (line: number): (value: string) => ReadonlyArray<Example>
   (value: string, line: number): ReadonlyArray<Example>
 } = dual(2, (value: string, line: number): ReadonlyArray<Example> => {
-  const examples: Array<Example> = []
-  let lines: Array<string> = []
-  let first = 0
-  let state: ScanState = ScanState.Prose()
-  const close = (): void => {
-    if (A.some(lines, (text) => Str.isNonEmpty(Str.trim(text)))) {
-      examples.push({ code: A.join(lines, "\n"), line: first })
-    }
-    lines = []
-  }
-  A.forEach(Str.split("\n")(value), (raw, index) => {
-    const text = Str.replace(/^\s*\*? ?/, "")(raw)
-    const here = line + index
-    /** One line outside a fence, in `section`: a fence opens, a tag starts a section, or an example goes on. */
-    const outside = (section: Section): ScanState => {
-      const opening = fenceOpening(text)
-      if (O.isSome(opening)) {
-        close()
-        first = here + 1
-        return ScanState.Fence({ ...opening.value, after: section })
-      }
-      const tag = Str.match(/^\s*@(\w+)/)(text)
-      if (O.isSome(tag) && (Section.$is("Prose")(section) || A.contains(blockTags, `${tag.value[1]}`))) {
-        close()
-        if (tag.value[1] !== "example") return ScanState.Prose()
-        lines.push(Str.replace(/^\s*@example\s?/, "")(text))
-        first = here
-        return ScanState.Example()
-      }
-      if (Section.$is("Example")(section)) {
-        // Code after a fence, under the same `@example`, is an example of its own, from its first line.
-        if (A.isArrayEmpty(lines)) first = here
-        lines.push(text)
-      }
-      return section
-    }
-    state = ScanState.$match(state, {
-      Fence: (fence): ScanState => {
-        if (closesFence(text, fence.mark)) {
-          close()
-          return fence.after
+  type Position = { readonly scan: ScanState; readonly first: number }
+  type ExampleLine = { readonly line: number; readonly text: string }
+  const start: Position = { scan: ScanState.Prose(), first: line }
+  const [, read] = A.mapAccum(
+    Str.split("\n")(value),
+    start,
+    (position, raw, index): readonly [Position, O.Option<ExampleLine>] => {
+      const text = Str.replace(/^\s*\*? ?/, "")(raw)
+      const here = line + index
+      const part = (text: string) => O.some({ line: position.first, text })
+      const outside = (section: Section): readonly [Position, O.Option<ExampleLine>] => {
+        const opening = fenceOpening(text)
+        if (O.isSome(opening)) {
+          return [{ scan: ScanState.Fence({ ...opening.value, after: section }), first: here + 1 }, O.none()]
         }
-        if (fence.code) lines.push(text)
-        return fence
-      },
-      Prose: (): ScanState => outside(Section.Prose()),
-      Example: (): ScanState => outside(Section.Example())
-    })
+        const tag = Str.match(/^\s*@(\w+)/)(text)
+        if (O.isSome(tag) && (Section.$is("Prose")(section) || A.contains(blockTags, `${tag.value[1]}`))) {
+          return tag.value[1] === "example"
+            ? [
+                { scan: ScanState.Example(), first: here },
+                O.some({ line: here, text: Str.replace(/^\s*@example\s?/, "")(text) })
+              ]
+            : [{ scan: ScanState.Prose(), first: here + 1 }, O.none()]
+        }
+        return [position, Section.$is("Example")(section) ? part(text) : O.none()]
+      }
+      return ScanState.$match(position.scan, {
+        Fence: (fence): readonly [Position, O.Option<ExampleLine>] => {
+          if (closesFence(text, fence.mark)) return [{ scan: fence.after, first: here + 1 }, O.none()]
+          return [position, fence.code ? part(text) : O.none()]
+        },
+        Prose: () => outside(Section.Prose()),
+        Example: () => outside(Section.Example())
+      })
+    }
+  )
+  const groups = Iterable.groupWith(A.getSomes(read), (first, next) => first.line === next.line)
+  return A.filterMap(groups, (group) => {
+    const lines = A.map(group, (part) => part.text)
+    return A.some(lines, (text) => Str.isNonEmpty(Str.trim(text)))
+      ? Result.succeed({ code: A.join(lines, "\n"), line: A.headNonEmpty(group).line })
+      : Result.failVoid
   })
-  close()
-  return examples
 })
 
 const isWordChar = (char: string): boolean =>
@@ -636,19 +685,31 @@ const skipped: {
   return O.none()
 })
 
-/** One turn of the scan, which moves forward by a character at least: a word is handed to `visit`. */
-const step: {
-  (state: ScanAt, visit: (word: Word) => void): (code: string) => ScanAt
-  (code: string, state: ScanAt, visit: (word: Word) => void): ScanAt
-} = dual(3, (code: string, state: ScanAt, visit: (word: Word) => void): ScanAt => {
-  const { at, before } = state
-  const char = charAt(code, at)
-  if (!isWordChar(char)) return { ...state, at: at + 1, before: isSpace(char) ? before : char }
-  const after = forwardTo(code, at, (offset) => !isWordChar(charAt(code, offset)))
-  const word = Str.slice(at, after)(code)
-  visit({ word, at, before, after })
-  return { at: after, before: "w", lastWord: word }
-})
+/**
+ * The words of the unparsed fragment, skipping strings, templates, regular expressions and comments.
+ *
+ * @category getters
+ */
+export const wordsOf = function* (code: string): IterableIterator<Word> {
+  let state: ScanAt = { at: 0, before: "", lastWord: "" }
+  while (state.at < code.length) {
+    const skip = skipped(code, state)
+    if (O.isSome(skip)) {
+      state = skip.value
+      continue
+    }
+    const { at, before } = state
+    const char = charAt(code, at)
+    if (!isWordChar(char)) {
+      state = { ...state, at: at + 1, before: isSpace(char) ? before : char }
+      continue
+    }
+    const after = forwardTo(code, at, (offset) => !isWordChar(charAt(code, offset)))
+    const word = Str.slice(at, after)(code)
+    yield { word, at, before, after }
+    state = { at: after, before: "w", lastWord: word }
+  }
+}
 
 /**
  * Hands `visit` each word of example code that does not parse as a module, outside strings, templates, regular
@@ -657,12 +718,7 @@ const step: {
  * @category getters
  */
 export const scanWords = (input: { readonly code: string; readonly visit: (word: Word) => void }): void => {
-  const { code, visit } = input
-  let state: ScanAt = { at: 0, before: "", lastWord: "" }
-  while (state.at < code.length) {
-    const now = state
-    state = O.match(skipped(code, now), { onNone: () => step(code, now, visit), onSome: identity })
-  }
+  for (const word of wordsOf(input.code)) input.visit(word)
 }
 
 /** A `try` found by the scan: its offset, and whether a `catch` and a `finally` followed it. */
@@ -672,35 +728,41 @@ interface Scanned {
   readonly final: boolean
 }
 
-/** Notes one scanned word: a `try` with a `{` next opens a statement, a `catch` or `finally` after it gives its form. */
-const noteTry: {
-  (found: Array<Scanned>, options: Word): (code: string) => void
-  (code: string, found: Array<Scanned>, options: Word): void
-} = dual(3, (code: string, found: Array<Scanned>, { after, at, before, word }: Word): void => {
-  if (before === ".") return
-  const last = found[found.length - 1]
-  if (word === "try") {
-    if (
-      charAt(
-        code,
-        forwardTo(code, after, (offset) => !isSpace(charAt(code, offset)))
-      ) === "{"
-    ) {
-      found.push({ at, caught: false, final: false })
-    }
-  } else if (last !== undefined && (word === "catch" || word === "finally")) {
-    found[found.length - 1] = { ...last, ...(word === "catch" ? { caught: true } : { final: true }) }
-  }
-})
-
 /**
  * Each `try` statement in example code that does not parse as a module: the word `try`, not a member's name
  * (`Effect.try`), with a `{` next. Its form is told by the `catch` and `finally` that follow it, before the next `try`.
  */
 const scanned = (code: string): ReadonlyArray<Statement<TryForm>> => {
-  const found: Array<Scanned> = []
-  scanWords({ code, visit: (word) => noteTry(code, found, word) })
-  return A.map(found, ({ at: offset, caught, final }) => ({ at: offset, form: formOf(caught, final) }))
+  type State = { readonly pending: O.Option<Scanned>; readonly completed: O.Option<Scanned> }
+  const start: State = { pending: O.none(), completed: O.none() }
+  const tagged = Iterable.append(Iterable.map(wordsOf(code), O.some), O.none<Word>())
+  const states = Iterable.scan(tagged, start, ({ pending }, token): State => {
+    if (O.isNone(token)) return { pending: O.none(), completed: pending }
+    const { after, at, before, word } = token.value
+    if (before === ".") return { pending, completed: O.none() }
+    if (
+      word === "try" &&
+      charAt(
+        code,
+        forwardTo(code, after, (offset) => !isSpace(charAt(code, offset)))
+      ) === "{"
+    ) {
+      return { pending: O.some({ at, caught: false, final: false }), completed: pending }
+    }
+    return {
+      pending:
+        word === "catch" || word === "finally"
+          ? O.map(pending, (last) => ({ ...last, ...(word === "catch" ? { caught: true } : { final: true }) }))
+          : pending,
+      completed: O.none()
+    }
+  })
+  return A.filterMap(
+    states,
+    Filter.fromPredicateOption(({ completed }) =>
+      O.map(completed, ({ at, caught, final }) => ({ at, form: formOf(caught, final) }))
+    )
+  )
 }
 
 /**
@@ -769,18 +831,21 @@ export const readStatements = <Form>(input: {
   // The parser gives a program for any text; were it ever to give none, the file is refused, not passed.
   if (O.isNone(whole.program))
     return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) }, {})
-  const found: Array<StatementAt<Form>> = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
+  const top = A.map(find.inTree(whole.program.value), ({ at, form }) => ({
     line: lineAt(at),
     form,
     inExample: false
   }))
-  for (const comment of A.filterMap(whole.comments, Filter.fromPredicateOption(docComment))) {
-    for (const example of examplesOf(comment.value, lineAt(comment.start))) {
+  const comments = Iterable.filterMap(whole.comments, Filter.fromPredicateOption(docComment))
+  const examples = Iterable.flatMap(comments, (comment) => examplesOf(comment.value, lineAt(comment.start)))
+  const parsed = Iterable.map(
+    examples,
+    (example): Result.Result<ReadonlyArray<StatementAt<Form>>, StatementsRead<Form>> => {
       const exampleLine = linesOf(example.code)
       // A place in the example, as a line of the file.
       const lineOf = (offset: number): number => example.line + exampleLine(offset) - 1
       const deep = unreadable(example.code)
-      if (deep !== undefined) return unreadAt(deep, { line: lineOf(deep.at) })
+      if (deep !== undefined) return Result.fail(unreadAt(deep, { line: lineOf(deep.at) }))
       // An example is a module of TypeScript, or of TSX when it writes an element; one that is neither is scanned.
       const asTs = parsedAs({ file: "example.ts", source: example.code })
       const module = O.isNone(asTs.failed)
@@ -793,10 +858,13 @@ export const readStatements = <Form>(input: {
           onSome: (program) => find.inTree(program)
         }
       )
-      for (const { at, form } of statements) found.push({ line: lineOf(at), form, inExample: true })
+      return Result.succeed(A.map(statements, ({ at, form }) => ({ line: lineOf(at), form, inExample: true })))
     }
-  }
-  return LawRead.Read({ found: A.sort(found, byLine<Form>()) })
+  )
+  return Result.match(Result.all(parsed), {
+    onFailure: identity,
+    onSuccess: (examples) => LawRead.Read({ found: A.sort(A.appendAll(top, A.flatten(examples)), byLine<Form>()) })
+  })
 }
 
 /**

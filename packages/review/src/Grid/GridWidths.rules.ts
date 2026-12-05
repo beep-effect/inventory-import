@@ -8,7 +8,9 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { textWidth } from "@inventory/ui/TextWidth.browser"
@@ -123,7 +125,7 @@ export const statusFit = (input: {
       (textWidth(words, { medium: true, mono: false }) * 12) / 13 + 12 + (icon ? 16 : 0)
   )
   const { words } = input
-  let widest = textWidth(words.ready, { medium: false, mono: false })
+  const ready = textWidth(words.ready, { medium: false, mono: false })
   // A problem's tag: its kind's label with an icon, and beside it the link to a row it clashes with.
   const problemTag = (view: RowView.Needs | RowView.Cannot): number =>
     pill(
@@ -133,8 +135,8 @@ export const statusFit = (input: {
       }),
       true
     ) + (O.isSome(view.problem.rivals) ? 6 + xsHint(`row ${rowName(view.row)}`) : 0)
-  for (const view of input.views)
-    widest = Math.max(
+  const widest = A.reduce(input.views, ready, (widest, view) =>
+    Math.max(
       widest,
       RowView.match(view, {
         Needs: problemTag,
@@ -148,6 +150,7 @@ export const statusFit = (input: {
           })
       })
     )
+  )
   return Math.ceil(Math.min(statusMost, widest + cellChrome))
 }
 
@@ -156,28 +159,33 @@ const xsHint = (words: string): number => (textWidth(words, { medium: false, mon
 
 /** The longest values of a column by characters, to measure only those: 50,000 rows are not drawn on a canvas. */
 const longest: {
-  (n: number): (values: ReadonlyArray<string>) => ReadonlyArray<string>
-  (values: ReadonlyArray<string>, n: number): ReadonlyArray<string>
-} = dual(2, (values: ReadonlyArray<string>, n: number): ReadonlyArray<string> => {
-  const top: Array<string> = []
-  for (const value of values) {
-    if (top.length < n) top.push(value)
-    else {
-      let at = 0
-      let shortest = 0
-      let index = 0
-      for (const kept of top) {
-        if (index === 0 || kept.length < shortest) {
-          at = index
-          shortest = kept.length
-        }
-        index += 1
-      }
-      if (value.length > shortest) top[at] = value
-    }
-  }
-  return top
-})
+  (n: number): (values: Iterable<string>) => ReadonlyArray<string>
+  (values: Iterable<string>, n: number): ReadonlyArray<string>
+} = dual(2, (values: Iterable<string>, n: number): ReadonlyArray<string> =>
+  Iterable.reduce(values, A.empty<string>(), (top, value) => {
+    if (top.length < n) return A.append(top, value)
+    const slot = A.reduce(top, { at: 0, shortest: 0 }, (slot, kept, index) =>
+      index === 0 || kept.length < slot.shortest ? { at: index, shortest: kept.length } : slot
+    )
+    if (value.length <= slot.shortest) return top
+    if (A.isReadonlyArrayEmpty(top)) return A.of(value)
+    return A.map(top, (kept, index) => (index === slot.at ? value : kept))
+  })
+)
+
+const explanationWidth = (input: {
+  readonly view: RowView
+  readonly mark: CellMark
+  readonly guess: boolean
+  readonly banding: boolean
+}): number => {
+  const { view, mark, guess, banding } = input
+  // A fix in force carries its "Why?" with the way to undo it.
+  if (!isCellMarkProposed(mark)) return O.isSome(appliedFix(mark.how)) ? whyButton : 0
+  // A group heading says why for its rows. Guesses keep their own "Why?" even under a heading.
+  const banded = banding && O.isSome(mark.fix.group) && !guess && isNeeds(view)
+  return banded ? 0 : whyButton
+}
 
 /**
  * What each column needs: a `Fit` column as wide as its header and the widest value it shows in any loaded row,
@@ -212,39 +220,36 @@ export const measureNeeds = (input: {
       onSome: (width) => width
     })
     if (ColumnSize.is.Fill(column.size)) return least
-    let widest = 0
-    for (const value of longest(
-      A.map(views, (view) =>
+    const samples = longest(
+      Iterable.map(views, (view) =>
         Str.isEmpty(cellText(view.cells, column.id)) && O.isSome(column.byDefault)
           ? `${shownWith(column, column.byDefault.value, view.cells)}, default`
           : shownWith(column, cellText(view.cells, column.id), view.cells)
       ),
       40
-    ))
-      widest = Math.max(widest, textWidth(value, { mono, medium: false }))
-    for (const view of views) {
-      const foundMark = O.fromUndefinedOr(view.marks[column.id])
-      if (O.isNone(foundMark)) continue
-      const mark = foundMark.value
-      if (mark.from === mark.to || isOut(view)) continue
+    )
+    const plain = A.reduce(samples, 0, (widest, value) => Math.max(widest, textWidth(value, { mono, medium: false })))
+    const markedWidth = ({ view, mark }: { readonly view: RowView; readonly mark: CellMark }): number => {
       const from = textWidth(spellingOf(shownWith(column, mark.from, view.cells)), { mono, medium: false })
-      const guess = isCellMarkProposed(mark) && O.isSome(choicesOf(mark.fix))
-      // A mark that draws an icon: a model's sparkle, or the question mark of a suggestion nobody was named for.
+      const proposal = isCellMarkProposed(mark) ? O.some(mark.fix) : O.none()
+      const guess = O.exists(proposal, (fix) => O.isSome(choicesOf(fix)))
+      // A model's sparkle, or the question mark of a suggestion nobody was named for.
       const icon = O.exists(markSourceOf(mark), (by) => !MarkSource.is.Rule(by)) ? sparkle : 0
       const to = shownWith(column, mark.to, view.cells)
       const chip = textWidth(to, { mono, medium: true }) + chipChrome + icon
       const value = guess
         ? from + 6 + icon + textWidth(`${to}?`, { mono, medium: false })
-        : isCellMarkProposed(mark) && ReviewText.comparison(mark.from) === mark.to && to.length > longValue
+        : O.exists(proposal, () => ReviewText.comparison(mark.from) === mark.to && to.length > longValue)
           ? chip
           : from + arrowGap + chip
-      // A proposal carries its "Why?" in the cell, except under a group heading, which says why for all its rows.
-      // A question's rows (a `low` fix) keep their own "Why?" under its heading, as the row draws them.
-      const banded = input.banding && isCellMarkProposed(mark) && O.isSome(mark.fix.group) && !guess && isNeeds(view)
-      // A fix in force carries its "Why?" too, with the way to undo it.
-      const asks = isCellMarkProposed(mark) ? !banded : O.isSome(appliedFix(mark.how))
-      widest = Math.max(widest, value + (asks ? whyButton : 0))
+      return value + explanationWidth({ view, mark, guess, banding: input.banding })
     }
+    const widest = A.reduce(views, plain, (widest, view) => {
+      const foundMark = R.get(view.marks, column.id)
+      if (O.isNone(foundMark)) return widest
+      const mark = foundMark.value
+      return mark.from === mark.to || isOut(view) ? widest : Math.max(widest, markedWidth({ view, mark }))
+    })
     const cell = index === 0 ? widest + firstChrome + (input.expandable ? expander : 0) : widest + cellChrome
     return Math.ceil(Math.min(fitMost, Math.max(least, header, cell)))
   })
@@ -313,9 +318,8 @@ export const actionsFit = (input: {
   // A row left out for a kept row offers that row and a new value: two answers, in the least width.
   if (!A.some(input.entries, (entry) => !isEntryRow(entry) || isNeeds(entry.view) || O.isSome(rivalOf(entry.view))))
     return actionsQuiet
-  let widest = 0
-  for (const entry of input.entries) {
-    if (!isEntryRow(entry) || !isNeeds(entry.view)) continue
+  const widest = A.reduce(input.entries, 0, (widest, entry) => {
+    if (!isEntryRow(entry) || !isNeeds(entry.view)) return widest
     const view = entry.view
     const problem = view.problem
     // A column's header words, for a button that asks for its value.
@@ -352,7 +356,7 @@ export const actionsFit = (input: {
       O.isNone(O.flatMap(input.rowAction, (action) => action(entry.view.row))) ? "Leave out" : "Other answers",
       false
     )
-    widest = Math.max(widest, Math.max(own, own === 0 ? 0 : 128) + (own === 0 ? 0 : 4) + after)
-  }
+    return Math.max(widest, Math.max(own, own === 0 ? 0 : 128) + (own === 0 ? 0 : 4) + after)
+  })
   return Math.min(actionsMost, Math.max(actionsLeast, Math.ceil(widest + actionsChrome)))
 }

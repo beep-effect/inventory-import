@@ -9,13 +9,14 @@ import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { syntaxNodeTypes } from "./tryCode.ts"
+import { preorder, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
  * A node of oxc's tree.
@@ -469,55 +470,75 @@ export const bindingsOf = (program: Node) => {
     readonly outer: O.Option<Frame>
     readonly values: MutableHashMap.MutableHashMap<string, Node>
   }
-  let scopes = HashMap.empty<Node, Frame>()
-  let picked = HashMap.empty<Node, { readonly object: Node; readonly property: string }>()
-  const index = (at: { readonly node: Node; readonly frame: Frame }): void => {
-    const { node, frame } = at
-    const local = A.contains(
+  type Location = { readonly node: Node; readonly frame: Frame }
+  type Pick = { readonly object: Node; readonly property: string }
+  function* destructuredBindings({ pattern, object }: { readonly pattern: Node; readonly object: Node }) {
+    for (const prop of list(pattern, "properties")) {
+      const target = field(prop, "value")
+      if (O.isNone(target)) continue
+      const name = identifierOf(target.value)
+      const property = O.flatMap(field(prop, "key"), (key) =>
+        prop["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
+      )
+      if (O.isSome(name) && O.isSome(property))
+        yield { name: name.value, node: target.value, pick: { object, property: property.value } }
+    }
+  }
+  function* variableBindings({
+    node,
+    frame
+  }: Location): Generator<{ readonly kind: "pick"; readonly node: Node; readonly pick: Pick }> {
+    for (const decl of list(node, "declarations")) {
+      const pattern = field(decl, "id")
+      const init = bareAt(decl, "init")
+      const constant = node["kind"] === "const"
+      if (constant && O.isSome(init) && O.isSome(pattern) && pattern.value.type === "ObjectPattern") {
+        for (const entry of destructuredBindings({ pattern: pattern.value, object: init.value })) {
+          MutableHashMap.set(frame.values, entry.name, entry.node)
+          yield { kind: "pick", node: entry.node, pick: entry.pick }
+        }
+      }
+      O.map(O.flatMap(pattern, identifierOf), (name) => {
+        MutableHashMap.set(frame.values, name, constant ? O.getOrElse(init, () => decl) : decl)
+      })
+    }
+  }
+  const opensFrame = (node: Node): boolean =>
+    A.contains(
       ["BlockStatement", "TSModuleBlock", "ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"],
       node.type
     )
-      ? { outer: O.some(frame), values: MutableHashMap.empty<string, Node>() }
-      : frame
+  const register = ({ node, frame }: Location): Location => {
+    const local: Frame = opensFrame(node) ? { outer: O.some(frame), values: MutableHashMap.empty() } : frame
     if (node.type === "FunctionDeclaration")
-      O.map(O.flatMap(field(node, "id"), identifierOf), (name) => {
-        MutableHashMap.set(frame.values, name, node)
-      })
-    if (node.type === "VariableDeclaration")
-      for (const decl of list(node, "declarations")) {
-        const binding = O.flatMap(field(decl, "id"), identifierOf)
-        const pattern = field(decl, "id")
-        const init = bareAt(decl, "init")
-        if (node["kind"] === "const" && O.isSome(init) && O.isSome(pattern) && pattern.value.type === "ObjectPattern") {
-          for (const prop of list(pattern.value, "properties")) {
-            const target = field(prop, "value")
-            const property = O.flatMap(field(prop, "key"), (key) =>
-              prop["computed"] === true ? textOf(key) : O.orElse(identifierOf(key), () => textOf(key))
-            )
-            if (O.isSome(target) && O.isSome(property)) {
-              const name = identifierOf(target.value)
-              if (O.isSome(name)) {
-                MutableHashMap.set(local.values, name.value, target.value)
-                picked = HashMap.set(picked, target.value, { object: init.value, property: property.value })
-              }
-            }
-          }
-        }
-        if (O.isSome(binding))
-          MutableHashMap.set(
-            local.values,
-            binding.value,
-            node["kind"] === "const" ? O.getOrElse(bareAt(decl, "init"), () => decl) : decl
-          )
-      }
-    for (const param of list(node, "params"))
-      O.map(identifierOf(param), (name) => {
-        MutableHashMap.set(local.values, name, param)
-      })
-    if (node.type === syntaxNodeTypes.Identifier) scopes = HashMap.set(scopes, node, local)
-    for (const child of children(node)) index({ node: child, frame: local })
+      O.map(O.flatMap(field(node, "id"), identifierOf), (name) => MutableHashMap.set(frame.values, name, node))
+    return { node, frame: local }
   }
-  index({ node: program, frame: { outer: O.none(), values: MutableHashMap.empty() } })
+  function* index(): Generator<
+    | { readonly kind: "scope"; readonly node: Node; readonly frame: Frame }
+    | { readonly kind: "pick"; readonly node: Node; readonly pick: Pick }
+  > {
+    const root = register({ node: program, frame: { outer: O.none(), values: MutableHashMap.empty() } })
+    const locations = preorder([root], ({ node, frame }) =>
+      Iterable.map(children(node), (child) => register({ node: child, frame }))
+    )
+    for (const location of locations) {
+      const { node, frame } = location
+      if (node.type === "VariableDeclaration") yield* variableBindings(location)
+      A.forEach(list(node, "params"), (param) =>
+        O.map(identifierOf(param), (name) => MutableHashMap.set(frame.values, name, param))
+      )
+      if (node.type === syntaxNodeTypes.Identifier) yield { kind: "scope", node, frame }
+    }
+  }
+  const { scopes, picked } = Iterable.reduce(
+    index(),
+    { scopes: HashMap.empty<Node, Frame>(), picked: HashMap.empty<Node, Pick>() },
+    (indexed, entry) =>
+      entry.kind === "scope"
+        ? { ...indexed, scopes: HashMap.set(indexed.scopes, entry.node, entry.frame) }
+        : { ...indexed, picked: HashMap.set(indexed.picked, entry.node, entry.pick) }
+  )
   const binding = (node: Node): O.Option<Node> => {
     const name = identifierOf(node)
     if (O.isNone(name)) return O.none()

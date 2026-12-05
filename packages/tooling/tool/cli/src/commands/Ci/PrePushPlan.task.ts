@@ -306,7 +306,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           name: "CI two reviewers",
           args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"]
         },
-        { name: "CI username", args: ["run", "beep", "app", "journey", "username"] }
+        { name: "CI username", args: ["run", "beep", "app", "journey", "username"] },
+        { name: "CI browser handoff", args: ["run", "beep", "app", "journey", "browser-handoff"] }
       ]
     ],
     [selected.prove.run, [{ name: "CI model proofs", args: checked(["prove", "--summarize"]), ceilings: twoTasks }]],

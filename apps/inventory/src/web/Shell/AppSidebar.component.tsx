@@ -18,6 +18,8 @@ import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 import { roleWords } from "@inventory/access-web/Access.data"
 import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
 import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
+import { handoffOpen } from "@inventory/access-web/Session/BrowserHandoff.atoms"
+import { BrowserHandoffDialog } from "@inventory/access-web/Session/BrowserHandoff.component"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import { passkeysOpen } from "@inventory/access-web/Session/Passkey.atoms"
 import { PasskeySettings } from "@inventory/access-web/Session/Passkey.component"
@@ -242,6 +244,7 @@ function UserMenu() {
   const offersAuthenticator = O.exists(features, (site) => O.contains(site.authenticator, true))
   const openPasskeys = useAtomSet(passkeysOpen)
   const offersPasskeys = O.exists(features, (site) => O.contains(site.passkey, true))
+  const openHandoff = useAtomSet(handoffOpen)
   const openUsername = useAtomSet(usernameSettingsOpen)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
@@ -293,6 +296,7 @@ function UserMenu() {
               <DropdownMenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</DropdownMenuItem>
             ) : null}
             {offersPasskeys ? <DropdownMenuItem onSelect={() => openPasskeys(true)}>Passkeys</DropdownMenuItem> : null}
+            <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
@@ -300,6 +304,7 @@ function UserMenu() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <BrowserHandoffDialog />
         <UsernameDialog />
         {offersPasskeys ? <PasskeySettings key={actor.id} member={actor.id} /> : null}
         {offersAuthenticator ? <AuthenticatorDialog key={actor.id} features={features} /> : null}

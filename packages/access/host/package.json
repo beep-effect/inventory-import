@@ -38,6 +38,7 @@
     "./Verification.table": "./src/Verification.table.ts",
     "./Auth.relations": "./src/Auth.relations.ts",
     "./TrialSchema": "./src/TrialSchema.config.ts",
+    "./BrowserHandoff": "./src/BrowserHandoff.config.ts",
     "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
     "./TrialPostgres": "./src/TrialPostgres.config.ts",
     "./TrialTurnstile": "./src/TrialTurnstile.config.ts",

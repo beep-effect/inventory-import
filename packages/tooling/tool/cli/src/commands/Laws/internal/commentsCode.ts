@@ -95,23 +95,18 @@ const linesOfComment = (comment: Parsed): ReadonlyArray<CommentLine> => {
     }
   })
   // A fence opens and closes code; `@example` opens it to the next tag.
-  const coded = A.reduce(
-    stripped,
-    { fenced: false, example: false, lines: A.empty<CommentLine>() },
-    (state, { text, at }) => {
-      const fence = Str.startsWith("```")(Str.trimStart(text))
-      const tag = Str.startsWith("@")(Str.trimStart(text))
-      const example = tag ? Str.startsWith("@example")(Str.trimStart(text)) : state.example
-      const fenced = fence ? !state.fenced : state.fenced
-      const code = fence || state.fenced || example
-      return {
-        fenced,
-        example,
-        lines: A.append(state.lines, { text, at, comment: comment.start, line: false, doc, code })
-      }
-    }
-  )
-  return coded.lines
+  const [, lines] = A.mapAccum(stripped, { fenced: false, example: false }, (state, { text, at }) => {
+    const fence = Str.startsWith("```")(Str.trimStart(text))
+    const tag = Str.startsWith("@")(Str.trimStart(text))
+    const example = tag ? Str.startsWith("@example")(Str.trimStart(text)) : state.example
+    const fenced = fence ? !state.fenced : state.fenced
+    const code = fence || state.fenced || example
+    return [
+      { fenced, example },
+      { text, at, comment: comment.start, line: false, doc, code }
+    ]
+  })
+  return lines
 }
 
 /**

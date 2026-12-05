@@ -20,6 +20,7 @@ import type { UsernameClient } from "@inventory/access-domain/Username/UsernameD
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
+import { browserHandoff } from "./BrowserHandoff.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 
@@ -45,6 +46,7 @@ export const authPlugins = (input: {
   authenticator,
   ...O.toArray(O.map(O.fromUndefinedOr(input.passkeySite), stagePasskeys)),
   ...O.toArray(O.map(input.usernames, memberUsernames)),
+  browserHandoff,
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)
 ]

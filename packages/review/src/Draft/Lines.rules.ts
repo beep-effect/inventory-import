@@ -7,10 +7,11 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { Fix } from "../Region/values/Fix.value.ts"
@@ -54,26 +55,20 @@ export function entries(input: {
   const rows = (views: ReadonlyArray<RowView>): ReadonlyArray<Entry> =>
     A.map(views, (view): Entry => ({ type: "Row", view }))
   if (A.isReadonlyArrayEmpty(input.groups)) return rows(input.list)
-  const owner = MutableHashMap.empty<string, string>()
-  for (const group of input.groups) for (const rowId of group.rowIds) MutableHashMap.set(owner, rowId, group.id)
-  const byOwner = MutableHashMap.empty<string, Array<RowView>>()
-  const unowned: Array<RowView> = []
-  for (const view of input.list) {
-    O.match(MutableHashMap.get(owner, view.row.id), {
-      onNone: () => unowned.push(view),
-      onSome: (id) => {
-        const bucket = MutableHashMap.get(byOwner, id)
-        if (O.isSome(bucket)) bucket.value.push(view)
-        else MutableHashMap.set(byOwner, id, [view])
-      }
-    })
-  }
+  const owner = HashMap.fromIterable(
+    Iterable.flatMap(input.groups, (group) => Iterable.map(group.rowIds, (rowId) => [rowId, group.id] as const))
+  )
+  const unowned = Symbol()
+  const byOwner = A.groupBy(input.list, (view): string | symbol => {
+    const group = HashMap.get(owner, view.row.id)
+    return O.isSome(group) ? group.value : unowned
+  })
   return [
     ...A.flatMap(input.groups, (group): ReadonlyArray<Entry> => [
       { type: "Group", group, applied: input.applied === true },
-      ...O.match(MutableHashMap.get(byOwner, group.id), { onNone: A.empty<Entry>, onSome: rows })
+      ...O.match(R.get(byOwner, group.id), { onNone: A.empty<Entry>, onSome: rows })
     ]),
-    ...rows(unowned)
+    ...O.match(R.get(byOwner, unowned), { onNone: A.empty<Entry>, onSome: rows })
   ]
 }
 
@@ -109,8 +104,8 @@ export function sections(input: {
     const lines = entries({ applied: false, list: rows, groups })
     // The rows of no group come last. Straight after a group's rows they read as part of it ("1 row" over six),
     // so a line of their own says where the group ends.
-    const grouped = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
-    const loose = A.length(A.filter(rows, (view) => !MutableHashSet.has(grouped, view.row.id)))
+    const grouped = HashSet.fromIterable(Iterable.flatMap(groups, (group) => group.rowIds))
+    const loose = A.length(A.filter(rows, (view) => !HashSet.has(grouped, view.row.id)))
     if (A.isReadonlyArrayEmpty(groups) || loose === 0) return [heading, ...lines]
     return [heading, ...A.dropRight(lines, loose), { type: "Rest", count: loose }, ...A.takeRight(lines, loose)]
   })
@@ -139,13 +134,13 @@ export function queue(input: {
     waitingGroups({ kind: O.none(), views: input.views }),
     (group) => !HashSet.has(split, group.id)
   )
-  const covered = MutableHashSet.fromIterable(A.flatMap(groups, (group) => group.rowIds))
+  const covered = HashSet.fromIterable(Iterable.flatMap(groups, (group) => group.rowIds))
   return [
     ...A.map(groups, (group): QueueEntry => ({ type: "Group", group, applied: false })),
     ...A.map(
       A.filter(
         input.views,
-        (view) => RowView.guards.Needs(view) && !view.blocked && !MutableHashSet.has(covered, view.row.id)
+        (view) => RowView.guards.Needs(view) && !view.blocked && !HashSet.has(covered, view.row.id)
       ),
       (view): QueueEntry => ({ type: "Row", view })
     )
@@ -167,15 +162,13 @@ export function nextProblem(input: {
     A.findFirstIndex(list, (view) => O.contains(input.afterId, view.row.id)),
     { onNone: () => -1, onSome: (index) => index }
   )
-  for (let step = 1; step <= list.length; step += 1) {
+  return Iterable.findFirst(Iterable.take(Iterable.range(1), list.length), (step) => {
     const index = input.back === true ? start - step : start + step
-    const next = O.filter(
-      A.get(list, ((index % list.length) + list.length) % list.length),
-      (view) => RowView.guards.Needs(view) && !O.contains(input.afterId, view.row.id)
+    return A.get(list, ((index % list.length) + list.length) % list.length).pipe(
+      O.filter((view) => RowView.guards.Needs(view) && !O.contains(input.afterId, view.row.id)),
+      O.map((view) => view.row.id)
     )
-    if (O.isSome(next)) return O.some(next.value.row.id)
-  }
-  return O.none()
+  })
 }
 
 /**

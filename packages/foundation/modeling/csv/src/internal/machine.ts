@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as MutableList from "effect/MutableList"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
@@ -415,9 +416,11 @@ export interface Step {
 
 type Mode = typeof Mode.Type
 
+type Emission = Result.Result<RawRecord, CsvDiagnostic>
+
 const isFatal = CsvDiagnostic.isAnyOf(["Fatal"])
 
-/** The working references and append-only buffers for one chunk. */
+/** The parser state for one chunk and the events emitted by the current transition. */
 class Run {
   readonly mode: MutableRef.MutableRef<Mode>
   readonly spaces: MutableRef.MutableRef<number>
@@ -442,8 +445,7 @@ class Run {
   readonly mixedReported: MutableRef.MutableRef<boolean>
   readonly stopped: MutableRef.MutableRef<boolean>
   readonly cells = MutableList.make<FinishedCell>()
-  readonly records = MutableList.make<RawRecord>()
-  readonly diagnostics = MutableList.make<CsvDiagnostic>()
+  readonly emissions = MutableList.make<Emission>()
 
   readonly config: MachineConfig
 
@@ -474,7 +476,8 @@ class Run {
     this.stopped = MutableRef.make<boolean>(state.stopped)
   }
 
-  snapshot(): Step {
+  snapshot(emissions: Iterable<Emission>): Step {
+    const [records, diagnostics] = A.separate(emissions)
     const mode: MachineMode = Mode.is.AfterQuoteSpaces(this.mode.current)
       ? AfterQuoteSpaces.make({ spaces: this.spaces.current })
       : MachineMode.cases[this.mode.current].make({})
@@ -503,8 +506,8 @@ class Run {
         mixedReported: this.mixedReported.current,
         stopped: this.stopped.current
       }),
-      records: MutableList.toArray(this.records),
-      diagnostics: MutableList.toArray(this.diagnostics)
+      records,
+      diagnostics
     }
   }
 
@@ -520,7 +523,7 @@ class Run {
   }
 
   report(diagnostic: CsvDiagnostic): void {
-    MutableList.append(this.diagnostics, diagnostic)
+    MutableList.append(this.emissions, Result.fail(diagnostic))
     if (isFatal(diagnostic)) this.stopped.current = true
   }
 
@@ -603,9 +606,10 @@ class Run {
       Str.isEmpty(cells[0].text)
     )
       return
-    O.match(this.width.current, {
+    const padded = O.match(this.width.current, {
       onNone: () => {
         this.width.current = O.some(cells.length)
+        return cells
       },
       onSome: (width) => {
         if (cells.length !== width) {
@@ -615,12 +619,14 @@ class Run {
               RaggedRecord.make({ at: span, record: recordIndex, expected: width, actual: cells.length })
             )
           )
-          if (CsvRaggedRule.is.Pad(this.config.ragged)) {
-            while (cells.length < width) {
-              cells.push(FinishedCell.make({ text: "", quoted: false }))
-            }
+          if (CsvRaggedRule.is.Pad(this.config.ragged) && cells.length < width) {
+            return A.appendAll(
+              cells,
+              A.makeBy(width - cells.length, () => FinishedCell.make({ text: "", quoted: false }))
+            )
           }
         }
+        return cells
       }
     })
     if (this.stopped.current) return
@@ -630,7 +636,10 @@ class Run {
       this.limit("Records", maxRecords, span)
       return
     }
-    MutableList.append(this.records, RawRecord.make({ cells, record: recordIndex, span, end }))
+    MutableList.append(
+      this.emissions,
+      Result.succeed(RawRecord.make({ cells: padded, record: recordIndex, span, end }))
+    )
   }
 
   startRecordIfNeeded(): void {
@@ -660,20 +669,18 @@ class Run {
     }
   }
 
-  push(text: string): void {
+  *push(text: string): Generator<Emission> {
     const length = text.length
     let i = 0
     while (i < length && !this.stopped.current) {
       if (this.held.current) {
-        if (text[i] === "\n") {
-          this.releaseHeld(true)
-          i += 1
-          continue
-        }
-        this.releaseHeld(false)
-        if (this.stopped.current) break
+        const lineFeedFollows = text[i] === "\n"
+        this.releaseHeld(lineFeedFollows)
+        if (lineFeedFollows) i += 1
+      } else {
+        i = this.step(this.mode.current)(text, i)
       }
-      i = this.step(this.mode.current)(text, i)
+      if (this.emissions.head !== undefined) yield* MutableList.takeAll(this.emissions)
     }
   }
 
@@ -933,8 +940,7 @@ export const push: {
   (state: MachineState, chunk: string, config: MachineConfig): Step
 } = dual(3, (state: MachineState, chunk: string, config: MachineConfig): Step => {
   const run = new Run(state, config)
-  run.push(chunk)
-  return run.snapshot()
+  return run.snapshot(run.push(chunk))
 })
 
 /** Flushes the last record at the end of the input.
@@ -979,5 +985,5 @@ export const end: {
 } = dual(2, (state: MachineState, config: MachineConfig): Step => {
   const run = new Run(state, config)
   run.end()
-  return run.snapshot()
+  return run.snapshot(MutableList.takeAll(run.emissions))
 })

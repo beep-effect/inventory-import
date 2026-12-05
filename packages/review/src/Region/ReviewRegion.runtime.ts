@@ -11,11 +11,9 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -277,6 +275,19 @@ export interface Region {
   }) => void
 }
 
+interface FacetValue {
+  readonly value: string
+  readonly previous: O.Option<FacetValue>
+}
+
+interface FacetTally {
+  readonly first: number
+  readonly values: HashSet.HashSet<string>
+  readonly latest: O.Option<FacetValue>
+  readonly n: number
+  readonly spellings: SpellingTally
+}
+
 const facetsOf: {
   (
     facetPicked: RegionUi["facetPicked"],
@@ -300,63 +311,66 @@ const facetsOf: {
     A.map(facetColumns, (column) => {
       // Spellings that differ only by spaces around them or by capitals ("Packaging" and "packaging") read the
       // same: one choice that holds both, named by the spelling most rows have.
-      const found = MutableHashMap.empty<
-        string,
-        {
-          readonly values: MutableHashSet.MutableHashSet<string>
-          readonly n: number
-          readonly spellings: SpellingTally
-        }
-      >()
-      const keyOf = (value: string): string => ReviewText.facet(value)
-      for (const view of views) {
+      const all = A.reduce(views, HashMap.empty<string, FacetTally>(), (choices, view) => {
         const text = TotalCells.text(view.cells, column.id)
-        if (O.isNone(text)) continue
+        if (O.isNone(text)) return choices
         const value = text.value
-        const key = keyOf(value)
-        if (Str.isEmpty(key)) continue
-        const entry = O.match(MutableHashMap.get(found, key), {
-          onNone: () => ({
-            n: FacetStart.make({}).n,
-            values: MutableHashSet.empty<string>(),
-            // A fresh tally for each choice.
-            spellings: MutableHashMap.empty<string, number>()
-          }),
-          onSome: identity
-        })
-        MutableHashSet.add(entry.values, value)
-        tallySpelling(entry.spellings)(ReviewText.comparison(value))
-        MutableHashMap.set(found, key, entry)
-      }
-      for (const view of list) {
-        const text = TotalCells.text(view.cells, column.id)
-        if (O.isNone(text)) continue
-        const key = keyOf(text.value)
-        O.map(MutableHashMap.get(found, key), (entry) => {
-          MutableHashMap.set(found, key, { ...entry, n: entry.n + 1 })
-        })
-      }
-      const options = pipe(
-        A.fromIterable(found),
-        A.map(([key, entry]) =>
-          FacetOption.make({
-            key,
-            label: mostSpelled(entry.spellings)(key),
-            values: [...entry.values],
-            n: entry.n
-          })
-        ),
-        A.sort(
-          Order.mapInput(
-            (a: string, b: string) => Str.localeCompare(b, [], { sensitivity: "base" })(a),
-            (option: { readonly label: string }) => option.label
-          )
+        const key = ReviewText.facet(value)
+        if (Str.isEmpty(key)) return choices
+        const old = O.getOrElse(HashMap.get(choices, key), (): FacetTally => ({
+          first: HashMap.size(choices),
+          values: HashSet.empty(),
+          latest: O.none(),
+          n: FacetStart.make({}).n,
+          spellings: HashMap.empty()
+        }))
+        const spellings = tallySpelling(old.spellings, ReviewText.comparison(value))
+        return HashMap.set(
+          choices,
+          key,
+          HashSet.has(old.values, value)
+            ? { ...old, spellings }
+            : {
+                ...old,
+                spellings,
+                values: HashSet.add(old.values, value),
+                latest: O.some({ value, previous: old.latest })
+              }
         )
+      })
+      const found = A.reduce(list, all, (choices, view) => {
+        const text = TotalCells.text(view.cells, column.id)
+        return O.isNone(text)
+          ? choices
+          : HashMap.modify(choices, ReviewText.facet(text.value), (entry) => ({
+              ...entry,
+              n: entry.n + 1
+            }))
+      })
+      const labeled = A.map(HashMap.toEntries(found), ([key, entry]) => ({
+        key,
+        entry,
+        label: mostSpelled(entry.spellings)(key)
+      }))
+      const byLabel: Order.Order<(typeof labeled)[number]> = (a, b) =>
+        Str.localeCompare(b.label, [], { sensitivity: "base" })(a.label) || Order.Number(a.entry.first, b.entry.first)
+      const options = A.map(A.sort(labeled, byLabel), ({ key, entry, label }) =>
+        FacetOption.make({
+          key,
+          label,
+          values: A.reverse(
+            A.unfold(
+              entry.latest,
+              O.map(({ value, previous }): readonly [string, O.Option<FacetValue>] => [value, previous])
+            )
+          ),
+          n: entry.n
+        })
       )
       // A choice whose value is no longer in the file (the person fixed the last row that had it) is dropped.
       const picked = A.filter(
         O.match(R.get(facetPicked, column.id), { onNone: A.empty<string>, onSome: identity }),
-        (key) => MutableHashMap.has(found, key)
+        (key) => HashMap.has(found, key)
       )
       return { column, options, picked }
     })
