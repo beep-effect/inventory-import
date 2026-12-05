@@ -16,3 +16,5 @@ I chose one docs-only closure pull request after [#1043](https://github.com/beep
 landed. Publish the acceptance receipts and set the goal to done together once all the checks in
 [the spec](../SPEC.md#acceptance) are met. The closing walk and fresh-agent trials use the passing
 `reference` commit, and the plan records the live push and nightly streaks.
+
+On December 5 I confirmed “Publish after acceptance (Recommended)”. Once every acceptance requirement has evidence, publish the closure PR through the normal gate without a second publication decision.
