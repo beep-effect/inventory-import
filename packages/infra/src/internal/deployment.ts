@@ -60,7 +60,11 @@ export const textOf = (variable: string): Config.Config<O.Option<string>> =>
 
 /**
  * Read a secret if the setting contains any bytes, its bytes kept as given: the rule of `textOf`, for a value no log or
- * dashboard may show, so a Worker binds it as `secret_text` (Benjamin's decision of 2026-11-30, the invited emails).
+ * dashboard may show. Keeping it redacted makes the Worker bind it as `secret_text`.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
  *
  * @category constructors
  */
@@ -90,9 +94,12 @@ export const nonBlankTextOf = (variable: string): Config.Config<O.Option<string>
   Config.String(variable).pipe(Config.option, Config.map(O.filter(S.is(NonBlankSecret))))
 
 /**
- * Whether the deploy runs in a workflow, read one way wherever it is asked (Benjamin's answer of 2026-12-01, settings
- * are decoded at start-up): `CI` set to anything but nothing, `false` or `0` is a workflow. The references step and the
- * app's stack read it here, so `CI=github` is a workflow to both.
+ * Interprets the CI setting for both the stack and its secret provider. An empty value, `false` or `0` selects a
+ * workstation deployment. Every other nonempty value selects workflow mode.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-settings-are-decoded-at-start-up-and-a-refusal-names-the-variable
  */
 const Workflow = S.String.pipe(
   S.decodeTo(

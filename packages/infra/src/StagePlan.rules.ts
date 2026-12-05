@@ -1,12 +1,17 @@
 /**
- * The plan of a stage, from its name. This is the one place that says what differs between stages, as Benjamin
- * decided it (decisions "infra I4", "I5" and "I8"): production alone answers at the real address and holds a model
- * key; it is never seeded; a preview and a test stage live on `workers.dev` with the test accounts and no sign-up, so
- * no real email is ever stored on them; production takes the owner's list. Staging, main's head once its check passed
- * (decision "releases and deploys"), is a rehearsal the same way: the test accounts and no model key, since decision
- * I5 gives one to production only; it alone among the rehearsals reads the owner's sign-up list at deploy, closed
- * when the list is unset (decision "staging, invited sign-up"). A name that is none of the six kinds is refused, `live_<user>`
- * among them, which is what a deploy without `--stage` would use.
+ * Builds the deployment plan for a recognized stage. Production uses the live address and model key and has no
+ * seeded accounts. Preview and test stages use Worker addresses, seeded accounts and closed sign-up.
+ *
+ * **Details**
+ *
+ * Staging rehearses a passing main build without the production model key. Only its own invitation list can open
+ * sign-up. An unknown stage name stops deployment, including the default name used when the stage is omitted.
+ *
+ * decision: 2026-11-19-previews-use-a-separate-account
+ *
+ * decision: 2026-11-19-only-production-holds-a-model-key
+ *
+ * decision: 2026-11-19-production-signup-by-invitation
  *
  * @packageDocumentation
  */
@@ -619,8 +624,11 @@ export declare namespace UnreadableCollector {
  * Where a stage's telemetry goes: nowhere for a stage whose plan names no collector, nowhere when the address is
  * unset, and otherwise the collector with the header it asks for, when one is given. Cloudflare sends the site's own
  * traces and logs to its two OTLP paths (`traces`, `logs`); the model's Worker sends its own spans, logs and metrics to
- * the same collector from its base address (`collector`), each signal's path added by its exporter (Benjamin,
- * 2026-11-26, "Same rule, same collector").
+ * the same collector from its base address (`collector`). Each exporter adds its signal’s path.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-model-worker-uses-the-stage-collector
  *
  * **Example** (Building the traces endpoint from the staging collector)
  *
@@ -669,11 +677,12 @@ export const telemetryFor = <Secret>(input: {
   })
 
 /**
- * What the stack hands the model's Worker for its own spans, logs and metrics (host-05): the collector's base address
- * and header wherever the stage's telemetry goes (`telemetryFor`), and none wherever it goes nowhere, so the Worker
- * binds no exporter there (Benjamin, 2026-11-26, "Same rule, same collector"). The Worker's own default is none too,
- * so a stack that handed it nothing would type-check and send nothing: the stack hands it this, and the plan guard's
- * test reads that it does (`packages/tooling/tool/cli/test/PlanCheck.test.ts`).
+ * Derives the model Worker’s exporter settings from the site’s telemetry destination. A configured destination
+ * supplies the collector base address and optional header. An absent destination leaves the exporter disabled.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-model-worker-uses-the-stage-collector
  *
  * **Example** (Sharing the base collector address with the model worker)
  *
@@ -695,9 +704,12 @@ export const modelCollectorFor = <Secret>(
   O.map(sendsTo, ({ collector, authorization }) => ({ url: collector, authorization }))
 
 /**
- * The variable of the Cloudflare token every preview's and staging's deploy job takes: the owner's own account-owned
- * token for the previews' account (Benjamin, 2026-11-22: "Use my own token"), which the repository's stack writes to
- * GitHub and never mints.
+ * Names the account-owned credential used for preview and staging deploys. The repository stack reads it from
+ * 1Password and publishes it as an environment secret.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-22-preview-and-staging-use-the-account-owned-token
  *
  * @category constants
  */

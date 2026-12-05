@@ -73,8 +73,7 @@ import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, text
 import { $I } from "./internal/identity.ts"
 
 /**
- * The model the app asks, and the one it falls back to. The same two values as `apps/inventory/wrangler.jsonc`,
- * which local development reads; a deployed stage reads these.
+ * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
  */
 const modelIds = { AI_MODEL: "anthropic/claude-haiku-5.5", AI_FALLBACK_MODELS: "google/gemini-3.8-flash" } as const
 
@@ -183,19 +182,15 @@ export const inventory = Effect.gen(function* () {
   const modelKey = yield* Effect.fromResult(
     modelKeyFor({ stage: plan.stage, source: plan.modelKey, key: given, withoutOnPurpose })
   )
-  // Decision of 2026-11-30: the invited emails are a secret, so the Worker binds them as secret_text; only an empty
-  // value counts as absent, as before.
+  // decision: 2026-11-30-the-invited-sign-up-emails-are-a-worker-secret
   const signUp = yield* signUpFrom(plan.signUp)
-  // Decision of 2026-11-26: a preview answers only the emails its environment's secret names, behind Cloudflare
-  // Access, and stops without them. Read as a secret, so no log shows an email; no other stage reads the variable.
+  // decision: 2026-11-26-preview-access-names-individual-emails
   const namedToOpen = yield* secretFrom(plan.access)
   const mayOpen = yield* Effect.fromResult(
     accessEmailsFor({ stage: plan.stage, source: plan.access, given: O.map(namedToOpen, Redacted.value) })
   )
 
-  // Decision of 2026-11-26: staging and production send Cloudflare's own traces and logs of the Worker to the
-  // collector their environment names; with no address, and on every other stage, no destination is declared. The
-  // site and model Workers export their own spans, logs and metrics to the same collector by the same rule.
+  // decision: 2026-11-26-model-worker-uses-the-stage-collector
   const [collectorAddress, collectorHeader] = yield* TelemetrySource.match(plan.telemetry, {
     Nowhere: () => Config.succeed([O.none<string>(), O.none<Redacted.Redacted<string>>()] as const),
     Collector: ({ address, authorization }) => Config.all([textOf(address), secretOf(authorization)] as const)
@@ -236,7 +231,7 @@ export const inventory = Effect.gen(function* () {
   // A workflow's log is public, so a minted password is shown only to a person deploying from their own machine.
   const workflow = yield* inWorkflow
   // The setup command hands its terminal to the deploy, and a terminal is not proof of a person: it asks for the
-  // password to be left out, and its owner reads it with a deploy of his own (`goals/infra/PLAN.md`).
+  // password to be left out. Only an interactive personal deployment can display the minted password.
   const hidden = yield* exactTrueOf("HIDE_TEST_ACCOUNT_PASSWORD")
   const testPassword: {
     readonly secret: O.Option<Output.Output<Redacted.Redacted<string>, never> | Redacted.Redacted<string>>
@@ -263,13 +258,11 @@ export const inventory = Effect.gen(function* () {
 
   // The model's Worker: no `workers.dev` address and no domain on any stage, so the binding below is the only way
   // in. Its Durable Objects keep the models' records, so a deploy that replaces it loses them. It is yielded before
-  // the site's Worker, which binds it, so under `alchemy dev` it starts first: its own port (`apps/model/src/
-  // Address.data.ts`) leaves Alchemy's default one to the site. It reads who a call acts as from the site's own sign-in
-  // (host-03; Benjamin, 2026-11-26, "Model's Worker only"): the site's database, which stays declared here ("Stay in
-  // packages/infra", 2026-11-27), the site's secret, and whether the site's cookie is a Secure one, which it is
-  // exactly when the site's address is `https:`: on every deployed stage, and not under `alchemy dev`, where the site
-  // answers over HTTP on localhost. The names they are bound under are the Worker's (`modelWorkerEnv`), never
-  // written here, so neither side can rename one alone.
+  // the site’s Worker, which needs the binding. In local development each Worker listens on a separate port.
+  // The model Worker recognizes the site’s session using the shared database and sign-in secret. Its cookie must
+  // use Secure on deployed HTTPS stages and permit HTTP for local development.
+  // decision: 2026-11-26-model-worker-constructs-its-auth-service
+  // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Its own spans, logs and metrics go where the site's traces and logs go, by the same rule (`sendsTo`), and nowhere
   // when that is nowhere: the Worker is handed the collector's base address and header, never a variable's name. Its
   // own default is none, so this line is all that turns it on: the plan guard's test reads that it is here.
@@ -336,9 +329,8 @@ export const inventory = Effect.gen(function* () {
     }),
     env: {
       DB: database,
-      // The service binding to the model's Worker, typed in the app's `env.d.ts`: the forwarding route a page reaches
-      // the member Api by (host-04) and the allowance's gateway, which sends `TakeCall` to the server Api (usage-03),
-      // both in the app's `src/server/Models.ts`. Without it the site runs the models in memory (plain Vite only).
+      // The site forwards member requests and allowance commands through this binding to the model Worker.
+      // Standalone Vite development uses in-memory models when the binding is absent.
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
       // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
@@ -457,8 +449,7 @@ export const inventory = Effect.gen(function* () {
 /**
  * The providers of every stack that deploys the app: Cloudflare's, and the library's for a model hosted on Durable
  * Objects (the backfill a deploy waits on while a new view or projection receives its history). Without the second,
- * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`
- * (`@alchemy.run/domain/src/Cloudflare/Providers.ts`).
+ * a deploy of the model's Worker fails: no provider handles `Cloudflare.Domain.Backfill`.
  *
  * @category layers
  */
