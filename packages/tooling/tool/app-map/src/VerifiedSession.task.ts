@@ -16,6 +16,8 @@ import type { BrowserContext } from "playwright-core"
 
 import { openOwnedBrowser } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
+import type { SessionPace } from "./SessionPace.task.ts"
+import { makeSessionPace } from "./SessionPace.task.ts"
 import type { Target } from "./Target.schema.ts"
 
 const sessionCheck = S.fromJsonString(
@@ -43,10 +45,10 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
-  readonly installGuard: (context: BrowserContext) => Effect.Effect<void, E, R>
-  readonly signIn: (context: BrowserContext) => Effect.Effect<void, E, R>
-  readonly inspect: (context: BrowserContext) => Effect.Effect<Landing, E, R>
-  readonly record: (context: BrowserContext, directory: string) => Effect.Effect<A, E, R>
+  readonly installGuard: (context: BrowserContext, pace: SessionPace) => Effect.Effect<void, E, R>
+  readonly signIn: (context: BrowserContext, pace: SessionPace) => Effect.Effect<void, E, R>
+  readonly inspect: (context: BrowserContext, pace: SessionPace) => Effect.Effect<Landing, E, R>
+  readonly record: (context: BrowserContext, directory: string, pace: SessionPace) => Effect.Effect<A, E, R>
 }): Effect.fn.Return<
   { readonly receipt: string; readonly result: A },
   E | string | ReadonlyArray<string> | PlatformError.PlatformError,
@@ -55,6 +57,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const directory = yield* makeRawFolder({ raw: input.target.folders.raw, targetDirectory: input.targetDirectory })
+  const pace = yield* makeSessionPace(input.target)
   const open = Effect.gen(function* () {
     const context = yield* openOwnedBrowser({
       raw: directory,
@@ -63,18 +66,21 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       offline: true,
       headless: input.headless
     })
-    yield* input.installGuard(context)
+    yield* input.installGuard(context, pace)
     yield* Effect.tryPromise({
       try: () => context.setOffline(false),
       catch: () => "Could not enable the guarded browser."
     })
     return context
   })
-  yield* open.pipe(Effect.flatMap(input.signIn), Effect.scoped)
+  yield* open.pipe(
+    Effect.flatMap((context) => input.signIn(context, pace)),
+    Effect.scoped
+  )
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const context = yield* open
-      const landing = yield* input.inspect(context)
+      const landing = yield* input.inspect(context, pace)
       const now = yield* DateTime.now
       const encoded = yield* S.encodeEffect(sessionCheck)({
         checkedAt: DateTime.formatIso(now),
@@ -86,7 +92,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       yield* fs.writeFileString(pending, encoded, { flag: "wx", mode: 0o600 })
       yield* fs.rename(pending, receipt)
       if (!landing.signedIn) return yield* Effect.fail("The reopened browser is signed out. See " + receipt)
-      const result = yield* input.record(context, directory)
+      const result = yield* input.record(context, directory, pace)
       return { receipt, result }
     })
   )

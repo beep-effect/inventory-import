@@ -22,6 +22,7 @@ import type { Route } from "playwright-core"
 import { Decision } from "../src/Guard.rules.ts"
 import { GuardRequest } from "../src/Guard.schema.ts"
 import { guard } from "../src/RequestGuard.rules.ts"
+import { makeSessionPace } from "../src/SessionPace.task.ts"
 import { RecordList, Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
@@ -82,21 +83,26 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
         const services = yield* Effect.context<never>()
         const run = Effect.runPromiseWith(services)
         const received: Array<string> = []
-        let apiReads = 0
+        const pace = yield* makeSessionPace(target)
         const guardRoute = Effect.fnUntraced(function* (route: Route): Effect.fn.Return<void> {
           const request = route.request()
           const body = request.postData()
-          const req = GuardRequest.make({
-            url: request.url(),
-            method: request.method(),
-            headers: yield* Effect.promise(() => request.allHeaders()),
-            socket: false,
-            apiRequestsLastMinute: apiReads,
-            ...(body === null ? {} : { body })
-          })
-          if (!Decision.guards.Pass(guard({ target, records, req })))
-            return yield* Effect.promise(() => route.abort("blockedbyclient"))
-          if (new URL(req.url).host === target.apiHost) apiReads += 1
+          const headers = yield* Effect.promise(() => request.allHeaders())
+          const decision = yield* pace.request(request.url(), (count) =>
+            guard({
+              target,
+              records,
+              req: GuardRequest.make({
+                url: request.url(),
+                method: request.method(),
+                headers,
+                socket: false,
+                apiRequestsLastMinute: count,
+                ...(body === null ? {} : { body })
+              })
+            })
+          )
+          if (!Decision.guards.Pass(decision)) return yield* Effect.promise(() => route.abort("blockedbyclient"))
           if (site === "cross-site" && request.resourceType() === "eventsource") {
             const reader = yield* Effect.promise(() => context.newCDPSession(request.frame()))
             reader.on("Network.eventSourceMessageReceived", (event) => received.push(event.data))
@@ -111,7 +117,7 @@ layer(NodeServices.layer)("streaming fixture", (it) => {
           reader.on("Network.eventSourceMessageReceived", (event) => received.push(event.data))
           yield* Effect.promise(() => reader.send("Network.enable"))
         }
-        yield* Effect.promise(() => page.goto(origin))
+        yield* pace.action(Effect.promise(() => page.goto(origin)))
         yield* Effect.promise(() => page.frameLocator("iframe").getByText("opened ready", { exact: true }).waitFor())
         expect(received).toEqual(events)
       }, Effect.scoped)

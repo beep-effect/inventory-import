@@ -22,6 +22,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { Decision, pass, refuse } from "../src/Guard.rules.ts"
 import { recordHar } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
 import { Target } from "../src/Target.schema.ts"
@@ -83,19 +84,35 @@ layer(NodeServices.layer)("recording handoff", (it) => {
         })
         const phases: Array<string> = []
         let firstClosed = false
+        const landingCounts: Array<number> = []
+        const services = yield* Effect.context<never>()
+        const decideRoute = Effect.runPromiseWith(services)
         const outcomeResult = yield* Effect.result(
           withVerifiedSession({
             target,
             targetDirectory: directory,
             headless: true,
-            installGuard: (context) =>
+            installGuard: (context, pace) =>
               Effect.promise(() => {
                 phases.push("guard")
-                return context.route("**/*", (route) =>
-                  route.request().method() === "GET" && new URL(route.request().url()).host === host
-                    ? route.continue()
-                    : route.abort("blockedbyclient")
-                )
+                return context.route("**/*", (route) => {
+                  const req = route.request()
+                  const url = new URL(req.url())
+                  const decision = pace.request(req.url(), (count) => {
+                    if (req.method() !== "GET" || url.host !== host) return refuse("Outside loopback fixture")
+                    if (url.pathname === "/landing") landingCounts.push(count)
+                    return pass
+                  })
+                  return decideRoute(
+                    decision.pipe(
+                      Effect.flatMap((result) =>
+                        Effect.promise(() =>
+                          Decision.guards.Pass(result) ? route.continue() : route.abort("blockedbyclient")
+                        )
+                      )
+                    )
+                  )
+                })
               }),
             signIn: Effect.fnUntraced(function* (context): Effect.fn.Return<void> {
               phases.push("sign in")
@@ -142,6 +159,8 @@ layer(NodeServices.layer)("recording handoff", (it) => {
             })
           })
         )
+        expect(landingCounts).toHaveLength(2)
+        expect(landingCounts[1]).toBeGreaterThan(landingCounts[0] ?? 0)
         const runs = yield* fs.readDirectory(target.folders.raw)
         expect(runs).toHaveLength(1)
         const [run] = runs
