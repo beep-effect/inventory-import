@@ -15,28 +15,48 @@ import * as Str from "effect/String"
 import { readIdentity, readIdentityFile } from "./identityCode.ts"
 import type { Declaration, Given, IdentityFinding, PackageOf } from "./identityModels.ts"
 
-/** One file of a package's `src`: its path from the root and its text. */
+/**
+ * One file of a package's `src`: its path from the root and its text.
+ *
+ * @category models
+ */
 export interface SourceFile {
   readonly file: string
   readonly source: string
 }
 
-/** A finding with its file. */
+/**
+ * A finding with its file.
+ *
+ * @category models
+ */
 export interface FiledFinding extends IdentityFinding {
   readonly file: string
 }
 
-/** A declaration with its file. */
+/**
+ * A declaration with its file.
+ *
+ * @category models
+ */
 export interface FiledDeclaration extends Declaration {
   readonly file: string
 }
 
-/** A name with its file. */
+/**
+ * A name with its file.
+ *
+ * @category models
+ */
 export interface FiledName extends Given {
   readonly file: string
 }
 
-/** What the law finds in one package. */
+/**
+ * What the law finds in one package.
+ *
+ * @category models
+ */
 export interface PackageRead {
   readonly findings: ReadonlyArray<FiledFinding>
   readonly declarations: ReadonlyArray<FiledDeclaration>
@@ -50,6 +70,8 @@ const byPath = Order.mapInput(Order.String, (file: SourceFile) => file.file)
 /**
  * The identity law over one package's `src` (tests, stories and fixtures are the runner's to leave out).
  *
+ *
+ * @category converting
  */
 export const readPackage = (input: {
   readonly package: PackageOf
@@ -57,30 +79,30 @@ export const readPackage = (input: {
 }): PackageRead => {
   const identityPath = `${input.package.root}/src/internal/identity.ts`
   const sorted = A.sort(input.files, byPath)
-  let seen = HashMap.empty<string, string>()
-  let counts = HashMap.empty<string, number>()
+  const [seen, files] = A.mapAccum(sorted, HashMap.empty<string, string>(), (seen, { file, source }) => {
+    const read = readIdentity({ file, source, package: input.package, seen })
+    const next = A.reduce(read.names, seen, (seen, given) =>
+      HashMap.has(seen, given.name) ? seen : HashMap.set(seen, given.name, `${file}:${given.line}`)
+    )
+    return [next, { file, read }]
+  })
   const read = {
-    findings: A.empty<FiledFinding>(),
-    declarations: A.empty<FiledDeclaration>(),
-    names: A.empty<FiledName>(),
-    unread: A.empty<{ readonly file: string; readonly complaint: string }>()
+    findings: A.flatMap(files, ({ file, read }) => A.map(read.findings, (finding) => ({ ...finding, file }))),
+    declarations: A.flatMap(files, ({ file, read }) =>
+      A.map(read.declarations, (declaration) => ({ ...declaration, file }))
+    ),
+    names: A.flatMap(files, ({ file, read }) => A.map(read.names, (name) => ({ ...name, file }))),
+    unread: A.getSomes(A.map(files, ({ file, read }) => O.map(read.unread, (complaint) => ({ file, complaint }))))
   }
-  for (const { file, source } of sorted) {
-    const one = readIdentity({ file, source, package: input.package, seen })
-    for (const finding of one.findings) read.findings.push({ ...finding, file })
-    for (const declaration of one.declarations) {
-      read.declarations.push({ ...declaration, file })
-      if ((declaration.covered || declaration.naming === "Composer") && O.isSome(declaration.name)) {
-        const name = Str.capitalize(declaration.name.value)
-        counts = HashMap.set(counts, name, 1 + O.getOrElse(HashMap.get(counts, name), () => 0))
-      }
-    }
-    for (const given of one.names) {
-      read.names.push({ ...given, file })
-      if (!HashMap.has(seen, given.name)) seen = HashMap.set(seen, given.name, `${file}:${given.line}`)
-    }
-    if (O.isSome(one.unread)) read.unread.push({ file, complaint: one.unread.value })
-  }
+  const counts = A.reduce(read.declarations, HashMap.empty<string, number>(), (counts, declaration) =>
+    O.getOrElse(
+      O.map(
+        O.filter(declaration.name, () => declaration.covered || declaration.naming === "Composer"),
+        (given) => HashMap.modifyAt(counts, Str.capitalize(given), (count) => O.some(1 + O.getOrElse(count, () => 0)))
+      ),
+      () => counts
+    )
+  )
   const identityFile = A.findFirst(sorted, ({ file }) => file === identityPath)
   const requires = A.some(read.declarations, (declaration) => declaration.covered)
   const identityFindings: ReadonlyArray<FiledFinding> = O.match(identityFile, {

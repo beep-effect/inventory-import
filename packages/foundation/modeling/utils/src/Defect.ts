@@ -7,7 +7,7 @@
 /**
  * Raises the tagged error a builder prepared for an invalid declaration.
  *
- * @category constructors
+ * @category programs
  */
 export const defect = (error: Error & { readonly _tag: string }): never => {
   throw error

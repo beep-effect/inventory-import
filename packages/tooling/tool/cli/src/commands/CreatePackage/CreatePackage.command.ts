@@ -51,6 +51,8 @@ const dryRun = Flag.Boolean("dry-run").pipe(
 
 /**
  * `create-package <name> --family <family> [--layer <layer>] [--kind <kind>] [--module <Module>] [--description <text>] [--dry-run]`.
+ *
+ * @category programs
  */
 export const createPackageCommand = Command.make(
   "create-package",

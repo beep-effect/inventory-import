@@ -14,4 +14,11 @@ function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimiti
   )
 }
 
-export { Label }
+export {
+  /**
+   * Identify a form control by its label and focus the associated control by selecting the text.
+   *
+   * @category constructors
+   */
+  Label
+}

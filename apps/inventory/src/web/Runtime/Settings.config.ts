@@ -50,7 +50,11 @@ const readPublicSettings = Effect.all(
   { concurrency: 1 }
 )
 
-/** The public flags interpreted by the browser runtime. */
+/**
+ * The public flags interpreted by the browser runtime.
+ *
+ * @category services
+ */
 export interface BrowserSettingsShape {
   /** Whether development builds connect to Effect DevTools. */
   readonly effectDevTools: boolean
@@ -58,12 +62,20 @@ export interface BrowserSettingsShape {
   readonly effectDevToolsUrl: O.Option<URL>
 }
 
-/** Public flags shared by the browser layers in one layer build. */
+/**
+ * Public flags shared by the browser layers in one layer build.
+ *
+ * @category services
+ */
 export class BrowserSettings extends Context.Service<BrowserSettings, BrowserSettingsShape>()(
   $I.id("BrowserSettings")
 ) {}
 
-/** Reads and reports public flags once for the layers built together by the browser runtime. */
+/**
+ * Reads and reports public flags once for the layers built together by the browser runtime.
+ *
+ * @category layers
+ */
 export const publicSettings = Layer.effect(
   BrowserSettings,
   Effect.gen(function* () {

@@ -15,7 +15,7 @@ import { GalleryState } from "./GalleryState.value.ts"
  *
  * **Details**
  *
- * The selected gallery case, including the existing starting view for an absent or unknown URL state.
+ * The selected gallery case, with `"default"` used when `state` is omitted at construction.
  *
  * @category models
  */

@@ -140,12 +140,10 @@ describe("a notice left for another tab", () => {
           delete kept[key]
         },
         key: (index: number) => {
-          let n = 0
-          for (const key in kept) {
-            if (n === index) return key
-            n += 1
+          const keys = function* (): IterableIterator<string> {
+            for (const key in kept) yield key
           }
-          return null
+          return StorageTwin.key(keys(), index)
         },
         get length() {
           return R.keys(kept).length

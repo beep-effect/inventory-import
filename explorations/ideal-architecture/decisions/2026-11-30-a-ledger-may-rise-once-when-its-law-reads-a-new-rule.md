@@ -3,6 +3,8 @@ type: Decision
 title: "a ledger may rise once, in the pull request that adds a rule to its law"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts
 ---
 
 `laws block-files` got its first ledger in step 6 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md) (pull

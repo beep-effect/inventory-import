@@ -15,7 +15,11 @@ import { ItemStoreD1 } from "./ItemStore.adapter.ts"
 import { ModelAllowanceViaUsage } from "./ModelAllowance.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 
-/** Every port of the catalog, implemented. */
+/**
+ * Every port of the catalog, implemented.
+ *
+ * @category layers
+ */
 export const CatalogLive = Layer.mergeAll(
   ImportStoreD1,
   ItemStoreD1,

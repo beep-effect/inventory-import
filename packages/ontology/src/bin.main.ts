@@ -3,6 +3,8 @@
  * The entry of the ontology's CLI: `bun src/bin.main.ts <command>` from `packages/ontology`, which the `package.json`
  * lines run by their names (`bun run reason` here, `bun run beep ontology write` at the root).
  *
+ * **Details**
+ *
  * A gate that failed has printed its lines and fails with `GateFailed`, which only sets the exit code. Anything else
  * is printed whole, once: the runtime's own report is off.
  *

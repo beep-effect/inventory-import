@@ -11,7 +11,7 @@ import * as Metric from "effect/Metric"
 /**
  * API requests the Worker answered, by method, route group and status class (`2xx`).
  *
- * @category metrics
+ * @category constants
  */
 export const httpRequests = Metric.counter("http_requests", {
   description: "API requests answered, by method, route group and status class",
@@ -21,7 +21,7 @@ export const httpRequests = Metric.counter("http_requests", {
 /**
  * How long the Worker took to answer an API request, in milliseconds.
  *
- * @category metrics
+ * @category constants
  */
 export const httpDuration = Metric.histogram("http_duration_ms", {
   description: "Time to answer an API request, in milliseconds",

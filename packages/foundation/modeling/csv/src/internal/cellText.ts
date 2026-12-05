@@ -10,7 +10,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 const cell = S.decodeResult(S.Trim)
-/** CsvTrimRule selects this parser transformation; a typed string always decodes successfully. */
+/**
+ * CsvTrimRule selects this parser transformation; a typed string always decodes successfully.
+ *
+ * @category constants
+ */
 export const CsvText = {
   apply: (text: string): string => Result.match(cell(text), { onFailure: () => text, onSuccess: identity })
 }

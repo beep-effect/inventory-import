@@ -39,7 +39,11 @@ const nonGoalDestinations = (input: {
   )
 }
 
-/** Render the same edge findings in the graph and in the documents check. */
+/**
+ * Render the same edge findings in the graph and in the documents check.
+ *
+ * @category programs
+ */
 export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
   check,
   inherited = HashSet.empty<string>(),

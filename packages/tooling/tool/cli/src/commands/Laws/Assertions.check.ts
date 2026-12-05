@@ -7,6 +7,8 @@
  * that is new there or raises its count passes only when its line names an answered decision,
  * `{ "count": n, "decision": "<file>" }`, written from the repository's root.
  *
+ * **Details**
+ *
  * The decision is a file git's index holds as a file at stage 0 (a link, a folder, a file never added and one still
  * unmerged are refused, each in its sentence), in a decisions log: the root's, an exploration's or a goal's. Read as
  * the index holds it, its frontmatter says `type: Decision`, a title, a date and `state: answered`, and its text, each
@@ -43,7 +45,9 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
 import * as P from "effect/Predicate"
@@ -83,12 +87,24 @@ import {
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
-/** The configuration oxlint runs the ban with, from the root. */
+/**
+ * The configuration oxlint runs the ban with, from the root.
+ *
+ * @category constants
+ */
 export const assertionsConfig = ".oxlintrc.assertions.jsonc"
 
-/** The sole file allowed to make a compiler claim with a type assertion. */
+/**
+ * The sole file allowed to make a compiler claim with a type assertion.
+ *
+ * @category constants
+ */
 export const unsafeAssertFile = "packages/foundation/typing/unsafe-assert/src/unsafeAssert.ts"
-/** Approved library typing gaps, each exact reason counted within its source file. */
+/**
+ * Approved library typing gaps, each exact reason counted within its source file.
+ *
+ * @category constants
+ */
 export const unsafeAssertionsLedger = ledgerShard("unsafe-asserts")
 
 /** A number of calls an approval holds: one at least, since a reason at none comes off. */
@@ -213,29 +229,27 @@ const UnsafeModuleSpecifier = S.String.check(
 
 const isUnsafeModule = S.is(UnsafeModuleSpecifier)
 
-/** Every node under `root`, depth first, with the parent of each. */
-const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
-  const nodes: Array<Node> = []
-  const parents = new WeakMap<Node, Node>()
-  const left: Array<Node> = [root]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    nodes.push(node)
-    for (const next of children(node)) {
-      parents.set(next, node)
-      left.push(next)
-    }
+/** The root and its descendants, in depth-first order with the last child visited first. */
+function* walk(root: Node): Generator<readonly [node: Node, parent: Node | undefined]> {
+  const pending: Array<readonly [Node, Node | undefined]> = [[root, undefined]]
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const [node] = next
+    yield next
+    for (const child of children(node)) pending.push([child, node])
   }
-  return { nodes, parents }
 }
 
-/**
- * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
- * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
- *
- * @category models
- */
+/** Every node under `root` and its parent by object identity. */
+const walked = (root: Node): { readonly nodes: ReadonlyArray<Node>; readonly parents: WeakMap<Node, Node> } => {
+  const entries = A.fromIterable(walk(root))
+  return {
+    nodes: A.map(entries, ([node]) => node),
+    parents: new WeakMap(
+      A.flatMap(entries, ([node, parent]) => (parent === undefined ? [] : [[node, parent] as const]))
+    )
+  }
+}
+
 export type UnsafeCall = Data.TaggedEnum<{
   readonly Literal: { readonly reason: string }
   readonly Indirect: {}
@@ -244,34 +258,45 @@ export type UnsafeCall = Data.TaggedEnum<{
 /**
  * The constructors and guards of `UnsafeCall`.
  *
+ * **Details**
+ *
+ * One use of the unsafe helper: a direct call with a nonempty string-literal reason, or an indirect use (an alias, a
+ * value handed on, a re-export, a reason that is not a literal) that names no reason the ledger can count.
+ *
  * @category models
  */
 export const UnsafeCall = Data.taggedEnum<UnsafeCall>()
 const indirectCall: UnsafeCall = UnsafeCall.Indirect()
 
-/** Reads calls to the unsafe helper, following named import aliases and namespace imports. */
+/**
+ * Reads calls to the unsafe helper, following named import aliases and namespace imports.
+ *
+ * @category getters
+ */
 export const unsafeCalls = (input: { readonly file: string; readonly source: string }): ReadonlyArray<UnsafeCall> => {
   const read = parsedAs(input)
   if (O.isNone(read.program)) return []
   const { nodes, parents } = walked(read.program.value)
-  const names: Array<string> = ["unsafeAssert"]
-  const namespaces: Array<string> = []
-  for (const node of nodes) {
-    if (node.type !== "ImportDeclaration" || !isNode(node["source"]) || !isUnsafeModule(node["source"]["value"]))
-      continue
-    for (const specifier of children(node)) {
-      if (!isNode(specifier["local"])) continue
-      const name = specifier["local"]["name"]
-      if (!P.isString(name)) continue
-      if (specifier.type === "ImportNamespaceSpecifier") namespaces.push(name)
-      if (
-        specifier.type === "ImportSpecifier" &&
-        isNode(specifier["imported"]) &&
-        specifier["imported"]["name"] === "unsafeAssert"
-      )
-        names.push(name)
-    }
-  }
+  const specifiers = A.flatMap(nodes, (node) =>
+    node.type === "ImportDeclaration" && isNode(node["source"]) && isUnsafeModule(node["source"]["value"])
+      ? children(node)
+      : []
+  )
+  const localName = (specifier: Node): ReadonlyArray<string> =>
+    isNode(specifier["local"]) && P.isString(specifier["local"]["name"]) ? [specifier["local"]["name"]] : []
+  const namespaces = A.flatMap(specifiers, (specifier) =>
+    specifier.type === "ImportNamespaceSpecifier" ? localName(specifier) : []
+  )
+  const names = A.prepend(
+    A.flatMap(specifiers, (specifier) =>
+      specifier.type === "ImportSpecifier" &&
+      isNode(specifier["imported"]) &&
+      specifier["imported"]["name"] === "unsafeAssert"
+        ? localName(specifier)
+        : []
+    ),
+    "unsafeAssert"
+  )
   // A helper value may not escape into a wrapper, assignment or re-export, where its calls could evade accounting.
   // Type references describe the function rather than invoking it and are outside this value-use restriction.
   const indirect = A.filter(nodes, (node) => {
@@ -374,7 +399,15 @@ const nameOf = (node: unknown): O.Option<string> =>
  * The lines where `source` reaches `cast` of effect/Function: a named import (under any alias), a re-export, or a
  * namespace import's `.cast`, `["cast"]` or `{ cast }`.
  *
- * @example castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // [1]
+ * **Example** (Finding a cast imported from Effect)
+ *
+ * ```ts
+ * import { castUses } from "./Assertions.check.ts"
+ *
+ * castUses({ file: "a.ts", source: 'import { cast } from "effect/Function"' }) // => [1]
+ * ```
+ *
+ * @category getters
  */
 export const castUses = (input: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
   const read = parsedAs(input)
@@ -548,7 +581,15 @@ const silences = (rules: ReadonlyArray<string>) =>
 /**
  * Whether `source` holds a type assertion: `x as T` with any type but `const`, or `<T>x`.
  *
- * @example holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // false
+ * **Example** (Whether source holds a type assertion: x as T with any type but const, or <T>x)
+ *
+ * ```ts
+ * import { holdsAssertion } from "./Assertions.check.ts"
+ *
+ * holdsAssertion({ file: "a.ts", source: "export const a = [1] as const" }) // => false
+ * ```
+ *
+ * @category predicates
  */
 export const holdsAssertion = (input: { readonly file: string; readonly source: string }): boolean =>
   countAssertions(input) > 0
@@ -556,7 +597,15 @@ export const holdsAssertion = (input: { readonly file: string; readonly source: 
 /**
  * How many type assertions `source` holds: `x as T` with any type but `const`, and `<T>x`.
  *
- * @example countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // 2
+ * **Example** (How many type assertions source holds: x as T with any type but const, and <T>x)
+ *
+ * ```ts
+ * import { countAssertions } from "./Assertions.check.ts"
+ *
+ * countAssertions({ file: "a.ts", source: "export const a = (1 as number) as unknown" }) // => 2
+ * ```
+ *
+ * @category getters
  */
 export const countAssertions = (input: { readonly file: string; readonly source: string }): number => {
   const read = parsedAs(input)
@@ -570,21 +619,19 @@ export const countAssertions = (input: { readonly file: string; readonly source:
       type["typeName"]["name"] === "const"
     )
   }
-  let count = 0
-  const left: Array<Node> = [read.program.value]
-  while (A.isArrayNonEmpty(left)) {
-    const node = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    if (node.type === "TSTypeAssertion" || (node.type === "TSAsExpression" && !asConst(node))) count += 1
-    for (const next of children(node)) left.push(next)
-  }
-  return count
+  return Iterable.reduce(walk(read.program.value), 0, (count, [node]) =>
+    node.type === "TSTypeAssertion" || (node.type === "TSAsExpression" && !asConst(node)) ? count + 1 : count
+  )
 }
 
 /**
+ * The type-assertion ban's lists only shrink and name only files that still hold one
+ *
+ * **Details**
+ *
  * What `laws assertions` finds: the lists hold, or each way they do not.
  *
- * @category schemas
+ * @category models
  */
 export const AssertionsFinding = S.TaggedUnion({
   Clean: {
@@ -619,72 +666,191 @@ export const AssertionsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `AssertionsFinding`.
- *
- * @category models
- */
 export type AssertionsFinding = typeof AssertionsFinding.Type
 
-/** The encoded value of `AssertionsFinding`, written out, and each of its cases. */
 export declare namespace AssertionsFinding {
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Clean"`. Read the decoded payload from `listed`.
+   *
+   * @category models
+   */
   export type Clean = Extract<AssertionsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `AssertionsFinding` in its serialized form, with `listed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
       readonly listed: number
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<AssertionsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `AssertionsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unreadable = Extract<AssertionsFinding, { readonly _tag: "Unreadable" }>
+  /**
+   * The wire representation of the `Unreadable` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unreadable {
+    /**
+     * The `Unreadable` case of `AssertionsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unreadable"
       readonly why: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Standing"`.
+   *
+   * @category models
+   */
   export type Standing = Extract<AssertionsFinding, { readonly _tag: "Standing" }>
+  /**
+   * The wire representation of the `Standing` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Standing {
+    /**
+     * The `Standing` case of `AssertionsFinding` in its serialized form, with `file`, `words`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Standing"
       readonly file: string
       readonly words: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Uncounted"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Uncounted = Extract<AssertionsFinding, { readonly _tag: "Uncounted" }>
+  /**
+   * The wire representation of the `Uncounted` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncounted {
+    /**
+     * The `Uncounted` case of `AssertionsFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncounted"
       readonly file: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Ledger"`. Read the decoded payload from `said`.
+   *
+   * @category models
+   */
   export type Ledger = Extract<AssertionsFinding, { readonly _tag: "Ledger" }>
+  /**
+   * The wire representation of the `Ledger` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ledger {
+    /**
+     * The `Ledger` case of `AssertionsFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ledger"
       readonly said: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<AssertionsFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `AssertionsFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * Narrows `AssertionsFinding` to records whose `_tag` is `"Cast"`. Read the decoded payload from `place`.
+   *
+   * @category models
+   */
   export type Cast = Extract<AssertionsFinding, { readonly _tag: "Cast" }>
+  /**
+   * The wire representation of the `Cast` case of `AssertionsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Cast {
+    /**
+     * The `Cast` case of `AssertionsFinding` in its serialized form, with `place`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Cast"
       readonly place: string
     }
   }
+  /**
+   * The encoded form accepted by the `AssertionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -699,7 +865,7 @@ export declare namespace AssertionsFinding {
 /**
  * The line each finding prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const assertionsSentence: (finding: AssertionsFinding) => Line = AssertionsFinding.match({
   Clean: ({ listed }) =>
@@ -720,14 +886,18 @@ export const assertionsSentence: (finding: AssertionsFinding) => Line = Assertio
     )
 })
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category converting
+ */
 export const assertionsLedger = ledgerShard("assertions")
 
 /**
  * Reads the configuration's lists and every code file git would commit, holding each listed file to the ledger at
  * `ledgerPath` (`assertionsLedger`; a test hands its own).
  *
- * @category rules
+ * @category programs
  */
 export const assertions = Effect.fn("Assertions.assertions")(function* (
   ledgerPath: string
@@ -902,9 +1072,33 @@ const literally = Str.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&")
  * that starts with it, nor a path by a longer path that ends with it. Every place is tried, places that overlap
  * included, by one regular expression made from the path as literal text, read once over the text. An empty path
  * names nothing. Both sides are read as `holdsWords` reads them.
+ *
+ * @category predicates
  */
 export const holdsPath: {
+  /**
+   * Data-last. Rejecting a longer path with the same prefix.
+   *
+   * **Example** (Rejecting a longer path with the same prefix)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("src/reader.ts")("src/reader.tsx is approved") // => false
+   * ```
+   */
   (path: string): (text: string) => boolean
+  /**
+   * Data-first. Matching the approved source file as a whole.
+   *
+   * **Example** (Matching the approved source file as a whole)
+   *
+   * ```ts
+   * import { holdsPath } from "./Assertions.check.ts"
+   *
+   * holdsPath("Approved: src/reader.ts.", "src/reader.ts") // => true
+   * ```
+   */
   (text: string, path: string): boolean
 } = dual(2, (text: string, path: string): boolean => {
   const name = collapsedSpace(path)
@@ -1051,25 +1245,32 @@ const unsafeBaseProblems = Effect.fn("Assertions.unsafeBaseProblems")(function* 
   readonly base: AtBase
   readonly ledger: UnsafeApprovals
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const problems: Array<string> = []
   if (atBaseIs.Refused(base)) return [base.problem]
-  if (atBaseIs.NoBase(base)) return problems
+  if (atBaseIs.NoBase(base)) return []
   const joined = yield* joinedAt(decodeUnsafe)({ commit: base.commit, shard: unsafeAssertionsLedger })
-  if (Result.isFailure(joined)) return A.append(problems, joined.failure)
+  if (Result.isFailure(joined)) return [joined.failure]
   // A base with no part anywhere holds no approval, so each entry is new there and needs its decision.
   const before = O.getOrElse(joined.success, (): UnsafeApprovals => ({}))
-  for (const [file, reasons] of R.toEntries(ledger)) {
-    const was = O.getOrElse(R.get(base.renamed, file), () => file)
-    const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
-    for (const [reason, approval] of R.toEntries(reasons)) {
-      const wasCount = O.getOrElse(R.get(held, reason), () => 0)
-      if (approval.count <= wasCount) continue
-      const standing = yield* decisionStandingOf({ approval, file, reason })
-      const refusal = approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
-      if (O.isSome(refusal)) problems.push(refusal.value)
-    }
-  }
-  return problems
+  const byFile = yield* Effect.forEach(
+    R.toEntries(ledger),
+    ([file, reasons]) => {
+      const was = O.getOrElse(R.get(base.renamed, file), () => file)
+      const held = countsOf(O.getOrElse(R.get(before, was), () => ({})))
+      return Effect.forEach(
+        R.toEntries(reasons),
+        ([reason, approval]) => {
+          const wasCount = O.getOrElse(R.get(held, reason), () => 0)
+          if (approval.count <= wasCount) return Effect.succeed(O.none<string>())
+          return Effect.map(decisionStandingOf({ approval, file, reason }), (standing) =>
+            approvalRefusal({ file, reason, was: wasCount, count: approval.count, standing })
+          )
+        },
+        { concurrency: 1 }
+      )
+    },
+    { concurrency: 1 }
+  )
+  return A.getSomes(A.flatten(byFile))
 })
 
 const unsafeCallCounts = ({
@@ -1079,20 +1280,27 @@ const unsafeCallCounts = ({
   readonly file: string
   readonly calls: ReadonlyArray<UnsafeCall>
 }): { readonly counts: Record<string, number>; readonly invalid: ReadonlyArray<string> } => {
-  const invalid: Array<string> = []
-  let counts: Record<string, number> = {}
-  for (const call of calls)
-    UnsafeCall.$match(call, {
-      Indirect: () => {
-        invalid.push(
+  const reasons = A.filterMap(
+    calls,
+    Filter.fromPredicateOption((call) =>
+      UnsafeCall.$match(call, { Indirect: () => O.none<string>(), Literal: ({ reason }) => O.some(reason) })
+    )
+  )
+  return {
+    counts: R.map(
+      A.groupBy(reasons, (reason) => reason),
+      (group) => group.length
+    ),
+    invalid: A.flatMap(
+      calls,
+      UnsafeCall.$match({
+        Indirect: () => [
           `${file} unsafeAssert requires a direct call with a nonempty string-literal reason; helper values cannot be aliased or re-exported`
-        )
-      },
-      Literal: ({ reason }) => {
-        counts = { ...counts, [reason]: O.getOrElse(R.get(counts, reason), () => 0) + 1 }
-      }
-    })
-  return { counts, invalid }
+        ],
+        Literal: () => []
+      })
+    )
+  }
 }
 
 /**
@@ -1112,31 +1320,43 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
   )
   if (Result.isFailure(decoded)) return [decoded.failure]
   const ledger = decoded.success
-  const actual: Record<string, Record<string, number>> = {}
-  let problems: Array<string> = []
-  let total = 0
-  for (const file of files) {
-    const calls = unsafeCalls({ file, source: yield* repo.text(repo.join(repo.root, file)) })
-    if (A.isReadonlyArrayEmpty(calls)) continue
-    const { counts, invalid } = unsafeCallCounts({ file, calls })
-    total += calls.length
-    problems = A.appendAll(problems, invalid)
-    actual[file] = counts
-  }
-  if (total >= 15) problems.push(`unsafeAssert has ${total} calls: fewer than 15 are allowed`)
-  for (const file of A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger)))) {
+  const examined = yield* Effect.forEach(
+    files,
+    (file) =>
+      repo.text(repo.join(repo.root, file)).pipe(
+        Effect.map((source) => {
+          const calls = unsafeCalls({ file, source })
+          return O.liftPredicate(calls, A.isReadonlyArrayNonEmpty).pipe(
+            O.map((calls) => ({ file, total: calls.length, ...unsafeCallCounts({ file, calls }) }))
+          )
+        })
+      ),
+    { concurrency: 1 }
+  )
+  const called = A.getSomes(examined)
+  const actual = R.fromEntries(A.map(called, ({ file, counts }) => [file, counts] as const))
+  const total = A.reduce(called, 0, (sum, file) => sum + file.total)
+  const mismatches = A.flatMap(A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger))), (file) => {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
     const approved = countsOf(O.getOrElse(R.get(ledger, file), () => ({})))
-    if (R.size(approved) === 0 && R.has(ledger, file)) problems.push(`${file} has an empty unsafe approval: remove it`)
-    for (const reason of A.dedupe(A.appendAll(R.keys(now), R.keys(approved)))) {
-      const count = O.getOrElse(R.get(now, reason), () => 0)
-      const held = O.getOrElse(R.get(approved, reason), () => 0)
-      if (count !== held)
-        problems.push(
-          `${file} unsafeAssert reason ${reason}: source has ${count}, ledger has ${held}; unlisted and stale approvals are refused`
-        )
-    }
-  }
+    return [
+      ...(R.size(approved) === 0 && R.has(ledger, file) ? [`${file} has an empty unsafe approval: remove it`] : []),
+      ...A.flatMap(A.dedupe(A.appendAll(R.keys(now), R.keys(approved))), (reason) => {
+        const count = O.getOrElse(R.get(now, reason), () => 0)
+        const held = O.getOrElse(R.get(approved, reason), () => 0)
+        return count === held
+          ? []
+          : [
+              `${file} unsafeAssert reason ${reason}: source has ${count}, ledger has ${held}; unlisted and stale approvals are refused`
+            ]
+      })
+    ]
+  })
+  const problems = [
+    ...A.flatMap(called, ({ invalid }) => invalid),
+    ...(total >= 15 ? [`unsafeAssert has ${total} calls: fewer than 15 are allowed`] : []),
+    ...mismatches
+  ]
   const base = yield* atBase(unsafeAssertionsLedger, files)
   const sinceBase = yield* unsafeBaseProblems({ base, ledger })
   return A.appendAll(problems, sinceBase)

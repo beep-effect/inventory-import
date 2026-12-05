@@ -14,14 +14,25 @@ import { $I } from "../../internal/identity.ts"
 import { RowDecision, nothingDecided } from "./RowDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 
-/** Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews. */
+/**
+ * Every row's decision by row id (`row-56`)
+ *
+ * **Details**
+ *
+ * Every row's decision by row id (`row-56`). This is the draft the server keeps while the person reviews.
+ *
+ * @category models
+ */
 export const SavedDecisions = S.Record(RowKey, RowDecision)
   .check(S.isMaxProperties(50000))
   .pipe($I.annotate("SavedDecisions", { description: "Every row's decision by row id (`row-56`)" }))
-/** The decoded value of `SavedDecisions`: every row's decision by row id (`row-56`). */
 export type SavedDecisions = typeof SavedDecisions.Type
-/** `SavedDecisions` on the wire. */
 export declare namespace SavedDecisions {
+  /**
+   * `SavedDecisions` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [rowId: string]: RowDecision.Encoded }
 }
 
@@ -29,10 +40,40 @@ export declare namespace SavedDecisions {
  * A row's decision in a draft: a row the draft does not name has decided nothing. Said once here, so every reader of a
  * draft agrees what a missing row means.
  *
- * @example decisionOfRow({}, "row-7").place.kind // "open"
+ * **Example** (A row's decision in a draft: a row the draft does not name has decided nothing)
+ *
+ * ```ts
+ * import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+ *
+ * decisionOfRow({}, "row-7").place.kind // => "Open"
+ * ```
+ *
+ * @category getters
  */
 export const decisionOfRow: {
+  /**
+   * Data-last. Choose the row to look up in a draft.
+   *
+   * **Example** (Looking up an absent row in an empty draft)
+   *
+   * ```ts
+   * import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+   *
+   * decisionOfRow("row-7")({}).place.kind // => "Open"
+   * ```
+   */
   (rowId: string): (decisions: SavedDecisions) => RowDecision
+  /**
+   * Data-first. Read a row directly from its draft.
+   *
+   * **Example** (Reading the initial decision for an unknown row)
+   *
+   * ```ts
+   * import { decisionOfRow } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+   *
+   * decisionOfRow({}, "row-7").accepted // => []
+   * ```
+   */
   (decisions: SavedDecisions, rowId: string): RowDecision
 } = dual(2, (decisions: SavedDecisions, rowId: string): RowDecision =>
   O.match(R.get(decisions, rowId), { onNone: () => nothingDecided, onSome: identity })

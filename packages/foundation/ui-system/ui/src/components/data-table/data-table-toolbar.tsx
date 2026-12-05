@@ -1,5 +1,5 @@
 /**
- * Local change: moved from React's hooks to atoms (goals/atoms, "The kit on atoms", batch 1); no longer as its registry has it.
+ * Renders the table toolbar with controls for the available columns and the active filters.
  *
  * @packageDocumentation
  */
@@ -75,6 +75,11 @@ interface DataTableToolbarProps<TData extends RowData> extends React.ComponentPr
   search?: React.ReactNode
 }
 
+/**
+ * Search and filter records using the controls above the table.
+ *
+ * @category constructors
+ */
 export function DataTableToolbar<TData extends RowData>({
   table,
   globalFilterPlaceholder,

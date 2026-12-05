@@ -9,6 +9,8 @@ import * as S from "effect/Schema"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * beep effect-idioms found installed modules that disagree with the curated tables.
+ *
  * @category errors
  */
 export class EffectIdiomsError extends S.TaggedError<EffectIdiomsError, { readonly brand: unique symbol }>(
@@ -23,8 +25,12 @@ export class EffectIdiomsError extends S.TaggedError<EffectIdiomsError, { readon
   }
 ) {}
 
-/** The encoded classification failure. */
 export declare namespace EffectIdiomsError {
+  /**
+   * The encoded classification failure.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "EffectIdiomsError"
     readonly message: string

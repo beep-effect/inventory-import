@@ -37,4 +37,29 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+export {
+  /**
+   * Associate a trigger with the short hint it opens.
+   *
+   * @category constructors
+   */
+  Tooltip,
+  /**
+   * Reveal a hint by focusing or hovering over the trigger.
+   *
+   * @category constructors
+   */
+  TooltipTrigger,
+  /**
+   * Read the floating hint next to its trigger, outside the surrounding layout.
+   *
+   * @category constructors
+   */
+  TooltipContent,
+  /**
+   * Set the delay before tooltips appear for all triggers in a subtree.
+   *
+   * @category constructors
+   */
+  TooltipProvider
+}

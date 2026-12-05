@@ -45,5 +45,9 @@ export const acceptsSentenceFor =
       "; "
     )
 
-/** Describe the accepted review decisions in English. */
+/**
+ * Describe the accepted review decisions in English.
+ *
+ * @category formatting
+ */
 export const acceptsSentence = acceptsSentenceFor(englishWords)

@@ -90,11 +90,46 @@ function PaginationEllipsis({ className, ...props }: React.ComponentProps<"span"
 }
 
 export {
+  /**
+   * Move among pages of results using a labeled navigation landmark.
+   *
+   * @category constructors
+   */
   Pagination,
+  /**
+   * Read page links in their navigation order.
+   *
+   * @category constructors
+   */
   PaginationContent,
+  /**
+   * Visit a page of results and identify the active page.
+   *
+   * @category constructors
+   */
   PaginationLink,
+  /**
+   * Place a page link or a gap within the navigation list.
+   *
+   * @category constructors
+   */
   PaginationItem,
+  /**
+   * Return to the preceding page of results.
+   *
+   * @category constructors
+   */
   PaginationPrevious,
+  /**
+   * Advance to the following page of results.
+   *
+   * @category constructors
+   */
   PaginationNext,
+  /**
+   * Recognize a gap between the displayed page numbers.
+   *
+   * @category constructors
+   */
   PaginationEllipsis
 }

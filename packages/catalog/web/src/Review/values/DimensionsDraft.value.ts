@@ -11,6 +11,11 @@ import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.v
 
 import { $I } from "../../internal/identity.ts"
 
+/**
+ * The form fields recovered from a dimensions cell, including a cell cut short
+ *
+ * @category models
+ */
 export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     length: S.String.pipe(
@@ -36,6 +41,11 @@ export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand:
   )
 ) {}
 export declare namespace DimensionsDraft {
+  /**
+   * The encoded form accepted by the `DimensionsDraft` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly length: string
     readonly width: string

@@ -11,7 +11,15 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../internal/identity.ts"
 
-/** A category from the list (`categories`). */
+/**
+ * The category an item is filed under
+ *
+ * **Details**
+ *
+ * A category from the list (`categories`).
+ *
+ * @category models
+ */
 export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods", "Packaging", "Supplies"]).pipe(
   $I.annotate("Category", {
     description: "The category an item is filed under",
@@ -19,10 +27,18 @@ export const Category = LiteralKit(["RawMaterials", "Components", "FinishedGoods
   })
 )
 
-/** The categories an item may be filed under: the list the category column is checked against. */
+/**
+ * The categories an item may be filed under: the list the category column is checked against.
+ *
+ * @category constants
+ */
 export const categories = Category.literals
 
-/** Category words on spreadsheets, in the Items filter URL and on screen. */
+/**
+ * Category words on spreadsheets, in the Items filter URL and on screen.
+ *
+ * @category constants
+ */
 export const categoryWords = {
   RawMaterials: "raw-materials",
   Components: "components",
@@ -31,13 +47,20 @@ export const categoryWords = {
   Supplies: "supplies"
 } satisfies Record<Category, string>
 
-/** Read a category exactly as it is listed in a spreadsheet or filter URL. */
+/**
+ * Read a category exactly as it is listed in a spreadsheet or filter URL.
+ *
+ * @category converting
+ */
 export const categoryFromWord = (word: string): O.Option<Category> =>
   A.findFirst(categories, (category) => categoryWords[category] === word)
 
-/** The decoded value of `Category`. */
 export type Category = typeof Category.Type
-/** The encoded value of `Category`, written out. */
 export declare namespace Category {
+  /**
+   * The encoded value of `Category`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "RawMaterials" | "Components" | "FinishedGoods" | "Packaging" | "Supplies"
 }

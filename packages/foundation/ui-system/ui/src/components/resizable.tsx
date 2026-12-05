@@ -43,4 +43,23 @@ function ResizableHandle({
   )
 }
 
-export { ResizableHandle, ResizablePanel, ResizablePanelGroup }
+export {
+  /**
+   * Drag or use the keyboard to move the divider between adjacent panels.
+   *
+   * @category constructors
+   */
+  ResizableHandle,
+  /**
+   * View content in a panel whose share of the available space can change.
+   *
+   * @category constructors
+   */
+  ResizablePanel,
+  /**
+   * Resize neighboring panels along their shared axis.
+   *
+   * @category constructors
+   */
+  ResizablePanelGroup
+}

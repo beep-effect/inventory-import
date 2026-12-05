@@ -3,6 +3,10 @@ type: Decision
 title: "The published API document applies all 14 fixes, and page numbers are digits only"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/catalog/contract/test/CatalogOpenApi.test.ts
+  - packages/catalog/contract/src/Catalog.contract.ts#DigitsNumber
+  - packages/foundation/modeling/schema/src/Wire.schema.ts#absentAsNone
 ---
 
 **Decision:** 14 findings in the published API document (OpenAPI), none changing what the app itself sends, for example SessionState.read.ts:111. Session, people and import fields show no description, because the annotation sits after a default (MappingChoice.value.ts:21) or is dropped by a wrapper (Wire.schema.ts:65). The decisions example shows the decoded shape, not the wire's (DecisionDelta.value.ts:39). 'default: []' is advertised on fields that stay required. List caps of 5 and 50 are described but not set. page and perPage accept '0x10' and '1e2', though they are described as digits (Catalog.contract.ts:273). Apply? Held by the package quality loop; shortlist round 5 ([shortlist](../goals/package-quality-loop/shortlist.md), "API document").

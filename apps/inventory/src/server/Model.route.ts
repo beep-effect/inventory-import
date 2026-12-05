@@ -7,6 +7,8 @@
  * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a
  * server Api, which only the site's own code holds (`Models.usageServer`).
  *
+ * **Details**
+ *
  * The one thing not to break: the model's Api has no origin check of its own, so this route is the lock. Every
  * request is judged as a write by the cross-site rule before anything is read or forwarded, an upgrade included,
  * although it is a GET: a live read follows a person's data. The route forwards the validated member id from the
@@ -38,6 +40,8 @@ import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 /**
  * Where a page's calls go, and the start of every live read's address, for whichever hosted model `:model` names:
  * `/api/model/usage/member`.
+ *
+ * @category constants
  */
 export const memberRoute = `${modelRoutePrefix}/:model/member`
 
@@ -128,13 +132,15 @@ const forward = (models: Models["Service"]) =>
     return yield* models.member({ model, request, addressedMember: member })
   })
 
-/**
- * The route on the app's router. Calls and upgrades reach `/api/model/:model/member`. A legacy address can still
- * supply the member as a suffix.
- */
 // Named so the linter does not read it as a React hook (pattern 6 in docs/patterns.md).
 const withRouter = HttpRouter.use
 
+/**
+ * The route on the app's router. Calls and upgrades reach `/api/model/:model/member`. A legacy address can still
+ * supply the member as a suffix.
+ *
+ * @category layers
+ */
 export const ModelRoute = withRouter(
   Effect.fnUntraced(function* (router): Effect.fn.Return<void, never, Models> {
     const models = yield* Models

@@ -13,7 +13,11 @@ import * as Str from "effect/String"
 import { IndexPart } from "../StoredTable.schema.ts"
 import { sqlText } from "./sqlText.ts"
 
-/** An index part's text, and the names of its table's columns. */
+/**
+ * An index part's text, and the names of its table's columns.
+ *
+ * @category models
+ */
 export interface PartIn {
   readonly text: string
   readonly columns: ReadonlyArray<string>
@@ -28,7 +32,7 @@ const bareName = /^[A-Za-z_][A-Za-z0-9_]*$/u
  * One index part read from its text: a trailing `ASC` or `DESC` is its order; then a column of the table, with a
  * trailing `COLLATE <name>` as its collation (left out when none), or else an expression in its written form.
  *
- * @category rules
+ * @category converting
  */
 export const partOf = ({ text, columns }: PartIn): IndexPart => {
   const written = sqlText(text, columns)

@@ -4,6 +4,8 @@
  * and any plain HTTP request with a 403, and remembers every host asked for. A tunnel ends when either side closes, or
  * when neither has sent anything for 300 seconds.
  *
+ * **Details**
+ *
  * Built on Effect's sockets (`@effect/platform-bun`'s socket server and TCP client), as `journey` probes a port.
  *
  * @packageDocumentation
@@ -12,6 +14,7 @@
 import * as BunSocket from "@effect/platform-bun/BunSocket"
 import * as BunSocketServer from "@effect/platform-bun/BunSocketServer"
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -33,13 +36,21 @@ import type { ProxyVerdict } from "./Alchemy.schema.ts"
 import { ProxyAsked } from "./Alchemy.schema.ts"
 import { registryHost } from "./AlchemyPin.rules.ts"
 
-/** A proxy that is listening: its port, and every request it was sent so far. */
+/**
+ * A proxy that is listening: its port, and every request it was sent so far.
+ *
+ * @category models
+ */
 export interface OpenProxy {
   readonly port: number
   readonly asked: Effect.Effect<ReadonlyArray<ProxyAsked>>
 }
 
-/** What the proxy does. */
+/**
+ * What the proxy does.
+ *
+ * @category services
+ */
 export interface RefusingProxyShape {
   /** A proxy listening until the scope closes. */
   readonly open: Effect.Effect<OpenProxy, RepoError, Scope.Scope>
@@ -51,15 +62,8 @@ const latin1 = new TextDecoder("latin1")
 const idle = Duration.seconds(300)
 
 /** Chunks of a socket as bytes, one array. */
-const joined = (chunks: ReadonlyArray<Uint8Array | string>): Uint8Array => {
-  const bytes = A.map(chunks, (chunk) => (typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk))
-  const whole = new Uint8Array(A.reduce(bytes, 0, (size, chunk) => size + chunk.length))
-  A.reduce(bytes, 0, (at, chunk) => {
-    whole.set(chunk, at)
-    return at + chunk.length
-  })
-  return whole
-}
+const joined = (chunks: ReadonlyArray<Uint8Array | string>): Uint8Array =>
+  Bytes.concat(A.map(chunks, (chunk) => (typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk)))
 
 /** A request's head read whole (up to its blank line), with what came after it; nothing when the client went away. */
 const headOf = Effect.fnUntraced(function* ({

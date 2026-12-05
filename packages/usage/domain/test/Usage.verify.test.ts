@@ -4,7 +4,7 @@
  * on the real model as a story. The allowance's rules are proved for every state and every input; the `sometimes`
  * rule is only reached, which means one sequence was found. The view is exercised by its API and replay tests.
  *
- * Two things of the library's hold the rules (Benjamin, 2026-11-22: "Lock plus the library's proved list"). The lock
+ * Both the verification lock and Verify's proved list hold the rules. The lock
  * file beside this test keeps every rule as it is written: a rule taken out or renamed fails here, and so does one
  * whose text changes, except an aggregate's invariant that still says at least as much, which is locked again as
  * written. In CI a rule the file does not list fails too, and nothing is written. To change a rule on purpose, run
@@ -45,8 +45,7 @@ const DEPTH = 3
 
 /**
  * Each sequence the search finds, run as a story. The allowance's `decide` reads `now` for its day, and the search
- * runs a short sequence at the solver's first time, the epoch: the repository's patch
- * `packages/patches/alchemy-domain/06-a-found-sequence-keeps-its-time.patch` makes the story set that clock first.
+ * runs a short sequence at the solver's first time, the epoch. The patched story runner sets that clock before replay.
  */
 const story = Story.make(Usage, { layer: AllowanceTodayAnyone })
 
