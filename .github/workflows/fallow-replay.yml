@@ -1,4 +1,4 @@
-name: Compare full catalog coverage before and after PR 1204
+name: Compare full CLI and access contract on the landed catalog change
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -7,7 +7,7 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: '1'
 jobs:
-  measured:
+  cli:
     runs-on: ubuntu-latest
     timeout-minutes: 85
     strategy:
@@ -15,11 +15,60 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - owner: packages/catalog/domain
-            name: catalog-before
+          - owner: packages/tooling/tool/cli
+            name: cli-parent
             source: 3f0195bb0960f22499b969b5867489a7f514b8b7
-          - owner: packages/catalog/domain
-            name: catalog-landed
+          - owner: packages/tooling/tool/cli
+            name: cli-landed
+            source: 976d51b5423875103919923bb3a0bdb093704394
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: Install ripgrep for the published search test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ripgrep
+      - run: bun install --frozen-lockfile
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - name: Verify the seven-second performance assertion without instrumentation
+        working-directory: packages/tooling/tool/cli
+        run: bun run test test/IdentityBypass.test.ts -t 'checks a thousand small files with deferred prefixes in under seven seconds'
+      - name: Run package tests and measure its source
+        working-directory: ${{ matrix.owner }}
+        run: bun run test -t '^(?!.*checks a thousand small files with deferred prefixes in under seven seconds).*$' --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - name: Save all measured results for the owning package
+        env:
+          OWNER: ${{ matrix.owner }}
+        run: |
+          jq --arg prefix "$OWNER/" '.findings |= map(select(.path | startswith($prefix)))' "$RUNNER_TEMP/health.json" > "$RUNNER_TEMP/package-health.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: measured-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/package-health.json
+            ${{ runner.temp }}/coverage/coverage-final.json
+  access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - owner: packages/access/contract
+            name: access-parent
+            source: 3f0195bb0960f22499b969b5867489a7f514b8b7
+          - owner: packages/access/contract
+            name: access-landed
             source: 976d51b5423875103919923bb3a0bdb093704394
     steps:
       - uses: actions/checkout@v4
