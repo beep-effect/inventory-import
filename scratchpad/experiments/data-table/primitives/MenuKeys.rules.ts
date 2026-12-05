@@ -21,10 +21,8 @@ const REMOVE_SHORTCUTS = ["backspace", "delete"]
 /** Read the invariant spelling of a shortcut, independent of Shift or keyboard layout case. */
 const lowerCaseText = S.decodeOption(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
 
-export const shortcutKey = (key: string): string => {
-  const decoded = lowerCaseText(key)
-  return O.isSome(decoded) ? decoded.value : key
-}
+/** A shortcut's key in its invariant spelling: compared where it is read. */
+export const shortcutKey = (key: string): O.Option<string> => lowerCaseText(key)
 
 // The tags that take typing, as an element's tag name reads in lower case.
 const EDITABLE_TAGS = ["input", "textarea", "select"]
@@ -112,7 +110,7 @@ export const isMenuShortcut: {
 } = dual(
   2,
   (event: KeyboardEvent, letter: string): boolean =>
-    shortcutKey(event.key) === letter && (event.ctrlKey || event.metaKey) && event.shiftKey
+    O.exists(shortcutKey(event.key), (key) => key === letter) && (event.ctrlKey || event.metaKey) && event.shiftKey
 )
 
 /**
@@ -121,4 +119,4 @@ export const isMenuShortcut: {
  * @category predicates
  */
 export const getIsRemoveKey = (event: { readonly key: string }): boolean =>
-  A.contains(REMOVE_SHORTCUTS, shortcutKey(event.key))
+  O.exists(shortcutKey(event.key), (key) => A.contains(REMOVE_SHORTCUTS, key))

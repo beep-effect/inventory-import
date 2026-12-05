@@ -42,10 +42,9 @@ export const formatFacetCount = numberFormatter(undefined, {})
 
 const lowerCaseText = S.decodeOption(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
 
-const lowerLabel = (key: string): string => {
-  const decoded = lowerCaseText(key)
-  return O.isSome(decoded) ? decoded.value : key
-}
+// "Not a valid unit cost": the label in lower case, as a sentence says it.
+const notValidSentence = (label: string): string =>
+  O.match(lowerCaseText(label), { onNone: () => `Not a valid ${label}`, onSome: (lower) => `Not a valid ${lower}` })
 
 const numericText = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
 
@@ -146,7 +145,7 @@ export const mismatchSentence = (expected: string): string =>
   isKind(expected)
     ? `Not ${cellWords.kinds[expected]}`
     : // A value type's identity is "<package>/<Name>" ("@inventory/catalog-contract/UnitCost"): its last part names it.
-      `Not a valid ${pipe(expected, Str.split("/"), A.lastNonEmpty, defaultLabel, lowerLabel)}`
+      pipe(expected, Str.split("/"), A.lastNonEmpty, defaultLabel, notValidSentence)
 
 /**
  * A count of items: "1 item", "3 items".

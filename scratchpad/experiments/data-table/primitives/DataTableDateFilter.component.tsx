@@ -69,9 +69,13 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
   // Worked out in each draw from the filter's value; nothing here is held between draws.
   const from = O.flatMap(value, (days) => dateOfDay(days.from))
   const to = O.flatMap(value, (days) => O.flatMap(days.to, dateOfDay))
-  const selectedStart = O.isSome(from) ? from.value : undefined
-  const selectedEnd = O.isSome(to) ? to.value : undefined
-  const selectedRange: DateRange = { from: selectedStart, to: selectedEnd }
+  // The calendar's selection, as it takes one: a day it marks, or no day marked.
+  const selectedEnd = O.match(to, { onNone: () => ({}), onSome: (day) => ({ to: day }) })
+  const selectedRange: DateRange = O.match(from, {
+    onNone: () => ({ from: undefined, ...selectedEnd }),
+    onSome: (day) => ({ from: day, ...selectedEnd })
+  })
+  const selectedDay = O.match(from, { onNone: () => ({}), onSome: (day) => ({ selected: day }) })
 
   function onSelect(date: Date | DateRange | undefined) {
     if (P.isUndefined(date)) {
@@ -172,7 +176,7 @@ export const DataTableDateFilter = ({ title, multiple, value, onChange, quick }:
             onSelect={onSelect}
           />
         ) : (
-          <Calendar captionLayout="dropdown" mode="single" selected={selectedStart} onSelect={onSelect} />
+          <Calendar captionLayout="dropdown" mode="single" {...selectedDay} onSelect={onSelect} />
         )}
         {hasValue && (
           <div className="border-t p-3">

@@ -162,8 +162,6 @@ const heldValue: {
   return field
 })
 
-const heldOrUnknown = (field: O.Option<SchemaAST.AST>): HeldField => (O.isSome(field) ? field.value : "Unknown")
-
 interface HeldMismatch {
   readonly expectedHeld: HeldRepresentation
   readonly actualHeld: HeldRepresentation
@@ -217,8 +215,10 @@ interface HeldSides {
 const elementOf = (field: O.Option<SchemaAST.AST>): HeldField =>
   field.pipe(
     O.filter(SchemaAST.isArrays),
-    O.flatMap((array) => A.head(array.rest)),
-    heldOrUnknown
+    O.match({
+      onNone: (): HeldField => "Unknown",
+      onSome: (array) => A.match(array.rest, { onEmpty: (): HeldField => "Unknown", onNonEmpty: A.headNonEmpty })
+    })
   )
 
 // A struct's member by its name, or unknown when the struct has none.
@@ -226,9 +226,9 @@ const memberOf: {
   (name: string): (node: SchemaAST.Objects) => HeldField
   (node: SchemaAST.Objects, name: string): HeldField
 } = dual(2, (node: SchemaAST.Objects, name: string): HeldField =>
-  A.findFirst(node.propertySignatures, (field) => field.name === name).pipe(
-    O.map((signature) => signature.type),
-    heldOrUnknown
+  O.match(
+    A.findFirst(node.propertySignatures, (field) => field.name === name),
+    { onNone: (): HeldField => "Unknown", onSome: (signature) => signature.type }
   )
 )
 
@@ -599,46 +599,46 @@ const structural: {
           : refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
       },
       Declaration: (node) => {
-        const classified = pipe(
-          representationId(node),
-          O.flatMap((id): O.Option<Classify> =>
-            id === "effect/schema/DateTimeUtc"
-              ? O.some(Result.succeed(scalar("Timestamp")))
-              : id === "effect/schema/BigDecimal"
-                ? O.some(Result.succeed(scalar("Decimal")))
-                : id === "effect/schema/Option"
-                  ? O.map(A.head(node.typeParameters), (inner) =>
-                      Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
-                    )
-                  : O.none()
+        const unknown = () =>
+          refuse(
+            path,
+            UntypedReason.cases.UnknownDeclaration.make({
+              identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node))
+            })
           )
-        )
-        return O.isSome(classified)
-          ? classified.value
-          : refuse(
-              path,
-              UntypedReason.cases.UnknownDeclaration.make({
-                identifier: O.fromNullishOr(SchemaAST.resolveIdentifier(node))
-              })
-            )
+        // A declaration the floor knows by its representation is classified as its own; any other is refused.
+        const known = (id: string): Classify =>
+          id === "effect/schema/DateTimeUtc"
+            ? Result.succeed(scalar("Timestamp"))
+            : id === "effect/schema/BigDecimal"
+              ? Result.succeed(scalar("Decimal"))
+              : id === "effect/schema/Option"
+                ? O.match(A.head(node.typeParameters), {
+                    onNone: unknown,
+                    onSome: (inner) => Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
+                  })
+                : unknown()
+        return O.match(representationId(node), { onNone: unknown, onSome: known })
       },
       Union: (node) => {
         const present = A.filter(node.types, (member) => !isNullish(member))
         const lift = (classified: Classified): Classify =>
           present.length < node.types.length ? absentInside(path)(classified) : Result.succeed(classified)
-        const classified = pipe(
-          stringLiterals(present),
-          O.map((options): Classify => lift(withOptions(options))),
-          O.orElse(() =>
-            present.length === 1
-              ? O.map(A.head(present), (only) => Result.flatMap(classify(only, valueTypes, path), lift))
-              : O.none()
+        // A union the floor cannot read as one of its own: literals not all strings, or members of mixed kinds.
+        const refused = (): Classify =>
+          A.every(present, SchemaAST.isLiteral)
+            ? refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
+            : refuse(path, UntypedReason.cases.MixedUnion.make({ members: present.length }))
+        // Its one member left once the absent ones are taken out, read as that member.
+        const single = (): Classify =>
+          A.head(present).pipe(
+            O.filter(() => present.length === 1),
+            O.match({ onNone: refused, onSome: (only) => Result.flatMap(classify(only, valueTypes, path), lift) })
           )
-        )
-        if (O.isSome(classified)) return classified.value
-        return A.every(present, SchemaAST.isLiteral)
-          ? refuse(path, UntypedReason.cases.NonStringLiterals.make({}))
-          : refuse(path, UntypedReason.cases.MixedUnion.make({ members: present.length }))
+        return O.match(stringLiterals(present), {
+          onNone: single,
+          onSome: (options) => lift(withOptions(options))
+        })
       },
       Arrays: (node) => {
         const [element, ...more] = node.rest

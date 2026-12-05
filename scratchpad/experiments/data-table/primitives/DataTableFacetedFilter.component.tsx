@@ -44,7 +44,7 @@ import { formatFacetCount } from "./CellFormat.rules.ts"
 export interface FacetOption {
   readonly label: string
   readonly value: string
-  readonly count: number | undefined
+  readonly count: O.Option<number>
 }
 
 /**
@@ -148,7 +148,7 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
                   {option.label}
                 </bdi>
                 <FacetedItemIndicator>
-                  {O.match(O.fromNullishOr(option.count), { onNone: () => null, onSome: labels.count })}
+                  {O.match(option.count, { onNone: () => null, onSome: labels.count })}
                 </FacetedItemIndicator>
               </FacetedItem>
             ))}

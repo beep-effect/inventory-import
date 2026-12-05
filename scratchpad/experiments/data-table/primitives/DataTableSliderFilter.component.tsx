@@ -36,6 +36,13 @@ const INVALID_RING_DELAY_MS = 500
 
 type RangeValue = readonly [number, number]
 
+// A range as the two boxes write it and the slider takes it.
+const rangeShown = (range: RangeValue) => ({
+  low: range[0].toString(),
+  high: range[1].toString(),
+  values: [...range]
+})
+
 /**
  * What {@link DataTableSliderFilter} takes.
  *
@@ -75,18 +82,18 @@ export const DataTableSliderFilter = ({
   const id = React.useId()
   const unit = O.filter(unitOption, Str.isNonEmpty)
 
-  const [facetedRangeKept, setFacetedRange] = useAtom(facetedRangeOf(id))
-  const facetedRangeNow = facetedRange(bounds)
-  const facetedRangeShown = O.isSome(facetedRangeKept) ? facetedRangeKept.value : facetedRangeNow
-  const [min, max] = O.isSome(facetedRangeShown) ? facetedRangeShown.value : [0, 100]
-  const hasNoValues = O.isNone(facetedRangeNow)
+  const [boundsKept, keepBounds] = useAtom(facetedRangeOf(id))
+  // The slider spans the column's values as they were when the menu opened, else as they are now.
+  const [min, max] = O.match(boundsKept, { onNone: () => facetedRange(bounds), onSome: facetedRange })
+  const hasNoValues = O.isNone(bounds)
   const step = getRangeStep(min, max)
 
   function onOpenChange(open: boolean) {
-    if (open) setFacetedRange(bounds.pipe(facetedRange, O.some))
+    if (open) keepBounds(O.some(bounds))
   }
 
-  const range: RangeValue = O.isSome(value) ? value.value : [min, max]
+  // The boxes and the slider show the range chosen, else the whole span.
+  const shown = O.match(value, { onNone: () => rangeShown([min, max]), onSome: rangeShown })
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const [{ drafts, showInvalid }, setBounds] = useAtom(boundsDraft(id))
   const invalidTimer = useAtomValue(oneTimer(id))
@@ -112,8 +119,8 @@ export const DataTableSliderFilter = ({
 
   function getInputValues(nextDrafts: readonly [string | null, string | null]): [string, string] {
     return [
-      P.isString(nextDrafts[0]) ? nextDrafts[0] : range[0].toString(),
-      P.isString(nextDrafts[1]) ? nextDrafts[1] : range[1].toString()
+      P.isString(nextDrafts[0]) ? nextDrafts[0] : shown.low,
+      P.isString(nextDrafts[1]) ? nextDrafts[1] : shown.high
     ]
   }
 
@@ -218,7 +225,7 @@ export const DataTableSliderFilter = ({
                 placeholder={min.toString()}
                 min={min}
                 max={max}
-                value={P.isString(drafts[0]) ? drafts[0] : range[0].toString()}
+                value={P.isString(drafts[0]) ? drafts[0] : shown.low}
                 onChange={(event) => onDraftChange(0, event.target.value)}
                 onKeyDown={onInputKeyDown}
               />
@@ -238,7 +245,7 @@ export const DataTableSliderFilter = ({
                 placeholder={max.toString()}
                 min={min}
                 max={max}
-                value={P.isString(drafts[1]) ? drafts[1] : range[1].toString()}
+                value={P.isString(drafts[1]) ? drafts[1] : shown.high}
                 onChange={(event) => onDraftChange(1, event.target.value)}
                 onKeyDown={onInputKeyDown}
               />
@@ -252,7 +259,7 @@ export const DataTableSliderFilter = ({
             min={min}
             max={max}
             step={step}
-            value={[...range]}
+            value={shown.values}
             onValueChange={(values) => {
               if (values.length !== 2) return
               const range = O.all([A.get(values, 0), A.get(values, 1)])

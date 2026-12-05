@@ -214,7 +214,13 @@ const ReferencePage = Html.component({
             h,
             id: "signature",
             title: "Signature",
-            body: [CodeBlock({ h, code: api.signature.pipe(O.toArray, A.join("")) })]
+            // An entry with no signature shows an empty block, where one would be.
+            body: [
+              O.match(api.signature, {
+                onNone: () => CodeBlock({ h, code: "" }),
+                onSome: (code) => CodeBlock({ h, code })
+              })
+            ]
           }),
           api.description.whenToUse.pipe(
             O.toArray,

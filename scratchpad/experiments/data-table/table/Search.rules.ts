@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import { PropertyType } from "../core/Property/Property.model.ts"
 import type { Metadata, PropertyReader } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
+import { saidOf } from "./Said.ts"
 
 // Text matches with capitals and accents ignored, and no further (decision
 // text-matches-with-capitals-and-accents-ignored): both sides are decomposed (NFD), their combining marks removed and
@@ -142,10 +143,7 @@ export const searchColumnsOf = <Row>(table: {
           O.map((reader) =>
             searchColumn({
               reader,
-              words: (stored: string) => {
-                const said = O.flatMap(column.words, (say) => say(stored))
-                return O.isSome(said) ? said.value : stored
-              }
+              words: (stored: string) => saidOf(column, stored).text
             })
           ),
           O.toArray

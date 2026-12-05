@@ -80,6 +80,44 @@ export const holdsInstants = (column: { readonly property: PropertyDescription }
   PropertyType.guards.Timestamp(column.property.definition.dataType)
 
 /**
+ * The first and the last instant of a run of days in the reader's zone.
+ *
+ * @category models
+ */
+export interface InstantSpan {
+  readonly start: DateTime.Utc
+  readonly end: DateTime.Utc
+}
+
+/**
+ * The instants a run of days covers in the reader's zone, from the start of its first day to the end of its last:
+ * none for a text that is not a day, or a run that ends before it starts.
+ *
+ * @category converting
+ */
+export const instantsOfDays: {
+  (to: string): (from: string) => O.Option<InstantSpan>
+  (from: string, to: string): O.Option<InstantSpan>
+} = dual(2, (from: string, to: string): O.Option<InstantSpan> =>
+  startOf(from).pipe(
+    O.zipWith(endOf(to), (start, end): InstantSpan => ({ start, end })),
+    O.filter(({ start, end }) => DateTime.toEpochMillis(start) <= DateTime.toEpochMillis(end))
+  )
+)
+
+/**
+ * The port's filter keeping a column of instants within a span: on or after its start and on or before its end.
+ *
+ * @category converting
+ */
+export const betweenInstants: {
+  (span: InstantSpan): (property: PropertyApiName) => ObjectFilter
+  (property: PropertyApiName, span: InstantSpan): ObjectFilter
+} = dual(2, (property: PropertyApiName, span: InstantSpan): ObjectFilter =>
+  Filter.every([Filter.gte(property, iso(span.start)), Filter.lte(property, iso(span.end))])
+)
+
+/**
  * The port's filter for a day picked against a column of instants, or none for a comparison a day does not drive or
  * a text that is not a day (a range needs both, in order).
  *
@@ -124,14 +162,9 @@ export const instantFilterOfDays: {
         Lte: () => bound(endOf, Filter.lte),
         Gt: () => bound(endOf, Filter.gt),
         Between: () =>
-          first.pipe(
-            O.flatMap(startOf),
-            O.zipWith(A.get(days, 1).pipe(O.filter(Str.isNonEmpty), O.flatMap(endOf)), (start, end) => ({
-              start,
-              end
-            })),
-            O.filter(({ start, end }) => DateTime.toEpochMillis(start) <= DateTime.toEpochMillis(end)),
-            O.map(({ start, end }) => Filter.every([Filter.gte(property, iso(start)), Filter.lte(property, iso(end))]))
+          O.all([first, O.filter(A.get(days, 1), Str.isNonEmpty)]).pipe(
+            O.flatMap(([from, to]) => instantsOfDays(from, to)),
+            O.map((span) => betweenInstants(property, span))
           )
       },
       () => O.none<ObjectFilter>()

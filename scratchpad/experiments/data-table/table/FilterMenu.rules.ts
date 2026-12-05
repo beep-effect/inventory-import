@@ -22,6 +22,7 @@ import type { RowDraft, RowKey } from "./FilterMenu.ts"
 import { FilterMenuRow } from "./FilterMenu.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import {
+  conditionKindOf,
   conditionOfDraft,
   conditionsOf,
   fromFilter,
@@ -193,27 +194,33 @@ export interface MenuField<C> {
 
 /**
  * The fields the filter menu offers: the table's columns in the table's own order, the order of its headings and of
- * the View list, each read as the kind `kindOf` gives it and kept when that kind offers it a comparison.
+ * the View list, each read as the kind `chosen` gives it, else as its type reads (`conditionKindOf`), and kept when
+ * that kind offers it a comparison.
  *
  * @category rules
  */
 export const menuFields: {
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
-    kindOf: (column: C) => ConditionKind
+    chosen: (column: C) => O.Option<ConditionKind>
   ): (columns: ReadonlyArray<C>) => ReadonlyArray<MenuField<C>>
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
     columns: ReadonlyArray<C>,
-    kindOf: (column: C) => ConditionKind
+    chosen: (column: C) => O.Option<ConditionKind>
   ): ReadonlyArray<MenuField<C>>
 } = dual(
   2,
   <C extends Pick<ResolvedColumn<never>, "filters" | "property">>(
     columns: ReadonlyArray<C>,
-    kindOf: (column: C) => ConditionKind
+    chosen: (column: C) => O.Option<ConditionKind>
   ): ReadonlyArray<MenuField<C>> =>
     A.filterMap(columns, (column) => {
-      const kind = kindOf(column)
-      const operators = operatorsAs(column, kind)
-      return A.isReadonlyArrayNonEmpty(operators) ? Result.succeed({ column, kind, operators }) : Result.failVoid
+      const fieldAs = (kind: ConditionKind): Result.Result<MenuField<C>, void> => {
+        const operators = operatorsAs(column, kind)
+        return A.isReadonlyArrayNonEmpty(operators) ? Result.succeed({ column, kind, operators }) : Result.failVoid
+      }
+      return O.match(chosen(column), {
+        onNone: () => fieldAs(conditionKindOf(column.property.definition)),
+        onSome: fieldAs
+      })
     })
 )
