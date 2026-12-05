@@ -147,7 +147,8 @@ const worktrees = [
   worktree({ path: "/w/d", branch: "lane-d", merged: true, changes: 3, touched: hoursAgo(9) }),
   worktree({ path: "/w/e", branch: "lane-e", merged: true, changes: 0, touched: hoursAgo(9) }),
   worktree({ path: "/w/f", branch: "lane-f", merged: true, changes: 0, touched: hoursAgo(9), locked: "on a stick" }),
-  worktree({ path: "/w/g", merged: true, changes: 0, touched: hoursAgo(9) })
+  worktree({ path: "/w/g", merged: true, changes: 0, touched: hoursAgo(9) }),
+  worktree({ path: "/w/h", branch: "lane-h", merged: true, changes: 0, touched: hoursAgo(5) })
 ]
 
 /** A run record of a worktree, written `days` before the fixture's now. */
@@ -244,24 +245,27 @@ describe("merged worktrees", () => {
       "/w/d",
       "/w/e",
       "/w/f",
-      "/w/g"
+      "/w/g",
+      "/w/h"
     ])
   })
 
   it("may remove one clean, unlocked, unused and quiet for two hours, the reading command not counted as a user", () => {
     const rows = worktreeLeftovers(snapshot)
     expect(A.map(rows, (row) => [row.where, isRemovable(row)])).toEqual([
-      ["/w/b", true],
+      ["/w/b", false],
       ["/w/c", false],
       ["/w/d", false],
       ["/w/e", false],
       ["/w/f", false],
-      ["/w/g", true]
+      ["/w/g", true],
+      ["/w/h", true]
     ])
     const why = (where: string) => {
       const verdict = rowAt({ rows, where }).verdict
       return verdict.why
     }
+    expect(why("/w/b")).toContain("pid 600")
     expect(why("/w/c")).toContain("30 min ago")
     expect(why("/w/d")).toContain("3 files changed")
     expect(why("/w/e")).toContain("pid 800 zsh")
@@ -341,9 +345,9 @@ describe("removal on request", () => {
     "removes a worktree only when named and removable, and refuses the others named with why",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const { removed, passed, printed } = yield* onFixture(
-        leftoversWorktrees({ remove: true, worktrees: ["/w/b", "/w/c", "/w/a"], json: false })
+        leftoversWorktrees({ remove: true, worktrees: ["/w/h", "/w/c", "/w/a"], json: false })
       )
-      expect(removed).toEqual(["worktree /w/b"])
+      expect(removed).toEqual(["worktree /w/h"])
       expect(passed).toBe(false)
       expect(printed).toContain("Not removed /w/a: it is not a worktree of this repository merged into origin/main.")
       expect(A.some(printed, (line) => line.startsWith("Not removed /w/c: git wrote to it 30 min ago"))).toBe(true)
