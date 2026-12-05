@@ -18,7 +18,31 @@ import * as O from "effect/Option"
  * @category combinators
  */
 export const keepWhenEqual: {
+  /**
+   * Data-last. Using the first answer when nothing is held.
+   *
+   * **Example** (Using the first answer when nothing is held)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { keepWhenEqual } from "@inventory/client/Api.rules"
+   *
+   * keepWhenEqual(3)(O.none()) // => 3
+   * ```
+   */
   <A>(answered: A): (held: O.Option<A>) => A
+  /**
+   * Data-first. Replacing a previous answer.
+   *
+   * **Example** (Replacing a previous answer)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { keepWhenEqual } from "@inventory/client/Api.rules"
+   *
+   * keepWhenEqual(O.some(2), 3) // => 3
+   * ```
+   */
   <A>(held: O.Option<A>, answered: A): A
 } = dual(2, <A>(held: O.Option<A>, answered: A): A =>
   O.isSome(held) && Eq.equals(held.value, answered) ? held.value : answered

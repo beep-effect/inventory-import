@@ -43,7 +43,45 @@ type ToastOptions = Pick<FailureOptions, "reader" | "refusal"> & {
  * @category programs
  */
 export const toastError: {
+  /**
+   * Data-last. Explaining which action needs another try.
+   *
+   * **Example** (Explaining which action needs another try)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { toast } from "sonner"
+   * import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+   * import { toastError } from "@inventory/client/Toast.browser"
+   *
+   * const failure = ChunkNotLoaded.make({ cause: new Error("chunk unavailable") })
+   *
+   * toastError({ lead: O.some("Open the report again.") })(failure)
+   * const latest = toast.getHistory().at(-1)
+   * const message = latest && "description" in latest ? latest.description : undefined
+   * message // => "Open the report again. Reload to carry on."
+   * ```
+   */
   (options: ToastOptions): (error: unknown) => void
+  /**
+   * Data-first. Offering to reload a missing chunk.
+   *
+   * **Example** (Offering to reload a missing chunk)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { toast } from "sonner"
+   * import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+   * import { toastError } from "@inventory/client/Toast.browser"
+   *
+   * const failure = ChunkNotLoaded.make({ cause: new Error("chunk unavailable") })
+   *
+   * toastError(failure, { lead: O.none() })
+   * const latest = toast.getHistory().at(-1)
+   * const message = latest && "title" in latest ? latest.title : undefined
+   * message // => "A newer version is out"
+   * ```
+   */
   (error: unknown, options: ToastOptions): void
 } = dual(2, (error: unknown, options: ToastOptions): void => {
   renderForReader((reader) => {
@@ -76,7 +114,41 @@ export const toastError: {
  * @category programs
  */
 export const toastCause: {
+  /**
+   * Data-last. Keeping interruptions silent even with a custom lead.
+   *
+   * **Example** (Keeping interruptions silent even with a custom lead)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as O from "effect/Option"
+   * import { toast } from "sonner"
+   * import { toastCause } from "@inventory/client/Toast.browser"
+   *
+   * const count = toast.getHistory().length
+   *
+   * toastCause({ lead: O.some("Saving the row.") })(Cause.interrupt())
+   * toast.getHistory().length - count // => 0
+   * ```
+   */
   (options: ToastOptions): <E>(cause: Cause.Cause<E>) => void
+  /**
+   * Data-first. Leaving interrupted work silent.
+   *
+   * **Example** (Leaving interrupted work silent)
+   *
+   * ```ts
+   * import * as Cause from "effect/Cause"
+   * import * as O from "effect/Option"
+   * import { toast } from "sonner"
+   * import { toastCause } from "@inventory/client/Toast.browser"
+   *
+   * const count = toast.getHistory().length
+   *
+   * toastCause(Cause.interrupt(), { lead: O.none() })
+   * toast.getHistory().length - count // => 0
+   * ```
+   */
   <E>(cause: Cause.Cause<E>, options: ToastOptions): void
 } = dual(2, <E>(cause: Cause.Cause<E>, options: ToastOptions): void => {
   const failed = failureOf(cause)

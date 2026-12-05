@@ -64,7 +64,47 @@ export interface Api<Client> {
  * @category constructors
  */
 export const makeApi: {
+  /**
+   * Data-last. Binding a service before choosing its runtime.
+   *
+   * **Example** (Binding a service before choosing its runtime)
+   *
+   * ```ts
+   * import * as Context from "effect/Context"
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import * as ManagedRuntime from "effect/ManagedRuntime"
+   * import { makeApi } from "@inventory/client/Call.runtime"
+   *
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * const runtime = ManagedRuntime.make(Layer.succeed(Stock, { count: 7 }))
+   *
+   * const api = makeApi(Stock)(runtime)
+   * const count = await Effect.runPromise(api.call((stock) => Effect.succeed(stock.count))).finally(() => runtime.dispose())
+   * count // => 7
+   * ```
+   */
   <Client, R>(tag: Context.Key<R, Client>): (runtime: ManagedRuntime.ManagedRuntime<R, never>) => Api<Client>
+  /**
+   * Data-first. Reading the service supplied by the runtime.
+   *
+   * **Example** (Reading the service supplied by the runtime)
+   *
+   * ```ts
+   * import * as Context from "effect/Context"
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import * as ManagedRuntime from "effect/ManagedRuntime"
+   * import { makeApi } from "@inventory/client/Call.runtime"
+   *
+   * class Stock extends Context.Service<Stock, { readonly count: number }>()("Stock") {}
+   * const runtime = ManagedRuntime.make(Layer.succeed(Stock, { count: 7 }))
+   *
+   * const api = makeApi(runtime, Stock)
+   * const count = await Effect.runPromise(api.call((stock) => Effect.succeed(stock.count))).finally(() => runtime.dispose())
+   * count // => 7
+   * ```
+   */
   <Client, R>(runtime: ManagedRuntime.ManagedRuntime<R, never>, tag: Context.Key<R, Client>): Api<Client>
 } = dual(2, <Client, R>(runtime: ManagedRuntime.ManagedRuntime<R, never>, tag: Context.Key<R, Client>): Api<Client> => {
   const run = <A, E>(use: (client: Client) => Effect.Effect<A, E>) => Effect.flatMap(tag, use)

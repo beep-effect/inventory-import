@@ -102,7 +102,37 @@ const abortedByCaller = (native: Request): Effect.Effect<never, HttpClientError.
  * @category programs
  */
 export const request: {
+  /**
+   * Data-first. Reading the response body.
+   *
+   * **Example** (Reading the response body)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { request } from "@inventory/client/Http.browser"
+   *
+   * const address = new URL("data:text/plain,receipt")
+   *
+   * const response = await Effect.runPromise(request(address, {}))
+   * await response.text() // => "receipt"
+   * ```
+   */
   (input: RequestInfo | URL, init?: RequestInit): Effect.Effect<Response, HttpClientError.HttpClientError>
+  /**
+   * Data-last. Reusing GET options on a request.
+   *
+   * **Example** (Reusing GET options on a request)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { request } from "@inventory/client/Http.browser"
+   *
+   * const address = new URL("data:text/plain,receipt")
+   *
+   * const response = await Effect.runPromise(request({ method: "GET" })(address))
+   * response.status // => 200
+   * ```
+   */
   (init?: RequestInit): (input: RequestInfo | URL) => Effect.Effect<Response, HttpClientError.HttpClientError>
 } = dual(
   // Request and URL can come from another window, so distinguish them from RequestInit by their URL property.

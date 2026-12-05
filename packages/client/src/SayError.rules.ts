@@ -214,18 +214,32 @@ const ProblemLabel = S.String.pipe(S.decode(SchemaTransformation.capitalize()))
  * fields in its own words (`{ action: "Action" }`), and a field it does not name is said from its key. It says the
  * problem only: the failure is said, and logged, once, by `sayError`. A form says each of its boxes with it.
  *
- * **Example** (Naming the rejected email field)
- *
- * ```ts
- * import { sayRequestIssue } from "@inventory/client/SayError.rules"
- *
- * sayRequestIssue(["payload", "email"], { fields: {} }) // => "Email was not accepted. Check it and try again."
- * ```
- *
  * @category formatting
  */
 export const sayRequestIssue: {
+  /**
+   * Data-last. Using the field label shown on the form.
+   *
+   * **Example** (Using the field label shown on the form)
+   *
+   * ```ts
+   * import { sayRequestIssue } from "@inventory/client/SayError.rules"
+   *
+   * sayRequestIssue({ fields: { email: "Contact email" } })(["payload", "email"]) // => "Contact email was not accepted. Check it and try again."
+   * ```
+   */
   (options: FailureOptions): (path: ReadonlyArray<unknown>) => string
+  /**
+   * Data-first. Naming the rejected email field.
+   *
+   * **Example** (Naming the rejected email field)
+   *
+   * ```ts
+   * import { sayRequestIssue } from "@inventory/client/SayError.rules"
+   *
+   * sayRequestIssue(["payload", "email"], { fields: {} }) // => "Email was not accepted. Check it and try again."
+   * ```
+   */
   (path: ReadonlyArray<unknown>, options: FailureOptions): string
 } = dual(2, (path: ReadonlyArray<unknown>, options: FailureOptions): string => {
   const key = A.findLast(path, P.isString)

@@ -58,12 +58,112 @@ export interface Shown<S, E> extends Atom.Atom<AsyncResult.AsyncResult<S, E>> {
 export interface OptimisticChange<Input> {
   /** Puts this press's change on its read, for the member who pressed. */
   readonly put: {
+    /**
+     * Data-last. Preparing the increment before choosing its registry.
+     *
+     * **Example** (Preparing the increment before choosing its registry)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import * as AsyncResult from "effect/reactivity/AsyncResult"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import { shown } from "@inventory/client/Optimistic.atoms"
+     * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
+     *
+     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
+     * const registry = AtomRegistry.make()
+     * const pressed = { press: 1, member: O.none() }
+     *
+     * change.put(pressed, 3)(registry)
+     * const values = registry.get(counter.pending).map((entry) => entry.apply(10))
+     * registry.dispose()
+     * values // => [13]
+     * ```
+     */
     (pressed: Pressed, input: Input): (registry: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Showing a pending increment.
+     *
+     * **Example** (Showing a pending increment)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import * as AsyncResult from "effect/reactivity/AsyncResult"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import { shown } from "@inventory/client/Optimistic.atoms"
+     * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
+     *
+     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
+     * const registry = AtomRegistry.make()
+     * const pressed = { press: 1, member: O.none() }
+     *
+     * change.put(registry, pressed, 3)
+     * const values = registry.get(counter.pending).map((entry) => entry.apply(10))
+     * registry.dispose()
+     * values // => [13]
+     * ```
+     */
     (registry: AtomRegistry.AtomRegistry, pressed: Pressed, input: Input): void
   }
   /** Takes the changes of these presses off its read. */
   readonly takeOff: {
+    /**
+     * Data-last. Reusing the set of settled presses.
+     *
+     * **Example** (Reusing the set of settled presses)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import * as AsyncResult from "effect/reactivity/AsyncResult"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import { shown } from "@inventory/client/Optimistic.atoms"
+     * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
+     *
+     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
+     * const registry = AtomRegistry.make()
+     * const pressed = { press: 1, member: O.none() }
+     * change.put(registry, pressed, 3)
+     * change.put(registry, { ...pressed, press: 2 }, 4)
+     *
+     * change.takeOff([1])(registry)
+     * const remaining = registry.get(counter.pending).map((entry) => entry.press)
+     * registry.dispose()
+     * remaining // => [2]
+     * ```
+     */
     (presses: ReadonlyArray<number>): (registry: AtomRegistry.AtomRegistry) => void
+    /**
+     * Data-first. Removing only the settled press.
+     *
+     * **Example** (Removing only the settled press)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+     * import * as AsyncResult from "effect/reactivity/AsyncResult"
+     * import * as Atom from "effect/reactivity/Atom"
+     * import { shown } from "@inventory/client/Optimistic.atoms"
+     * import { optimisticChange, type OptimisticChange } from "@inventory/client/Optimistic.rules"
+     *
+     * const counter = shown(Atom.make(AsyncResult.success(10)))
+     * const change: OptimisticChange<number> = optimisticChange(counter, (n, by: number) => n + by)
+     * const registry = AtomRegistry.make()
+     * const pressed = { press: 1, member: O.none() }
+     * change.put(registry, pressed, 3)
+     * change.put(registry, { ...pressed, press: 2 }, 4)
+     *
+     * change.takeOff(registry, [1])
+     * const remaining = registry.get(counter.pending).map((entry) => entry.press)
+     * registry.dispose()
+     * remaining // => [2]
+     * ```
+     */
     (registry: AtomRegistry.AtomRegistry, presses: ReadonlyArray<number>): void
   }
   /** The read underneath, read again once the last write has answered. */
@@ -76,7 +176,43 @@ export interface OptimisticChange<Input> {
  * @category constructors
  */
 export const optimisticChange: {
+  /**
+   * Data-last. Applying the same increment rule to another counter.
+   *
+   * **Example** (Applying the same increment rule to another counter)
+   *
+   * ```ts
+   * import * as AsyncResult from "effect/reactivity/AsyncResult"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import { shown } from "@inventory/client/Optimistic.atoms"
+   * import { optimisticChange } from "@inventory/client/Optimistic.rules"
+   *
+   * const counter = shown(Atom.make(AsyncResult.success(10)))
+   * const increment = (current: number, amount: number) => current + amount
+   *
+   * const change = optimisticChange(increment)(counter)
+   * Object.is(change.source, counter.source) // => true
+   * ```
+   */
   <S, Input>(apply: (value: S, input: Input) => S): <E>(target: Shown<S, E>) => OptimisticChange<Input>
+  /**
+   * Data-first. Refreshing the underlying counter after a change.
+   *
+   * **Example** (Refreshing the underlying counter after a change)
+   *
+   * ```ts
+   * import * as AsyncResult from "effect/reactivity/AsyncResult"
+   * import * as Atom from "effect/reactivity/Atom"
+   * import { shown } from "@inventory/client/Optimistic.atoms"
+   * import { optimisticChange } from "@inventory/client/Optimistic.rules"
+   *
+   * const counter = shown(Atom.make(AsyncResult.success(10)))
+   * const increment = (current: number, amount: number) => current + amount
+   *
+   * const change = optimisticChange(counter, increment)
+   * Object.is(change.source, counter.source) // => true
+   * ```
+   */
   <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input>
 } = dual(2, <S, E, Input>(target: Shown<S, E>, apply: (value: S, input: Input) => S): OptimisticChange<Input> => ({
   put: dual(3, (registry: AtomRegistry.AtomRegistry, pressed: Pressed, input: Input): void =>

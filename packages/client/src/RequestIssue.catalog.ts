@@ -391,7 +391,35 @@ export const locatedIssueFor =
  * @category formatting
  */
 export const sayLocatedIssue: {
+  /**
+   * Data-last. Reusing a form label for a missing field.
+   *
+   * **Example** (Reusing a form label for a missing field)
+   *
+   * ```ts
+   * import { Issue, LocatedIssue } from "@beep/locale/Issue"
+   * import { sayLocatedIssue } from "./RequestIssue.catalog.ts"
+   *
+   * const missing = LocatedIssue.make({ path: ["payload", "cost"], issue: Issue.cases.MissingKey.make({}) })
+   *
+   * sayLocatedIssue({ cost: "Unit cost" })(missing) // => "Unit cost is required."
+   * ```
+   */
   (fields: Readonly<Record<string, string>>): (issue: LocatedIssue) => string
+  /**
+   * Data-first. Naming the missing price.
+   *
+   * **Example** (Naming the missing price)
+   *
+   * ```ts
+   * import { Issue, LocatedIssue } from "@beep/locale/Issue"
+   * import { sayLocatedIssue } from "./RequestIssue.catalog.ts"
+   *
+   * const missing = LocatedIssue.make({ path: ["payload", "cost"], issue: Issue.cases.MissingKey.make({}) })
+   *
+   * sayLocatedIssue(missing, { cost: "Unit price" }) // => "Unit price is required."
+   * ```
+   */
   (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string
 } = dual(2, (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string =>
   locatedIssueFor(English.words)({ ...issue, fields })

@@ -32,7 +32,33 @@ export class Commit extends S.Opaque<Commit, { readonly brand: unique symbol }>(
 ) {
   /** Whether the view has applied this commit's stream through at least its version. */
   static readonly coveredBy: {
+    /**
+     * Data-first. Reading a view that has caught up.
+     *
+     * **Example** (Reading a view that has caught up)
+     *
+     * ```ts
+     * import { Commit } from "@inventory/client/Receipt.schema"
+     *
+     * const commit = Commit.make({ stream: "inventory", version: 4 })
+     *
+     * Commit.coveredBy(commit, { stream: "inventory", seq: 4 }) // => true
+     * ```
+     */
     (commit: Commit, position: { readonly stream: string; readonly seq: number }): boolean
+    /**
+     * Data-last. Rejecting a position from a different stream.
+     *
+     * **Example** (Rejecting a position from a different stream)
+     *
+     * ```ts
+     * import { Commit } from "@inventory/client/Receipt.schema"
+     *
+     * const commit = Commit.make({ stream: "inventory", version: 4 })
+     *
+     * Commit.coveredBy({ stream: "orders", seq: 8 })(commit) // => false
+     * ```
+     */
     (position: { readonly stream: string; readonly seq: number }): (commit: Commit) => boolean
   } = dual(
     2,
