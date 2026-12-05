@@ -10,7 +10,7 @@ description: The steps of the app-mapping-tools goal in seven pull requests and 
 [brief](../../explorations/app-mapping-tools/BRIEF.md) holds the sketch, step by step. Status is `todo`, `doing`,
 `done` or `dropped`.
 
-Steps 1 to 9, 11 and 15 have landed, and with them pull request 1b's acceptance. On December 5 Benjamin
+Steps 1 to 9, 11, 15 and 18 to 21 have landed, and with them pull request 1b's and pull request 4's acceptance. On December 5 Benjamin
 authorized the browser and local server work required by this goal. Routine validation runs on hosted CI.
 
 | # | Step | PR | Waits on | Status |
@@ -32,9 +32,9 @@ authorized the browser and local server work required by this goal. Routine vali
 | 15 | Playwright MCP 0.0.86 in its four places | 2 | 11 | done [trial 2](history/trial-2-bunx.md) |
 | 16 | `map components`; trial 5 | 3 | PR 2 merged | todo |
 | 17 | Clips; design tokens | 3 | 12, 16 | todo |
-| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
-| 19 | `map introspect` | 4 | 18 | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
-| 20 | `map operations` | 4 | 19 | doing [#1338](https://github.com/beep-effect/inventory-import/pull/1338) |
+| 18 | The record fixture, as GraphQL and as REST | 4 | PR 1b merged | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338), [hosted](https://github.com/beep-effect/inventory-import/actions/runs/47546626740) |
+| 19 | `map introspect` | 4 | 18 | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338), [hosted](https://github.com/beep-effect/inventory-import/actions/runs/47546626740) |
+| 20 | `map operations` | 4 | 19 | done [#1338](https://github.com/beep-effect/inventory-import/pull/1338), [hosted](https://github.com/beep-effect/inventory-import/actions/runs/47546626740) |
 | 21 | `map shapes` and the printer to Effect v4 Schema | 4 | 18 | done |
 | 22 | `map stack` and the `stack-evidence` skill | 5 | PR 1b merged | doing |
 | 23 | `map test` and `map record`; the planner, generator and healer ported into skills | 5 | PR 2 merged | todo |

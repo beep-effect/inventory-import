@@ -92,9 +92,11 @@ Pull request 3:
 
 Pull request 4:
 
-- [ ] `packages/tooling/tool/app-map/test/Rules.slow.test.ts` passes: the five kinds of rule, live, on the fixture
+- [x] `packages/tooling/tool/app-map/test/Rules.slow.test.ts` passes: the five kinds of rule, live, on the fixture
       as GraphQL and as REST.
-- [ ] `bun run beep map introspect` against the fixture keeps one dated result and refuses a second request.
+      [Hosted on `main` at `8760d26aa`](https://github.com/beep-effect/inventory-import/actions/runs/47546626740).
+- [x] `bun run beep map introspect` against the fixture keeps one dated result and refuses a second request.
+      `Introspect.slow.test.ts`, [hosted on `main` at `8760d26aa`](https://github.com/beep-effect/inventory-import/actions/runs/47546626740).
 - [x] `bun run beep map shapes --target <own-app target>` writes Effect v4 Schemas that decode the captured bodies,
       and its OpenAPI output is compared with the app's own `/api/v1/openapi.json` in a test.
 
