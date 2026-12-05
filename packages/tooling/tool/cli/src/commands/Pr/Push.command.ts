@@ -21,6 +21,14 @@ import { featurePushArgs, pushBranchRefusal, pushOrigin } from "./Push.rules.ts"
 const refused = (message: string) => RepoError.make({ path: "push", message })
 const heads = "refs/heads/"
 
+const gitAdvice = (stderr: string, fallback: string) =>
+  Str.includes("could not read Username for 'https://github.com'")(stderr)
+    ? "Check the active account with `gh auth status --hostname github.com`. " +
+      "To use that account for HTTPS in this clone, run:\n" +
+      "git config --local --replace-all credential.https://github.com.helper ''\n" +
+      "git config --local --add credential.https://github.com.helper '!gh auth git-credential'"
+    : fallback
+
 /**
  * Checks the push destination and ancestry, publishes one feature ref, and reads it back from the push URL.
  *
@@ -57,7 +65,9 @@ export const pushFeatureBranch = Effect.fn("Push.featureBranch")(function* (
   const readRemote = ["ls-remote", "--exit-code", "--refs", "--", url.value, ref]
   const before = yield* repo.run("git", readRemote)
   if (before.code !== 0 && before.code !== 2)
-    return yield* refused("Git could not read the branch at origin's push URL. Check GitHub access and try again.")
+    return yield* refused(
+      `Git could not read the branch at origin's push URL. ${gitAdvice(before.stderr, "Check GitHub access and try again.")}`
+    )
   const tip = yield* repo.run("git", ["rev-parse", "--verify", "HEAD"])
   if (tip.code !== 0)
     return yield* refused("The checked-out branch has no readable HEAD commit. Commit your work before pushing.")
@@ -78,14 +88,14 @@ export const pushFeatureBranch = Effect.fn("Push.featureBranch")(function* (
   const pushed = yield* repo.run("git", featurePushArgs(ref, noVerify))
   if (pushed.code !== 0)
     return yield* refused(
-      `Git could not push ${branch}. Check Git's output and merge any remote changes before retrying.\n${toolDisplay(pushed).output}`
+      `Git could not push ${branch}. ${gitAdvice(pushed.stderr, "Check Git's output and merge any remote changes before retrying.")}\n${toolDisplay(pushed).output}`
     )
 
   const after = yield* repo.run("git", readRemote)
   const published = yield* readLine(after.stdout)
   if (after.code !== 0 || published !== `${head}\t${ref}`)
     return yield* refused(
-      `The push finished, but origin did not verify ${ref} at ${head}. Inspect the remote branch before retrying.`
+      `The push finished, but origin did not verify ${ref} at ${head}. ${gitAdvice(after.stderr, "Inspect the remote branch before retrying.")}`
     )
   return published
 })
