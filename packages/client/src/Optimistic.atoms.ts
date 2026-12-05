@@ -201,7 +201,7 @@ export const optimisticWrite = <Input, A, E, R>(
     spec.onAnswer?.(exit.value, input, registry)
   }
 
-  const refreshChanges = Effect.fnUntraced(function* (registry: AtomRegistry.AtomRegistry) {
+  const refreshChanges = Effect.fnUntraced(function* (registry: AtomRegistry.AtomRegistry): Effect.fn.Return<void> {
     yield* Effect.forEach(spec.changes, (change) => readAgain(registry, change.source), {
       concurrency: "unbounded",
       discard: true
@@ -217,7 +217,7 @@ export const optimisticWrite = <Input, A, E, R>(
     readonly registry: AtomRegistry.AtomRegistry
     readonly signedIn: Pressed["member"]
     readonly left: boolean
-  }) {
+  }): Effect.fn.Return<void> {
     // Clear the completed batch before refreshing. Presses that arrive during the read belong to the next batch.
     const done = registry.get(saved)
     const savedHere = A.some(done, (one) => sameMemberKey(one.member, signedIn))
