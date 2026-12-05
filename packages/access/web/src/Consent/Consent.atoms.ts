@@ -5,9 +5,16 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpBody from "effect/http/HttpBody"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -35,6 +42,23 @@ export const consentClientId: Atom.Atom<O.Option<string>> = Atom.map(location, (
 
 const signedQuery = Atom.map(location, ({ params }) => params.toString())
 
+const browserClient = Effect.fnUntraced(function* (): Effect.fn.Return<HttpClient.HttpClient, never> {
+  const context = yield* FetchHttpClient.layer.pipe(Layer.build, Effect.scoped)
+  return Context.get(context, HttpClient.HttpClient)
+})
+
+const withCookies = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
+
+const decodeBody =
+  <CS extends S.Constraint>(schema: CS, failure: string) =>
+  (response: HttpClientResponse.HttpClientResponse) =>
+    response.pipe(
+      HttpClientResponse.filterStatusOk,
+      Effect.flatMap(HttpIncomingMessage.schemaBodyJson(schema)),
+      Effect.mapError(() => failure)
+    )
+
 /**
  * The registered client's name. A missing client reads as a failure the screen says in words.
  *
@@ -43,20 +67,14 @@ const signedQuery = Atom.map(location, ({ params }) => params.toString())
 export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string>> = Atom.make((get) => {
   const id = get(consentClientId)
   if (O.isNone(id)) return Effect.fail("This address does not name a client.")
-  return Effect.tryPromise({
-    try: async () => {
-      const response = await fetch(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id.value)}`, {
-        credentials: "include"
-      })
-      if (!response.ok) throw new Error("missing")
-      return await response.json()
-    },
-    catch: () => "This client could not be read."
-  }).pipe(
-    Effect.flatMap((body) =>
-      S.decodeUnknownEffect(PublicClient)(body).pipe(Effect.mapError(() => "This client could not be read."))
+  const unread = "This client could not be read."
+  return browserClient().pipe(
+    Effect.flatMap((client) =>
+      client.get(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id.value)}`).pipe(withCookies)
     ),
-    Effect.map((client) => client.client_name ?? "This application")
+    Effect.mapError(() => unread),
+    Effect.flatMap(decodeBody(PublicClient, unread)),
+    Effect.map((client) => O.fromNullishOr(client.client_name).pipe(O.getOrElse(() => "This application")))
   )
 })
 
@@ -65,23 +83,18 @@ export const consentClientName: Atom.Atom<AsyncResult.AsyncResult<string, string
  *
  * @category programs
  */
-export const decideConsent = Atom.fn((accept: boolean, get) =>
-  Effect.tryPromise({
-    try: () =>
-      fetch("/api/auth/oauth2/consent", {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ accept, oauth_query: get(signedQuery) })
-      }).then(async (response) => {
-        if (!response.ok) throw new Error("refused")
-        return await response.json()
-      }),
-    catch: () => "The choice could not be saved."
-  }).pipe(
-    Effect.flatMap((body) =>
-      S.decodeUnknownEffect(ConsentRedirect)(body).pipe(Effect.mapError(() => "The choice could not be saved."))
+export const decideConsent = Atom.fn((accept: boolean, get) => {
+  const unsaved = "The choice could not be saved."
+  return browserClient().pipe(
+    Effect.flatMap((client) =>
+      client
+        .post("/api/auth/oauth2/consent", {
+          body: HttpBody.jsonUnsafe({ accept, oauth_query: get(signedQuery) })
+        })
+        .pipe(withCookies)
     ),
+    Effect.mapError(() => unsaved),
+    Effect.flatMap(decodeBody(ConsentRedirect, unsaved)),
     Effect.tap((answer) => Effect.sync(() => window.location.assign(answer.url)))
   )
-)
+})

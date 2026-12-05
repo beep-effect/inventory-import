@@ -193,11 +193,18 @@ interface GrantStore {
   }>
 }
 
-const bearerChallenge = (status: 401 | 403): Response =>
-  new Response(JSON.stringify({ error: status === 401 ? "invalid_token" : "insufficient_scope" }), {
+const bearerChallenge = (status: 401 | 403): Response => {
+  const body = O.getOrElse(
+    S.encodeOption(S.fromJsonString(S.Unknown))({
+      error: status === 401 ? "invalid_token" : "insufficient_scope"
+    }),
+    () => "{}"
+  )
+  return new Response(body, {
     status,
     headers: { "content-type": "application/json", "www-authenticate": "Bearer" }
   })
+}
 
 const rejected = (status: 401 | 403): McpBearerVerdict => ({ _tag: "Rejected", response: bearerChallenge(status) })
 
@@ -209,13 +216,7 @@ const expiryMillis = (expiresAt: unknown): number => {
   return Number.NaN
 }
 
-const readJson = (text: string): O.Option<unknown> => {
-  try {
-    return O.some(JSON.parse(text))
-  } catch {
-    return O.none()
-  }
-}
+const readJson = (text: string): O.Option<unknown> => S.decodeOption(S.fromJsonString(S.Unknown))(text)
 
 const asJwk = (value: unknown): O.Option<Record<string, unknown>> =>
   typeof value === "object" && value !== null ? O.some(value as Record<string, unknown>) : O.none()
@@ -225,7 +226,10 @@ const withKid = (jwk: Record<string, unknown>, id: string | undefined): Record<s
 
 const publicJwk = (row: StoredKey): O.Option<Record<string, unknown>> => {
   if (typeof row.publicKey !== "string") return O.none()
-  return O.flatMap(O.flatMap(readJson(row.publicKey), asJwk), (jwk) => O.some(withKid(jwk, row.id)))
+  return readJson(row.publicKey).pipe(
+    O.flatMap(asJwk),
+    O.map((jwk) => withKid(jwk, row.id))
+  )
 }
 
 const liveKey = (row: StoredKey, now: number): O.Option<Record<string, unknown>> => {
@@ -240,21 +244,21 @@ const storedKeys = (rows: ReadonlyArray<StoredKey>, now: number): ReadonlyArray<
     return O.isNone(key) ? A.empty<Record<string, unknown>>() : [key.value]
   })
 
-const isAccessToken = (token: string): boolean => {
-  try {
-    return decodeProtectedHeader(token).typ === "at+jwt"
-  } catch {
-    return false
-  }
-}
+const decodeHeader = O.liftThrowable(decodeProtectedHeader)
+
+const isAccessToken = (token: string): boolean =>
+  decodeHeader(token).pipe(
+    O.map((header) => header.typ === "at+jwt"),
+    O.getOrElse(() => false)
+  )
 
 const grantsScope = (scope: unknown, required: string): boolean =>
   typeof scope === "string" && A.contains(Str.split(" ")(scope), required)
 
 const bearerToken = (request: Request): O.Option<string> => {
-  const header = request.headers.get("authorization") ?? ""
-  if (!Str.startsWith("bearer ")(header.toLowerCase())) return O.none()
-  const token = header.slice("bearer ".length).trim()
+  const header = O.getOrElse(O.fromNullishOr(request.headers.get("authorization")), () => "")
+  if (!Str.startsWith("bearer ")(Str.toLowerCase(header))) return O.none()
+  const token = Str.trim(Str.slice(header, "bearer ".length))
   return Str.isEmpty(token) ? O.none() : O.some(token)
 }
 
@@ -270,11 +274,13 @@ export const verifyMcpAccessToken = Effect.fn("BetterAuth.verifyMcpAccessToken")
   options: { readonly issuer: string; readonly audience: string; readonly scope: string }
 ): Effect.fn.Return<McpBearerVerdict, BetterAuthError> {
   if (!isAccessToken(token)) return rejected(401)
+  const context = yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Handle") })
   const rows = yield* Effect.tryPromise({
-    try: async () => (await auth.$context).adapter.findMany<StoredKey>({ model: "jwks" }),
+    try: () => context.adapter.findMany<StoredKey>({ model: "jwks" }),
     catch: failedAt("Handle")
   })
-  const now = DateTime.toEpochMillis(yield* DateTime.now)
+  const instant = yield* DateTime.now
+  const now = DateTime.toEpochMillis(instant)
   const keys = storedKeys(
     O.getOrElse(O.fromNullishOr(rows), () => A.empty<StoredKey>()),
     now
@@ -302,9 +308,10 @@ export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(fun
   auth: GrantStore,
   input: { readonly userId: string; readonly clientId: string; readonly referenceId: string }
 ): Effect.fn.Return<boolean, BetterAuthError> {
+  const context = yield* Effect.tryPromise({ try: () => auth.$context, catch: failedAt("Handle") })
   const rows = yield* Effect.tryPromise({
-    try: async () =>
-      (await auth.$context).adapter.findMany<{ readonly id?: string }>({
+    try: () =>
+      context.adapter.findMany<{ readonly id?: string }>({
         model: "oauthConsent",
         where: [
           { field: "userId", value: input.userId },
@@ -314,7 +321,7 @@ export const oauthConsentStands = Effect.fn("BetterAuth.oauthConsentStands")(fun
       }),
     catch: failedAt("Handle")
   })
-  return (rows ?? []).length > 0
+  return A.isReadonlyArrayNonEmpty(O.fromNullishOr(rows).pipe(O.getOrElse(() => A.empty<{ readonly id?: string }>())))
 })
 
 /**

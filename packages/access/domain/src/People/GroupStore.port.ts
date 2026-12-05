@@ -20,7 +20,7 @@ import {
 import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
 import { DefinedRoleGrant as DefinedRoleGrantSchema } from "@inventory/access-contract/People/values/DefinedRole.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
-import { Team as TeamSchema, TeamId } from "@inventory/access-contract/People/values/Team.value"
+import { TeamId, Team as TeamSchema } from "@inventory/access-contract/People/values/Team.value"
 import type { Activity } from "@inventory/kernel/Activity"
 import type { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
