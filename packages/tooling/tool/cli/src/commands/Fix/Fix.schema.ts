@@ -536,12 +536,12 @@ export declare namespace LedgerGuard {
  *
  * **Details**
  *
- * `Effect`: an Effect import made whole from its module's own path under its one name. `Paths`: a path or a React
- * import written as `docs/standards/imports.md` asks.
+ * `Effect`: an Effect import made whole from its module's own path under its one name. The law's path repair is not
+ * one of them: it can point an import at another module.
  *
  * @category models
  */
-export const ImportRepair = LiteralKit(["Effect", "Paths"]).pipe(
+export const ImportRepair = LiteralKit(["Effect"]).pipe(
   $I.annotate("ImportRepair", { description: "A repair of the imports law that wrote" })
 )
 
@@ -553,7 +553,7 @@ export declare namespace ImportRepair {
    *
    * @category models
    */
-  export type Encoded = "Effect" | "Paths"
+  export type Encoded = "Effect"
 }
 
 /**

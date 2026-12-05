@@ -1,8 +1,9 @@
 /**
- * The imports law's repairs of one text, in process: every Effect import made whole from its module's own path under
- * its one name, then every path and React import written as `docs/standards/imports.md` asks. They are the repairs
- * `bun run beep laws imports --write` makes, on a text given, with nothing written. The one thing not to break: a file
- * the law does not read comes back unchanged, and a repair that cannot be made whole leaves the text as it was.
+ * The imports law's Effect-import repair of one text, in process: every Effect import made whole from its module's own
+ * path under its one name, as `bun run beep laws imports --write` makes it, on a text given, with nothing written. The
+ * law's path repair is left out, because it can point an import at another module (`importsRepaired`). The one thing
+ * not to break: a file the law does not read comes back unchanged, and a repair that cannot be made whole leaves the
+ * text as it was.
  *
  * @packageDocumentation
  */
@@ -24,7 +25,7 @@ import { ImportsRepaired } from "./Fix.schema.ts"
  */
 export interface ImportRepairsShape {
   /**
-   * The repairs of `input.source`, the Effect imports first and the paths after, with the repairs that changed it.
+   * The Effect-import repair of `input.source`, with the repairs that changed it.
    * `input.file` is read as `SafeFixes` reads it: from the folder the command was started in, or absolute. A file the
    * law does not read (outside its folders, vendored, of another ending) comes back unchanged. It fails only when the
    * checkout cannot be read: its installed packages, its workspaces or its files.

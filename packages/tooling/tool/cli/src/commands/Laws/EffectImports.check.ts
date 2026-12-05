@@ -227,9 +227,16 @@ export const importsMayRead = (file: string): boolean =>
   A.some(extensions, (extension) => Str.endsWith(`.${extension}`)(file))
 
 /**
- * The imports law's repairs of one file's text, as `bun run beep laws imports --write` makes them: every Effect import
- * made whole from its module's own path under its one name, then every path and React import as `imports.md` writes
- * it. A file the law does not read comes back unchanged.
+ * The imports law's Effect-import repair of one file's text, as `bun run beep laws imports --write` makes it: every
+ * Effect import made whole from its module's own path under its one name. A file the law does not read comes back
+ * unchanged.
+ *
+ * **Details**
+ *
+ * The law's path repair (`repairPaths`: IM-4, IM-5, IM-7 and IM-8) is left out. It can point an import at another
+ * module: a test's `../src/` path written as its package's name resolves through that package's `exports`, and an `@/`
+ * path without its extension resolves by the bundler's order of extensions. The Effect repair only names, through its
+ * own path, the module the barrel already gave.
  *
  * **Example** (Leaving a file the law does not read)
  *
@@ -251,13 +258,9 @@ export const importsRepaired =
   (reading: ImportsReading) =>
   (at: { readonly file: string; readonly source: string }): ImportsRepaired => {
     if (!A.contains(reading.codeFiles, at.file)) return ImportsRepaired.make({ text: at.source, repaired: [] })
-    const effect = repairCode(reading.installed)(at.file, at.source).text
-    const paths = repairPaths(reading.layout)(at.file, effect).text
-    const repaired = A.appendAll(
-      effect === at.source ? A.empty<ImportRepair>() : A.of<ImportRepair>("Effect"),
-      paths === effect ? A.empty<ImportRepair>() : A.of<ImportRepair>("Paths")
-    )
-    return ImportsRepaired.make({ text: paths, repaired })
+    const text = repairCode(reading.installed)(at.file, at.source).text
+    const repaired = text === at.source ? A.empty<ImportRepair>() : A.of<ImportRepair>("Effect")
+    return ImportsRepaired.make({ text, repaired })
   }
 
 /**
