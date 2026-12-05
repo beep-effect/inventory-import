@@ -651,8 +651,10 @@ export const asFilterItems: {
    * ```ts
    * import { asFilterItems } from "@inventory/ui/components/data-table/data-table-utils"
    *
+   * import * as A from "effect/Array"
+   *
    * const values = asFilterItems(() => "text")([{ id: "name", value: "washer" }, { id: "sku", value: "A1" }])
-   * values.map((item) => item.filterId) // => ["name-filter", "sku-filter"]
+   * A.map(values, (item) => item.filterId) // => ["name-filter", "sku-filter"]
    * ```
    */
   (variantOf: (columnId: string) => FilterVariant): (filters: ColumnFilter[]) => ColumnFilterItem[]
