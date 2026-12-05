@@ -10,7 +10,6 @@
   "packages/client/src/Failure.catalog.ts": 2,
   "packages/client/src/File.browser.ts": 1,
   "packages/client/src/Http.browser.ts": 1,
-  "packages/client/src/Locks.browser.ts": 3,
   "packages/client/src/Member.atoms.ts": 8,
   "packages/client/src/Member.rules.ts": 4,
   "packages/client/src/Member.runtime.ts": 11,

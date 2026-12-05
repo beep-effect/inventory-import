@@ -9,7 +9,6 @@
   "apps/inventory/src/server/Security.rules.ts": 3,
   "apps/inventory/src/server/Settings.config.ts": 7,
   "apps/inventory/src/server/Telemetry.layer.ts": 3,
-  "apps/inventory/src/server/WhenLeft.rules.ts": 3,
   "apps/inventory/src/web/Telemetry/DevTools.layer.ts": 3,
   "apps/inventory/src/web/Telemetry/Failures.layer.ts": 3,
   "apps/inventory/src/web/Runtime/Models.runtime.ts": 2,

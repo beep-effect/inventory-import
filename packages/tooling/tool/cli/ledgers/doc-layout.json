@@ -94,7 +94,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/Promises.check.ts": 9,
   "packages/tooling/tool/cli/src/commands/Laws/PropsTypes.check.ts": 3,
   "packages/tooling/tool/cli/src/commands/Laws/Reach.schema.ts": 2,
-  "packages/tooling/tool/cli/src/commands/Laws/RefCallbacks.check.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/Scripts.check.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/ShapeRules.check.ts": 3,
   "packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts": 4,

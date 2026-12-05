@@ -5,6 +5,8 @@
  * another name, which the atoms lint cannot see because no import gives it away. The function handed to
  * `useAtomSubscribe` is held to the same: a new one on each draw unsubscribes and subscribes after every draw.
  *
+ * **Details**
+ *
  * Each screen is read from its syntax tree, and a name is judged by where the file binds it. What passes: a name the
  * file binds at its top level or imports and no function sets again or writes into; what a hook holds (`useRef(null)`,
  * a member of what `useAtomValue` gave, through a namespace import too); a member of either; an element of a list that
@@ -12,7 +14,6 @@
  * repository names as one of hooks by its exact path (an export of a package whose file is a `*.hook.ts` or sits in
  * its `src/hooks`, as the vendored kit's do; a `*.hook.ts` file imported by its path): a function merely named `use…`,
  * or one from a module that only sits in a `hooks` or `components` folder, is judged by what it returns.
- *
  * What is refused: a function written where it is handed over; a call (a function returned from a call, `.bind`, a
  * `use…` helper that is not a hook); a choice by a condition (a ref switched on and off is an effect on that
  * condition); a name bound inside a function to a function (typed, generic, `var` and declared ones too), an object,
@@ -26,10 +27,11 @@
  * a list (`rows.map((row) => <li ref={row.measure} />)`) made in the draw. A prop handed
  * to a ref, at any depth (`ref={props.measure}`, `ref={props.on.measure}`), is the caller's to keep steady: every
  * attribute of that name, in every screen, is judged the same way, and so is a list a prop hands in.
- *
  * A file whose names lead into each other past the steps its length allows, one nested too deep, one too large, or
  * one the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in
  * words that say which: never read without end, never passed in silence.
+ *
+ * **Gotchas**
  *
  * What it does not see: a ref among spread props (`{...first}`); a steady callback on an element whose `key` changes
  * (React makes the element anew, and calls the callback, whenever the key does: an effect on the key); a hook that
@@ -37,7 +39,6 @@
  * one. The vendored kit is read like our own screens; the scratchpad
  * (`scratchpad/`) is left out by name: an experiment's
  * screen is tried there under the type-checker only, and this law applies to it when it graduates into a package.
- *
  * "Every file git would commit" is git's answer to give, so this asks git, and fails when git does not answer.
  *
  * @packageDocumentation
