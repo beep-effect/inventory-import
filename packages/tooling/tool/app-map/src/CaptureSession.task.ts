@@ -225,13 +225,16 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     },
     installGuard: ({ context, pace, journal }) => {
       // Once the session stops, its browser goes offline too: the handlers already release nothing after the stop.
+      // Once: a browser already closed has nothing to take offline, and the handlers release nothing either way.
+      let takenOffline = false
       const offline = () => {
-        if (control.isStopped())
-          Effect.runFork(
-            Effect.tryPromise(() => context.setOffline(true)).pipe(
-              Effect.ignore({ log: "Warn", message: "The stopped session's browser could not be taken offline" })
-            )
+        if (takenOffline || !control.isStopped()) return
+        takenOffline = true
+        Effect.runFork(
+          Effect.tryPromise(() => context.setOffline(true)).pipe(
+            Effect.ignore({ log: "Debug", message: "The stopped session's browser was already closed" })
           )
+        )
       }
       return input.install({
         context,
