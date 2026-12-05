@@ -133,22 +133,43 @@ export const dayOfDate = (date: Date): string => {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-// PROVISIONAL, not asked yet (one of the packet's open questions, put to Benjamin when its step is reached): it
-// assumes a chosen day on the calendar filter's label reads as written, year-month-day, as the cells show it
-// (decisions/2026-12-04-a-day-in-a-table-reads-as-written.md decides the cell only); today's label reads it in en-US
-// words ("Jan 3, 2024"), which is fixed to one language and reads a JavaScript date.
+// A day in words, printed at its midnight in UTC so it reads as itself in every zone (as `formatValue` prints a day),
+// with the parts today's Items button shows: "Jan 3, 2024" in English. Text that is not a day reads as written.
+const dayInWords = (day: string, locale: string): string =>
+  O.match(
+    O.flatMap(dateOfDay(day), () => DateTime.make(`${day}T00:00:00.000Z`)),
+    {
+      onNone: () => day,
+      onSome: (midnight) => DateTime.formatUtc(midnight, { locale, month: "short", day: "numeric", year: "numeric" })
+    }
+  )
+
 /**
- * How a chosen day or range reads on a filter: the day as written, or the first and the last joined by " - " (one
- * day when both are the same, as today's).
+ * How a chosen day or range reads on a filter's button: in words, in the reader's language (decision
+ * a-picked-day-reads-in-words-on-its-filter), "Jan 3, 2024" in English as today's and "3 ene 2024" in Spanish; a range
+ * is its first and last day joined by " - ", one day when both are the same, as today's. The cells still read a day as
+ * written (decision a-day-in-a-table-reads-as-written). Text that is not a day reads as written.
+ *
+ * **Example** (Read a picked range in English words)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { daysLabel } from "./RangeFilter.rules.ts"
+ *
+ * daysLabel("2024-01-03", O.some("2024-02-01"), "en") // => "Jan 3, 2024 - Feb 1, 2024"
+ * ```
  *
  * @category rules
  */
 export const daysLabel: {
-  (to: O.Option<string>): (from: string) => string
-  (from: string, to: O.Option<string>): string
-} = dual(2, (from: string, to: O.Option<string>): string =>
+  (to: O.Option<string>, locale: string): (from: string) => string
+  (from: string, to: O.Option<string>, locale: string): string
+} = dual(3, (from: string, to: O.Option<string>, locale: string): string =>
   O.match(
     O.filter(to, (last) => last !== from),
-    { onNone: () => from, onSome: (last) => `${from} - ${last}` }
+    {
+      onNone: () => dayInWords(from, locale),
+      onSome: (last) => `${dayInWords(from, locale)} - ${dayInWords(last, locale)}`
+    }
   )
 )

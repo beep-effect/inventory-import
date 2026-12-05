@@ -67,11 +67,21 @@ describe("days on the calendar", () => {
     ])
   })
 
-  it("reads a day as written, a range with ' - ', the same day twice as one", () => {
+  it("reads a picked day in words in the reader's language, a range with ' - ' and both ends, the same day twice as one", () => {
     expect([
-      daysLabel("2024-01-03", O.none()),
-      daysLabel("2024-01-03", O.some("2024-02-01")),
-      daysLabel("2024-01-03", O.some("2024-01-03"))
-    ]).toEqual(["2024-01-03", "2024-01-03 - 2024-02-01", "2024-01-03"])
+      daysLabel("2024-01-03", O.none(), "en"),
+      daysLabel("2024-01-03", O.some("2024-02-01"), "en"),
+      daysLabel("2024-01-03", O.some("2024-01-03"), "en"),
+      daysLabel("2024-01-03", O.some("2024-02-01"), "es"),
+      daysLabel("2024-12-31", O.none(), "en-GB")
+    ]).toEqual(["Jan 3, 2024", "Jan 3, 2024 - Feb 1, 2024", "Jan 3, 2024", "3 ene 2024 - 1 feb 2024", "31 Dec 2024"])
+  })
+
+  it("reads the day as written in every zone, and text that is not a day as it is", () => {
+    // Printed at the day's midnight in UTC, the day cannot slip to the one before west of Greenwich.
+    expect([daysLabel("2024-01-01", O.none(), "en"), daysLabel("2024-02-30", O.none(), "en")]).toEqual([
+      "Jan 1, 2024",
+      "2024-02-30"
+    ])
   })
 })
