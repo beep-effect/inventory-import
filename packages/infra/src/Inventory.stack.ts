@@ -164,6 +164,20 @@ const workerSignInSecret = Effect.gen(function* () {
   return O.isSome(givenSecret) ? givenSecret.value : (yield* Alchemy.Random("SignInSecret", { bytes: 32 })).text
 })
 
+/** The public origin, upstream listener and cookie settings for a persistent checkout. */
+const checkoutWebsite = Effect.fn("Inventory.checkoutWebsite")(function* (settings: {
+  readonly local: boolean
+  readonly kept: boolean
+  readonly dev: boolean
+}): Effect.fn.Return<
+  { readonly origin: O.Option<URL>; readonly port: O.Option<number>; readonly secureCookies: boolean },
+  Config.ConfigError
+> {
+  const origin = settings.local && settings.kept ? yield* Config.option(Config.URL("PORTLESS_URL")) : O.none()
+  const port = O.isSome(origin) ? yield* Config.option(Config.Port("PORT")) : O.none()
+  return { origin, port, secureCookies: !settings.dev || O.exists(origin, (url) => url.protocol === "https:") }
+})
+
 /** How the two Workers run and which local settings and collector they share. */
 const workerSettings = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -189,7 +203,8 @@ const workerSettings = Effect.gen(function* () {
           localWorkerName({ stage: plan.stage, worker: previewBuild ? `preview-${worker}` : worker, linkedWorktree })
         )
       : O.none()
-  return { dev, previewBuild, localSettings, localCollector, named, local }
+  const site = yield* checkoutWebsite({ local, kept, dev })
+  return { previewBuild, localSettings, localCollector, named, local, site }
 })
 
 /**
@@ -306,9 +321,7 @@ export const inventory = Effect.gen(function* () {
   // when the public address is HTTPS, including local Portless routes. The binding names are the Worker's, never
   // written here, so neither side can rename one alone.
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
-  const { dev, previewBuild, localSettings, localCollector, named, local } = yield* workerSettings
-  const localOrigin = local && (yield* KeptAcrossRestarts) ? yield* Config.option(Config.URL("PORTLESS_URL")) : O.none()
-  const publicPort = O.isSome(localOrigin) ? yield* Config.option(Config.Port("PORT")) : O.none()
+  const { previewBuild, localSettings, localCollector, named, local, site } = yield* workerSettings
   const models = yield* ModelWorker.pipe(
     Effect.provideService(ModelWorkerName, named("model")),
     Effect.provideService(
@@ -316,7 +329,7 @@ export const inventory = Effect.gen(function* () {
       modelWorkerEnv({
         database,
         secret: signInSecret,
-        secureCookies: !dev || O.exists(localOrigin, (url) => url.protocol === "https:"),
+        secureCookies: site.secureCookies,
         ...O.getSomesStruct({
           authDatabase: O.map(trial, ({ connection }) => connection),
           localTelemetry: localCollector
@@ -370,7 +383,7 @@ export const inventory = Effect.gen(function* () {
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
         onNone: () =>
-          O.match(localOrigin, {
+          O.match(site.origin, {
             onSome: (url) => url.origin,
             onNone: () => (previewBuild ? "http://localhost:4173" : Cloudflare.Worker.URL)
           }),
@@ -428,7 +441,7 @@ export const inventory = Effect.gen(function* () {
       })
     : Cloudflare.Website.Vite("Website", {
         ...websiteProps,
-        ...O.getSomesStruct({ dev: O.map(publicPort, (port) => ({ port, strictPort: true })) }),
+        ...O.getSomesStruct({ dev: O.map(site.port, (port) => ({ port, strictPort: true })) }),
         rootDir: app,
         main: "src/server/worker.main.ts",
         assets

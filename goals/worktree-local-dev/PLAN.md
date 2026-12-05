@@ -11,6 +11,6 @@ Implementation is ready to start. The [specification](SPEC.md) names the accepta
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | Route both Alchemy worktrees through stable trusted HTTPS origins. Verify listener discovery, sign-in, live updates and preserved state. | done |
-| 2 | Isolate Compose resources and wire each exporter on demand. Exercise both stacks together, failure recovery and independent shutdown. | doing |
+| 2 | Isolate Compose resources and wire each exporter on demand. Exercise both stacks together, failure recovery and independent shutdown. | done |
 | 3 | Carry the proved convention to Taxonomy, previews and package-local entry points. Verify the app served at each origin. | done |
-| 4 | Document agent commands, trust setup, endpoint discovery, resource lifetimes and the next-service pattern. Run the acceptance checks and record the results. | doing |
+| 4 | Document agent commands, trust setup, endpoint discovery, resource lifetimes and the next-service pattern. Run the acceptance checks and record the results. | done |
