@@ -726,7 +726,16 @@ Guard application mapping requests and scrub captures
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep map scrub` | Read a JSON object with har, streams and secrets from stdin. Print the checked bundle only after every file passes. |
+| `bun run beep map capture` | Own the mapping browser and its target lock |
+| `bun run beep map scrub` | Read har, streams and secrets from stdin. With --manifest, read only {"secrets":[...]} from stdin and verify the saved files before printing the scrubbed bundle. |
+
+### `bun run beep map capture`
+
+Own the mapping browser and its target lock
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep map capture check-owner` | Check exclusive ownership with an offline, temporary browser profile. A line or EOF closes it. |
 
 ## `bun run beep ontology`
 

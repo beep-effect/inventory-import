@@ -51,11 +51,11 @@ export const rawRoot = Effect.fn("Map.rawRoot")(function* (input: {
 })
 
 /**
- * Resolve the configured root and create one fresh owner-only run directory. Older runs retain their own paths.
+ * Resolve and create an external storage directory after checking its existing ancestors.
  *
  * @category programs
  */
-export const makeRawFolder = Effect.fn("Map.makeRawFolder")(function* (input: {
+export const externalDirectory = Effect.fn("Map.externalDirectory")(function* (input: {
   readonly raw: string
   readonly targetDirectory: string
 }): Effect.fn.Return<string, PlatformError.PlatformError | string, FileSystem.FileSystem | Path.Path> {
@@ -70,5 +70,17 @@ export const makeRawFolder = Effect.fn("Map.makeRawFolder")(function* (input: {
   yield* fs.makeDirectory(physical, { recursive: true, mode: 0o700 })
   const resolved = yield* fs.realPath(physical)
   yield* outsideGit(resolved)
-  return yield* fs.makeTempDirectory({ directory: resolved, prefix: "run-" })
+  return resolved
+})
+
+/** Allocate a fresh owner-only directory inside the configured external root.
+ * @category programs
+ */
+export const makeRawFolder = Effect.fn("Map.makeRawFolder")(function* (input: {
+  readonly raw: string
+  readonly targetDirectory: string
+}): Effect.fn.Return<string, PlatformError.PlatformError | string, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const directory = yield* externalDirectory(input)
+  return yield* fs.makeTempDirectory({ directory, prefix: "run-" })
 })
