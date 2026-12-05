@@ -6,19 +6,19 @@
  */
 
 /**
- * The open sidebar's width in `components/sidebar.tsx` (16rem), in pixels.
+ * The open sidebar width in pixels, equivalent to 16rem at the default font size.
  *
  * @category constants
  */
 export const sidebarOpen = 256
 /**
- * The folded sidebar's width in `components/sidebar.tsx` (3rem, its icons), in pixels.
+ * The folded sidebar width in pixels, enough to show its icons.
  *
  * @category constants
  */
 export const sidebarFolded = 48
 /**
- * The window width below which the sidebar is a drawer that takes no room (`hooks/use-mobile.ts`).
+ * The window width below which the sidebar is a drawer that takes no horizontal space.
  *
  * @category constants
  */

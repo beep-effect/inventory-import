@@ -49,10 +49,5 @@
   "packages/foundation/ui-system/ui/src/components/tour.tsx": 1,
   "packages/foundation/ui-system/ui/src/hooks/use-data-table.ts": 4,
   "packages/foundation/ui-system/ui/src/hooks/use-debounced-callback.ts": 1,
-  "packages/foundation/ui-system/ui/src/hooks/use-mobile.ts": 1,
-  "packages/foundation/ui-system/ui/test/ListTable.test.ts": 1,
-  "packages/foundation/ui-system/ui/test/PageHeader.test.ts": 1,
-  "packages/foundation/ui-system/ui/test/Route.test.ts": 1,
-  "packages/foundation/ui-system/ui/test/TableSkeleton.test.ts": 1,
-  "packages/foundation/ui-system/ui/test/Theme.test.ts": 1
+  "packages/foundation/ui-system/ui/src/hooks/use-mobile.ts": 1
 }
