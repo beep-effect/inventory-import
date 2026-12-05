@@ -96,6 +96,25 @@ describe("Effect project coverage", () => {
     }).pipe(inRepository)
   )
 
+  it.effect("reports the findings of every failing project, not only the first", () =>
+    fixture({
+      test: Effect.gen(function* () {
+        const repo = yield* Repo
+        const packagePath = "packages/second-package/src/redacted.ts"
+        yield* repo.write(repo.join(repo.root, source), dataFirst)
+        yield* repo.write(repo.join(repo.root, packagePath), dataFirst)
+        yield* repo.write(
+          repo.join(repo.root, "packages/second-package/tsconfig.json"),
+          json({ extends: "../../tsconfig.base.json", include: ["src"] })
+        )
+        const rejected = yield* Effect.flip(checkEffectProjects())
+        expect(rejected.message).toContain("2 of 3 Effect diagnostics projects failed")
+        expect(rejected.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
+        expect(rejected.message).toContain(`${packagePath}:5:25 effect(missedPipeableOpportunity)`)
+      }).pipe(Effect.orDie)
+    }).pipe(inRepository)
+  )
+
   it.effect("rejects an ordinary compiler error in scratchpad code", () =>
     fixture({
       test: Effect.gen(function* () {
