@@ -280,7 +280,7 @@ const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
 )
 
 /** The three law hooks in the order `hook edit` says their words. */
-const lawHookOrder: ReadonlyArray<LawHook> = A.make("defaults", "shapes", "idioms")
+const lawHookOrder = A.make<[LawHook, LawHook, LawHook]>("defaults", "shapes", "idioms")
 
 /** The answers said as one: every refusal, as `refuse` prints each alone, in order; with none, the hints. */
 const saidAsOne = (answers: ReadonlyArray<LawHookAnswer>): O.Option<LawHookAnswer> => {
