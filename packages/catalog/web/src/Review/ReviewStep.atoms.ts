@@ -1,5 +1,5 @@
 /**
- * The review reads each import from its own draft. A region keeps its last rows when its draft epoch ends.
+ * The review of each import as the screen draws it, worked out from the catalog's live review of it.
  *
  * @packageDocumentation
  */
@@ -24,7 +24,6 @@ import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
 import { linesAtOnce } from "../Draft/LeftOver.data.ts"
-import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { storedChoice } from "./ImportReview.data.ts"
 import {
@@ -35,7 +34,7 @@ import {
   regionKindsFor
 } from "./ImportReview.rules.ts"
 import { liveReviewDecisionsOf, liveReviewReadyOf } from "./LiveReview.atoms.ts"
-import { regionStateOf, reviewInputOf, reviewUntickedOf, shownDecisionsOf, whileCurrent } from "./ReviewDraft.atoms.ts"
+import { reviewInputOf, shownDecisionsOf } from "./ReviewDraft.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
@@ -81,7 +80,6 @@ export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly mod
     })
   })
 
-export const currentReviewOf = perKey((id: ImportId) => reviewFor({ id, modeled: false }))
 export const currentLiveReviewOf = perKey((id: ImportId) => reviewFor({ id, modeled: true }))
 
 // What the region is given that never changes, each as the atom it takes.
@@ -112,13 +110,6 @@ const noRows: ReadonlyArray<ReviewRow> = []
 const noColumns: ReadonlyArray<ReviewColumn> = []
 
 /** The review's rows and columns as a region takes them: atoms it follows, empty until the review is worked out. */
-export const rowsOf = perKey((id: ImportId) =>
-  Atom.map(currentReviewOf(id), (worked) => O.match(worked, { onNone: () => noRows, onSome: (now) => now.rows }))
-)
-export const columnsOf = perKey((id: ImportId) =>
-  Atom.map(currentReviewOf(id), (worked) => O.match(worked, { onNone: () => noColumns, onSome: (now) => now.columns }))
-)
-
 export const liveRowsOf = perKey((id: ImportId) =>
   Atom.map(currentLiveReviewOf(id), (worked) => O.match(worked, { onNone: () => noRows, onSome: (now) => now.rows }))
 )
@@ -127,16 +118,6 @@ export const liveColumnsOf = perKey((id: ImportId) =>
     O.match(worked, { onNone: () => noColumns, onSome: (now) => now.columns })
   )
 )
-export const modelBackedOf = perKey((id: ImportId) =>
-  Atom.readable((get) => {
-    const view = AsyncResult.value(get(importViewOf(id)))
-    return O.exists(get.self<boolean>(), (wasModeled) => wasModeled) || O.exists(view, (read) => !read.legacyReview)
-  })
-)
-
-export const noLiveReview = Atom.make(undefined)
-export const noWaiting = Atom.make(0)
-
 /** The check the region runs on a row as the person types: the review's own, for one row. */
 export const modelLookingOnlyOf = perKey((id: ImportId) =>
   Atom.readable((get) => get(lookingOnly) || !get(liveReviewReadyOf(id)))
@@ -162,20 +143,6 @@ export const recheckOf = perKey((id: ImportId) =>
       }
     })
   )
-)
-
-/**
- * What the region drawn at one epoch of the draft is given. Each follows the review while that epoch is the draft's
- * and keeps its last value after, so a region about to be drawn again is not first handed the newer draft.
- */
-export const regionGivenOf = perKey((id: ImportId) =>
-  perKey((epoch: number) => ({
-    rows: whileCurrent({ id, epoch, source: rowsOf(id) }),
-    columns: whileCurrent({ id, epoch, source: columnsOf(id) }),
-    recheck: whileCurrent({ id, epoch, source: recheckOf(id) }),
-    decisions: regionStateOf(id)(epoch),
-    unticked: reviewUntickedOf(id)(epoch)
-  }))
 )
 
 /** How many lines of one kind are shown on one import's review, until it is left. */

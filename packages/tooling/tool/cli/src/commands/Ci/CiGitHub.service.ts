@@ -23,6 +23,7 @@ import { ghOf, ghUndecoded } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { IssueComment, OpenIssue } from "./Ci.schema.ts"
+import { PullRequestLabels } from "./Hold.schema.ts"
 
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
 const body = S.String.pipe(S.annotateKey({ description: "The Markdown sent to GitHub" }))
@@ -128,6 +129,8 @@ interface PassingPushQuery {
 export interface CiGitHubShape {
   /** Recent successful push commits for `ci.yml` on `branch`, newest push first. */
   readonly passingPushHeads: (query: PassingPushQuery) => Effect.Effect<ReadonlyArray<string>, RepoError>
+  /** The current labels on a pull request. A missing pull request fails the lookup. */
+  readonly pullRequestLabels: (pull: IssueRef) => Effect.Effect<PullRequestLabels, RepoError>
   /** Every comment on an issue or a pull request, oldest first, every page. */
   readonly comments: (issue: IssueRef) => Effect.Effect<ReadonlyArray<IssueComment>, RepoError>
   /** Writes a comment's new body. */
@@ -248,6 +251,14 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       return A.map(runs, (run) => run.headSha)
     })
 
+    const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = Effect.fn("CiGitHub.pullRequestLabels")(function* (
+      pull: IssueRef
+    ): Effect.fn.Return<PullRequestLabels, RepoError> {
+      const step = `Reading the current labels of pull request #${pull.number}`
+      const said = yield* gh({ step, args: ["api", `repos/${pull.repository}/pulls/${pull.number}`], stdin: "" })
+      return yield* S.decodeEffect(S.fromJsonString(PullRequestLabels))(said).pipe(Effect.mapError(ghUndecoded(step)))
+    })
+
     const comments: CiGitHubShape["comments"] = Effect.fn("CiGitHub.comments")(function* (
       issue: IssueRef
     ): Effect.fn.Return<ReadonlyArray<IssueComment>, RepoError> {
@@ -324,6 +335,14 @@ export const CiGitHubLive: Layer.Layer<CiGitHub, never, Repo> = Layer.effect(
       yield* send({ step, method: "POST", path: `repos/${issue.repository}/issues`, document })
     })
 
-    return CiGitHub.of({ passingPushHeads, comments, editComment, addComment, openWithLabel, openIssue })
+    return CiGitHub.of({
+      passingPushHeads,
+      pullRequestLabels,
+      comments,
+      editComment,
+      addComment,
+      openWithLabel,
+      openIssue
+    })
   })
 )
