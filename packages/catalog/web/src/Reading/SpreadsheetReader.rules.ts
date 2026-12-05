@@ -142,7 +142,29 @@ const readPlainTextHeading = S.decodeOption(PlainTextHeading)
  * @category converting
  */
 export const sniff: {
+  /**
+   * Data-last. Refusing HTML saved with a spreadsheet extension.
+   *
+   * **Example** (Refusing HTML saved with a spreadsheet extension)
+   *
+   * ```ts
+   * import { sniff } from "@inventory/catalog-web/Reading/SpreadsheetReader.rules"
+   *
+   * sniff(new TextEncoder().encode("<html><table></table></html>"))("rows.xls")._tag // => "Refuse"
+   * ```
+   */
   (bytes: Uint8Array): (fileName: string) => Sniffed
+  /**
+   * Data-first. Recognizing an archive by its ZIP header.
+   *
+   * **Example** (Recognizing an archive by its ZIP header)
+   *
+   * ```ts
+   * import { sniff } from "@inventory/catalog-web/Reading/SpreadsheetReader.rules"
+   *
+   * sniff("rows.csv", Uint8Array.of(0x50, 0x4b, 3, 4))._tag // => "Archive"
+   * ```
+   */
   (fileName: string, bytes: Uint8Array): Sniffed
 } = dual(2, (fileName: string, bytes: Uint8Array): Sniffed => {
   if (startsWith(bytes, zip) || startsWith(bytes, ole)) return Sniffed.cases.Archive.make({})

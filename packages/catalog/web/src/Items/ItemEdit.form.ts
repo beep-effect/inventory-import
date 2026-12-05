@@ -374,7 +374,31 @@ export const boxesOf = (item: StoredItem): Effect.Effect<ItemBoxes.Encoded, S.Sc
  * @category combinators
  */
 export const keepChangedBoxes: {
+  /**
+   * Data-last. Refreshing quantity the editor never changed.
+   *
+   * **Example** (Refreshing quantity the editor never changed)
+   *
+   * ```ts
+   * import { keepChangedBoxes, itemEditForm } from "./ItemEdit.form.ts"
+   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "" })
+   *
+   * keepChangedBoxes(opened, { ...opened, quantityOnHand: "8" })(opened).quantityOnHand // => "8"
+   * ```
+   */
   (opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): (typed: ItemBoxes.Encoded) => ItemBoxes.Encoded
+  /**
+   * Data-first. Keeping the name typed before a concurrent save.
+   *
+   * **Example** (Keeping the name typed before a concurrent save)
+   *
+   * ```ts
+   * import { keepChangedBoxes, itemEditForm } from "./ItemEdit.form.ts"
+   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "" })
+   *
+   * keepChangedBoxes({ ...opened, name: "Bolts M6" }, opened, { ...opened, name: "Fasteners" }).name // => "Bolts M6"
+   * ```
+   */
   (typed: ItemBoxes.Encoded, opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): ItemBoxes.Encoded
 } = dual(3, (typed: ItemBoxes.Encoded, opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): ItemBoxes.Encoded => {
   const keep = <K extends keyof ItemBoxes.Encoded>(box: K): ItemBoxes.Encoded[K] =>

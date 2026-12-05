@@ -43,6 +43,34 @@ export const importInAddress = (
  * @category formatting
  */
 export const importAddress: {
+  /**
+   * Data-last. Linking to the result for the same import.
+   *
+   * **Example** (Linking to the result for the same import)
+   *
+   * ```ts
+   * import { importAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   *
+   * const id = ImportId.make("00000000-0000-4000-8000-000000000001")
+   *
+   * importAddress("result")(id) // => "/?import=00000000-0000-4000-8000-000000000001&step=result"
+   * ```
+   */
   (step: ImportStep): (id: ImportId) => string
+  /**
+   * Data-first. Linking to a review in progress.
+   *
+   * **Example** (Linking to a review in progress)
+   *
+   * ```ts
+   * import { importAddress } from "@inventory/catalog-web/Import/ImportAddress.rules"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   *
+   * const id = ImportId.make("00000000-0000-4000-8000-000000000001")
+   *
+   * importAddress(id, "review") // => "/?import=00000000-0000-4000-8000-000000000001&step=review"
+   * ```
+   */
   (id: ImportId, step: ImportStep): string
 } = dual(2, (id: ImportId, step: ImportStep): string => `/?import=${encodeURIComponent(id)}&step=${step}`)

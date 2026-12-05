@@ -27,7 +27,37 @@ import type { NoticesKept } from "./values/NoticesKept.value.ts"
  * @category getters
  */
 export const keyOf: {
+  /**
+   * Data-last. Keeping tab names with separators distinct.
+   *
+   * **Example** (Keeping tab names with separators distinct)
+   *
+   * ```ts
+   * import { keyOf } from "@inventory/catalog-web/Notices/Notices.rules"
+   * import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const member = MemberRef.make({ organizationId: OrganizationId.make("org_prairie"), id: MemberId.make("mem_dana") })
+   *
+   * keyOf("tab:2")(member) // => "progress:v1:org_prairie:mem_dana:notices%3Atab%3A2"
+   * ```
+   */
   (tab: string): (of: MemberRef) => string
+  /**
+   * Data-first. Keeping notices for the current tab.
+   *
+   * **Example** (Keeping notices for the current tab)
+   *
+   * ```ts
+   * import { keyOf } from "@inventory/catalog-web/Notices/Notices.rules"
+   * import { MemberRef } from "@inventory/catalog-web/Draft/values/MemberRef.value"
+   * import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const member = MemberRef.make({ organizationId: OrganizationId.make("org_prairie"), id: MemberId.make("mem_dana") })
+   *
+   * keyOf(member, "first") // => "progress:v1:org_prairie:mem_dana:notices%3Afirst"
+   * ```
+   */
   (of: MemberRef, tab: string): string
 } = dual(2, (of: MemberRef, tab: string): string =>
   progressKey({ organizationId: of.organizationId, memberId: of.id, screen: `notices:${tab}` })
@@ -50,7 +80,41 @@ const isNamed = (one: Notice): boolean => Notice.guards.TakenUp(one) && one.name
  * @category predicates
  */
 export const sameNotice: {
+  /**
+   * Data-last. Separating rows merely named from rows taken up.
+   *
+   * **Example** (Separating rows merely named from rows taken up)
+   *
+   * ```ts
+   * import { sameNotice } from "@inventory/catalog-web/Notices/Notices.rules"
+   * import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * const first = Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at: DateTime.makeUnsafe(0) })
+   *
+   * const named = Notice.cases.TakenUp.make({ ...first, named: true })
+   * sameNotice(named)(first) // => false
+   * ```
+   */
   (other: Notice): (one: Notice) => boolean
+  /**
+   * Data-first. Recognizing more rows taken up by the same tab notice.
+   *
+   * **Example** (Recognizing more rows taken up by the same tab notice)
+   *
+   * ```ts
+   * import { sameNotice } from "@inventory/catalog-web/Notices/Notices.rules"
+   * import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * const first = Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at: DateTime.makeUnsafe(0) })
+   *
+   * const next = Notice.cases.TakenUp.make({ ...first, rows: ["row-2"] })
+   * sameNotice(first, next) // => true
+   * ```
+   */
   (one: Notice, other: Notice): boolean
 } = dual(
   2,
@@ -89,7 +153,41 @@ const together: {
  * @category combinators
  */
 export const withNotice: {
+  /**
+   * Data-last. Combining rows taken up for the same import.
+   *
+   * **Example** (Combining rows taken up for the same import)
+   *
+   * ```ts
+   * import { withNotice, listOf } from "@inventory/catalog-web/Notices/Notices.rules"
+   * import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * const first = Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at: DateTime.makeUnsafe(0) })
+   *
+   * const next = Notice.cases.TakenUp.make({ ...first, rows: ["row-2"] })
+   * const notices = listOf(withNotice(next)(O.some([first])))
+   * notices[0]?.rows // => ["row-1", "row-2"]
+   * ```
+   */
   (notice: Notice): (stored: NoticesKept) => NoticesKept
+  /**
+   * Data-first. Starting a notice history.
+   *
+   * **Example** (Starting a notice history)
+   *
+   * ```ts
+   * import { withNotice, listOf } from "@inventory/catalog-web/Notices/Notices.rules"
+   * import { Notice } from "@inventory/catalog-web/Notices/values/Notice.value"
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   *
+   * const first = Notice.cases.TakenUp.make({ importId: "imp-1", fileName: O.none(), rows: ["row-1"], at: DateTime.makeUnsafe(0) })
+   *
+   * listOf(withNotice(O.none(), first)).length // => 1
+   * ```
+   */
   (stored: NoticesKept, notice: Notice): NoticesKept
 } = dual(2, (stored: NoticesKept, notice: Notice): NoticesKept => {
   const before = listOf(stored)

@@ -173,7 +173,35 @@ export const fileNameOf = (stored: StoredWaiting): O.Option<string> => O.flatMap
  * @category converting
  */
 export const toStored: {
+  /**
+   * Data-last. Keeping storage empty when there is no pending draft.
+   *
+   * **Example** (Keeping storage empty when there is no pending draft)
+   *
+   * ```ts
+   * import { toStored } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import * as O from "effect/Option"
+   *
+   * const waits = O.none<Waiting>()
+   * O.isNone(toStored(O.some("rows.csv"))(waits)) // => true
+   * ```
+   */
   (fileName: O.Option<string>): (waits: O.Option<Waiting>) => StoredWaiting
+  /**
+   * Data-first. Saving a pending confirmation with its filename.
+   *
+   * **Example** (Saving a pending confirmation with its filename)
+   *
+   * ```ts
+   * import { toStored } from "@inventory/catalog-web/Draft/StoredWaiting.rules"
+   * import { Waiting } from "@inventory/catalog-web/Draft/values/Waiting.value"
+   * import * as O from "effect/Option"
+   *
+   * const waits = Waiting.make({ rows: {}, lines: {}, confirms: O.some(3), leftOver: O.none() })
+   * O.flatMap(toStored(O.some(waits), O.some("rows.csv")), (entry) => entry.fileName) // => O.some("rows.csv")
+   * ```
+   */
   (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting
 } = dual(2, (waits: O.Option<Waiting>, fileName: O.Option<string>): StoredWaiting =>
   O.map(waits, (entry) =>

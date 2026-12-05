@@ -43,7 +43,31 @@ export const lastAnsweredByRules = (entries: ReadonlyArray<Entry>): boolean =>
  * @category getters
  */
 export const conversationKey: {
+  /**
+   * Data-last. Escaping a separator inside the table name.
+   *
+   * **Example** (Escaping a separator inside the table name)
+   *
+   * ```ts
+   * import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.rules"
+   * const scope = { organizationId: "org-a", memberId: "member-1" }
+   *
+   * conversationKey("items:all")(scope) // => "progress:v1:org-a:member-1:assistant%3Aitems%3Aall"
+   * ```
+   */
   (table: string): (scope: Omit<ProgressScope, "screen">) => string
+  /**
+   * Data-first. Scoping an assistant conversation to the member and table.
+   *
+   * **Example** (Scoping an assistant conversation to the member and table)
+   *
+   * ```ts
+   * import { conversationKey } from "@inventory/catalog-web/Assistant/Conversation.rules"
+   * const scope = { organizationId: "org-a", memberId: "member-1" }
+   *
+   * conversationKey(scope, "items") // => "progress:v1:org-a:member-1:assistant%3Aitems"
+   * ```
+   */
   (scope: Omit<ProgressScope, "screen">, table: string): string
 } = dual(2, (scope: Omit<ProgressScope, "screen">, table: string): string =>
   progressKey({ ...scope, screen: `assistant:${table}` })
