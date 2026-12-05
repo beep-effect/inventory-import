@@ -1,13 +1,12 @@
 /**
- * What `docs/commands.md` is written from: the three CLIs' help (`@beep/cli-help`), the lines of the `package.json`
- * files it tables, and its own prose. Every row is generated: a command's cell is its line from the CLI's door, and
- * what it does is its `--help` description
- * (explorations/ideal-architecture/decisions/2026-12-03-help-is-the-source-of-the-commands-documentation.md). What a
- * line that runs a tool does is said in the page's prose
- * (explorations/ideal-architecture/decisions/2026-12-03-a-tool-lines-words-are-prose-on-the-commands-page.md).
+ * The commands page combines CLI help, package scripts, and explanatory prose. Each generated command row pairs
+ * the invocation with its help description. The page explains scripts that call external tools in its prose.
  *
  * @packageDocumentation
  */
+
+// decision: help-is-the-source-of-the-commands-documentation
+// decision: a-tool-lines-words-are-prose-on-the-commands-page
 
 import * as S from "effect/Schema"
 
@@ -16,7 +15,7 @@ import { HelpTree } from "@beep/cli-help/HelpTree"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * One generated row of docs/commands.md
+ * One generated row of the commands page
  *
  * **Details**
  *
@@ -28,7 +27,7 @@ export class PageRow extends S.Opaque<PageRow, { readonly brand: unique symbol }
   S.Struct({
     command: S.NonEmptyString.pipe(S.annotateKey({ description: "The first cell: what is typed, in backticks" })),
     does: S.String.pipe(S.annotateKey({ description: "The second cell: what it does, from --help" }))
-  }).pipe($I.annotate("PageRow", { description: "One generated row of docs/commands.md" }))
+  }).pipe($I.annotate("PageRow", { description: "One generated row of the commands page" }))
 ) {}
 export declare namespace PageRow {
   /**
@@ -43,7 +42,7 @@ export declare namespace PageRow {
 }
 
 /**
- * One section of docs/commands.md
+ * One section of the commands page
  *
  * **Details**
  *
@@ -60,7 +59,7 @@ export class PageSection extends S.Opaque<PageSection, { readonly brand: unique 
     ),
     rows: S.Array(PageRow).pipe(S.annotateKey({ description: "The table's rows; none leaves the table out" })),
     after: S.String.pipe(S.annotateKey({ description: "The words after the table, in Markdown; empty for none" }))
-  }).pipe($I.annotate("PageSection", { description: "One section of docs/commands.md" }))
+  }).pipe($I.annotate("PageSection", { description: "One section of the commands page" }))
 ) {}
 export declare namespace PageSection {
   /**

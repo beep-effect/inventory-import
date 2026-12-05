@@ -11,7 +11,7 @@ import { $I } from "../../internal/identity.ts"
 import { Reach } from "../Laws/Reach.schema.ts"
 
 /**
- * One module kind's row of docs/map.md
+ * One module kind's row in the repository map
  *
  * **Details**
  *
@@ -30,7 +30,7 @@ export class KindRow extends S.Opaque<KindRow, { readonly brand: unique symbol }
       S.OptionFromOptionalKey
     ),
     laws: S.Array(S.String).pipe(S.annotateKey({ description: "The laws that hold a file of it" }))
-  }).pipe($I.annotate("KindRow", { description: "One module kind's row of docs/map.md" }))
+  }).pipe($I.annotate("KindRow", { description: "One module kind's row in the repository map" }))
 ) {}
 
 export declare namespace KindRow {
@@ -49,7 +49,7 @@ export declare namespace KindRow {
 }
 
 /**
- * One law's row of docs/map.md
+ * One law's row in the repository map
  *
  * **Details**
  *
@@ -64,7 +64,7 @@ export class LawRow extends S.Opaque<LawRow, { readonly brand: unique symbol }>(
       S.annotateKey({ description: "What it checks: its command's short description, or its description" })
     ),
     reach: Reach.pipe(S.annotateKey({ description: "What another project can take of it" }), S.OptionFromOptionalKey)
-  }).pipe($I.annotate("LawRow", { description: "One law's row of docs/map.md" }))
+  }).pipe($I.annotate("LawRow", { description: "One law's row in the repository map" }))
 ) {}
 
 export declare namespace LawRow {
@@ -81,7 +81,7 @@ export declare namespace LawRow {
 }
 
 /**
- * One standard's document on docs/map.md
+ * One standard's document on the repository map
  *
  * **Details**
  *
@@ -94,7 +94,7 @@ export class DocumentRow extends S.Opaque<DocumentRow, { readonly brand: unique 
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The document, from the repository's root" })),
     title: S.String.pipe(S.annotateKey({ description: "Its frontmatter's title; the file's name when it has none" })),
     description: S.String.pipe(S.annotateKey({ description: "Its frontmatter's description; empty for none" }))
-  }).pipe($I.annotate("DocumentRow", { description: "One standard's document on docs/map.md" }))
+  }).pipe($I.annotate("DocumentRow", { description: "One standard's document on the repository map" }))
 ) {}
 
 export declare namespace DocumentRow {
@@ -111,7 +111,7 @@ export declare namespace DocumentRow {
 }
 
 /**
- * One standard on docs/map.md, with its rules counted
+ * One standard on the repository map, with its rules counted
  *
  * **Details**
  *
@@ -127,7 +127,7 @@ export class StandardRow extends S.Opaque<StandardRow, { readonly brand: unique 
     rules: S.Int.pipe(S.annotateKey({ description: "How many numbered rules (## XX-N.) it holds" })),
     checked: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Check: line" })),
     judged: S.Int.pipe(S.annotateKey({ description: "How many of them end with a Judged: line" }))
-  }).pipe($I.annotate("StandardRow", { description: "One standard on docs/map.md, with its rules counted" }))
+  }).pipe($I.annotate("StandardRow", { description: "One standard on the repository map, with its rules counted" }))
 ) {}
 
 export declare namespace StandardRow {
@@ -146,7 +146,7 @@ export declare namespace StandardRow {
 }
 
 /**
- * What docs map finds of docs/map.md and the kinds' guides
+ * Findings from the repository map and the module kind guides
  *
  * **Details**
  *
@@ -187,7 +187,7 @@ export const MapFinding = S.TaggedUnion({
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The page, from the repository's root" })),
     kinds: S.Int.pipe(S.annotateKey({ description: "How many kinds it names" }))
   }
-}).pipe($I.annotate("MapFinding", { description: "What docs map finds of docs/map.md and the kinds' guides" }))
+}).pipe($I.annotate("MapFinding", { description: "Findings from the repository map and the module kind guides" }))
 
 export type MapFinding = typeof MapFinding.Type
 

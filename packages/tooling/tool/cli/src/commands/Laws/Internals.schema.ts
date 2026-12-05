@@ -1,7 +1,6 @@
 /**
- * What `laws internals` says: the rules of docs/standards/internals.md it reads (PS-1 to PS-14), what a file of a
- * workspace is to its package, one break of a rule, and the lines the law prints. The law is the reader of
- * goals/public-surface: it refuses breaks in files the repository owns.
+ * The internals law classifies each workspace file, checks it against the package’s public API rules, and reports
+ * the rule and location for each violation in repository-owned code.
  *
  * @packageDocumentation
  */
@@ -15,11 +14,11 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A rule of the public-surface standard that the law reads
+ * A rule of the public API standard that the law reads
  *
  * **Details**
  *
- * A rule the law reads, named as docs/standards/internals.md names its check, in the order the standard lists them.
+ * A rule the law reads, named by the check name in the internals standard, in the order the standard lists them.
  *
  * @category models
  */
@@ -40,7 +39,7 @@ export const InternalsRule = LiteralKit([
   "self-import",
   "internal-name",
   "unexported-public"
-]).pipe($I.annotate("InternalsRule", { description: "A rule of the public-surface standard that the law reads" }))
+]).pipe($I.annotate("InternalsRule", { description: "A rule of the public API standard that the law reads" }))
 
 /**
  * The decoded value of `InternalsRule`.
@@ -109,7 +108,7 @@ const fileClassWords: (is: FileClass) => string = FileClass.match({
 })
 
 /**
- * One place that breaks one rule of the public-surface standard
+ * One place that breaks one rule of the public API standard
  *
  * **Details**
  *
@@ -127,7 +126,7 @@ export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
     vendored: S.Boolean.pipe(
       S.annotateKey({ description: "Whether the file is vendored, so its break goes into the upstream note" })
     )
-  }).pipe($I.annotate("Break", { description: "One place that breaks one rule of the public-surface standard" }))
+  }).pipe($I.annotate("Break", { description: "One place that breaks one rule of the public API standard" }))
 ) {}
 
 export declare namespace Break {

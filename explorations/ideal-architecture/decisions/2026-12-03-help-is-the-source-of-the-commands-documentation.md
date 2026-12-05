@@ -4,6 +4,7 @@ title: "--help is the source of the commands' documentation, and no skill lists 
 date: 2026-12-03
 state: answered
 governs:
+  - packages/tooling/tool/cli/src/commands/Docs/CommandsPage.schema.ts
   - packages/foundation/primitive/cli-help/src/HelpTree.schema.ts
 ---
 

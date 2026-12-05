@@ -42,11 +42,11 @@ export declare namespace PrHookInput {
 }
 
 /**
- * A ref kept for Benjamin: main, a release branch or a tag
+ * A ref reserved for the repository owner: main, a release branch or a tag
  *
  * **Details**
  *
- * A ref CLAUDE.md keeps for Benjamin: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
+ * A ref reserved for the repository owner: `main`, a release branch, or a tag (`refs/tags/…`, or a name such as `v1.2.0`).
  * Nothing is pushed to one, and no pull request comes from one.
  *
  * @category models
@@ -55,9 +55,9 @@ export const KeptRef = S.TaggedUnion({
   Main: {},
   ReleaseBranch: { branch: S.String.pipe(S.annotateKey({ description: "The release branch, release/…" })) },
   Tag: { name: S.String.pipe(S.annotateKey({ description: "The tag's name" })) }
-}).pipe($I.annotate("KeptRef", { description: "A ref kept for Benjamin: main, a release branch or a tag" }))
+}).pipe($I.annotate("KeptRef", { description: "A ref reserved for the repository owner: main, a release branch or a tag" }))
 
-/** A ref kept for Benjamin. */
+/** A ref reserved for the repository owner. */
 export type KeptRef = typeof KeptRef.Type
 
 /** `KeptRef` as it is written. */
@@ -86,7 +86,7 @@ export declare namespace KeptRef {
 }
 
 /**
- * What a ref is, when it is one kept for Benjamin: a branch is read with or without `refs/heads/`.
+ * What a ref is, when it is reserved for the repository owner: a branch is read with or without `refs/heads/`.
  *
  * **Example** (Keeping a release branch during cleanup)
  *

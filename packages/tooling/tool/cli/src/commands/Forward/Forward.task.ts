@@ -27,7 +27,7 @@ type ForwardCall = { readonly cli: Forwarded; readonly args: ReadonlyArray<strin
  *
  * **Details**
  *
- * Forwarding the app arguments `db reset` invokes `bun cli/src/bin.main.ts db reset` in the inventory app.
+ * Forwarding `db reset` runs those arguments through the inventory app’s CLI in its workspace.
  *
  * @category programs
  */

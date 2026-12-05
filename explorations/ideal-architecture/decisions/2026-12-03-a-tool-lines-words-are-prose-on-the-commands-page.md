@@ -3,6 +3,8 @@ type: Decision
 title: "What a package.json line that runs a tool does is said in the commands page's prose"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Docs/CommandsPage.schema.ts
 ---
 
 Asked by dialog on 2026-12-03, through the orchestrator, while building step 6 of `goals/root-scripts`. I chose; the

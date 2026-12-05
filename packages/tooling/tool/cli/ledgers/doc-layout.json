@@ -117,7 +117,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts": 3,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/literalCaseCode.ts": 6,
   "packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/orDieCode.ts": 4,

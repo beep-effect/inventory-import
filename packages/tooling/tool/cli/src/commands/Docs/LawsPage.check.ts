@@ -1,5 +1,5 @@
 /**
- * The part of `docs check` that holds `docs/laws.md`'s lists in order: in every list of the page, each item, a line
+ * The part of `docs check` that holds the lists on the laws page in order: in every list of the page, each item, a line
  * that starts `- **name**` with the lines under it, comes in the order of its name, compared in lower case with its
  * backticks left out.
  *
@@ -31,11 +31,11 @@ import { $I } from "../../internal/identity.ts"
 export const lawsPage = "docs/laws.md"
 
 /**
- * An item of a list of docs/laws.md out of name order, or that every list is in order
+ * The result of checking the laws page for alphabetical order
  *
  * **Details**
  *
- * What `docs check` finds in `docs/laws.md`'s lists.
+ * What `docs check` finds in the lists on the laws page.
  *
  * @category models
  */
@@ -51,7 +51,7 @@ export const LawsPageFinding = S.TaggedUnion({
   }
 }).pipe(
   $I.annotate("LawsPageFinding", {
-    description: "An item of a list of docs/laws.md out of name order, or that every list is in order"
+    description: "The result of checking the laws page for alphabetical order"
   })
 )
 
@@ -161,7 +161,7 @@ export const outOfOrder = (lists: ReadonlyArray<ReadonlyArray<Item>>): ReadonlyA
   )
 
 /**
- * `docs/laws.md`'s lists against the order of their names.
+ * Check the lists on the laws page for alphabetical order.
  *
  * @category programs
  */

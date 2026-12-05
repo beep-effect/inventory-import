@@ -1,5 +1,5 @@
 /**
- * What `create-package` is asked for and what it makes, as schemas (goals/create-package, step 1). The request is
+ * Schemas for the package scaffolder’s inputs and generated files. The request is
  * the command's flags as closed lists: a name, a family, for some families a layer or a kind, and for a package with
  * module folders the name of its first module. A request that
  * names a package of an offered family becomes one `PackageTarget`, a case for each family; the name and the folder
@@ -47,12 +47,11 @@ export declare namespace LayerName {
  *
  * **Details**
  *
- * The kinds of a foundation package, as the folders under `packages/foundation` name them. `browser` is code that
- * runs in the browser and no other kind does (explorations/ideal-architecture/decisions/
- * 2026-11-29-create-package-offers-a-foundation-kind-browser.md).
+ * Choose the browser kind for code that requires browser APIs. The other kinds run independently of those APIs.
  *
  * @category models
  */
+// decision: create-package-offers-a-foundation-kind-browser
 // literal-case: typed on the command line (`create-package --kind`), written to package.json beep.kind and a folder name
 export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "testing", "typing"]).pipe(
   $I.annotate("FoundationKind", {
@@ -115,7 +114,7 @@ export declare namespace PackageName {
 }
 
 /**
- * The flags of one create-package run
+ * The flags for a package scaffolding request
  *
  * **Details**
  *
@@ -152,7 +151,7 @@ export class PackageRequest extends S.Opaque<PackageRequest, { readonly brand: u
       S.withConstructorDefault(Effect.succeed(false)),
       S.withDecodingDefaultTypeKey(Effect.succeed(false))
     )
-  }).pipe($I.annotate("PackageRequest", { description: "The flags of one create-package run" }))
+  }).pipe($I.annotate("PackageRequest", { description: "The flags for a package scaffolding request" }))
 ) {}
 export declare namespace PackageRequest {
   /**
@@ -184,7 +183,7 @@ const firstModule = ModuleName.pipe(
  *
  * **Details**
  *
- * A layer of a context: `@inventory/<context>-<layer>` at `packages/<context>/<layer>`.
+ * A layer of a context: `@inventory/<context>-<layer>` nested under the context by layer.
  *
  * @category models
  */
@@ -216,7 +215,7 @@ export declare namespace ContextPackage {
  *
  * **Details**
  *
- * A driver: `@beep/<name>` at `packages/drivers/<name>`.
+ * A driver: `@beep/<name>` in its own driver folder.
  *
  * @category models
  */
@@ -243,7 +242,7 @@ export declare namespace DriversPackage {
  *
  * **Details**
  *
- * A foundation library: `@beep/<name>` at `packages/foundation/<kind>/<name>`.
+ * A foundation library: `@beep/<name>` under its foundation kind.
  *
  * @category models
  */
@@ -273,7 +272,7 @@ export declare namespace FoundationPackage {
  *
  * **Details**
  *
- * A tool of the repository: `@beep/<name>` at `packages/tooling/tool/<name>`, beside the repository's CLI.
+ * A tool of the repository: `@beep/<name>` in its own tooling folder, beside the repository's CLI.
  *
  * @category models
  */
@@ -300,7 +299,7 @@ export declare namespace ToolingPackage {
  *
  * **Details**
  *
- * A package of the design system: `@inventory/<name>` at `packages/foundation/ui-system/<name>`.
+ * A package of the design system: `@inventory/<name>` in the UI system.
  *
  * @category models
  */
@@ -503,7 +502,7 @@ const dryRun = S.Boolean.pipe(S.annotateKey({ description: "Whether the run writ
 const text = S.String.pipe(S.annotateKey({ description: "What to do, and where" }))
 
 /**
- * What create-package made or would make, what it registered, and what is left to a person
+ * Files and registrations a scaffolding run creates or previews, with any remaining manual work
  *
  * **Details**
  *
@@ -533,7 +532,7 @@ export const CreatePackageFinding = S.TaggedUnion({
   Next: { text }
 }).pipe(
   $I.annotate("CreatePackageFinding", {
-    description: "What create-package made or would make, what it registered, and what is left to a person"
+    description: "Files and registrations a scaffolding run creates or previews, with any remaining manual work"
   })
 )
 export type CreatePackageFinding = typeof CreatePackageFinding.Type

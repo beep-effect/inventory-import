@@ -1,79 +1,32 @@
 /**
- * What holds a ban's list of today's files: each file with the number of places in it that break the rule, kept in
- * parts, one JSON file a package (`<package>/ledgers/<law>.json`, the root's own `ledgers/<law>.json` for a file of no
- * package), so two lanes in different packages never edit the same ledger file (goals/merge-conflicts, step 4). A file
- * is listed in its own package's part, and nowhere else. The number may only fall, and that is held by the
- * code, not by a review: a file that gains a place is refused, so no new one goes in under a file already listed; a
- * file that loses one is refused until its number is lowered, so it cannot gain it back later; a file at none comes
- * off; an entry for a file that is not there is refused; and the ledger itself is compared with the same file at its
- * base, so a number that rose or a file added is refused, whatever the same commit wrote, unless the file added is
- * carried (below). The base's ledger is every part it held, wherever it kept them: a base from before the parts held
- * one file in the CLI's folder.
+ * A law’s ledger counts each file’s findings in its own package. Files outside a package belong to the root.
+ * The comparison refuses an increase and requires a decrease to be recorded, including removal at zero.
  *
- * The base is where this branch left `main` (the merge base of HEAD and `origin/main`, else `main`). In CI's run for a
- * push, a step of its own runs the laws again with the commit CI names in `LEDGER_BASE` (ci.yml): the last commit
- * pushed to that branch whose run passed, else on main the push's `before`, each taken only when it is fetched, holds
- * every ledger and HEAD holds it; failing that, where such a candidate and HEAD meet (their merge base, after a force
- * push), when that holds every ledger; with none, it names no base and the law takes its own. Only that step sees
- * `LEDGER_BASE`: the laws' tests build repositories that do not hold the commit (their vitest configs clear it). On
- * the branch `main` with no `LEDGER_BASE`, the base is `origin/main` when HEAD is ahead of it, the commit before HEAD
- * (HEAD^1) only when HEAD is `origin/main` itself, and otherwise their merge base. A `LEDGER_BASE` that is not fetched
- * or not in HEAD's history is refused: CI only names one it checked, so it is one set by hand, and is not taken in
- * silence. "" reads as unset. A shallow checkout is refused, since its base may be missing and the comparison would
- * pass in silence. A ledger its base does not hold (a ban that lands in this change) comes in whole: nothing is
- * compared for it.
+ * **Details**
  *
- * A file git sees renamed since the base is held at its old name's number: git sees a rename once both paths are
- * staged (`git mv`, or `git add` of both), so an unstaged one reads as a file removed and one added. A file deleted and
- * made again at the same path in one change is the same path to git, and keeps that path's number. A move lends its
- * number only while the law lists no file at the old name: a file there keeps what the old name held, so the two do
- * not hold it twice. The law names the move while git sees one: once the file at the old name is staged (or
- * committed), git sees no move but a new file, beside the old name changed or, when the file there is the base's own,
- * unchanged; and the moved file is refused as any new file is.
+ * The comparison reads every part at the base commit, including the single ledger used before package parts.
+ * CI supplies a fetched ancestor in `LEDGER_BASE`; an empty value selects the usual merge base. On main, the
+ * comparison uses the remote tip when ahead of it, the first parent when equal, or their merge base otherwise.
+ * An unfetched base, a non-ancestor override, or a shallow checkout cannot establish a baseline. A newly introduced
+ * law has no previous counts to compare. A staged rename carries the old count only if the original file has
+ * given it up. Manual transfers outside the approved UI grammar migration require owner approval. For an approved split, each destination names its source files in `from`. The destinations and
+ * remaining sources share one allowance. Review establishes whether the transfer is authorized. The transfer
+ * record can be removed once main contains it and must be removed when that entry next changes.
  *
- * A split, or a move git does not see, is carried by hand: the new path's line names where its places came from,
- * `{ "places": 5, "from": ["packages/x/src/Big.tsx"] }`, in the part of the package the new file is in. Benjamin's
- * decision allows it in the ui-grammar goal only (2026-11-29: a moved or split file's entries follow it, and the count
- * never grows; any other goal still asks him), and the pull request's body lists each line carried; the law does not
- * know a goal, so that reach is held by review. Each path in `from` must be one the base's ledger lists, and the places
- * of every line that names it, with what it still holds itself (at its path, or where git sees it moved), come to no
- * more than the base held it at (lines that name several share one total). A chain works the same way: a carried file
- * on main is a source like any other. A `from` has done its work once main lists its line (judged against where the
- * branch left main, on a push too): it may be taken off then, `laws lower` takes it off, and it must be off in the
- * change that next changes the line. A line left as it is on main keeps its `from` without a word, so a merge after
- * it turns nothing red. Only the ledgers of a number a file follow a split: the unsafe-asserts ledger (by reason) and
- * the defaults baseline follow a rename git sees, and nothing else.
+ * **Gotchas**
  *
- * A ledger may rise once, in the change that adds a rule to its law (explorations/ideal-architecture, decision of
- * 2026-11-30, "a ledger may rise once"; the mechanism of `defaults-baseline.json`'s `reads`). A law of several rules
- * names them in its own code, in order (`laws block-files`: `internal`, then `state`), and hands them to
- * `ledgerAgainst`; the ledger says which rules it was written for in one file of the law's, at the root beside the
- * root's part, `ledgers/<law>.reads.json`, `{ "reads": ["internal", "state"] }` (`LedgerReads`). One place, not a line in
- * every part: the rules are the law's, not a package's, so a package that gains its first line on the branch needs no
- * marker of its own, and the parts keep their form byte for byte, which `writeLedger`, `laws lower` (it lowers the
- * swept ledgers through `writeLedger`, and never reads or writes this file) and every reader of a part never notice.
- * No file reads as the law's first rule alone, so a ledger written before its law had a second rule needs no change,
- * and a law whose ledger has no part in the tree needs none, since it lists nothing.
- * The file must say exactly the rules the law hands, in their order, or the ledger is refused with what to write: so a
- * rise always comes with a change to the law's own code, which review sees. The ledger may rise while the one base it
- * is compared with says fewer rules than the law reads, and only by the places of the rules that base lacks: the law
- * hands the places each rule finds in each file now, so a number may go up by the new rules' places in its file, a
- * file the base does not list may come in at no more than them, and carried lines may hold their sources and them. The
- * rules the base reads stay capped: their places were each in the base's number, and the law refuses a number that is
- * not its file's places. Without `LEDGER_BASE` (every check of a pull request: CI names one only for a push to main or
- * a release branch) the base is where the branch left main, so every check of the change rises against main, by the
- * new rule's places, and so does main's own check of its merge, against the commit before. With `LEDGER_BASE` it is
- * the commit CI names alone: main's push of the merge rises against main's last passing push, and a base that holds
- * the marker lets nothing rise, whatever main holds, so the push after it rises no further. Once main holds the file,
- * nothing rises. While it rises, the rest still holds: a line
- * for a file that is not there, a carried line whose `from` names a file the base does not list, a spent `from`, and,
- * in the law, a file that breaks the rule in more places than its number. A law that hands no rules is compared as
- * before, whatever file is there. What git cannot tell is held by review: a branch cut from the change before it
- * merges is, to git, that change and more commits, so its checks against main rise with it (by the new rule's places
- * only, as the change's own do) until the change is on main.
+ * A law that adds a rule records its ordered rule names once at the root. Only findings attributable to the
+ * additional rules can increase a file’s count. Once the base records those rules, their counts can only fall. Package ledgers share that record even when a package first
+ * acquires a finding on the branch. Reason-based unsafe-assertion counts and the defaults baseline follow
+ * Git renames but cannot transfer counts across a split.
  *
  * @packageDocumentation
  */
+
+// decision: root-ledger-part
+// decision: ledgers-per-package
+// decision: a-moved-files-ledger-entries-follow-it-and-never-grow
+// decision: a-ledger-may-rise-once-when-its-law-reads-a-new-rule
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
@@ -238,7 +191,7 @@ const placesOf = (line: LedgerLine): number => line.places
  *
  * **Details**
  *
- * Which rules of its law a ledger was written for, as `ledgers/<law>.reads.json` holds it: each rule by the name the
+ * Which rules a ledger covers: each rule by the name the
  * law's code gives it, in the law's order, one at least.
  *
  * @category models
@@ -341,7 +294,7 @@ const listed = (names: ReadonlyArray<string>): string =>
     onNonEmpty: (init, last) => (A.isReadonlyArrayEmpty(init) ? last : `${A.join(init, ", ")} and ${last}`)
   })
 
-/** The law a ledger is kept for, by its shard's name: `block-files` of `ledgers/block-files.json`. */
+/** The law name extracted from a ledger shard. */
 const lawOf = (shard: string): string => O.getOrElse(S.decodeOption(LedgerShard)(shard), () => shard)
 
 /**
@@ -351,7 +304,19 @@ const lawOf = (shard: string): string => O.getOrElse(S.decodeOption(LedgerShard)
  * with the file to write; otherwise the ledger rises when a base was written for fewer rules, and holds when none was.
  * A base whose marker is no list of rules lets nothing rise.
  *
- * @example readsAgainst({ path: "ledgers/block-files.json", rules: ["internal", "state"], now: O.some('{ "reads": ["internal", "state"] }'), bases: [O.none()] }) // Rises: state
+ * **Example** (Allowing only a newly introduced rule to increase the baseline)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ReadsStanding, readsAgainst } from "./ledger.ts"
+ *
+ * const result = readsAgainst({
+ *   path: "ledgers/block-files.json", rules: ["internal", "state"],
+ *   now: O.some('{ "reads": ["internal", "state"] }'), bases: [O.none()]
+ * })
+ * result // => ReadsStanding.cases.Rises.make({ rules: ["state"] })
+ * ```
+ *
  * @category getters
  */
 export const readsAgainst = (input: {
@@ -412,8 +377,9 @@ export const readsAgainst = (input: {
  * ledger rises for a rule its law newly reads (`readsAgainst`), that rule's places in it now, and none otherwise, so
  * a group may hold its sources' total and the new rule's places in its files, and no more.
  *
- * @example carriedAgainst({ path: "ledgers/waits.json", now: { "b.ts": 2, "c.ts": 2 }, carried: { "b.ts": ["a.ts"], "c.ts": ["a.ts"] }, before: { "a.ts": 3 }, renamed: {}, partOf: () => "ledgers/waits.json", extraOf: () => 0 }) // one sentence: 4 above 3
- * @category rules
+ * **Details**
+ *
+ * Splitting a file with three findings into two files that each claim two exceeds the shared allowance by one.
  */
 const carriedAgainst = (input: {
   readonly path: string
@@ -616,10 +582,7 @@ export const standingWords: {
 )
 
 /**
- * A law's ledger, as each package keeps its part: `ledgers/<law>.json` in the folder of the package whose files it
- * counts, and at the root for a file of no package (goals/merge-conflicts, step 4; Benjamin, 2026-11-29: "Root
- * ledgers/<law>.json"). Two lanes in different packages never write the same ledger file. A law names its ledger by
- * this path, the one every package's part has under its own folder.
+ * The relative ledger filename shared by the root and each package.
  *
  * **Example** (Locating the workspace ledger for a law)
  *
@@ -632,13 +595,22 @@ export const standingWords: {
 export const ledgerShard = (law: string): string => `ledgers/${law}.json`
 
 /**
- * A root ledger's path, ledgers/<law>.json, read for its law
+ * The name of a law decoded from its root ledger path
  *
  * **Details**
  *
- * A root ledger's path, read for its law: `block-files` of `ledgers/block-files.json`; encoded, `ledgerShard` of the law.
+ * Decode the root path into its law name, or encode the name with `ledgerShard`.
  *
- * @example S.decodeOption(LedgerShard)("ledgers/block-files.json") // Some("block-files")
+ * **Example** (Recovering a law name from its root ledger filename)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { LedgerShard } from "./ledger.ts"
+ *
+ * S.decodeOption(LedgerShard)("ledgers/block-files.json") // => O.some("block-files")
+ * ```
+ *
  * @category models
  */
 export const LedgerShard = S.String.check(
@@ -650,7 +622,7 @@ export const LedgerShard = S.String.check(
     ),
     encode: SchemaGetter.transform(ledgerShard)
   }),
-  $I.annotate("LedgerShard", { description: "A root ledger's path, ledgers/<law>.json, read for its law" })
+  $I.annotate("LedgerShard", { description: "The name of a law decoded from its root ledger path" })
 )
 
 export type LedgerShard = typeof LedgerShard.Type
@@ -708,10 +680,21 @@ const ledgerPartOf = (path: string): LedgerPartParts.Encoded => {
  *
  * **Details**
  *
- * A path in a committed tree that is a ledger part, at the root (`ledgers/<name>.json`) or under a folder
- * (`<folder>/ledgers/<name>.json`), decoded into that folder and name; encoded, the path as written.
+ * Decode a committed ledger path into its optional package folder and filename. Encoding restores the path.
  *
- * @example S.decodeOption(LedgerPart)("packages/review/ledgers/words.json") // Some({ folder: Some("packages/review"), name: "words.json" })
+ * **Example** (Locating the package that owns a committed ledger)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { LedgerPart } from "./ledger.ts"
+ *
+ * const decode = S.decodeOption(LedgerPart)
+ * const part = O.getOrThrow(decode("packages/review/ledgers/words.json"))
+ * part.folder // => O.some("packages/review")
+ * part.name // => "words.json"
+ * ```
+ *
  * @category models
  */
 export const LedgerPart = S.String.check(

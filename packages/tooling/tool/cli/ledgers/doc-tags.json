@@ -27,7 +27,6 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/idiomsCode.ts#@example": 5,
   "packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts#@example": 2,
   "packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts#@example": 1,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts#@example": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/listed.ts#@example": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts#@example": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/propsTypesCode.ts#@example": 3,

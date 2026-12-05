@@ -7,7 +7,7 @@ description: The sweeps of the doc-migration goal and their status.
 # Plan
 
 [SPEC](SPEC.md) holds the objective and acceptance; the [brief](../../explorations/documentation/BRIEF.md) holds the sketch and its rabbit holes.
-The remaining sweeps share [PR #1087](https://github.com/beep-effect/inventory-import/pull/1087). The [package review record](history/2026-12-04-verified-package-review.md) records which packages received a review and which had an empty queue.
+Status is `todo`, `doing`, `done` or `dropped`. Nothing is built yet.
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
@@ -15,9 +15,9 @@ The remaining sweeps share [PR #1087](https://github.com/beep-effect/inventory-i
 | 2 | Provenance and paths rewritten; decisions given their pointer and `governs` | 1 | doing |
 | 3 | `@example` tags rewritten as run fences or deleted | 1 | doing |
 | 4 | Overload blocks written on every dual | 1 | doing |
-| 5 | The loop's pass, package by package: written categories and comments | `doc-loop`, 1 | doing |
+| 5 | The loop's pass, package by package: written categories and comments | `doc-loop`, 1 | doing [package review on #1087](history/2026-12-04-verified-package-review.md) |
 | 6 | The ledgers removed | 2, 3, 4, 5 | doing |
 
 ## Blockers
 
-The documentation standard has landed. Step 5 still depends on the [documentation loop’s acceptance run](../doc-loop/SPEC.md). The package sweeps in steps 1–4 can proceed independently of that run.
+Waits on `doc-standard` and `doc-loop`.
