@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -58,7 +59,7 @@ const booleanOrder: Order.Order<boolean> = Order.Boolean
 export interface Scalar {
   readonly is: P.Predicate<unknown>
   readonly order: Order.Order<unknown>
-  readonly equals: (self: unknown, that: unknown) => boolean
+  readonly equals: Equivalence.Equivalence<unknown>
 }
 
 // A value that is not the data type's own never reaches `order` or `equals`: the interpreter reads it as a blank.

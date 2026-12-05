@@ -314,19 +314,23 @@ export interface GridRegionKit {
    * The key listener; `body` is a long body's every line, which the window does not all draw, and `edit` what a table
    * that edits does with Enter, F2 and Ctrl+Z.
    */
-  readonly onKeyDownCapture: (
-    event: React.KeyboardEvent<HTMLDivElement>,
-    body: O.Option<BodyLines>,
-    edit: O.Option<GridEdit>
-  ) => void
+  readonly onKeyDownCapture: {
+    (body: O.Option<BodyLines>, edit: O.Option<GridEdit>): (event: React.KeyboardEvent<HTMLDivElement>) => void
+    (event: React.KeyboardEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>): void
+  }
   /** A double-click on a cell: what F2 does there, for a table that edits; nothing for one that reads. */
-  readonly onDoubleClick: (
-    event: React.MouseEvent<HTMLDivElement>,
-    body: O.Option<BodyLines>,
-    edit: O.Option<GridEdit>
-  ) => void
-  readonly onFocus: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
-  readonly onBlur: (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>) => void
+  readonly onDoubleClick: {
+    (body: O.Option<BodyLines>, edit: O.Option<GridEdit>): (event: React.MouseEvent<HTMLDivElement>) => void
+    (event: React.MouseEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>): void
+  }
+  readonly onFocus: {
+    (edit: O.Option<GridEdit>): (event: React.FocusEvent<HTMLDivElement>) => void
+    (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>): void
+  }
+  readonly onBlur: {
+    (edit: O.Option<GridEdit>): (event: React.FocusEvent<HTMLDivElement>) => void
+    (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>): void
+  }
 }
 
 /**
@@ -417,75 +421,81 @@ export const gridRegion: {
           return () => observer.disconnect()
         }
       }),
-    onKeyDownCapture: (event, body, edit) => {
-      const region = event.currentTarget
-      const target = event.target
-      if (!(target instanceof HTMLElement) || !region.contains(target)) return
-      O.map(
-        O.all({
-          key: editKeyOf(event, getIsEditableTarget(target)),
-          at: cellAt(region, target),
-          outline: readOutline(region, body)
-        }),
-        ({ key, at, outline }) => {
-          const handle = target.matches(handleSelector)
-          const control = target.hasAttribute(gridMarks.target)
-          if (!handle && !control && target !== at.element) return
-          const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
-          const access = O.match(edit, { onNone: () => viewer, onSome: (found) => found.access })
-          EditIntent.match(editIntent(outline, GridAt.make({ focus, control, handle }), key, access), {
-            Grid: ({ intent }) =>
-              GridIntent.match(intent, {
-                Pass: () => undefined,
-                Stay: () => event.preventDefault(),
-                Focus: ({ cell }) => {
-                  event.preventDefault()
-                  // The stop first, so focus on a group's button keeps the column the key came from.
-                  const next = settle(outline, O.some(GridFocus.make({ cell, line: 0, column: 0 })))
-                  update((now) => GridState.make({ ...now, stop: O.some(next) }))
-                  focusDrawn(region, cell)
-                },
-                Open: ({ line }) => {
-                  event.preventDefault()
-                  O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
-                },
-                Close: ({ line }) => {
-                  event.preventDefault()
-                  O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
-                }
-              }),
-            Edit: (intent) => {
-              event.preventDefault()
-              O.map(edit, (found) => found.act(intent))
-            },
-            Explain: (intent) => {
-              event.preventDefault()
-              O.map(edit, (found) => found.act(intent))
-            },
-            Undo: (intent) => {
-              event.preventDefault()
-              O.map(edit, (found) => found.act(intent))
-            }
-          })
-        }
-      )
-    },
-    onDoubleClick: (event, body, edit) => {
-      const region = event.currentTarget
-      const target = event.target
-      if (!(target instanceof Element) || !region.contains(target) || getIsEditableTarget(target)) return
-      O.map(
-        O.all({ at: cellAt(region, target), outline: readOutline(region, body), found: edit }),
-        ({ at, outline, found }) => {
-          const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
-          const control = isWithin(target, targetSelector)
-          const handle = isWithin(target, handleSelector)
-          const intent = doubleClickIntent(outline, GridAt.make({ focus, control, handle }), found.access)
-          if (!EditIntent.guards.Grid(intent)) found.act(intent)
-        }
-      )
-    },
-    onFocus: (event, edit) => {
+    onKeyDownCapture: dual(
+      3,
+      (event: React.KeyboardEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>): void => {
+        const region = event.currentTarget
+        const target = event.target
+        if (!(target instanceof HTMLElement) || !region.contains(target)) return
+        O.map(
+          O.all({
+            key: editKeyOf(event, getIsEditableTarget(target)),
+            at: cellAt(region, target),
+            outline: readOutline(region, body)
+          }),
+          ({ key, at, outline }) => {
+            const handle = target.matches(handleSelector)
+            const control = target.hasAttribute(gridMarks.target)
+            if (!handle && !control && target !== at.element) return
+            const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
+            const access = O.match(edit, { onNone: () => viewer, onSome: (found) => found.access })
+            EditIntent.match(editIntent(outline, GridAt.make({ focus, control, handle }), key, access), {
+              Grid: ({ intent }) =>
+                GridIntent.match(intent, {
+                  Pass: () => undefined,
+                  Stay: () => event.preventDefault(),
+                  Focus: ({ cell }) => {
+                    event.preventDefault()
+                    // The stop first, so focus on a group's button keeps the column the key came from.
+                    const next = settle(outline, O.some(GridFocus.make({ cell, line: 0, column: 0 })))
+                    update((now) => GridState.make({ ...now, stop: O.some(next) }))
+                    focusDrawn(region, cell)
+                  },
+                  Open: ({ line }) => {
+                    event.preventDefault()
+                    O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
+                  },
+                  Close: ({ line }) => {
+                    event.preventDefault()
+                    O.map(targetOf(region, GridCell.make({ line, column: at.cell.column })), (button) => button.click())
+                  }
+                }),
+              Edit: (intent) => {
+                event.preventDefault()
+                O.map(edit, (found) => found.act(intent))
+              },
+              Explain: (intent) => {
+                event.preventDefault()
+                O.map(edit, (found) => found.act(intent))
+              },
+              Undo: (intent) => {
+                event.preventDefault()
+                O.map(edit, (found) => found.act(intent))
+              }
+            })
+          }
+        )
+      }
+    ),
+    onDoubleClick: dual(
+      3,
+      (event: React.MouseEvent<HTMLDivElement>, body: O.Option<BodyLines>, edit: O.Option<GridEdit>): void => {
+        const region = event.currentTarget
+        const target = event.target
+        if (!(target instanceof Element) || !region.contains(target) || getIsEditableTarget(target)) return
+        O.map(
+          O.all({ at: cellAt(region, target), outline: readOutline(region, body), found: edit }),
+          ({ at, outline, found }) => {
+            const focus = settle(outline, O.some(GridFocus.make({ cell: cellOf(at), line: 0, column: 0 })))
+            const control = isWithin(target, targetSelector)
+            const handle = isWithin(target, handleSelector)
+            const intent = doubleClickIntent(outline, GridAt.make({ focus, control, handle }), found.access)
+            if (!EditIntent.guards.Grid(intent)) found.act(intent)
+          }
+        )
+      }
+    ),
+    onFocus: dual(2, (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>): void => {
       const region = event.currentTarget
       const target = event.target
       const focused = target instanceof Element && region.contains(target) ? cellAt(region, target) : O.none()
@@ -505,8 +515,8 @@ export const gridRegion: {
           }
         })
       )
-    },
-    onBlur: (event, edit) => {
+    }),
+    onBlur: dual(2, (event: React.FocusEvent<HTMLDivElement>, edit: O.Option<GridEdit>): void => {
       const left = event.target
       const next = event.relatedTarget
       if (O.isSome(O.fromNullOr(next))) {
@@ -526,6 +536,6 @@ export const gridRegion: {
           O.map(edit, (found) => found.focusLine(O.none()))
         }
       })
-    }
+    })
   }
 })

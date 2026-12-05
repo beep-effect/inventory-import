@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -103,7 +104,7 @@ export interface LevelReader<Row> {
   readonly property: PropertyApiName
   readonly valueOf: (row: Row) => O.Option<unknown>
   readonly unitOf: (row: Row) => O.Option<string>
-  readonly equals: (self: unknown, that: unknown) => boolean
+  readonly equals: Equivalence.Equivalence<unknown>
   readonly order: Order.Order<unknown>
   readonly encode: (value: unknown) => O.Option<GroupedValue>
 }

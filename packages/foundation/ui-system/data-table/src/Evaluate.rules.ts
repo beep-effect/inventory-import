@@ -172,46 +172,45 @@ const decodeOperands: {
   }
 )
 
+// One test of a row's value, `candidate`, against one decoded operand.
+type Compare = {
+  (operand: unknown): (candidate: unknown) => boolean
+  (candidate: unknown, operand: unknown): boolean
+}
+
 // The three text leaves fold both sides (capitals and accents ignored, `fold`) and "is" on text is exact (a code), as
 // decided (text-matches-with-capitals-and-accents-ignored). PROVISIONAL R13, the rest, not asked: the filter's
 // orderings on text (less than, greater than) use the sort's collator;
 // the decision "text sorts in the persons language" decides the sort only, and the filter's orderings are
 // assumed to follow it.
 const textTest: {
-  (
-    test: (value: string, operand: string) => boolean
-  ): (locale: string) => (candidate: unknown, operand: unknown) => boolean
-  (locale: string, test: (value: string, operand: string) => boolean): (candidate: unknown, operand: unknown) => boolean
-} = dual(
-  2,
-  (
-    locale: string,
-    test: (value: string, operand: string) => boolean
-  ): ((candidate: unknown, operand: unknown) => boolean) =>
+  (test: (value: string, operand: string) => boolean): (locale: string) => Compare
+  (locale: string, test: (value: string, operand: string) => boolean): Compare
+} = dual(2, (locale: string, test: (value: string, operand: string) => boolean): Compare =>
+  dual(
+    2,
     (candidate: unknown, operand: unknown): boolean =>
       P.isString(candidate) && P.isString(operand) && test(fold(locale)(candidate), fold(locale)(operand))
+  )
 )
-
-type Compare = (candidate: unknown, operand: unknown) => boolean
 
 // One leaf's test of one non-blank value of the row against one decoded operand.
 const comparisonOf: {
   (scalar: Scalar, locale: string): (leaf: PropertyFilter) => Compare
   (leaf: PropertyFilter, scalar: Scalar, locale: string): Compare
 } = dual(3, (leaf: PropertyFilter, scalar: Scalar, locale: string): Compare => {
-  const order =
-    (holds: (sign: number) => boolean): Compare =>
-    (candidate, operand) =>
-      holds(scalar.order(candidate, operand))
+  const order = (holds: (sign: number) => boolean): Compare =>
+    dual(2, (candidate: unknown, operand: unknown): boolean => holds(scalar.order(candidate, operand)))
+  const equals: Compare = dual(2, scalar.equals)
   return PropertyFilter.match(leaf, {
     Lt: () => order((sign) => sign < 0),
     Gt: () => order((sign) => sign > 0),
     Lte: () => order((sign) => sign <= 0),
     Gte: () => order((sign) => sign >= 0),
-    Eq: () => scalar.equals,
-    In: () => scalar.equals,
-    Contains: () => scalar.equals,
-    IsNull: (): Compare => () => false,
+    Eq: () => equals,
+    In: () => equals,
+    Contains: () => equals,
+    IsNull: (): Compare => dual(2, (_candidate: unknown, _operand: unknown): boolean => false),
     ContainsText: () => textTest(locale, (value, operand) => Str.includes(operand)(value)),
     StartsWith: () => textTest(locale, (value, operand) => Str.startsWith(operand)(value)),
     EndsWith: () => textTest(locale, (value, operand) => Str.endsWith(operand)(value))

@@ -59,9 +59,10 @@ class Checked {
   }
 
   /** Whether this is the same context that was checked. */
-  holdsFor(row: RowFacts, kit: Kit): boolean {
-    return this.#row === row && this.#kit === kit
-  }
+  readonly holdsFor: {
+    (kit: Kit): (row: RowFacts) => boolean
+    (row: RowFacts, kit: Kit): boolean
+  } = dual(2, (row: RowFacts, kit: Kit): boolean => this.#row === row && this.#kit === kit)
 }
 
 export type { Checked }

@@ -139,13 +139,17 @@ const unordered: Scalar = { is: () => false, order: Order.make<unknown>(() => 0)
 type ValuesRequest = Extract<FacetRequest, { readonly _tag: "Values" }>
 
 // How many held rows a filter keeps, with the query's search.
-const counter = <Row>({ rows, metadata, options, within }: Held<Row>, query: TableQuery) => {
+const counter: {
+  (query: TableQuery): <Row>(held: Held<Row>) => (filter: ObjectFilter) => Counted<number>
+  <Row>(held: Held<Row>, query: TableQuery): (filter: ObjectFilter) => Counted<number>
+} = dual(2, <Row>(held: Held<Row>, query: TableQuery): ((filter: ObjectFilter) => Counted<number>) => {
+  const { rows, metadata, options, within } = held
   const searched = matchesSearch(wordsOf(query.search, options.locale), options.search, options.locale)
   return (filter: ObjectFilter): Counted<number> =>
     Result.map(compileFilter(keptWithin(filter, within), metadata, options.locale), (keep) =>
       A.reduce(rows, 0, (count, row) => (keep(row) && searched(row) ? count + 1 : count))
     )
-}
+})
 
 const unknownProperty = (property: PropertyApiName): Counted<never> =>
   Result.fail(A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" })))
