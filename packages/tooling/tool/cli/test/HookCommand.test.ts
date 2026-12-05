@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -37,6 +38,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import type { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
+import { EditRecordText } from "../src/commands/Hook/EditOnce.schema.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
@@ -697,6 +700,169 @@ layer(services, { timeout: "60 seconds" })("hook schema-idiom, run as Claude Cod
         { concurrency: 1 }
       )
       A.forEach(runs, silent)
+    }, Effect.scoped)
+  )
+})
+
+/** A function whose comment the hazards law's fix lowers: `Hazard:` becomes `hazard:`. */
+const hazardBody = "export const f = () => {\n  // Hazard: spelt with a capital.\n  return 1\n}\n"
+
+/** What the agent is told when the hook wrote the hazards law's fix and oxfmt's formatting. */
+const hazardNotice =
+  "The hook changed this file after your edit: it applied the safe fixes of hazards (1 place) and formatted it. The file on disk now differs from what you wrote, so read it before your next edit."
+
+/** The record's file and every line in it, each read back. */
+const recordsIn = Effect.fn("HookCommandTest.recordsIn")(function* (
+  file: string
+): Effect.fn.Return<
+  { readonly text: string; readonly lines: ReadonlyArray<EditRecord> },
+  PlatformError.PlatformError | S.SchemaError,
+  FileSystem.FileSystem
+> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(file)
+  const lines = yield* Effect.forEach(A.filter(Str.split("\n")(text), Str.isNonEmpty), S.decodeEffect(EditRecordText), {
+    concurrency: 1
+  })
+  return { text, lines }
+})
+
+/** A record file of its own for a case, in a folder removed when the case ends. */
+const recordFile = Effect.fn("HookCommandTest.recordFile")(function* (): Effect.fn.Return<
+  string,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const folder = yield* fs.makeTempDirectoryScoped({ prefix: "hook-command-record-" })
+  return path.join(folder, "beep", "edit-hook.ndjson")
+})
+
+/** Each law of a record line, as the case compares it. */
+const countsOf = (line: EditRecord) => A.map(line.laws, ({ law, fixed, refused }) => [law, fixed, refused] as const)
+
+layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and record", (it) => {
+  it.effect(
+    "writes the hazards law's fix and the formatting once, tells the agent, and records the counts and no path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | RepoError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* planted({ "edited.ts": `${header}${hazardBody}export const one   =  1;\n` })
+      const file = path.join(folder, "edited.ts")
+      const record = yield* recordFile()
+      const ran = yield* hooked({ hook: "edit", stdin: edit(file), env: { BEEP_EDIT_HOOK_RECORD: record } })
+      const expected = yield* oxfmtOf({
+        file,
+        text: `${header}${Str.replace("Hazard:", "hazard:")(hazardBody)}export const one = 1\n`
+      })
+      const text = yield* fs.readFileString(file)
+      assertSuccess(ran.ended, undefined)
+      expect([ran.err, hintOf(ran.out), text]).toEqual([[], hazardNotice, expected])
+      const said = yield* recordsIn(record)
+      expect(A.map(said.lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
+        ["Passed", "Settled", O.some("ts"), [["hazards", 1, 0]]]
+      ])
+      expect(
+        A.filter([path.basename(folder), "edited", "Hazard", "hazard:"], (word) => Str.includes(word)(said.text))
+      ).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "with a refusal too, says the refusals, then the notice, then the idioms hint, with exit 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const path = yield* Path.Path
+      const switching =
+        "export function select(value: number) { switch (value) { case 1: return true; default: return false } }\n"
+      const folder = yield* planted({ "edited.ts": `${header}${spacedFallbacks}${hazardBody}${switching}` })
+      const record = yield* recordFile()
+      const ran = yield* hooked({
+        hook: "edit",
+        stdin: edit(path.join(folder, "edited.ts")),
+        env: { BEEP_EDIT_HOOK_RECORD: record }
+      })
+      assertFailure(ran.ended, HookRefused.make({}))
+      expect(ran.out).toBe("")
+      const said = A.join(ran.err, "\n")
+      const at = A.map(["dual:check", "The hook changed this file", "effect/Match"], (words) =>
+        O.getOrElse(Str.indexOf(words)(said), () => -1)
+      )
+      expect(A.every(at, (index) => index >= 0)).toBe(true)
+      expect(at).toEqual(A.sort(at, Order.Number))
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => line.outcome)).toEqual(["Refused"])
+      expect(A.flatMap(lines, (line) => A.take(countsOf(line), 1))).toEqual([["hazards", 1, 0]])
+      expect(A.some(A.flatMap(lines, countsOf), ([, , refused]) => refused > 0)).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "says nothing for a .md file, leaves it as written, and records a call that judged nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* planted({ "notes.md": "#   notes\n" })
+      const record = yield* recordFile()
+      const ran = yield* hooked({
+        hook: "edit",
+        stdin: edit(path.join(folder, "notes.md")),
+        env: { BEEP_EDIT_HOOK_RECORD: record }
+      })
+      silent(ran)
+      const text = yield* fs.readFileString(path.join(folder, "notes.md"))
+      expect(text).toBe("#   notes\n")
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
+        ["Skipped", "NotRun", O.none(), []]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "appends one line a call, and ends as before when its record cannot be written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const folder = yield* planted({
+        "good.ts": `${header}export const one = 1\n`,
+        "fixed.ts": `${header}${hazardBody}`
+      })
+      const record = yield* recordFile()
+      const twice = yield* Effect.forEach(
+        ["good.ts", "good.ts"],
+        (name) =>
+          hooked({ hook: "edit", stdin: edit(path.join(folder, name)), env: { BEEP_EDIT_HOOK_RECORD: record } }),
+        { concurrency: 1 }
+      )
+      A.forEach(twice, silent)
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Passed"])
+      const unwritable = yield* hooked({
+        hook: "edit",
+        stdin: edit(path.join(folder, "fixed.ts")),
+        env: { BEEP_EDIT_HOOK_RECORD: folder }
+      })
+      assertSuccess(unwritable.ended, undefined)
+      expect([unwritable.err, Str.startsWith("The hook changed this file")(hintOf(unwritable.out))]).toEqual([[], true])
+      const fixed = yield* fs.readFileString(path.join(folder, "fixed.ts"))
+      expect(Str.includes("// hazard:")(fixed)).toBe(true)
     }, Effect.scoped)
   )
 })

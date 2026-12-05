@@ -1,7 +1,8 @@
 /**
- * `hook edit`'s one read, format and write (`writtenOnce`) and the deadline its laws run under. The one thing not to
- * break: the file is written once, only when the formatted text differs and the file still holds, byte for byte, what
- * was read; a byte order mark is kept and never given to oxfmt; a file that is not UTF-8 is left alone.
+ * `hook edit`'s one read, fix, format and write (`writtenOnce`) and the deadline its laws run under. The one thing not
+ * to break: the file is written once, only when the text changed and the file still holds, byte for byte, what was
+ * read; a byte order mark is kept and never given to oxfmt; a file that is not UTF-8 is left alone; a fixing that
+ * stops, dies or cannot read the text leaves the file formatted only, and a law's ledger keeps that law's fix away.
  *
  * @packageDocumentation
  */
@@ -19,11 +20,16 @@ import * as TestClock from "effect/testing/TestClock"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { ImportRepairs } from "../src/commands/Fix/ImportRepairs.service.ts"
+import { leftAsIs } from "../src/commands/Fix/SafeFixes.rules.ts"
 import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
+import type { EditDone } from "../src/commands/Hook/EditOnce.schema.ts"
+import { editNotice } from "../src/commands/Hook/EditOnce.schema.ts"
 import type { EditFixes } from "../src/commands/Hook/EditOnce.task.ts"
 import { EDIT_HOOK_DEADLINE, withinDeadline, writtenOnce } from "../src/commands/Hook/EditOnce.task.ts"
 import type { EditWrite } from "../src/commands/Hook/Hook.schema.ts"
-import { inTree } from "./support/tree.ts"
+import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
+import { exportsLaw, lets, stopping } from "./support/toyLaws.ts"
+import { inGitTree, inTree } from "./support/tree.ts"
 
 /** This checkout's oxfmt, for the case that needs the real formatter and its configuration. */
 const realOxfmt = new URL("../../../../../node_modules/.bin/oxfmt", import.meta.url).pathname
@@ -154,6 +160,155 @@ describe("the deadline of hook edit's laws", () => {
       assertNone(late)
       const quick = yield* withinDeadline(Effect.succeed(O.some("said")))
       assertSome(quick, "said")
+    })
+  )
+})
+
+/** The file the fixing cases edit: code in a package's source, which every law of the test reads. */
+const stageFile = "packages/x/src/a.ts"
+
+/** `writtenOnce` on `stageFile` with `input.fixes`, `input.oxfmt` the checkout's formatter: what it did, and the text after. */
+const writtenWith = Effect.fn("EditOnceTest.writtenWith")(function* (input: {
+  readonly oxfmt: string
+  readonly fixes: EditFixes
+}): Effect.fn.Return<readonly [EditDone, string], RepoError, Repo> {
+  const repo = yield* Repo
+  const bin = repo.join(repo.root, "node_modules", ".bin", "oxfmt")
+  yield* repo.write(bin, input.oxfmt)
+  yield* repo.run("chmod", ["+x", bin])
+  const file = repo.join(repo.root, stageFile)
+  const done = yield* writtenOnce({ edited: { file, root: repo.root }, fixes: input.fixes })
+  const text = yield* repo.text(file)
+  return [done, text] as const
+})
+
+/** The safe fixes of `specs`, guarded, and no import repair. */
+const fixesOf = (specs: ReadonlyArray<ListedSpec>): EditFixes =>
+  Layer.merge(SafeFixes.layerOf(specs), ImportRepairs.layerNone)
+
+/** Safe fixes that write `stageFile` while they run, as another edit would, and then give `let a = 1`. */
+const writesTheFileWhileFixing: EditFixes = Layer.merge(
+  Layer.effect(
+    SafeFixes,
+    Effect.map(Repo.use(Effect.succeed), (repo) =>
+      SafeFixes.of({
+        fixFile: () =>
+          repo
+            .write(repo.join(repo.root, stageFile), "changed\n")
+            .pipe(Effect.orDie, Effect.as(leftAsIs("let a = 1\n")))
+      })
+    )
+  ),
+  ImportRepairs.layerNone
+)
+
+/** Safe fixes that die on every file, as a fix that throws past the runner would. */
+const dying: EditFixes = Layer.merge(
+  Layer.succeed(SafeFixes, SafeFixes.of({ fixFile: () => Effect.die("a fix that throws") })),
+  ImportRepairs.layerNone
+)
+
+/** What a stage's outcome says, as the case compares it. */
+const sayingOf = (done: EditDone) => ({
+  written: done.written,
+  fixEnd: done.fixEnd,
+  fixed: A.map(done.fixed, ({ law, places }) => [law, places] as const),
+  repaired: done.repaired,
+  failed: done.failed,
+  noticed: O.isSome(editNotice(done))
+})
+
+// The Effect package, written in two halves so the imports law does not read this file's fixtures as its imports.
+const effectPackage = "effect"
+
+describe("hook edit's fixing, before it formats", () => {
+  it.effect(
+    "writes a law's fixes and the formatting once, and says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const [done, text] = yield* inTree(
+        { [stageFile]: "var a=1\n" },
+        writtenWith({ oxfmt: spacesTheAssignment, fixes: fixesOf([lets]) })
+      )
+      expect([sayingOf(done), text]).toEqual([
+        { written: "Written", fixEnd: "Settled", fixed: [["lets", 1]], repaired: [], failed: [], noticed: true },
+        "let a = 1\n"
+      ])
+      assertSome(
+        editNotice(done),
+        "The hook changed this file after your edit: it applied the safe fixes of lets (1 place) and formatted it. The file on disk now differs from what you wrote, so read it before your next edit."
+      )
+    })
+  )
+
+  it.effect(
+    "repairs an import of the Effect package's root to its module's own path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const tree = {
+        [`node_modules/${effectPackage}/package.json`]: "{}\n",
+        [`node_modules/${effectPackage}/dist/Option.js`]: "\n",
+        [`node_modules/${effectPackage}/dist/Function.d.ts`]: "\n",
+        [stageFile]: `import { Option } from "${effectPackage}"\n\nexport const none = Option.none()\n`
+      }
+      const [done, text] = yield* inGitTree(
+        tree,
+        writtenWith({ oxfmt: echoes, fixes: Layer.merge(SafeFixes.layerOf([]), ImportRepairs.layer) })
+      )
+      expect([sayingOf(done), text]).toEqual([
+        { written: "Written", fixEnd: "Settled", fixed: [], repaired: ["Effect"], failed: [], noticed: true },
+        `import * as O from "${effectPackage}/Option"\n\nexport const none = O.none()\n`
+      ])
+    })
+  )
+
+  it.effect(
+    "leaves a file a law's ledger holds to that law, and still writes another law's fix",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const ledgered: ListedSpec = { ...lets, ledger: O.some("ledgers/lets.json") }
+      const tree = { "ledgers/lets.json": `{\n  "${stageFile}": 2\n}\n`, [stageFile]: "var a = 1\n" }
+      const [done, text] = yield* inTree(tree, writtenWith({ oxfmt: echoes, fixes: fixesOf([ledgered, exportsLaw]) }))
+      expect([sayingOf(done), text]).toEqual([
+        { written: "Written", fixEnd: "Settled", fixed: [["exports", 1]], repaired: [], failed: [], noticed: true },
+        "export var a = 1\n"
+      ])
+    })
+  )
+
+  it.effect.each([
+    { case: "a fix that stops", fixes: fixesOf([stopping, lets]), fixEnd: "Erred", failed: ["stopping"] },
+    { case: "fixing that dies", fixes: dying, fixEnd: "Erred", failed: [] }
+  ])(
+    "formats only, counted, after $case",
+    Effect.fnUntraced(function* ({ fixes, fixEnd, failed }): Effect.fn.Return<void, RepoError> {
+      const [done, text] = yield* inTree(
+        { [stageFile]: "var a=1\n" },
+        writtenWith({ oxfmt: spacesTheAssignment, fixes })
+      )
+      expect([sayingOf(done), text]).toEqual([
+        { written: "Written", fixEnd, fixed: [], repaired: [], failed, noticed: false },
+        "var a = 1\n"
+      ])
+    })
+  )
+
+  it.effect(
+    "writes nothing when the file changed on disk while the fixes ran",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const [done, text] = yield* inTree(
+        { [stageFile]: "var a = 1\n" },
+        writtenWith({ oxfmt: echoes, fixes: writesTheFileWhileFixing })
+      )
+      expect([done.written, text, O.isSome(editNotice(done))]).toEqual(["ChangedUnder", "changed\n", false])
+    })
+  )
+
+  it.effect(
+    "leaves a file it cannot read alone, its fixing counted as unreadable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const [done, text] = yield* inTree(
+        { [stageFile]: "var = ;\n" },
+        writtenWith({ oxfmt: echoes, fixes: fixesOf([lets]) })
+      )
+      expect([done.written, done.fixEnd, text]).toEqual(["Kept", "Unreadable", "var = ;\n"])
     })
   )
 })
