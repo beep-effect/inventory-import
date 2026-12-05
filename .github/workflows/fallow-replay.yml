@@ -12,18 +12,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - pr: 1087
-            merge: df66b9fa8ccacaa92d4753d133167ac233d558c5
-            base: e5d81f6f08c6f0797cf211f09965449a96105c8b
+          - pr: 1149
+            merge: ecfb748b05e2eb5b1984767bd01e699091ab9079
+            base: 9b12f118c44ffa2425971a3b93838334159b5378
+          - pr: 1206
+            merge: c3b86234a98a3d2b92e007e2f13530c8d19293b9
+            base: 4f2dcefc4d759f4aebede628651d8b6055a31522
           - pr: 1204
-            merge: c25733b3e1640e68226a8b8aa0dd363e2cf44991
+            merge: 63743f0ae81ad5394088d2569373f98b4ac89f88
             base: 6c7d088235190ca2353e8d8cc4a7c160b114a72c
-          - pr: 1167
-            merge: 48882bd29146127252b0976744cf13ffe492e91e
-            base: 2d13eef87339f62083e1434f4e442fd1033c370c
-          - pr: 1198
-            merge: fa0b44f1b4e7cd889d954ee6c642f5b6c2d55604
-            base: c620816634a0915773f77d8d2ca3d95dea181310
     steps:
       - uses: actions/checkout@v4
         with:
