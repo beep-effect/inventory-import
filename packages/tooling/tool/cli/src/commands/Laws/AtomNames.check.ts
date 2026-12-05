@@ -48,7 +48,13 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
+import {
+  codeFiles,
+  ledgerFindingLines,
+  ledgerLawCases,
+  standingFindingFields,
+  unreadFindingCase
+} from "./internal/listed.ts"
 import { isUiFile, uiPackages } from "./internal/uiPackages.ts"
 
 /**
@@ -84,11 +90,7 @@ export const AtomNamesFinding = S.TaggedUnion({
     fault: AtomNameFault.pipe(S.annotateKey({ description: "What is wrong with the name" })),
     instead: S.String.pipe(S.annotateKey({ description: "The name to write instead" }))
   },
-  Standing: {
-    file: S.String.pipe(S.annotateKey({ description: "A listed file whose number of names moved" })),
-    standing: Standing.pipe(S.annotateKey({ description: "How its number stands against the ledger's" })),
-    ...standingFindingFields()
-  },
+  Standing: standingFindingFields("A listed file whose number of names moved"),
   Unread: unreadFindingCase()
 }).pipe(
   $I.annotate("AtomNamesFinding", {
@@ -153,9 +155,7 @@ export const atomNamesSentence: (finding: AtomNamesFinding) => Line = AtomNamesF
   Unheld: () => err(`atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
   Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
   At: ({ place, ...at }) => err(`${place}  ${insteadOf(at)}`),
-  Standing: ({ file, words }) => err(`${file}  ${words}`),
-  Ledger: ({ said }) => err(said),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
+  ...ledgerFindingLines
 })
 
 /** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */

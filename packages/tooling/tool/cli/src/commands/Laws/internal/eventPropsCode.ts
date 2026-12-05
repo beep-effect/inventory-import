@@ -51,6 +51,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -59,10 +60,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
-import { child, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
+import { child, nameOf, nodes, readProgram, syntaxNodeTypes } from "./tryCode.ts"
 import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
 
 /**
@@ -491,13 +492,9 @@ export const readEventProps = (input: { readonly file: string; readonly source: 
   const lineAt = linesOf(source)
   const unreadAt = (stopped: Stopped): EventPropsRead =>
     LawRead.Stopped({ line: lineAt(stopped.at), unread: stopped.unread })
-  // The scan before parsing answers at its own edge: a place it stopped, or nothing.
-  const refused = O.fromUndefinedOr(unreadable(source))
-  if (O.isSome(refused)) return unreadAt(refused.value)
-  const whole = parsedAs({ file, source })
-  if (O.isSome(whole.failed)) return unreadAt(whole.failed.value)
-  if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
-  const program = whole.program.value
+  const whole = readProgram({ file, source })
+  if (Result.isFailure(whole)) return unreadAt(whole.failure)
+  const program = whole.success.program
   const body = nodes(program["body"])
   const declared = declaredTypesOf(body)
   const { judge, propsMembers } = judgeIn({ declared, atoms: atomNamesOf(body) })

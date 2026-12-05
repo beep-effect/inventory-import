@@ -571,7 +571,7 @@ Write secrets directly to 1Password and print their receipts.
 | `bun run beep secrets generate-password` | Generate and store a password in 1Password, then print its receipt after read-back. |
 | `bun run beep secrets import-qr` | Store a TOTP enrollment QR from a local image, then print its receipt after read-back. |
 | `bun run beep secrets mint-github` | Mint a GitHub App installation token for one repository with read-only metadata access, then store and verify it in 1Password. |
-| `bun run beep secrets paste` | Accept one copy and paste in a disposable browser and masked KDE dialog, then print its receipt. |
+| `bun run beep secrets paste` | Accept one copy and paste on a private display in a masked KDE dialog, then print its receipt. |
 
 ### `bun run beep scripts`
 
@@ -654,6 +654,7 @@ Sign-in's tables
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
+| `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
 | `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |

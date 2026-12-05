@@ -750,6 +750,30 @@ workstationTests("infra setup: the previews' password", (it) => {
   )
 
   it.effect(
+    "the explicitly named vault supplies both the item lookup and the recorded reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const vault = "vaultbbbbbbbbbbbbbbbbbbbb2"
+      const item = "itemaaaaaaaaaaaaaaaaaaaaa7"
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        vaults: [
+          { id: "vaultaaaaaaaaaaaaaaaaaaaa1", name: "First" },
+          { id: vault, name: "Deploys" }
+        ],
+        items: [{ id: item, title: previewPasswordItem, additional_information: secret }]
+      })
+      const result = yield* run(w, options({ sizes: ["staging"], vault: O.some("Deploys") }), {})
+      expect(result.stopped).toEqual(O.none())
+      expect(A.filter(w.current.log, Str.startsWith("ask: op item list"))).toEqual([
+        `ask: op item list --vault ${vault} --format json`
+      ])
+      expect(result.env).toContain(`PREVIEW_TEST_ACCOUNT_PASSWORD=op://${vault}/${item}/password`)
+      expect(A.filter(w.current.log, Str.startsWith("quiet: op item create"))).toEqual([])
+    })
+  )
+
+  it.effect(
     "an item that is there is used, not made again; a reference that is there asks 1Password nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const there = world({
