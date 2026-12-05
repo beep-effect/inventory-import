@@ -104,7 +104,42 @@ const changeColumn: {
  * @category combinators
  */
 export const hideColumn: {
+  /**
+   * Data-last: the column first, for a pipe from the view.
+   *
+   * **Example** (Hide a column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { hideColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(pipe(view, hideColumn(name)).columns, (column) => column.hidden) // => [false, true]
+   * ```
+   */
   (property: PropertyApiName): (view: TableView) => TableView
+  /**
+   * Data-first: the view and the column.
+   *
+   * **Example** (A hidden column stays hidden)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { hideColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(hideColumn(hideColumn(view, name), name).columns, (column) => column.hidden) // => [false, true]
+   * ```
+   */
   (view: TableView, property: PropertyApiName): TableView
 } = dual(2, (view: TableView, property: PropertyApiName): TableView =>
   changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: true }))
@@ -116,7 +151,46 @@ export const hideColumn: {
  * @category combinators
  */
 export const chooseFormat: {
+  /**
+   * Data-last: the column and the format first, for a pipe from the view.
+   *
+   * **Example** (Back to the column's own format)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { chooseFormat } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(pipe(view, chooseFormat(name, O.none())).columns, (column) => column.format) // => [O.none(), O.none()]
+   * ```
+   */
   (property: PropertyApiName, format: O.Option<FormatChoiceId>): (view: TableView) => TableView
+  /**
+   * Data-first: the view, the column and the format.
+   *
+   * **Example** (Choose a format by its id)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { chooseFormat } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const upper = FormatChoiceId.make("upper")
+   * A.map(chooseFormat(view, name, O.some(upper)).columns, (column) => column.format) // => [O.none(), O.some(upper)]
+   * ```
+   */
   (view: TableView, property: PropertyApiName, format: O.Option<FormatChoiceId>): TableView
 } = dual(3, (view: TableView, property: PropertyApiName, format: O.Option<FormatChoiceId>): TableView =>
   changeColumn(view, property, (column) => ColumnView.make({ ...column, format }))
@@ -128,7 +202,45 @@ export const chooseFormat: {
  * @category combinators
  */
 export const chooseTotal: {
+  /**
+   * Data-last: the column and the calculation first, for a pipe from the view.
+   *
+   * **Example** (Total a column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { chooseTotal } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(pipe(view, chooseTotal(sku, O.some("Count"))).columns, (column) => column.total) // => [O.some("Count"), O.none()]
+   * ```
+   */
   (property: PropertyApiName, total: O.Option<Calculation>): (view: TableView) => TableView
+  /**
+   * Data-first: the view, the column and the calculation.
+   *
+   * **Example** (None leaves the totals row empty under it)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { chooseTotal } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const counted = chooseTotal(view, sku, O.some("Count"))
+   * A.map(chooseTotal(counted, sku, O.none()).columns, (column) => column.total) // => [O.none(), O.none()]
+   * ```
+   */
   (view: TableView, property: PropertyApiName, total: O.Option<Calculation>): TableView
 } = dual(3, (view: TableView, property: PropertyApiName, total: O.Option<Calculation>): TableView =>
   changeColumn(view, property, (column) => ColumnView.make({ ...column, total }))
@@ -156,7 +268,40 @@ export const switchTypeIcons = (view: TableView): TableView => TableView.make({ 
  * @category combinators
  */
 export const groupRowsBy: {
+  /**
+   * Data-last: the grouping columns first, for a pipe from the view.
+   *
+   * **Example** (Group by one column)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { groupRowsBy } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * pipe(view, groupRowsBy([sku])).groupBy // => [sku]
+   * ```
+   */
   (groupBy: ReadonlyArray<PropertyApiName>): (view: TableView) => TableView
+  /**
+   * Data-first: the view and the grouping columns.
+   *
+   * **Example** (A new grouping opens every group)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { groupRowsBy, toggleGroup } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * groupRowsBy(toggleGroup(view, ["Each"]), [name]).closed // => []
+   * ```
+   */
   (view: TableView, groupBy: ReadonlyArray<PropertyApiName>): TableView
 } = dual(2, (view: TableView, groupBy: ReadonlyArray<PropertyApiName>): TableView =>
   TableView.make({ ...view, groupBy: A.dedupe(groupBy), closed: [] })
@@ -169,7 +314,40 @@ export const groupRowsBy: {
  * @category combinators
  */
 export const toggleGroupBy: {
+  /**
+   * Data-last: the column first, for a pipe from the view.
+   *
+   * **Example** (Group by a heading, then take it out)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { toggleGroupBy } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * pipe(view, toggleGroupBy(name), toggleGroupBy(name)).groupBy // => []
+   * ```
+   */
   (property: PropertyApiName): (view: TableView) => TableView
+  /**
+   * Data-first: the view and the column.
+   *
+   * **Example** (A column is added as the innermost grouping)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { toggleGroupBy } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * toggleGroupBy(toggleGroupBy(view, sku), name).groupBy // => [sku, name]
+   * ```
+   */
   (view: TableView, property: PropertyApiName): TableView
 } = dual(2, (view: TableView, property: PropertyApiName): TableView =>
   groupRowsBy(
@@ -194,7 +372,40 @@ const samePath: {
  * @category predicates
  */
 export const isClosed: {
+  /**
+   * Data-last: the group's path first, for a check asked of each view.
+   *
+   * **Example** (Ask of a group's row)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { isClosed, toggleGroup } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const eachClosed = isClosed(["Each"])
+   * eachClosed(toggleGroup(view, ["Each"])) // => true
+   * ```
+   */
   (path: GroupPath): (view: TableView) => boolean
+  /**
+   * Data-first: the view and the group's path.
+   *
+   * **Example** (Every group starts open)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { isClosed } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * isClosed(view, ["Each"]) // => false
+   * ```
+   */
   (view: TableView, path: GroupPath): boolean
 } = dual(2, (view: TableView, path: GroupPath): boolean => A.some(view.closed, (closed) => samePath(closed, path)))
 
@@ -204,7 +415,40 @@ export const isClosed: {
  * @category combinators
  */
 export const toggleGroup: {
+  /**
+   * Data-last: the group's path first, for a pipe from the view.
+   *
+   * **Example** (Close a group)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { toggleGroup } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * pipe(view, toggleGroup(["Each"])).closed // => [["Each"]]
+   * ```
+   */
   (path: GroupPath): (view: TableView) => TableView
+  /**
+   * Data-first: the view and the group's path.
+   *
+   * **Example** (Open it again)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { toggleGroup } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * toggleGroup(toggleGroup(view, ["Each"]), ["Each"]).closed // => []
+   * ```
+   */
   (view: TableView, path: GroupPath): TableView
 } = dual(2, (view: TableView, path: GroupPath): TableView =>
   TableView.make({
@@ -221,7 +465,42 @@ export const toggleGroup: {
  * @category combinators
  */
 export const toggleColumn: {
+  /**
+   * Data-last: the column first, for a pipe from the view.
+   *
+   * **Example** (Untick a column in the View list)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { toggleColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(pipe(view, toggleColumn(sku)).columns, (column) => column.hidden) // => [true, false]
+   * ```
+   */
   (property: PropertyApiName): (view: TableView) => TableView
+  /**
+   * Data-first: the view and the column.
+   *
+   * **Example** (Tick it again)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { toggleColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(toggleColumn(toggleColumn(view, sku), sku).columns, (column) => column.hidden) // => [false, false]
+   * ```
+   */
   (view: TableView, property: PropertyApiName): TableView
 } = dual(2, (view: TableView, property: PropertyApiName): TableView =>
   changeColumn(view, property, (column) => ColumnView.make({ ...column, hidden: !column.hidden }))
@@ -386,7 +665,38 @@ export const groupByPin = (view: TableView): TableView =>
  * @category predicates
  */
 export const heldByDefinition: {
+  /**
+   * Data-last: the column first, for a check asked of the view the table opened with.
+   *
+   * **Example** (A column the definition holds at the start)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { heldByDefinition } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const base = TableView.make({ columns: [ColumnView.make({ property: sku, pin: "Start" })] })
+   * heldByDefinition(sku)(base) // => true
+   * ```
+   */
   (property: PropertyApiName): (base: TableView) => boolean
+  /**
+   * Data-first: the view the table opened with and the column.
+   *
+   * **Example** (A column held nowhere)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { heldByDefinition } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * heldByDefinition(view, name) // => false
+   * ```
+   */
   (base: TableView, property: PropertyApiName): boolean
 } = dual(2, (base: TableView, property: PropertyApiName): boolean =>
   A.some(base.columns, (column) => column.property === property && !ColumnPin.is.None(column.pin))
@@ -406,7 +716,42 @@ const indexOf: {
  * @category getters
  */
 export const moveTarget: {
+  /**
+   * Data-last: the view the table opened with, the column and the side first, for a pipe from the view.
+   *
+   * **Example** (The first column has nothing to its left)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { moveTarget } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * pipe(view, moveTarget(view, sku, "Left")) // => O.none()
+   * ```
+   */
   (base: TableView, property: PropertyApiName, side: MoveSide): (view: TableView) => O.Option<number>
+  /**
+   * Data-first: the view, the view the table opened with, the column and the side.
+   *
+   * **Example** (Swap with the column to the left)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { moveTarget } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * moveTarget(view, view, name, "Left") // => O.some(0)
+   * ```
+   */
   (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<number>
 } = dual(4, (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<number> =>
   O.flatMap(indexOf(view, property), (at) => {
@@ -432,7 +777,43 @@ export const moveTarget: {
  * @category combinators
  */
 export const moveColumn: {
+  /**
+   * Data-last: the view the table opened with, the column and the side first, for a pipe from the view.
+   *
+   * **Example** (Move a column right)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { moveColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * O.map(pipe(view, moveColumn(view, sku, "Right")), (moved) => A.map(moved.columns, (column) => column.property)) // => O.some([name, sku])
+   * ```
+   */
   (base: TableView, property: PropertyApiName, side: MoveSide): (view: TableView) => O.Option<TableView>
+  /**
+   * Data-first: the view, the view the table opened with, the column and the side.
+   *
+   * **Example** (The last column cannot move right)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { moveColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * moveColumn(view, view, name, "Right") // => O.none()
+   * ```
+   */
   (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<TableView>
 } = dual(4, (view: TableView, base: TableView, property: PropertyApiName, side: MoveSide): O.Option<TableView> =>
   O.flatMap(indexOf(view, property), (at) =>
@@ -741,7 +1122,30 @@ export const widthRange: {
  * @category combinators
  */
 export const clampWidth: {
+  /**
+   * Data-last: the range first, for a pipe from a dragged width.
+   *
+   * **Example** (Make a dragged width whole)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { clampWidth } from "@inventory/data-table/TableView.rules"
+   *
+   * pipe(120.6, clampWidth([48, 800])) // => 121
+   * ```
+   */
   (range: readonly [number, number]): (pixels: number) => number
+  /**
+   * Data-first: the width and the range.
+   *
+   * **Example** (A width below the least)
+   *
+   * ```ts
+   * import { clampWidth } from "@inventory/data-table/TableView.rules"
+   *
+   * clampWidth(30, [48, 800]) // => 48
+   * ```
+   */
   (pixels: number, range: readonly [number, number]): number
 } = dual(2, (pixels: number, [least, most]: readonly [number, number]): number =>
   Num.clamp(Math.round(pixels), { minimum: least, maximum: Num.max(least, most) })
@@ -754,7 +1158,44 @@ export const clampWidth: {
  * @category combinators
  */
 export const resizeColumn: {
+  /**
+   * Data-last: the column, the width and the room first, for a pipe from the view.
+   *
+   * **Example** (Size a column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { resizeColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(pipe(view, resizeColumn(name, 200, 1200)).columns, (column) => column.width) // => [O.none(), O.some(200)]
+   * ```
+   */
   (property: PropertyApiName, pixels: number, room: number): (view: TableView) => TableView
+  /**
+   * Data-first: the view, the column, the width and the room.
+   *
+   * **Example** (A width past the most is held to 800)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { resizeColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(resizeColumn(view, name, 900, 2000).columns, (column) => column.width) // => [O.none(), O.some(800)]
+   * ```
+   */
   (view: TableView, property: PropertyApiName, pixels: number, room: number): TableView
 } = dual(4, (view: TableView, property: PropertyApiName, pixels: number, room: number): TableView =>
   changeColumn(view, property, (column) =>
@@ -769,7 +1210,46 @@ export const resizeColumn: {
  * @category combinators
  */
 export const resetWidth: {
+  /**
+   * Data-last: the view the table opened with and the column first, for a pipe from the view.
+   *
+   * **Example** (Reset a sized column)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { resetWidth, resizeColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const sized = resizeColumn(view, name, 200, 1200)
+   * A.map(pipe(sized, resetWidth(view, name)).columns, (column) => column.width) // => [O.none(), O.none()]
+   * ```
+   */
   (base: TableView, property: PropertyApiName): (view: TableView) => TableView
+  /**
+   * Data-first: the view, the view the table opened with and the column.
+   *
+   * **Example** (Another column's width is kept)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { resetWidth, resizeColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const sized = resizeColumn(view, name, 200, 1200)
+   * A.map(resetWidth(sized, view, sku).columns, (column) => column.width) // => [O.none(), O.some(200)]
+   * ```
+   */
   (view: TableView, base: TableView, property: PropertyApiName): TableView
 } = dual(3, (view: TableView, base: TableView, property: PropertyApiName): TableView =>
   changeColumn(view, property, (column) =>
@@ -799,7 +1279,40 @@ const layoutOf = (column: ColumnView): string =>
  * @category predicates
  */
 export const laidOutApart: {
+  /**
+   * Data-last: the view the table opened with first, for a check asked of each view.
+   *
+   * **Example** (A sized column lays the view out apart)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { laidOutApart, resizeColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const apart = laidOutApart(view)
+   * apart(resizeColumn(view, name, 200, 1200)) // => true
+   * ```
+   */
   (base: TableView): (view: TableView) => boolean
+  /**
+   * Data-first: the view and the view the table opened with.
+   *
+   * **Example** (Hiding a column is not the layout)
+   *
+   * ```ts
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { hideColumn, laidOutApart } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * laidOutApart(hideColumn(view, name), view) // => false
+   * ```
+   */
   (view: TableView, base: TableView): boolean
 } = dual(
   2,
@@ -815,7 +1328,44 @@ export const laidOutApart: {
  * @category combinators
  */
 export const resetColumns: {
+  /**
+   * Data-last: the view the table opened with first, for a pipe from the view.
+   *
+   * **Example** (Reset the order and the widths)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import * as O from "effect/Option"
+   * import { pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { moveColumn, resetColumns, resizeColumn } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * const moved = O.getOrElse(moveColumn(resizeColumn(view, name, 200, 1200), view, name, "Left"), () => view)
+   * A.map(pipe(moved, resetColumns(view)).columns, (column) => column.property) // => [sku, name]
+   * ```
+   */
   (base: TableView): (view: TableView) => TableView
+  /**
+   * Data-first: the view and the view the table opened with.
+   *
+   * **Example** (A hidden column stays hidden)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { hideColumn, resetColumns } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * A.map(resetColumns(hideColumn(view, name), view).columns, (column) => column.hidden) // => [false, true]
+   * ```
+   */
   (view: TableView, base: TableView): TableView
 } = dual(2, (view: TableView, base: TableView): TableView =>
   TableView.make({
@@ -905,7 +1455,41 @@ const placeLast = Order.make<O.Option<number>>((self, that) =>
  * @category combinators
  */
 export const inViewOrder: {
+  /**
+   * Data-last: the view and how each thing names its column first, for a pipe from the things.
+   *
+   * **Example** (Order a menu's fields as the table draws them)
+   *
+   * ```ts
+   * import { identity, pipe } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { inViewOrder } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * pipe(["name", "sku"], inViewOrder(view, identity)) // => ["sku", "name"]
+   * ```
+   */
   <A>(view: TableView, nameOf: (item: A) => string): (items: ReadonlyArray<A>) => ReadonlyArray<A>
+  /**
+   * Data-first: the things, the view and how each thing names its column.
+   *
+   * **Example** (A thing with no column comes last)
+   *
+   * ```ts
+   * import { identity } from "effect/Function"
+   * import { PropertyApiName } from "@beep/table-schema/Identifier"
+   * import { ColumnView, TableView } from "@beep/table-schema/TableView"
+   * import { inViewOrder } from "@inventory/data-table/TableView.rules"
+   *
+   * const sku = PropertyApiName.make("sku")
+   * const name = PropertyApiName.make("name")
+   * const view = TableView.make({ columns: [ColumnView.make({ property: sku }), ColumnView.make({ property: name })] })
+   * inViewOrder(["cost", "name", "sku"], view, identity) // => ["sku", "name", "cost"]
+   * ```
+   */
   <A>(items: ReadonlyArray<A>, view: TableView, nameOf: (item: A) => string): ReadonlyArray<A>
 } = dual(3, <A>(items: ReadonlyArray<A>, view: TableView, nameOf: (item: A) => string): ReadonlyArray<A> =>
   A.map(
