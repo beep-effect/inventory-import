@@ -24,7 +24,7 @@ export const passkeysOpen = Atom.make(false)
  *
  * @category constants
  */
-export const passkeySettings = perKey((_member: string) => {
+export const passkeySettingsOf = perKey((_member: string) => {
   const list = Atom.make(() => memberPasskeys.list)
   return {
     list,

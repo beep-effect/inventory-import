@@ -12,7 +12,6 @@ import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -35,13 +34,8 @@ import {
   shapeOf
 } from "./effectImportsJudge.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import { child, children, isNode, nameOf, nodes, syntaxNodeTypes, typeIs, stringField as text } from "./tryCode.ts"
 
-/** The string under one key. */
-const text: {
-  (key: string): (node: Node) => O.Option<string>
-  (node: Node, key: string): O.Option<string>
-} = dual(2, (node: Node, key: string): O.Option<string> => O.liftPredicate(node[key], P.isString))
 /**
  * Every node under one, each with its parent, the node first.
  *

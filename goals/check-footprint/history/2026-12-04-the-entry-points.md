@@ -104,3 +104,15 @@ configs), `CheckRoot.test.ts` (the root's lines and the tasks each gives turbo),
 `CheckHistory.test.ts` (the table and the kind filter tell them apart), `CheckRecord.property.test.ts` (`RootRun`
 generates only valid values) and `TurboCache.test.ts` (the Vitest configs the census reads are inputs of the CLI's
 test task).
+
+## Compiler and linter pools
+
+The original workstation recorder saw one tsrs process with 169 threads and one Node oxlint process with 140. A four-core GitHub runner at `742e49ecc` ran each workload three times at each width in alternating order. The table gives the range of peak threads in the named process, with median wall time and CPU seconds for the whole invocation. Typed lint read the same kernel files and produced identical diagnostics in all nine runs. All 27 commands exited zero. [Hosted measurements and JSON](https://github.com/beep-effect/inventory-import/actions/runs/47526424619)
+
+| Workload and observed process | Default threads / wall / CPU (s) | Width 1 | Width 2 |
+| --- | --- | --- | --- |
+| Kernel type-check, tsrs | 10 / 0.209 / 0.432 | 7 / 0.232 / 0.402 | 8 / 0.211 / 0.428 |
+| CLI workspace lint, Node oxlint | 17 / 0.124 / 0.238 | 14 / 0.201 / 0.186 | 15 / 0.145 / 0.214 |
+| Typed kernel lint, tsrs under oxlint | 11 / 0.205 / 0.328 | 4 / 0.258 / 0.237 | 7 / 0.231 / 0.277 |
+
+The workstation check runner passes each compiler task the same per-task worker share it assigns to Vitest. A smaller user-supplied Rayon pool wins. Turbo passes that setting to compiler tasks and the CLI laws which launch oxlint. The CLI supplies oxlint's explicit thread flag for those laws. Node and the compiler also start runtime threads, so the observed process thread counts exceed the worker setting. The four workstation entry points still need their process-list readings.

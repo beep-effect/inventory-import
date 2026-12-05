@@ -1,5 +1,5 @@
 /**
- * `ListMode`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Displays the work list as a rail beside the table or as chips above it.
  *
  * @packageDocumentation
  */

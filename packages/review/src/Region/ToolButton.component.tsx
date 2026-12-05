@@ -1,6 +1,5 @@
 /**
- * The region's own part: an icon button of the table's toolbar.
- * `ReviewRegion.component.tsx` draws it. Moved from `internal/region/ToolButton.tsx`.
+ * Renders an icon button in the review table toolbar.
  *
  * @packageDocumentation
  */

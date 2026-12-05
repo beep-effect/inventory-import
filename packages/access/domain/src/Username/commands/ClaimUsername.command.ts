@@ -4,28 +4,53 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
+
 import * as Domain from "@alchemy.run/domain"
 
 import { Username } from "@inventory/access-contract/Session/values/Username.value"
 import { UserId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
+import type { AccountUsername } from "../AccountUsername.aggregate.ts"
 import { UsernameChanged } from "../UsernameChanged.rejection.ts"
+import type { UsernameClaim } from "../UsernameClaim.aggregate.ts"
 import { UsernameTaken } from "../UsernameTaken.rejection.ts"
-import { AccountUsernameSet } from "../events/AccountUsernameSet.event.ts"
-import { UsernameClaimed } from "../events/UsernameClaimed.event.ts"
+import * as AccountUsernameSet from "../events/AccountUsernameSet.event.ts"
+import * as UsernameClaimed from "../events/UsernameClaimed.event.ts"
 
 /**
  * Give an account its first sign-in name
  *
  * @category models
  */
-export class ClaimUsername extends Domain.Command(
+export class Command extends Domain.Command(
   "ClaimUsername",
   {
     input: { userId: UserId, username: Username },
-    events: [AccountUsernameSet, UsernameClaimed],
+    events: [AccountUsernameSet.Event, UsernameClaimed.Event],
     rejects: [UsernameTaken, UsernameChanged]
   },
   $I.named("ClaimUsername", { description: "Give an account its first sign-in name" })
 ) {}
+
+/**
+ * Reserve the free name and assign it to this account in the same decision.
+ *
+ * @category getters
+ */
+export const decide = ({
+  account,
+  claim
+}: {
+  readonly account: Domain.Decision.Read<typeof AccountUsername>
+  readonly claim: Domain.Decision.Read<typeof UsernameClaim>
+}) => {
+  if (account.state === claim.id && claim.state === account.id) return []
+  if (O.isSome(O.fromNullOr(account.state))) return UsernameChanged.make({})
+  if (O.isSome(O.fromNullOr(claim.state))) return UsernameTaken.make({})
+  return [
+    account.record(AccountUsernameSet.Event.make({ username: claim.id })),
+    claim.record(UsernameClaimed.Event.make({ userId: account.id }))
+  ]
+}

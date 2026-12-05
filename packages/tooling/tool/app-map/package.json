@@ -29,6 +29,7 @@
     "@beep/redaction": "workspace:*",
     "@beep/system-chrome": "workspace:*",
     "@effect/platform-bun": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
     "@noble/hashes": "catalog:",
     "effect": "catalog:",
     "graphql": "16.11.0",

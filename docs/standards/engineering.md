@@ -166,6 +166,14 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   workers, at most the CPUs less one; Vitest's own default is a worker for every CPU but one, 47 to 63 on a 64-CPU
   host. `VITEST_MAX_WORKERS=<n>` and `--maxWorkers=<n>` still win, since Vitest applies both after the config. The
   budget file is not read for a bare run: a config could read a file only with a Promise or `node:fs`.
+  Before starting Turbo, the workstation runner reads available memory and free swap from `/proc/meminfo`.
+  Below 24 GiB available it reports the reading and checks again every five seconds. Above the floor it can lower
+  the shared Turbo task count using a budget of 3 GiB per task. The estimate includes the task's test workers.
+  A caller can set the floor in GiB with `BEEP_MEMORY_FLOOR_GIB`. A hook step uses its push's host budget and
+  waits up to ten minutes. A hosted CI job uses its explicit widths and has no workstation floor by default.
+  The hook runs the checks selected for the prospective merge in a lease-owned clone. Its short temporary
+  directory holds Turbo's restore manifests when the hook replays shared archives. The receipt records each
+  step's replay count and the total for the push. [Publication checks](../publication.md)
   Every such run also leaves a record, on a workstation and on GitHub's runner alike: `bun run check`, `check:changed`, `check run`, `check laws`,
   `check packages`, `check types`, `check proofs`, `bun run test`, `lint` and `build`, `ci preflight` and the pre-push hook (the push and each of its
   steps) append a `Started` and an `Ended` line to `~/.cache/beep/check-records/<host>.ndjson` (`XDG_CACHE_HOME` in

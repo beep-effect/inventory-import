@@ -1,5 +1,5 @@
 /**
- * `FilterId`, as `internal/schema/vocabulary.ts` first wrote it.
+ * Selects the rows to show by status, by rule fixes, or across the whole review.
  *
  * @packageDocumentation
  */

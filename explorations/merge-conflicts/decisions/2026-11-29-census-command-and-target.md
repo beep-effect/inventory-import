@@ -3,6 +3,8 @@ type: Decision
 title: "The census is a command, and the goal is done by its count"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Conflicts/Conflicts.rules.ts#targetLines
 reversal: "Drop the target from the goal's acceptance; the command stays."
 ---
 

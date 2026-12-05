@@ -1,6 +1,6 @@
 /**
  * What the upload screen and its reader worker say to each other, and the sentences each says when the reader fails.
- * Requests cross in the schema's encoded form and are decoded by the worker (`values/ReadRequest.value.ts`). Heads and
+ * Requests cross in the schema's encoded form and are decoded by the worker with `ReadRequest`. Heads and
  * chunks are likewise encoded before the clone and decoded by the page. Both sides are built together; native File
  * values cross through the browser's structured-clone API.
  *

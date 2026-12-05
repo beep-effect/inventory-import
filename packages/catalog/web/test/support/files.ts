@@ -5,9 +5,7 @@ import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.rea
 import { stageTable } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { readSpreadsheet } from "@inventory/catalog-web/Reading/Spreadsheet.rules"
 
-// The sample files as the browser would hold them after the person chose them, and staged as the upload stages
-// them. The files are this package's copies of the app's `public/samples`; a test in the app holds the copies to the
-// originals, byte for byte.
+// The upload fixtures match the samples served by the app byte for byte.
 import { readBytes } from "./fixture.ts"
 
 /** A sample file, as the browser would hold it after the person chose it. */

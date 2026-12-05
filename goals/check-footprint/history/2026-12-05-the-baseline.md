@@ -48,6 +48,12 @@ In the third step turbo ran 215 tasks and replayed none.
   The three runs differ by 34 seconds.
 - **The four at once are inside the warm row.** The record groups the four runs taken at once with the ten taken
   alone, under one name. The longest, 3m 19s, and the most memory, 8.1 GiB for one run, are of the four at once.
+  Matching the recorder's `Started` and `Ended` rows by ID separates these cases. Ten measured loop runs were
+  sequential (IDs `mx9sct1z-u3iy94` through `mx9svrm8-pt4gkd`), and four measured loop runs overlapped each
+  other. Under the exact label `baseline-20261205-node22`, the ten sequential runs had a median of 90.863 s
+  (86.001 to 117.998 s). The concurrent four had a median of 195.2955 s. The ten one-file runs had a median of
+  156.098 s. For the like-for-like comparison in step 13, half the sequential warm median is 45.4315 s, and
+  half the one-file median is 78.049 s. The warm-up runs have their own label.
 - **The failed test run** is one test of the recorder's own (`CheckRecorder.test.ts`, the Ended line when the full
   file cannot be moved aside), which failed once in three; `main` has since mended its order.
 - **The type check's memory** is mostly unseen: a run of two seconds ends before a sample falls while its children
@@ -72,3 +78,7 @@ In the third step turbo ran 215 tasks and replayed none.
 
 A stopped push ended in under ten seconds each time. The baseline's driver took the exit code of the command and
 not what it said, so both passes read as finished; the logs were what showed it.
+
+## Reconstruction of the missing cases
+
+Benjamin chose to reconstruct the three code-push trials and the pair of simultaneous pushes on the pinned pre-change code. The original table above remains the record of what ran on December 4. Add retrospective results under a separate label with the commit, host load and tool versions. [Decision](../../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md)

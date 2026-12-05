@@ -7,8 +7,10 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Str from "effect/String"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import type { GenericEndpointContext, HookEndpointContext } from "@better-auth/core"
 import {
@@ -36,8 +38,9 @@ const enrollmentRefused = () =>
     message: "Confirm your account with a fresh sign-in code before setting up an authenticator."
   })
 
-const requestedAddress = (body: unknown) =>
-  P.hasProperty(body, "email") && P.isString(body.email) ? Str.toLowerCase(body.email) : undefined
+const address = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+const requestedAddress = S.decodeUnknownOption(S.Struct({ email: address }))
+const memberAddress = S.decodeSync(address)
 
 const enrollmentCookie = (ctx: GenericEndpointContext) =>
   ctx.context.createAuthCookie("authenticator_enrollment", { maxAge: 300 })
@@ -50,13 +53,13 @@ const enrollmentRequestId = Effect.fnUntraced(function* (
 ): Effect.fn.Return<string, APIError> {
   const cookie = enrollmentCookie(ctx)
   const identifier = yield* Effect.promise(() => ctx.getSignedCookie(cookie.name, ctx.context.secret))
-  if (!identifier) return yield* Effect.fail(enrollmentRefused())
+  if (!P.isString(identifier) || identifier.length === 0) return yield* Effect.fail(enrollmentRefused())
   return identifier
 })
 
 /** Check the browser binding before the sign-in route consumes the member's email code. */
-const pendingRequest = (ctx: GenericEndpointContext) => (sessionId: string) =>
-  Effect.gen(function* () {
+const pendingRequest = (ctx: GenericEndpointContext) =>
+  Effect.fnUntraced(function* (sessionId: string): Effect.fn.Return<void, APIError> {
     const identifier = yield* enrollmentRequestId(ctx)
     const pending = yield* Effect.promise(() => ctx.context.internalAdapter.findVerificationValue(identifier))
     const now = yield* DateTime.nowAsDate
@@ -64,23 +67,31 @@ const pendingRequest = (ctx: GenericEndpointContext) => (sessionId: string) =>
   })
 
 /** Read the issuing session before either email route can mint a new session cookie. */
+type ConfirmedMember = NonNullable<Awaited<ReturnType<typeof getAuthoritativeSessionFromCtx>>>
+
 const requireMember = createAuthMiddleware((ctx) =>
-  Effect.gen(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    { readonly context: { readonly context: { readonly session: ConfirmedMember } } },
+    APIError
+  > {
     const member = yield* Effect.promise(() => getAuthoritativeSessionFromCtx(ctx))
-    if (!member?.user.emailVerified || Str.toLowerCase(member.user.email) !== requestedAddress(ctx.body))
+    if (
+      member?.user.emailVerified !== true ||
+      !O.exists(requestedAddress(ctx.body), (requested) => requested.email === memberAddress(member.user.email))
+    )
       return yield* Effect.fail(enrollmentRefused())
     if (ctx.path === sendCode && ctx.body.type !== "sign-in") return yield* Effect.fail(enrollmentRefused())
     if (ctx.path === signInWithCode) yield* pendingRequest(ctx)(member.session.id)
     return { context: { context: { session: member } } }
-  }).pipe(hook)
+  })().pipe(hook)
 )
 
 /** Only a successful delivery request for this member starts the enrollment window. */
 const rememberRequest = createAuthMiddleware((ctx) =>
-  Effect.gen(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, APIError> {
     const member = ctx.context.session
     const response = ctx.context.returned
-    if (!member || !P.hasProperty(response, "success") || response.success !== true) return
+    if (member === null || !P.hasProperty(response, "success") || response.success !== true) return
     const identifier = "authenticator-request-" + generateRandomString(32)
     const expiresAt = yield* deadline
     const saved = yield* Effect.promise(() =>
@@ -93,15 +104,15 @@ const rememberRequest = createAuthMiddleware((ctx) =>
     if (!saved) return yield* Effect.fail(enrollmentRefused())
     const cookie = enrollmentCookie(ctx)
     yield* Effect.promise(() => ctx.setSignedCookie(cookie.name, identifier, ctx.context.secret, cookie.attributes))
-  }).pipe(hook)
+  })().pipe(hook)
 )
 
 /** The delivered code established a new session for the member who started enrollment in this browser. */
 const rememberConfirmation = createAuthMiddleware((ctx) =>
-  Effect.gen(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, APIError> {
     const previous = ctx.context.session
     const next = ctx.context.newSession
-    if (!previous || !next || previous.user.id !== next.user.id) return
+    if (previous === null || next === null || previous.user.id !== next.user.id) return
     const cookie = enrollmentCookie(ctx)
     const identifier = yield* enrollmentRequestId(ctx)
     const request = yield* Effect.promise(() => ctx.context.internalAdapter.consumeVerificationValue(identifier))
@@ -115,21 +126,22 @@ const rememberConfirmation = createAuthMiddleware((ctx) =>
     )
     if (!saved) return yield* Effect.fail(enrollmentRefused())
     ctx.setCookie(cookie.name, "", { ...cookie.attributes, maxAge: 0 })
-  }).pipe(hook)
+  })().pipe(hook)
 )
 
 /** Better Auth checks the existing password itself. A passwordless member redeems the fresh session-bound proof. */
 const confirmEnrollment = createAuthMiddleware((ctx) =>
-  Effect.gen(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, APIError> {
     const member = yield* Effect.promise(() => getAuthoritativeSessionFromCtx(ctx))
-    if (!member?.user.emailVerified || member.user.twoFactorEnabled) return yield* Effect.fail(enrollmentRefused())
+    if (member?.user.emailVerified !== true || Boolean(member.user.twoFactorEnabled))
+      return yield* Effect.fail(enrollmentRefused())
     const account = yield* Effect.promise(() => ctx.context.internalAdapter.findCredentialAccount(member.user.id))
-    if (account?.password) return
+    if (Boolean(account?.password)) return
     const proof = yield* Effect.promise(() =>
       ctx.context.internalAdapter.consumeVerificationValue(proofFor(member.session.id))
     )
     if (proof?.value !== member.user.id) return yield* Effect.fail(enrollmentRefused())
-  }).pipe(hook)
+  })().pipe(hook)
 )
 
 const native = twoFactor({

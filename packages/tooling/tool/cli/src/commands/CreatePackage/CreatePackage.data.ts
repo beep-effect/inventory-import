@@ -1,14 +1,12 @@
 /**
- * The files of a new package, by its family (goals/create-package, step 2): what its siblings hold and nothing else.
- * Every package has its licence, its `package.json`, its two TypeScript projects, its vitest config, its identity
- * composer (`src/internal/identity.ts`) and one test that its identity composes, in `test/<Module>/` of its first
- * module where it has module folders (`laws module-folders`) and in `test/` otherwise; a package with module folders
- * also has its first module's data file, `src/<Module>/<Module>.data.ts` (decision of 2026-11-30, "a new module's
- * first file is its data file"), so the module it lists holds a file; a package with screens also has
- * `components.json` and `.oxlintrc.json`, a package that runs in the browser with no screens (the foundation kind
- * `browser`) `.oxlintrc.json` and a TypeScript project with the DOM and no Node types, and a domain the multi-project
- * vitest config and its `turbo.json`. The `package.json` is a value (`manifestOf`), encoded through its schema by the
- * task. A test holds each family's files and manifest keys equal to a sibling's (`test/CreatePackageParity.test.ts`).
+ * Builds the files for a new workspace package from its family and runtime. All packages get a licence, manifest,
+ * TypeScript projects, Vitest configuration, an identity composer and a smoke test.
+ *
+ * **Details**
+ *
+ * Screen packages get component and lint configuration. Browser libraries get DOM types in production and Node
+ * types in tests. Domain packages get separate fast, proof and verification test projects and their Turbo inputs.
+ * Packages organized by module start with a data file and an identity test in the first module.
  *
  * @packageDocumentation
  */
@@ -47,7 +45,7 @@ export interface PackageFile {
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 
-/** The path from a package's folder up to the root: `../../..` for `packages/pricing/domain`. */
+/** Builds one parent traversal per package folder segment to reach the workspace root. */
 const upFrom = (folder: string): string => A.join(A.replicate("..", depthOf(folder)), "/")
 
 const license = lines([
@@ -91,7 +89,7 @@ const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>>
   R.fromEntries(A.map(names, (name) => [name, "catalog:"] as const))
 
 /**
- * A new package's `package.json`: the `beep` block of its family, only `./package.json` exported, the scripts
+ * A new package’s manifest exports only itself. It includes its family’s metadata, the scripts
  * `config-sync` derives for what it holds, the identity kit by `workspace:*` and everything else by `catalog:`.
  *
  * @category getters
@@ -418,10 +416,10 @@ const identity = (target: PackageTarget): PackageFile => ({
 const literal = (text: string): string => `"${Str.replace(/([\\"])/g, "\\$1")(text)}"`
 
 /**
- * The first module's data file, `src/<Module>/<Module>.data.ts`, for a package with module folders (decision of
- * 2026-11-30, "a new module's first file is its data file"): the module's folder must hold a file for `laws
- * module-folders` to pass, and a table of constants is a kind both the web and the review layer hold and invents no
- * UI. Its one constant is the module's name, under a name that is an identifier whatever the module is called.
+ * Seeds the first module with a constant holding its name. This gives web and review packages a source file
+ * without inventing a screen or component.
+ *
+ * decision: 2026-11-30-a-new-modules-first-file-is-its-data-file
  */
 const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
   O.match(moduleOf(target), {
@@ -447,10 +445,8 @@ const moduleData = (target: PackageTarget): ReadonlyArray<PackageFile> =>
   })
 
 /**
- * The package's first test, `test/<Module>/Identity.test.ts` in its first module's folder where it has module folders
- * (every test of such a package sits in one), `test/Identity.test.ts` otherwise; its import climbs from where it sits.
- * Where there is a module, the test also reads its data file's constant, so the file is reached from a test and
- * fallow's audit does not count it as dead code.
+ * Places the identity test in the first module’s test folder when the package declares modules, or directly
+ * in the package’s test folder otherwise. For a module it also checks that the starter constant names that module.
  */
 const smokeTest = (target: PackageTarget): PackageFile => {
   const module = moduleOf(target)

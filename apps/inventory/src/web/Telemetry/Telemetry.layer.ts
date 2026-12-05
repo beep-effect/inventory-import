@@ -1,8 +1,8 @@
 /**
- * THE BROWSER'S TRACES AND LOGS, to the collector when the server says telemetry is on (src/server/Telemetry.layer.ts).
+ * Forwards browser traces and logs to the collector when the server enables telemetry.
  * The browser's one runtime (`appRuntime`) runs with the tracer and logger below, which pass everything
  * on to whatever is plugged in. At start the page asks the server once (`GET /api/otlp/status`); off, nothing more
- * happens. On, the exporters (./Otlp.layer.ts, a chunk of its own) are fetched and plugged in: they post to /api/otlp on this
+ * happens. On, the page loads the separate exporter chunk. Its exporters post to /api/otlp on this
  * origin, which the Worker forwards to the collector, so the page's policy (`connect-src 'self'`) needs nothing new.
  *
  * @packageDocumentation
@@ -50,14 +50,14 @@ const switchingLogger = Logger.make((options) => {
 /**
  * The tracer and logger the browser's runtime runs with: nothing is sent until `startTelemetry` plugs exporters in.
  * Effect's own console logger is kept beside it in development, and Warn and Error lines print in every stage; a
- * defect is reported through `browserReporter` (./Failures.layer.ts). The HTTP client is the one `startTelemetry` asks with.
- * A request gets a span and sends its trace context only once exporters are plugged in (./TraceContext.layer.ts).
+ * defect is reported through `browserReporter`. The HTTP client is the one `startTelemetry` asks with.
+ * A request gets a span and sends its trace context only once the exporters are active.
  *
  * @category layers
  */
 export const browserTelemetry = Layer.mergeAll(
   Layer.succeed(Tracer.Tracer, switchingTracer),
-  // In development Effect's own console logger stays; a deployed stage gets Warn and Error lines only (./Failures.layer.ts).
+  // In development Effect's own console logger stays; a deployed stage gets Warn and Error lines only.
   Logger.layer(import.meta.env.DEV ? [switchingLogger] : [switchingLogger, quietConsole], {
     mergeWithExisting: import.meta.env.DEV
   }),

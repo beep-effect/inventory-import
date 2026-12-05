@@ -1,5 +1,5 @@
 /**
- * `Act`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Records the changes made by one press so the review can undo that press as a single step.
  *
  * @packageDocumentation
  */

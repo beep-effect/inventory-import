@@ -87,7 +87,7 @@ describe("the tab's id, kept under inventory:tab in the tab's own storage", () =
   })
 
   it("reads a kept text that is no v4 UUID as no id, and writes a new one over it", () => {
-    // The tab has only ever written v4 UUIDs here (since 2026-11-20): any other text is no id it made.
+    // The tab has only ever written v4 UUIDs here: any other text is no id it made.
     const tab: Record<string, string> = { "inventory:tab": "tab-1" }
     openTab({ tab, locks: false })
     const registry = AtomRegistry.make()

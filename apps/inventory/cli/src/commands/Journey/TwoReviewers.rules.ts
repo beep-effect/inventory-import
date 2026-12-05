@@ -18,7 +18,12 @@ import { $I } from "../../../../src/internal/identity.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 
 /**
- * `--expect chosen` (the default): the behaviour Benjamin chose. `--expect former`: the pre-cutover group undo.
+ * What both screens must show after the reload
+ *
+ * **Details**
+ *
+ * The default `chosen` expectation keeps a row another reviewer changed. The `former` expectation checks the
+ * earlier behavior that removed the later change with the group fix.
  *
  * @category schemas
  */
@@ -162,8 +167,11 @@ export interface Seen {
 }
 
 /**
- * The sentence said once a group's undo has landed, naming the row Marcus changed (Benjamin, 2026-11-30: "Row 14 was
- * changed by Dana and stays", said after the undo only).
+ * Matches the notice that names Marcus and the retained row after Dana undoes her group fix.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-review-names-who-changed-a-row-on-the-row-and-after-a-group-undo
  *
  * @category constants
  */

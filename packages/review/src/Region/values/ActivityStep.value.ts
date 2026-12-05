@@ -1,5 +1,5 @@
 /**
- * `ActivityStep`, as `internal/schema/activity.ts` first wrote it.
+ * Describes one step in an import run and who carried it out.
  *
  * @packageDocumentation
  */

@@ -1,7 +1,6 @@
 /**
- * What a region has once its table exists: the table's order as an atom, the lines drawn, the stops of "Next
- * problem", and the person's actions. `RegionTable.atoms.ts` makes it into an atom. Moved from
- * `internal/atoms/regionTable.ts`, with the types the root's `ReviewRegion.atoms.ts` gave it.
+ * Builds the review table’s row order, displayed entries, Next problem stops and actions for the person reviewing
+ * it.
  *
  * @packageDocumentation
  */

@@ -40,7 +40,14 @@ const action = S.TaggedUnion({
 const entry = S.TaggedUnion({
   Pending: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
-    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" }))
+    operation: text.pipe(S.annotateKey({ description: "Operation recorded in the journal" })),
+    name: text.pipe(S.annotateKey({ description: "Exact generated name sent for a create" }), S.optionalKey),
+    ids: text.pipe(
+      S.annotateKey({ description: "Selected record identifier" }),
+      S.Array,
+      S.annotateKey({ description: "Existing records selected by the write" }),
+      S.optionalKey
+    )
   },
   Confirmed: {
     requestId: text.pipe(S.annotateKey({ description: "Request correlation identifier" })),
@@ -89,6 +96,11 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
       )
     }).pipe(S.annotateKey({ description: "Independent request and action limits" })),
     capture: S.Struct({
+      recordHosts: text.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({ description: "Allowed hosts whose network traffic may be recorded after sign-in" })
+      ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
       denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
       maskFields: S.Array(text).pipe(S.annotateKey({ description: "Field selectors masked in captures" }))
@@ -192,6 +204,7 @@ export declare namespace Target {
     readonly prefix?: string
     readonly pace: { readonly requestsPerMinute: number; readonly actionIntervalMs: number }
     readonly capture: {
+      readonly recordHosts?: ReadonlyArray<string>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>
@@ -221,7 +234,13 @@ export declare namespace RecordList {
   export interface Encoded {
     readonly target: string
     readonly entries: ReadonlyArray<
-      | { readonly _tag: "Pending"; readonly requestId: string; readonly operation: string }
+      | {
+          readonly _tag: "Pending"
+          readonly requestId: string
+          readonly operation: string
+          readonly name?: string
+          readonly ids?: ReadonlyArray<string>
+        }
       | {
           readonly _tag: "Confirmed"
           readonly requestId: string

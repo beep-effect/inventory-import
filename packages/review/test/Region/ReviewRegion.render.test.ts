@@ -35,25 +35,23 @@ vi.mock("sonner", () => ({ toast: vi.fn() }))
 afterAll(() => vi.unstubAllGlobals())
 
 const h = React.createElement
-const draw = (
-  input: Partial<
-    Pick<
-      ReviewRegionProps,
-      | "activity"
-      | "rows"
-      | "explain"
-      | "history"
-      | "load"
-      | "mode"
-      | "onShowMatching"
-      | "readOnly"
-      | "summary"
-      | "summaryAction"
-    >
-  > & { readonly columns: ReadonlyArray<ReviewColumn> },
-  width = 1600
-) => {
-  const { columns, ...options } = input
+type RenderInput = Partial<
+  Pick<
+    ReviewRegionProps,
+    | "activity"
+    | "rows"
+    | "explain"
+    | "history"
+    | "load"
+    | "mode"
+    | "onShowMatching"
+    | "readOnly"
+    | "summary"
+    | "summaryAction"
+  >
+> & { readonly columns: ReadonlyArray<ReviewColumn> }
+
+const drawAt = ({ width, columns, ...options }: RenderInput & { readonly width: number }) => {
   const registry = AtomRegistry.make({ initialValues: [[windowWidth, width]] })
   onTestFinished(() => registry.dispose())
   const decisions = Atom.make(emptyState)
@@ -73,6 +71,9 @@ const draw = (
     h(RegistryContext.Provider, { value: registry }, h(TooltipProvider, null, region))
   )
 }
+
+const draw = (input: RenderInput) => drawAt({ ...input, width: 1600 })
+const drawPhone = (input: RenderInput) => drawAt({ ...input, width: 390 })
 
 it("shows the embedded title and loading placeholders until its rows arrive", () => {
   const markup = draw({ columns: [], load: LoadState.Loading() })
@@ -149,17 +150,14 @@ it("offers flag explanations when loaded and keeps the caller's renderer idle wh
 })
 
 it("draws the phone queue under its labelled review section and replaces it when the rows fail", () => {
-  const ready = draw({ columns: [] }, 390)
+  const ready = drawPhone({ columns: [] })
   expect(ready).toMatch(/<section[^>]*data-review-region[^>]*aria-labelledby=/)
   expect(ready).toContain('data-queue=""')
   expect(ready).toContain('role="status"')
-  const failed = draw(
-    {
-      columns: [],
-      load: LoadState.Failed({ error: "No lines available.", onRetry: O.some(vi.fn()) })
-    },
-    390
-  )
+  const failed = drawPhone({
+    columns: [],
+    load: LoadState.Failed({ error: "No lines available.", onRetry: O.some(vi.fn()) })
+  })
   expect(failed).toContain("No lines available.")
   expect(failed).toContain("Try again")
   expect(failed).not.toContain('data-queue=""')
@@ -168,10 +166,10 @@ it("draws the phone queue under its labelled review section and replaces it when
 it("keeps activity available during phone loading while flag explanations wait for rows", () => {
   const activity = Activity.make({ allowed: [], steps: [], facts: [] })
   const input = { columns: [], activity, explain: vi.fn() }
-  const ready = draw(input, 390)
+  const ready = drawPhone(input)
   expect(ready).toContain('aria-label="Activity"')
   expect(ready).toContain('aria-label="Why flagged?"')
-  const loading = draw({ ...input, load: LoadState.Loading() }, 390)
+  const loading = drawPhone({ ...input, load: LoadState.Loading() })
   expect(loading).toContain('aria-label="Activity"')
   expect(loading).not.toContain('aria-label="Why flagged?"')
 })
@@ -179,7 +177,7 @@ it("keeps activity available during phone loading while flag explanations wait f
 it("offers the import action for a ready standalone row and hides it in read-only or embedded review", () => {
   const rows = Atom.make([ReviewRow.make({ id: "r1", line: 2, cells: { name: "Nut" } })])
   const input = { columns: [], rows, mode: RegionMode.Standalone({ onImport: vi.fn() }) }
-  expect(draw(input, 390)).toContain("data-import-button")
-  expect(draw({ ...input, readOnly: Atom.make(true) }, 390)).not.toContain("data-import-button")
-  expect(draw({ ...input, mode: RegionMode.Embedded() }, 390)).not.toContain("data-import-button")
+  expect(drawPhone(input)).toContain("data-import-button")
+  expect(drawPhone({ ...input, readOnly: Atom.make(true) })).not.toContain("data-import-button")
+  expect(drawPhone({ ...input, mode: RegionMode.Embedded() })).not.toContain("data-import-button")
 })

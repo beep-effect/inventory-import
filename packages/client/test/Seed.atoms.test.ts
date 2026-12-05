@@ -1,15 +1,13 @@
 /**
- * A read can be given its answer by the screen (a staged file's view, a draft's new revision): the answer shows with
- * no request, and the next refresh asks the server. A read kept for the page (a staged file's rows, which never
- * change) is not asked again when a screen comes back to it. An answer given while a request is out never ends that
- * request: it lands, and the server is asked once more, because the given answer may be the newer of the two.
+ * A screen can seed a read with a staged file or draft revision and show it immediately without a request.
+ * Refreshing asks the server. Returning to immutable staged rows reuses the held answer. If the screen seeds a read
+ * during a request, the request finishes and the client refreshes once more because the seed may be newer.
  *
- * On the test's clock (`./TestWorld.fixture`): a request's start, the time an answer was given and its age, the hold of
- * a read nobody looks at and the server's own time all move only with `TestClock.adjust`. Four tests also cross a time a
- * library reads from the wall clock: the registry's idle sweep (`setTimeout` and `Date.now()` in
- * `effect/reactivity/AtomRegistry.ts`) and `Atom.swr`'s freshness (`Date.now()` in `effect/reactivity/Atom.ts`, against
- * the `Date.now()` stamp `AsyncResult` puts on a request's answer). Each fakes that clock with vi for its own run
- * (`libraryClockFaked`) and moves it by hand, saying which library it moves for where it does.
+ * **Details**
+ *
+ * The test advances request timing, answer age and read retention with `TestClock.adjust`. The registry's idle
+ * sweep uses wall-clock timers, and `Atom.swr` compares wall time with the answer's `AsyncResult` timestamp.
+ * Tests that cross either boundary advance the fake wall clock separately with `libraryClockFaked`.
  *
  * @packageDocumentation
  */

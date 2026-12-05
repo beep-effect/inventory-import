@@ -1,5 +1,5 @@
 /**
- * `HeldRow`, as `ReviewRegion.schema.ts` and `internal/schema/vocabulary.ts` first wrote it.
+ * Describes a row withheld from import and why it was held.
  *
  * @packageDocumentation
  */

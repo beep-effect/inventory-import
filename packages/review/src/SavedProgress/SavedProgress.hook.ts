@@ -1,7 +1,6 @@
 /**
- * The hook a screen reads its saved progress with: what is kept now, a change saved at once, the chosen file kept,
- * read back and let go. The atoms are `SavedProgress.atoms.ts`, the file in IndexedDB `SavedFile.browser.ts`, the
- * stored shape `values/SavedProgress.value.ts`.
+ * Gives a screen access to saved review progress. Changes are saved immediately, and the chosen file can be
+ * stored, retrieved or released from IndexedDB.
  *
  * @packageDocumentation
  */

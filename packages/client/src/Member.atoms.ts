@@ -11,7 +11,7 @@
  * or nobody is never given to the page at all: the page says so and is left, with a full page load, when the person
  * presses Reload (`answeredFor`, `stalePage` in the access screens), so nothing a person typed, chose or read is there
  * for whoever is next. The one exception is the person's own switch of
- * organization, which keeps their reads (Benjamin, 2026-11-19): what a screen holds beside its reads is then started
+ * organization, which keeps their reads: what a screen holds beside its reads is then started
  * again (`ofMember`).
  *
  * @packageDocumentation

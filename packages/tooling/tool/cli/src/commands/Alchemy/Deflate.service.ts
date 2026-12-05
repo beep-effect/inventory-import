@@ -5,11 +5,11 @@
  *
  * **Details**
  *
- * Both run on pako 2.1.0, pinned in this package. Its `deflateRaw` at level 6, memLevel 8 and a 15-bit window is zlib
- * 1.x's deflate, which the Python script the repin replaced used, byte for byte: on 2026-11-29 a move to commit 449ba5c wrote
- * all seventeen rewritten archives as the files kept, and `AlchemyRules.test.ts` holds it to the bytes Python 3.15
- * gave. The bytes do not depend on the bun that runs the command, whose `CompressionStream` wrote other ones
- * (explorations/ideal-architecture/decisions/2026-11-29-commands-only-repin-deflates-with-pako.md).
+ * Pinning pako keeps regenerated archives independent of Bun's compression implementation. Level 6, memory
+ * level 8 and a 15-bit window match the zlib output used for the existing archives. The regression fixtures
+ * compare the compressed bytes with Python's output.
+ *
+ * decision: 2026-11-29-commands-only-repin-deflates-with-pako
  *
  * @packageDocumentation
  */
