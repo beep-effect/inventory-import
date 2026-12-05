@@ -15,6 +15,8 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import type { TestAccount } from "@inventory/access-contract/Session/values/TestAccount.value"
+import type { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { reloadAction } from "@inventory/client/Toast.browser"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
@@ -30,6 +32,58 @@ import { accountPressed, formPressed, preloadAuth, readerSignInForms, shownForm 
 import { shortestPassword } from "./SignIn.form.ts"
 import { membershipsOf, reloadOffered } from "./SignIn.rules.ts"
 import { ShownForm } from "./values/ShownForm.value.ts"
+
+function TestAccountsCard({
+  offer,
+  pending,
+  busy,
+  submit
+}: {
+  readonly offer: TestAccountsOffer
+  readonly pending: boolean
+  readonly busy: (account: TestAccount) => boolean
+  readonly submit: (account: TestAccount) => void
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2 className="text-base font-semibold">Test accounts</h2>
+        </CardTitle>
+        <CardDescription>
+          Each signs in with one click. Local only: their password is{" "}
+          <code className="font-mono text-foreground">{offer.password}</code>.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {A.isReadonlyArrayEmpty(offer.accounts) ? (
+          <p className="text-sm text-muted-foreground">
+            This database has none. <code className="font-mono">bun run dev</code> writes them into the local database.
+          </p>
+        ) : (
+          <div role="list" className="flex flex-col gap-2">
+            {A.map(offer.accounts, (account) => (
+              <Item key={Redacted.value(account.email)} role="listitem" variant="outline" size="sm">
+                <ItemContent className="min-w-0">
+                  <ItemTitle>{account.name}</ItemTitle>
+                  {A.map(membershipsOf(account), (line) => (
+                    <ItemDescription key={line}>{line}</ItemDescription>
+                  ))}
+                </ItemContent>
+                <ItemActions>
+                  <Button variant="outline" size="sm" disabled={pending} onClick={() => submit(account)}>
+                    {busy(account) ? <Spinner /> : null}
+                    Sign in<span className="sr-only"> as {account.name}</span>
+                  </Button>
+                </ItemActions>
+              </Item>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
 
 /** What the page takes: what the server offers on it (test accounts, sign-up), once known. */
 export type SignInProps = { readonly features: O.Option<SignInFeatures> }
@@ -228,67 +282,35 @@ export function SignIn(props: SignInProps) {
               )
             })}
           </form>
-          {current === "SignIn" ? <BrowserHandoffSignIn /> : null}
-          {current === "SignIn" && O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
-            <EmailCodeSignIn />
-          ) : null}
+          {ShownForm.match(current, {
+            SignUp: () => null,
+            SignIn: () => (
+              <>
+                <BrowserHandoffSignIn />
+                {O.exists(props.features, (features) => O.contains(features.emailCode, true)) ? (
+                  <EmailCodeSignIn />
+                ) : null}
+              </>
+            )
+          })}
         </CardContent>
       </Card>
 
       {O.match(testAccounts, {
         onNone: () => null,
-        onSome: (testAccounts) => (
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <h2 className="text-base font-semibold">Test accounts</h2>
-              </CardTitle>
-              <CardDescription>
-                Each signs in with one click. Local only: their password is{" "}
-                <code className="font-mono text-foreground">{testAccounts.password}</code>.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {A.isReadonlyArrayEmpty(testAccounts.accounts) ? (
-                <p className="text-sm text-muted-foreground">
-                  This database has none. <code className="font-mono">bun run dev</code> writes them into the local
-                  database.
-                </p>
-              ) : (
-                <div role="list" className="flex flex-col gap-2">
-                  {A.map(testAccounts.accounts, (account) => (
-                    <Item key={Redacted.value(account.email)} role="listitem" variant="outline" size="sm">
-                      <ItemContent className="min-w-0">
-                        <ItemTitle>{account.name}</ItemTitle>
-                        {A.map(membershipsOf(account), (line) => (
-                          <ItemDescription key={line}>{line}</ItemDescription>
-                        ))}
-                      </ItemContent>
-                      <ItemActions>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={pending}
-                          onClick={() => {
-                            setPressed(O.some(account.email))
-                            // The sign-in form's own sign-in, with this account: a refusal is said under the form
-                            // shown, as it always was.
-                            sendSignIn({
-                              values: { email: Redacted.value(account.email), password: testAccounts.password },
-                              form: shownBoxes
-                            })
-                          }}
-                        >
-                          {signingIn && O.contains(pressed, account.email) ? <Spinner /> : null}
-                          Sign in<span className="sr-only"> as {account.name}</span>
-                        </Button>
-                      </ItemActions>
-                    </Item>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+        onSome: (offer) => (
+          <TestAccountsCard
+            offer={offer}
+            pending={pending}
+            busy={(account) => signingIn && O.contains(pressed, account.email)}
+            submit={(account) => {
+              setPressed(O.some(account.email))
+              sendSignIn({
+                values: { email: Redacted.value(account.email), password: offer.password },
+                form: shownBoxes
+              })
+            }}
+          />
         )
       })}
     </div>
