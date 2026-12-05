@@ -24,6 +24,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import {
   AccessEmails,
+  AuthAccessPlan,
   AuthIntegrationPlan,
   CollectorAddress,
   PersonalPlan,
@@ -81,7 +82,7 @@ export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: 
 ) {
   /** What to do about it. */
   override get message(): string {
-    return `"${this.stage}" is not a stage of this app. Name one with --stage: prod, staging, auth-integration, pr-<number>, test_<user> or dev_<user>.`
+    return `"${this.stage}" is not a stage of this app. Name one with --stage: prod, staging, auth-access, auth-integration, pr-<number>, test_<user> or dev_<user>.`
   }
 }
 
@@ -141,6 +142,7 @@ export const kindOf = (stage: string): Result.Result<StageKind, UnknownStage> =>
 export const planFor = (stage: string): Result.Result<StagePlan, UnknownStage> =>
   Result.map(kindOf(stage), (kind): StagePlan =>
     StageKind.match(kind, {
+      AuthAccess: () => AuthAccessPlan.make({}),
       AuthIntegration: () => AuthIntegrationPlan.make({}),
       Production: () => ProductionPlan.make({}),
       Preview: () => PreviewPlan.make({ stage }),

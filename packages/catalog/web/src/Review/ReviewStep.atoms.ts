@@ -34,29 +34,26 @@ import {
   regionKindsFor
 } from "./ImportReview.rules.ts"
 import { liveReviewDecisionsOf, liveReviewReadyOf } from "./LiveReview.atoms.ts"
-import { reviewInputOf, shownDecisionsOf } from "./ReviewDraft.atoms.ts"
+import { reviewInputOf } from "./ReviewDraft.atoms.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
 /**
- * The review of every row with the decisions shown: the same pure review the server runs at the confirm.
- *
- * @category constructors
+ * The review of every row with the decisions the catalog's live review holds: the same pure review the server runs at
+ * the confirm, over what the catalog's review of the import says.
  */
-export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly modeled: boolean }) =>
+const reviewOf = (id: ImportId) =>
   Atom.readable((get) => {
     const source = get(reviewInputOf(id))
-    const saved = modeled ? AsyncResult.value(get(importReviewOf(id))) : O.none()
-    const input = modeled
-      ? O.map(O.all({ input: source, at: saved }), ({ input, at }) => ({
-          ...input,
-          choices: at.choices,
-          storedItems: at.storedItems,
-          createdIds: at.createdIds,
-          suggestions: at.suggestions
-        }))
-      : source
-    const decisions = get(modeled ? liveReviewDecisionsOf(id) : shownDecisionsOf(id))
+    const saved = AsyncResult.value(get(importReviewOf(id)))
+    const input = O.map(O.all({ input: source, at: saved }), ({ input, at }) => ({
+      ...input,
+      choices: at.choices,
+      storedItems: at.storedItems,
+      createdIds: at.createdIds,
+      suggestions: at.suggestions
+    }))
+    const decisions = get(liveReviewDecisionsOf(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
     const current = review({ ...input.value, decisions: decisions.value })
     const rows = readerRegionRows({ current, decisions: decisions.value, words: get(readerWording) })
@@ -89,7 +86,7 @@ export const reviewFor = ({ id, modeled }: { readonly id: ImportId; readonly mod
  *
  * @category constructors
  */
-export const currentLiveReviewOf = perKey((id: ImportId) => reviewFor({ id, modeled: true }))
+export const currentLiveReviewOf = perKey(reviewOf)
 
 // What the region is given that never changes, each as the atom it takes.
 /**

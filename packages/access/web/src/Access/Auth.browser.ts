@@ -30,6 +30,8 @@ const asChunk = <A>(
 export const auth: BetterAuthClient<ChunkNotLoaded> = {
   preload: betterAuthClient.preload,
   signIn: flow(betterAuthClient.signIn, asChunk),
+  requestCode: flow(betterAuthClient.requestCode, asChunk),
+  redeemCode: flow(betterAuthClient.redeemCode, asChunk),
   signUp: flow(betterAuthClient.signUp, asChunk),
   signOut: asChunk(betterAuthClient.signOut),
   createOrganization: flow(betterAuthClient.createOrganization, asChunk),

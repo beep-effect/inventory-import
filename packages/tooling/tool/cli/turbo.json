@@ -1191,9 +1191,9 @@
         "$TURBO_ROOT$/packages/review/src/Region/ReviewRegion.component.tsx",
         "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/Views.component.tsx",
         "$TURBO_ROOT$/packages/catalog/web/src/Notices/**",
-        "$TURBO_ROOT$/packages/catalog/web/src/Draft/Draft.atoms.ts",
-        "$TURBO_ROOT$/packages/catalog/web/src/Review/ReviewBody.component.tsx",
-        "$TURBO_ROOT$/packages/catalog/web/src/Review/ReviewDraft.atoms.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
+        "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
       ]
     },

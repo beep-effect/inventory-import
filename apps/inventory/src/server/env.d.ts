@@ -9,10 +9,18 @@
 interface Env {
   /** Uncached PostgreSQL connection for the dedicated authentication trial. */
   readonly AUTH_DATABASE?: Hyperdrive
+  /** Bearer credential for the synthetic organization’s directory. */
+  readonly AUTH_SCIM_TOKEN?: string
+  /** Set only on the password-only access trial. */
+  readonly AUTH_TRIAL_ACCESS_ONLY?: string
   /** Mail restricted to the integration stage's controlled recipient. */
   readonly AUTH_EMAIL?: SendEmail
   /** Approved sender on the integration stage's sending subdomain. */
   readonly AUTH_EMAIL_FROM?: string
+  /** Resend sending credential scoped to the approved trial domain. */
+  readonly AUTH_RESEND_KEY?: string
+  /** The only address the trial site may send to through Resend. */
+  readonly AUTH_RESEND_TO?: string
   readonly DB: D1Database
   /** The coarse limit's counter: 30 in 60 seconds for each key (AddressLimit.service.ts). */
   readonly ABUSE_LIMIT: RateLimit

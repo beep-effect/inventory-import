@@ -18,7 +18,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { ConfirmRequest, SaveRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AlreadyImported,
@@ -27,7 +27,6 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { AcceptsTakenBack, DraftBusy, RevisionAhead } from "@inventory/catalog-contract/Import/Import.rejection"
-import type { DecidedSince } from "@inventory/catalog-contract/Import/values/DecidedSince.value"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -118,10 +117,10 @@ const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Ret
   return { imports, view, params: { id: view.id } }
 })
 
-describe("a madeOn key that names no row of the save", () => {
+describe("a madeOn key that names no row of the confirm", () => {
   layer(App)("is not read", (it) => {
     it.effect(
-      "a save and a confirm are judged on the rows they set only, and not refused for a key beside them",
+      "a confirm is judged on the rows it sets only, and not refused for a key beside them",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -130,12 +129,7 @@ describe("a madeOn key that names no row of the save", () => {
         | AlreadyImported
         | DraftBusy
         | ImportNotFound
-        | {
-            readonly revision: number
-            readonly changed: boolean
-            readonly notApplied: ReadonlyArray<StaleAccept>
-            readonly decidedSince: ReadonlyArray<DecidedSince>
-          }
+        | ImportView
         | RevisionAhead
         | AcceptsTakenBack
         | DraftMoved
@@ -145,29 +139,14 @@ describe("a madeOn key that names no row of the save", () => {
       > {
         const { imports, view, params } = yield* seeded(reviewed)
         const set = flags({ "row-2": { out: true } })
-        const saved = yield* imports
-          .decide({
-            params,
-            payload: SaveRequest.make(
-              {
-                over: {},
-                madeOn: { "row-2": view.revision, "row-99": 999_999 },
-                set,
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        expect(saved.changed).toBe(true)
         const confirmed = yield* imports
           .commit({
             params,
             payload: ConfirmRequest.make(
               {
                 ...confirmPress(),
-                revision: saved.revision,
-                madeOn: { "row-2": saved.revision, "not-a-row": 999_999 },
+                revision: view.revision,
+                madeOn: { "row-2": view.revision, "not-a-row": 999_999 },
                 set,
                 clear: []
               },
@@ -177,13 +156,13 @@ describe("a madeOn key that names no row of the save", () => {
           .pipe(as(marcus))
         expect(confirmed.status).toBe("Imported")
         // A row it does set, named on a revision the draft has not reached, is still refused.
-        const { params: other } = yield* seeded(reviewed)
+        const { params: other, view: otherView } = yield* seeded(reviewed)
         const ahead = yield* Effect.flip(
           imports
-            .decide({
+            .commit({
               params: other,
-              payload: SaveRequest.make(
-                { over: {}, madeOn: { "row-2": 999_999 }, set, clear: [] },
+              payload: ConfirmRequest.make(
+                { ...confirmPress(), revision: otherView.revision, madeOn: { "row-2": 999_999 }, set, clear: [] },
                 { disableChecks: true }
               )
             })

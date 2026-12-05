@@ -11,6 +11,8 @@ options:
   - "Decide after a spike of each"
 recommended: "A core of our own, in atoms"
 answer: "A core of our own, in atoms"
+superseded_by:
+  - "explorations/data-table/decisions/2026-12-04-a-long-list-is-windowed-by-a-rule-of-our-own#rendering uses react-virtual only"
 ---
 
 Question: what holds the table's rows and state? The list table is TanStack Table 9 with a custom filtering feature

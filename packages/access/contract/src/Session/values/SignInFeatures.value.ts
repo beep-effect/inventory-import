@@ -57,6 +57,10 @@ export class SignInFeatures extends S.Opaque<SignInFeatures, { readonly brand: u
         description: "TEST_ACCOUNTS: the accounts to offer and their password, or null when it is off."
       })
     ),
+    emailCode: S.OptionFromOptionalKey(S.Boolean).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "The site offers sign-in by email code." })
+    ),
     pwnedPasswordCheck: S.Boolean.pipe(
       S.annotateKey({ description: "PWNED_PASSWORD_CHECK: a new password is checked against known data breaches." })
     ),
@@ -83,6 +87,7 @@ export declare namespace SignInFeatures {
    */
   export interface Encoded {
     readonly testAccounts: TestAccountsOffer.Encoded | null
+    readonly emailCode?: boolean
     readonly pwnedPasswordCheck: boolean
     readonly signUp?: SignUpOffer.Encoded
   }
