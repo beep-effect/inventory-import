@@ -200,28 +200,54 @@ const historicalBaseline = (input: {
   const headOf = (graph: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<string> =>
     O.toArray(O.flatMap(A.head(graph), A.head))
   let staged = O.none<MutableHashMap.MutableHashMap<string, string>>()
+  const fileAtHead = Effect.fn("Docs.fileAtHead")(function* (file: string): Effect.fn.Return<string, RepoError> {
+    if (O.isNone(staged)) {
+      staged = O.some(
+        yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
+      )
+    }
+    return O.getOrElse(O.flatMap(staged, (paths) => MutableHashMap.get(paths, file)), () => file)
+  })
+  // File-limited history ends at a rename. Continue from its old path in the parent tree.
+  const beforeRename = Effect.fn("Docs.beforeRename")(function* (tip: {
+    readonly commit: string
+    readonly file: string
+  }): Effect.fn.Return<O.Option<{ readonly start: string; readonly file: string }>, RepoError> {
+    const previous = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${tip.commit}^`])
+    if (previous.code !== 0) return O.none()
+    const start = Str.trim(previous.stdout)
+    const moves = yield* movesOf([
+      "diff-tree",
+      "--no-commit-id",
+      "-r",
+      "--find-renames",
+      "--name-status",
+      "-z",
+      start,
+      tip.commit,
+      "--",
+      pkg.dir
+    ])
+    return O.map(MutableHashMap.get(moves, tip.file), (file) => ({ start, file }))
+  })
   return Effect.fn("Docs.historicalBaseline")(function* (input: {
     readonly source: FingerprintSource
     readonly savedAt: (file: string) => O.Option<string>
   }): Effect.fn.Return<O.Option<string>, RepoError> {
     const { source, savedAt } = input
     if (O.isNone(source.block)) return O.none()
-    if (O.isNone(staged)) {
-      const moves = yield* movesOf(["diff", "--cached", "--find-renames", "--name-status", "-z", head, "--", pkg.dir])
-      staged = O.some(moves)
-    }
-    let file = O.getOrElse(
-      O.flatMap(staged, (paths) => MutableHashMap.get(paths, source.file)),
-      () => source.file
-    )
+    const blockText = source.block.value.text
+    let file = yield* fileAtHead(source.file)
     let graph = yield* readGraph({ start: head, file })
     let pending = headOf(graph)
     let baseline = O.none<string>()
     while (A.isReadonlyArrayNonEmpty(pending)) {
       const [commit, ...rest] = pending
       const snapshot = yield* readSnapshot({ commit, at: file, current: source.file })
-      const found = A.findFirst(snapshot, sameExport(source))
-      if (O.isNone(found) || O.isNone(found.value.block) || found.value.block.value.text !== source.block.value.text) {
+      const found = O.filter(A.findFirst(snapshot, sameExport(source)), (candidate) =>
+        O.exists(candidate.block, (block) => block.text === blockText)
+      )
+      if (O.isNone(found)) {
         pending = rest
         continue
       }
@@ -232,28 +258,12 @@ const historicalBaseline = (input: {
       baseline = O.some(found.value.code)
       const node = A.findFirst(graph, (row) => row[0] === commit)
       pending = O.getOrElse(O.map(node, A.drop(1)), A.empty<string>)
-      if (A.isReadonlyArrayEmpty(pending)) {
-        const previous = yield* repo.run("git", ["rev-parse", "--verify", "--quiet", `${commit}^`])
-        if (previous.code !== 0) break
-        const parent = Str.trim(previous.stdout)
-        const moves = yield* movesOf([
-          "diff-tree",
-          "--no-commit-id",
-          "-r",
-          "--find-renames",
-          "--name-status",
-          "-z",
-          parent,
-          commit,
-          "--",
-          pkg.dir
-        ])
-        const old = MutableHashMap.get(moves, file)
-        if (O.isNone(old)) break
-        file = old.value
-        graph = yield* readGraph({ start: parent, file })
-        pending = headOf(graph)
-      }
+      if (A.isReadonlyArrayNonEmpty(pending)) continue
+      const old = yield* beforeRename({ commit, file })
+      if (O.isNone(old)) break
+      file = old.value.file
+      graph = yield* readGraph(old.value)
+      pending = headOf(graph)
     }
     return yield* O.match(baseline, {
       onNone: () => Effect.succeed(O.none<string>()),

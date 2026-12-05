@@ -25,3 +25,13 @@ and `db743000a`. It collects the queue implementation with Vitest V8 5.1.2 and p
 Istanbul map to Fallow 3.53.0. Using the same tests on both sides distinguishes the effect of instrumenting
 the existing behavior from the effect of simplifying package selection.
 [Paired hosted comparison](https://github.com/beep-effect/inventory-import/actions/runs/47524591662)
+
+All 13 fixtures passed on each revision. At 100% measured coverage on both, the queue entry point moved
+from 9 to 7 cyclomatic, 8 to 6 cognitive and 9.0 to 7.0 CRAP. Its package selector measured 3 cyclomatic,
+2 cognitive and 3.0 CRAP. The history walker still measured 12 cyclomatic, 19 cognitive and 156.0 CRAP
+at 0% in-process coverage on both revisions. The rename and second-parent fixtures now also call the
+production task in their Git trees. They compare its output with the CLI expectations at a staged rename,
+a committed rename, a reviewed rename and a merge that obtained its documentation from the second parent.
+The walker resolves staged paths and traverses committed renames separately.
+[Base artifact](https://github.com/beep-effect/inventory-import/actions/runs/47524591662/artifacts/15935554780)
+and [revised artifact](https://github.com/beep-effect/inventory-import/actions/runs/47524591662/artifacts/15935609375).

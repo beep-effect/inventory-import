@@ -58,6 +58,13 @@ const stale = Effect.fn("DocStaleTest.stale")(function* (
   return Str.trim(result.stdout)
 })
 
+const readQueues = { asked: O.none<string>(), seed: false, write: false, reviewed: A.empty<string>() }
+const queueLines = (options: Parameters<typeof docsStale>[0]) =>
+  docsStale(options).pipe(
+    Effect.provide(DocExtractorLive),
+    Effect.map((lines) => A.map(lines, (line) => line.text))
+  )
+
 const assertQueue = Effect.fn("DocStaleTest.assertQueue")(function* (input: {
   readonly expected: string
   readonly flags?: ReadonlyArray<string>
@@ -240,6 +247,7 @@ it.effect(
         ])
         expect(merged.code, merged.stderr).toBe(0)
         yield* assertQueue({ expected: `${first}:2  ${oneId}` })
+        expect(yield* queueLines(readQueues)).toEqual([`${first}:2  ${oneId}`])
       })
     ),
   60_000
@@ -314,8 +322,10 @@ it.effect(
         yield* repo.write(repo.join(repo.root, dest), body)
         const expected = `${dest}:2  RootDeclaration:Value:@fixture/first/renamed.one`
         yield* assertQueue({ expected })
+        expect(yield* queueLines(readQueues)).toEqual([expected])
         yield* commitAll("Rename and change body")
         yield* assertQueue({ expected })
+        expect(yield* queueLines(readQueues)).toEqual([expected])
         yield* stale([
           "--package",
           "@fixture/first",
@@ -329,17 +339,11 @@ it.effect(
         yield* assertQueue({ expected: emptyQueue })
         yield* commitAll("Rename a reviewed export without changes")
         yield* assertQueue({ expected: emptyQueue })
+        expect(yield* queueLines(readQueues)).toEqual([emptyQueue])
       })
     ),
   60_000
 )
-
-const readQueues = { asked: O.none<string>(), seed: false, write: false, reviewed: A.empty<string>() }
-const queueLines = (options: Parameters<typeof docsStale>[0]) =>
-  docsStale(options).pipe(
-    Effect.provide(DocExtractorLive),
-    Effect.map((lines) => A.map(lines, (line) => line.text))
-  )
 
 describe("the documentation queue task", () => {
   it.effect(
