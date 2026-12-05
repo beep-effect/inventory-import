@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -21,13 +22,17 @@ import { featurePushArgs, pushBranchRefusal, pushOrigin } from "./Push.rules.ts"
 const refused = (message: string) => RepoError.make({ path: "push", message })
 const heads = "refs/heads/"
 
-const gitAdvice = (stderr: string, fallback: string) =>
+const gitAdvice: {
+  (fallback: string): (stderr: string) => string
+  (stderr: string, fallback: string): string
+} = dual(2, (stderr: string, fallback: string): string =>
   Str.includes("could not read Username for 'https://github.com'")(stderr)
     ? "Check the active account with `gh auth status --hostname github.com`. " +
       "To use that account for HTTPS in this clone, run:\n" +
       "git config --local --replace-all credential.https://github.com.helper ''\n" +
       "git config --local --add credential.https://github.com.helper '!gh auth git-credential'"
     : fallback
+)
 
 /**
  * Checks the push destination and ancestry, publishes one feature ref, and reads it back from the push URL.
