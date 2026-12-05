@@ -730,6 +730,15 @@ const exactLibrary = (pkg: PackageRead): boolean =>
       A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
   )
 
+/**
+ * The files that may forward another module whole, with why: the restore rehearsal's source overlay forwards every
+ * export of the operator-supplied Worker artifact, whose names it cannot know (Benjamin, 2026-12-05).
+ */
+const barrelExceptions: Readonly<Record<string, string>> = {
+  "apps/model/src/internal/rehearsalSource.ts":
+    "forwards the operator-supplied Worker artifact's exports, which it cannot list"
+}
+
 /** The breaks of the rules read from one file. */
 const fileBreaks = (input: {
   readonly pkg: PackageRead
@@ -795,7 +804,7 @@ const fileBreaks = (input: {
     : []
   const ofLinks = A.flatMap(file.links, (link) =>
     A.flatten([
-      source && link.all && stemOf(file.within) !== "index"
+      source && link.all && stemOf(file.within) !== "index" && !R.has(barrelExceptions, file.path)
         ? [at({ rule: "barrel", line: link.line, detail: `export * from "${link.specifier}"` })]
         : [],
       source && !inside && link.reexport && intoInternal(link)
