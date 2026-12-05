@@ -9,6 +9,7 @@
 import * as Effect from "effect/Effect"
 import { dual, flow, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -21,6 +22,7 @@ import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
 import { Email } from "@beep/schema/Email"
 
+import { TypedUsername } from "@inventory/access-contract/Session/values/Username.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
 
@@ -110,6 +112,25 @@ const EmailField = BlankText.pipe(
   S.decodeTo(BrowserEmail, SchemaTransformation.transform({ decode: sanitized, encode: identity }))
 )
 
+/** The prompt for an empty password sign-in identifier. */
+export const identifierMissing = "Give your email or username."
+
+/** The prompt for a password sign-in identifier that is neither an email nor a valid username. */
+export const identifierRefused = "Enter an email address or a username of 3–30 letters, digits, periods or underscores."
+
+const SignInIdentifier = BlankText.pipe(
+  S.decodeTo(
+    S.String.check(
+      S.isNonEmpty({ message: identifierMissing }).abort(),
+      S.makeFilter(
+        (entry) => O.isSome(S.decodeOption(TypedUsername)(entry)) || O.isSome(S.decodeOption(Email)(entry)),
+        { message: identifierRefused }
+      )
+    ).pipe(S.decodeTo(S.Union([Email, S.RedactedFromValue(TypedUsername)]))),
+    SchemaTransformation.transform({ decode: sanitized, encode: identity })
+  )
+)
+
 const PasswordField = S.RedactedFromValue(BlankText.check(S.isNonEmpty({ message: passwordMissing })))
 
 const NewPasswordField = S.RedactedFromValue(
@@ -119,18 +140,13 @@ const NewPasswordField = S.RedactedFromValue(
   )
 )
 
-/** The sign-in form's typed text decodes to an email and a redacted password. */
+/** The sign-in form's typed text decodes to an email or username and a redacted password. */
 export class SignInForm extends S.Opaque<SignInForm, { readonly brand: unique symbol }>()(
   S.Struct({
-    email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
+    email: SignInIdentifier.pipe(S.annotateKey({ description: "The email or username, as typed" })),
     password: PasswordField.pipe(S.annotateKey({ description: "The password, as typed" }))
-  }).pipe($I.annotate("SignInForm", { description: "The sign-in form's validated email and password" }))
-) {
-  /** The Better Auth credentials for this validated form. */
-  static toCredentials(fields: SignInForm): Credentials {
-    return Credentials.make({ email: fields.email, password: fields.password })
-  }
-}
+  }).pipe($I.annotate("SignInForm", { description: "The sign-in form's validated email or username and password" }))
+) {}
 
 /** What the sign-in form holds as typed. */
 export declare namespace SignInForm {
@@ -285,9 +301,12 @@ export const makeSignInForms = (options: {
   const signIn = Effect.fn("SignIn.signIn")(function* (
     fields: SignInForm
   ): Effect.fn.Return<void, SignInRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
-    yield* options.auth
-      .signIn(SignInForm.toCredentials(fields))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
+    const entered = Redacted.value(fields.email)
+    const signIn = O.match(S.decodeOption(Email)(entered), {
+      onSome: (email) => options.auth.signIn(Credentials.make({ email, password: fields.password })),
+      onNone: () => options.auth.signInUsername({ username: fields.email, password: fields.password })
+    })
+    yield* signIn.pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("SignIn"), Effect.fail)))
     yield* options.signedIn
   })
 

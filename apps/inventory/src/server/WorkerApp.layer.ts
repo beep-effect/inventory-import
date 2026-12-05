@@ -28,6 +28,7 @@ import { makeApp, toTracedServe } from "./App.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
+import { UsernameDirectoryMemory, usernameDirectoryOver } from "./UsernameDirectory.layer.ts"
 
 /**
  * Keeps the request alive until its post-response work settles.
@@ -69,6 +70,10 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       ({ module, http }) => module.trialSite({ bindings: env, hyperdrive, http })
     )
   )
+  const usernameDirectory = O.match(O.fromUndefinedOr(env.MODEL), {
+    onSome: usernameDirectoryOver,
+    onNone: () => (import.meta.env.DEV ? UsernameDirectoryMemory : Layer.empty)
+  })
   const auth = O.match(trial, {
     onNone: () =>
       signIn({
@@ -93,7 +98,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     database: D1.layer({ db: env.DB }),
     // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
     identity: SessionIdentityLive,
-    auth,
+    auth: auth.pipe(Layer.provide(usernameDirectory)),
     production: import.meta.env.PROD,
     docs: import.meta.env.DEV,
     // The coarse limit in front of sign-in and the model, on the rate-limit binding (30 a minute for each address).

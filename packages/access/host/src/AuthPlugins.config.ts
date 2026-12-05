@@ -15,6 +15,7 @@
 import * as O from "effect/Option"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import type { UsernameClient } from "@inventory/access-domain/Username/UsernameDirectory.port"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
@@ -27,12 +28,14 @@ import { memberUsernames } from "./Username.config.ts"
  * @category constants
  */
 export const authPlugins = (input: {
+  /** The private registry for this browser authentication handler. */
+  readonly usernames?: UsernameClient
   /** Where sign-in codes go; none offers no sign-in by code. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
-  memberUsernames,
+  ...O.toArray(O.map(O.fromUndefinedOr(input.usernames), memberUsernames)),
   ...O.toArray(O.map(input.signInCodes, signInCodes)),
   ...O.toArray(input.directory)
 ]

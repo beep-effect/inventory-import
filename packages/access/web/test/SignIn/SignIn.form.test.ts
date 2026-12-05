@@ -79,6 +79,8 @@ import {
   SignUpForm,
   emailMissing,
   emailRefused,
+  identifierMissing,
+  identifierRefused,
   makeSignInForms,
   nameMissing,
   organizationMissing,
@@ -99,6 +101,9 @@ const { providerCreate, providerSignIn, providerPreload } = vi.hoisted(() => ({
 vi.mock("@beep/better-auth/Client", () => ({
   betterAuthClient: {
     preload: Effect.suspend(() => providerPreload()),
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
     signIn: providerSignIn,
@@ -174,8 +179,12 @@ const emailCases: ReadonlyArray<EmailCase> = [
 const emailSentence = (browser: "valueMissing" | "typeMismatch") =>
   browser === "valueMissing" ? emailMissing : emailRefused
 
-describe("parity with the browser's own check of the sign-in form", () => {
-  it.each(emailCases)("sign-in email $typed is $browser", (tried) => {
+describe("password sign-in with an email or username", () => {
+  it.each(
+    A.map(emailCases, (item): EmailCase =>
+      item.typed === "dana" ? { typed: item.typed, browser: "valid", sent: item.typed } : item
+    )
+  )("sign-in email $typed is $browser", (tried) => {
     const read = signInForm.read(signInTyped({ email: tried.typed }))
     if (tried.browser === "valid") {
       assertSuccess(
@@ -186,15 +195,15 @@ describe("parity with the browser's own check of the sign-in form", () => {
         { email: tried.sent, password: "local-test-password" }
       )
     } else {
-      assertFailure(read, onBoxes({ email: emailSentence(tried.browser) }))
+      assertFailure(read, onBoxes({ email: tried.browser === "valueMissing" ? identifierMissing : identifierRefused }))
     }
   })
 
-  it("accepts the five valid email examples", () => {
+  it("accepts the five valid emails and the username", () => {
     const accepted = A.filter(emailCases, ({ typed }) =>
       Result.isSuccess(signInForm.read(signInTyped({ email: typed })))
     )
-    expect(accepted).toHaveLength(5)
+    expect(accepted).toHaveLength(6)
   })
 
   const signInPasswordCases: ReadonlyArray<readonly [string, Browser]> = [
@@ -217,8 +226,8 @@ describe("parity with the browser's own check of the sign-in form", () => {
 
   it("says both boxes at once when both are refused", () => {
     assertFailure(
-      signInForm.read(signInTyped({ email: "dana", password: "" })),
-      onBoxes({ email: emailRefused, password: passwordMissing })
+      signInForm.read(signInTyped({ email: "da", password: "" })),
+      onBoxes({ email: identifierRefused, password: passwordMissing })
     )
   })
 })
@@ -373,6 +382,9 @@ const page = Effect.fn("SignInTest.page")(function* (
     ...answers
   }
   const auth: BetterAuthClient<never> = {
+    currentUsername: Effect.succeedNone,
+    claimUsername: () => Effect.void,
+    signInUsername: () => Effect.void,
     requestCode: () => Effect.void,
     redeemCode: () => Effect.void,
     preload: Effect.void,
@@ -482,7 +494,7 @@ describe("signing in, through a stand-in for Better Auth", () => {
     "marks the boxes on Sign in and asks Better Auth nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const { signIn, asked } = yield* signedInWith({ opened: yield* page({}), typed: { email: "", password: "" } })
-      expect(signIn.getFieldMeta("email")?.errors).toMatchObject([{ message: emailMissing }])
+      expect(signIn.getFieldMeta("email")?.errors).toMatchObject([{ message: identifierMissing }])
       expect(signIn.getFieldMeta("password")?.errors).toMatchObject([{ message: passwordMissing }])
       expect(asked).toEqual([])
       // As typed after the press, the mark goes.

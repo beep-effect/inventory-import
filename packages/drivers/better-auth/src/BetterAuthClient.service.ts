@@ -23,6 +23,12 @@ const unanswered = () => BetterAuthRefused.make({ status: O.none(), sentence: O.
 
 const decodeAnswer = S.decodeUnknownEffect(ClientAnswer)
 
+const decodeSessionUsername = S.decodeUnknownEffect(
+  S.Struct({
+    data: S.Struct({ username: S.OptionFromNullOr(S.RedactedFromValue(S.String)) })
+  })
+)
+
 /** A call of Better Auth's client, as `Effect.promise` takes one: the type is the library's, so none is named here. */
 type ClientCall = Parameters<typeof Effect.promise>[0]
 
@@ -36,10 +42,21 @@ type ClientReply = ReturnType<ClientCall>
  * @category models
  */
 export interface BrowserClient {
+  readonly $fetch: {
+    (path: "/username/current", options: { readonly method: "GET" }): ClientReply
+    (
+      path: "/username/claim",
+      options: {
+        readonly method: "POST"
+        readonly body: { readonly username: string; readonly previous: string | null }
+      }
+    ): ClientReply
+  }
   readonly emailOtp: {
     readonly sendVerificationOtp: (body: { readonly email: string; readonly type: "sign-in" }) => ClientReply
   }
   readonly signIn: {
+    readonly username: (body: { readonly username: string; readonly password: string }) => ClientReply
     readonly emailOtp: (body: { readonly email: string; readonly otp: string }) => ClientReply
     readonly email: (body: { readonly email: string; readonly password: string }) => ClientReply
   }
@@ -78,6 +95,18 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   readonly preload: Effect.Effect<void>
   /** Signs in with an email and a password: Better Auth sets the session cookie. */
   readonly signIn: (credentials: Credentials) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Signs in with a member's claimed username and existing password. */
+  readonly signInUsername: (credentials: {
+    readonly username: Redacted.Redacted<string>
+    readonly password: Redacted.Redacted<string>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
+  /** Reads the username on the current authenticated account. */
+  readonly currentUsername: Effect.Effect<O.Option<Redacted.Redacted<string>>, BetterAuthRefused | NotLoaded>
+  /** Claims a username for the current authenticated account. */
+  readonly claimUsername: (input: {
+    readonly username: Redacted.Redacted<string>
+    readonly previous: O.Option<Redacted.Redacted<string>>
+  }) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Asks for a sign-in code at the verified address. */
   readonly requestCode: (email: Redacted.Redacted<string>) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
   /** Exchanges the code for a browser session. */
@@ -119,6 +148,36 @@ export const makeBetterAuthClient = <NotLoaded>(
   }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
     const client = yield* load
     return yield* asked(() => client.signIn.email({ email: Redacted.value(email), password: Redacted.value(password) }))
+  }),
+  signInUsername: Effect.fn("BetterAuthClient.signInUsername")(function* ({
+    username,
+    password
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    yield* asked(() =>
+      client.signIn.username({ username: Redacted.value(username), password: Redacted.value(password) })
+    )
+  }),
+  currentUsername: Effect.gen(function* () {
+    const client = yield* load
+    const reply = yield* Effect.tryPromise({
+      try: () => client.$fetch("/username/current", { method: "GET" }),
+      catch: unanswered
+    })
+    const { data } = yield* decodeSessionUsername(reply).pipe(Effect.mapError(unanswered))
+    return data.username
+  }),
+  claimUsername: Effect.fn("BetterAuthClient.claimUsername")(function* ({
+    username,
+    previous
+  }): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
+    const client = yield* load
+    yield* asked(() =>
+      client.$fetch("/username/claim", {
+        method: "POST",
+        body: { username: Redacted.value(username), previous: O.getOrNull(O.map(previous, Redacted.value)) }
+      })
+    )
   }),
   requestCode: Effect.fn("BetterAuthClient.requestCode")((email: Redacted.Redacted<string>) =>
     Effect.flatMap(load, (client) =>

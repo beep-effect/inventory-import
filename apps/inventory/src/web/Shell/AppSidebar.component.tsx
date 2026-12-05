@@ -18,6 +18,8 @@ import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 import { roleWords } from "@inventory/access-web/Access.data"
 import { chooseLanguage } from "@inventory/access-web/Session/Language.atoms"
 import { readerLanguage, sessionView, signedInAsked, switching } from "@inventory/access-web/Session/Session.atoms"
+import { usernameSettingsOpen } from "@inventory/access-web/Session/Username.atoms"
+import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import { theme as themeChoice } from "@inventory/ui/Theme.atoms"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
@@ -133,6 +135,7 @@ function UserMenu() {
   const setTheme = useAtomSet(themeChoice)
   const signInTo = useAtomSet(signInSaid)
   const leave = useAtomSet(signOutSaid)
+  const openUsername = useAtomSet(usernameSettingsOpen)
   const { isMobile } = useSidebar()
   if (O.isNone(member)) return null
   const actor = member.value
@@ -267,12 +270,14 @@ function UserMenu() {
               )
             })}
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
               Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <UsernameDialog />
       </SidebarMenuItem>
     </SidebarMenu>
   )
