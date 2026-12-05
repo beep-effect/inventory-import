@@ -32,6 +32,7 @@ import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from 
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { noAccount } from "@inventory/access-domain/People/AddPerson.rules"
+import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { addPerson, changeRole, listPeople, removePerson } from "@inventory/access-domain/People/People.handler"
 import type { PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import {
@@ -195,6 +196,23 @@ describe("people", () => {
         assertNone(viewer.email)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(priya)), Forbidden)
         yield* refusedAs(add("sam@example.test", "editor").pipe(as(marcus)), Forbidden)
+        const held = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          effect.pipe(as(dana), Effect.provideService(OperatorMembership, { held: true }), Effect.result)
+        const refusal = (outcome: Result.Result<unknown, unknown>) =>
+          Result.match(outcome, {
+            onFailure: (error) => (S.is(Forbidden)(error) ? error.reason : ""),
+            onSuccess: () => ""
+          })
+        const sentence =
+          "An operator cannot change memberships in Example Works (test). Ask another admin of Example Works (test) to make the change."
+        const added = yield* held(add("sam@example.test", "editor"))
+        const changed = yield* held(
+          changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "viewer" }) })
+        )
+        const removed = yield* held(removePerson(marcus.member.id))
+        expect(refusal(added)).toBe(sentence)
+        expect(refusal(changed)).toBe(sentence)
+        expect(refusal(removed)).toBe(sentence)
 
         const now = DateTime.makeUnsafe("2026-02-03T04:05:06.000Z")
         yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
