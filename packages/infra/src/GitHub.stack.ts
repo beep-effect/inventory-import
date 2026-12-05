@@ -54,6 +54,7 @@ import {
   cacheSettingsOf,
   cacheTeam,
   cacheTeamVariable,
+  cacheWriteBranches,
   cacheWriteEnvironment,
   cacheWriteTokenVariable
 } from "./TurboCache.rules.ts"
@@ -318,12 +319,13 @@ export const github = Effect.gen(function* () {
       name: cacheReadTokenVariable,
       value: cache.value.read
     })
-    // The write token only here: a job takes this environment on a push to main alone, and the environment refuses
-    // any other ref, so a pull request's copy of the workflow cannot name it into its run.
+    // The write token only here: a job takes this environment on a merge group, or on a push to main the merge queue
+    // did not make, and the environment refuses any ref but main and the queue's own branches
+    // (`gh-readonly-queue/main/*`), so a pull request's copy of the workflow cannot name it into its run.
     const cacheWrite = yield* GitHub.Environment("TurboCacheWrite", {
       ...repository,
       name: cacheWriteEnvironment,
-      deploymentBranchPolicy: { customBranchPolicies: ["main"] }
+      deploymentBranchPolicy: { customBranchPolicies: [...cacheWriteBranches] }
     })
     yield* GitHub.Secret("TurboCacheWriteToken", {
       ...repository,
