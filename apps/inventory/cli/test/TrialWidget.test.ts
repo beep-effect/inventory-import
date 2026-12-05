@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 
 import { matchesTrialWidget, trialWidgetBindingProblem } from "../src/commands/Auth/TrialWidget.rules.ts"
@@ -17,20 +18,29 @@ const site = { siteBindings: [key, secret], modelBindings: [], sitekey: O.some(s
 
 describe("the trial widget readback", () => {
   it("requires the public key and a secret binding on the website alone", () => {
-    expect(trialWidgetBindingProblem(site)).toEqual(O.none())
+    assertNone(trialWidgetBindingProblem(site))
     for (const siteBindings of [
       [key],
       [secret],
       [{ ...key, text: "other" }, secret],
       [key, { ...key, name: secret.name }]
     ]) {
-      expect(O.isSome(trialWidgetBindingProblem({ ...site, siteBindings }))).toBe(true)
+      assertSome(
+        trialWidgetBindingProblem({ ...site, siteBindings }),
+        "The site requires the stage widget's public key and secret binding."
+      )
     }
     for (const binding of [key, secret]) {
-      expect(O.isSome(trialWidgetBindingProblem({ ...site, modelBindings: [binding] }))).toBe(true)
+      assertSome(
+        trialWidgetBindingProblem({ ...site, modelBindings: [binding] }),
+        "The private model has a Turnstile binding."
+      )
     }
-    expect(trialWidgetBindingProblem({ ...site, siteBindings: [], sitekey: O.none() })).toEqual(O.none())
-    expect(O.isSome(trialWidgetBindingProblem({ ...site, sitekey: O.none() }))).toBe(true)
+    assertNone(trialWidgetBindingProblem({ ...site, siteBindings: [], sitekey: O.none() }))
+    assertSome(
+      trialWidgetBindingProblem({ ...site, sitekey: O.none() }),
+      "The site has an unexpected Turnstile binding."
+    )
   })
 
   it("checks the provider's key, sole allowed hostname, challenge mode and clearance", () => {
