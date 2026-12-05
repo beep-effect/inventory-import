@@ -4,11 +4,11 @@
  *
  * **Details**
  *
- * `fixtures/shapes/own-api.har.json` is written by hand from the app's response schemas, with made-up values and no
- * header that carries a credential. `fixtures/shapes/own-api.openapi.json` is the app's own document, the one the
- * server answers at `/api/v1/openapi.json`, written by `bun run beep app api document` and then `bun run format`; a
- * package of the tooling family may not import the app, so the test reads that copy. When the app's contract changes
- * the routes of the fixture, run both commands again.
+ * The capture fixture is written by hand from the app's response schemas, with made-up values and no header that
+ * carries a credential. The document fixture is the app's own, the one the server answers at `/api/v1/openapi.json`,
+ * written by `bun run beep app api document` and then `bun run format`; a package of the tooling family may not import
+ * the app, so the test reads that copy. When the app's contract changes the routes of the capture, run both commands
+ * again.
  *
  * @packageDocumentation
  */
