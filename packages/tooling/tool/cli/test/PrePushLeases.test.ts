@@ -575,6 +575,29 @@ describe("a lease's folder", () => {
       })
     })
   )
+
+  it.effect("is not opened where the folder of every TMPDIR is a link, which the sweep would never clean", () =>
+    withLeases({
+      memoryCache: false,
+      body: Effect.fnUntraced(function* ({ cache }: Fixture): Effect.fn.Return<void, Failure | HeldLease, Needs> {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const leases = yield* PrePushLeases
+        const home = yield* leases.home
+        const elsewhere = path.join(cache, "elsewhere")
+        const tmpRoot = path.join(cache, "beep", "t")
+        yield* fs.makeDirectory(elsewhere)
+        yield* fs.makeDirectory(path.join(cache, "beep"), { recursive: true })
+        yield* fs.symlink(elsewhere, tmpRoot)
+        const refused = yield* Effect.flip(Effect.scoped(leases.open))
+        assertTrue(Str.includes(`${tmpRoot} is not a folder itself`)(refused.message))
+        const inElsewhere = yield* fs.readDirectory(elsewhere)
+        const leaseFolders = yield* fs.readDirectory(home.folder)
+        deepStrictEqual(inElsewhere, [])
+        deepStrictEqual(leaseFolders, [])
+      })
+    })
+  )
 })
 
 describe("the steps' temporary folders", () => {
