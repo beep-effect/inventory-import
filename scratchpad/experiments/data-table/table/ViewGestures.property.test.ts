@@ -13,21 +13,26 @@ import { itemsAround, itemsLayout } from "../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../EveryType.data.tsx"
 import { readView, writeView } from "./TableAddress.rules.ts"
 import {
+  drawnEdge,
   groupByPin,
   heldByDefinition,
   hideColumn,
   initialView,
   moveColumn,
   pinColumn,
+  reorderColumns,
   resetWidth,
   resizeColumn,
   toggleColumn,
-  unpinColumn
+  unpinColumn,
+  widthForEdge,
+  widthLeast,
+  widthMost
 } from "./TableView.rules.ts"
 import type { TableView } from "./TableView.ts"
 
 const Gesture = S.Struct({
-  kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset"]),
+  kind: S.Literals(["Left", "Right", "Pin", "Unpin", "Hide", "Toggle", "Resize", "Reset", "Reorder"]),
   column: S.Int.check(S.isBetween({ minimum: 0, maximum: 14 })),
   pixels: S.Int.check(S.isBetween({ minimum: -100, maximum: 1200 })),
   room: S.Int.check(S.isBetween({ minimum: 300, maximum: 2600 }))
@@ -35,6 +40,8 @@ const Gesture = S.Struct({
 type Gesture = typeof Gesture.Type
 
 const Gestures = S.Array(Gesture).check(S.isMaxLength(14))
+
+const names = (view: TableView) => A.map(view.columns, (column) => column.property)
 
 // One gesture on a view, as the screen runs it: a gesture its column cannot take leaves the view as it was.
 const apply = (base: TableView) => (view: TableView, gesture: Gesture): TableView => {
@@ -56,6 +63,14 @@ const apply = (base: TableView) => (view: TableView, gesture: Gesture): TableVie
       return resizeColumn(view, column, gesture.pixels, gesture.room)
     case "Reset":
       return resetWidth(view, base, column)
+    case "Reorder": {
+      // The View list's drag: the column taken to another column's place, the rest closing up behind it.
+      const listed = names(view)
+      const from = gesture.column % listed.length
+      const to = Math.abs(gesture.pixels) % listed.length
+      const order = O.getOrElse(A.insertAt(A.remove(listed, from), to, listed[from]!), () => listed)
+      return kept(reorderColumns(view, base, order))
+    }
   }
 }
 
@@ -63,8 +78,6 @@ const bases = {
   items: initialView(itemsLayout, Number.POSITIVE_INFINITY, itemsAround),
   everyType: initialView(everyTypeLayout, 1440, everyTypeAround)
 } as const
-
-const names = (view: TableView) => A.map(view.columns, (column) => column.property)
 
 describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
   it.prop(
@@ -107,6 +120,24 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
   )
 
   it.prop(
+    "Pin to start then Unpin changes only the column's place, and pinning it again gives the same view",
+    [Gestures, S.Int.check(S.isBetween({ minimum: 0, maximum: 14 }))],
+    ([gestures, at]) => {
+      const view = A.reduce(gestures, base, apply(base))
+      const column = view.columns[at % view.columns.length]!.property
+      const without = (some: TableView) => A.filter(some.columns, (other) => other.property !== column)
+      const own = (some: TableView) => A.findFirst(some.columns, (other) => other.property === column)
+      O.map(pinColumn(view, base, column, Number.POSITIVE_INFINITY), (pinned) => {
+        const back = O.getOrThrow(unpinColumn(pinned, base, column))
+        expect(without(back)).toEqual(without(view))
+        expect(own(back)).toEqual(own(view))
+        expect(pinColumn(back, base, column, Number.POSITIVE_INFINITY)).toEqual(O.some(pinned))
+      })
+    },
+    { arbitrary: { runs: 60 } }
+  )
+
+  it.prop(
     "reach views the address reads back as they were, and the opened view writes no key",
     [Gestures],
     ([gestures]) => {
@@ -116,5 +147,31 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       expect(readView(writeView(view, options), options)).toEqual({ value: view, refused: [] })
     },
     { arbitrary: { runs: 80 } }
+  )
+})
+
+const Row = S.Struct({
+  before: S.Int.check(S.isBetween({ minimum: 0, maximum: 2400 })),
+  after: S.Int.check(S.isBetween({ minimum: 0, maximum: 2400 })),
+  frame: S.Int.check(S.isBetween({ minimum: 600, maximum: 2600 })),
+  reach: S.Int.check(S.isBetween({ minimum: 1, maximum: 900 }))
+})
+
+describe("a drag on a heading's edge", () => {
+  it.prop(
+    "sets the width that draws the edge within a pixel of the pointer, whatever the columns around it, unless held to 48 or 800",
+    [Row],
+    ([row]) => {
+      // A table spread by more than half again is no table this screen draws: its columns are at least as wide as
+      // the frame less the page's margins, or the cards are shown instead.
+      if ((row.before + row.after + widthLeast) * 1.5 < row.frame) return
+      const edge = drawnEdge({ before: row.before, after: row.after, frame: row.frame, own: 0 }) + row.reach
+      const own = widthForEdge(edge, row, [widthLeast, widthMost])
+      expect(Number.isInteger(own) && own >= widthLeast && own <= widthMost).toBe(true)
+      if (own > widthLeast && own < widthMost) {
+        expect(Math.abs(drawnEdge({ ...row, own }) - edge)).toBeLessThanOrEqual(1)
+      }
+    },
+    { arbitrary: { runs: 400 } }
   )
 })
