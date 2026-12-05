@@ -214,7 +214,7 @@ export const quotesSession: {
    *
    * ```ts
    * import { pipe } from "effect/Function"
-   * import { quotesSession } from "@beep/agent-record-model/LoopProposal"
+   * import { quotesSession } from "./LoopProposal.schema.ts"
    *
    * pipe("Five sessions failed the same way.", quotesSession(['{"text":"PLANTED-MARKER-7f3a"}']))
    * // => false
@@ -227,7 +227,7 @@ export const quotesSession: {
    * **Example** (Catching a quoted session)
    *
    * ```ts
-   * import { quotesSession } from "@beep/agent-record-model/LoopProposal"
+   * import { quotesSession } from "./LoopProposal.schema.ts"
    *
    * quotesSession("It said PLANTED-MARKER-7f3a.", ['{"text":"PLANTED-MARKER-7f3a"}'])
    * // => true
