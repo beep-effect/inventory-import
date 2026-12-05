@@ -53,10 +53,13 @@ const bounding: {
   const records = Iterable.filterMap(
     Iterable.takeWhile(Iterable.range(0), (index) => index < storage.length),
     Filter.fromPredicateOption((index) =>
-      O.map(O.filter(storageKey(index)(storage), Str.startsWith(prefix)), (key) => ({
-        key,
-        at: storageText(key)(storage).pipe(noticesFromText, newest)
-      }))
+      storageKey(index)(storage).pipe(
+        O.filter(Str.startsWith(prefix)),
+        O.map((key) => ({
+          key,
+          at: storageText(key)(storage).pipe(noticesFromText, newest)
+        }))
+      )
     )
   )
   const newestFirst = A.sort(

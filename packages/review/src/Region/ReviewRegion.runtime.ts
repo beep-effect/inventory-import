@@ -317,13 +317,16 @@ const facetsOf: {
         const value = text.value
         const key = ReviewText.facet(value)
         if (Str.isEmpty(key)) return choices
-        const old = O.getOrElse(HashMap.get(choices, key), (): FacetTally => ({
-          first: HashMap.size(choices),
-          values: HashSet.empty(),
-          latest: O.none(),
-          n: FacetStart.make({}).n,
-          spellings: HashMap.empty()
-        }))
+        const old = choices.pipe(
+          HashMap.get(key),
+          O.getOrElse((): FacetTally => ({
+            first: HashMap.size(choices),
+            values: HashSet.empty(),
+            latest: O.none(),
+            n: FacetStart.make({}).n,
+            spellings: HashMap.empty()
+          }))
+        )
         const spellings = tallySpelling(old.spellings, ReviewText.comparison(value))
         return HashMap.set(
           choices,
@@ -347,11 +350,14 @@ const facetsOf: {
               n: entry.n + 1
             }))
       })
-      const labeled = A.map(HashMap.toEntries(found), ([key, entry]) => ({
-        key,
-        entry,
-        label: mostSpelled(entry.spellings)(key)
-      }))
+      const labeled = found.pipe(
+        HashMap.toEntries,
+        A.map(([key, entry]) => ({
+          key,
+          entry,
+          label: mostSpelled(entry.spellings)(key)
+        }))
+      )
       const byLabel: Order.Order<(typeof labeled)[number]> = (a, b) =>
         Str.localeCompare(b.label, [], { sensitivity: "base" })(a.label) || Order.Number(a.entry.first, b.entry.first)
       const options = A.map(A.sort(labeled, byLabel), ({ key, entry, label }) =>
@@ -368,9 +374,9 @@ const facetsOf: {
         })
       )
       // A choice whose value is no longer in the file (the person fixed the last row that had it) is dropped.
-      const picked = A.filter(
-        O.match(R.get(facetPicked, column.id), { onNone: A.empty<string>, onSome: identity }),
-        (key) => HashMap.has(found, key)
+      const picked = R.get(facetPicked, column.id).pipe(
+        O.match({ onNone: A.empty<string>, onSome: identity }),
+        A.filter((key) => HashMap.has(found, key))
       )
       return { column, options, picked }
     })
@@ -505,12 +511,9 @@ export const makeRegion: {
     const list = get(work)
     const chosen = O.filter(get(kind), (chosen) => A.some(list, (item) => item.kind.id === chosen))
     return O.orElse(chosen, () =>
-      O.map(
-        O.orElse(
-          A.findFirst(list, (item) => item.left > 0),
-          () => A.head(list)
-        ),
-        (item) => item.kind.id
+      A.findFirst(list, (item) => item.left > 0).pipe(
+        O.orElse(() => A.head(list)),
+        O.map((item) => item.kind.id)
       )
     )
   })
@@ -577,12 +580,15 @@ export const makeRegion: {
     const stillInGroup = A.filterMap(
       R.toEntries(before),
       Filter.fromPredicateOption(([groupId, rows]) =>
-        O.flatMap(HashMap.get(groups, groupId), (members) => {
-          const memberIds = HashSet.fromIterable(members)
-          const kept = A.filter(rows, (rowId) => HashSet.has(memberIds, rowId))
-          if (A.isReadonlyArrayEmpty(kept)) return O.none()
-          return O.some([groupId, kept.length === rows.length ? rows : kept] as const)
-        })
+        groups.pipe(
+          HashMap.get(groupId),
+          O.flatMap((members) => {
+            const memberIds = HashSet.fromIterable(members)
+            const kept = A.filter(rows, (rowId) => HashSet.has(memberIds, rowId))
+            if (A.isReadonlyArrayEmpty(kept)) return O.none()
+            return O.some([groupId, kept.length === rows.length ? rows : kept] as const)
+          })
+        )
       )
     )
     return stillInGroup.length === R.size(before) && A.every(stillInGroup, ([id, rows]) => rows === before[id])

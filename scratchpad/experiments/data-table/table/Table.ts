@@ -21,6 +21,7 @@ import { checkDefinition } from "./Definition.rules.ts"
 import type { CellFor, CellsShape, Kit } from "./Kit.ts"
 import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
+import { ColumnAccess } from "./Edit.ts"
 import { FormatParameters } from "./FormatChoice.ts"
 import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
 import type { Override, ResolvedColumn } from "./Resolve.ts"
@@ -94,6 +95,8 @@ export interface Table<Row, Names extends ReadonlyArray<ColumnName<Row>>> {
 
 type ColumnOptions<Name extends string> = {
   readonly label?: string
+  /** That the column's value may be changed in its cell; a column that does not say it reads. */
+  readonly edit?: true
   readonly parameters?: FormatParameters
   readonly without?: Partial<Pick<OfferRemovals, "filters" | "metrics" | "groupings">>
   readonly opening?: Partial<Pick<ColumnOpening, "width" | "stepsAside" | "pin" | "plainHeading" | "filterKind" | "listed">>
@@ -153,7 +156,7 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
   keep: (next) => definitionBuilder(metadata, kit, names, columns, next, opening),
   opening: (next) => definitionBuilder(metadata, kit, names, columns, keep, next),
   get definition() {
-    const unknownColumns = A.filter(HashMap.keys(columns), (name) => !A.contains(names, name))
+    const unknownColumns = columns.pipe(HashMap.keys, A.filter(name => !A.contains(names, name)))
     if (A.isReadonlyArrayNonEmpty(unknownColumns)) {
       return Result.fail(A.of(DefinitionProblem.cases.NotADefinition.make({
         issue: `Column options name columns the definition does not show: ${A.join(unknownColumns, ", ")}`
@@ -164,12 +167,13 @@ const definitionBuilder = <Row, Names extends ReadonlyArray<ColumnName<Row>>, Ce
       keep,
       derived: metadata.derived,
       columns: A.map(names, (property) => {
-        const options = O.getOrElse(HashMap.get(columns, property), (): ColumnOptions<string> => ({}))
+        const options = columns.pipe(HashMap.get(property), O.getOrElse((): ColumnOptions<string> => ({})))
         const cell = options.cell
         const rule = options.format
         return {
           property,
           label: O.fromUndefinedOr(options.label),
+          access: options.edit === true ? ColumnAccess.Enum.Edits : ColumnAccess.Enum.Reads,
           drawing: cell !== undefined
             ? { _tag: "Cell", name: cell, ...(rule !== undefined ? { rule } : {}) }
             : rule !== undefined ? { _tag: "Format", rule } : byType,
@@ -247,16 +251,17 @@ const fromDefinition: {
             Format: ({ rule }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
               Result.succeed({ format: rule }),
             Cell: ({ name }): Result.Result<Override<Row, unknown>, DefinitionProblem> =>
-              O.match(HashMap.get(kit.cells, name), {
-                onNone: () => Result.fail(DefinitionProblem.cases.CellNotRegistered.make({ column: column.property, cell: name })),
-                onSome: (named) => Result.succeed({ named })
-              })
+              kit.cells.pipe(HashMap.get(name), O.match({
+    onNone: () => Result.fail(DefinitionProblem.cases.CellNotRegistered.make({ column: column.property, cell: name })),
+    onSome: named => Result.succeed({ named })
+}))
           })
           return Result.map(drawing, (draw) => {
             const { filters, metrics, groupings } = column.without
             const override: Override<Row, unknown> = {
               ...draw,
               ...O.match(column.label, { onNone: () => ({}), onSome: (label) => ({ label }) }),
+              ...(ColumnAccess.is.Edits(column.access) ? { edit: true as const } : {}),
               ...(A.isReadonlyArrayEmpty(filters) && A.isReadonlyArrayEmpty(metrics) && A.isReadonlyArrayEmpty(groupings)
                 ? {} : { without: column.without })
             }

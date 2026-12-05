@@ -53,11 +53,12 @@ export const staysAfterUndoFor =
     const c = ReviewScreen.cases
     return A.map(inFileOrder(changed), ([row, own]) => {
       const place = rowPlaceOf(row)
-      const sentence = say(
-        O.match(R.get(after.namesByChange, String(own.change)), {
+      const sentence = R.get(after.namesByChange, String(own.change)).pipe(
+        O.match({
           onNone: () => c.RowChangedAndStays.make({ place }),
           onSome: (name) => c.RowChangedByAndStays.make({ place, name })
-        })
+        }),
+        say
       )
       // A toast can name several rows. Add the separator only when combining their sentences.
       return Str.replace(/\.$/, "")(sentence)

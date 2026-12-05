@@ -31,6 +31,7 @@ import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportSt
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import type { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
+import { withActingOperator } from "@inventory/kernel/Activity"
 import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -160,6 +161,7 @@ export const ImportStoreD1 = Layer.effect(
                 organizationId: sql`${audit.org}`.as("organizationId"),
                 actorId: sql`${audit.actor}`.as("actorId"),
                 actorName: sql`${audit.name}`.as("actorName"),
+                operator: sql`${audit.operator}`.as("operator"),
                 action: tag.as("action"),
                 detail: sql`''`.as("detail"),
                 createdAt: sql`${audit.at}`.as("createdAt"),
@@ -188,7 +190,8 @@ export const ImportStoreD1 = Layer.effect(
     })
     const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
       (write: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
-        kit.run(downloadLine(write)).pipe(
+        withActingOperator(write.audit).pipe(
+          Effect.flatMap((audit) => kit.run(downloadLine({ ...write, audit }))),
           Effect.map(A.isReadonlyArrayNonEmpty),
           storageRefused({ step: "Imports.recordDownload", during: "Write" }),
           Span.before({

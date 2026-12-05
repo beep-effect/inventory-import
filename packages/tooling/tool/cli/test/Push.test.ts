@@ -50,7 +50,10 @@ const gitCases = (answers: ReadonlyArray<ToolAnswer>) =>
   > {
     const calls = yield* Ref.make(A.empty<ReadonlyArray<string>>())
     const scripted = repoRunLayer((_command, args) =>
-      Effect.map(Ref.getAndUpdate(calls, A.append(args)), (earlier) => O.getOrThrow(A.get(answers, earlier.length)))
+      calls.pipe(
+        Ref.getAndUpdate(A.append(args)),
+        Effect.map((earlier) => O.getOrThrow(A.get(answers, earlier.length)))
+      )
     )
     const value = yield* inTree(
       {},

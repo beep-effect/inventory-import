@@ -36,7 +36,12 @@ export const auditEventColumns: ReadonlyArray<ListColumn<AuditTrail[number]>> = 
     id: "who",
     label: "Who",
     width: O.some(200),
-    value: O.some((event) => event.actorName),
+    value: O.some((event) =>
+      O.match(event.operator, {
+        onNone: () => event.actorName,
+        onSome: (operator) => `${event.actorName} (signed in by ${operator})`
+      })
+    ),
     facet: true
   },
   // A confirm or take-back that failed on our side carries its reference, under its detail, for the person to quote;

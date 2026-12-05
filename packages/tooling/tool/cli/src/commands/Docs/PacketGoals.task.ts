@@ -45,12 +45,10 @@ import {
 const problem = (message: string) => RepoError.make({ path: Str.split(":")(message)[0] ?? "", message })
 const packetOf = (doc: Document) => Str.replace(/\/README\.md$/, "")(doc.path)
 const packets = (graph: DocumentGraph) =>
-  A.sort(
-    A.filter(
-      HashMap.toValues(graph.documents),
-      (doc) => O.contains(doc.type, "Exploration") && /^explorations\/[^/]+\/README\.md$/.test(doc.path)
-    ),
-    Order.mapInput(Order.String, (doc: Document) => doc.path)
+  graph.documents.pipe(
+    HashMap.toValues,
+    A.filter((doc) => O.contains(doc.type, "Exploration") && /^explorations\/[^/]+\/README\.md$/.test(doc.path)),
+    A.sort(Order.mapInput(Order.String, (doc: Document) => doc.path))
   )
 
 const incomplete = (graph: DocumentGraph) => [

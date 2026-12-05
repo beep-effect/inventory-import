@@ -37,7 +37,8 @@ export const activity = sqliteTable(
     agent: text("agent"),
     createdAt: text("createdAt").notNull(),
     reference: text("reference"),
-    fact: text("fact")
+    fact: text("fact"),
+    operator: text("operator")
   },
   (t) => [
     ...activityChecks(t),

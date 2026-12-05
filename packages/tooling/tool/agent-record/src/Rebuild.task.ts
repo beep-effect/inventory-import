@@ -117,9 +117,14 @@ const captureDay = ({
   readonly receipts: O.Option<ReadonlyArray<Receipt>>
   readonly run: string
 }) => {
-  const stamp = O.orElse(
-    O.map(manifest, (m) => m.createdAt),
-    () => O.map(O.flatMap(receipts, A.head), (r) => r.ranAt)
+  const stamp = manifest.pipe(
+    O.map((m) => m.createdAt),
+    O.orElse(() =>
+      receipts.pipe(
+        O.flatMap(A.head),
+        O.map((r) => r.ranAt)
+      )
+    )
   )
   return O.isSome(stamp)
     ? DateTime.formatIsoDateUtc(stamp.value)
@@ -150,20 +155,22 @@ const receiptNotices = ({
   readonly receipts: O.Option<ReadonlyArray<Receipt>>
   readonly run: string
 }): ReadonlyArray<WitnessUnread> =>
-  A.filterMap(
-    O.getOrElse(receipts, () => A.empty<Receipt>()),
-    Filter.fromPredicateOption(({ source, coverage }) =>
-      Coverage.guards.Unparsed(coverage)
-        ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
-            WitnessUnread.make({
-              parsedBy,
-              harness: source.harness,
-              file: `${run}/receipts.json`,
-              evidence: [],
-              reason: coverage.reason
-            })
-          )
-        : O.none()
+  receipts.pipe(
+    O.getOrElse(() => A.empty<Receipt>()),
+    A.filterMap(
+      Filter.fromPredicateOption(({ source, coverage }) =>
+        Coverage.guards.Unparsed(coverage)
+          ? O.map(evidenceAdapter(source.harness), ({ parsedBy }) =>
+              WitnessUnread.make({
+                parsedBy,
+                harness: source.harness,
+                file: `${run}/receipts.json`,
+                evidence: [],
+                reason: coverage.reason
+              })
+            )
+          : O.none()
+      )
     )
   )
 

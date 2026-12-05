@@ -110,26 +110,10 @@ const numberChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice
       inNumber(NumberFormat.cases.Currency.make({ style: "Compact", currencyCode }))
     )
   ]),
-  ...A.map(O.toArray(parameters.unit), (unit) =>
-    choice(
-      "Number.CustomUnit",
-      withSource(formatWords.unit, unit),
-      inNumber(NumberFormat.cases.CustomUnit.make({ unit, baseFormatOptions: everyDigit }))
-    )
-  ),
-  ...A.map(O.toArray(parameters.standardUnit), (unit) =>
-    choice(
-      "Number.StandardUnit",
-      withSource(formatWords.standardUnit, unit),
-      inNumber(NumberFormat.cases.StandardUnit.make({ unit, baseFormatOptions: everyDigit }))
-    )
-  ),
-  ...A.map(O.toArray(parameters.affix), (decoration) =>
-    choice("Number.Affix", formatWords.affix, inNumber(NumberFormat.cases.Affix.make({ decoration, baseFormatOptions: everyDigit })))
-  ),
-  ...A.map(O.toArray(parameters.labels), (values) =>
-    choice("Number.FixedValues", formatWords.labels, inNumber(NumberFormat.cases.FixedValues.make({ values })))
-  ),
+  ...parameters.unit.pipe(O.toArray, A.map(unit => choice("Number.CustomUnit", withSource(formatWords.unit, unit), inNumber(NumberFormat.cases.CustomUnit.make({ unit, baseFormatOptions: everyDigit }))))),
+  ...parameters.standardUnit.pipe(O.toArray, A.map(unit => choice("Number.StandardUnit", withSource(formatWords.standardUnit, unit), inNumber(NumberFormat.cases.StandardUnit.make({ unit, baseFormatOptions: everyDigit }))))),
+  ...parameters.affix.pipe(O.toArray, A.map(decoration => choice("Number.Affix", formatWords.affix, inNumber(NumberFormat.cases.Affix.make({ decoration, baseFormatOptions: everyDigit }))))),
+  ...parameters.labels.pipe(O.toArray, A.map(values => choice("Number.FixedValues", formatWords.labels, inNumber(NumberFormat.cases.FixedValues.make({ values }))))),
   ...A.flatMap(O.toArray(parameters.duration), (inputUnit) => [
     choice(
       "Number.Duration.HumanReadable",
@@ -193,13 +177,7 @@ const instantChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoic
   ])
 
 const flagChoices = (parameters: FormatParameters): ReadonlyArray<FormatChoice> =>
-  A.map(O.toArray(parameters.flagWords), ({ valueIfTrue, valueIfFalse }) =>
-    choice(
-      "Boolean.Words",
-      `${valueIfTrue} ${formatWords.or} ${valueIfFalse}`,
-      ValueFormat.cases.Boolean.make({ valueIfTrue, valueIfFalse })
-    )
-  )
+  parameters.flagWords.pipe(O.toArray, A.map(({ valueIfTrue, valueIfFalse }) => choice("Boolean.Words", `${valueIfTrue} ${formatWords.or} ${valueIfFalse}`, ValueFormat.cases.Boolean.make({ valueIfTrue, valueIfFalse }))))
 
 // A column lists each rule its data type admits with the parameters its table declares, and nobody types one, as
 // explorations/data-table/decisions/2026-12-04-a-column-lists-every-admitted-format-with-declared-parameters.md says.
@@ -249,7 +227,7 @@ const oneOfTheUnit = FormatInput.cases.Number.make({ value: BigDecimal.fromBigIn
 const figureOf = (text: string): O.Option<number> =>
   O.map(O.fromNullishOr(/-?\d[\d,]*(?:\.\d+)?/.exec(text)), ([found]) => Number(Str.replaceAll(",", "")(found)))
 const figureDrawnBy = (rule: ValueFormat): O.Option<number> =>
-  O.flatMap(Result.getSuccess(formatValue(oneOfTheUnit, rule, { ...readerSettings(), sibling: () => O.none() })), figureOf)
+  formatValue(oneOfTheUnit, rule, { ...readerSettings(), sibling: () => O.none() }).pipe(Result.getSuccess, O.flatMap(figureOf))
 
 // explorations/data-table/decisions/2026-12-04-a-column-that-reads-a-unit-lists-only-formats-that-keep-it.md: a column
 // whose own format reads a unit from a sibling lists only the choices that keep that unit.
@@ -268,7 +246,7 @@ export const keptInItsUnit: {
 } = dual(
   2,
   (choices: ReadonlyArray<FormatChoice>, own: O.Option<ValueFormat>): ReadonlyArray<FormatChoice> =>
-    O.isNone(O.flatMap(own, unitSiblingOf))
+    own.pipe(O.flatMap(unitSiblingOf), O.isNone)
       ? choices
       : A.filter(choices, (found) => O.exists(figureDrawnBy(found.rule), (figure) => Math.abs(figure) <= 1))
 )
@@ -332,23 +310,16 @@ export const withFormat: {
 } = dual(
   2,
   <Row>(column: ResolvedColumn<Row>, id: O.Option<FormatChoiceId>): ResolvedColumn<Row> =>
-    O.match(
-      O.flatMap(id, (found) => choiceOf(column.formats, found)),
-      {
-        onNone: () => column,
-        onSome: (choice) => ({
-          ...column,
-          draw: (row: Row) => column.drawAs(row, choice.rule),
-          drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
-          drawValue: (value, _rule, unit) =>
-            namingUnit(
-              column.drawValue(value, O.some(choice.rule), unit),
-              A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()
-            ),
-          words: O.orElse(wordsOfRule(choice.rule), () => column.words)
-        })
-      }
-    )
+    id.pipe(O.flatMap(found => choiceOf(column.formats, found)), O.match({
+    onNone: () => column,
+    onSome: choice => ({
+        ...column,
+        draw: (row: Row) => column.drawAs(row, choice.rule),
+        drawTotal: (value, as, _rule, unit) => column.drawTotal(value, as, O.some(choice.rule), unit),
+        drawValue: (value, _rule, unit) => namingUnit(column.drawValue(value, O.some(choice.rule), unit), A.isReadonlyArrayEmpty(siblingsOf(choice.rule)) ? unit : O.none()),
+        words: O.orElse(wordsOfRule(choice.rule), () => column.words)
+    })
+}))
 )
 
 /**

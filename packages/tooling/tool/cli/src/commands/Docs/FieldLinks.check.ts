@@ -29,7 +29,10 @@ const nonGoalDestinations = (input: {
 }): ReadonlyArray<Line> => {
   const paths = A.flatMap(input.values, (edge) =>
     FieldTarget.guards.Resolved(edge.target) &&
-    O.exists(HashMap.get(input.graph.documents, edge.from), (doc) => !O.contains(doc.type, "Goal"))
+    input.graph.documents.pipe(
+      HashMap.get(edge.from),
+      O.exists((doc) => !O.contains(doc.type, "Goal"))
+    )
       ? [edge.target.path]
       : []
   )
@@ -69,9 +72,9 @@ export const fieldReport = Effect.fn("Docs.fieldReport")(function* ({
           return []
         const awaiting =
           field.name === "from" && HashSet.has(inherited, edge.from) && FieldTarget.guards.WrongKind(edge.target)
-        return A.map(
-          A.fromOption(fieldIssue(edge)),
-          check && !awaiting && !FieldTarget.guards.Legacy(edge.target) ? err : out
+        return fieldIssue(edge).pipe(
+          A.fromOption,
+          A.map(check && !awaiting && !FieldTarget.guards.Legacy(edge.target) ? err : out)
         )
       })
     ]

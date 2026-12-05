@@ -125,14 +125,15 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
       )
       const render = sayActivity(words)
       return A.map(rows, ({ fact, ...row }) =>
-        Activity.make(
-          O.match(fact, {
+        fact.pipe(
+          O.match({
             onNone: () => row,
             onSome: (entry) => {
               const { action: actionLabel, detail } = render(entry)
               return { ...row, action: activityActionCode(entry), actionLabel, detail }
             }
-          })
+          }),
+          (activity) => Activity.make(activity)
         )
       )
     })

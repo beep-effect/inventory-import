@@ -644,9 +644,9 @@ export const uiExportsOf = ({
             own({
               name: "default",
               start: value.start,
-              form: ownForm(
-                O.match(child(value, "id"), { onNone: () => "", onSome: nameOf }),
-                formOfValue(value, names)
+              form: child(value, "id").pipe(
+                O.match({ onNone: () => "", onSome: nameOf }),
+                ownForm(formOfValue(value, names))
               )
             })
           ]
@@ -674,10 +674,9 @@ export const uiExportsOf = ({
         A.flatMap(nodes(statement["specifiers"]), (specifier) =>
           specifier["exportKind"] === "type"
             ? []
-            : resolved(
-                specifierName(child(specifier, "local")),
-                specifier.start,
-                specifierName(child(specifier, "exported"))
+            : child(specifier, "local").pipe(
+                specifierName,
+                resolved(specifier.start, specifierName(child(specifier, "exported")))
               )
         )
     })

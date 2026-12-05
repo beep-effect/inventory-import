@@ -20,6 +20,8 @@
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
  * - `ci pre-push` and `ci preflight`: the publication check of a push, in a lease folder on disk.
  * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
+ * - `ci census [--since <instant>] [--until <instant>] [--json]`: a census of `ci.yml`'s runs in a window, their wait
+ *   for a runner and their work.
  *
  * @packageDocumentation
  */
@@ -36,6 +38,7 @@ import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
+import { ciCensusCommand } from "./Census.command.ts"
 import {
   ledgerBaseStep,
   maskDeployEmails,
@@ -344,7 +347,8 @@ export const ciSteps = A.make(
   ciNightlyFailedCommand,
   ciPrePushCommand,
   ciPreflightCommand,
-  ciLeftoversCommand
+  ciLeftoversCommand,
+  ciCensusCommand
 )
 
 /**

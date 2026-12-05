@@ -125,11 +125,9 @@ export class MemberDirectory extends Context.Service<MemberDirectory, MemberDire
         const state = yield* Ref.get(ref)
         // By name, as D1 reads them (`ORDER BY name`, the account's name where one is linked); a tie keeps seed order.
         const nameOf = (row: MemoryMembership): string =>
-          O.match(
-            O.flatMap(MemoryMembership.userOf(row), (userId) =>
-              A.findFirst(state.accounts, (account) => account.userId === userId)
-            ),
-            { onNone: () => row.member.name, onSome: (account) => account.name }
+          MemoryMembership.userOf(row).pipe(
+            O.flatMap((userId) => A.findFirst(state.accounts, (account) => account.userId === userId)),
+            O.match({ onNone: () => row.member.name, onSome: (account) => account.name })
           )
         return A.map(
           A.sort(

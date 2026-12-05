@@ -99,3 +99,35 @@ export const changeBrowserAccount = Atom.fn(
       )
     )
 )
+
+const decodeRemaining = S.decodeUnknownEffect(
+  S.Struct({ accounts: S.Array(S.Struct({ id: UserId, name: S.String, email: AccountEmail })) })
+)
+const continueBody = S.fromJsonString(S.Struct({ account: UserId }))
+
+/**
+ * Accounts still signed in on this browser after the active one's session ended. Empty while an account is active.
+ *
+ * @category constants
+ */
+export const remainingAccounts = Atom.make(
+  load({ path: "remaining", init: { method: "GET" } }).pipe(Effect.flatMap(decodeRemaining))
+)
+
+/**
+ * Open the account someone chose on the signed-out page, then ask who is signed in again.
+ *
+ * @category constants
+ */
+export const continueAsAccount = Atom.fn((account: UserId, get) =>
+  S.encodeEffect(continueBody)({ account }).pipe(
+    Effect.flatMap(post("continue")),
+    Effect.tap(() =>
+      Effect.sync(() => {
+        get.refresh(remainingAccounts)
+        get.refresh(browserAccounts)
+        get.set(refreshSession, undefined)
+      })
+    )
+  )
+)

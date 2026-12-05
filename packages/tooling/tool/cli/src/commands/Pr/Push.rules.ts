@@ -61,9 +61,9 @@ export const pushBranchRefusal: {
 } = dual(2, (branch: string, tagExists: boolean): O.Option<string> => {
   if (Str.startsWith("refs/")(branch))
     return O.some("The branch name starts with refs/. Rename it or check out a feature branch.")
-  return O.map(
-    O.orElse(keptPushTarget(branch), () => (tagExists ? keptPushTarget(`refs/tags/${branch}`) : O.none())),
-    (target) => `The push guard reserves ${target}. Check out a feature branch whose name is not a tag.`
+  return keptPushTarget(branch).pipe(
+    O.orElse(() => (tagExists ? keptPushTarget(`refs/tags/${branch}`) : O.none())),
+    O.map((target) => `The push guard reserves ${target}. Check out a feature branch whose name is not a tag.`)
   )
 })
 

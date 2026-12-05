@@ -82,7 +82,7 @@ const entropyFloor = 4.2
  */
 export const entropy = (text: string): number => {
   const counts = A.reduce(Str.split(text, ""), HashMap.empty<string, number>(), (acc, char) =>
-    HashMap.set(acc, char, O.match(HashMap.get(acc, char), { onNone: () => 1, onSome: (count) => count + 1 }))
+    HashMap.set(acc, char, acc.pipe(HashMap.get(char), O.match({ onNone: () => 1, onSome: (count) => count + 1 })))
   )
   return counts.pipe(
     HashMap.values,
@@ -155,10 +155,14 @@ const variablesUnder = Effect.fnUntraced(function* (input: {
  *
  * @category constructors
  */
-export const machineSecrets: Effect.Effect<ReadonlyArray<string>, ConfigProvider.SourceError> = Effect.flatMap(
-  Effect.service(ConfigProvider.ConfigProvider),
-  (provider) =>
+export const machineSecrets: Effect.Effect<
+  ReadonlyArray<string>,
+  ConfigProvider.SourceError
+> = ConfigProvider.ConfigProvider.pipe(
+  Effect.service,
+  Effect.flatMap((provider) =>
     Effect.map(variablesUnder({ provider, path: A.empty() }), (variables) => machineSecretsIn(R.fromEntries(variables)))
+  )
 )
 
 /** A secret's text as it reads inside a JSON string: a backslash and a quote escaped. */
@@ -229,14 +233,20 @@ export const makeRedactor = (options: {
             : HashMap.set(
                 acc.counts,
                 pass.kind,
-                O.match(HashMap.get(acc.counts, pass.kind), {
-                  onNone: () => replaced.count,
-                  onSome: (count) => count + replaced.count
-                })
+                acc.counts.pipe(
+                  HashMap.get(pass.kind),
+                  O.match({
+                    onNone: () => replaced.count,
+                    onSome: (count) => count + replaced.count
+                  })
+                )
               )
       }
     })
-    const redactions = A.map(A.fromIterable(done.counts), ([kind, count]) => RedactionCount.make({ kind, count }))
+    const redactions = done.counts.pipe(
+      A.fromIterable,
+      A.map(([kind, count]) => RedactionCount.make({ kind, count }))
+    )
     // Bytes with no hit are kept as read, so a file that is not valid UTF-8 is not rewritten by decoding it.
     return Effect.succeed(
       A.isReadonlyArrayEmpty(redactions)

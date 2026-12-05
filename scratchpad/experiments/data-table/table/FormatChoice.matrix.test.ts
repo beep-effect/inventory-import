@@ -45,13 +45,7 @@ const reachedBy = (column: (typeof columns)[number]): ReadonlyArray<ValueFormat>
   A.appendAll(O.toArray(column.writes), A.map(column.formats, (found) => found.rule))
 
 const choicesOf = (type: PropertyTypeKind): ReadonlyArray<ValueFormat> =>
-  O.getOrElse(
-    O.map(
-      A.findFirst(columns, (column) => column.property.definition.dataType.type === type),
-      reachedBy
-    ),
-    () => []
-  )
+  A.findFirst(columns, column => column.property.definition.dataType.type === type).pipe(O.map(reachedBy), O.getOrElse(() => []))
 
 const numberKind = (rule: ValueFormat): O.Option<string> => (rule.type === "Number" ? O.some(rule.format.type) : O.none())
 const presetOf = (rule: ValueFormat): O.Option<string> =>
