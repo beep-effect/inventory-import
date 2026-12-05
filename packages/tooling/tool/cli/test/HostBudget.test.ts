@@ -710,7 +710,8 @@ const dispatched = (input: {
               HostBudget.of({
                 readings: Effect.succeed(input.host),
                 joined: Effect.succeed(HostRun.make({ runs: input.runs ?? 1, file: O.none() })),
-                others: Effect.succeed(0)
+                others: Effect.succeed(0),
+                memory: Effect.succeedNone
               })
             )
           ),
@@ -871,7 +872,8 @@ describe("the check runner's widths", () => {
                       Ref.update(joins, (count) => count + 1),
                       HostRun.make({ runs: 1, file: O.none() })
                     ),
-                    others: Effect.succeed(0)
+                    others: Effect.succeed(0),
+                    memory: Effect.succeedNone
                   })
                 ),
                 Effect.scoped
