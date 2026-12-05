@@ -86,7 +86,9 @@ const runStep = Effect.fn("LintFix.step")(function* (
 }, Effect.scoped)
 
 /** Overlapping suggestions need fresh diagnostics. Stop if a failing pass leaves the inputs unchanged. */
-const fixStep = Effect.fn("LintFix.fixStep")(function* (step: LintFixStep) {
+const fixStep = Effect.fn("LintFix.fixStep")(function* (
+  step: LintFixStep
+): Effect.fn.Return<number, RepoError, Repo | ChildProcessSpawner.ChildProcessSpawner> {
   if (!A.contains(step.args, "--fix-suggestions")) return yield* runStep(step)
   const repo = yield* Repo
   const files = pipe(
@@ -94,7 +96,7 @@ const fixStep = Effect.fn("LintFix.fixStep")(function* (step: LintFixStep) {
     A.dropWhile((arg) => arg !== "--"),
     A.drop(1)
   )
-  const fingerprint = Effect.fn("LintFix.fingerprint")(function* () {
+  const fingerprint = Effect.fn("LintFix.fingerprint")(function* (): Effect.fn.Return<string, RepoError> {
     const result = yield* repo.run("git", ["hash-object", "--", ...files])
     if (result.code !== 0) return yield* RepoError.make({ path: "git hash-object", message: result.stderr })
     return result.stdout
