@@ -2,9 +2,8 @@
  * `infra plan-check <file>`: the deploy workflow's guard between a stage's plan and its deploy; reads a file and
  * reaches no account, so anyone may run it.
  *
- * `infra setup`: what the repository's owner does before the first deploy, as one command he runs on his
- * workstation (`goals/infra/PLAN.md`, "What Benjamin does by hand"). No CI job runs it, and an agent runs it only
- * with `--dry-run`, which prints its steps (every size's when none is given) and starts nothing.
+ * `infra setup` prepares the first deploy from an interactive workstation terminal. Its 1Password calls use the
+ * PATH shim. `--dry-run` prints the steps without invoking tools.
  *
  * `infra export --stage <name>`: a dump of a stage's database, taken by the owner at his workstation; an agent runs
  * it only with `--dry-run` (`DatabaseDump.task.ts`).
@@ -133,10 +132,10 @@ export const infraSetupCommand = Command.make(
   )
 ).pipe(
   Command.withShortDescription(
-    "Set up what a deploy needs, on the owner's workstation: 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy he approves. Never run by CI, and by an agent only with --dry-run"
+    "Set up deployment from a workstation terminal using the 1Password op shim, Cloudflare accounts and Alchemy profiles."
   ),
   Command.withDescription(
-    "Set up what a first deploy needs, on the owner's workstation: Benjamin's to run at his own terminal, never an agent's. 1Password reference, Cloudflare accounts, Alchemy profiles and state store, then a plan he reads and a deploy on his yes. `--test-stage` deploys his own test stage, `--staging` sets up what GitHub must hold, `--production` deploys production. Never run by CI; an agent may run it only with `--dry-run`, which prints the steps and starts nothing (`goals/infra/PLAN.md`)"
+    "Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`)."
   ),
   example({ words: "--dry-run", does: "Prints the setup's steps and the commands it would start, and starts nothing" })
 )

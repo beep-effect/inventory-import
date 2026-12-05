@@ -248,14 +248,14 @@ export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray
   Step.match({
     PreviewPassword: () => [
       `1Password: the previews' password. Looks in ${opEnvFile} for ${previewPasswordName}; a reference already there is left alone.`,
-      "  op-human vault list --format json",
-      "  op-human item list --vault <vault id> --format json",
-      `  op-human item create --category password --title "${previewPasswordItem}" --vault <vault id> --generate-password   (only when no item has that title; its output is thrown away)`,
+      "  op vault list --format json",
+      "  op item list --vault <vault id> --format json",
+      `  op item create --category password --title "${previewPasswordItem}" --vault <vault id> --generate-password   (only when no item has that title; its output is thrown away)`,
       `  then writes ${previewPasswordName}=op://<vault id>/<item id>/password to ${opEnvFile}: a reference, never a value`
     ],
     Cloudflare: (step) => [
       `Cloudflare: which account is for ${A.join(step.roles, " and for ")}. Logs in only when cf is not logged in; the login is yours, in the browser.`,
-      `  when ${localEnvFile} names ${previewTokenName} and ${previewAccountIdName}: the previews' account is that one, with no login; its profile is connected under \`op-human run --env-file ${localEnvFile}\` after \`cf accounts tokens verify\` and \`get\` say what the token allows`,
+      `  when ${localEnvFile} names ${previewTokenName} and ${previewAccountIdName}: the previews' account is that one, with no login; its profile is connected under \`op run --env-file ${localEnvFile}\` after \`cf accounts tokens verify\` and \`get\` say what the token allows`,
       "  cf auth whoami",
       "  cf auth login   (only when not logged in)",
       `  ${shown(zoneCall)}   (the account that holds it is production's; you are shown both roles and asked. With --staging or --production, a run stops when cf cannot name that account)`
@@ -382,7 +382,7 @@ export const filesStop = (input: {
       "; "
     )
     return O.some(
-      `The stacks ask 1Password for ${what}, on one line separated by commas. Make ${lists.length === 1 ? "a 1Password item whose field holds it" : "a 1Password item for each, whose field holds the list"}, write ${lines} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
+      `The stacks ask 1Password for ${what}, on one line separated by commas. Use the PATH op shim and pass the value on stdin to create ${lists.length === 1 ? "a 1Password item for it" : "a 1Password item for each list"}. If the write fails, run op-doctor and address the failing line. Write ${lines} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
     )
   }
   return O.none()
@@ -408,10 +408,10 @@ export const dryRun = (input: {
     ...(previewByToken
       ? [
           `Before step 1, the previews' token (${localEnvFile}) is checked, and the previews' account is asked of cf in no step:`,
-          `  op-human run --env-file ${localEnvFile} -- sh -c 'CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" cf accounts tokens verify'`,
-          `  op-human run --env-file ${localEnvFile} -- sh -c '… cf accounts tokens get <token id>'`,
+          `  op run --env-file ${localEnvFile} -- sh -c 'CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" cf accounts tokens verify'`,
+          `  op run --env-file ${localEnvFile} -- sh -c '… cf accounts tokens get <token id>'`,
           `  ${shown({ command: subdomainCall.command, args: A.take(subdomainCall.args, 6) })} ${shellQuoted(A.last(subdomainCall.args).pipe(O.getOrElse(() => "")))}   (the account's workers.dev subdomain, which Alchemy's state store needs: a run stops when there is none yet)`,
-          `  and the previews' profile is connected with: op-human run --env-file ${localEnvFile} -- bunx alchemy profile edit --profile ${options.previewProfile} --add Cloudflare --method stored --set apiToken=env:${previewTokenName} --set accountId=env:${previewAccountIdName}`
+          `  and the previews' profile is connected with: op run --env-file ${localEnvFile} -- bunx alchemy profile edit --profile ${options.previewProfile} --add Cloudflare --method stored --set apiToken=env:${previewTokenName} --set accountId=env:${previewAccountIdName}`
         ]
       : []),
     ...A.flatMap(stepsFor(options.sizes), (step, index) => {
@@ -424,7 +424,7 @@ export const dryRun = (input: {
 /** A call under 1Password with the owner's own references filled, the two of the previews' account under cf's names. */
 export const asPreviews = (script: string): Call =>
   toolCall({
-    command: "op-human",
+    command: "op",
     args: [
       "run",
       "--env-file",
@@ -443,7 +443,7 @@ export const asPreviews = (script: string): Call =>
  * account; the token goes to curl on its input through the shell's own printf, never in an argument.
  */
 export const subdomainCall = toolCall({
-  command: "op-human",
+  command: "op",
   args: [
     "run",
     "--env-file",

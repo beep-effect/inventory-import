@@ -619,7 +619,12 @@ export class Tombstone extends S.Opaque<Tombstone, { readonly brand: unique symb
     reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in the eraser's words" })),
     by: Writer.pipe(S.annotateKey({ description: "Who erased it" })),
     erasedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When" })),
-    objects: S.Natural.pipe(S.annotateKey({ description: "How many stored objects were deleted" }))
+    objects: S.Natural.pipe(S.annotateKey({ description: "How many stored objects were deleted" })),
+    candidates: S.optionalKey(S.Natural).pipe(
+      S.annotateKey({
+        description: "How many of the loop's replay candidates were deleted, absent on older tombstones"
+      })
+    )
   }).pipe($I.annotate("Tombstone", { description: "What was erased and why, never the value" }))
 ) {}
 
@@ -631,6 +636,7 @@ export declare namespace Tombstone {
     readonly by: Writer.Encoded
     readonly erasedAt: string
     readonly objects: number
+    readonly candidates?: number
   }
 }
 

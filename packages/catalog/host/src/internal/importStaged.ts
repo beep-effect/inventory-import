@@ -9,7 +9,8 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import type * as SqlError from "effect/sql/SqlError"
+
+import type { D1Error } from "@beep/d1/D1Error"
 
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -30,10 +31,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
   const table: ImportStoreShape["table"] = dual(
     2,
     Effect.fn("Imports.table")(
-      function* (
-        draft: Draft,
-        organizationId: OrganizationId
-      ): Effect.fn.Return<StagedTable, S.SchemaError | SqlError.SqlError> {
+      function* (draft: Draft, organizationId: OrganizationId): Effect.fn.Return<StagedTable, S.SchemaError | D1Error> {
         const head = yield* Draft.stagedHead(draft)
         const chunks = yield* findChunks(Scope.make({ org: organizationId, id: draft.id }))
         const rows = A.flatMap(chunks, (chunk) => chunk.rowsJson)
@@ -49,7 +47,7 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
       function* (
         importId: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<StoredDecisions, S.SchemaError | SqlError.SqlError> {
+      ): Effect.fn.Return<StoredDecisions, S.SchemaError | D1Error> {
         const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }))
         const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }))
         return StoredDecisions.fromRows({ rows, saves: O.map(A.head(saves), (row) => row.saves) })

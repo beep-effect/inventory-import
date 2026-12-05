@@ -15,6 +15,7 @@ import { Sha256 } from "./Common.schema.ts"
 import { eraseGroup } from "./EraseApi.ts"
 import { Enrollment } from "./Evidence.schema.ts"
 import { EvidenceFile, RunName, WriterToken } from "./Ingest.schema.ts"
+import { loopGroup } from "./LoopApi.ts"
 import { rebuildGroup } from "./RebuildApi.ts"
 import { witnessReadGroup } from "./WitnessReadApi.ts"
 
@@ -39,5 +40,6 @@ export class IngestApi extends HttpApi.make("agentRecord").add(
   ),
   rebuildGroup,
   eraseGroup,
-  witnessReadGroup
+  witnessReadGroup,
+  loopGroup
 ) {}

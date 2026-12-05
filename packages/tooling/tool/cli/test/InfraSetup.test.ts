@@ -1,7 +1,7 @@
 /**
  * `infra setup` on a workstation that is not one: every tool is a stand-in that answers from a small world the test
  * writes (who is logged in, which accounts, profiles, vaults and items there are) and every thing said, asked, run
- * or handed the terminal is written down in order. No real `op-human`, `cf`, `gh` or `alchemy` is started, so what
+ * or handed the terminal is written down in order. No real `op`, `cf`, `gh` or `alchemy` is started, so what
  * these tests show is what the command would start, in which order and with which words, never that the tools
  * themselves do what their help says.
  *
@@ -114,7 +114,7 @@ interface World {
   readonly zoneNamed: boolean
   /** cf's error words when the zone listing fails. */
   readonly zoneFails: O.Option<string>
-  /** What a failing `op-human vault list` writes, when it fails with no op line of its own. */
+  /** What a failing `op vault list` writes, when it fails with no op line of its own. */
   readonly vaultsFail: O.Option<string>
   /** How many `alchemy profile list` calls answer before the listing fails; each call counts. */
   readonly listFailsAfter: number
@@ -124,15 +124,15 @@ interface World {
   readonly tokenAccount: string
   /** The second account's token: whether it verifies, and what it allows (none when it may not say). */
   readonly token: { readonly active: boolean; readonly allows: O.Option<ReadonlyArray<string>> }
-  /** What `op-human run` exits with when 1Password itself does not answer (locked, declined). */
+  /** What `op run` exits with when 1Password itself does not answer (locked, declined). */
   readonly opFails: O.Option<number>
-  /** Part of the `op-human` calls 1Password's app does not answer: each fails with op's own error line. */
+  /** Part of the `op` calls 1Password's app does not answer: each fails with op's own error line. */
   readonly opDown: O.Option<string>
-  /** Part of the `op-human` calls 1Password answers and refuses: the reference names no item. */
+  /** Part of the `op` calls 1Password answers and refuses: the reference names no item. */
   readonly opRefuses: O.Option<string>
-  /** Part of the `op-human` calls 1Password holds back: the app is locked or its prompt was dismissed. */
+  /** Part of the `op` calls 1Password holds back: the app is locked or its prompt was dismissed. */
   readonly opHeld: O.Option<string>
-  /** What a failing `op-human item create` writes. */
+  /** What a failing `op item create` writes. */
   readonly createFails: O.Option<string>
   /** What `cf accounts tokens verify` answers in place of its usual answer: an API error, or something unreadable. */
   readonly verifyRaw: O.Option<Answer>
@@ -203,13 +203,13 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
       Effect.sync(() => {
         const asked = line(self, args)
         w.current = { ...w.current, log: [...w.current.log, `ask: ${asked}`] }
-        if (self === "op-human" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
+        if (self === "op" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
           return { stdout: "", stderr: `${opDownSaid}\n`, code: 1 }
         }
-        if (self === "op-human" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
+        if (self === "op" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
           return { stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 }
         }
-        if (self === "op-human" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
+        if (self === "op" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
           return { stdout: "", stderr: `${opHeldSaid}\n`, code: 1 }
         }
         if (Str.includes("/workers/subdomain")(asked)) {
@@ -294,7 +294,7 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         }
         // The comparison 1Password fills: 0 the same, 3 they differ, and whatever `opFails` says when 1Password
         // itself does not answer.
-        const compared = Str.match(/^op-human run --env-file \S+ -- sh -c .*\|\| exit 3 sh (\S+)$/)(asked)
+        const compared = Str.match(/^op run --env-file \S+ -- sh -c .*\|\| exit 3 sh (\S+)$/)(asked)
         if (O.isSome(compared)) {
           return O.match(w.current.opFails, {
             onSome: (code) => answer("", { code }),
@@ -325,11 +325,11 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
           }
           return answer("", {})
         }
-        if (asked === "op-human vault list --format json") {
+        if (asked === "op vault list --format json") {
           if (O.isSome(w.current.vaultsFail)) return { stdout: "", stderr: w.current.vaultsFail.value, code: 1 }
           return answer(json(w.current.vaults), {})
         }
-        if (Str.startsWith("op-human item list ")(asked)) return answer(json(w.current.items), {})
+        if (Str.startsWith("op item list ")(asked)) return answer(json(w.current.items), {})
         if (asked === "gh api user --jq .login") {
           return O.match(w.current.github, {
             onNone: () => answer("", { code: 1 }),
@@ -533,8 +533,7 @@ const run: {
 )
 
 /** A look that changes nothing and is the same in every run: which account a profile deploys into, GitHub's list. */
-const isCheck = (entry: string) =>
-  /^ask: (bunx alchemy profile show |gh variable get |op-human run .* sh -c v=)/.test(entry)
+const isCheck = (entry: string) => /^ask: (bunx alchemy profile show |gh variable get |op run .* sh -c v=)/.test(entry)
 
 /** The tools a run started, without what was said or asked of him and without those looks (`checks`). */
 const started = (w: MutableRef.MutableRef<World>) =>
@@ -623,7 +622,7 @@ workstationTests("infra setup: the steps", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const w = world({ terminal: false })
       const result = yield* run(w, options(), {})
-      expect(O.getOrElse(result.stopped, () => "")).toContain("run by the repository's owner at a terminal")
+      expect(O.getOrElse(result.stopped, () => "")).toContain("requires an interactive workstation terminal outside CI")
       expect(started(w)).toEqual([])
     })
   )
@@ -667,7 +666,7 @@ workstationTests("infra setup: a test stage", (it) => {
       expect(at(w, "hand: bunx alchemy plan")).toBeLessThan(at(w, "confirm: Deploy your test stage test_ben"))
       expect(at(w, "confirm: Deploy your test stage test_ben")).toBeLessThan(at(w, "hand: bunx alchemy deploy"))
       // A test stage asks nothing of 1Password or GitHub and leaves the references alone.
-      expect(A.some(w.current.log, Str.includes("op-human"))).toBe(false)
+      expect(A.some(started(w), (entry) => /^(ask|hand|quiet): op /.test(entry))).toBe(false)
       expect(A.some(w.current.log, Str.includes("gh "))).toBe(false)
       expect(result.env).toBe(untouched)
     })
@@ -743,7 +742,7 @@ workstationTests("infra setup: the previews' password", (it) => {
       const result = yield* run(w, options({ sizes: ["staging"] }), {})
       expect(result.stopped).toEqual(O.none())
       expect(A.filter(w.current.log, Str.startsWith("quiet: "))).toEqual([
-        `quiet: op-human item create --category password --title ${previewPasswordItem} --vault vaultaaaaaaaaaaaaaaaaaaaa1 --generate-password`
+        `quiet: op item create --category password --title ${previewPasswordItem} --vault vaultaaaaaaaaaaaaaaaaaaaa1 --generate-password`
       ])
       expect(result.env).toBe(
         Str.replace(
@@ -772,7 +771,7 @@ workstationTests("infra setup: the previews' password", (it) => {
       )
       const again = world({ accounts: twoAccounts, profiles: connected })
       const second = yield* run(again, options({ sizes: ["staging"] }), { env: first.env })
-      expect(A.some(started(again), (entry) => /op-human (vault|item)/.test(entry))).toBe(false)
+      expect(A.some(started(again), (entry) => /op (vault|item)/.test(entry))).toBe(false)
       expect(second.env).toBe(first.env)
     })
   )
@@ -957,10 +956,10 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
         "given PRODUCTION_CLOUDFLARE_ACCOUNT_ID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2 PRODUCTION_APPROVER=octo-owner DEPLOY_WITHOUT_MODEL_KEY=true"
       // The token is verified and its permissions read before the first thing is made, the 1Password item included.
       expect(A.take(started(w), 2)).toEqual([
-        'ask: op-human run --env-file packages/infra/env/op.env.local -- sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens verify',
-        'ask: op-human run --env-file packages/infra/env/op.env.local -- sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens get 0123456789abcdef0123456789abcdef'
+        'ask: op run --env-file packages/infra/env/op.env.local -- sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens verify',
+        'ask: op run --env-file packages/infra/env/op.env.local -- sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens get 0123456789abcdef0123456789abcdef'
       ])
-      expect(at(w, "cf accounts tokens get")).toBeLessThan(at(w, "ask: op-human vault list"))
+      expect(at(w, "cf accounts tokens get")).toBeLessThan(at(w, "ask: op vault list"))
       expect(A.takeRight(started(w), 2)).toEqual([
         `hand: ${under} plan packages/infra/src/GitHub.stack.ts --stage prod --profile inventory-production | ${given}`,
         `hand: ${under} deploy packages/infra/src/GitHub.stack.ts --stage prod --profile inventory-production --yes | ${given}`
@@ -968,7 +967,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       expect(at(w, "say: Model key: packages/infra/env/op.env names none")).toBeGreaterThan(-1)
       expect(
         at(w, "say: Sign-up in production: closed, as GitHub's production environment already holds it")
-      ).toBeLessThan(at(w, "ask: op-human run"))
+      ).toBeLessThan(at(w, "ask: op run"))
       expect(at(w, `hand: ${under} plan`)).toBeLessThan(at(w, "confirm: Deploy the repository's stack"))
     })
   )
@@ -1002,8 +1001,8 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       expect(deploy).not.toContain("DEPLOY_WITHOUT_MODEL_KEY")
       expect(deploy).toContain("PRODUCTION_APPROVER=someone-else")
       expect(deploy).not.toContain("SIGN_UP=")
-      expect(A.some(started(w), (entry) => /op-human (read|item get|inject)/.test(entry))).toBe(false)
-      expect(A.some(started(w), (entry) => /op-human run.*alchemy (plan|deploy)/.test(entry))).toBe(false)
+      expect(A.some(started(w), (entry) => /op (read|item get|inject)/.test(entry))).toBe(false)
+      expect(A.some(started(w), (entry) => /op run.*alchemy (plan|deploy)/.test(entry))).toBe(false)
       expect(result.env).toBe(env)
     })
   )
@@ -1021,7 +1020,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       const result = yield* run(w, options({ sizes: ["staging", "production"] }), { env: untouched, mine })
       expect(result.stopped).toEqual(O.none())
       // No item is looked for or made, and op.env gets no second reference beside his.
-      expect(A.some(started(w), (entry) => /op-human (vault|item)/.test(entry))).toBe(false)
+      expect(A.some(started(w), (entry) => /op (vault|item)/.test(entry))).toBe(false)
       expect(result.env).toBe(untouched)
       expect(
         at(
@@ -1076,7 +1075,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       const production = world({ accounts: productionOnly, profiles: connected })
       const alone = yield* run(production, options({ sizes: ["production"] }), { env: untouched, mine: O.none() })
       const words = O.getOrElse(alone.stopped, () => "")
-      expect(words).toContain('write SIGN_UP="op://<vault>/<item>/<field>"')
+      expect(words).toContain('Write SIGN_UP="op://<vault>/<item>/<field>"')
       expect(words).not.toContain("PREVIEW_ACCESS")
       expect(started(production)).toEqual([])
       // With them, the deploy is given no list: production's stack asks 1Password for its own, and the run says so.
@@ -1288,9 +1287,7 @@ workstationTests("infra setup: the repository's stack and production", (it) => {
       expect(A.filter(calls, Str.includes("alchemy deploy")).length).toBe(3)
       expect(A.some(calls, (entry) => /destroy|nuke|teardown|state delete/.test(entry))).toBe(false)
       expect(A.every(A.filter(calls, Str.includes("--yes")), Str.includes("alchemy deploy"))).toBe(true)
-      expect(A.some(calls, (entry) => /--reveal|op-human read|op-human run.*alchemy (plan|deploy)/.test(entry))).toBe(
-        false
-      )
+      expect(A.some(calls, (entry) => /--reveal|op read|op run.*alchemy (plan|deploy)/.test(entry))).toBe(false)
       // Production's profile is connected to 1Password too: its stacks ask it for their secrets themselves.
       expect(calls).toContain(
         "hand: bunx alchemy profile edit --profile inventory-production --add Cloudflare --add GitHub --add 1Password"
@@ -1487,7 +1484,7 @@ workstationTests("infra setup: the two accounts told apart", (it) => {
 })
 
 workstationTests("infra setup: the second account by its token", (it) => {
-  const underOwn = "op-human run --env-file packages/infra/env/op.env.local --"
+  const underOwn = "op run --env-file packages/infra/env/op.env.local --"
   const asCf =
     'sh -c CLOUDFLARE_API_TOKEN="$PREVIEW_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$PREVIEW_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens'
 
@@ -1500,7 +1497,7 @@ workstationTests("infra setup: the second account by its token", (it) => {
       expect(started(w)).toEqual([
         `ask: ${underOwn} ${asCf} verify`,
         `ask: ${underOwn} ${asCf} get 0123456789abcdef0123456789abcdef`,
-        `ask: ${A.join(["op-human", ...subdomainCall.args], " ")}`,
+        `ask: ${A.join(["op", ...subdomainCall.args], " ")}`,
         "ask: cf auth whoami",
         "ask: cf zones list --name beep-effect.com --status active",
         "ask: bunx alchemy profile list",
@@ -1597,13 +1594,15 @@ workstationTests("infra setup: the second account by its token", (it) => {
       const first = yield* run(locked, options(), { env: untouched, mine: own })
       const said = O.getOrElse(first.stopped, () => "")
       expect(said).toContain('1Password stopped the comparison of profile "inventory-preview"\'s account')
-      expect(said).toContain("Either the app was locked or its prompt went unanswered")
-      expect(said).toContain("or it refused (check the references in packages/infra/env/op.env.local")
+      expect(said).toContain("Run `op-doctor` and address the failing line before retrying.")
+      expect(said).toContain(
+        "If 1Password refused the request, check the references in packages/infra/env/op.env.local"
+      )
       expect(said).not.toContain("which is not the one")
       const held = world({ opHeld: O.some("tr '[:upper:]'") })
       const heldOnce = O.getOrElse((yield* run(held, options(), { env: untouched, mine: own })).stopped, () => "")
       expect(heldOnce).toContain('1Password did not let the comparison of profile "inventory-preview"\'s account')
-      expect(heldOnce).toContain("approve its prompt when it asks")
+      expect(heldOnce).toContain("Run `op-doctor` and address the failing line before retrying.")
       expect(heldOnce).not.toContain("Check the references")
       const other = world({
         tokenAccount: "ccccccccccccccccccccccccccccccc3",
@@ -1906,8 +1905,7 @@ workstationTests("infra setup: who did not answer", (it) => {
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain("1Password did not answer, so `cf accounts tokens verify` was never asked")
       expect(said).toContain(opDownSaid)
-      expect(said).toContain('"Integrate with 1Password CLI"')
-      expect(said).toContain("from your own terminal")
+      expect(said).toContain("Run `op-doctor` and address the failing line before retrying.")
       expect(said).not.toContain("verify as active")
       expect(said).not.toContain("Check PREVIEW_CLOUDFLARE_API_TOKEN")
       expect(A.some(started(w), Str.includes("profile edit"))).toBe(false)
@@ -1919,7 +1917,7 @@ workstationTests("infra setup: who did not answer", (it) => {
         "1Password did not answer, so Cloudflare's workers.dev subdomain question was never asked"
       )
       const vaults = yield* run(world({ opDown: O.some("vault list") }), options({ sizes: ["staging"] }), {})
-      expect(O.getOrElse(vaults.stopped, () => "")).toContain("1Password did not answer, so `op-human vault list`")
+      expect(O.getOrElse(vaults.stopped, () => "")).toContain("1Password did not answer, so `op vault list`")
     })
   )
 
@@ -1954,6 +1952,7 @@ workstationTests("infra setup: who did not answer", (it) => {
 
   it("op's own error lines are told from a tool's", () => {
     expect(onePasswordSaid(opDownSaid)).toBe(true)
+    expect(onePasswordSaid("op: no usable agent backend credential; run op-agent-auth doctor")).toBe(true)
     expect(onePasswordSaid("error initializing client: connecting to desktop app: read: connection reset")).toBe(true)
     expect(onePasswordSaid("[ERROR] 2026/11/22 10:00:00 authorization prompt dismissed, please try again")).toBe(true)
     expect(onePasswordSaid("Authentication error [code: 10001]")).toBe(false)
@@ -2048,17 +2047,17 @@ workstationTests("infra setup: failures named for what failed", (it) => {
       const w = world({ vaultsFail: O.some("You are not currently signed in. Please run `op signin --help`") })
       const result = yield* run(w, options({ sizes: ["staging"] }), {})
       const said = O.getOrElse(result.stopped, () => "")
-      expect(said).toContain("1Password did not let `op-human vault list` through: You are not currently signed in")
-      expect(said).toContain('"Integrate with 1Password CLI" is on')
+      expect(said).toContain("1Password did not let `op vault list` through: You are not currently signed in")
+      expect(said).toContain("Run `op-doctor` and address the failing line before retrying.")
       expect(said).not.toContain("did not answer")
       // Words that name neither: both places are said, the vault's hint among them.
       const other = O.getOrElse(
         (yield* run(world({ vaultsFail: O.some("something odd") }), options({ sizes: ["staging"] }), {})).stopped,
         () => ""
       )
-      expect(other).toContain("1Password stopped `op-human vault list`: something odd")
-      expect(other).toContain("may see its vaults")
-      expect(other).toContain("approve its prompt when it asks")
+      expect(other).toContain("1Password stopped `op vault list`: something odd")
+      expect(other).toContain("the service account may list its vaults")
+      expect(other).toContain("Run `op-doctor` and address the failing line before retrying.")
     })
   )
 
@@ -2147,12 +2146,12 @@ workstationTests("infra setup: failures named for what failed", (it) => {
   )
 
   it.effect(
-    "a token check 1Password held back sends the person to the app, not to the references",
+    "a token check 1Password held back points to the shim diagnostic",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const w = world({ opHeld: O.some("cf accounts tokens verify") })
       const said = O.getOrElse((yield* run(w, options(), { env: untouched, mine: own })).stopped, () => "")
       expect(said).toContain(`1Password did not let \`cf accounts tokens verify\` through: ${opHeldSaid}`)
-      expect(said).toContain("open the 1Password app and unlock it, approve its prompt when it asks")
+      expect(said).toContain("Run `op-doctor` and address the failing line before retrying.")
       expect(said).not.toContain("Check the references")
       expect(said).not.toContain("refused")
     })
@@ -2172,13 +2171,11 @@ workstationTests("infra setup: failures named for what failed", (it) => {
       const compared = yield* run(world({ opFails: O.some(1) }), options(), { env: untouched, mine: own })
       expect(O.getOrElse(compared.stopped, () => "")).not.toContain("did not answer")
       const made = yield* run(world({ createFails: O.some(opRefusedSaid) }), options({ sizes: ["staging"] }), {})
-      expect(O.getOrElse(made.stopped, () => "")).toContain(
-        `1Password refused \`op-human item create\`: ${opRefusedSaid}`
-      )
+      expect(O.getOrElse(made.stopped, () => "")).toContain(`1Password refused \`op item create\`: ${opRefusedSaid}`)
       expect(O.getOrElse(made.stopped, () => "")).toContain('may make items in the vault "Deploys"')
       // An app op did not reach, on the same call, is said as that.
       const down = yield* run(world({ createFails: O.some(opDownSaid) }), options({ sizes: ["staging"] }), {})
-      expect(O.getOrElse(down.stopped, () => "")).toContain("1Password did not answer, so `op-human item create`")
+      expect(O.getOrElse(down.stopped, () => "")).toContain("1Password did not answer, so `op item create`")
     })
   )
 
@@ -2202,9 +2199,8 @@ workstationTests("infra setup: failures named for what failed", (it) => {
       const result = yield* run(w, options(), { env: untouched, mine: own })
       const said = O.getOrElse(result.stopped, () => "")
       expect(said).toContain('Connecting profile "inventory-preview" did not finish; what it said is above')
-      expect(said).toContain('"Integrate with 1Password CLI"')
+      expect(said).toContain("Run `op-doctor` and address the failing line before retrying.")
       // A line of 1Password's is not all one thing: the app's lines and a refused reference are told apart.
-      expect(said).toContain("that it is locked or not signed in, or that a prompt was dismissed or timed out")
       expect(said).toContain("1Password refused a reference: check the references in packages/infra/env/op.env.local")
       // The stop names a refused reference by the same words the classifier reads.
       for (const word of [
@@ -2218,7 +2214,7 @@ workstationTests("infra setup: failures named for what failed", (it) => {
         expect(said).toContain(`"${word}"`)
       }
       // A line of 1Password's that says neither is not said to be a refused reference: both fixes are named.
-      expect(said).toContain("Any other line of 1Password's may be either: try both")
+      expect(said).toContain("Use the reported 1Password error to guide the retry.")
       expect(said).not.toContain("Any other line of 1Password's is a reference it refused")
       expect(said).not.toContain("1Password did not answer")
     })
@@ -2329,7 +2325,7 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
   )
 
   it.effect(
-    "the subdomain line is the argument a run hands op-human, quoted as a shell reads it back",
+    "the subdomain line is the argument a run hands op, quoted as a shell reads it back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const w = world({ terminal: false })
       yield* run(w, options({ dryRun: true }), { env: untouched, mine: own })
