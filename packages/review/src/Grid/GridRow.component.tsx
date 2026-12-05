@@ -692,9 +692,10 @@ function RowDecisionButtons({ props, name, problem, subject, compare, offered }:
     return (
       <>
         {compare}
-        {O.map(O.flatMap(offered, Problem.columnOf), (column) =>
-          rowTypePanel({ props, name, asked: offered, subject: column, guess: O.none() })
-        ).pipe(O.getOrNull)}
+        {O.match(O.flatMap(offered, Problem.columnOf), {
+          onNone: () => null,
+          onSome: (column) => rowTypePanel({ props, name, asked: offered, subject: column, guess: O.none() })
+        })}
       </>
     )
   }
