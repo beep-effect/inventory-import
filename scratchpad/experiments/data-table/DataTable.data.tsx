@@ -9,30 +9,27 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
-import { aroundTable, labels, quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { aroundTable, labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
 import { itemsDerived } from "./ItemsDerived.data.ts"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import { NumberFormat, PropertyOrConstant, ValueFormat } from "./core/ValueFormat/index.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
 import { alignsRight } from "./primitives/CellFormat.rules.ts"
+import { inDollars, inItsUnit, inUom, itemsColumnOrder, itemsFlagParameters, itemsOpening, itemsTableKeep, laidOut } from "./source/ItemTableSettings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { longCopies } from "./source/LongSample.rules.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
 import { readByDerived } from "./table/Derived.ts"
-import { FlagWords, FormatParameters } from "./table/FormatChoice.ts"
-import { everyDigitOptions } from "./table/FormatChoice.rules.ts"
 import { Metadata } from "./table/Metadata.ts"
 import type { CodeWords } from "./table/Order.rules.ts"
 import { codeWordsOf } from "./table/Order.rules.ts"
 import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
 import { Table, withDefinition } from "./table/Table.ts"
-import { TableKeep } from "./table/TableAddress.ts"
 import { layoutOf } from "./table/TableOpening.rules.ts"
 import type { UntypedField } from "./table/UntypedField.schema.ts"
+
+export { headingArrowWidth, inUom } from "./source/ItemTableSettings.data.ts"
 
 /**
  * The file each sample was read from, as the screen names it.
@@ -61,35 +58,6 @@ export const itemsMetadata = Result.map(
   (metadata) => Metadata.withDerived(metadata, itemsDerived)
 )
 
-const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
-
-export const inUom: ValueFormat = ValueFormat.cases.Number.make({
-  format: NumberFormat.cases.CustomUnit.make({ unit: uomText, baseFormatOptions: everyDigitOptions })
-})
-
-// What the items' parametric formats may use: a quantity's unit is its row's UoM; a unit cost is in US dollars, as
-// today's money cell writes it.
-const inItsUnit = FormatParameters.make({ unit: O.some(uomText) })
-const inDollars = FormatParameters.make({
-  currency: O.some(PropertyOrConstant.cases.Constant.make({ value: "USD" }))
-})
-// decisions/2026-12-04-a-yes-no-column-offers-the-words-its-table-declares.md: each yes-or-no column declares one more
-// pair of words of its own; Default stays today's Yes and No.
-const inWords = (valueIfTrue: string, valueIfFalse: string) =>
-  FormatParameters.make({ flagWords: O.some(FlagWords.make({ valueIfTrue, valueIfFalse })) })
-
-/**
- * The room a heading's arrow takes from its label: the icon (16 px) and the gap before it (6 px).
- *
- * @category data
- */
-export const headingArrowWidth = 16 + 6
-
-const laidOut = (id: ColumnId) => ({
-  width: O.some(widths[id][0] + (id === "isActive" || id === "lotTracked" ? headingArrowWidth : 0)),
-  stepsAside: widths[id][1]
-})
-
 /**
  * The Items table's checked definition and its materialized columns.
  *
@@ -97,11 +65,8 @@ const laidOut = (id: ColumnId) => ({
  */
 export const itemsTable = withDefinition(itemsMetadata, experimentKit, (metadata) =>
   Table.of(metadata, experimentKit)
-    .columns(
-      "name", "sku", "category", "uom", "unitCost", "quantityOnHand", "reorderPoint", "isActive",
-      "lotTracked", "tags", "firstReceivedOn", "discontinuedOn", "dimensions", "vendors", "createdAt"
-    )
-    .keep(TableKeep.cases.Address.make({ prefix: "" }))
+    .columns(...itemsColumnOrder)
+    .keep(itemsTableKeep)
     .column("name", { label: labels.name, opening: laidOut("name") })
     .column("sku", { label: labels.sku, cell: "Code", opening: laidOut("sku") })
     .column("category", { label: labels.category, opening: { ...laidOut("category"), listed: true } })
@@ -114,11 +79,11 @@ export const itemsTable = withDefinition(itemsMetadata, experimentKit, (metadata
       label: labels.reorderPoint, format: inUom, parameters: inItsUnit, opening: laidOut("reorderPoint")
     })
     .column("isActive", {
-      label: labels.isActive, parameters: inWords("Active", "Inactive"),
+      label: labels.isActive, parameters: itemsFlagParameters.isActive,
       opening: { ...laidOut("isActive"), plainHeading: true, filterKind: O.some("Select"), listed: true }
     })
     .column("lotTracked", {
-      label: labels.lotTracked, parameters: inWords("Lot tracked", "Not tracked"),
+      label: labels.lotTracked, parameters: itemsFlagParameters.lotTracked,
       opening: { ...laidOut("lotTracked"), plainHeading: true, filterKind: O.some("Select"), listed: true }
     })
     .column("tags", {
@@ -133,12 +98,7 @@ export const itemsTable = withDefinition(itemsMetadata, experimentKit, (metadata
       label: labels.vendors, cell: "VendorNames", opening: { ...laidOut("vendors"), plainHeading: true }
     })
     .column("createdAt", { label: labels.createdAt, cell: "AddedBy", opening: laidOut("createdAt") })
-    .opening({
-      order: [{ property: "sku", direction: "Asc" }],
-      quickFacets: quickFilters,
-      rangeFilters: ["quantityOnHand", "unitCost", "firstReceivedOn"],
-      alwaysShown: ["name"]
-    }).definition
+    .opening(itemsOpening).definition
 )
 
 /** The opening layout read from the checked Items definition. */

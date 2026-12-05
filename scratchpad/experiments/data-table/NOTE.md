@@ -1850,3 +1850,33 @@ hover title. Browser verification is pending.
 `bun run beep scratch test data-table` passed 942 tests in 69 files with one worker. `bun run beep scratch check`
 reported no data-table diagnostics, including the 55 compile-time refusal assertions. The full check exited 1
 on the two scratchpad configuration differences and diagnostics in documentation-site and ts-morph-probe.
+
+### Step 6, annotations
+
+`ColumnAnnotation` supplies a field's drawing, format parameters, removals and opening settings. The default column
+order and table opening live on the row's `TableAnnotation`. `definitionFromAnnotations` reads only decoded key
+annotations, takes the caller's keep, and assembles a definition for the row's own identity. It distinguishes a row
+without a default table from one whose annotation was hidden by a later check. It also reports malformed annotations,
+listed fields the row lacks, annotated fields left out of the column list, and an invalid assembled definition.
+
+The augmentation reserves `dataTableColumn` for key annotations and `dataTable` for value annotations.
+`tableAnnotationFor(row)` checks column names against that row at authoring time. Putting the row-specific
+`TableAnnotationOf<T>` directly on Effect's global annotation interface changed assignability between otherwise
+compatible codecs. The augmentation therefore uses the common payload shape, and the helper supplies the row-specific
+type. Optional fields carry column settings on both sides of `OptionFromOptionalKey` because the annotation before
+the transformation belongs to the encoded key and the table reader looks at the decoded one.
+
+Every type declares its default on the existing row. The annotated Items view in `source/AnnotatedItemRow.data.ts`
+extends the scratch shape with Active and Discontinued as already-computed fields. Its definition names the scratch
+row and has an empty derivation list. The checked Items builder names StoredItem and records the two derivations it
+applied. Both screens continue to use their checked builder definitions.
+
+The tests compare each annotated table with its builder's full opening and column layout, drawings, labels,
+filters, metrics, groupings and format catalogue. Items reads SKU and UoM as written and renders the same cell
+markup across all 155 messy and 25 clean sample rows. The Every type test compares the drawn cells over every
+generated row. Additional tests cover nonzero decoded width, hidden, missing and malformed annotations, unknown
+fields, and compile-time refusals for wrong placement and misspelled column names.
+
+`bun run beep scratch test data-table` passed all 951 tests in 70 files with one worker. `bun run beep scratch check`
+reported no data-table diagnostics. The full check exited 1 on the existing scratchpad configuration differences
+and diagnostics in documentation-site and ts-morph-probe.
