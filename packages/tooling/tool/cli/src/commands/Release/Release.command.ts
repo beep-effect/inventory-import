@@ -29,7 +29,11 @@ const kind = Argument.ChoiceWithValue("kind", [
   )
 )
 
-/** `release cut <kind>`. */
+/**
+ * `release cut <kind>`.
+ *
+ * @category programs
+ */
 export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
   Effect.flatMap(release(args.kind), emit(ReleaseFinding.releaseSentence))
 ).pipe(
@@ -48,7 +52,11 @@ export const releaseCutCommand = Command.make("cut", { kind }, (args) =>
 
 const tag = Argument.String("tag").pipe(Argument.withDescription("A release tag, v<major>.<minor>.<patch>"))
 
-/** `release verify <tag>`: whether one tag may deploy, asked by hand. */
+/**
+ * `release verify <tag>`: whether one tag may deploy, asked by hand.
+ *
+ * @category programs
+ */
 export const releaseVerifyCommand = Command.make("verify", { tag }, (args) =>
   Effect.flatMap(verifyTag(args.tag), emit(TagFinding.tagSentence))
 ).pipe(
@@ -69,6 +77,8 @@ const output = Flag.String("output").pipe(
  * `release verify-head <branch> <commit>`: the deploy workflow's guard, run from main's copy of the code after CI
  * passed on a release branch. It says whether that commit carries a release tag that may deploy, and tells the
  * workflow which.
+ *
+ * @category programs
  */
 export const releaseVerifyHeadCommand = Command.make(
   "verify-head",
@@ -94,7 +104,11 @@ export const releaseVerifyHeadCommand = Command.make(
   })
 )
 
-/** The `release` group. */
+/**
+ * The `release` group.
+ *
+ * @category programs
+ */
 export const releaseCommand = Command.make("release").pipe(
   Command.withDescription("Releases: cut one, and check the tag a production deploy starts from"),
   example({ words: "--help", does: "Lists the release commands" }),

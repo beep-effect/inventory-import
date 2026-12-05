@@ -9,6 +9,11 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
+/**
+ * A vendor recovered into its complete form, even when its file cell was cut short
+ *
+ * @category models
+ */
 export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(
@@ -41,6 +46,11 @@ export class VendorDraft extends S.Opaque<VendorDraft, { readonly brand: unique 
   static readonly empty = this.make({})
 }
 export declare namespace VendorDraft {
+  /**
+   * The encoded form accepted by the `VendorDraft` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly sku: string

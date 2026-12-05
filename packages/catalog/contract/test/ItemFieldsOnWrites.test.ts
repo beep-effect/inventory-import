@@ -1,7 +1,10 @@
 /**
- * An item's own fields keep their promises on writes, and items already stored keep reading (decision 2026-12-01,
- * item name, preferred vendor and tags enforced on writes): an edit trims the name, a write refuses a second
- * preferred vendor, and tags read lower case, each once, with a write of any other tags refused.
+ * Checks that item edits trim names, writes reject multiple preferred vendors, and stored tags read in canonical
+ * form. Writes must already supply tags in the accepted form.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
  *
  * @packageDocumentation
  */

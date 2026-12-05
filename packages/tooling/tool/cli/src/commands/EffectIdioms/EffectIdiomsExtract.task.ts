@@ -76,9 +76,12 @@ const byMostSpecific: Order.Order<PatternMatch> = Order.combine(
  * at the first block tag, and the summary is {@link jsDocSummary} of that
  * description, so a comment holding only tags has none.
  *
- * @param text - The full text of a TypeScript source file.
- * @returns The summary sentence, or none without a prose module comment.
- * @category parsing
+ * `text` — The full text of a TypeScript source file.
+ *
+ * Returns the summary sentence, or none without a prose module comment.
+ *
+ *
+ * @category getters
  */
 export const moduleDocSummary = (text: string): O.Option<string> =>
   pipe(
@@ -128,13 +131,43 @@ const patternTarget: {
  * string targets: an exact key first, otherwise the `*` pattern with the
  * longest prefix (then the longest key), with `*` in the target replaced.
  *
- * @param exportsMap - A package `exports` map whose targets are paths or blocked.
- * @param subpath - The subpath to resolve, such as `./Schedule`.
- * @returns The target path, or none when no key matches or the target is `null`.
- * @category parsing
+ * **Details**
+ *
+ * `exportsMap` — A package `exports` map whose targets are paths or blocked.
+ *
+ * `subpath` — The subpath to resolve, such as `./Schedule`.
+ *
+ * Returns the target path, or none when no key matches or the target is `null`.
+ *
+ *
+ * @category getters
  */
 export const resolvePackageExport: {
+  /**
+   * Data-last. Leaving a blocked subpath unresolved.
+   *
+   * **Example** (Leaving a blocked subpath unresolved)
+   *
+   * ```ts
+   * import { resolvePackageExport } from "./EffectIdiomsExtract.task.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(resolvePackageExport("./internal")({ "./internal": O.none() })) // => true
+   * ```
+   */
   (subpath: string): (exportsMap: ExportsMap) => O.Option<string>
+  /**
+   * Data-first. Resolving a wildcard export to its compiled module.
+   *
+   * **Example** (Resolving a wildcard export to its compiled module)
+   *
+   * ```ts
+   * import { resolvePackageExport } from "./EffectIdiomsExtract.task.ts"
+   * import * as O from "effect/Option"
+   *
+   * resolvePackageExport({ "./*.js": O.some("./dist/*.js") }, "./Array.js") // => O.some("./dist/Array.js")
+   * ```
+   */
   (exportsMap: ExportsMap, subpath: string): O.Option<string>
 } = dual(2, (exportsMap: ExportsMap, subpath: string): O.Option<string> =>
   pipe(
@@ -262,9 +295,12 @@ const readPackageEntry: {
  * `package.json` naming `os` or `cpu`, such as `@effect/tsgo-linux-x64`), which differs from host to host. Modules are
  * sorted by specifier and carry no paths, so the result depends only on what is installed, not on the machine.
  *
- * @param repoRoot - Absolute repository root whose `node_modules` is read.
- * @returns The installed modules and the effect version.
- * @category use-cases
+ * `repoRoot` — Absolute repository root whose `node_modules` is read.
+ *
+ * Returns the installed modules and the effect version.
+ *
+ *
+ * @category programs
  */
 export const extractEffectModules = Effect.fn("EffectIdioms.extractEffectModules")(function* (
   repoRoot: string

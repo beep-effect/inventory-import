@@ -3,6 +3,8 @@
  * account taking it. Production export requires Benjamin's approval. With `--dry-run` the command prints its
  * steps without starting tools or writing files.
  *
+ * **Details**
+ *
  * Must not break: the file holds every person's email and password hash, so it is made readable by its owner alone
  * before the first row is written, it goes nowhere but his home folder, and a dump that did not finish is removed.
  *
@@ -50,6 +52,10 @@ import { BunEnv, CloudflareId, StageName } from "./InfraSetup.schema.ts"
 import { Workstation } from "./Workstation.service.ts"
 
 /**
+ * A dump of a stage's database that stopped
+ *
+ * **Details**
+ *
  * A dump that stopped: why, and what the owner does next.
  *
  * @category errors
@@ -60,8 +66,12 @@ export class DumpStopped extends S.TaggedError<DumpStopped, { readonly brand: un
   { description: "A dump of a stage's database that stopped" }
 ) {}
 
-/** `DumpStopped` as it is written. */
 export declare namespace DumpStopped {
+  /**
+   * `DumpStopped` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DumpStopped"
     readonly message: string
@@ -70,10 +80,18 @@ export declare namespace DumpStopped {
 
 const stop = (message: string) => Effect.fail(DumpStopped.make({ message }))
 
-/** The folder under his home that dumps are kept in, and nowhere else. */
+/**
+ * The folder under his home that dumps are kept in, and nowhere else.
+ *
+ * @category constants
+ */
 export const dumpFolder = "inventory-dumps"
 
-/** How long the export may run before this command stops it: Cloudflare's own polling has no bound. */
+/**
+ * How long the export may run before this command stops it: Cloudflare's own polling has no bound.
+ *
+ * @category constants
+ */
 export const exportLimit = Duration.minutes(15)
 
 /** D1 emits the preamble in a data-only export even for a database with no rows. */
@@ -82,6 +100,8 @@ const dumpPreamble = "PRAGMA defer_foreign_keys=TRUE;"
 /**
  * D1 loads no statement longer than this many bytes back (its limit on one SQL statement), so a longer row is not
  * restored. The bytes are UTF-8's: a row of accented or other non-ASCII text reaches the limit in fewer characters.
+ *
+ * @category constants
  */
 export const longestStatement = 100_000
 
@@ -98,9 +118,15 @@ const PlainName = S.String.check(S.isPattern(/^[A-Za-z_][-_A-Za-z0-9]*$/)).pipe(
 )
 
 /**
+ * A stage's database as the state store records it
+ *
+ * **Details**
+ *
  * What the state store's record of the database says, as far as a dump needs it. The record holds no secret.
  *
- * @category schemas
+ * `DatabaseRecord` as it is written: the record's JSON text.
+ *
+ * @category models
  */
 export const DatabaseRecord = S.fromJsonString(
   S.Struct({
@@ -116,26 +142,21 @@ export const DatabaseRecord = S.fromJsonString(
   }))
 )
 
-/**
- * The decoded value of `DatabaseRecord`.
- *
- * @category models
- */
 export type DatabaseRecord = typeof DatabaseRecord.Type
 
-/**
- * `DatabaseRecord` as it is written: the record's JSON text.
- *
- * @category models
- */
 export declare namespace DatabaseRecord {
+  /**
+   * The encoded form accepted by the `DatabaseRecord` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * One table as SQLite lists it.
  *
- * @category schemas
+ * @category models
  */
 export class ListedTable extends S.Opaque<ListedTable, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -144,8 +165,12 @@ export class ListedTable extends S.Opaque<ListedTable, { readonly brand: unique 
   }).pipe($I.annotate("ListedTable", { description: "One table as SQLite lists it." }))
 ) {}
 
-/** `ListedTable` as it is written. */
 export declare namespace ListedTable {
+  /**
+   * `ListedTable` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly sql: string | null
@@ -160,9 +185,15 @@ class ListedTables extends S.Opaque<ListedTables, { readonly brand: unique symbo
 ) {}
 
 /**
+ * The tables of a database as wrangler prints them
+ *
+ * **Details**
+ *
  * What `wrangler d1 execute --json` prints for the one statement that lists the tables.
  *
- * @category schemas
+ * `TableListing` as it is written: wrangler's JSON text.
+ *
+ * @category models
  */
 export const TableListing = ListedTables.pipe(
   S.NonEmptyArray,
@@ -173,23 +204,22 @@ export const TableListing = ListedTables.pipe(
   }))
 )
 
-/**
- * The decoded value of `TableListing`.
- *
- * @category models
- */
 export type TableListing = typeof TableListing.Type
 
-/**
- * `TableListing` as it is written: wrangler's JSON text.
- *
- * @category models
- */
 export declare namespace TableListing {
+  /**
+   * The encoded form accepted by the `TableListing` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** The statement that lists a database's tables with the statement each was made by. */
+/**
+ * The statement that lists a database's tables with the statement each was made by.
+ *
+ * @category constants
+ */
 export const tablesQuery = "select name, sql from sqlite_master where type = 'table' order by name"
 
 /**
@@ -213,16 +243,23 @@ const madeVirtual = (table: ListedTable) => O.exists(table.sql, (sql) => Str.sta
  * triggers rebuild; SQLite's and Cloudflare's own (`sqlite_…`, `_cf_…`); and the migrations' ledger (wrangler's
  * `d1_migrations` or Alchemy's `__alchemy_migrations`), which a new database already has.
  *
- * @example
- * dumpTables([
- *   { name: "item", sql: O.some('CREATE TABLE "item" (…)') },
- *   { name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(…)") },
- *   { name: "itemSearch_data", sql: O.some("CREATE TABLE 'itemSearch_data'(…)") },
- *   { name: "d1_migrations", sql: O.some("CREATE TABLE d1_migrations(…)") },
- *   { name: "__alchemy_migrations", sql: O.some('CREATE TABLE "__alchemy_migrations" (…)') }
- * ]) // ["item"]
+ * **Example** (Keeping application tables while excluding search indexes and migrations)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { ListedTable, dumpTables } from "./DatabaseDump.task.ts"
+ *
+ * dumpTables([
+ *   ListedTable.make({ name: "item", sql: O.some("CREATE TABLE item (id TEXT)") }),
+ *   ListedTable.make({ name: "itemSearch", sql: O.some("CREATE VIRTUAL TABLE itemSearch USING fts5(title)") }),
+ *   ListedTable.make({ name: "itemSearch_data", sql: O.some("CREATE TABLE itemSearch_data (id INTEGER)") }),
+ *   ListedTable.make({ name: "d1_migrations", sql: O.none() }),
+ *   ListedTable.make({ name: "__alchemy_migrations", sql: O.none() })
+ * ])
+ * // => ["item"]
+ * ```
+ *
+ * @category getters
  */
 export const dumpTables = (listed: ReadonlyArray<ListedTable>): ReadonlyArray<string> => {
   const virtual = A.map(A.filter(listed, madeVirtual), (table) => table.name)
@@ -372,7 +409,7 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
 /**
  * The tables with a row too long for D1 to load back, each with how many: its import requires another way to transfer those rows.
  *
- * @category rules
+ * @category getters
  */
 export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: string; readonly rows: number }> => {
   const inspection = inspectDump(() => true)
@@ -382,9 +419,13 @@ export const tooLongToRestore = (dump: string): ReadonlyArray<{ readonly table: 
 }
 
 /**
+ * A validated request for a database dump
+ *
+ * **Details**
+ *
  * A request for a dump, its stage's name checked.
  *
- * @category schemas
+ * @category models
  */
 export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -402,8 +443,12 @@ export class DumpRequest extends S.Opaque<DumpRequest, { readonly brand: unique 
   static readonly decodeEffect = S.decodeEffect(DumpRequest)
 }
 
-/** `DumpRequest` as a command hands it in: the stage's name not yet checked. */
 export declare namespace DumpRequest {
+  /**
+   * `DumpRequest` as a command hands it in: the stage's name not yet checked.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly stage: string
     readonly dryRun: boolean
@@ -522,7 +567,7 @@ const wranglerConfig = Effect.fn("Infra.dumpWranglerConfig")(function* (
 /**
  * What `--dry-run` prints: the steps of a dump in order, word for word where the words are known before a run.
  *
- * @category rendering
+ * @category formatting
  */
 export const dumpDryRun = (options: DumpOptions): ReadonlyArray<string> => [
   "Dry run: nothing is started and nothing is written. A run would do these steps, in this order:",
@@ -892,7 +937,7 @@ const verifyEmptyDump = Effect.fn("Infra.verifyEmptyDump")(function* ({
 /**
  * Takes the dump, or prints its steps.
  *
- * @category rules
+ * @category programs
  */
 export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
   input: DumpOptions

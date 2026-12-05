@@ -16,12 +16,20 @@ import { StagedCell } from "./StagedCell.value.ts"
 /**
  * The most columns a staged file may have. A wider file is refused before anything is sent (`stagingProblem`), so a
  * staged row never has more cells than this, nor a staged head more columns.
+ *
+ * @category constants
  */
 export const maxColumns = 200
 
 /**
+ * One data row of the file
+ *
+ * **Details**
+ *
  * One data row of the file. `rowNumber` is the row the person sees in Excel: a row's identity, and, with its part,
  * the identity of each item the row holds (`rowId`). Never offset to tell a row's items apart.
+ *
+ * @category models
  */
 export class StagedRow extends S.Opaque<StagedRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -46,8 +54,12 @@ export class StagedRow extends S.Opaque<StagedRow, { readonly brand: unique symb
     }))
   )
 }
-/** `StagedRow` on the wire. */
 export declare namespace StagedRow {
+  /**
+   * `StagedRow` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowNumber: number
     readonly cells: ReadonlyArray<StagedCell.Encoded>

@@ -27,6 +27,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 
 import * as Domain from "@alchemy.run/domain"
 import type { QueryError } from "@alchemy.run/domain/Api"
@@ -186,19 +187,15 @@ type ReadError = QueryError<typeof ImportResultCounts> | QueryError<typeof Impor
 const everyRow = Effect.fnUntraced(function* (
   client: Client
 ): Effect.fn.Return<ReadonlyArray<RowOutcome>, QueryError<typeof ImportOutcomes>> {
-  const rows: Array<RowOutcome> = []
-  let cursor: O.Option<string> = O.none()
-  let more = true
-  while (more) {
-    const page: Domain.Query.Page<RowOutcome> = yield* client.ImportOutcomes(
-      { importId },
-      O.match(cursor, { onNone: () => ({ take: 1 }), onSome: (after) => ({ after, take: 1 }) })
+  return yield* Stream.paginate(O.none<string>(), (cursor) =>
+    Effect.map(
+      client.ImportOutcomes(
+        { importId },
+        O.match(cursor, { onNone: () => ({ take: 1 }), onSome: (after) => ({ after, take: 1 }) })
+      ),
+      (page) => [page.entries, O.map(O.fromNullOr(page.cursor), O.some)] as const
     )
-    rows.push(...page.entries)
-    cursor = O.fromNullOr(page.cursor)
-    more = O.isSome(cursor)
-  }
-  return rows
+  ).pipe(Stream.runCollect)
 })
 
 /** Lets the real clock pass `millis`: the library's wait polls on it, not on the test's. */

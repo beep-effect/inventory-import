@@ -3,6 +3,8 @@
  * write script puts these texts on disk, gate 1 compares them with what is committed, gate 2 reads them back, and
  * gate 3 says what they may hold.
  *
+ * **Details**
+ *
  * Do not break: the texts come from the kernel's vocabulary and the thread's graph and from nothing else. Every path
  * is relative to the repository or to this package; no date, host, home path or commit enters a file.
  *
@@ -73,7 +75,17 @@ class GraphFile extends S.Opaque<GraphFile, { readonly brand: unique symbol }>()
   }).pipe($I.annotate("GraphFile", { description: "The generated competency-question graph" }))
 ) {}
 
-/** One generated file: which of the three it is, its path in this package, its triples and its text. */
+/**
+ * A generated Turtle file and its destination
+ *
+ * **Details**
+ *
+ * One generated file: which of the three it is, its path in this package, its triples and its text.
+ *
+ * A generated Turtle file.
+ *
+ * @category models
+ */
 export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosFile, GraphFile)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("GeneratedFile", { description: "A generated Turtle file and its destination" }),
@@ -82,10 +94,13 @@ export const GeneratedFile = FileKind.mapMembers(() => Tuple.make(OwlFile, SkosF
   }))
 )
 
-/** A generated Turtle file. */
 export type GeneratedFile = typeof GeneratedFile.Type
-/** `GeneratedFile` on the wire. */
 export declare namespace GeneratedFile {
+  /**
+   * `GeneratedFile` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = {
     readonly [Kind in FileKind]: {
       readonly kind: Kind
@@ -110,7 +125,18 @@ const fileOf: {
 /**
  * The three files as the projector and the writer make them now: the OWL file, the SKOS file and the thread's graph.
  *
- * @example generatedFiles() // [inventory.owl.ttl, inventory.skos.ttl, fixtures/CQ-P06.graph.ttl]
+ * **Example** (Generating the OWL, SKOS, and fixture graph files)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as A from "effect/Array"
+ * import { generatedFiles } from "./Generated.data.ts"
+ *
+ * const files = await Effect.runPromise(generatedFiles())
+ * A.map(files, (file) => file.path) // => ["generated/inventory.owl.ttl", "generated/inventory.skos.ttl", "generated/fixtures/CQ-P06.graph.ttl"]
+ * ```
+ *
+ * @category programs
  */
 export const generatedFiles = Effect.fnUntraced(function* (): Effect.fn.Return<
   readonly [GeneratedFile, GeneratedFile, GeneratedFile],

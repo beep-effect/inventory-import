@@ -13,9 +13,13 @@ import { AccountEmail } from "../../values/AccountEmail.value.ts"
 import { Membership } from "./Membership.value.ts"
 
 /**
+ * A local test account: written by `bun run dev`, never in a deployed database.
+ *
+ * **Details**
+ *
  * A seeded test account the sign-in page offers in one click: who it is, and where it belongs as what.
  *
- * @category schemas
+ * @category models
  */
 export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -40,8 +44,12 @@ export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique 
   static readonly decodeEffect = S.decodeEffect(this)
 }
 
-/** The encoded value of `TestAccount`, written out. */
 export declare namespace TestAccount {
+  /**
+   * The label, email and memberships of one test account shown in the sign-in chooser.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: AccountEmail.Encoded
     readonly name: DisplayName.Encoded

@@ -33,9 +33,13 @@ import { DocumentTypeName } from "./DocumentType.schema.ts"
 const typeKey = S.NonEmptyString.pipe(S.annotateKey({ description: "A type a document names" }))
 
 /**
+ * What docs retype did to the documents
+ *
+ * **Details**
+ *
  * What `docs retype` did: one document's `type:` line rewritten, or nothing found to rewrite.
  *
- * @category schemas
+ * @category models
  */
 export const RetypeFinding = S.TaggedUnion({
   Retyped: {
@@ -64,13 +68,26 @@ export const RetypeFinding = S.TaggedUnion({
   }))
 )
 
-/** The decoded value of `RetypeFinding`. */
 export type RetypeFinding = typeof RetypeFinding.Type
 
-/** `RetypeFinding` and each case, written out. */
 export declare namespace RetypeFinding {
+  /**
+   * Narrows `RetypeFinding` to records whose `_tag` is `"Retyped"`.
+   *
+   * @category models
+   */
   export type Retyped = Extract<RetypeFinding, { readonly _tag: "Retyped" }>
+  /**
+   * The wire representation of the `Retyped` case of `RetypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Retyped {
+    /**
+     * The `Retyped` case of `RetypeFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Retyped"
       readonly file: string
@@ -79,14 +96,34 @@ export declare namespace RetypeFinding {
       readonly to: DocumentTypeName.Encoded
     }
   }
+  /**
+   * Narrows `RetypeFinding` to records whose `_tag` is `"Unchanged"`.
+   *
+   * @category models
+   */
   export type Unchanged = Extract<RetypeFinding, { readonly _tag: "Unchanged" }>
+  /**
+   * The wire representation of the `Unchanged` case of `RetypeFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchanged {
+    /**
+     * The `Unchanged` case of `RetypeFinding` in its serialized form, with `from`, `to`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchanged"
       readonly from: ReadonlyArray<string>
       readonly to: DocumentTypeName.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `RetypeFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Retyped.Encoded | Unchanged.Encoded
 }
 
@@ -151,7 +188,7 @@ const toRetype = (input: {
  * Rewrites the `type:` line of each document of the corpus whose type is one of `from` to `to`, and says what it
  * changed; with nothing to change, it says so.
  *
- * @category tasks
+ * @category programs
  */
 export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
   readonly from: ReadonlyArray<string>

@@ -17,6 +17,10 @@ import { $I } from "../internal/identity.ts"
 const reason = Sentence.pipe(S.annotateKey({ description: "What happened and what to do, in words for the person." }))
 
 /**
+ * The member in the address is not in this organization
+ *
+ * **Details**
+ *
  * The member in the address is not in this organization (removed meanwhile, or never there).
  *
  * @category errors
@@ -31,13 +35,17 @@ export class PersonNotFound extends S.TaggedError<PersonNotFound, { readonly bra
     httpApiStatus: 404
   }
 ) {
-  /** A refusal: one Info line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Info line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Info"
   }
 }
-/** The encoded value of `PersonNotFound`, written out. */
 export declare namespace PersonNotFound {
+  /**
+   * The refusal when the requested member is absent from the organization.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "PersonNotFound"
     readonly reason: Sentence.Encoded
@@ -45,7 +53,7 @@ export declare namespace PersonNotFound {
 }
 
 /**
- * The change would leave the organization with no admin, so nobody could manage it afterwards.
+ * The change would leave the organization with no admin, so nobody could manage it afterwards
  *
  * @category errors
  */
@@ -57,7 +65,7 @@ export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique
     httpApiStatus: 409
   }
 ) {
-  /** A refusal: one Warn line naming who was refused what, with no stack (`docs/standards/errors.md`). */
+  /** A refusal: one Warn line naming who was refused what, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
@@ -66,8 +74,12 @@ export class LastAdmin extends S.TaggedError<LastAdmin, { readonly brand: unique
     withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
   )
 }
-/** The encoded value of `LastAdmin`, written out. */
 export declare namespace LastAdmin {
+  /**
+   * The refusal that explains why an organization must keep its final administrator.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LastAdmin"
     readonly reason: Sentence.Encoded

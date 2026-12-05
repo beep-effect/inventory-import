@@ -29,9 +29,13 @@ import { $I } from "../../internal/identity.ts"
 import { kitVendored } from "./internal/uiPackages.ts"
 
 /**
+ * Exact exports, or a refusal and each problem with them
+ *
+ * **Details**
+ *
  * What `laws exports` finds: the package's exports are exact, or it is refused and each problem follows.
  *
- * @category schemas
+ * @category models
  */
 export const ExportsFinding = S.TaggedUnion({
   Exact: {
@@ -62,51 +66,125 @@ export const ExportsFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `ExportsFinding`.
- *
- * @category models
- */
 export type ExportsFinding = typeof ExportsFinding.Type
 
-/** The encoded value of `ExportsFinding`, written out, and each of its cases. */
 export declare namespace ExportsFinding {
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Exact"`.
+   *
+   * @category models
+   */
   export type Exact = Extract<ExportsFinding, { readonly _tag: "Exact" }>
+  /**
+   * The wire representation of the `Exact` case of `ExportsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Exact {
+    /**
+     * The `Exact` case of `ExportsFinding` in its serialized form, with `name`, `entries`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Exact"
       readonly name: string
       readonly entries: number
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Refused"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Refused = Extract<ExportsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `ExportsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `ExportsFinding` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
       readonly name: string
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Wildcard"`. Read the decoded payload from `key`.
+   *
+   * @category models
+   */
   export type Wildcard = Extract<ExportsFinding, { readonly _tag: "Wildcard" }>
+  /**
+   * The wire representation of the `Wildcard` case of `ExportsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Wildcard {
+    /**
+     * The `Wildcard` case of `ExportsFinding` in its serialized form, with `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Wildcard"
       readonly key: string
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"NamesNoFile"`. Read the decoded payload from `key`.
+   *
+   * @category models
+   */
   export type NamesNoFile = Extract<ExportsFinding, { readonly _tag: "NamesNoFile" }>
+  /**
+   * The wire representation of the `NamesNoFile` case of `ExportsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NamesNoFile {
+    /**
+     * The `NamesNoFile` case of `ExportsFinding` in its serialized form, with `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NamesNoFile"
       readonly key: string
     }
   }
+  /**
+   * Narrows `ExportsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<ExportsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `ExportsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `ExportsFinding` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly file: string
     }
   }
+  /**
+   * The encoded form accepted by the `ExportsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Exact.Encoded | Refused.Encoded | Wildcard.Encoded | NamesNoFile.Encoded | Unlisted.Encoded
 }
 
@@ -117,7 +195,7 @@ const intoVendored = (target: string): boolean =>
 /**
  * Checks the `package.json` of the folder the command was started in.
  *
- * @category rules
+ * @category programs
  */
 export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effect.fn.Return<
   ReadonlyArray<ExportsFinding>,

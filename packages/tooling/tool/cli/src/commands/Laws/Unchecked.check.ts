@@ -6,6 +6,8 @@
  * property named `disableChecks` anywhere else, in every code file git would commit under `apps/` and `packages/`
  * that is not a test. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test builds a value its checks would refuse on purpose, to show what refuses it. How a file is
  * read, and what that reading cannot see, is in `internal/uncheckedCode.ts`. Not read: the files of beep-effect's kit
  * that `vendor:check` holds by their hashes (`kit.ts`).
@@ -49,20 +51,32 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { readUnchecked } from "./internal/uncheckedCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const uncheckedLedger = ledgerShard("unchecked")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const uncheckedRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * No constructor's checks are turned off outside a schema's decode, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unchecked` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const UncheckedFinding = S.TaggedUnion({
   Clean: {
@@ -112,19 +126,14 @@ export const UncheckedFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `UncheckedFinding`.
- *
- * @category models
- */
 export type UncheckedFinding = typeof UncheckedFinding.Type
 
-/**
- * The encoded value of `UncheckedFinding`, written out.
- *
- * @category models
- */
 export declare namespace UncheckedFinding {
+  /**
+   * The encoded form accepted by the `UncheckedFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -197,7 +206,7 @@ const placesIn = Effect.fn("Unchecked.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const unchecked = Effect.fn("Unchecked.unchecked")(function* (): Effect.fn.Return<
   ReadonlyArray<UncheckedFinding>,

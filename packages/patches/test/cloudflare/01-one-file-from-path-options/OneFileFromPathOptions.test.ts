@@ -1,8 +1,6 @@
 /**
- * The test of `cloudflare/01-one-file-from-path-options.patch`. Without the patch the Cloudflare SDK's
- * `_shims/index.d.ts` declares the type `FileFromPathOptions` twice, and TypeScript's binder reports "Duplicate
- * identifier 'FileFromPathOptions'." (TS2300) at each of the two. Those are the diagnostics fallow's type-aware pass
- * stops on, in every project whose files reach wrangler's types.
+ * Type-checks the Cloudflare SDK shim used by Wrangler. A duplicate declaration of FileFromPathOptions produces
+ * TS2300 at both declarations and prevents Fallow from checking projects that use Wrangler’s types.
  *
  * @packageDocumentation
  */

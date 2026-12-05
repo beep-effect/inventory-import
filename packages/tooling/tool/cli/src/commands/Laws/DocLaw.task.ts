@@ -16,6 +16,8 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { DocModel } from "@beep/doc-model/DocModel.schema"
+
 import type { CheckFailed } from "../../Cli.errors.ts"
 import { RepoError } from "../../Cli.errors.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -27,7 +29,6 @@ import type { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
 import { fixSource } from "../Docs/DocFix.rules.ts"
 import { linkResolver } from "../Docs/DocLinks.rules.ts"
-import { DocModel } from "../Docs/DocModel.schema.ts"
 import { leadFindings } from "./DocAnnotationLeads.check.ts"
 import { categoryFindings, categoryRules } from "./DocCategories.check.ts"
 import type { DocLaw } from "./DocLaw.data.ts"
@@ -348,7 +349,11 @@ export const documentationFindings = Effect.fn("DocLaw.findings")(function* (fla
   yield* emit((line: Line) => line)(A.flatten(each))
 })
 
-/** Checks the workspace ledger after package extraction, or runs an explicit read or write. */
+/**
+ * Checks the workspace ledger after package extraction, or runs an explicit read or write.
+ *
+ * @category programs
+ */
 export const documentationLaw = (law: DocLaw) =>
   Effect.fn("DocLaw.run")(function* (flags: {
     readonly local: boolean

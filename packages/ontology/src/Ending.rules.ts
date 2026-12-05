@@ -9,12 +9,31 @@ import { makeEnding } from "@beep/cli-help/Ending"
 
 import { GateFailed } from "./Reason.service.ts"
 
+const ending = makeEnding({ alsoSaid: GateFailed.is })
+
 /**
  * The ontology CLI's ending: a gate's failure has printed its own lines.
  *
- * @example endingText(Cause.fail(GateFailed.make({ gate: "reason" }))) // O.none()
- * @example program.pipe(Effect.tapCause(sayEnding), BunRuntime.runMain({ disableErrorReporting: true }))
+ * **Example** (Leaving a reported gate failure off standard error)
  *
- * @category rules
+ * ```ts
+ * import * as Cause from "effect/Cause"
+ * import * as O from "effect/Option"
+ * import { endingText } from "./Ending.rules.ts"
+ * import { GateFailed } from "./Reason.service.ts"
+ *
+ * const failure = GateFailed.make({ gate: "reason" })
+ * const cause = Cause.fail(failure)
+ * endingText(cause) // => O.none()
+ * ```
+ *
+ * @category formatting
  */
-export const { endingText, sayEnding } = makeEnding({ alsoSaid: GateFailed.is })
+export const endingText = ending.endingText
+
+/**
+ * Print the cause to standard error when the gate has not already reported it.
+ *
+ * @category programs
+ */
+export const sayEnding = ending.sayEnding

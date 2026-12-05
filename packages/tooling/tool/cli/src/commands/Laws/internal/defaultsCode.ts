@@ -17,7 +17,9 @@
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -41,9 +43,18 @@ const DefaultsKind = LiteralKit(["Fallback", "Absence", "Unwrap", "Normalise"]).
 
 /** The decoded value of `DefaultsKind`. */
 type DefaultsKind = typeof DefaultsKind.Type
+/**
+ * How code answers a question its schema should have answered
+ *
+ * @category models
+ */
 export type { DefaultsKind }
 
-/** The scanner's finding kind, for the reporting schema. */
+/**
+ * The scanner's finding kind, for the reporting schema.
+ *
+ * @category constants
+ */
 export const defaultsFindingFields = { kind: DefaultsKind }
 
 /** One place: its kind, its line from 1, and the code itself, by which a place is known again when its line moves. */
@@ -138,7 +149,19 @@ export declare namespace DefaultsRead {
   export type Encoded = Read.Encoded | Unread.Encoded
 }
 
+/**
+ * One default or absence idiom in a source file
+ *
+ * @category models
+ */
 export type { DefaultsPlace }
+
+/**
+ * What a source file holds for the defaults law
+ *
+ * @category models
+ */
+export type { DefaultsRead }
 
 const text: {
   (key: string): (node: Node) => O.Option<string>
@@ -193,6 +216,8 @@ const schemaModules = ["SchemaGetter", "SchemaTransformation"]
 /**
  * What is counted, in the reader's own words. A baseline says which of these it was written for, so one written
  * before the reader counted more is known for what it is and is not held against the fuller one.
+ *
+ * @category predicates
  */
 export const whatIsCounted: ReadonlyArray<string> = [
   "??",
@@ -597,9 +622,18 @@ const BusinessFile = S.String.check(
 /**
  * The places of one file, in the order they are written.
  *
- * @example
- * readDefaults({ file: "a.ts", source: "export const n = (x?: number) => x ?? 0" })
- * // Read { found: [{ kind: "Fallback", line: 1, code: "x ?? 0" }] }
+ * **Example** (Locating a nullish fallback in a declaration)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readDefaults } from "./defaultsCode.ts"
+ *
+ * const read = readDefaults({ file: "a.ts", source: "export const n = (x?: number) => x ?? 0" })
+ * const places = read._tag === "Read" ? A.map(read.found, (place) => [place.kind, place.line, place.code]) : []
+ * places // => [["Fallback", 1, "x ?? 0"]]
+ * ```
+ *
+ * @category converting
  */
 export const readDefaults = (input: { readonly file: string; readonly source: string }): DefaultsRead => {
   const parsed = parseSync(input.file, input.source)
@@ -611,27 +645,27 @@ export const readDefaults = (input: { readonly file: string; readonly source: st
   const test = DefaultsTest.is(input.file)
   const src = SourceFile.is(input.file)
   const business = BusinessFile.is(input.file)
-  const found: Array<DefaultsPlace> = []
-  // The walk keeps its own list, so no file nests it past the stack.
-  const pending: Array<{ readonly node: Node; readonly ancestors: ReadonlyArray<Node> }> = [
-    { node: parsed.program, ancestors: [] }
-  ]
-  while (A.isArrayNonEmpty(pending)) {
-    const entry = pending.pop()
-    if (entry === undefined) continue
-    const { node, ancestors } = entry
-    const kind = kindOf(node, screen, test, business, src, ancestors)
-    if (O.isSome(kind)) {
-      found.push(
-        DefaultsPlace.make({
-          kind: kind.value,
-          line: lineOf(node.start),
-          code: Str.slice(node.start, node.end)(input.source)
-        })
-      )
+  const walk = function* (root: Node) {
+    // An explicit stack keeps deeply nested files off the call stack.
+    const pending: Array<{ readonly node: Node; readonly ancestors: ReadonlyArray<Node> }> = [
+      { node: root, ancestors: [] }
+    ]
+    while (A.isArrayNonEmpty(pending)) {
+      const entry = pending.pop()
+      if (entry === undefined) continue
+      yield entry
+      const { node, ancestors } = entry
+      for (const next of A.reverse(children(node))) pending.push({ node: next, ancestors: [...ancestors, node] })
     }
-    for (const next of A.reverse(children(node))) pending.push({ node: next, ancestors: [...ancestors, node] })
   }
+  const found = Iterable.filterMap(
+    walk(parsed.program),
+    Filter.fromPredicateOption(({ node, ancestors }) =>
+      O.map(kindOf(node, screen, test, business, src, ancestors), (kind) =>
+        DefaultsPlace.make({ kind, line: lineOf(node.start), code: Str.slice(node.start, node.end)(input.source) })
+      )
+    )
+  )
   return DefaultsRead.cases.Read.make({
     found: A.sortWith(
       found,

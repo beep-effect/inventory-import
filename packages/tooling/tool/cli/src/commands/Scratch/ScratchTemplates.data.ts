@@ -16,11 +16,15 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * What an experiment starts from
+ *
+ * **Details**
+ *
  * What an experiment starts from: a plain function and its test (`probe`), a service with a twin for tests
  * (`service`), a screen on its own page with the design system and atoms (`screen`), a domain model checked by the
  * prover (`verify`), or a model with a view, a policy and an outside system, served through its Api (`served`).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep scratch new --template`) and written to an experiment note
 export const Template = LiteralKit(["probe", "service", "screen", "verify", "served"]).pipe(
@@ -45,14 +49,13 @@ export const Template = LiteralKit(["probe", "service", "screen", "verify", "ser
   }))
 )
 
-/**
- * The decoded value of `Template`.
- *
- * @category models
- */
 export type Template = typeof Template.Type
-/** `Template` on the wire. */
 export declare namespace Template {
+  /**
+   * `Template` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "probe" | "service" | "screen" | "verify" | "served"
 }
 
@@ -64,9 +67,18 @@ class TemplateFile extends S.Opaque<TemplateFile, { readonly brand: unique symbo
   }).pipe($I.annotate("TemplateFile", { description: "A file rendered from an experiment template" }))
 ) {}
 
+/**
+ * A file rendered from an experiment template
+ *
+ * @category models
+ */
 export type { TemplateFile }
 
-/** Builds a file from its path and exact text. */
+/**
+ * Builds a file from its path and exact text.
+ *
+ * @category constructors
+ */
 export const templateFile = (input: (typeof TemplateFile)["~type.make.in"]) => TemplateFile.make(input)
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
@@ -74,7 +86,7 @@ const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 /**
  * An experiment's name as a type's: `stock-count` is `StockCount`.
  *
- * @category rules
+ * @category converting
  */
 export const typeName = (slug: string): string =>
   A.join(
@@ -325,6 +337,11 @@ const screen = (slug: string): ReadonlyArray<TemplateFile> => {
  * word wherever it stands in a file, a string included, and would turn the diagnostic off in this file.
  */
 const diagnosticsWord = "diagnostics"
+/**
+ * The Effect diagnostic directive prefix inserted into generated scratch sources.
+ *
+ * @category constants
+ */
 export const diagnosticDirective = `@effect-${diagnosticsWord}`
 
 const verify = (slug: string): ReadonlyArray<TemplateFile> => {
@@ -711,7 +728,7 @@ const served = (slug: string): ReadonlyArray<TemplateFile> => {
  * The files of a new experiment, by its template. `verify` and `served` are written only once the prover's package is
  * installed at the root (`Scratch.task.ts` refuses them with a sentence until then).
  *
- * @category rules
+ * @category getters
  */
 export const filesOf = (template: Template): ((slug: string) => ReadonlyArray<TemplateFile>) =>
   Template.match(template, {

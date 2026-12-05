@@ -24,9 +24,13 @@ import { $I } from "../../internal/identity.ts"
 import { checkoutOf } from "./Scripts.check.ts"
 
 /**
+ * A PostToolUse payload for an edit: its file
+ *
+ * **Details**
+ *
  * What the hook reads of Claude Code's payload: the file an edit wrote.
  *
- * @category schemas
+ * @category models
  */
 export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -42,12 +46,12 @@ export class FormatHookInput extends S.Opaque<FormatHookInput, { readonly brand:
   )
 }
 
-/**
- * `FormatHookInput` as it is written.
- *
- * @category models
- */
 export declare namespace FormatHookInput {
+  /**
+   * The encoded form accepted by the `FormatHookInput` schema, with `tool_input`, `file_path`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly tool_input: { readonly file_path: string }
   }
@@ -59,7 +63,7 @@ const formatted = /\.(?:[cm]?[jt]sx?|jsonc?|css)$/
 /**
  * Formats the file one payload names, in its own checkout, with that checkout's oxfmt; says whether it ran.
  *
- * @category use-cases
+ * @category programs
  */
 export const formatHook = Effect.fn("FormatHook.formatHook")(
   function* (stdin: string): Effect.fn.Return<boolean, RepoError, Repo> {
@@ -82,7 +86,7 @@ export const formatHook = Effect.fn("FormatHook.formatHook")(
  * The hook's program: read the payload from standard input and format its file. It prints nothing and always ends
  * with exit 0.
  *
- * @category use-cases
+ * @category programs
  */
 export const formatHookMain = Effect.fn("FormatHook.formatHookMain")(function* (): Effect.fn.Return<
   void,

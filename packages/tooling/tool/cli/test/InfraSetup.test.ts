@@ -31,7 +31,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { EnvLine, TakenLine, envLinesOf, envTextOf, setupOptions } from "../src/commands/Infra/InfraSetup.schema.ts"
+import { EnvLine, TakenLine, envLinesOf, envTextOf } from "../src/commands/Infra/InfraSetup.schema.ts"
 import type { SetupOptions } from "../src/commands/Infra/InfraSetup.task.ts"
 import {
   Answered,
@@ -66,6 +66,7 @@ import {
 } from "../src/commands/Infra/InfraSetup.task.ts"
 import type { Answer, WorkstationShape } from "../src/commands/Infra/Workstation.service.ts"
 import { Workstation, workstationAnswer } from "../src/commands/Infra/Workstation.service.ts"
+import { options } from "./support/infraOptions.ts"
 import type { TreeResult } from "./support/tree.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -441,20 +442,6 @@ const workstationTests = layer(
   { buildPerTest: true }
 )
 
-const options = (over: Partial<SetupOptions> = {}): SetupOptions =>
-  setupOptions({
-    sizes: ["test-stage"],
-    dryRun: false,
-    user: "ben",
-    vault: O.none(),
-    previewAccount: O.none(),
-    productionAccount: O.none(),
-    previewProfile: "inventory-preview",
-    productionProfile: "inventory-production",
-    approver: O.none(),
-    ...over
-  })
-
 // The references of the two lists of emails, the previews' gate and production's sign-up list: made up too.
 const listLines = ['PREVIEW_ACCESS="op://Vault/Preview Access/emails"', 'SIGN_UP="op://Vault/Sign Up/emails"']
 const stagingLines = [
@@ -760,6 +747,30 @@ workstationTests("infra setup: the previews' password", (it) => {
       // What the item list said beside ids and titles is dropped: it reaches no line and no argument.
       expect(A.some(w.current.log, Str.includes(secret))).toBe(false)
       expect(result.env).not.toContain(secret)
+    })
+  )
+
+  it.effect(
+    "the explicitly named vault supplies both the item lookup and the recorded reference",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const vault = "vaultbbbbbbbbbbbbbbbbbbbb2"
+      const item = "itemaaaaaaaaaaaaaaaaaaaaa7"
+      const w = world({
+        accounts: twoAccounts,
+        profiles: connected,
+        vaults: [
+          { id: "vaultaaaaaaaaaaaaaaaaaaaa1", name: "First" },
+          { id: vault, name: "Deploys" }
+        ],
+        items: [{ id: item, title: previewPasswordItem, additional_information: secret }]
+      })
+      const result = yield* run(w, options({ sizes: ["staging"], vault: O.some("Deploys") }), {})
+      expect(result.stopped).toEqual(O.none())
+      expect(A.filter(w.current.log, Str.startsWith("ask: op item list"))).toEqual([
+        `ask: op item list --vault ${vault} --format json`
+      ])
+      expect(result.env).toContain(`PREVIEW_TEST_ACCOUNT_PASSWORD=op://${vault}/${item}/password`)
+      expect(A.filter(w.current.log, Str.startsWith("quiet: op item create"))).toEqual([])
     })
   )
 

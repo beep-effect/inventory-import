@@ -12,16 +12,27 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
 
-/** Where a row stands by the person's own word. */
+/**
+ * open: nothing said. Kept: kept over the rows that share its SKU. LeftOut: left out
+ *
+ * **Details**
+ *
+ * Where a row stands by the person's own word.
+ *
+ * @category models
+ */
 export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
   $I.annotate("RowPlaceKind", {
     description: "open: nothing said. Kept: kept over the rows that share its SKU. LeftOut: left out"
   })
 )
-/** The decoded value of `RowPlaceKind`. */
 export type RowPlaceKind = typeof RowPlaceKind.Type
-/** The encoded value of `RowPlaceKind`, written out. */
 export declare namespace RowPlaceKind {
+  /**
+   * The encoded value of `RowPlaceKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Open" | "Kept" | "LeftOut"
 }
 
@@ -55,15 +66,20 @@ class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbo
 }
 
 /**
+ * Where a row stands by the person's own word
+ *
+ * **Details**
+ *
  * Where a row stands by the person's own word: open, kept over its rivals, or left out (remembering a keep made
  * before). The same rule as the review region's own (`@inventory/review/Draft/values/RowPlace.value`), which this module cannot
  * import.
+ *
+ * @category models
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, PlaceKept, PlaceLeftOut)).pipe(
   $I.annotate("RowPlace", { description: "Where a row stands by the person's own word" }),
   S.toTaggedUnion("kind")
 )
-/** The decoded value of `RowPlace`. */
 export type RowPlace = typeof RowPlace.Type
 export declare namespace RowPlace {
   /**

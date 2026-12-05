@@ -24,6 +24,8 @@ import type { OpenWorkbook } from "./values/OpenWorkbook.value.ts"
 /**
  * One import as the server has it now: status, decisions, what is already stored, the result once confirmed. Asked
  * again whenever the person comes back to the tab, however fresh, so decisions made on another screen show up.
+ *
+ * @category constructors
  */
 export const importViewOf = perKey((id: ImportId) =>
   catalogApi.query((api) => api.imports.get({ query: { row: [] }, params: { id } }), {
@@ -32,12 +34,18 @@ export const importViewOf = perKey((id: ImportId) =>
   })
 )
 
-/** `importViewOf`, asked again when the tab regains focus: what the import's screens read. */
+/**
+ * `importViewOf`, asked again when the tab regains focus: what the import's screens read.
+ *
+ * @category constructors
+ */
 export const importViewShownOf = perKey((id: ImportId) => Atom.refreshOnWindowFocus(importViewOf(id)))
 
 /**
  * Mounted by the import page, whatever it draws: an import opened by its address and found removed has no step to
  * follow its draft, and what the person's closed tabs kept for it is let go and named here all the same.
+ *
+ * @category constructors
  */
 export const followRemovalOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
@@ -57,7 +65,11 @@ export const followRemovalOf = perKey((id: ImportId) =>
   )
 )
 
-/** One staged file's rows. They never change once staged: asked for once and kept for the page. */
+/**
+ * One staged file's rows. They never change once staged: asked for once and kept for the page.
+ *
+ * @category constructors
+ */
 export const importTableOf = perKey((id: ImportId) =>
   catalogApi.query((api) => api.imports.table({ params: { id } }), { keep: "Page", reactivityKeys: O.none() })
 )
@@ -65,6 +77,8 @@ export const importTableOf = perKey((id: ImportId) =>
 /**
  * The workbook behind an import, when it was chosen in this tab: kept for the page so the person can read another of
  * its sheets without choosing it again. Gone after a reload: a browser cannot keep the file.
+ *
+ * @category constructors
  */
 export const openWorkbookOf = perKey((_importId: string) =>
   Atom.make<O.Option<OpenWorkbook>>(O.none()).pipe(Atom.keepAlive)

@@ -22,6 +22,8 @@ export const emptyState: ReviewState = ReviewState.empty
 /**
  * Where a review starts when the rules' own fixes must be asked first (the default): every `row.applied` fix is
  * held back as a proposal, so nothing from the file is changed until the person takes it.
+ *
+ * @category constructors
  */
 export function proposing(rows: ReadonlyArray<ReviewRow>): ReviewState {
   const decisions = A.filterMap(rows, (row) =>
@@ -32,16 +34,26 @@ export function proposing(rows: ReadonlyArray<ReviewRow>): ReviewState {
   return ReviewState.make({ decisions: HashMap.fromIterable(decisions) })
 }
 
-/** The decisions as plain data, for whoever keeps them: the state's decisions and nothing of its undo history. */
+/**
+ * The decisions as plain data, for whoever keeps them: the state's decisions and nothing of its undo history.
+ *
+ * @category converting
+ */
 export const saved = (state: ReviewState): SavedDecisions => R.fromEntries(state.decisions)
 
-/** A review started from decisions kept as plain data: the same decisions, and a new undo history. */
+/**
+ * A review started from decisions kept as plain data: the same decisions, and a new undo history.
+ *
+ * @category converting
+ */
 export const restored = (decisions: SavedDecisions): ReviewState =>
   ReviewState.make({ decisions: HashMap.fromIterable(R.toEntries(decisions)) })
 
 /**
  * The decisions with their undo and redo history, as plain data that survives JSON: what a page keeps in the browser
  * so a refresh or a closed tab loses neither a decision nor "Undo last step".
+ *
+ * @category converting
  */
 export const toDraft = (state: ReviewState): ReviewDraft =>
   ReviewDraft.make({
@@ -53,6 +65,8 @@ export const toDraft = (state: ReviewState): ReviewDraft =>
 /**
  * The review a `toDraft` draft was made from, its undo and redo history with it: undoing after a refresh takes back
  * the last step taken before it.
+ *
+ * @category converting
  */
 export const fromDraft = (draft: ReviewDraft): ReviewState => ({
   decisions: HashMap.fromIterable(R.toEntries(draft.decisions)),

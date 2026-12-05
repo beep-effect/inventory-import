@@ -14,7 +14,11 @@ import { readLine } from "../../Text.schema.ts"
 import { AffectsInput, AffectsVerdict, affectsVerdict } from "./CheckAffects.schema.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 
-/** Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included. */
+/**
+ * Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included.
+ *
+ * @category programs
+ */
 export const checkAffects = Effect.fn("Check.affects")(function* (options: {
   readonly base: string
   readonly subjects: ReadonlyArray<string>

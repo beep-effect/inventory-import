@@ -4,6 +4,8 @@
  * own files sit at a module package's root; every test of a module package sits in a module's folder, and a flat
  * package's tests stay flat. The law reads paths and `package.json` files alone, never a file's text:
  *
+ * **Details**
+ *
  * 1. A package with module folders is a slice's web package (layer `web`), the review region (layer `review`) and the
  *    app's `src/web/` (`internal/uiPackages.ts` says which workspaces those are). Each lists its modules in its
  *    `package.json` as `"beep": { "modules": ["Notices", …] }`, an empty list while it has none; a list missing there
@@ -74,17 +76,25 @@ import {
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isVendoredUi, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from each package's folder. */
+/**
+ * The ledger's file, from each package's folder.
+ *
+ * @category constants
+ */
 export const moduleFoldersLedger = ledgerShard("module-folders")
 
 /** Where the rule is written, from the root: every sentence points to it. */
 const standard = `docs/architecture.md, "Folders, and one to a file"`
 
 /**
+ * Every file of a package with module folders sits in a listed module, or a refusal and each one that does not
+ *
+ * **Details**
+ *
  * What `laws module-folders` finds: nothing; a refusal and each misplaced file, with what is wrong and where it goes;
  * a package's list of modules that does not hold; a listed file whose standing moved; and what the ledger says.
  *
- * @category schemas
+ * @category models
  */
 export const ModuleFoldersFinding = S.TaggedUnion({
   Clean: {
@@ -141,19 +151,14 @@ export const ModuleFoldersFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `ModuleFoldersFinding`.
- *
- * @category models
- */
 export type ModuleFoldersFinding = typeof ModuleFoldersFinding.Type
 
-/**
- * The encoded value of `ModuleFoldersFinding`, written out.
- *
- * @category models
- */
 export declare namespace ModuleFoldersFinding {
+  /**
+   * The encoded form accepted by the `ModuleFoldersFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -267,7 +272,7 @@ const modulePackageOf = ({
  * Reads where every file of a package with module folders sits, and each package's list of modules, from the
  * repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* (): Effect.fn.Return<
   ReadonlyArray<ModuleFoldersFinding>,

@@ -16,7 +16,11 @@ import { PatchesCheckFinding, patchesCheck } from "./PatchesCheck.check.ts"
 import { PatchesInstalledFinding, patchesInstalled } from "./PatchesInstalled.check.ts"
 import { PatchesProveFinding, patchesProve } from "./PatchesProve.task.ts"
 
-/** `patches check`: every patch has its header and test, is for what is installed, applies, and is installed. */
+/**
+ * `patches check`: every patch has its header and test, is for what is installed, applies, and is installed.
+ *
+ * @category programs
+ */
 export const patchesCheckCommand = Command.make("check", {}, () =>
   Effect.flatMap(patchesCheck(), emit(PatchesCheckFinding.patchesCheckSentence))
 ).pipe(
@@ -31,7 +35,11 @@ export const patchesCheckCommand = Command.make("check", {}, () =>
   })
 )
 
-/** `patches build`: writes the file bun reads for each package from the package's patches. */
+/**
+ * `patches build`: writes the file bun reads for each package from the package's patches.
+ *
+ * @category programs
+ */
 export const patchesBuildCommand = Command.make("build", {}, () =>
   Effect.flatMap(patchesBuild(), emit(PatchesBuildFinding.patchesBuildSentence))
 ).pipe(
@@ -39,7 +47,11 @@ export const patchesBuildCommand = Command.make("build", {}, () =>
   example({ does: "Writes the file bun reads for each patched package" })
 )
 
-/** `patches installed`: what is installed holds what every registered patch writes. Every run of code waits for it. */
+/**
+ * `patches installed`: what is installed holds what every registered patch writes. Every run of code waits for it.
+ *
+ * @category programs
+ */
 export const patchesInstalledCommand = Command.make("installed", {}, () =>
   Effect.flatMap(patchesInstalled(), emit(PatchesInstalledFinding.patchesInstalledSentence))
 ).pipe(
@@ -50,7 +62,11 @@ export const patchesInstalledCommand = Command.make("installed", {}, () =>
   example({ does: "Checks that node_modules holds what every registered patch writes" })
 )
 
-/** `patches prove`: each patch's test fails when it is run with that one patch left out. */
+/**
+ * `patches prove`: each patch's test fails when it is run with that one patch left out.
+ *
+ * @category programs
+ */
 export const patchesProveCommand = Command.make("prove", {}, () =>
   Effect.flatMap(patchesProve(), emit(PatchesProveFinding.patchesProveSentence))
 ).pipe(
@@ -63,7 +79,11 @@ export const patchesProveCommand = Command.make("prove", {}, () =>
   example({ does: "Checks that each patch's test fails with that one patch left out" })
 )
 
-/** `patches carry`: after a re-pin's new files, carries each kept package's patches to its new file, or stops. */
+/**
+ * `patches carry`: after a re-pin's new files, carries each kept package's patches to its new file, or stops.
+ *
+ * @category programs
+ */
 export const patchesCarryCommand = Command.make("carry", {}, () =>
   Effect.flatMap(patchesCarry(), emit(PatchesCarryFinding.patchesCarrySentence))
 ).pipe(
@@ -73,7 +93,11 @@ export const patchesCarryCommand = Command.make("carry", {}, () =>
   example({ does: "Carries a kept package's patches to the file it is now redirected to" })
 )
 
-/** The `patches` group. */
+/**
+ * The `patches` group.
+ *
+ * @category programs
+ */
 export const patchesCommand = Command.make("patches").pipe(
   Command.withDescription("The repository's patches to its dependencies"),
   example({ words: "--help", does: "Lists the patches' commands" }),

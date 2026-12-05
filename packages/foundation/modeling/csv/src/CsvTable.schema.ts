@@ -22,23 +22,26 @@ import { $I } from "./internal/identity.ts"
 export const MAX_FIELDS = 1_000_000
 
 /**
+ * One cell's text, as written, never coerced
+ *
+ * **Details**
+ *
  * One cell's text as written in the file, never coerced: what "12" or "03/04/2026" means is the reader's business.
  *
- * @category schemas
+ * @category models
  */
 export const CsvCell = S.String.check(S.isMaxLength(MAX_TEXT_UNITS)).pipe(
   $I.annotate("CsvCell", { description: "One cell's text, as written, never coerced" })
 )
 
-/**
- * Runtime type of {@link CsvCell}.
- *
- * @category models
- */
 export type CsvCell = typeof CsvCell.Type
 
-/** `CsvCell` on the wire. */
 export declare namespace CsvCell {
+  /**
+   * `CsvCell` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -46,19 +49,33 @@ export declare namespace CsvCell {
  * Whether a cell must be quoted to read back unchanged: it holds the delimiter, a quote, a carriage return or a line
  * feed, or starts with a byte-order mark (which a reader strips at the start of a file).
  *
- * **Example** (Cells that need quotes)
- *
- * ```ts
- * import { needsQuotes } from "@beep/csv/CsvTable"
- *
- * needsQuotes("Bracket, 40 mm", ",") // => true
- * needsQuotes("Bolt", ",") // => false
- * ```
- *
- * @category utilities
+ * @category predicates
  */
 export const needsQuotes: {
+  /**
+   * Data-last. Checking cells for a semicolon delimiter.
+   *
+   * **Example** (Checking cells for a semicolon delimiter)
+   *
+   * ```ts
+   * import { needsQuotes } from "@beep/csv/CsvTable"
+   *
+   * needsQuotes(";")("Part;Bolt") // => true
+   * ```
+   */
   (delimiter: string): (cell: CsvCell) => boolean
+  /**
+   * Data-first. Cells that need quotes.
+   *
+   * **Example** (Cells that need quotes)
+   *
+   * ```ts
+   * import { needsQuotes } from "@beep/csv/CsvTable"
+   *
+   * needsQuotes("Bracket, 40 mm", ",") // => true
+   * needsQuotes("Bolt", ",") // => false
+   * ```
+   */
   (cell: CsvCell, delimiter: string): boolean
 } = dual(
   2,
@@ -71,56 +88,66 @@ export const needsQuotes: {
 )
 
 /**
+ * One record's cells; a blank line is one empty cell
+ *
+ * **Details**
+ *
  * One record's cells, never empty: a blank line reads as one empty cell.
  *
- * @category schemas
+ * @category models
  */
 export const CsvRecord = S.NonEmptyArray(CsvCell.annotateKey({ description: "One cell" }))
   .check(S.isMaxLength(MAX_FIELDS))
   .pipe($I.annotate("CsvRecord", { description: "One record's cells; a blank line is one empty cell" }))
 
-/**
- * Runtime type of {@link CsvRecord}.
- *
- * @category models
- */
 export type CsvRecord = typeof CsvRecord.Type
 
-/** `CsvRecord` on the wire. */
 export declare namespace CsvRecord {
+  /**
+   * `CsvRecord` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = A.NonEmptyReadonlyArray<CsvCell.Encoded>
 }
 
 /**
  * Whether a record is a blank line's: exactly one empty cell.
  *
- * @category utilities
+ * @category predicates
  */
 export const isBlankRecord = (record: CsvRecord): boolean => record.length === 1 && Str.isEmpty(record[0])
 
 /**
+ * One row keyed by the first record's headings
+ *
+ * **Details**
+ *
  * One row of the header view: the first record's headings as keys, each mapped to that row's cell text, own
  * properties only (a heading named `__proto__` is data). The decoded side of `Csv.recordsFromString`.
  *
- * @category schemas
+ * @category models
  */
 export const CsvHeaderRow = S.Record(S.String, S.String).pipe(
   $I.annotate("CsvHeaderRow", { description: "One row keyed by the first record's headings" })
 )
 
-/**
- * Runtime type of {@link CsvHeaderRow}.
- *
- * @category models
- */
 export type CsvHeaderRow = typeof CsvHeaderRow.Type
 
-/** `CsvHeaderRow` on the wire. */
 export declare namespace CsvHeaderRow {
+  /**
+   * `CsvHeaderRow` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = { readonly [heading: string]: string }
 }
 
 /**
+ * The canonical decoded side of every CSV codec
+ *
+ * **Details**
+ *
  * The records of a CSV file in file order: the canonical decoded side of every codec.
  *
  * **Example** (A table and its width)
@@ -156,8 +183,12 @@ export class CsvTable extends S.Opaque<CsvTable, { readonly brand: unique symbol
     })
 }
 
-/** `CsvTable` on the wire. */
 export declare namespace CsvTable {
+  /**
+   * `CsvTable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly records: ReadonlyArray<CsvRecord.Encoded>
   }

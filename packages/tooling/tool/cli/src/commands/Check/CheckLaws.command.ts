@@ -31,6 +31,8 @@ import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
  * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test` and `test:slow` extend
  * the root's and are not laws). The one list of laws, read where it is written, which every tier of the check runs
  * (goals/merge-conflicts, step 5; goals/root-scripts, step 1).
+ *
+ * @category programs
  */
 export const rootLaws = Effect.fn("Check.rootLaws")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,
@@ -77,6 +79,8 @@ export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Retu
  * Turbo starts the laws it is given in an order of its own, so `promises:check` started 11 to 55 s in and ended the
  * job alone: `check laws` runs these in a turbo run of their own, beside the rest. A name that is no longer a law is
  * passed over.
+ *
+ * @category constants
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
@@ -88,6 +92,8 @@ export const longestLaws: ReadonlyArray<string> = [
  * in a run of their own, beside one of the rest, so the longest no longer starts last; the job fails if either does.
  * It is one check run among the host's: it waits for memory once (`memoryGate`), joins the host once, and its two turbo
  * runs split its part of the widths.
+ *
+ * @category programs
  */
 export const checkLaws = Effect.fn("Check.laws")(function* ({
   args,
@@ -121,6 +127,8 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
 /**
  * Runs one tier of the check: its package tasks (`tierTasks`) and every root law, through the same runner; the words
  * after `--` go to turbo (`bun run beep check run --tier ci -- --filter=…`).
+ *
+ * @category programs
  */
 export const checkTier = Effect.fn("Check.tier")(function* (input: {
   readonly tier: CheckTier

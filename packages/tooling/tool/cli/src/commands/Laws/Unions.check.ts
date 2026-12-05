@@ -4,6 +4,8 @@
  * `mode`, `variant`, `step`, `outcome`) compared by hand with a word, and an `S.Union` of structs that no
  * `S.toTaggedUnion` closes. Each place is 1.
  *
+ * **Details**
+ *
  * A test is not read: a test compares what it is handed on purpose. How a file is read, and what that reading cannot
  * see, is in `internal/unionsCode.ts`. Not read: the vendored ui components and hooks (`uiPackages.ts`), and the
  * files of beep-effect's kit that `vendor:check` holds by their hashes (`kit.ts`).
@@ -48,20 +50,32 @@ import { isVendoredUi } from "./internal/uiPackages.ts"
 import type { UnionsRead } from "./internal/unionsCode.ts"
 import { UnionsForm, readUnions } from "./internal/unionsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const unionsLedger = ledgerShard("unions")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/schema-first.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
 /**
+ * No union told apart by hand or left open, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws unions` finds: nothing; a refusal and each place; a listed file whose number moved; what the ledger
  * says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const UnionsFinding = S.TaggedUnion({
   Clean: {
@@ -112,19 +126,14 @@ export const UnionsFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `UnionsFinding`.
- *
- * @category models
- */
 export type UnionsFinding = typeof UnionsFinding.Type
 
-/**
- * The encoded value of `UnionsFinding`, written out.
- *
- * @category models
- */
 export declare namespace UnionsFinding {
+  /**
+   * The encoded form accepted by the `UnionsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -226,7 +235,7 @@ const readByLaw =
  * Reads every code file git would commit under `apps/` and `packages/` that is not a test, from the repository's root,
  * but the kit's hashed files.
  *
- * @category rules
+ * @category programs
  */
 export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
   ReadonlyArray<UnionsFinding>,
@@ -290,7 +299,7 @@ const isNewBreak = (finding: UnionsFinding): boolean =>
  * not hold, which `laws unions` says. The words every schema declares are read only when a named file compares a word
  * by hand, so an edit without a comparison reads only the edited file.
  *
- * @category rules
+ * @category programs
  */
 export const unionsFiles = Effect.fn("Unions.files")(function* (
   files: ReadonlyArray<string>

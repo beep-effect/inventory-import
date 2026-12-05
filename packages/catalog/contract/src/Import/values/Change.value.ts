@@ -23,17 +23,28 @@ import { ChangeSource } from "./ChangeSource.value.ts"
 import { Confidence } from "./Confidence.value.ts"
 import { ProposalEvidence, recordedEvidence } from "./ProposalEvidence.value.ts"
 
-/** The three ways a value that differs from the file came to stand. */
+/**
+ * appliedByRule: a form-only rule wrote it and nobody undid it. AcceptedProposal: the person accepted a rule's or a model's proposal. Typed: the person typed or chose it
+ *
+ * **Details**
+ *
+ * The three ways a value that differs from the file came to stand.
+ *
+ * @category models
+ */
 export const ChangeHow = LiteralKit(["AppliedByRule", "AcceptedProposal", "Typed"]).pipe(
   $I.annotate("ChangeHow", {
     description:
       "appliedByRule: a form-only rule wrote it and nobody undid it. AcceptedProposal: the person accepted a rule's or a model's proposal. Typed: the person typed or chose it"
   })
 )
-/** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
-/** `ChangeHow` on the wire. */
 export declare namespace ChangeHow {
+  /**
+   * `ChangeHow` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "AppliedByRule" | "AcceptedProposal" | "Typed"
 }
 
@@ -84,9 +95,17 @@ class TypedValue extends S.Opaque<TypedValue, { readonly brand: unique symbol }>
 ) {}
 
 /**
+ * One value that differs from the file, and how it came to stand
+ *
+ * **Details**
+ *
  * One value that differs from the file, by how it came to stand: a rule applied it, the person accepted a proposal,
  * or the person typed it. Only a value that came from a proposal has a basis and a confidence; `changeSource` and
  * `changeDecidedBy` answer who was behind it in each case.
+ *
+ * One value that differs from the file, and how it came to stand.
+ *
+ * @category models
  */
 export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, AcceptedProposal, TypedValue)).pipe(
   $I.annotate("Change", {
@@ -113,10 +132,13 @@ export const Change = ChangeHow.mapMembers(() => Tuple.make(AppliedByRule, Accep
     decodeEffect: S.decodeEffect(schema)
   }))
 )
-/** The decoded value of `Change`: one value that differs from the file, and how it came to stand. */
 export type Change = typeof Change.Type
-/** `Change` on the wire. */
 export declare namespace Change {
+  /**
+   * `Change` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly how: "AppliedByRule"
@@ -138,26 +160,50 @@ export declare namespace Change {
     | { readonly how: "Typed"; readonly field: Field.Encoded; readonly from: string; readonly to: string }
 }
 
-/** Where the new value came from: a rule, a model's suggestion, or the person. */
+/**
+ * Where the new value came from: a rule, a model's suggestion, or the person.
+ *
+ * @category getters
+ */
 export const changeSource = Change.changeSource
 
-/** Who put the value in force: the rule that applied it, or the person who accepted or typed it. */
+/**
+ * Who put the value in force: the rule that applied it, or the person who accepted or typed it.
+ *
+ * @category getters
+ */
 export const changeDecidedBy = Change.changeDecidedBy
 
-/** What a proposal rested on; none for a value the person typed. */
+/**
+ * What a proposal rested on; none for a value the person typed.
+ *
+ * @category getters
+ */
 export const changeBasis = Change.changeBasis
 
-/** How sure a proposal's source was; none for a value the person typed. */
+/**
+ * How sure a proposal's source was; none for a value the person typed.
+ *
+ * @category getters
+ */
 export const changeConfidence = Change.changeConfidence
 
-/** The words Activity shows for each change without a basis. */
+/**
+ * The words Activity shows for each change without a basis.
+ *
+ * @category constants
+ */
 export const changeHowWords = {
   AppliedByRule: "applied by a rule",
   AcceptedProposal: "accepted a proposal",
   Typed: "typed or chose a value"
 } as const satisfies Catalog<typeof ChangeHow>
 
-/** The English action labels persisted before PascalCase storage. */
+/**
+ * The English action labels persisted before PascalCase storage.
+ *
+ * @category models
+ */
 export const ChangeHowWords = S.Literals([
   changeHowWords.AppliedByRule,
   changeHowWords.AcceptedProposal,
@@ -170,11 +216,19 @@ export const ChangeHowWords = S.Literals([
 )
 export type ChangeHowWords = typeof ChangeHowWords.Type
 export declare namespace ChangeHowWords {
-  /** The historical wording retained for how a change was made. */
+  /**
+   * The historical wording retained for how a change was made.
+   *
+   * @category models
+   */
   export type Encoded = (typeof changeHowWords)[ChangeHow]
 }
 
-/** The wording shared by the activity view and the stored change. */
+/**
+ * The wording shared by the activity view and the stored change.
+ *
+ * @category constants
+ */
 export const changeHowBook = {
   cases: ChangeHow,
   en: changeHowWords,
@@ -203,9 +257,18 @@ export const changeHowBook = {
   },
   "es-MX": {}
 } satisfies Book<typeof ChangeHow>
+/**
+ * Render the change action for the English activity view.
+ *
+ * @category formatting
+ */
 export const sayChangeHow = English.words.say(changeHowBook)
 
-/** A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value. */
+/**
+ * A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value.
+ *
+ * @category models
+ */
 export type StoredChange = {
   readonly field: Field
   readonly from: string
@@ -218,7 +281,11 @@ export type StoredChange = {
 
 /**
  * What a proposal stored by an older build, with no basis, reads as: no basis. Its confidence stays absent: a
- * proposal that recorded none claims none (Benjamin, 2026-11-26).
+ * proposal that recorded none claims none.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-26-missing-proposal-confidence
  */
 const unrecordedBasis = ""
 
@@ -228,7 +295,11 @@ const oldAction = {
   "accepted a proposal": "AcceptedProposal"
 } as const satisfies Record<ChangeHowWords, ChangeHow>
 
-/** The old action is an English label and its basis is always literal, even when it looks like JSON. */
+/**
+ * The old action is an English label and its basis is always literal, even when it looks like JSON.
+ *
+ * @category converting
+ */
 export const changeFromStored = (stored: StoredChange): Change => {
   const core = { field: stored.field, from: stored.from, to: stored.to }
   const { how: action } = stored
@@ -245,7 +316,11 @@ export const changeFromStored = (stored: StoredChange): Change => {
     : AcceptedProposal.make({ ...said, source: stored.source === "Model" ? "Model" : "Rule" })
 }
 
-/** A new change keeps its action code and its evidence parameters through the flat SQL columns. */
+/**
+ * A new change keeps its action code and its evidence parameters through the flat SQL columns.
+ *
+ * @category converting
+ */
 export const changeToStored = (change: Change) => ({
   field: change.field,
   from: change.from,
@@ -294,6 +369,11 @@ export const StoredJsonChange = S.Union([
 )
 export type StoredJsonChange = typeof StoredJsonChange.Type
 export declare namespace StoredJsonChange {
+  /**
+   * The encoded form accepted by the `StoredJsonChange` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | {
         readonly how: "AppliedByRule"

@@ -63,8 +63,10 @@ const ownId = Effect.fn("Tab.ownId")(function* (input: {
  * storage copied, the id with it) finds the lock held and takes a new id, so two open tabs never share one, and nothing
  * is kept or counted under the copied id. A tab that loads while another is taking up what it kept (it counted as
  * gone: the browser had discarded it) waits for that to be over first (`takingOf`). Where the browser has no locks, or
- * refuses to ask for one, the kept id (or a new one) at once: as a browser without locks, a reload of the tab is
+ * refuses a lock, the tab uses the kept id (or a new one). With no locks, the id is available immediately. If a lock is refused, the id is absent until the request fails: as a browser without locks, a reload of the tab is
  * then the only other tab told apart.
+ *
+ * @category constants
  */
 export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Option<string> => {
   const first = O.match(keptId(), { onSome: identity, onNone: newId })

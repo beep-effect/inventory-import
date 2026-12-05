@@ -51,6 +51,8 @@ type Shaped<A> = {
  * Who decided what: the shell over three lists. "Decisions" is the catalog screens' list of every value an import
  * wrote that differs from the file (`@inventory/catalog-web/Activity/ImportDecisions.component`). "Events" is the audit trail (the access screens' list, `@inventory/access-web/AuditEvents/AuditEvents.component`).
  * "Imports" lists every confirmed import, a clean file's too, each a link back to its result.
+ *
+ * @category constructors
  */
 export function ActivityPage() {
   const { path, params } = useAtomValue(location)

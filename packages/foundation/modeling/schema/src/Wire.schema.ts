@@ -23,25 +23,54 @@ type DescribedKey = S.Annotations.Key<never> & { readonly description: string }
  * a key annotation put on `S.OptionFromNullOr` itself reaches the decoder (a missing key is said in its words) but
  * not the generated OpenAPI document, whose property is the wire side; this puts the same words on both.
  *
+ * **Details**
+ *
  * It takes a key's annotations, a description required: the whole object is put on the field, last, so a mark spread
  * into it (`...noTerm("Deferred", "party")`) is where a reader of key annotations finds it; only the description is
  * copied to the wire side. `Key<never>` accepts any key annotation but `default` and `examples`, which would have to
  * be values of the field's decoded type.
  *
- * **Example** (A person's email, absent for a member with no account)
- *
- * ```ts broken
- * import { nullAsNone } from "@beep/schema/Wire"
- * import * as S from "effect/Schema"
- * const Person = S.Struct({
- *   email: S.String.pipe(nullAsNone({ description: "The email of the person's account; null for none" }))
- * })
- * ```
- *
  * @category combinators
  */
 export const nullAsNone: {
+  /**
+   * Data-last. Attach the field description before piping in its schema.
+   *
+   * **Example** (A person's email, absent for a member with no account)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { nullAsNone } from "@beep/schema/Wire"
+   * import * as S from "effect/Schema"
+   * const Person = S.Struct({
+   *   email: S.String.pipe(nullAsNone({ description: "The email of the person's account; null for none" }))
+   * })
+   * const decoded = await Effect.runPromise(S.decodeEffect(Person)({ email: null }))
+   * decoded.email // => O.none()
+   * ```
+   */
   (key: DescribedKey): <Value extends S.Top>(schema: Value) => S.OptionFromNullOr<Value>
+  /**
+   * Data-first. Supply the schema and description together.
+   *
+   * **Example** (Write an absent note as null)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   *
+   * import { nullAsNone } from "@beep/schema/Wire"
+   *
+   *
+   * const Note = S.Struct({ note: nullAsNone(S.String, { description: "The optional note" }) })
+   *
+   * const encoded = await Effect.runPromise(S.encodeEffect(Note)({ note: O.none() }))
+   * encoded
+   * // => { note: null }
+   * ```
+   */
   <Value extends S.Top>(schema: Value, key: DescribedKey): S.OptionFromNullOr<Value>
 } = dual(2, <Value extends S.Top>(schema: Value, key: DescribedKey): S.OptionFromNullOr<Value> =>
   S.OptionFromNullOr(schema).pipe(S.flip, S.annotateKey({ description: key.description }), S.flip, S.annotateKey(key))
@@ -63,21 +92,49 @@ type EmptyAsNone<Value extends TextField> = S.decodeTo<S.OptionFromNullOr<Value>
  * reads. Encoding writes `None` back as `""`. Use it where a format has no `null` and writes absence as an empty text;
  * where it has `null`, use `nullAsNone`. As with `nullAsNone`, the sentence is put on both sides.
  *
- * **Example** (The member a page acts for, empty for none)
- *
- * ```ts broken
- * import { emptyAsNone } from "@beep/schema/Wire"
- * import * as S from "effect/Schema"
- * const Page = S.Struct({
- *   member: S.NonEmptyString.pipe(emptyAsNone({ description: "The member the page acts for; empty for none" }))
- * })
- * // decoding { member: "" } gives { member: None }; encoding { member: Some("m-1") } gives { member: "m-1" }
- * ```
- *
  * @category combinators
  */
 export const emptyAsNone: {
+  /**
+   * Data-last. Apply the field description inside the schema's pipe.
+   *
+   * **Example** (The member a page acts for, empty for none)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { emptyAsNone } from "@beep/schema/Wire"
+   * import * as S from "effect/Schema"
+   * const Page = S.Struct({
+   *   member: S.NonEmptyString.pipe(emptyAsNone({ description: "The member the page acts for; empty for none" }))
+   * })
+   * const decoded = await Effect.runPromise(S.decodeEffect(Page)({ member: "" }))
+   * decoded.member // => O.none()
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Page)({ member: O.some("m-1") }))
+   * encoded2.member // => "m-1"
+   * ```
+   */
   (key: DescribedKey): <Value extends TextField>(schema: Value) => EmptyAsNone<Value>
+  /**
+   * Data-first. Build the optional field from its schema and description.
+   *
+   * **Example** (Write an unset preference as empty text)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   *
+   * import { emptyAsNone } from "@beep/schema/Wire"
+   *
+   *
+   * const Page = S.Struct({ theme: emptyAsNone(S.NonEmptyString, { description: "The saved theme" }) })
+   *
+   * const encoded = await Effect.runPromise(S.encodeEffect(Page)({ theme: O.none() }))
+   * encoded
+   * // => { theme: "" }
+   * ```
+   */
   <Value extends TextField>(schema: Value, key: DescribedKey): EmptyAsNone<Value>
 } = dual(2, <Value extends TextField>(schema: Value, key: DescribedKey): EmptyAsNone<Value> =>
   S.String.pipe(
@@ -99,19 +156,50 @@ export const emptyAsNone: {
  * `S.OptionFromOptionalKey` for a struct field, with the field's description, last in the field's pipe: a key the
  * wire leaves out is `None` in code. As with `nullAsNone`, the sentence is put on both sides, so the OpenAPI document
  * says it, also for a schema that transforms its input (a number read from text, an instant from ISO text).
- *
- * **Example** (Which of a row's items this is, left out for a row that is one item)
- *
- * ```ts broken
- * import { absentAsNone } from "@beep/schema/Wire"
- * import * as S from "effect/Schema"
- * const Row = S.Struct({ part: S.Int.pipe(absentAsNone({ description: "Which of its row's items this is" })) })
- * ```
+ * decision: 2026-12-01-the-published-api-document-applies-all-fourteen-fixes
  *
  * @category combinators
  */
 export const absentAsNone: {
+  /**
+   * Data-last. Add the field's description in a pipe.
+   *
+   * **Example** (Which of a row's items this is, left out for a row that is one item)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { absentAsNone } from "@beep/schema/Wire"
+   * import * as S from "effect/Schema"
+   * const Row = S.Struct({ part: S.Int.pipe(absentAsNone({ description: "Which of its row's items this is" })) })
+   * const decoded = await Effect.runPromise(S.decodeEffect(Row)({}))
+   * decoded.part // => O.none()
+   * ```
+   */
   (key: { readonly description: string }): <Value extends S.Top>(schema: Value) => S.OptionFromOptionalKey<Value>
+  /**
+   * Data-first. Pass the schema followed by the field description.
+   *
+   * **Example** (Leave an absent count out and write a present count as digits)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as S from "effect/Schema"
+   *
+   * import { absentAsNone } from "@beep/schema/Wire"
+   *
+   *
+   * const Row = S.Struct({ count: absentAsNone(S.FiniteFromString, { description: "The number counted" }) })
+   *
+   * const encoded = await Effect.runPromise(S.encodeEffect(Row)({ count: O.none() }))
+   * encoded
+   * // => {}
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Row)({ count: O.some(12) }))
+   * encoded2
+   * // => { count: "12" }
+   * ```
+   */
   <Value extends S.Top>(schema: Value, key: { readonly description: string }): S.OptionFromOptionalKey<Value>
 } = dual(
   2,
@@ -143,22 +231,55 @@ type Emptiness<Decoded> = { readonly empty: Decoded; readonly isEmpty: (value: D
  * "left out" and "empty" mean one thing (no field accepted, no value typed); never where absence says something of
  * its own, which is an `Option` (`absentAsNone`).
  *
- * **Example** (The fields a person accepted, left out of a stored decision while there are none)
- *
- * ```ts broken
- * import { emptyWhenLeftOut } from "@beep/schema/Wire"
- * import * as A from "effect/Array"
- * import * as S from "effect/Schema"
- * const Flags = S.Struct({
- *   accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty })
- * })
- * // decoding {} gives { accepted: [] }; encoding { accepted: [] } gives {}
- * ```
- *
  * @category combinators
  */
 export const emptyWhenLeftOut: {
+  /**
+   * Data-last. Choose the empty value and test before applying the schema.
+   *
+   * **Example** (Keep an older record readable when the list is missing)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as A from "effect/Array"
+   * import * as S from "effect/Schema"
+   *
+   * import { emptyWhenLeftOut } from "@beep/schema/Wire"
+   *
+   *
+   * const Labels = S.Array(S.String)
+   * const Record = S.Struct({
+   *   labels: Labels.pipe(emptyWhenLeftOut<typeof Labels>({ empty: [], isEmpty: A.isReadonlyArrayEmpty }))
+   * })
+   *
+   * const decoded = await Effect.runPromise(S.decodeEffect(Record)({}))
+   * decoded.labels
+   * // => []
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Record)({ labels: ["reviewed"] }))
+   * encoded2
+   * // => { labels: ["reviewed"] }
+   * ```
+   */
   <Value extends LeftOutField>(options: Emptiness<Value["Type"]>): (schema: Value) => LeftOut<Value>
+  /**
+   * Data-first. Supply the schema and its definition of empty at once.
+   *
+   * **Example** (The fields a person accepted, left out of a stored decision while there are none)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { emptyWhenLeftOut } from "@beep/schema/Wire"
+   * import * as A from "effect/Array"
+   * import * as S from "effect/Schema"
+   * const Flags = S.Struct({
+   *   accepted: emptyWhenLeftOut(S.Array(S.String), { empty: [], isEmpty: A.isReadonlyArrayEmpty })
+   * })
+   * const decoded = await Effect.runPromise(S.decodeEffect(Flags)({}))
+   * decoded.accepted // => []
+   * const encoded2 = await Effect.runPromise(S.encodeEffect(Flags)({ accepted: [] }))
+   * encoded2 // => {}
+   * ```
+   */
   <Value extends LeftOutField>(schema: Value, options: Emptiness<Value["Type"]>): LeftOut<Value>
 } = dual(2, <Value extends LeftOutField>(schema: Value, options: Emptiness<Value["Type"]>): LeftOut<Value> => {
   const decoded = S.optionalKey(schema).pipe(

@@ -13,9 +13,15 @@ import { Named } from "./Named.value.ts"
 import { Side } from "./Side.value.ts"
 
 /**
+ * The unsent decisions and unresolved lines kept by this tab
+ *
+ * **Details**
+ *
  * The person's decisions the server has not taken, as this browser keeps them between visits: after a reload they come
  * back as they were. `confirms`: how many confirms the import had in the picture they were decided over, none when that
  * is not known. `leftOver`: decisions left over by an import that was closed, kept only until the result has named them.
+ *
+ * @category models
  */
 export class Waiting extends S.Opaque<Waiting, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -26,6 +32,11 @@ export class Waiting extends S.Opaque<Waiting, { readonly brand: unique symbol }
   }).pipe($I.annotate("Waiting", { description: "The unsent decisions and unresolved lines kept by this tab" }))
 ) {}
 export declare namespace Waiting {
+  /**
+   * The encoded form accepted by the `Waiting` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rows: Readonly<Record<string, Side.Encoded>>
     readonly lines: Readonly<Record<string, Line.Encoded>>

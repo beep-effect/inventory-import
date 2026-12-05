@@ -10,7 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
@@ -32,11 +32,8 @@ const rowOf = (input: { readonly n: number; readonly unit: string }): ReviewRow 
   })
 
 /** The label a facet choice of rows with these spellings is given. */
-const labelOf = (spellings: ReadonlyArray<string>): string => {
-  const tally = MutableHashMap.empty<string, number>()
-  A.forEach(spellings, tallySpelling(tally))
-  return mostSpelled(tally)("fallback")
-}
+const labelOf = (spellings: ReadonlyArray<string>): string =>
+  mostSpelled(A.reduce(spellings, HashMap.empty(), tallySpelling))("fallback")
 
 describe("a reserved name counts like any other (answer 14)", () => {
   it("a facet choice is named by the spelling most rows have, `__proto__` and `constructor` included", () => {
@@ -47,6 +44,7 @@ describe("a reserved name counts like any other (answer 14)", () => {
   it("a tie goes to the spelling met first, and a choice with none counted takes the fallback", () => {
     expect(labelOf(["Packaging", "packaging"])).toBe("Packaging")
     expect(labelOf(["packaging", "Packaging"])).toBe("packaging")
+    expect(labelOf(["__proto__", "constructor", "constructor", "__proto__"])).toBe("__proto__")
     expect(labelOf([])).toBe("fallback")
   })
 

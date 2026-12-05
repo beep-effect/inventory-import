@@ -67,7 +67,11 @@ const questions = [
   }
 ]
 
-/** Print growing answers on request; refuse a nonempty invariant during a check. */
+/**
+ * Print growing answers on request; refuse a nonempty invariant during a check.
+ *
+ * @category programs
+ */
 export const graphQuestions = Effect.fn("Docs.graphQuestions")(function* (
   check: boolean
 ): Effect.fn.Return<number, RepoError | CheckFailed, Corpus> {
@@ -84,7 +88,11 @@ export const graphQuestions = Effect.fn("Docs.graphQuestions")(function* (
   return yield* emit(identity<Line>)(lines)
 })
 
-/** Resolve a goal identifier and print the files that belong to its packet. */
+/**
+ * Resolve a goal identifier and print the files that belong to its packet.
+ *
+ * @category programs
+ */
 export const docsPacket = Effect.fn("Docs.packet")(function* (
   goal: string
 ): Effect.fn.Return<number, RepoError | CheckFailed, Repo | Corpus> {
@@ -119,7 +127,11 @@ export const docsPacket = Effect.fn("Docs.packet")(function* (
   return yield* print(A.map(paths, out))
 })
 
-/** Print the documents using a term and its narrower terms. */
+/**
+ * Print the documents using a term and its narrower terms.
+ *
+ * @category programs
+ */
 export const docsTermLinks = Effect.fn("Docs.termLinks")(function* (
   identifier: string
 ): Effect.fn.Return<number, RepoError | CheckFailed, Corpus> {

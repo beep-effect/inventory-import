@@ -8,7 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -27,7 +27,26 @@ import type { PatchFile, PatchHeader, PatchSet, Patches, Refused } from "./Patch
 import { patchHeader, patchInventory } from "./Patches.schema.ts"
 import { patchesFolder, readPatch } from "./Patches.schema.ts"
 
-export type { PatchFile, PatchSet, Refused } from "./Patches.schema.ts"
+/**
+ * A patch file and what its text names
+ *
+ * @category models
+ */
+export type { PatchFile } from "./Patches.schema.ts"
+
+/**
+ * The ordered patches of one package
+ *
+ * @category models
+ */
+export type { PatchSet } from "./Patches.schema.ts"
+
+/**
+ * The first patch git could not apply
+ *
+ * @category models
+ */
+export type { Refused } from "./Patches.schema.ts"
 
 const isPatch = Str.endsWith(".patch")
 const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) => entry.name)
@@ -36,7 +55,7 @@ const byName = Order.mapInput(Order.String, (entry: { readonly name: string }) =
  * Reads the patches workspace. A folder with no patch in it is no package's patches, so a package whose last patch
  * was dropped leaves nothing behind but its folder.
  *
- * @category rules
+ * @category programs
  */
 export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect.fn.Return<Patches, RepoError, Repo> {
   const repo = yield* Repo
@@ -93,7 +112,7 @@ export const readPatches = Effect.fn("Patches.readPatches")(function* (): Effect
  * The file bun reads for a package: its patches one after another, in the order of their names, each with its
  * header. bun and `git apply` both read past the text above a diff.
  *
- * @category rules
+ * @category converting
  */
 export const builtText = (set: PatchSet): string =>
   A.join(
@@ -104,7 +123,7 @@ export const builtText = (set: PatchSet): string =>
 /**
  * The header a package's patches share, when each has one and all name the same package and the same resolution.
  *
- * @category rules
+ * @category getters
  */
 export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
   const headers = A.filterMap(
@@ -124,7 +143,7 @@ export const headerOf = (set: PatchSet): O.Option<PatchHeader> => {
  * Whether a resolution names a file kept in the repository (`vendor/alchemy/alchemy.run-domain-734c27a.tgz`), and
  * not a version of a registry.
  *
- * @category rules
+ * @category predicates
  */
 export const isKeptFile = (appliesTo: string): boolean => Str.endsWith(".tgz")(appliesTo)
 
@@ -155,10 +174,15 @@ const BunLockText = jsoncOf(BunLock).pipe(
  * Every resolution `bun.lock` holds for a package, from the lockfile's text: what follows `name@` in the first item
  * of a package's entry. A lockfile that does not read holds none.
  *
- * @example
- * resolutionsOf("effect")('{ "packages": { "effect": ["effect@4.1.5", "", {}, "sha512-…"], } }') // ["4.1.5"]
+ * **Example** (Reading resolved versions from the Bun lockfile)
  *
- * @category rules
+ * ```ts
+ * import { resolutionsOf } from "./PatchesRead.task.ts"
+ *
+ * resolutionsOf("effect")('{ "packages": { "effect": ["effect@4.1.5", "", {}, "sha512-…"], } }') // => ["4.1.5"]
+ * ```
+ *
+ * @category getters
  */
 export const resolutionsOf =
   (name: string) =>
@@ -173,7 +197,11 @@ export const resolutionsOf =
     )
   }
 
-/** What a tool wrote, as one line a person can read beside a path: its first line that says something. */
+/**
+ * What a tool wrote, as one line a person can read beside a path: its first line that says something.
+ *
+ * @category getters
+ */
 export const firstLine = (said: string): string =>
   O.getOrElse(A.findFirst(A.map(Str.split("\n")(said), Str.trim), Str.isNonEmpty), () => "it said nothing")
 
@@ -190,7 +218,7 @@ const failed: {
 /**
  * Runs `use` with a new empty folder outside the repository, and removes the folder afterwards whatever happened.
  *
- * @category rules
+ * @category programs
  */
 export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, E, R>(
   use: (dir: string) => Effect.Effect<Value, E, R>
@@ -211,10 +239,52 @@ export const inTempFolder = Effect.fn("Patches.inTempFolder")(function* <Value, 
 /**
  * Unpacks a kept file (an npm tarball, whose files are under `package/`) into a folder, as the package's root.
  *
- * @category rules
+ * @category programs
  */
 export const unpack: {
+  /**
+   * Data-last. Naming an unreadable archive.
+   *
+   * **Example** (Naming an unreadable archive)
+   *
+   * ```ts
+   * import { unpack } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const failure = yield* Effect.flip(unpack(repo.join(repo.root, "restored"))("damaged.tgz"))
+   *   return failure.path
+   * })
+   * const result = await Effect.runPromise(inTree({"damaged.tgz":"plain text"}, task))
+   * result // => "damaged.tgz"
+   * ```
+   */
   (into: string): (keptFile: string) => Effect.Effect<void, RepoError, Repo>
+  /**
+   * Data-first. Reading a file from a kept package archive.
+   *
+   * **Example** (Reading a file from a kept package archive)
+   *
+   * ```ts
+   * import { unpack } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* repo.run("tar", ["-czf", "sample.tgz", "package"], { cwd: repo.root })
+   *   const into = repo.join(repo.root, "restored")
+   *   yield* unpack("sample.tgz", into)
+   *   return yield* repo.text(repo.join(into, "label.txt"))
+   * })
+   * const result = await Effect.runPromise(inTree({"package/label.txt":"sample"}, task))
+   * result // => "sample"
+   * ```
+   */
   (keptFile: string, into: string): Effect.Effect<void, RepoError, Repo>
 } = dual(
   2,
@@ -231,10 +301,54 @@ export const unpack: {
  * `git apply` in a folder that is a package's root. The folder is never read as part of a repository, the one
  * around it included: inside one, git leaves out every path it thinks is outside the folder it was started in.
  *
- * @category rules
+ * @category programs
  */
 export const gitApply: {
+  /**
+   * Data-last. Checking whether a replacement still applies.
+   *
+   * **Example** (Checking whether a replacement still applies)
+   *
+   * ```ts
+   * import { gitApply } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const answer = yield* gitApply(["--check"], repo.join(repo.root, "change.patch"))(repo.root)
+   *   return answer.code !== 0
+   * })
+   * const result = await Effect.runPromise(inTree({"label.txt":"different\n","change.patch":patch}, task))
+   * result // => true
+   * ```
+   */
   (flags: ReadonlyArray<string>, patch: string): (dir: string) => Effect.Effect<ToolAnswer, RepoError, Repo>
+  /**
+   * Data-first. Applying a single-line replacement.
+   *
+   * **Example** (Applying a single-line replacement)
+   *
+   * ```ts
+   * import { gitApply } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   yield* gitApply(repo.root, [], repo.join(repo.root, "change.patch"))
+   *   return yield* repo.text(repo.join(repo.root, "label.txt"))
+   * })
+   * const result = await Effect.runPromise(inTree({"label.txt":"old\n","change.patch":patch}, task))
+   * result // => "new\n"
+   * ```
+   */
   (dir: string, flags: ReadonlyArray<string>, patch: string): Effect.Effect<ToolAnswer, RepoError, Repo>
 } = dual(
   3,
@@ -255,10 +369,62 @@ export const gitApply: {
  * Applies a package's patches in a folder, one after another, as bun does. It stops at the first that does not
  * apply and names it.
  *
- * @category rules
+ * @category programs
  */
 export const applyEach: {
+  /**
+   * Data-last. Refusing a patch against different content.
+   *
+   * **Example** (Refusing a patch against different content)
+   *
+   * ```ts
+   * import { applyEach, readPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   * import { patchesFolder } from "./Patches.schema.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const inventory = yield* readPatches()
+   *   const set = O.getOrThrow(O.fromUndefinedOr(inventory.sets[0]))
+   *   const refused = yield* applyEach(repo.join(repo.root, "sample"))(set)
+   *   return O.isSome(refused)
+   * })
+   * const result = await Effect.runPromise(inTree({[patchesFolder+"/sample/01.patch"]:patch,"sample/label.txt":"different\n"}, task))
+   * result // => true
+   * ```
+   */
   (dir: string): (set: PatchSet) => Effect.Effect<O.Option<Refused>, RepoError, Repo>
+  /**
+   * Data-first. Applying a package’s ordered changes.
+   *
+   * **Example** (Applying a package’s ordered changes)
+   *
+   * ```ts
+   * import { applyEach, readPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import * as O from "effect/Option"
+   * import { patchesFolder } from "./Patches.schema.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = Effect.gen(function* () {
+   *   const repo = yield* Repo
+   *   const inventory = yield* readPatches()
+   *   const set = O.getOrThrow(O.fromUndefinedOr(inventory.sets[0]))
+   *   const refused = yield* applyEach(set, repo.join(repo.root, "sample"))
+   *   return O.isNone(refused) && (yield* repo.text(repo.join(repo.root, "sample/label.txt"))) === "new\n"
+   * })
+   * const result = await Effect.runPromise(inTree({[patchesFolder+"/sample/01.patch"]:patch,"sample/label.txt":"old\n"}, task))
+   * result // => true
+   * ```
+   */
   (set: PatchSet, dir: string): Effect.Effect<O.Option<Refused>, RepoError, Repo>
 } = dual(
   2,
@@ -266,34 +432,67 @@ export const applyEach: {
     set: PatchSet,
     dir: string
   ): Effect.fn.Return<O.Option<Refused>, RepoError, Repo> {
-    return yield* Effect.reduce(
-      set.patches,
-      () => O.none<Refused>(),
-      (refused, patch) =>
-        O.isSome(refused)
-          ? Effect.succeed(refused)
-          : gitApply(dir, [], patch.absolute).pipe(
-              Effect.map((answer) =>
-                answer.code === 0
-                  ? O.none<Refused>()
-                  : patchInventory.refused({ patch, said: firstLine(answer.stderr) })
-              )
-            )
+    return yield* Effect.findFirstFilter(set.patches, (patch) =>
+      gitApply(dir, [], patch.absolute).pipe(
+        Effect.map((answer) =>
+          answer.code === 0
+            ? Result.failVoid
+            : Result.fromOption(patchInventory.refused({ patch, said: firstLine(answer.stderr) }), constVoid)
+        )
+      )
     )
   })
 )
 
-/** Where a package is installed, from the root. */
+/**
+ * Where a package is installed, from the root.
+ *
+ * @category getters
+ */
 export const installedAt = (name: string): string => `node_modules/${name}`
 
 /**
  * Whether what is installed for a package holds every change a file bun applies writes: the file comes back out of
  * it cleanly. An install made before the file last changed does not, and neither does one bun made without it.
  *
- * @category rules
+ * @category programs
  */
 export const holdsPatches: {
+  /**
+   * Data-last. Recognizing an installed package before patching.
+   *
+   * **Example** (Recognizing an installed package before patching)
+   *
+   * ```ts
+   * import { holdsPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = holdsPatches("change.patch")("sample")
+   * const result = await Effect.runPromise(inTree({"node_modules/sample/label.txt":"old\n","change.patch":patch}, task))
+   * result // => false
+   * ```
+   */
   (built: string): (name: string) => Effect.Effect<boolean, RepoError, Repo>
+  /**
+   * Data-first. Recognizing the installed patched content.
+   *
+   * **Example** (Recognizing the installed patched content)
+   *
+   * ```ts
+   * import { holdsPatches } from "./PatchesRead.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const patch = "--- a/label.txt\n+++ b/label.txt\n@@ -1 +1 @@\n-old\n+new\n"
+   *
+   * const task = holdsPatches("sample", "change.patch")
+   * const result = await Effect.runPromise(inTree({"node_modules/sample/label.txt":"new\n","change.patch":patch}, task))
+   * result // => true
+   * ```
+   */
   (name: string, built: string): Effect.Effect<boolean, RepoError, Repo>
 } = dual(
   2,

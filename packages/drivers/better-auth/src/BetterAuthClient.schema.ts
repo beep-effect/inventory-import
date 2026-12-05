@@ -38,9 +38,13 @@ export const ChallengeResponse = Context.Reference<O.Option<Redacted.Redacted<st
 const Typed = S.String
 
 /**
+ * An email and its password, as typed on the sign-in form
+ *
+ * **Details**
+ *
  * An email and its password, as typed.
  *
- * @category schemas
+ * @category models
  */
 export class Credentials extends S.Opaque<Credentials, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -58,12 +62,12 @@ export class Credentials extends S.Opaque<Credentials, { readonly brand: unique 
   )
 }
 
-/**
- * `Credentials` on the wire.
- *
- * @category schemas
- */
 export declare namespace Credentials {
+  /**
+   * The sign-in form's email and password as strings.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly email: string
     readonly password: string
@@ -71,9 +75,13 @@ export declare namespace Credentials {
 }
 
 /**
+ * A new account, as typed on the sign-up form
+ *
+ * **Details**
+ *
  * A new account: the person's name, and the email and password it will sign in with.
  *
- * @category schemas
+ * @category models
  */
 export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -91,12 +99,12 @@ export class NewAccount extends S.Opaque<NewAccount, { readonly brand: unique sy
   )
 }
 
-/**
- * `NewAccount` on the wire.
- *
- * @category schemas
- */
 export declare namespace NewAccount {
+  /**
+   * The account name, email and password as strings.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly email: string
@@ -105,9 +113,13 @@ export declare namespace NewAccount {
 }
 
 /**
+ * A new organization the signed-in person will run
+ *
+ * **Details**
+ *
  * A new organization: its name, and the slug the organization plugin requires.
  *
- * @category schemas
+ * @category models
  */
 export class NewOrganization extends S.Opaque<NewOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -116,12 +128,12 @@ export class NewOrganization extends S.Opaque<NewOrganization, { readonly brand:
   }).pipe($I.annotate("NewOrganization", { description: "A new organization the signed-in person will run" }))
 ) {}
 
-/**
- * `NewOrganization` on the wire.
- *
- * @category schemas
- */
 export declare namespace NewOrganization {
+  /**
+   * The organization's name and slug as strings.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly slug: string
@@ -129,10 +141,15 @@ export declare namespace NewOrganization {
 }
 
 /**
+ * Better Auth did not do what the browser asked
+ *
+ * **Details**
+ *
  * Better Auth did not do what the browser asked. `status` is the refusal's HTTP status, none when no answer came (the
  * network, or an answer that could not be read); `sentence` is Better Auth's own message ("Invalid email or password"),
- * when it gave one: the provider's text, which a screen maps to the app's words by `code` rather than showing as it is
- * (decision 2026-12-01, every failure in the app's words). `code` is Better Auth's machine-readable reason, when given.
+ * when it gave one. A screen uses Better Auth's machine-readable `code`, when present, to choose the app's wording.
+ *
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
  * @category errors
  */
@@ -160,10 +177,15 @@ export class BetterAuthRefused extends S.TaggedError<BetterAuthRefused, { readon
 }
 
 /**
+ * Better Auth's browser client could not be fetched
+ *
+ * **Details**
+ *
  * Better Auth's browser client could not be fetched: after a deploy, the page asks for a chunk of its code that is no
- * longer served. Not a refusal and not a bug: a screen says that a newer version is out, with Reload (decision
- * 2026-12-01, every failure in the app's words, and a missing chunk offers Reload). `cause` is what the browser rejected
- * the import with, kept whole for the log; it stays in the page.
+ * longer served. The screen says a newer version is available and offers Reload. `cause` retains the import rejection
+ * for the browser log.
+ *
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
  * @category errors
  */
@@ -187,24 +209,24 @@ export class BetterAuthClientNotLoaded extends S.TaggedError<
   static readonly is = S.is(this)
 }
 
-/**
- * `BetterAuthClientNotLoaded` on the wire.
- *
- * @category errors
- */
 export declare namespace BetterAuthClientNotLoaded {
+  /**
+   * The serialized cause of the rejected browser import.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BetterAuthClientNotLoaded"
     readonly cause: S.Json
   }
 }
 
-/**
- * `BetterAuthRefused` on the wire.
- *
- * @category errors
- */
 export declare namespace BetterAuthRefused {
+  /**
+   * The refusal's optional HTTP status, code and message.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BetterAuthRefused"
     readonly status: O.Option<number>
@@ -214,10 +236,14 @@ export declare namespace BetterAuthRefused {
 }
 
 /**
+ * Whether Better Auth did what the browser asked
+ *
+ * **Details**
+ *
  * The part of the client's answer this driver reads: no error, or the error's HTTP status, code and sentence.
  * Whatever else is in it (the session, the user, the organization) is ignored: who is signed in is asked of the app.
  *
- * @category schemas
+ * @category models
  */
 export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -257,12 +283,12 @@ export class ClientAnswer extends S.Opaque<ClientAnswer, { readonly brand: uniqu
   static readonly encodeEffect = S.encodeEffect(this)
 }
 
-/**
- * `ClientAnswer` as the client answers.
- *
- * @category schemas
- */
 export declare namespace ClientAnswer {
+  /**
+   * A nullable SDK error with its status and optional code and message.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly error: {
       readonly status: number

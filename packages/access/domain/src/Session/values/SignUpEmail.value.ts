@@ -11,7 +11,15 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The normalized email key used to decide account admission. */
+/**
+ * An email compared for sign-up, with edges dropped and case folded
+ *
+ * **Details**
+ *
+ * The normalized email key used to decide account admission.
+ *
+ * @category models
+ */
 export const SignUpEmail = Email.pipe(
   $I.annotate("SignUpEmail", { description: "An email compared for sign-up, with edges dropped and case folded" }),
   withStatics((schema) => ({
@@ -23,9 +31,12 @@ export const SignUpEmail = Email.pipe(
   }))
 )
 
-/** The normalized email key accepted by the admission rule. */
 export type SignUpEmail = typeof SignUpEmail.Type
-/** The encoded value of `SignUpEmail`, written out: the email as it was typed. */
 export declare namespace SignUpEmail {
+  /**
+   * The email as typed before it is normalized for the admission check.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

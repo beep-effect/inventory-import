@@ -26,6 +26,11 @@ import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 import { maxVendors } from "./Vendors.form.ts"
 import { VendorDraft } from "./values/VendorDraft.value.ts"
 
+/**
+ * The vendor cell to edit and the callback that receives the saved text.
+ *
+ * @category models
+ */
 export type VendorsFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
 /** The line marked preferred, as the radio group names it: its place, or "" when none is. */
@@ -35,7 +40,11 @@ const preferredOf = (lines: ReadonlyArray<VendorDraft.Encoded>): string =>
     { onNone: () => "", onSome: (at) => `${at}` }
   )
 
-/** Up to three vendors, each with a name, its SKU, a unit cost and a lead time, one of them preferred; or none. */
+/**
+ * Up to three vendors, each with a name, its SKU, a unit cost and a lead time, one of them preferred; or none.
+ *
+ * @category constructors
+ */
 export function VendorsForm(props: VendorsFormProps) {
   const vendorsForm = useAtomValue(readerVendorsForm)
   const say = useAtomValue(readerWording).say(reviewScreen)

@@ -96,7 +96,11 @@ const stillUploading = (input: {
       )
   )
 
-/** The upload's members, its statements resolved once. */
+/**
+ * The upload's members, its statements resolved once.
+ *
+ * @category programs
+ */
 export const uploadsOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findUploadChunks">
 ): Effect.fn.Return<

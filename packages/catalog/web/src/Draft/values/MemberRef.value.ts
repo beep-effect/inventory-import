@@ -11,7 +11,15 @@ import type { Member } from "@inventory/kernel/Member"
 
 import { $I } from "../../internal/identity.ts"
 
-/** A member of one organization, as this browser keeps records for them: a draft's owner, a tab's notices. */
+/**
+ * A member of one organization, whom records in this browser are kept for
+ *
+ * **Details**
+ *
+ * A member of one organization, as this browser keeps records for them: a draft's owner, a tab's notices.
+ *
+ * @category models
+ */
 export class MemberRef extends S.Opaque<MemberRef, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId.annotateKey({ description: "The organization the member acts in" }),
@@ -27,6 +35,11 @@ export class MemberRef extends S.Opaque<MemberRef, { readonly brand: unique symb
   static readonly equivalence = S.toEquivalence(this)
 }
 export declare namespace MemberRef {
+  /**
+   * The encoded form accepted by the `MemberRef` schema, with `organizationId`, `id`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly organizationId: OrganizationId.Encoded
     readonly id: MemberId.Encoded

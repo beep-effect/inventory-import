@@ -20,7 +20,11 @@ const OldEntries = S.Unknown.pipe(
   withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
 
-/** One tab's notices as this browser keeps them; none is no entry. */
+/**
+ * One tab's notices as this browser keeps them; none is no entry
+ *
+ * @category models
+ */
 export const NoticesKept = Notice.pipe(
   S.Array,
   S.OptionFromNullOr,
@@ -45,8 +49,12 @@ export const NoticesKept = Notice.pipe(
     )
   }))
 )
-/** The decoded value of `NoticesKept`. */
 export type NoticesKept = typeof NoticesKept.Type
 export declare namespace NoticesKept {
+  /**
+   * The encoded form accepted by the `NoticesKept` schema.
+   *
+   * @category models
+   */
   export type Encoded = ReadonlyArray<Notice.Encoded> | null
 }

@@ -2,6 +2,10 @@
  * A decision the server did not apply because a column it rests on was matched again after it was made. The one
  * thing not to break: a stored answer from before `kind` existed reads as an accept.
  *
+ * **Details**
+ *
+ * decision: 2026-11-20-refuse-stale-sku-decisions
+ *
  * @packageDocumentation
  */
 
@@ -12,11 +16,16 @@ import { $I } from "../../internal/identity.ts"
 import { TakenBackKind } from "./TakenBackKind.value.ts"
 
 /**
- * A decision the server did not apply because a column it rests on was matched again after it was made (Benjamin,
- * 2026-11-20, group 3: "Server refuses, says so"). An accept or an undone fix rests on its field's column; a Replace,
+ * A decision made before a column it rests on was matched again: not applied
+ *
+ * **Details**
+ *
+ * A decision the server did not apply because a column it rests on was matched again after it was made. An accept or an undone fix rests on its field's column; a Replace,
  * a Keep-stored and a keep-one-of-two rest on the SKU's column, and a Replace or Keep-stored also on another field's
  * column when the re-match changed how the row compares with the stored item. `field` is the field whose column was
  * matched again. Stored answers from before `kind` existed decode as accepts.
+ *
+ * @category models
  */
 export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -35,8 +44,12 @@ export class StaleAccept extends S.Opaque<StaleAccept, { readonly brand: unique 
 ) {
   static readonly equivalence = S.toEquivalence(this)
 }
-/** `StaleAccept` on the wire. */
 export declare namespace StaleAccept {
+  /**
+   * `StaleAccept` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rowId: string
     readonly field: string

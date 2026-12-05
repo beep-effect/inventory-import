@@ -18,9 +18,13 @@ const why = S.String.pipe(S.annotateKey({ description: "The wrong reading it mak
 const count = S.Int.pipe(S.annotateKey({ description: "How many" }))
 
 /**
+ * One mutant of a patch, as its mutants.json lists it
+ *
+ * **Details**
+ *
  * One wrong reading of a patch's model: one text replaced in one file of the installed package.
  *
- * @category schemas
+ * @category models
  */
 export class PatchMutantEntry extends S.Class<PatchMutantEntry, { readonly brand: unique symbol }>(
   $I.id("PatchMutantEntry")
@@ -35,8 +39,12 @@ export class PatchMutantEntry extends S.Class<PatchMutantEntry, { readonly brand
   { description: "One mutant of a patch, as its mutants.json lists it" }
 ) {}
 
-/** `PatchMutantEntry` as it is written. */
 export declare namespace PatchMutantEntry {
+  /**
+   * `PatchMutantEntry` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly key: string
     readonly file: string
@@ -47,9 +55,13 @@ export declare namespace PatchMutantEntry {
 }
 
 /**
+ * The mutants beside one patch's test
+ *
+ * **Details**
+ *
  * A patch's `mutants.json`: the installed package its mutants change, and the mutants.
  *
- * @category schemas
+ * @category models
  */
 export class PatchMutantsFile extends S.Class<PatchMutantsFile, { readonly brand: unique symbol }>(
   $I.id("PatchMutantsFile")
@@ -61,8 +73,12 @@ export class PatchMutantsFile extends S.Class<PatchMutantsFile, { readonly brand
   { description: "The mutants beside one patch's test" }
 ) {}
 
-/** `PatchMutantsFile` as it is written. */
 export declare namespace PatchMutantsFile {
+  /**
+   * `PatchMutantsFile` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly package: string
     readonly mutants: ReadonlyArray<PatchMutantEntry.Encoded>
@@ -70,9 +86,13 @@ export declare namespace PatchMutantsFile {
 }
 
 /**
+ * A patch's mutant with its package and test folder
+ *
+ * **Details**
+ *
  * One mutant to run: its entry, with the package it changes and the test folder that must notice it.
  *
- * @category schemas
+ * @category models
  */
 export class PatchMutant extends S.Class<PatchMutant, { readonly brand: unique symbol }>($I.id("PatchMutant"))(
   {
@@ -83,8 +103,12 @@ export class PatchMutant extends S.Class<PatchMutant, { readonly brand: unique s
   { description: "A patch's mutant with its package and test folder" }
 ) {}
 
-/** `PatchMutant` as it is written. */
 export declare namespace PatchMutant {
+  /**
+   * `PatchMutant` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entry: PatchMutantEntry.Encoded
     readonly package: string
@@ -93,10 +117,14 @@ export declare namespace PatchMutant {
 }
 
 /**
+ * The failed and passed tests of one run of a copy
+ *
+ * **Details**
+ *
  * What vitest gave for one copy: how many tests failed and passed, or nothing (no report, a file that ran no test, a
  * run out of time).
  *
- * @category schemas
+ * @category models
  */
 export class PatchRunResult extends S.Class<PatchRunResult, { readonly brand: unique symbol }>($I.id("PatchRunResult"))(
   {
@@ -106,8 +134,12 @@ export class PatchRunResult extends S.Class<PatchRunResult, { readonly brand: un
   { description: "The failed and passed tests of one run of a copy" }
 ) {}
 
-/** `PatchRunResult` as it is written. */
 export declare namespace PatchRunResult {
+  /**
+   * `PatchRunResult` as it is written.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly failed: number
     readonly passed: number
@@ -115,9 +147,13 @@ export declare namespace PatchRunResult {
 }
 
 /**
+ * One line of a run of the patches' mutants
+ *
+ * **Details**
+ *
  * What a run of the patches' mutants says, one line each, in the order it says them.
  *
- * @category schemas
+ * @category models
  */
 export const PatchMutantsFinding = S.TaggedUnion({
   Listed: { key, folder, why },
@@ -136,11 +172,14 @@ export const PatchMutantsFinding = S.TaggedUnion({
   Summary: { held: count, total: count }
 }).pipe($I.annotate("PatchMutantsFinding", { description: "One line of a run of the patches' mutants" }))
 
-/** The decoded value of `PatchMutantsFinding`. */
 export type PatchMutantsFinding = typeof PatchMutantsFinding.Type
 
-/** `PatchMutantsFinding` as it is written. */
 export declare namespace PatchMutantsFinding {
+  /**
+   * `PatchMutantsFinding` as it is written.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Listed"; readonly key: string; readonly folder: string; readonly why: string }
     | { readonly _tag: "Unknown"; readonly keys: ReadonlyArray<string> }

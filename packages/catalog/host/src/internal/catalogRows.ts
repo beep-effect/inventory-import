@@ -570,7 +570,11 @@ class ImportDecisionStorageRow extends S.Opaque<ImportDecisionStorageRow, { read
   }).pipe($I.annotate("ImportDecisionStorageRow", { description: "The complete stored row of importDecision" }))
 ) {}
 
-/** Row codecs by stored table name. */
+/**
+ * Row codecs by stored table name.
+ *
+ * @category constants
+ */
 export const catalogRows = {
   importUpload: ImportUploadStorageRow,
   importDraft: ImportDraftStorageRow,

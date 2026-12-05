@@ -18,10 +18,14 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * One entry of a decision's governs list: a file and a declaration
+ *
+ * **Details**
+ *
  * One entry of a decision's `governs:` list: the file it governs, from the root, and the declaration in it when the
  * entry names one.
  *
- * @category schemas
+ * @category models
  */
 export class GovernsEntry extends S.Opaque<GovernsEntry, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -34,6 +38,11 @@ export class GovernsEntry extends S.Opaque<GovernsEntry, { readonly brand: uniqu
   )
 ) {}
 export declare namespace GovernsEntry {
+  /**
+   * The encoded form accepted by the `GovernsEntry` schema, with `file`, `declaration`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly file: string
     readonly declaration?: string
@@ -55,10 +64,24 @@ const writtenOf = (entry: GovernsEntry.Encoded): string =>
   entry.declaration === undefined ? entry.file : `${entry.file}#${entry.declaration}`
 
 /**
+ * A governs entry as written: a file, maybe with #declaration
+ *
+ * **Details**
+ *
  * An entry of a `governs:` list as it is written, `file` or `file#declaration`, decoded into a `GovernsEntry`.
  *
- * @example S.decodeUnknownSync(GovernsLine)("src/a.ts#make").declaration // O.some("make")
- * @category schemas
+ * **Example** (A governs entry as written: a file, maybe with #declaration)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { GovernsLine } from "./Comments.schema.ts"
+ *
+ * const entry = S.decodeOption(GovernsLine)("src/a.ts#make")
+ * O.flatMap(entry, (line) => line.declaration) // => O.some("make")
+ * ```
+ *
+ * @category models
  */
 export const GovernsLine = S.String.pipe(
   S.decodeTo(S.toEncoded(GovernsEntry), {
@@ -72,11 +95,14 @@ export const GovernsLine = S.String.pipe(
   }))
 )
 
-/** The decoded value of `GovernsLine`. */
 export type GovernsLine = typeof GovernsLine.Type
 
-/** The encoded value of `GovernsLine`, written out. */
 export declare namespace GovernsLine {
+  /**
+   * The encoded value of `GovernsLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -84,7 +110,15 @@ export declare namespace GovernsLine {
  * The lines of a text's frontmatter that its `governs:` list holds, each with its line from 1: the `- ` items under
  * a `governs:` line, up to the first line that is not one. A text with no frontmatter, or no such list, holds none.
  *
- * @example governsLines("---\ngoverns:\n  - src/a.ts\n---\n") // [{ line: 3, written: "src/a.ts" }]
+ * **Example** (Locating governed source paths in frontmatter)
+ *
+ * ```ts
+ * import { governsLines } from "./Comments.schema.ts"
+ *
+ * governsLines("---\ngoverns:\n  - src/a.ts\n---\n") // => [{ line: 3, written: "src/a.ts" }]
+ * ```
+ *
+ * @category getters
  */
 export const governsLines = (text: string): ReadonlyArray<{ readonly line: number; readonly written: string }> => {
   const lines = Str.split("\n")(text)

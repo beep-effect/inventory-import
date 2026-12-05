@@ -3,6 +3,8 @@
  * datatype, or a text in one language. It is what the lift and the projector return, what a Turtle file is read
  * into, and what the questions are asked of (report 14 sections 4 and 6).
  *
+ * **Details**
+ *
  * Do not break: a graph is a set. Two graphs are compared by `linesOf`, never by position, and a triple has no blank
  * node: nothing here writes one, and a file that holds one is refused when it is read as a graph. Order is by code
  * point, never by locale, so the same graph sorts the same on every machine.
@@ -26,8 +28,14 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * An absolute IRI
+ *
+ * **Details**
+ *
  * An absolute IRI, with none of the characters Turtle refuses between `<` and `>`: no control character or space,
  * and none of `<>"{}|^` or the backtick and backslash.
+ *
+ * @category models
  */
 export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]+$/), S.isMaxLength(600)).pipe(
   $I.annotate("Iri", { description: "An absolute IRI" }),
@@ -36,10 +44,13 @@ export const Iri = S.String.check(S.isPattern(/^https?:\/\/[^\u0000- <>"{}|\\^`]
     is: S.is(schema)
   }))
 )
-/** Runtime type of {@link Iri}. */
 export type Iri = typeof Iri.Type
-/** `Iri` on the wire. */
 export declare namespace Iri {
+  /**
+   * `Iri` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -47,22 +58,42 @@ const NodeKind = LiteralKit(["Iri", "Literal", "Text"]).pipe(
   $I.annotate("NodeKind", { description: "An IRI, a typed literal, or language-tagged text" })
 )
 
-/** An object that is a thing: another node of the graph, or a concept. */
+/**
+ * An object that is a thing
+ *
+ * **Details**
+ *
+ * An object that is a thing: another node of the graph, or a concept.
+ *
+ * @category models
+ */
 export class IriNode extends S.Opaque<IriNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Iri"),
     iri: Iri.pipe(S.annotateKey({ description: "The thing's IRI" }))
   }).pipe($I.annotate("IriNode", { description: "An object that is a thing" }))
 ) {}
-/** `IriNode` on the wire. */
 export declare namespace IriNode {
+  /**
+   * `IriNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Iri"
     readonly iri: Iri.Encoded
   }
 }
 
-/** An object that is a value: its text and the datatype that says how to read it. */
+/**
+ * An object that is a value
+ *
+ * **Details**
+ *
+ * An object that is a value: its text and the datatype that says how to read it.
+ *
+ * @category models
+ */
 export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Literal"),
@@ -70,8 +101,12 @@ export class LiteralNode extends S.Opaque<LiteralNode, { readonly brand: unique 
     datatype: Iri.pipe(S.annotateKey({ description: "The datatype's IRI" }))
   }).pipe($I.annotate("LiteralNode", { description: "An object that is a value" }))
 ) {}
-/** `LiteralNode` on the wire. */
 export declare namespace LiteralNode {
+  /**
+   * `LiteralNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Literal"
     readonly value: string
@@ -79,7 +114,15 @@ export declare namespace LiteralNode {
   }
 }
 
-/** An object that is words for a person: a label or a definition, and the language it is written in. */
+/**
+ * An object that is words in one language
+ *
+ * **Details**
+ *
+ * An object that is words for a person: a label or a definition, and the language it is written in.
+ *
+ * @category models
+ */
 export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Text"),
@@ -92,8 +135,12 @@ export class TextNode extends S.Opaque<TextNode, { readonly brand: unique symbol
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
-/** `TextNode` on the wire. */
 export declare namespace TextNode {
+  /**
+   * `TextNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Text"
     readonly value: string
@@ -104,7 +151,15 @@ export declare namespace TextNode {
 /**
  * Text between two quotes as Turtle and N-Triples both write it: `\\`, `"`, newline, carriage return and tab escaped.
  *
- * @example quoted('a "b"') // 'a \\"b\\"'
+ * **Example** (Escaping quotation marks in graph text)
+ *
+ * ```ts
+ * import { quoted } from "./Graph.schema.ts"
+ *
+ * quoted('a "b"') // => 'a \\"b\\"'
+ * ```
+ *
+ * @category formatting
  */
 export const quoted = (value: string): string =>
   pipe(
@@ -116,7 +171,15 @@ export const quoted = (value: string): string =>
     Str.replaceAll("\t", "\\t")
   )
 
-/** What a triple says of its subject: a thing, a value, or words. */
+/**
+ * The object of a triple
+ *
+ * **Details**
+ *
+ * What a triple says of its subject: a thing, a value, or words.
+ *
+ * @category models
+ */
 export const ObjectNode = NodeKind.mapMembers(() =>
   Tuple.make(
     IriNode.annotateKey({ description: "A named thing" }).pipe(S.Opaque<IriNode>()),
@@ -135,14 +198,25 @@ export const ObjectNode = NodeKind.mapMembers(() =>
       })
   }))
 )
-/** Runtime type of {@link ObjectNode}. */
 export type ObjectNode = typeof ObjectNode.Type
-/** `ObjectNode` on the wire. */
 export declare namespace ObjectNode {
+  /**
+   * `ObjectNode` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = IriNode.Encoded | LiteralNode.Encoded | TextNode.Encoded
 }
 
-/** One statement: subject, predicate, object. */
+/**
+ * One statement of a graph
+ *
+ * **Details**
+ *
+ * One statement: subject, predicate, object.
+ *
+ * @category models
+ */
 export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>()(
   S.Struct({
     subject: Iri.pipe(S.annotateKey({ description: "What the statement is about" })),
@@ -154,8 +228,12 @@ export class Triple extends S.Opaque<Triple, { readonly brand: unique symbol }>(
   static readonly lineOf = (triple: Triple): string =>
     `<${triple.subject}> <${triple.predicate}> ${ObjectNode.objectLine(triple.object)}`
 }
-/** `Triple` on the wire. */
 export declare namespace Triple {
+  /**
+   * `Triple` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly subject: Iri.Encoded
     readonly predicate: Iri.Encoded
@@ -166,10 +244,34 @@ export declare namespace Triple {
 /**
  * A triple whose object is a thing.
  *
- * @example link(member, membershipIn, tenant) // <member> inv:membershipIn <tenant>
+ * @category constructors
  */
 export const link: {
+  /**
+   * Data-last. Linking a member to a tenant.
+   *
+   * **Example** (Linking a member to a tenant)
+   *
+   * ```ts
+   * import { link, Triple } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/membershipIn", "https://example.org/tenant")("https://example.org/member")
+   * Triple.lineOf(triple) // => "<https://example.org/member> <https://example.org/membershipIn> <https://example.org/tenant>"
+   * ```
+   */
   (predicate: Iri, object: Iri): (subject: Iri) => Triple
+  /**
+   * Data-first. Linking a member to a tenant.
+   *
+   * **Example** (Linking a member to a tenant)
+   *
+   * ```ts
+   * import { link, Triple } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * Triple.lineOf(triple) // => "<https://example.org/member> <https://example.org/membershipIn> <https://example.org/tenant>"
+   * ```
+   */
   (subject: Iri, predicate: Iri, object: Iri): Triple
 } = dual(3, (subject: Iri, predicate: Iri, object: Iri): Triple =>
   Triple.make({ subject, predicate, object: IriNode.make({ iri: object }) })
@@ -178,10 +280,34 @@ export const link: {
 /**
  * A triple whose object is a value of one datatype.
  *
- * @example literal(ontology, versionInfo, "0.1.0", xsdString)
+ * @category constructors
  */
 export const literal: {
+  /**
+   * Data-last. Stating an ontology version.
+   *
+   * **Example** (Stating an ontology version)
+   *
+   * ```ts
+   * import { literal } from "./Graph.schema.ts"
+   *
+   * const version = literal("https://example.org/version", "0.1.0", "http://www.w3.org/2001/XMLSchema#string")("https://example.org/ontology")
+   * version.object.kind // => "Literal"
+   * ```
+   */
   (predicate: Iri, value: string, datatype: Iri): (subject: Iri) => Triple
+  /**
+   * Data-first. Stating an ontology version.
+   *
+   * **Example** (Stating an ontology version)
+   *
+   * ```ts
+   * import { literal } from "./Graph.schema.ts"
+   *
+   * const version = literal("https://example.org/ontology", "https://example.org/version", "0.1.0", "http://www.w3.org/2001/XMLSchema#string")
+   * version.object.kind // => "Literal"
+   * ```
+   */
   (subject: Iri, predicate: Iri, value: string, datatype: Iri): Triple
 } = dual(4, (subject: Iri, predicate: Iri, value: string, datatype: Iri): Triple =>
   Triple.make({ subject, predicate, object: LiteralNode.make({ value, datatype }) })
@@ -190,10 +316,34 @@ export const literal: {
 /**
  * A triple whose object is words in one language.
  *
- * @example text(member, prefLabel, "Member", "en") // <member> skos:prefLabel "Member"@en
+ * @category constructors
  */
 export const text: {
+  /**
+   * Data-last. Giving a member an English label.
+   *
+   * **Example** (Giving a member an English label)
+   *
+   * ```ts
+   * import { text, Triple } from "./Graph.schema.ts"
+   *
+   * const label = text("https://example.org/label", "Member", "en")("https://example.org/member")
+   * Triple.lineOf(label) // => '<https://example.org/member> <https://example.org/label> "Member"@en'
+   * ```
+   */
   (predicate: Iri, value: string, language: string): (subject: Iri) => Triple
+  /**
+   * Data-first. Giving a member an English label.
+   *
+   * **Example** (Giving a member an English label)
+   *
+   * ```ts
+   * import { text, Triple } from "./Graph.schema.ts"
+   *
+   * const label = text("https://example.org/member", "https://example.org/label", "Member", "en")
+   * Triple.lineOf(label) // => '<https://example.org/member> <https://example.org/label> "Member"@en'
+   * ```
+   */
   (subject: Iri, predicate: Iri, value: string, language: string): Triple
 } = dual(4, (subject: Iri, predicate: Iri, value: string, language: string): Triple =>
   Triple.make({ subject, predicate, object: TextNode.make({ value, language }) })
@@ -209,9 +359,33 @@ const byPoints = A.makeOrder(Order.Number)
 /**
  * Text ordered by code point: the order of the characters' numbers, the same on every machine and in every locale.
  * A plain `<` compares UTF-16 units, which puts a character outside the basic plane before some inside it.
+ *
+ * @category constants
  */
 export const byCodePoint: {
+  /**
+   * Data-last. Ordering supplementary characters by Unicode code point.
+   *
+   * **Example** (Ordering supplementary characters by Unicode code point)
+   *
+   * ```ts
+   * import { byCodePoint } from "./Graph.schema.ts"
+   *
+   * byCodePoint("\uE000")("😀") // => 1
+   * ```
+   */
   (that: string): (self: string) => Ordering.Ordering
+  /**
+   * Data-first. Ordering supplementary characters by Unicode code point.
+   *
+   * **Example** (Ordering supplementary characters by Unicode code point)
+   *
+   * ```ts
+   * import { byCodePoint } from "./Graph.schema.ts"
+   *
+   * byCodePoint("😀", "\uE000") // => 1
+   * ```
+   */
   (self: string, that: string): Ordering.Ordering
 } = dual(2, (self: string, that: string): Ordering.Ordering => byPoints(pointsOf(self), pointsOf(that)))
 
@@ -219,7 +393,16 @@ export const byCodePoint: {
  * A graph as the sorted lines of its distinct triples. Two graphs hold the same statements exactly when their lines
  * are equal, whatever order and however often each was written.
  *
- * @example linesOf([link(member, type, Member)]) // ["<…/Member/test_RaviWorks> <…#type> <…/ontology/Member>"]
+ * **Example** (Deduplicating a repeated statement)
+ *
+ * ```ts
+ * import { link, linesOf } from "./Graph.schema.ts"
+ *
+ * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+ * linesOf([triple, triple]).length // => 1
+ * ```
+ *
+ * @category converting
  */
 export const linesOf = (graph: ReadonlyArray<Triple>): ReadonlyArray<string> =>
   A.sort(A.dedupe(A.map(graph, Triple.lineOf)), byCodePoint)
@@ -227,10 +410,34 @@ export const linesOf = (graph: ReadonlyArray<Triple>): ReadonlyArray<string> =>
 /**
  * The triples of `graph` that `other` does not hold.
  *
- * @example without(threadGraph, handWritten) // the lifted triples
+ * @category getters
  */
 export const without: {
+  /**
+   * Data-last. Removing a triple already present in the other graph.
+   *
+   * **Example** (Removing a triple already present in the other graph)
+   *
+   * ```ts
+   * import { link, without } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * without([triple])([triple]).length // => 0
+   * ```
+   */
   (other: ReadonlyArray<Triple>): (graph: ReadonlyArray<Triple>) => ReadonlyArray<Triple>
+  /**
+   * Data-first. Removing a triple already present in the other graph.
+   *
+   * **Example** (Removing a triple already present in the other graph)
+   *
+   * ```ts
+   * import { link, without } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * without([triple], [triple]).length // => 0
+   * ```
+   */
   (graph: ReadonlyArray<Triple>, other: ReadonlyArray<Triple>): ReadonlyArray<Triple>
 } = dual(2, (graph: ReadonlyArray<Triple>, other: ReadonlyArray<Triple>): ReadonlyArray<Triple> => {
   const held = A.map(other, Triple.lineOf)

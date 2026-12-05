@@ -2,6 +2,8 @@
  * `deps update`: every dependency of every package moved to the newest version its registry calls `latest`, except
  * the ones held back, each with its reason.
  *
+ * **Details**
+ *
  * - **Every package.** The root's `package.json` and every workspace's are read, the root's `catalog` too when
  *   versions are kept there once. A dependency keeps the way it is written: an exact version stays exact, `^1.2.3`
  *   stays a caret range, `~1.2.3` a tilde range.
@@ -63,11 +65,20 @@ import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
 /**
  * A held group's label as its reason and, after " To move: ", what moves it by hand.
  *
- * @example
- * heldBecause("Pinned as one set. To move: `bun run beep vendor alchemy repin main`")
- * // { reason: "Pinned as one set.", move: some("`bun run beep vendor alchemy repin main`") }
+ * **Example** (Keeping the manual update command with its hold reason)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { heldBecause } from "./Deps.task.ts"
+ *
+ * const held = heldBecause("Pinned as one set. To move: bun run beep vendor alchemy repin main")
+ * held.reason
+ * // => "Pinned as one set."
+ * O.getOrNull(held.move)
+ * // => "bun run beep vendor alchemy repin main"
+ * ```
+ *
+ * @category getters
  */
 export const heldBecause = (label: string): { readonly reason: string; readonly move: O.Option<string> } => {
   const parts = Str.split(" To move: ")(label)
@@ -91,9 +102,13 @@ const HoldLabel = S.String.pipe(
 )
 
 /**
+ * The dependencies .syncpackrc.json holds back, each group with its reason
+ *
+ * **Details**
+ *
  * The parts of `.syncpackrc.json` that say which dependencies are held back, and why.
  *
- * @category schemas
+ * @category models
  */
 export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique symbol }>($I.id("DepsSyncpackFile"))(
   {
@@ -123,8 +138,12 @@ export class SyncpackFile extends S.Class<SyncpackFile, { readonly brand: unique
   static readonly decodeOption = S.decodeOption(SyncpackFile)
 }
 
-/** `SyncpackFile` on the wire. */
 export declare namespace SyncpackFile {
+  /**
+   * `SyncpackFile` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly updateGroups?: ReadonlyArray<{
       readonly label?: string
@@ -187,7 +206,7 @@ class Version extends S.Opaque<Version, { readonly brand: unique symbol }>()(
 /**
  * A plain version (`1.2.3`, `1.2.3-beta.4`) read into its parts; anything else is none.
  *
- * @category rules
+ * @category converting
  */
 export const versionOf = (text: string): O.Option<Version> => S.decodeOption(dependencyVersion.fromString)(text)
 
@@ -227,7 +246,11 @@ const DependencyVersion = VersionText.pipe(
   })
 )
 
-/** Dependency version codecs for comparable parts and the text accepted in manifests. */
+/**
+ * Dependency version codecs for comparable parts and the text accepted in manifests.
+ *
+ * @category getters
+ */
 export const dependencyVersion = { parts: Version, fromString: DependencyVersion }
 
 /** An identifier of a pre-release that is all digits. */
@@ -274,10 +297,21 @@ const byRelease: Order.Order<Version> = Order.combine(
 /**
  * Whether a version was released after another.
  *
- * @example
- * O.zipWith(versionOf("4.1.5"), versionOf("4.1.4"), (candidate, current) => newerThan(current)(candidate)) // some(true)
+ * **Example** (Comparing patch versions numerically)
  *
- * @category rules
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { newerThan, versionOf } from "./Deps.task.ts"
+ *
+ * const current = O.getOrThrow(versionOf("4.1.9"))
+ * const candidate = O.getOrThrow(versionOf("4.1.10"))
+ * newerThan(current)(candidate)
+ * // => true
+ * newerThan(candidate)(current)
+ * // => false
+ * ```
+ *
+ * @category predicates
  */
 export const newerThan =
   (current: Version) =>
@@ -293,7 +327,7 @@ type Lead = typeof Lead.Type
  * How a dependency is written: what leads its version (`^`, `~`, or nothing for an exact one) and the version.
  * A workspace or catalog reference, an address, a tag and a range of several parts are none.
  *
- * @category rules
+ * @category converting
  */
 export const writtenAs = (spec: string): O.Option<{ readonly lead: Lead; readonly version: Version }> => {
   const lead: Lead = Str.startsWith("^")(spec) ? "^" : Str.startsWith("~")(spec) ? "~" : ""
@@ -332,10 +366,14 @@ const dependency = S.String.pipe(S.annotateKey({ description: "The dependency's 
 const count = S.Int.pipe(S.annotateKey({ description: "In how many package.json files it is written" }))
 
 /**
+ * A dependency that moves, is held, is skipped, or waits
+ *
+ * **Details**
+ *
  * What `deps update` says about a dependency: it moves, it is held, it cannot be compared, or its family cannot
  * move together.
  *
- * @category schemas
+ * @category models
  */
 export const DepsFinding = S.TaggedUnion({
   Summary: {
@@ -434,16 +472,25 @@ export const DepsFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `DepsFinding`.
- *
- * @category models
- */
 export type DepsFinding = typeof DepsFinding.Type
-/** `DepsFinding` on the wire. */
 export declare namespace DepsFinding {
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Summary"`.
+   *
+   * @category models
+   */
   export type Summary = Extract<DepsFinding, { readonly _tag: "Summary" }>
+  /**
+   * The wire representation of the `Summary` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Summary {
+    /**
+     * The `Summary` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Summary"
       readonly packages: number
@@ -454,8 +501,23 @@ export declare namespace DepsFinding {
       readonly written: boolean
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<DepsFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `DepsFinding` in its serialized form, with `name`, `spec`, `latest`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly name: string
@@ -463,22 +525,67 @@ export declare namespace DepsFinding {
       readonly latest?: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"HeldBecause"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type HeldBecause = Extract<DepsFinding, { readonly _tag: "HeldBecause" }>
+  /**
+   * The wire representation of the `HeldBecause` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HeldBecause {
+    /**
+     * The `HeldBecause` case of `DepsFinding` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HeldBecause"
       readonly reason: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"HeldMoves"`. Read the decoded payload from `how`.
+   *
+   * @category models
+   */
   export type HeldMoves = Extract<DepsFinding, { readonly _tag: "HeldMoves" }>
+  /**
+   * The wire representation of the `HeldMoves` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace HeldMoves {
+    /**
+     * The `HeldMoves` case of `DepsFinding` in its serialized form, with `how`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "HeldMoves"
       readonly how: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Skipped"`.
+   *
+   * @category models
+   */
   export type Skipped = Extract<DepsFinding, { readonly _tag: "Skipped" }>
+  /**
+   * The wire representation of the `Skipped` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Skipped {
+    /**
+     * The `Skipped` case of `DepsFinding` in its serialized form, with `name`, `spec`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Skipped"
       readonly name: string
@@ -486,16 +593,46 @@ export declare namespace DepsFinding {
       readonly why: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Together"`.
+   *
+   * @category models
+   */
   export type Together = Extract<DepsFinding, { readonly _tag: "Together" }>
+  /**
+   * The wire representation of the `Together` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Together {
+    /**
+     * The `Together` case of `DepsFinding` in its serialized form, with `family`, `versions`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Together"
       readonly family: string
       readonly versions: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Move"`.
+   *
+   * @category models
+   */
   export type Move = Extract<DepsFinding, { readonly _tag: "Move" }>
+  /**
+   * The wire representation of the `Move` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Move {
+    /**
+     * The `Move` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Move"
       readonly name: string
@@ -505,8 +642,23 @@ export declare namespace DepsFinding {
       readonly written: boolean
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Patched"`.
+   *
+   * @category models
+   */
   export type Patched = Extract<DepsFinding, { readonly _tag: "Patched" }>
+  /**
+   * The wire representation of the `Patched` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Patched {
+    /**
+     * The `Patched` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Patched"
       readonly name: string
@@ -515,34 +667,99 @@ export declare namespace DepsFinding {
       readonly folder: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"PatchesUnread"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type PatchesUnread = Extract<DepsFinding, { readonly _tag: "PatchesUnread" }>
+  /**
+   * The wire representation of the `PatchesUnread` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace PatchesUnread {
+    /**
+     * The `PatchesUnread` case of `DepsFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "PatchesUnread"
       readonly folder: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Installed"`.
+   *
+   * @category models
+   */
   export type Installed = Extract<DepsFinding, { readonly _tag: "Installed" }>
+  /**
+   * The wire representation of the `Installed` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Installed {
+    /**
+     * The `Installed` case of `DepsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Installed"
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"InstallFailed"`.
+   *
+   * @category models
+   */
   export type InstallFailed = Extract<DepsFinding, { readonly _tag: "InstallFailed" }>
+  /**
+   * The wire representation of the `InstallFailed` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InstallFailed {
+    /**
+     * The `InstallFailed` case of `DepsFinding` in its serialized form, with `files`, `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InstallFailed"
       readonly files: number
       readonly output: string
     }
   }
+  /**
+   * Narrows `DepsFinding` to records whose `_tag` is `"Synced"`.
+   *
+   * @category models
+   */
   export type Synced = Extract<DepsFinding, { readonly _tag: "Synced" }>
+  /**
+   * The wire representation of the `Synced` case of `DepsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Synced {
+    /**
+     * The `Synced` case of `DepsFinding` in its serialized form, with `line`, `to`, `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Synced"
       readonly line: { readonly to: Stream; readonly text: string }
     }
   }
+  /**
+   * The encoded form accepted by the `DepsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Summary.Encoded
     | Held.Encoded
@@ -595,12 +812,56 @@ class DepsPlan extends S.Opaque<DepsPlan, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("DepsPlan", { description: "The dependency update findings and edits" }))
 ) {}
 
-export type { Hold, Ask, Version, PatchedDependency, DepsInput, DepsPlan }
+/**
+ * One dependency hold and its reason
+ *
+ * @category models
+ */
+export type { Hold }
+
+/**
+ * One manifest’s request for a dependency
+ *
+ * @category models
+ */
+export type { Ask }
+
+/**
+ * The comparable numeric and prerelease parts of a dependency version
+ *
+ * @category models
+ */
+export type { Version }
+
+/**
+ * A dependency with a patch that holds its version
+ *
+ * @category models
+ */
+export type { PatchedDependency }
+
+/**
+ * The inputs to the dependency update planner
+ *
+ * @category models
+ */
+export type { DepsInput }
+
+/**
+ * The dependency update findings and edits
+ *
+ * @category models
+ */
+export type { DepsPlan }
 
 const holdOf = (holds: ReadonlyArray<Hold>) => (name: string) => A.findFirst(holds, (hold) => fits(hold.pattern)(name))
 const apart = ["@effect/tsgo", "@effect/language-service"]
 
-/** Whether a dependency is released with `effect` at the same version. */
+/**
+ * Whether a dependency is released with `effect` at the same version.
+ *
+ * @category predicates
+ */
 export const movesWithEffect = (name: string): boolean =>
   name === "effect" || (Str.startsWith("@effect/")(name) && !A.contains(apart, name))
 
@@ -608,7 +869,7 @@ export const movesWithEffect = (name: string): boolean =>
  * The dependencies the registry has to be asked about: every one written as a version, the held ones too, so a
  * held dependency is shown with how far behind it is.
  *
- * @category rules
+ * @category getters
  */
 export const toAsk = (asks: ReadonlyArray<Ask>): ReadonlyArray<string> =>
   A.sort(
@@ -639,7 +900,7 @@ const Judgement = Data.taggedEnum<Judgement>()
 /**
  * What moves and what does not, from the files' text, the held list and the registry's answers.
  *
- * @category rules
+ * @category getters
  */
 export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPlan => {
   const input = DepsInput.make(request)
@@ -794,7 +1055,7 @@ const blocks = ["dependencies", "devDependencies", "peerDependencies", "optional
 /**
  * Every place a `package.json` asks for a dependency, from its text.
  *
- * @category rules
+ * @category getters
  */
 export const asksIn =
   (file: string) =>
@@ -820,6 +1081,8 @@ export const asksIn =
  * What `deps update` needs from the package manager: the registry's newest version of a dependency (none when it has
  * no such package), and an install that brings the lockfile and `node_modules` to what the files now say. A test
  * gives its own, so it asks no registry and installs nothing.
+ *
+ * @category models
  */
 export interface PackageManager {
   readonly newest: (name: string) => Effect.Effect<O.Option<string>, RepoError, Repo>
@@ -829,7 +1092,7 @@ export interface PackageManager {
 /**
  * bun: `bun info <name> version` asks the registry it is configured for, `bun install` installs.
  *
- * @category rules
+ * @category programs
  */
 export const bun: PackageManager = {
   newest: Effect.fn("Deps.bun.newest")(function* (name: string): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
@@ -848,10 +1111,43 @@ export const bun: PackageManager = {
  * `deps update`: reads every package.json and the held list, asks the registry, and in `write` mode rewrites the
  * versions, installs, and brings the places that repeat a version along.
  *
- * @category rules
+ * @category programs
  */
 export const depsUpdate: {
+  /**
+   * Data-last. Reporting an unreachable registry.
+   *
+   * **Example** (Reporting an unreachable registry)
+   *
+   * ```ts
+   * import { depsUpdate } from "./Deps.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const packages = { newest: () => Effect.succeedNone, install: Effect.succeed({ code: 0, output: "" }) }
+   *
+   * const manifest = '{"name":"root","workspaces":[],"dependencies":{"sample":"1.0.0"}}'
+   * const failure = await Effect.runPromise(inTree({"package.json": manifest}, Effect.flip(depsUpdate(packages)("Check"))))
+   * failure._tag // => "RepoError"
+   * ```
+   */
   (packages: PackageManager): (mode: Mode) => Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
+  /**
+   * Data-first. Summarizing an empty dependency set.
+   *
+   * **Example** (Summarizing an empty dependency set)
+   *
+   * ```ts
+   * import { depsUpdate } from "./Deps.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../test/support/tree.ts"
+   *
+   * const packages = { newest: () => Effect.succeedNone, install: Effect.succeed({ code: 0, output: "" }) }
+   *
+   * const findings = await Effect.runPromise(inTree({}, depsUpdate("Check", packages)))
+   * findings[0]?._tag // => "Summary"
+   * ```
+   */
   (mode: Mode, packages: PackageManager): Effect.Effect<ReadonlyArray<DepsFinding>, RepoError, Repo>
 } = dual(
   2,

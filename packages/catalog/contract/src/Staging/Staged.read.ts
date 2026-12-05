@@ -18,21 +18,30 @@ import { StagedRow, maxColumns } from "./values/StagedRow.value.ts"
 const bounded = (max: number) => S.String.check(S.isMaxLength(max))
 
 /**
- * The most rows one import stages. Past it the person is asked to split the file. Measured on a local D1
- * (`SCALE=50000 bun run test test/server/Scale.http.test.ts`): 50,000 rows stage in 6 to 16 s, review in 0.7 s
+ * The most rows one import stages. Past it the person is asked to split the file. Measured against local D1, 50,000 rows stage in 6 to 16 s, review in 0.7 s
  * and confirm in about 11 s, in 200 statements of two bound values each. Larger files were not measured.
+ *
+ * @category constants
  */
 export const maxStagedRows = 50000
 
 /**
  * The most items one row of a file can hold, and so the highest part a row id can carry (`row-7.9999`): the result
  * and the plan of a confirm number a row's items no higher.
+ *
+ * @category constants
  */
 export const maxPart = 9_999
 
 /**
+ * An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the review needs
+ *
+ * **Details**
+ *
  * An uploaded file as the server keeps it until the person confirms: the reader's table, trimmed to what the
  * review needs. Nothing in it is an item yet.
+ *
+ * @category models
  */
 export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -61,8 +70,12 @@ export class StagedTable extends S.Opaque<StagedTable, { readonly brand: unique 
 ) {
   static readonly is = S.is(this)
 }
-/** `StagedTable` on the wire. */
 export declare namespace StagedTable {
+  /**
+   * `StagedTable` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly fileName: string
     readonly kind: "Csv" | "Xlsx"

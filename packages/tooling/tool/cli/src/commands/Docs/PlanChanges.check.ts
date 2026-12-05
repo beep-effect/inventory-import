@@ -4,6 +4,8 @@
  * line of prose stay as `main` has them, and no line of prose is added. A lane's counts, totals and notes go in a file
  * of the goal's `history/` folder, which a status cell may link to.
  *
+ * **Details**
+ *
  * Two lanes that each wrote their count into a row, or their paragraph under a step, conflicted on the plan every
  * time. A status cell is one word (`PlanStatus.check.ts`); this holds the rest of the plan.
  *
@@ -27,8 +29,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -47,9 +51,13 @@ const file = S.String.pipe(S.annotateKey({ description: "The plan, from the repo
 const line = S.Int.pipe(S.annotateKey({ description: "The line, counted from 1, in the plan as it is now" }))
 
 /**
+ * A plan that differs from main beyond its status cells and new rows, or that every plan holds
+ *
+ * **Details**
+ *
  * What `docs check` finds when it holds the plans against `main`.
  *
- * @category schemas
+ * @category models
  */
 export const PlanChangesFinding = S.TaggedUnion({
   RowChanged: {
@@ -108,16 +116,25 @@ export const PlanChangesFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `PlanChangesFinding`.
- *
- * @category models
- */
 export type PlanChangesFinding = typeof PlanChangesFinding.Type
-/** `PlanChangesFinding` on the wire. */
 export declare namespace PlanChangesFinding {
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"RowChanged"`.
+   *
+   * @category models
+   */
   export type RowChanged = Extract<PlanChangesFinding, { readonly _tag: "RowChanged" }>
+  /**
+   * The wire representation of the `RowChanged` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RowChanged {
+    /**
+     * The `RowChanged` case of `PlanChangesFinding` in its serialized form, with `file`, `line`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RowChanged"
       readonly file: string
@@ -125,67 +142,192 @@ export declare namespace PlanChangesFinding {
       readonly key: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"RowRemoved"`.
+   *
+   * @category models
+   */
   export type RowRemoved = Extract<PlanChangesFinding, { readonly _tag: "RowRemoved" }>
+  /**
+   * The wire representation of the `RowRemoved` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace RowRemoved {
+    /**
+     * The `RowRemoved` case of `PlanChangesFinding` in its serialized form, with `file`, `key`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "RowRemoved"
       readonly file: string
       readonly key: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"TableRemoved"`.
+   *
+   * @category models
+   */
   export type TableRemoved = Extract<PlanChangesFinding, { readonly _tag: "TableRemoved" }>
+  /**
+   * The wire representation of the `TableRemoved` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableRemoved {
+    /**
+     * The `TableRemoved` case of `PlanChangesFinding` in its serialized form, with `file`, `heading`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableRemoved"
       readonly file: string
       readonly heading: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"TableAdded"`.
+   *
+   * @category models
+   */
   export type TableAdded = Extract<PlanChangesFinding, { readonly _tag: "TableAdded" }>
+  /**
+   * The wire representation of the `TableAdded` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TableAdded {
+    /**
+     * The `TableAdded` case of `PlanChangesFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TableAdded"
       readonly file: string
       readonly line: number
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"ProseAdded"`.
+   *
+   * @category models
+   */
   export type ProseAdded = Extract<PlanChangesFinding, { readonly _tag: "ProseAdded" }>
+  /**
+   * The wire representation of the `ProseAdded` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ProseAdded {
+    /**
+     * The `ProseAdded` case of `PlanChangesFinding` in its serialized form, with `file`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ProseAdded"
       readonly file: string
       readonly line: number
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"ProseRemoved"`.
+   *
+   * @category models
+   */
   export type ProseRemoved = Extract<PlanChangesFinding, { readonly _tag: "ProseRemoved" }>
+  /**
+   * The wire representation of the `ProseRemoved` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ProseRemoved {
+    /**
+     * The `ProseRemoved` case of `PlanChangesFinding` in its serialized form, with `file`, `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ProseRemoved"
       readonly file: string
       readonly text: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"Uncompared"`. Read the decoded payload from `problem`.
+   *
+   * @category models
+   */
   export type Uncompared = Extract<PlanChangesFinding, { readonly _tag: "Uncompared" }>
+  /**
+   * The wire representation of the `Uncompared` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Uncompared {
+    /**
+     * The `Uncompared` case of `PlanChangesFinding` in its serialized form, with `problem`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Uncompared"
       readonly problem: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"NotCompared"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type NotCompared = Extract<PlanChangesFinding, { readonly _tag: "NotCompared" }>
+  /**
+   * The wire representation of the `NotCompared` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotCompared {
+    /**
+     * The `NotCompared` case of `PlanChangesFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotCompared"
       readonly why: string
     }
   }
+  /**
+   * Narrows `PlanChangesFinding` to records whose `_tag` is `"Held"`. Read the decoded payload from `plans`.
+   *
+   * @category models
+   */
   export type Held = Extract<PlanChangesFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PlanChangesFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PlanChangesFinding` in its serialized form, with `plans`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly plans: number
     }
   }
+  /**
+   * The encoded form accepted by the `PlanChangesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | RowChanged.Encoded
     | RowRemoved.Encoded
@@ -234,20 +376,21 @@ interface Read {
 /** A plan's text as its tables and lines of prose: a table is a row followed by a rule, and the rows under them. */
 const readPlan = (text: string): Read => {
   const tables = A.fromIterable(planTables({ text, first: 1 }))
-  const prose: Array<Row> = []
-  const lines = Str.split("\n")(text)
-  let table = 0
-  for (let at = 0; at < lines.length; at++) {
-    const next = tables[table]
-    if (next?.line === at + 1) {
-      at += next.rows.length + 1
-      table++
-      continue
+  function* prose(): Generator<Row> {
+    const lines = Str.split("\n")(text)
+    let table = 0
+    for (let at = 0; at < lines.length; at++) {
+      const next = tables[table]
+      if (next?.line === at + 1) {
+        at += next.rows.length + 1
+        table++
+        continue
+      }
+      const here = lines[at] ?? ""
+      if (!Str.isEmpty(Str.trim(here))) yield { line: at + 1, cells: [here] }
     }
-    const here = lines[at] ?? ""
-    if (!Str.isEmpty(Str.trim(here))) prose.push({ line: at + 1, cells: [here] })
   }
-  return { tables, prose }
+  return { tables, prose: A.fromIterable(prose()) }
 }
 
 /** A table's heading as one text, by which a table on main is found in the plan as it is now. */
@@ -260,24 +403,38 @@ const keyOf = (row: Row): string =>
     O.getOrElse(() => "")
   )
 
-/** Numbered rows of the first steps table, retaining every row with the same number. */
+/**
+ * Numbered rows of the first steps table, retaining every row with the same number.
+ *
+ * @category getters
+ */
 export const planSteps = (body: {
   readonly text: string
   readonly first: number
 }): Readonly<Record<string, readonly [number, ...ReadonlyArray<number>]>> => {
-  const steps: Record<string, [number, ...Array<number>]> = {}
-  for (const table of planTables(body)) {
-    if (O.isNone(table.status) || !/^(?:#|step)$/i.test(table.heading[0] ?? "")) continue
-    for (const row of table.rows) {
-      const number = /^(0|[1-9]\d*)(?:$|[.:](?:\s|$))/.exec(keyOf(row))?.[1]
-      if (number === undefined) continue
-      const previous = steps[number]
-      if (previous !== undefined) previous.push(row.line)
-      else steps[number] = [row.line]
-    }
-    break
-  }
-  return steps
+  const steps = Iterable.findFirst(
+    planTables(body),
+    (table) => O.isSome(table.status) && /^(?:#|step)$/i.test(table.heading[0] ?? "")
+  )
+  return O.getOrElse(
+    O.map(steps, (table) =>
+      R.map(
+        A.groupBy(
+          A.getSomes(
+            A.map(table.rows, (row) =>
+              O.map(O.fromUndefinedOr(/^(0|[1-9]\d*)(?:$|[.:](?:\s|$))/.exec(keyOf(row))?.[1]), (number) => ({
+                number,
+                line: row.line
+              }))
+            )
+          ),
+          ({ number }) => number
+        ),
+        (rows) => A.map(rows, ({ line }) => line)
+      )
+    ),
+    () => ({})
+  )
 }
 
 /** A row's cells but its status cell. */
@@ -348,28 +505,17 @@ const proseAgainst = (input: {
   const counted = A.reduce(input.before, HashMap.empty<string, number>(), (counts, row) =>
     HashMap.modifyAt(counts, textOf(row), (count) => O.some(O.getOrElse(count, () => 0) + 1))
   )
-  const walked = A.reduce(
-    input.after,
-    { left: counted, added: A.empty<PlanChangesFinding>() },
-    ({ left, added }, row) =>
-      pipe(
-        HashMap.get(left, textOf(row)),
-        O.exists((count) => count > 0)
-      )
-        ? { left: HashMap.modify(left, textOf(row), (count) => count - 1), added }
-        : {
-            left,
-            added: A.append(added, PlanChangesFinding.cases.ProseAdded.make({ file: input.file, line: row.line }))
-          }
-  )
+  const [left, added] = A.mapAccum(input.after, counted, (left, row) => {
+    const text = textOf(row)
+    return O.exists(HashMap.get(left, text), (count) => count > 0)
+      ? [HashMap.modify(left, text, (count) => count - 1), O.none<PlanChangesFinding>()]
+      : [left, O.some(PlanChangesFinding.cases.ProseAdded.make({ file: input.file, line: row.line }))]
+  })
   const gone = A.flatMap(
-    A.filter(HashMap.toEntries(walked.left), ([, count]) => count > 0),
+    A.filter(HashMap.toEntries(left), ([, count]) => count > 0),
     ([text, count]) => A.makeBy(count, () => PlanChangesFinding.cases.ProseRemoved.make({ file: input.file, text }))
   )
-  return A.appendAll(
-    walked.added,
-    A.filter(gone, () => true)
-  )
+  return A.appendAll(A.getSomes(added), gone)
 }
 
 /**
@@ -377,7 +523,7 @@ const proseAgainst = (input: {
  * its rows still there under the same first cell and unchanged but in its status cell, no table added, and main's
  * prose, no more and no less. Rows may be added to a table.
  *
- * @category rules
+ * @category getters
  */
 export const planAgainstMain = (input: {
   readonly file: string
@@ -408,7 +554,7 @@ const isPlan = (path: string): boolean => /^goals\/[^/]+\/PLAN\.md$/.test(path)
 /**
  * Every plan main holds that this branch changes, against main (where the branch left it, `AgainstMain.task.ts`).
  *
- * @category rules
+ * @category programs
  */
 export const planChanges = Effect.fn("PlanChanges.check")(function* (): Effect.fn.Return<
   ReadonlyArray<PlanChangesFinding>,

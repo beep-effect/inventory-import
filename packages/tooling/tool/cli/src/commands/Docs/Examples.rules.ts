@@ -77,7 +77,7 @@ export const isWrittenExample = (file: string): boolean => Str.includes("/test/d
  * How a fence opened with `info` runs, when it is a `ts` fence: `ts check` is type-checked only, `ts broken` neither,
  * any other `ts` fence is run. A fence of another language, or a bare one, is none.
  *
- * @category rules
+ * @category getters
  */
 export const fenceMode = (info: string): O.Option<FenceMode> => {
   const words = Str.split(Str.trim(info), /\s+/)
@@ -145,7 +145,39 @@ const fencesOfComment =
  * @category getters
  */
 export const fencesAmong: {
+  /**
+   * Data-last. Numbering the first code line after the opening fence.
+   *
+   * **Example** (Numbering the first code line after the opening fence)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fencesAmong } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fencesAmong(() => 10)([block])[0]?.fence.line // => 11
+   * ```
+   */
   (lineAt: (offset: number) => number): (comments: ReadonlyArray<unknown>) => ReadonlyArray<FenceAt>
+  /**
+   * Data-first. Extracting the code inside a documentation example.
+   *
+   * **Example** (Extracting the code inside a documentation example)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fencesAmong } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fencesAmong([block], () => 10)[0]?.fence.code // => "const price = 4"
+   * ```
+   */
   (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt>
 } = dual(2, (comments: ReadonlyArray<unknown>, lineAt: (offset: number) => number): ReadonlyArray<FenceAt> =>
   A.flatMap(A.filterMap(comments, Filter.fromPredicateOption(docComment)), fencesOfComment(lineAt))
@@ -158,7 +190,39 @@ export const fencesAmong: {
  * @category getters
  */
 export const fenceOffsets: {
+  /**
+   * Data-last. Ignoring a runnable fence during a broken-example sweep.
+   *
+   * **Example** (Ignoring a runnable fence during a broken-example sweep)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fenceOffsets } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fenceOffsets(["Broken"])([block]) // => []
+   * ```
+   */
   (modes: ReadonlyArray<FenceMode>): (comments: ReadonlyArray<unknown>) => ReadonlyArray<number>
+  /**
+   * Data-first. Finding the source location of a runnable fence.
+   *
+   * **Example** (Finding the source location of a runnable fence)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   * import { fenceOffsets } from "./Examples.rules.ts"
+   *
+   * const marker = String.fromCharCode(96, 96, 96)
+   * const value = A.join(["*", " * " + marker + "ts", " * const price = 4", " * " + marker], "\n")
+   * const block = { type: "Block", value, start: 0 }
+   *
+   * fenceOffsets([block], ["Run"]) // => [4]
+   * ```
+   */
   (comments: ReadonlyArray<unknown>, modes: ReadonlyArray<FenceMode>): ReadonlyArray<number>
 } = dual(2, (comments: ReadonlyArray<unknown>, modes: ReadonlyArray<FenceMode>): ReadonlyArray<number> =>
   A.map(

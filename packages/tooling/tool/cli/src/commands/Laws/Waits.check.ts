@@ -5,6 +5,8 @@
  * of the wall clock in source is one no test can set. The law refuses, in every code file git would commit under
  * `apps/` and `packages/`:
  *
+ * **Details**
+ *
  * 1. In a test (its support and fixtures included): `Effect.sleep`, and a call of `setTimeout`, bare or through
  *    `globalThis`, `window` or `self`. vi's fake timers are not refused: they are for a test where a library reads the
  *    real clock (decision "the law has named exceptions"). Each place is 1.
@@ -52,16 +54,28 @@ import {
 import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } from "./internal/listed.ts"
 import { WaitKind, readWaits } from "./internal/waitsCode.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const waitsLedger = ledgerShard("waits")
 
 /** The standard the law holds, from the root: every sentence points to it. */
 const standard = "docs/standards/engineering.md"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const waitsRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
-/** One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why. */
+/**
+ * One path that keeps its waits on purpose: a file, or a folder with its closing slash, and why.
+ *
+ * @category models
+ */
 export interface WaitsException {
   readonly path: string
   readonly why: string
@@ -70,6 +84,8 @@ export interface WaitsException {
 /**
  * The paths that keep their waits on purpose, each Benjamin's decision: the library that reads the real clock there,
  * or why the wait is the point. None is given yet; the places are put to him in goals/test-services, pull request 4.
+ *
+ * @category constants
  */
 export const waitsExceptions: ReadonlyArray<WaitsException> = []
 
@@ -80,10 +96,14 @@ const isExcepted =
     A.some(exceptions, ({ path }) => isCoveredBy(path)(file))
 
 /**
+ * No test waits in real time and no source reads the wall clock, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws waits` finds: nothing; a refusal and each place, with its kind; a listed file whose number moved; what the
  * ledger says; and a file or an exception it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const WaitsFinding = S.TaggedUnion({
   Clean: {
@@ -108,19 +128,14 @@ export const WaitsFinding = S.TaggedUnion({
   })
 )
 
-/**
- * The decoded value of `WaitsFinding`.
- *
- * @category models
- */
 export type WaitsFinding = typeof WaitsFinding.Type
 
-/**
- * The encoded value of `WaitsFinding`, written out.
- *
- * @category models
- */
 export declare namespace WaitsFinding {
+  /**
+   * The encoded form accepted by the `WaitsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -156,7 +171,7 @@ const notRead = (exceptions: ReadonlyArray<WaitsException>) =>
 /**
  * The line each finding prints, for a law with `exceptions`.
  *
- * @category rendering
+ * @category formatting
  */
 export const waitsSentence = (exceptions: ReadonlyArray<WaitsException>): ((finding: WaitsFinding) => Line) =>
   WaitsFinding.match({
@@ -234,7 +249,7 @@ const placesIn = Effect.fn("Waits.placesIn")(function* (
  * Reads every code file git would commit under `apps/` and `packages/`, from the repository's root, but the kit's
  * hashed files and what `exceptions` names: the command passes `waitsExceptions`, a test the ones its tree holds.
  *
- * @category rules
+ * @category programs
  */
 export const waits = Effect.fn("Waits.waits")(function* (
   exceptions: ReadonlyArray<WaitsException>

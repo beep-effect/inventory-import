@@ -120,7 +120,11 @@ const hold: Retry = RetryHold.make({})
 const drop: Retry = RetryDrop.make({})
 const send = (act: QueuedReviewAct): Retry => RetrySend.make({ act })
 
-/** Retry only once the model's newer read establishes what happened to the original command's targets. */
+/**
+ * Retry only once the model's newer read establishes what happened to the original command's targets.
+ *
+ * @category programs
+ */
 export const retryQueuedReviewAct = Effect.fnUntraced(function* ({
   client,
   act,

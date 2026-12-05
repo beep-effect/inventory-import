@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -17,8 +18,8 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
 import { isLeftOutBy, notReadOf, statementFindings, statementLawOf } from "./internal/statementLaw.ts"
-import type { Statement, StatementsRead } from "./internal/tryCode.ts"
-import { nodesIn, readStatements, scanWords } from "./internal/tryCode.ts"
+import type { StatementsRead } from "./internal/tryCode.ts"
+import { nodesIn, readStatements, wordsOf } from "./internal/tryCode.ts"
 
 const leftOut = [".agents/", `${scratchpadFolder}/`]
 const notRead = notReadOf(leftOut)
@@ -41,26 +42,20 @@ export const readSwitches = (input: { readonly file: string; readonly source: st
     find: {
       inTree: (program) =>
         nodesIn({ program, pick: (node) => (node.type === "SwitchStatement" ? O.some(true) : O.none()) }),
-      inScan: (code) => {
-        const found: Array<Statement<true>> = []
-        scanWords({
-          code,
-          visit: ({ at, after, before, word }) => {
-            if (
-              word === "switch" &&
-              before !== "." &&
-              O.isSome(
-                Str.match(/^\s*(?:(?:\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\r\n\u2028\u2029]*)\s*)*\(/)(
-                  Str.slice(after)(code)
-                )
+      inScan: (code) =>
+        A.fromIterable(
+          Iterable.flatMap(wordsOf(code), ({ at, after, before, word }) =>
+            word === "switch" &&
+            before !== "." &&
+            O.isSome(
+              Str.match(/^\s*(?:(?:\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\r\n\u2028\u2029]*)\s*)*\(/)(
+                Str.slice(after)(code)
               )
-            ) {
-              found.push({ at, form: true })
-            }
-          }
-        })
-        return found
-      }
+            )
+              ? [{ at, form: true as const }]
+              : []
+          )
+        )
     }
   })
 

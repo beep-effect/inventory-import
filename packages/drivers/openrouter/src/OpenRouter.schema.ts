@@ -24,9 +24,13 @@ import type { OpenRouterSettings } from "./OpenRouter.config.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A vendor/model id, as OpenRouter names models
+ *
+ * **Details**
+ *
  * A vendor/model id as OpenRouter names models (`anthropic/claude-haiku-5.5`).
  *
- * @category schemas
+ * @category models
  */
 export const ModelId = S.String.check(S.isMaxLength(200), S.isPattern(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._:~-]+$/)).pipe(
   S.brand("ModelId"),
@@ -39,26 +43,25 @@ export const ModelId = S.String.check(S.isMaxLength(200), S.isPattern(/^[A-Za-z0
   }))
 )
 
-/**
- * The decoded value of `ModelId`.
- *
- * @category models
- */
 export type ModelId = typeof ModelId.Type
 
-/**
- * `ModelId` : its text, without the brand.
- *
- * @category models
- */
 export declare namespace ModelId {
+  /**
+   * The requested model's vendor and name in the text accepted by OpenRouter.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The model that answered, as the provider reported it
+ *
+ * **Details**
+ *
  * The name of the model that answered, as the provider reported it.
  *
- * @category schemas
+ * @category models
  */
 export const ModelName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
   $I.annotate("ModelName", { description: "The model that answered, as the provider reported it" }),
@@ -67,19 +70,14 @@ export const ModelName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pi
   }))
 )
 
-/**
- * The decoded value of `ModelName`.
- *
- * @category models
- */
 export type ModelName = typeof ModelName.Type
 
-/**
- * `ModelName` on the wire.
- *
- * @category models
- */
 export declare namespace ModelName {
+  /**
+   * The provider's reported model name, which may include a dated suffix.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -89,13 +87,48 @@ export declare namespace ModelName {
  * asked wins a tie: a name that is the model asked, or a dated variant of it, is never a fallback, even when a
  * fallback's id is the start of it (`openai/gpt-4o-mini` asked, `openai/gpt-4o` its fallback).
  *
- * @category behaviour
+ * @category predicates
  */
 export const isFallbackOf: {
+  /**
+   * Data-last. Capture the model choices before reading an answer.
+   *
+   * **Example** (Recognize a dated fallback model)
+   *
+   * ```ts
+   * import { ModelId, ModelName, isFallbackOf } from "@beep/openrouter/OpenRouterModel"
+   *
+   * const asked = {
+   *   model: ModelId.make("vendor/primary"),
+   *   fallbackModels: [ModelId.make("vendor/backup")]
+   * }
+   *
+   * const cameFromFallback = isFallbackOf(asked)
+   * cameFromFallback(ModelName.make("vendor/backup-2026-01-01"))
+   * // => true
+   * ```
+   */
   (asked: {
     readonly model: ModelId
     readonly fallbackModels: ReadonlyArray<ModelId>
   }): (answered: ModelName) => boolean
+  /**
+   * Data-first. Compare the reported model and the requested models together.
+   *
+   * **Example** (Keep a dated variant of the requested model classified as primary)
+   *
+   * ```ts
+   * import { ModelId, ModelName, isFallbackOf } from "@beep/openrouter/OpenRouterModel"
+   *
+   * const asked = {
+   *   model: ModelId.make("vendor/primary"),
+   *   fallbackModels: [ModelId.make("vendor/backup")]
+   * }
+   *
+   * isFallbackOf(ModelName.make("vendor/primary-2026-01-01"), asked)
+   * // => false
+   * ```
+   */
   (answered: ModelName, asked: { readonly model: ModelId; readonly fallbackModels: ReadonlyArray<ModelId> }): boolean
 } = dual(
   2,
@@ -110,9 +143,13 @@ export const isFallbackOf: {
 )
 
 /**
+ * noKey: no key is set, and AI is not turned off. Disabled: AI is turned off, with or without a key
+ *
+ * **Details**
+ *
  * Why AI is off: it was turned off (with a key set or not: turning it off wins), or no key is set.
  *
- * @category schemas
+ * @category models
  */
 export const OffReason = LiteralKit(["NoKey", "Disabled"]).pipe(
   $I.annotate("OffReason", {
@@ -120,19 +157,14 @@ export const OffReason = LiteralKit(["NoKey", "Disabled"]).pipe(
   })
 )
 
-/**
- * The decoded value of `OffReason`.
- *
- * @category models
- */
 export type OffReason = typeof OffReason.Type
 
-/**
- * `OffReason` on the wire.
- *
- * @category models
- */
 export declare namespace OffReason {
+  /**
+   * Whether model access is disabled by configuration or no key was supplied.
+   *
+   * @category models
+   */
   export type Encoded = "NoKey" | "Disabled"
 }
 
@@ -172,34 +204,51 @@ class AccessOff extends S.Opaque<AccessOff, { readonly brand: unique symbol }>()
 ) {}
 
 /**
+ * Whether a model can be called, and with what
+ *
+ * **Details**
+ *
  * Whether the driver can call a model: on, with the key, or off, with why.
  *
- * @category schemas
+ * @category models
  */
 export const ModelAccess = AccessKind.mapMembers(() => Tuple.make(AccessOn, AccessOff)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("ModelAccess", { description: "Whether a model can be called, and with what" })
 )
 
-/**
- * The decoded value of `ModelAccess`.
- *
- * @category models
- */
 export type ModelAccess = typeof ModelAccess.Type
 
-/**
- * Each case of `ModelAccess`, and `ModelAccess` on the wire.
- *
- * @category models
- */
 export declare namespace ModelAccess {
-  /** AI is on: the key, the model and its fallbacks. */
+  /**
+   * AI is on: the key, the model and its fallbacks.
+   *
+   * @category models
+   */
   export type On = Extract<ModelAccess, { readonly kind: "On" }>
-  /** AI is off, and why. */
+  /**
+   * AI is off, and why.
+   *
+   * @category models
+   */
   export type Off = Extract<ModelAccess, { readonly kind: "Off" }>
+  /**
+   * The driver's model access, with the key only in the enabled case.
+   *
+   * @category models
+   */
   export type Encoded = On.Encoded | Off.Encoded
+  /**
+   * The encoded fields used by the enabled driver.
+   *
+   * @category models
+   */
   export namespace On {
+    /**
+     * The enabled configuration with the model, fallbacks and redacted key.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "On"
       readonly apiKey: Redacted.Redacted<string>
@@ -207,7 +256,17 @@ export declare namespace ModelAccess {
       readonly fallbackModels: ReadonlyArray<ModelId.Encoded>
     }
   }
+  /**
+   * The encoded fields used when the driver cannot call a model.
+   *
+   * @category models
+   */
   export namespace Off {
+    /**
+     * The configured model and the reason no request may be made.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Off"
       readonly why: OffReason.Encoded
@@ -219,7 +278,7 @@ export declare namespace ModelAccess {
 /**
  * The access the settings give: on only when enabled and a key is set.
  *
- * @category behaviour
+ * @category converting
  */
 export const modelAccessOf = (settings: OpenRouterSettings): ModelAccess => {
   if (!settings.enabled) return AccessOff.make({ why: "Disabled", model: settings.model })
@@ -248,41 +307,68 @@ class StatusOff extends S.Opaque<StatusOff, { readonly brand: unique symbol }>()
 ) {}
 
 /**
+ * What will answer a model call
+ *
+ * **Details**
+ *
  * What will answer a model call, without the key: what a status screen may show.
  *
- * @category schemas
+ * @category models
  */
 export const ModelStatus = AccessKind.mapMembers(() => Tuple.make(StatusOn, StatusOff)).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("ModelStatus", { description: "What will answer a model call" })
 )
 
-/**
- * The decoded value of `ModelStatus`.
- *
- * @category models
- */
 export type ModelStatus = typeof ModelStatus.Type
 
-/**
- * Each case of `ModelStatus`, and `ModelStatus` on the wire.
- *
- * @category models
- */
 export declare namespace ModelStatus {
-  /** AI is on: the model and its fallbacks. */
+  /**
+   * AI is on: the model and its fallbacks.
+   *
+   * @category models
+   */
   export type On = Extract<ModelStatus, { readonly kind: "On" }>
-  /** AI is off, and why. */
+  /**
+   * AI is off, and why.
+   *
+   * @category models
+   */
   export type Off = Extract<ModelStatus, { readonly kind: "Off" }>
+  /**
+   * The credential-free status a caller may display.
+   *
+   * @category models
+   */
   export type Encoded = On.Encoded | Off.Encoded
+  /**
+   * The enabled case of the status exposed to callers.
+   *
+   * @category models
+   */
   export namespace On {
+    /**
+     * The primary and fallback model choices surfaced in an enabled status.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "On"
       readonly model: ModelId.Encoded
       readonly fallbackModels: ReadonlyArray<ModelId.Encoded>
     }
   }
+  /**
+   * The disabled case of the status exposed to callers.
+   *
+   * @category models
+   */
   export namespace Off {
+    /**
+     * The configured model and reason for the disabled status.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly kind: "Off"
       readonly why: OffReason.Encoded
@@ -294,7 +380,7 @@ export declare namespace ModelStatus {
 /**
  * The status an access shows: the same, without the key.
  *
- * @category behaviour
+ * @category converting
  */
 export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   ModelAccess.match(access, {
@@ -303,32 +389,35 @@ export const modelStatusOf = (access: ModelAccess): ModelStatus =>
   })
 
 /**
+ * noKey, off, refused, busy, badAnswer or down
+ *
+ * **Details**
+ *
  * The six ways a model call can fail that a product can word: no key, AI turned off, refused (the key or its credit),
  * busy (rate-limited), a bad answer (one that did not fit), and down (anything else).
  *
- * @category schemas
+ * @category models
  */
 export const ModelTrouble = LiteralKit(["NoKey", "Off", "Refused", "Busy", "BadAnswer", "Down"]).pipe(
   $I.annotate("ModelTrouble", { description: "noKey, off, refused, busy, badAnswer or down" })
 )
 
-/**
- * The decoded value of `ModelTrouble`.
- *
- * @category models
- */
 export type ModelTrouble = typeof ModelTrouble.Type
 
-/**
- * `ModelTrouble` on the wire.
- *
- * @category models
- */
 export declare namespace ModelTrouble {
+  /**
+   * The supported failure kinds a caller can put into its own words.
+   *
+   * @category models
+   */
   export type Encoded = "NoKey" | "Off" | "Refused" | "Busy" | "BadAnswer" | "Down"
 }
 
 /**
+ * A model failure as its kind, and whether to ask again
+ *
+ * **Details**
+ *
  * A model failure as its kind, and whether asking again could help: the fields `ModelUnavailable` carries.
  *
  * @category models
@@ -342,12 +431,12 @@ export class Trouble extends S.Opaque<Trouble, { readonly brand: unique symbol }
   }).pipe($I.annotate("Trouble", { description: "A model failure as its kind, and whether to ask again" }))
 ) {}
 
-/**
- * `Trouble` on the wire.
- *
- * @category models
- */
 export declare namespace Trouble {
+  /**
+   * The classified failure and its retry eligibility.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly trouble: ModelTrouble.Encoded
     readonly retryable: boolean
@@ -382,7 +471,7 @@ const troubleForReason = Match.type<AiError.AiError["reason"]>().pipe(
  * What one failed call means: which trouble it is, and whether trying again later may help. OpenRouter answers an
  * empty credit with HTTP 402, which reaches here as an `UnknownError` carrying that status.
  *
- * @category behaviour
+ * @category converting
  */
 export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(error.reason)
 
@@ -391,15 +480,19 @@ export const troubleOf = (error: AiError.AiError): Trouble => troubleForReason(e
  * not: `AiError.isRetryable` says it is, and it is deliberately not used. Read from `troubleOf`, so the retry and the
  * words say the same of every failure.
  *
- * @category behaviour
+ * @category predicates
  */
 export const isTransient = (error: AiError.AiError): boolean => troubleOf(error).retryable
 
 /**
+ * One structured question to a model
+ *
+ * **Details**
+ *
  * One structured question: its name (the object the model is asked for), an optional system message, the prompt, and
  * an optional cap on the answer's length.
  *
- * @category schemas
+ * @category models
  */
 export class ModelPrompt extends S.Opaque<ModelPrompt, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -424,12 +517,12 @@ export class ModelPrompt extends S.Opaque<ModelPrompt, { readonly brand: unique 
   static readonly decodeEffect = S.decodeEffect(this)
 }
 
-/**
- * `ModelPrompt` as it is given.
- *
- * @category schemas
- */
 export declare namespace ModelPrompt {
+  /**
+   * The named prompt and per-call settings passed to the driver.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly system?: string
@@ -453,29 +546,38 @@ const reportedTokenCount = (annotations: S.Annotations.Key<number | null | undef
     })
   )
 
-/** A provider's absent or NULL token total retains the driver's existing zero fallback.
- * @category schemas
+/**
+ * A provider token total, zero when not reported
+ *
+ * **Details**
+ *
+ * A provider's absent or NULL token total retains the driver's existing zero fallback.
+ *
+ * @category models
  */
 export const ReportedTokenCount = reportedTokenCount({}).pipe(
   $I.annotate("ReportedTokenCount", { description: "A provider token total, zero when not reported" })
 )
 
-/** The decoded provider token total.
- * @category models
- */
 export type ReportedTokenCount = typeof ReportedTokenCount.Type
 
-/**
- * `ReportedTokenCount` as the provider reports it.
- *
- * @category models
- */
 export declare namespace ReportedTokenCount {
+  /**
+   * A token total as reported by the provider.
+   *
+   * @category models
+   */
   export type Encoded = number | null | undefined
 }
 
-/** The two token totals reported by a provider, decoded together at the response boundary.
- * @category schemas
+/**
+ * A provider's input and output token totals
+ *
+ * **Details**
+ *
+ * The two token totals reported by a provider, decoded together at the response boundary.
+ *
+ * @category models
  */
 export class ReportedTokenTotals extends S.Opaque<ReportedTokenTotals, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -488,12 +590,12 @@ export class ReportedTokenTotals extends S.Opaque<ReportedTokenTotals, { readonl
   static readonly encodeEffect = S.encodeEffect(this)
 }
 
-/**
- * `ReportedTokenTotals` as the provider reports them.
- *
- * @category schemas
- */
 export declare namespace ReportedTokenTotals {
+  /**
+   * The input and output counts returned by the provider when it includes them.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly inputTokens?: ReportedTokenCount.Encoded
     readonly outputTokens?: ReportedTokenCount.Encoded
@@ -501,9 +603,13 @@ export declare namespace ReportedTokenTotals {
 }
 
 /**
+ * What a model call used
+ *
+ * **Details**
+ *
  * What a call used: tokens in and out, and what it cost in millionths of a dollar when the provider said.
  *
- * @category schemas
+ * @category models
  */
 export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -516,12 +622,12 @@ export class ModelUsage extends S.Opaque<ModelUsage, { readonly brand: unique sy
   }).pipe($I.annotate("ModelUsage", { description: "What a model call used" }))
 ) {}
 
-/**
- * `ModelUsage` on the wire.
- *
- * @category schemas
- */
 export declare namespace ModelUsage {
+  /**
+   * The measured input and output tokens and the cost when available.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly inputTokens: number
     readonly outputTokens: number
@@ -530,9 +636,13 @@ export declare namespace ModelUsage {
 }
 
 /**
+ * Which model answered, and what the call used
+ *
+ * **Details**
+ *
  * Which model answered, whether it was a fallback, and what the call used.
  *
- * @category schemas
+ * @category models
  */
 export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -545,12 +655,12 @@ export class ModelAnswered extends S.Opaque<ModelAnswered, { readonly brand: uni
   static readonly encodeEffect = S.encodeEffect(this)
 }
 
-/**
- * `ModelAnswered` on the wire.
- *
- * @category schemas
- */
 export declare namespace ModelAnswered {
+  /**
+   * Which model answered, whether it was a fallback, and the measured usage.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly model: ModelName.Encoded
     readonly fallback: boolean

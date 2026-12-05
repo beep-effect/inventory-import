@@ -12,7 +12,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
 
-/** A column of a skeleton table: its heading when the page knows it, and its width as the real table has it. */
+/**
+ * The heading, width and alignment of a loading table column.
+ *
+ * **Details**
+ *
+ * A column of a skeleton table: its heading when the page knows it, and its width as the real table has it.
+ *
+ * @category models
+ */
 export class SkeletonColumn extends S.Opaque<SkeletonColumn, { readonly brand: unique symbol }>()(
   S.Struct({
     label: S.Option(S.String).annotateKey({ description: "The column heading, if known" }),
@@ -37,7 +45,11 @@ export class SkeletonColumn extends S.Opaque<SkeletonColumn, { readonly brand: u
 }
 
 export declare namespace SkeletonColumn {
-  /** A column as a page writes it: the heading as an Option, the width and the alignment left out when not given. */
+  /**
+   * A column as a page writes it: the heading as an Option, the width and the alignment left out when not given.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly label: O.Option<string>
     readonly width?: number

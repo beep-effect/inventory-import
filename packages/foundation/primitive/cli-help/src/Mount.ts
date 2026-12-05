@@ -21,9 +21,15 @@ import { helpTreeOf } from "./Walk.rules.ts"
 /**
  * A command's examples, each line the CLI's door, the command's path after the root's name, then the example's words.
  *
- * @param options.door - What a person types for the CLI's root: `bun run beep`.
- * @param options.examples - The examples, at least one.
- * @returns The combinator that sets them.
+ * **Details**
+ *
+ * `options.door` — What a person types for the CLI's root: `bun run beep`.
+ *
+ * `options.examples` — The examples, at least one.
+ *
+ * Returns the combinator that sets them.
+ *
+ *
  * @category combinators
  */
 export const withExamplesAt = (options: {
@@ -41,8 +47,13 @@ export const withExamplesAt = (options: {
  * A CLI's two example helpers, bound to its door: `example` sets one example on a command, `examples` several. Each
  * CLI makes them once, beside its root.
  *
- * @param door - What a person types for the CLI's root: `bun run beep`.
- * @returns The two helpers.
+ * **Details**
+ *
+ * `door` — What a person types for the CLI's root: `bun run beep`.
+ *
+ * Returns the two helpers.
+ *
+ *
  * @category combinators
  */
 export const examplesAt = (door: string) => ({
@@ -62,10 +73,15 @@ const json = S.fromJsonString(HelpTree).pipe(
  * `help-tree`: prints the CLI's help as a `HelpTree` in JSON on one line. Unlisted: it is for `beep`, which reads the
  * help of the CLIs it starts this way.
  *
- * @param options.root - The CLI's root command, read when the command runs (the root holds this command).
- * @param options.door - What a person types for the root from the repository's root.
- * @returns The command.
- * @category commands
+ * **Details**
+ *
+ * `options.root` — The CLI's root command, read when the command runs (the root holds this command).
+ *
+ * `options.door` — What a person types for the root from the repository's root.
+ *
+ * Returns the command.
+ *
+ * @category programs
  */
 export const helpTreeCommand = (options: { readonly root: () => Command.Command.Any; readonly door: string }) =>
   Command.make("help-tree", {}, () =>

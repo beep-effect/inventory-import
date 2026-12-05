@@ -20,7 +20,11 @@ import { readConversation, writeConversation } from "./Conversation.browser.ts"
 import { AssistantScreen } from "./values/AssistantScreen.value.ts"
 import { Conversation } from "./values/Conversation.value.ts"
 
-/** One person's conversation with the assistant about one table, kept in this browser (`writeConversation`). */
+/**
+ * One person's conversation with the assistant about one table, kept in this browser (`writeConversation`).
+ *
+ * @category constructors
+ */
 export const conversationOf = perKey((key: string) =>
   Atom.writable(
     () => readConversation(key),
@@ -39,22 +43,38 @@ interface AssistantUi {
   readonly open: boolean
   readonly prompt: string
 }
+/**
+ * Keep the assistant’s open state and current prompt separately for each table and signed-in member.
+ *
+ * @category constructors
+ */
 export const assistantOf = perKey((_table: string) => ofMember((): AssistantUi => ({ open: false, prompt: "" })))
 
 /**
  * The request on its way for one person's conversation about one table: what they asked. Kept while it is out, since
  * the request outlives the screen: a person who leaves the table and comes back before the answer still reads
  * "Working", and cannot ask a second time.
+ *
+ * @category constructors
  */
 export const assistantPendingOf = perKey((_conversation: string) =>
   Atom.make<O.Option<string>>(O.none()).pipe(Atom.keepAlive)
 )
+/**
+ * An assistant input with no unanswered prompt.
+ *
+ * @category constants
+ */
 export const noPending = Atom.make<O.Option<string>>(O.none())
 
 /** Counts the drawings of every assistant, so no two are the same. */
 const drawings = Atom.make(0).pipe(Atom.keepAlive)
 
-/** Which drawing of a table's assistant is on screen now; none while it is not drawn. */
+/**
+ * Which drawing of a table's assistant is on screen now; none while it is not drawn.
+ *
+ * @category constructors
+ */
 export const assistantScreenOf = perKey((_table: string) =>
   Atom.make<O.Option<AssistantScreen>>(O.none()).pipe(Atom.keepAlive)
 )
@@ -62,6 +82,8 @@ export const assistantScreenOf = perKey((_table: string) =>
 /**
  * Mounted while a table's assistant is drawn: names this drawing as the one on screen, and takes that back the moment
  * it leaves (no idle time: an answer that lands just after must not find the screen it left).
+ *
+ * @category constructors
  */
 export const assistantPresentOf = perKey((table: string) =>
   Atom.setIdleTTL(
@@ -80,7 +102,11 @@ export const assistantPresentOf = perKey((table: string) =>
   )
 )
 
-/** Where one table's conversation ends now: a new value when it has a new last line. */
+/**
+ * Where one table's conversation ends now: a new value when it has a new last line.
+ *
+ * @category models
+ */
 export type LastLine = {
   readonly table: string
   readonly entries: number
@@ -91,6 +117,8 @@ export type LastLine = {
 /**
  * What says the conversation about one table has a new last line: a line was added, a request started or ended, or
  * the panel opened. One atom per table and conversation.
+ *
+ * @category constructors
  */
 export const lastLineOf = perKey((table: string) =>
   perKey((conversation: string) =>
@@ -106,6 +134,11 @@ export const lastLineOf = perKey((table: string) =>
     )
   )
 )
+/**
+ * The assistant’s empty last-line state before a conversation has an entry.
+ *
+ * @category constants
+ */
 export const noLine: Atom.Atom<LastLine> = Atom.make<LastLine>({
   table: "",
   entries: 0,
@@ -116,6 +149,8 @@ export const noLine: Atom.Atom<LastLine> = Atom.make<LastLine>({
 /**
  * One request to the table assistant, sent once: a model's answer is not asked for twice. The request comes built, as
  * the person typed it (`TableAssistant.component.tsx`).
+ *
+ * @category constants
  */
 export const askAssistant = apiRuntime.fn<ViewRequest>()((payload: ViewRequest) =>
   catalogApi.ask((api) => api.assistant.view({ payload }))

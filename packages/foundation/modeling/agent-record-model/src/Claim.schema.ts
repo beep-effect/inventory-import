@@ -17,6 +17,10 @@ import { SessionKey } from "./Witness.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A rule and its version
+ *
+ * **Details**
+ *
  * A rule that makes claims or links, and its version: a better rule is a new version, and a rebuild says which one
  * wrote each row.
  *
@@ -29,8 +33,12 @@ export class Rule extends S.Opaque<Rule, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Rule", { description: "A rule and its version" }))
 ) {}
 
-/** `Rule` on the wire. */
 export declare namespace Rule {
+  /**
+   * `Rule` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly version: number
@@ -38,6 +46,10 @@ export declare namespace Rule {
 }
 
 /**
+ * How far a claim's source is trusted
+ *
+ * **Details**
+ *
  * How far a claim's source is trusted: the harness wrote the relation down, it follows from what the harness wrote,
  * or it is inferred from times and places.
  *
@@ -48,6 +60,11 @@ export const Trust = LiteralKit(["Recorded", "Derived", "Inferred"]).pipe(
 )
 export type Trust = typeof Trust.Type
 export declare namespace Trust {
+  /**
+   * The encoded form accepted by the `Trust` schema.
+   *
+   * @category models
+   */
   export type Encoded = Trust
 }
 
@@ -55,7 +72,17 @@ const ClaimKind = LiteralKit(["SameRun", "PartOf", "SpawnedBy"]).pipe(
   $I.annotate("ClaimKind", { description: "What a claim says of two witness records" })
 )
 
-/** A source file observed by one sender, extended by successive captures. */
+/**
+ * A session observation in one sender's source file
+ *
+ * **Details**
+ *
+ * A source file observed by one sender, extended by successive captures.
+ *
+ * The observation endpoint on the wire.
+ *
+ * @category models
+ */
 export class Observation extends S.Opaque<Observation, { readonly brand: unique symbol }>()(
   S.Struct({
     session: SessionKey,
@@ -66,9 +93,12 @@ export class Observation extends S.Opaque<Observation, { readonly brand: unique 
   }).pipe($I.annotate("Observation", { description: "A session observation in one sender's source file" }))
 ) {}
 
-/** The observation endpoint on the wire. */
 export declare namespace Observation {
-  /** The source identity as stored in a claim partition. */
+  /**
+   * The source identity as stored in a claim partition.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly session: SessionKey.Encoded
     readonly writer: Writer.Encoded
@@ -84,6 +114,10 @@ const rule = Rule.pipe(S.annotateKey({ description: "The rule that made the clai
 const trust = Trust.pipe(S.annotateKey({ description: "How far its source is trusted" }))
 
 /**
+ * Two records are one run
+ *
+ * **Details**
+ *
  * Two records, from two recorders, are one run.
  *
  * @category models
@@ -94,8 +128,12 @@ export class SameRun extends S.Opaque<SameRun, { readonly brand: unique symbol }
   )
 ) {}
 
-/** `SameRun` on the wire. */
 export declare namespace SameRun {
+  /**
+   * `SameRun` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "SameRun"
     readonly left: Observation.Encoded
@@ -107,6 +145,10 @@ export declare namespace SameRun {
 }
 
 /**
+ * One record is part of another
+ *
+ * **Details**
+ *
  * The left record is part of the right one: a sub-agent's file of its session.
  *
  * @category models
@@ -117,8 +159,12 @@ export class PartOf extends S.Opaque<PartOf, { readonly brand: unique symbol }>(
   )
 ) {}
 
-/** `PartOf` on the wire. */
 export declare namespace PartOf {
+  /**
+   * `PartOf` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "PartOf"
     readonly left: Observation.Encoded
@@ -130,6 +176,10 @@ export declare namespace PartOf {
 }
 
 /**
+ * One record was spawned by another
+ *
+ * **Details**
+ *
  * The left record was spawned by the right one: a workflow child by its orchestrator.
  *
  * @category models
@@ -140,8 +190,12 @@ export class SpawnedBy extends S.Opaque<SpawnedBy, { readonly brand: unique symb
   )
 ) {}
 
-/** `SpawnedBy` on the wire. */
 export declare namespace SpawnedBy {
+  /**
+   * `SpawnedBy` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "SpawnedBy"
     readonly left: Observation.Encoded
@@ -153,7 +207,7 @@ export declare namespace SpawnedBy {
 }
 
 /**
- * A claim about two witness records.
+ * A claim about two witness records
  *
  * @category models
  */
@@ -170,5 +224,10 @@ export const Claim = ClaimKind.mapMembers(() => Tuple.make(SameRun, PartOf, Spaw
 )
 export type Claim = typeof Claim.Type
 export declare namespace Claim {
+  /**
+   * The encoded form accepted by the `Claim` schema.
+   *
+   * @category models
+   */
   export type Encoded = SameRun.Encoded | PartOf.Encoded | SpawnedBy.Encoded
 }

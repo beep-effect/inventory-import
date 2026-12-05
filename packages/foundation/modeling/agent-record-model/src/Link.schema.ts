@@ -23,6 +23,10 @@ const TargetKind = LiteralKit(["Merge", "Unit"]).pipe(
 )
 
 /**
+ * A link to a merge
+ *
+ * **Details**
+ *
  * A merge, by its commit.
  *
  * @category models
@@ -35,8 +39,12 @@ export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }
   }).pipe($I.annotate("ToMerge", { description: "A link to a merge" }))
 ) {}
 
-/** `ToMerge` on the wire. */
 export declare namespace ToMerge {
+  /**
+   * `ToMerge` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Merge"
     readonly repository: string
@@ -45,6 +53,10 @@ export declare namespace ToMerge {
 }
 
 /**
+ * A link to a unit of work
+ *
+ * **Details**
+ *
  * A unit of work, by the kind and id the repository gives it.
  *
  * @category models
@@ -58,8 +70,12 @@ export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("ToUnit", { description: "A link to a unit of work" }))
 ) {}
 
-/** `ToUnit` on the wire. */
 export declare namespace ToUnit {
+  /**
+   * `ToUnit` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Unit"
     readonly repository: string
@@ -69,7 +85,7 @@ export declare namespace ToUnit {
 }
 
 /**
- * What a session is linked to.
+ * What a session is linked to
  *
  * @category models
  */
@@ -79,10 +95,19 @@ export const LinkTarget = TargetKind.mapMembers(() => Tuple.make(ToMerge, ToUnit
 )
 export type LinkTarget = typeof LinkTarget.Type
 export declare namespace LinkTarget {
+  /**
+   * The encoded form accepted by the `LinkTarget` schema.
+   *
+   * @category models
+   */
   export type Encoded = ToMerge.Encoded | ToUnit.Encoded
 }
 
 /**
+ * Where a piece of evidence for a link came from
+ *
+ * **Details**
+ *
  * Where a piece of evidence for a link came from: the session's own git facts, the pull request's footer, or another
  * harness's crosswalk.
  *
@@ -93,10 +118,19 @@ export const EvidenceKind = LiteralKit(["GitFact", "Footer", "Crosswalk"]).pipe(
 )
 export type EvidenceKind = typeof EvidenceKind.Type
 export declare namespace EvidenceKind {
+  /**
+   * The encoded form accepted by the `EvidenceKind` schema.
+   *
+   * @category models
+   */
   export type Encoded = EvidenceKind
 }
 
 /**
+ * One piece of evidence for a link
+ *
+ * **Details**
+ *
  * One piece of evidence for a link, said in words.
  *
  * @category models
@@ -108,8 +142,12 @@ export class LinkEvidence extends S.Opaque<LinkEvidence, { readonly brand: uniqu
   }).pipe($I.annotate("LinkEvidence", { description: "One piece of evidence for a link" }))
 ) {}
 
-/** `LinkEvidence` on the wire. */
 export declare namespace LinkEvidence {
+  /**
+   * `LinkEvidence` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: EvidenceKind.Encoded
     readonly detail: string
@@ -117,7 +155,7 @@ export declare namespace LinkEvidence {
 }
 
 /**
- * A confidence from 0 to 1.
+ * A confidence from 0 to 1
  *
  * @category models
  */
@@ -126,10 +164,19 @@ export const Confidence = S.Finite.check(
 ).pipe(S.brand("Confidence"), $I.annotate("Confidence", { description: "A confidence from 0 to 1" }))
 export type Confidence = typeof Confidence.Type
 export declare namespace Confidence {
+  /**
+   * The encoded form accepted by the `Confidence` schema.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
 /**
+ * A session belongs to a merge or a unit of work
+ *
+ * **Details**
+ *
  * A session belongs to a merge or a unit of work, by the evidence listed, with a confidence the rule gave it.
  *
  * @category models
@@ -150,8 +197,12 @@ export class Link extends S.Opaque<Link, { readonly brand: unique symbol }>()(
   )
 }
 
-/** `Link` on the wire. */
 export declare namespace Link {
+  /**
+   * `Link` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly session: SessionKey.Encoded
     readonly target: LinkTarget.Encoded

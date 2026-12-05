@@ -68,9 +68,14 @@ interface KeyedHint {
 /**
  * The digest a shown hint is remembered by: the SHA-256, in lowercase hexadecimal, of the key's JSON text.
  *
- * @param key - `[session, file, ...key parts]`.
- * @returns The digest the state file stores.
- * @category use-cases
+ * **Details**
+ *
+ * `key` — `[session, file, ...key parts]`.
+ *
+ * Returns the digest the state file stores.
+ *
+ *
+ * @category programs
  */
 export const idiomHintDigest = Effect.fn("IdiomHook.idiomHintDigest")(function* (
   key: IdiomHintKey
@@ -247,19 +252,63 @@ const renderFresh: {
  * printed and its target is not written. Each scanner with new hints contributes one message, in scanner order,
  * joined by newlines. The output is encoded before the shown keys are recorded.
  *
- * @param self - The scanners to run, in message order.
- * @param stdin - The raw hook payload.
- * @param statePath - The file that remembers hints already shown, if any.
- * @returns The JSON line to print, or none.
- * @category use-cases
+ * `self` — The scanners to run, in message order.
+ *
+ * `stdin` — The raw hook payload.
+ *
+ * `statePath` — The file that remembers hints already shown, if any.
+ *
+ * Returns the JSON line to print, or none.
+ *
+ *
+ * @category programs
  */
 export const idiomHookOutput: {
+  /**
+   * Data-last. Ignoring an edit outside TypeScript.
+   *
+   * **Example** (Ignoring an edit outside TypeScript)
+   *
+   * ```ts
+   * import { idiomHookOutput } from "./IdiomHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as NodeServices from "@effect/platform-node/NodeServices"
+   *
+   * const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
+   *
+   * const input = '{"tool_name":"Write","session_id":"sample","tool_input":{"file_path":"notes.txt","content":"notes"}}'
+   * const answer = await Effect.runPromise(idiomHookOutput(input, O.none())([]).pipe(Effect.provide(services)))
+   * O.isNone(answer) // => true
+   * ```
+   */
   (
     stdin: string,
     statePath: O.Option<string>
   ): (
     self: ReadonlyArray<IdiomScanner>
   ) => Effect.Effect<O.Option<string>, never, FileSystem.FileSystem | Digest.Digest>
+  /**
+   * Data-first. Ignoring malformed hook input.
+   *
+   * **Example** (Ignoring malformed hook input)
+   *
+   * ```ts
+   * import { idiomHookOutput } from "./IdiomHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as NodeServices from "@effect/platform-node/NodeServices"
+   *
+   * const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
+   *
+   * const answer = await Effect.runPromise(idiomHookOutput([], "invalid", O.none()).pipe(Effect.provide(services)))
+   * O.isNone(answer) // => true
+   * ```
+   */
   (
     self: ReadonlyArray<IdiomScanner>,
     stdin: string,
@@ -342,17 +391,84 @@ export const idiomHookOutput: {
  * the scanners, then print the output line when there is one. An unset or empty state variable means no state file,
  * so every hint is shown. The program never fails.
  *
- * @param self - The scanners to run, in message order.
- * @param stateEnv - Environment variable naming the state file.
- * @returns A program that prints at most one line.
- * @category use-cases
+ * **Details**
+ *
+ * `self` — The scanners to run, in message order.
+ *
+ * `stateEnv` — Environment variable naming the state file.
+ *
+ * Returns a program that prints at most one line.
+ *
+ *
+ * @category programs
  */
 export const idiomHookMain: {
+  /**
+   * Data-last. Ignoring malformed input without writing to stdout.
+   *
+   * **Example** (Ignoring malformed input without writing to stdout)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { HookIO } from "../../../test/support/hookIO.ts"
+   * import { inTree } from "../../../test/support/tree.ts"
+   * import { idiomHookMain } from "./IdiomHook.task.ts"
+   * import { schemaIdiomScanner } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+   *
+   * const run = Effect.gen(function* () {
+   *   const fixture = yield* HookIO
+   *   yield* fixture.reset({ stdin: "incomplete JSON" })
+   *   yield* idiomHookMain("SAMPLE_STATE")([schemaIdiomScanner])
+   *   return yield* fixture.output
+   * })
+   * const isolated = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   return yield* Effect.provideContext(run, services)
+   * })
+   * const printed = await Effect.runPromise(inTree({}, isolated))
+   * printed // => ""
+   * ```
+   */
   (
     stateEnv: string
   ): (
     self: ReadonlyArray<IdiomScanner>
   ) => Effect.Effect<void, never, FileSystem.FileSystem | Stdio.Stdio | Digest.Digest>
+  /**
+   * Data-first. Printing a schema hint for the written file.
+   *
+   * **Example** (Printing a schema hint for the written file)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { HookIO } from "../../../test/support/hookIO.ts"
+   * import { inTree, json } from "../../../test/support/tree.ts"
+   * import { Repo } from "../../Repo.service.ts"
+   * import { idiomHookMain } from "./IdiomHook.task.ts"
+   * import { schemaIdiomScanner } from "../SchemaIdioms/SchemaIdiomsHook.task.ts"
+   *
+   * const text = 'import * as S from "effect/Schema"; export const Wire = S.Struct({ timeoutMs: S.Number })'
+   * const run = Effect.gen(function* () {
+   *   const fixture = yield* HookIO
+   *   const repo = yield* Repo
+   *   const stdin = json({ session_id: "sample", tool_name: "Write", tool_input: { file_path: repo.join(repo.root, "Wire.ts"), content: text } })
+   *   yield* fixture.reset({ stdin })
+   *   yield* idiomHookMain([schemaIdiomScanner], "SAMPLE_STATE")
+   *   return yield* fixture.output
+   * })
+   * const isolated = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Layer.merge(HookIO.layer, Digest.layerWebCrypto))
+   *   return yield* Effect.provideContext(run, services)
+   * })
+   * const printed = await Effect.runPromise(inTree({ "Wire.ts": text }, isolated))
+   * Str.includes("timeoutMs")(printed) // => true
+   * ```
+   */
   (
     self: ReadonlyArray<IdiomScanner>,
     stateEnv: string

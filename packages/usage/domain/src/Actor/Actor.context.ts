@@ -1,10 +1,11 @@
 /**
- * Who is asking, as the usage model reads it: the organization, the member and the role, carried with every command
- * to wherever its aggregate runs. The model declares its own, as the catalog's does (the prover reads a request
- * context only through a relative path); the kernel's `CurrentActor` stays for `/api/v1`, and one session lookup will
- * fill both (decision of 2026-11-26, "A port in the kernel"). The middleware that provides it is `Session`
- * (`Session.middleware.ts`). The one thing not to break: a decide and a view's `validate` read who acts from here and
- * never from a command or a key, so no sender can say who they are.
+ * The usage model's request context carries the acting member, their organization and their role with each command.
+ *
+ * **Details**
+ *
+ * `Session` supplies this context from the kernel's shared session lookup. Decisions and read validation take identity
+ * from the context; command payloads and view keys supply no identity. The usage model declares its own context so
+ * the prover can read its definition through a relative import.
  *
  * @packageDocumentation
  */
@@ -19,8 +20,14 @@ import { Role } from "@inventory/kernel/Role"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * The person a command or a read of the usage model acts as
+ *
+ * **Details**
+ *
  * The person a command or a read acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the
  * model compares them and never reads inside them.
+ *
+ * @category models
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -31,8 +38,12 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
 ) {
   static readonly is = S.is(this)
 }
-/** `Actor` on the wire. */
 export declare namespace Actor {
+  /**
+   * The organization, member and role passed to the allowance model's request context.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly organizationId: OrganizationId.Encoded
     readonly memberId: MemberId.Encoded
@@ -40,7 +51,11 @@ export declare namespace Actor {
   }
 }
 
-/** The person asking, provided around every command and read by the session, and in a story by `Story.provide`. */
+/**
+ * The person asking, provided around every command and read by the session, and in a story by `Story.provide`.
+ *
+ * @category services
+ */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(
   "@inventory/usage-domain/Actor/CurrentActor",
   Actor

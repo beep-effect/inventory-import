@@ -19,7 +19,11 @@ import { kept } from "@inventory/review/Kept/Kept.atoms"
 import type { ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import { StoredWaiting } from "./values/StoredWaiting.value.ts"
 
-/** One import's waiting rows for one member, by one tab, kept in this browser under that key: none is no entry. */
+/**
+ * One import's waiting rows for one member, by one tab, kept in this browser under that key: none is no entry.
+ *
+ * @category constructors
+ */
 export const waitingAtOf = perKey((key: string) =>
   kept({ key, schema: StoredWaiting, defaultValue: (): StoredWaiting => O.none() })
 )
@@ -27,6 +31,8 @@ export const waitingAtOf = perKey((key: string) =>
 /**
  * The take-backs of a match one member dismissed for one import, by key, kept in this browser: none is no entry. An
  * older page kept the list bare; it is read the same.
+ *
+ * @category constructors
  */
 export const takeBackDismissalsOf = perKey((key: string) =>
   kept({
@@ -39,6 +45,8 @@ export const takeBackDismissalsOf = perKey((key: string) =>
 /**
  * The entries with rows still to be sent in this tab, whoever they belong to (a switch of organization leaves the other
  * one's rows waiting here): counted as they are kept, and as they are found at page start.
+ *
+ * @category getters
  */
 export const entriesToSend = Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive)
 

@@ -16,7 +16,15 @@ import { overtaken, takeBack } from "../ViewPatch.rules.ts"
 import { Applied } from "./Applied.value.ts"
 import type { ViewState } from "./ViewState.value.ts"
 
-/** One request and what came of it. */
+/**
+ * A request and its recorded outcome
+ *
+ * **Details**
+ *
+ * One request and what came of it.
+ *
+ * @category models
+ */
 export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String,
@@ -48,6 +56,11 @@ export class Entry extends S.Opaque<Entry, { readonly brand: unique symbol }>()(
   }
 }
 export declare namespace Entry {
+  /**
+   * The encoded form accepted by the `Entry` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly prompt: string

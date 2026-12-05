@@ -4,6 +4,8 @@
  * global's name, so a place is one a person reads once and `WeakMap`, `WeakSet` and Effect's own `HashMap.HashMap`
  * (a qualified name) never count.
  *
+ * **Details**
+ *
  * - A value: `new Map(…)`, `Map(…)`, a member of the global (`Map.groupBy`, `Set.prototype`), `x instanceof Set`, and
  *   the global read off `globalThis`, `window` or `self` (`globalThis.Map`), passed on or used.
  * - A type: a reference named `Map`, `Set`, `ReadonlyMap` or `ReadonlySet`, in an annotation, a generic argument, a
@@ -77,7 +79,21 @@ const readers: Readonly<Record<string, (node: Node) => ReadonlyArray<number>>> =
  * The offsets of every use of the native `Map` or `Set` in a file's tree that a call, a construction, a member or
  * `instanceof` makes, and every type that names one.
  *
- * @example nativeCollections(program) // [offset of `new Map()`, offset of `ReadonlySet<string>`]
+ * **Example** (Locating a native map constructor)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { nativeCollections } from "./collectionsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const rows = new Map()"
+ * const { program } = parsedAs({ file: "reader.ts", source })
+ * const tree = O.getOrThrow(program)
+ * nativeCollections(tree)
+ * // => [13]
+ * ```
+ *
+ * @category getters
  */
 export const nativeCollections = (program: Node): ReadonlyArray<number> =>
   A.flatMap(nodesOf(program), (node) =>
@@ -91,7 +107,21 @@ const spanOf = (node: Node) => `${node.start}:${P.isNumber(node["end"]) ? node["
  * The offsets of `globalThis.Map` and the like read as a value but neither called nor constructed nor a member's
  * object: passed on, assigned, compared.
  *
- * @example nativeCollectionsPassedOn(program) // [offset of `globalThis.Set` in `const S = globalThis.Set`]
+ * **Example** (Locating a set constructor passed by value)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { nativeCollectionsPassedOn } from "./collectionsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "const Alias = globalThis.Set"
+ * const { program } = parsedAs({ file: "reader.ts", source })
+ * const tree = O.getOrThrow(program)
+ * nativeCollectionsPassedOn(tree)
+ * // => [14]
+ * ```
+ *
+ * @category getters
  */
 export const nativeCollectionsPassedOn = (program: Node): ReadonlyArray<number> => {
   const all = nodesOf(program)
@@ -107,7 +137,21 @@ export const nativeCollectionsPassedOn = (program: Node): ReadonlyArray<number> 
 /**
  * Every place `collections:check` refuses: a native collection used as a value or named as a type.
  *
- * @example collectionPlaces(program) // [offset of `new Set(xs)`]
+ * **Example** (Locating a native set construction)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { collectionPlaces } from "./collectionsCode.ts"
+ * import { parsedAs } from "./tryCode.ts"
+ *
+ * const source = "new Set(rows)"
+ * const { program } = parsedAs({ file: "reader.ts", source })
+ * const tree = O.getOrThrow(program)
+ * collectionPlaces(tree)
+ * // => [0]
+ * ```
+ *
+ * @category getters
  */
 export const collectionPlaces = (program: Node): ReadonlyArray<number> =>
   A.appendAll(nativeCollections(program), nativeCollectionsPassedOn(program))

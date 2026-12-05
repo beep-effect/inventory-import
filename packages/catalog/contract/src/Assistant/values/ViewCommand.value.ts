@@ -12,7 +12,11 @@ import { emptyAsNone } from "@beep/schema/Wire"
 import { $I } from "../../internal/identity.ts"
 import { Text, ViewChange } from "./ViewChange.value.ts"
 
-/** The most changes one request can make. */
+/**
+ * The most changes one request can make.
+ *
+ * @category constants
+ */
 export const maxChanges = 12
 
 const cannotText = Text(300)
@@ -20,8 +24,14 @@ const cannotDescription =
   "In one plain sentence, what the person asked that these changes cannot do (a column the table does not have, grouping, charts, changing data). Empty when everything was done"
 
 /**
+ * The changes to make to the table's view, and what was asked that they cannot do
+ *
+ * **Details**
+ *
  * What a model answers to a request: the changes, in order, and in one sentence anything asked that they cannot do.
  * This Schema is what the model is shown and what its reply is decoded against.
+ *
+ * @category models
  */
 export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -41,8 +51,12 @@ export class ViewCommand extends S.Opaque<ViewCommand, { readonly brand: unique 
 ) {
   static readonly decodeUnknownResult = S.decodeUnknownResult(this)
 }
-/** `ViewCommand` on the wire. */
 export declare namespace ViewCommand {
+  /**
+   * `ViewCommand` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly changes: ReadonlyArray<ViewChange.Encoded>
     readonly cannot: string

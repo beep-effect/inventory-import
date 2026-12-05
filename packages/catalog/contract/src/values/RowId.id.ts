@@ -11,23 +11,44 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../internal/identity.ts"
 
-/** A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items. */
+/**
+ * A row id's form: `row-` and the row's number, then `.` and the part when the row holds several items.
+ *
+ * @category constants
+ */
 export const rowIdPattern = /^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?$/
 
-/** The checked text shared by row ids and unbranded draft keys. */
+/**
+ * The checked text shared by row ids and unbranded draft keys.
+ *
+ * **Details**
+ *
+ * A row id's text without the brand.
+ *
+ * @category models
+ */
 export const rowIdText = S.String.check(S.isPattern(rowIdPattern)).pipe(
   $I.annotate("RowIdText", { description: "The checked text shared by row ids and unbranded draft keys." })
 )
-/** A row id's text without the brand. */
 export type rowIdText = typeof rowIdText.Type
-/** The unbranded row id on the wire. */
 export declare namespace rowIdText {
+  /**
+   * The unbranded row id on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * One item of a file: its row's number, and its part when the row holds several
+ *
+ * **Details**
+ *
  * One item of a file, as the review, the saved decisions and the confirm name it: its row's number, and its part
  * when the row holds several items ("row-56", "row-8.2").
+ *
+ * @category models
  */
 export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
   S.brand("RowId"),
@@ -39,9 +60,12 @@ export const RowId = rowIdText.annotate({ examples: ["row-7"] }).pipe(
     is: S.is(schema)
   }))
 )
-/** The decoded value of `RowId`. */
 export type RowId = typeof RowId.Type
-/** The encoded value of `RowId`, written out. */
 export declare namespace RowId {
+  /**
+   * The encoded value of `RowId`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

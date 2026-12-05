@@ -87,7 +87,11 @@ const EditTextFromRaw = S.String.pipe(
     }
   })
 )
-/** The form's checked input and its raw-text codec. */
+/**
+ * The form's checked input and its raw-text codec.
+ *
+ * @category constants
+ */
 export const EditText = {
   shape: EditTextShape,
   decoded: CheckedEditText,

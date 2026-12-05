@@ -4,6 +4,8 @@
  * break: a component is found by its shape and its name, never by what its file is called or exports, so every law
  * that reads it counts the same components.
  *
+ * **Details**
+ *
  * A component is declared at the top of the module, exported or not, or, when the caller asks for every depth
  * (`depth: "Any"`), inside a function too (`function Outer() { function Inner() { return <b /> } … }`), where it is
  * never exported. A function is a declaration, or a `const` bound to an arrow or a function expression, and its name
@@ -55,23 +57,26 @@ import type { Node } from "./tryCode.ts"
 import { child, isNode, nameOf, nodes, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
 /**
+ * How deep a module is read for components
+ *
+ * **Details**
+ *
  * How deep a module is read for components: its top-level statements only, or every function's body too.
  *
- * @category schemas
+ * @category models
  */
 export const ComponentDepth = LiteralKit(["Top", "Any"]).pipe(
   $I.annotate("ComponentDepth", { description: "How deep a module is read for components" })
 )
 
-/**
- * The decoded value of `ComponentDepth`.
- *
- * @category models
- */
 export type ComponentDepth = typeof ComponentDepth.Type
 
-/** The encoded value of `ComponentDepth`, written out. */
 export declare namespace ComponentDepth {
+  /**
+   * The encoded value of `ComponentDepth`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Top" | "Any"
 }
 
@@ -81,68 +86,106 @@ const Wrapper = LiteralKit(["memo", "forwardRef"])
 type Wrapper = typeof Wrapper.Type
 
 /**
+ * How a component is declared
+ *
+ * **Details**
+ *
  * How a component is declared: a function declaration, a `const` bound to a function, a `const` bound to `memo(…)`
  * or `forwardRef(…)` around one, or a `const` bound to another value the file draws as JSX (`lazyScreen(…)`).
  *
- * @category schemas
+ * @category models
  */
 export const ComponentDeclared = LiteralKit([...Wrapper.literals, "Function", "Const", "Value"]).pipe(
   $I.annotate("ComponentDeclared", { description: "How a component is declared" })
 )
 
-/**
- * The decoded value of `ComponentDeclared`.
- *
- * @category models
- */
 export type ComponentDeclared = typeof ComponentDeclared.Type
 
-/** The encoded value of `ComponentDeclared`, written out. */
 export declare namespace ComponentDeclared {
+  /**
+   * The encoded value of `ComponentDeclared`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "memo" | "forwardRef" | "Function" | "Const" | "Value"
 }
 
 /**
+ * One way a component is exported
+ *
+ * **Details**
+ *
  * One way a component leaves its file: as a named export, under the name it is exported as, or as the default.
  *
- * @category schemas
+ * @category models
  */
 export const ComponentExport = S.TaggedUnion({
   Named: { as: S.String.pipe(S.annotateKey({ description: "The name it is exported under" })) },
   Default: {}
 }).pipe($I.annotate("ComponentExport", { description: "One way a component is exported" }))
 
-/**
- * The decoded value of `ComponentExport`.
- *
- * @category models
- */
 export type ComponentExport = typeof ComponentExport.Type
 
-/** The encoded value of `ComponentExport`, written out, and each of its cases. */
 export declare namespace ComponentExport {
-  /** A named export, under the name it is exported as. */
+  /**
+   * A named export, under the name it is exported as.
+   *
+   * @category models
+   */
   export type Named = Extract<ComponentExport, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `ComponentExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `ComponentExport` in its serialized form, with `as`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly as: string
     }
   }
-  /** The default export. */
+  /**
+   * The default export.
+   *
+   * @category models
+   */
   export type Default = Extract<ComponentExport, { readonly _tag: "Default" }>
+  /**
+   * The wire representation of the `Default` case of `ComponentExport` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Default {
+    /**
+     * The `Default` case of `ComponentExport` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Default"
     }
   }
+  /**
+   * The encoded form accepted by the `ComponentExport` schema.
+   *
+   * @category models
+   */
   export type Encoded = Named.Encoded | Default.Encoded
 }
 
 /**
+ * The type a component's props are given, as written
+ *
+ * **Details**
+ *
  * A component's first parameter's type, as written.
  *
- * @category schemas
+ * @category models
  */
 export const PropsType = S.TaggedUnion({
   Named: {
@@ -158,54 +201,113 @@ export const PropsType = S.TaggedUnion({
   None: {}
 }).pipe($I.annotate("PropsType", { description: "The type a component's props are given, as written" }))
 
-/**
- * The decoded value of `PropsType`.
- *
- * @category models
- */
 export type PropsType = typeof PropsType.Type
 
-/** The encoded value of `PropsType`, written out, and each of its cases. */
 export declare namespace PropsType {
-  /** A named type, a qualified one with its dots. */
+  /**
+   * A named type, a qualified one with its dots.
+   *
+   * @category models
+   */
   export type Named = Extract<PropsType, { readonly _tag: "Named" }>
+  /**
+   * The wire representation of the `Named` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Named {
+    /**
+     * The `Named` case of `PropsType` in its serialized form, with `name`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Named"
       readonly name: string
       readonly written: string
     }
   }
-  /** An inline type literal. */
+  /**
+   * An inline type literal.
+   *
+   * @category models
+   */
   export type Inline = Extract<PropsType, { readonly _tag: "Inline" }>
+  /**
+   * The wire representation of the `Inline` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Inline {
+    /**
+     * The `Inline` case of `PropsType` in its serialized form, with `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Inline"
       readonly written: string
     }
   }
-  /** Another type: an intersection, a union, ... */
+  /**
+   * Another type: an intersection, a union, ...
+   *
+   * @category models
+   */
   export type Other = Extract<PropsType, { readonly _tag: "Other" }>
+  /**
+   * The wire representation of the `Other` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Other {
+    /**
+     * The `Other` case of `PropsType` in its serialized form, with `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Other"
       readonly written: string
     }
   }
-  /** No type on the first parameter. */
+  /**
+   * No type on the first parameter.
+   *
+   * @category models
+   */
   export type None = Extract<PropsType, { readonly _tag: "None" }>
+  /**
+   * The wire representation of the `None` case of `PropsType` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace None {
+    /**
+     * The `None` case of `PropsType` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "None"
     }
   }
+  /**
+   * The encoded form accepted by the `PropsType` schema.
+   *
+   * @category models
+   */
   export type Encoded = Named.Encoded | Inline.Encoded | Other.Encoded | None.Encoded
 }
 
 /**
+ * One component a .tsx file declares
+ *
+ * **Details**
+ *
  * One component a `.tsx` file declares.
  *
- * @category schemas
+ * @category models
  */
 export class UiComponent extends S.Opaque<UiComponent, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -219,8 +321,12 @@ export class UiComponent extends S.Opaque<UiComponent, { readonly brand: unique 
   }).pipe($I.annotate("UiComponent", { description: "One component a .tsx file declares" }))
 ) {}
 
-/** The encoded value of `UiComponent`, written out. */
 export declare namespace UiComponent {
+  /**
+   * The encoded value of `UiComponent`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly declared: ComponentDeclared.Encoded
@@ -234,9 +340,13 @@ export declare namespace UiComponent {
 const wrappers = Wrapper.literals
 
 /**
+ * A name that starts with a capital letter
+ *
+ * **Details**
+ *
  * A name that starts with a capital letter: a component's, or a schema's member (`Struct`, `String`, `Class`).
  *
- * @category schemas
+ * @category models
  */
 export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
   $I.annotate("CapitalName", { description: "A name that starts with a capital letter" }),
@@ -246,6 +356,11 @@ export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
 )
 export type CapitalName = typeof CapitalName.Type
 export declare namespace CapitalName {
+  /**
+   * The encoded form accepted by the `CapitalName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -507,7 +622,11 @@ const heldBy = (statement: Node): O.Option<Node> =>
 /** Found components in the order they are declared. */
 const byStart: Order.Order<Declared> = Order.mapInput(Order.Number, (found: Declared) => found.start)
 
-/** A component, with its first parameter's type node from the tree it was read in: none when it has no type. */
+/**
+ * A component, with its first parameter's type node from the tree it was read in: none when it has no type.
+ *
+ * @category models
+ */
 export interface UiComponentWithProps {
   readonly component: UiComponent
   readonly propsNode: O.Option<Node>
@@ -517,7 +636,23 @@ export interface UiComponentWithProps {
  * Every component a module's tree declares, as `uiComponentsOf` gives them, each with its first parameter's type node,
  * for a law that reads the members of that type (event-props).
  *
- * @example uiComponentsWithPropsOf({ program, source: "function Panel(props: { a: string }) { return <div /> }" }) // [{ component: Panel, propsNode: O.some(TSTypeLiteral) }]
+ * **Example** (Keeping the type node for inline props)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { uiComponentsWithPropsOf } from "./uiComponentsCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "function Panel(props: { a: string }) { return <div /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const items = uiComponentsWithPropsOf({ program, source })
+ * A.map(items, (item) => [item.component.name, O.map(item.propsNode, (node) => node.type)]) // => [["Panel", O.some("TSTypeLiteral")]]
+ * ```
+ *
+ * @category getters
  */
 export const uiComponentsWithPropsOf = ({
   program,
@@ -564,7 +699,22 @@ export const uiComponentsWithPropsOf = ({
  * Every component a module's tree declares, in the order they are declared: at the top of the module (`depth: "Top"`,
  * the default), or at any depth (`"Any"`), a component declared inside a function then included, with no export.
  *
- * @example uiComponentsOf({ program, source: "export function Panel(props: PanelProps) { return <div /> }" }) // [Panel, named, line 1, PanelProps]
+ * **Example** (Reading the name and line of an exported component)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { uiComponentsOf } from "./uiComponentsCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "export function Panel(props: PanelProps) { return <div /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * A.map(uiComponentsOf({ program, source }), (item) => [item.name, item.line]) // => [["Panel", 1]]
+ * ```
+ *
+ * @category getters
  */
 export const uiComponentsOf = (input: {
   readonly program: Node
@@ -576,7 +726,19 @@ export const uiComponentsOf = (input: {
  * Every component a `.tsx` file declares, or where and why it was not read: one the scan before parsing refuses or
  * the parser cannot read is never passed as a file with no component.
  *
- * @example uiComponentsIn({ file: "Panel.component.tsx", source }) // Result.succeed([Panel, PanelSkeleton])
+ * **Example** (Listing the main component and its loading skeleton)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as A from "effect/Array"
+ * import { uiComponentsIn } from "./uiComponentsCode.ts"
+ *
+ * const source = "export function Panel() { return <p /> }\nexport function PanelSkeleton() { return <i /> }"
+ * const items = Result.getOrThrow(uiComponentsIn({ file: "Panel.component.tsx", source }))
+ * A.map(items, (item) => item.name) // => ["Panel", "PanelSkeleton"]
+ * ```
+ *
+ * @category getters
  */
 export const uiComponentsIn = ({
   file,

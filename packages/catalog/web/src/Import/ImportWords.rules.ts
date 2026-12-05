@@ -33,7 +33,11 @@ export const importRefusalFor =
     })
   }
 
-/** Whole counts in the person’s number format. */
+/**
+ * Whole counts in the person’s number format.
+ *
+ * @category constants
+ */
 export const wholeNumber = new Intl.NumberFormat()
 
 /**
@@ -41,7 +45,15 @@ export const wholeNumber = new Intl.NumberFormat()
  * rows that cannot be imported as written, each under its own name and with the number the review shows for it.
  * They were once one number called "need a decision", which the review then showed as two.
  *
- * @example leftToDecide({ decision: 24, cannot: 21, rows: 200 }) // "24 of 200 rows need a decision, 21 cannot be imported"
+ * **Example** (Summarizing unresolved and unimportable rows)
+ *
+ * ```ts
+ * import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * leftToDecide({ decision: 24, cannot: 21, rows: 200 }) // => "24 of 200 rows need a decision, 21 cannot be imported"
+ * ```
+ *
+ * @category getters
  */
 export const leftToDecide = (progress: {
   readonly decision: number
@@ -64,7 +76,18 @@ export const leftToDecide = (progress: {
  * where the change was made: the person's own match on this screen can be the cause. Where the import had not changed
  * but a stored item the confirm compares with had, it says the server's sentence, which names the item (`said`).
  *
- * @example heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.none() }, accepts: "", words: englishWords }) // "Nothing was imported: 1 row is decided otherwise since you pressed Import. …"
+ * **Example** (Preserving the reason supplied for a refused import)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
+ * import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.some("Refresh row 12.") }, accepts: "", words: englishWords })
+ * // => "Refresh row 12."
+ * ```
+ *
+ * @category formatting
  */
 export const heldBackSentence = (input: {
   readonly why: {
@@ -98,7 +121,15 @@ export const heldBackSentence = (input: {
  * A column of the file no field of an item reads, said the same on every step: it is not imported, and how many rows
  * hold a value in it.
  *
- * @example notImportedColumn({ label: "Internal Notes", filled: 20 }) // "“Internal Notes” is not imported (20 rows have a value)"
+ * **Example** (Explaining an unused column with values)
+ *
+ * ```ts
+ * import { notImportedColumn } from "@inventory/catalog-web/Import/ImportWords.rules"
+ *
+ * notImportedColumn({ label: "Internal Notes", filled: 20 }) // => "“Internal Notes” is not imported (20 rows have a value)"
+ * ```
+ *
+ * @category formatting
  */
 export const notImportedColumn = (column: { readonly label: string; readonly filled: number }): string =>
   `“${column.label}” is not imported (${column.filled} ${column.filled === 1 ? "row has" : "rows have"} a value)`

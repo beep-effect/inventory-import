@@ -64,7 +64,11 @@ const CountsData = S.Struct({
     }))
   )
 
-/** Completes the outcome counts from the tallies collected independently. */
+/**
+ * Completes the outcome counts from the tallies collected independently.
+ *
+ * @category constructors
+ */
 export const completeCounts = ({
   unfixable,
   ...parts
@@ -74,7 +78,15 @@ export const completeCounts = ({
   return { ...parts, needs, cannot, total: needs + cannot + parts.ready + parts.out + parts.stored }
 }
 
-/** How many rows stand where. Needs + cannot + ready + out + stored = total. */
+/**
+ * How many rows stand where; the statuses add up to the total
+ *
+ * **Details**
+ *
+ * How many rows stand where. Needs + cannot + ready + out + stored = total.
+ *
+ * @category models
+ */
 export const Counts = CountsData.pipe(
   S.decodeTo(
     S.declare(CountsData.is, {
@@ -102,14 +114,21 @@ export const Counts = CountsData.pipe(
   }))
 )
 
-/** Rows from the file that this import will skip, including rows already stored. */
+/**
+ * Rows from the file that this import will skip, including rows already stored.
+ *
+ * @category getters
+ */
 export const notImported = (counts: Pick<Counts, "needs" | "cannot" | "out" | "stored">): number =>
   counts.needs + counts.cannot + counts.out + counts.stored
 
-/** The decoded value of `Counts`. */
 export type Counts = typeof Counts.Type
-/** `Counts` as it is encoded. */
 export declare namespace Counts {
+  /**
+   * `Counts` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly total: number
     readonly needs: number

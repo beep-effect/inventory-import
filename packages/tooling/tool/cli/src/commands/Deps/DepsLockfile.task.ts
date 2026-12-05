@@ -1,6 +1,8 @@
 /**
  * `deps lockfile`: bun.lock holds what every package.json asks for, so a fresh `bun install` changes nothing.
  *
+ * **Details**
+ *
  * bun's own `--frozen-lockfile` is not enough: bun 1.4.4 accepts a lockfile whose block for a workspace lacks a
  * `workspace:*` dependency that workspace's package.json lists (5183962b reached main that way). So this resolves the
  * lockfile again, `bun install --lockfile-only --offline`, and compares the result with bun.lock byte for byte.
@@ -44,9 +46,13 @@ export const lockfileScratch = "node_modules/.cache/beep/lockfile"
 const named = S.Record(S.String, S.Unknown)
 
 /**
+ * What in the root's package.json names a file bun reads to resolve
+ *
+ * **Details**
+ *
  * The parts of the root's package.json that point at files bun reads while it resolves.
  *
- * @category schemas
+ * @category models
  */
 export class LockInputs extends S.Class<LockInputs, { readonly brand: unique symbol }>($I.id("LockInputs"))(
   {
@@ -74,8 +80,12 @@ export class LockInputs extends S.Class<LockInputs, { readonly brand: unique sym
   { description: "What in the root's package.json names a file bun reads to resolve" }
 ) {}
 
-/** The encoded value of `LockInputs`, written out. */
 export declare namespace LockInputs {
+  /**
+   * The encoded value of `LockInputs`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly patchedDependencies?: { readonly [x: string]: string }
     readonly overrides?: { readonly [x: string]: unknown }
@@ -85,9 +95,13 @@ export declare namespace LockInputs {
 }
 
 /**
+ * Whether bun.lock holds what every package.json asks
+ *
+ * **Details**
+ *
  * What `deps lockfile` found: bun.lock is current, it is behind, or bun could not resolve it.
  *
- * @category schemas
+ * @category models
  */
 export const LockfileFinding = S.TaggedUnion({
   Current: {
@@ -133,35 +147,79 @@ export const LockfileFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `LockfileFinding`.
- *
- * @category models
- */
 export type LockfileFinding = typeof LockfileFinding.Type
-/** `LockfileFinding` on the wire. */
 export declare namespace LockfileFinding {
+  /**
+   * Narrows `LockfileFinding` to records whose `_tag` is `"Current"`. Read the decoded payload from `manifests`.
+   *
+   * @category models
+   */
   export type Current = Extract<LockfileFinding, { readonly _tag: "Current" }>
+  /**
+   * The wire representation of the `Current` case of `LockfileFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Current {
+    /**
+     * The `Current` case of `LockfileFinding` in its serialized form, with `manifests`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Current"
       readonly manifests: number
     }
   }
+  /**
+   * Narrows `LockfileFinding` to records whose `_tag` is `"Behind"`. Read the decoded payload from `changes`.
+   *
+   * @category models
+   */
   export type Behind = Extract<LockfileFinding, { readonly _tag: "Behind" }>
+  /**
+   * The wire representation of the `Behind` case of `LockfileFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Behind {
+    /**
+     * The `Behind` case of `LockfileFinding` in its serialized form, with `changes`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Behind"
       readonly changes: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `LockfileFinding` to records whose `_tag` is `"Unresolved"`. Read the decoded payload from `output`.
+   *
+   * @category models
+   */
   export type Unresolved = Extract<LockfileFinding, { readonly _tag: "Unresolved" }>
+  /**
+   * The wire representation of the `Unresolved` case of `LockfileFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unresolved {
+    /**
+     * The `Unresolved` case of `LockfileFinding` in its serialized form, with `output`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unresolved"
       readonly output: string
     }
   }
+  /**
+   * The encoded form accepted by the `LockfileFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Current.Encoded | Behind.Encoded | Unresolved.Encoded
 }
 
@@ -169,13 +227,42 @@ export declare namespace LockfileFinding {
  * Every file a set of dependencies names with `file:`, from the root, given the folder of the package.json that
  * holds them.
  *
- * @category rules
+ * @category getters
  */
 export const fileTargets: {
+  /**
+   * Data-last. Ignoring workspace and registry dependencies.
+   *
+   * **Example** (Ignoring workspace and registry dependencies)
+   *
+   * ```ts
+   * import { fileTargets } from "./DepsLockfile.task.ts"
+   * import * as A from "effect/Array"
+   *
+   * const join = (...parts: string[]) => A.join(parts, "/")
+   *
+   * const local = fileTargets("app", join)
+   * local({ core: "workspace:*", tool: "latest" }) // => []
+   * ```
+   */
   (
     dir: string,
     join: (...segments: ReadonlyArray<string>) => string
   ): (dependencies: { readonly [x: string]: unknown }) => ReadonlyArray<string>
+  /**
+   * Data-first. Resolving a local tarball beside the manifest.
+   *
+   * **Example** (Resolving a local tarball beside the manifest)
+   *
+   * ```ts
+   * import { fileTargets } from "./DepsLockfile.task.ts"
+   * import * as A from "effect/Array"
+   *
+   * const join = (...parts: string[]) => A.join(parts, "/")
+   *
+   * fileTargets({ local: "file:lib.tgz", other: "2.0.0" }, "app", join) // => ["app/lib.tgz"]
+   * ```
+   */
   (
     dependencies: { readonly [x: string]: unknown },
     dir: string,
@@ -197,7 +284,7 @@ export const fileTargets: {
 /**
  * The lines of a `git diff` that say what changed: its file headers left out.
  *
- * @category rules
+ * @category getters
  */
 export const changedLines = (diff: string): ReadonlyArray<string> =>
   A.filter(
@@ -211,7 +298,7 @@ export const changedLines = (diff: string): ReadonlyArray<string> =>
 /**
  * Resolves a copy of the manifests and compares the lockfile bun writes with bun.lock.
  *
- * @category rules
+ * @category programs
  */
 export const depsLockfile = Effect.fn("DepsLockfile.depsLockfile")(function* (): Effect.fn.Return<
   ReadonlyArray<LockfileFinding>,

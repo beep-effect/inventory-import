@@ -1,6 +1,6 @@
 /**
- * The two shapes a stage's settings are read through (goals/schema-and-unions, lane l): where a plan reads one setting
- * from, and an env-file line read as its name and value.
+ * Stage plans distinguish settings read from the environment from settings they omit. An environment-file assignment
+ * carries the variable name and its value.
  *
  * @packageDocumentation
  */

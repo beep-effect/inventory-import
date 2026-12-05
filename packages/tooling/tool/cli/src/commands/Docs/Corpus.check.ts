@@ -3,6 +3,8 @@
  * `explorations/` and the root `decisions/` has frontmatter that is a YAML mapping, or none, and no link of its body
  * outside code names a path where nothing is. Each refusal names the file and the line.
  *
+ * **Details**
+ *
  * The lists are `docs graph`'s, taken from the same function (`graphFindings`), so what the check refuses is what the
  * graph prints, word for word. A document with no frontmatter block at all is not refused here: whether it must carry
  * one is a question for a check of its own. A document git lists that cannot be read is printed and refused nothing: its frontmatter and links
@@ -36,10 +38,14 @@ const fileKey = RootPath.pipe(S.annotateKey({ description: "The document, from t
 const lineKey = FileLine.pipe(S.annotateKey({ description: "The line, counted from 1 at the top of the file" }))
 
 /**
+ * Frontmatter that is no YAML mapping or a link to nothing, refused; an unread document; or all held
+ *
+ * **Details**
+ *
  * What `docs check` finds in the corpus: a frontmatter block that is no YAML mapping and a link to a path where nothing
  * is, each refused; a document that could not be read, printed; or that every document holds.
  *
- * @category schemas
+ * @category models
  */
 export const CorpusFinding = S.TaggedUnion({
   NoMapping: {
@@ -94,13 +100,26 @@ export const CorpusFinding = S.TaggedUnion({
   }))
 )
 
-/** The decoded value of `CorpusFinding`. */
 export type CorpusFinding = typeof CorpusFinding.Type
 
-/** `CorpusFinding` and each case, written out. */
 export declare namespace CorpusFinding {
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"NoMapping"`.
+   *
+   * @category models
+   */
   export type NoMapping = Extract<CorpusFinding, { readonly _tag: "NoMapping" }>
+  /**
+   * The wire representation of the `NoMapping` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoMapping {
+    /**
+     * The `NoMapping` case of `CorpusFinding` in its serialized form, with `file`, `line`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoMapping"
       readonly file: string
@@ -108,8 +127,23 @@ export declare namespace CorpusFinding {
       readonly reason: string
     }
   }
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<CorpusFinding, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `CorpusFinding` in its serialized form, with `file`, `line`, `written`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly file: string
@@ -117,22 +151,57 @@ export declare namespace CorpusFinding {
       readonly written: string
     }
   }
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<CorpusFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `CorpusFinding` in its serialized form, with `file`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
       readonly reason: string
     }
   }
+  /**
+   * Narrows `CorpusFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<CorpusFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `CorpusFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `CorpusFinding` in its serialized form, with `documents`, `links`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly documents: number
       readonly links: number
     }
   }
+  /**
+   * The encoded form accepted by the `CorpusFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = NoMapping.Encoded | Missing.Encoded | Unread.Encoded | Held.Encoded
 }
 
@@ -143,7 +212,7 @@ const fail = (text: string): Line => err(`docs:check FAIL  ${text}`)
  * the order `docs graph` lists them; each document that could not be read, printed; and when nothing is refused, that
  * the corpus holds.
  *
- * @category rules
+ * @category getters
  */
 export const corpusFindings = (graph: DocumentGraph): ReadonlyArray<CorpusFinding> => {
   const listed = graphFindings(graph)
@@ -173,7 +242,7 @@ export const corpusFindings = (graph: DocumentGraph): ReadonlyArray<CorpusFindin
 /**
  * Reads the corpus and holds it.
  *
- * @category rules
+ * @category programs
  */
 export const corpusCheck = Effect.fn("Corpus.check")(function* (): Effect.fn.Return<
   ReadonlyArray<CorpusFinding>,

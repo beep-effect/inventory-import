@@ -8,6 +8,8 @@
  * `PageHeaderContent` and `PageHeaderSkeleton`. A component's skeleton is `<Component>Skeleton` in that component's
  * file; a screen's is `<Screen>Skeleton.component.tsx` in the screen's module, exporting `<Screen>Skeleton`.
  *
+ * **Details**
+ *
  * What is read: every `.screen.tsx` and `.component.tsx` git would commit in a UI package's `src/` and in an app's
  * `src/web/` (`internal/uiPackages.ts`, the one answer to which files are UI), `internal/` included; not a test
  * (`isTest`), and not the kit's vendored folders. A `.tsx` of no such ending (the app's entry, a file under
@@ -53,7 +55,11 @@ import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } f
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const componentNamesLedger = ledgerShard("component-names")
 
 /** The standard the law holds, from the root: every sentence points to it. */
@@ -63,7 +69,17 @@ const standard = "docs/standards/building-screens.md"
  * Whether the law reads a file, from the root: a `.screen.tsx` or `.component.tsx` that is a UI file (`isUiFile`, the
  * vendored folders left out) in a package's `src/` or an app's `src/web/`, and not a test.
  *
- * @example componentNamesRead(packages)("packages/catalog/web/src/ItemsPage.screen.tsx") // true
+ * **Example** (Checking the name of a catalog screen)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { componentNamesRead } from "./ComponentNames.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/catalog/web/", layer: "web", folder: "packages/catalog/web/" })
+ * componentNamesRead([ui])("packages/catalog/web/src/ItemsPage.screen.tsx") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const componentNamesRead =
   (packages: ReadonlyArray<UiPackage>) =>
@@ -74,10 +90,14 @@ export const componentNamesRead =
     A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
+ * A screen declares one component named for its stem and a component file's exports start with its stem, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws component-names` finds: nothing; a refusal and each place, with its component and fault; a listed file
  * whose number moved; what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const ComponentNamesFinding = S.TaggedUnion({
   Clean: {
@@ -133,19 +153,14 @@ export const ComponentNamesFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `ComponentNamesFinding`.
- *
- * @category models
- */
 export type ComponentNamesFinding = typeof ComponentNamesFinding.Type
 
-/**
- * The encoded value of `ComponentNamesFinding`, written out.
- *
- * @category models
- */
 export declare namespace ComponentNamesFinding {
+  /**
+   * The encoded form accepted by the `ComponentNamesFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -285,7 +300,7 @@ const placesIn = Effect.fn("ComponentNames.placesIn")(function* (
  * Reads every `.screen.tsx` and `.component.tsx` of the UI packages' source git would commit, from the repository's
  * root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const componentNames = Effect.fn("ComponentNames.componentNames")(function* (): Effect.fn.Return<
   ReadonlyArray<ComponentNamesFinding>,

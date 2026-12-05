@@ -1,9 +1,6 @@
 /**
- * The test of `types-compression/01-a-node-handler.patch`. Without the patch `@types/compression` says the middleware
- * is Express's `RequestHandler`, whose request and response carry Express's own members, so handing it to a server
- * that gives it Node's request and response (Vite's Connect, in `apps/inventory/vite.config.ts`) is a type error
- * (TS2345) though the middleware reads nothing of Express's. With the patch it is a handler of Node's request and
- * response, which Express's handlers are too.
+ * Checks that the compression middleware accepts Node’s request and response, as supplied by Vite’s Connect server.
+ * Requiring Express-specific members causes TypeScript to reject that call with TS2345.
  *
  * @packageDocumentation
  */

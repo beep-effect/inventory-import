@@ -4,6 +4,8 @@
  * by its `//#` and `#`, and an input by its `$TURBO_DEFAULT$`, `$TURBO_ROOT$/` and `!`. Each is a union here, told
  * apart with its `.match` and `.guards`.
  *
+ * **Details**
+ *
  * The one thing not to break: encoding gives back the text as turbo reads it, so a name or an input written again is
  * the one that was read.
  *
@@ -22,10 +24,16 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * The task a turbo.json key names
+ *
+ * **Details**
+ *
  * A task of a `turbo.json`, as its key names it: a root task (`//#name`), one package's task (`package#task`), or a
  * task every package that has it runs (`task`).
  *
- * @category schemas
+ * A task a `turbo.json` key names.
+ *
+ * @category models
  */
 export const TurboTask = S.TaggedUnion({
   Root: { name: S.String.pipe(S.annotateKey({ description: "The root task's name, after //#" })) },
@@ -36,33 +44,81 @@ export const TurboTask = S.TaggedUnion({
   Every: { task: S.String.pipe(S.annotateKey({ description: "The task, run in every package that has it" })) }
 }).pipe($I.annotate("TurboTask", { description: "The task a turbo.json key names" }))
 
-/** A task a `turbo.json` key names. */
 export type TurboTask = typeof TurboTask.Type
 
-/** The encoded value of `TurboTask`, written out. */
 export declare namespace TurboTask {
+  /**
+   * Narrows `TurboTask` to records whose `_tag` is `"Root"`. Read the decoded payload from `name`.
+   *
+   * @category models
+   */
   export type Root = Extract<TurboTask, { readonly _tag: "Root" }>
+  /**
+   * The wire representation of the `Root` case of `TurboTask` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Root {
+    /**
+     * The `Root` case of `TurboTask` in its serialized form, with `name`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Root"
       readonly name: string
     }
   }
+  /**
+   * Narrows `TurboTask` to records whose `_tag` is `"InPackage"`.
+   *
+   * @category models
+   */
   export type InPackage = Extract<TurboTask, { readonly _tag: "InPackage" }>
+  /**
+   * The wire representation of the `InPackage` case of `TurboTask` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace InPackage {
+    /**
+     * The `InPackage` case of `TurboTask` in its serialized form, with `package`, `task`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "InPackage"
       readonly package: string
       readonly task: string
     }
   }
+  /**
+   * Narrows `TurboTask` to records whose `_tag` is `"Every"`. Read the decoded payload from `task`.
+   *
+   * @category models
+   */
   export type Every = Extract<TurboTask, { readonly _tag: "Every" }>
+  /**
+   * The wire representation of the `Every` case of `TurboTask` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Every {
+    /**
+     * The `Every` case of `TurboTask` in its serialized form, with `task`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Every"
       readonly task: string
     }
   }
+  /**
+   * The encoded form accepted by the `TurboTask` schema.
+   *
+   * @category models
+   */
   export type Encoded = Root.Encoded | InPackage.Encoded | Every.Encoded
 }
 
@@ -78,9 +134,13 @@ const taskOf = (key: string): TurboTask => {
 }
 
 /**
+ * A turbo.json task key, read into the task it names
+ *
+ * **Details**
+ *
  * A `turbo.json` task key read into the task it names. Every key names one, so it always decodes.
  *
- * @category schemas
+ * @category models
  */
 export const TurboTaskKey = S.String.pipe(
   S.decodeTo(S.toType(TurboTask), {
@@ -99,19 +159,28 @@ export const TurboTaskKey = S.String.pipe(
   }))
 )
 
-/** The decoded value of `TurboTaskKey`. */
 export type TurboTaskKey = typeof TurboTaskKey.Type
 
-/** The encoded value of `TurboTaskKey`, written out. */
 export declare namespace TurboTaskKey {
+  /**
+   * The encoded value of `TurboTaskKey`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The files an input of a turbo task names
+ *
+ * **Details**
+ *
  * What an input of a turbo task reads: every file of the package (`$TURBO_DEFAULT$`), a glob from the repository's
  * root (`$TURBO_ROOT$/…`), or a glob from the package.
  *
- * @category schemas
+ * The files an input of a turbo task names.
+ *
+ * @category models
  */
 export const TurboGlob = S.TaggedUnion({
   Default: {},
@@ -129,64 +198,151 @@ export const TurboGlob = S.TaggedUnion({
   }))
 )
 
-/** The files an input of a turbo task names. */
 export type TurboGlob = typeof TurboGlob.Type
 
-/** The encoded value of `TurboGlob`, written out. */
 export declare namespace TurboGlob {
+  /**
+   * Narrows `TurboGlob` to records whose `_tag` is `"Default"`.
+   *
+   * @category models
+   */
   export type Default = Extract<TurboGlob, { readonly _tag: "Default" }>
+  /**
+   * The wire representation of the `Default` case of `TurboGlob` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Default {
+    /**
+     * The `Default` case of `TurboGlob` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Default"
     }
   }
+  /**
+   * Narrows `TurboGlob` to records whose `_tag` is `"FromRoot"`. Read the decoded payload from `glob`.
+   *
+   * @category models
+   */
   export type FromRoot = Extract<TurboGlob, { readonly _tag: "FromRoot" }>
+  /**
+   * The wire representation of the `FromRoot` case of `TurboGlob` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace FromRoot {
+    /**
+     * The `FromRoot` case of `TurboGlob` in its serialized form, with `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "FromRoot"
       readonly glob: string
     }
   }
+  /**
+   * Narrows `TurboGlob` to records whose `_tag` is `"Local"`. Read the decoded payload from `glob`.
+   *
+   * @category models
+   */
   export type Local = Extract<TurboGlob, { readonly _tag: "Local" }>
+  /**
+   * The wire representation of the `Local` case of `TurboGlob` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Local {
+    /**
+     * The `Local` case of `TurboGlob` in its serialized form, with `glob`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Local"
       readonly glob: string
     }
   }
+  /**
+   * The encoded form accepted by the `TurboGlob` schema.
+   *
+   * @category models
+   */
   export type Encoded = Default.Encoded | FromRoot.Encoded | Local.Encoded
 }
 
 /**
+ * An input of a turbo task
+ *
+ * **Details**
+ *
  * An input of a turbo task: the files it reads, or (written after a `!`) the files it takes out of what the others
  * read.
  *
- * @category schemas
+ * An input of a turbo task.
+ *
+ * @category models
  */
 export const TurboInput = S.TaggedUnion({
   Reads: { files: TurboGlob.pipe(S.annotateKey({ description: "The files the input reads" })) },
   TakesOut: { files: TurboGlob.pipe(S.annotateKey({ description: "The files the input takes out" })) }
 }).pipe($I.annotate("TurboInput", { description: "An input of a turbo task" }))
 
-/** An input of a turbo task. */
 export type TurboInput = typeof TurboInput.Type
 
-/** The encoded value of `TurboInput`, written out. */
 export declare namespace TurboInput {
+  /**
+   * Narrows `TurboInput` to records whose `_tag` is `"Reads"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Reads = Extract<TurboInput, { readonly _tag: "Reads" }>
+  /**
+   * The wire representation of the `Reads` case of `TurboInput` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reads {
+    /**
+     * The `Reads` case of `TurboInput` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reads"
       readonly files: TurboGlob.Encoded
     }
   }
+  /**
+   * Narrows `TurboInput` to records whose `_tag` is `"TakesOut"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type TakesOut = Extract<TurboInput, { readonly _tag: "TakesOut" }>
+  /**
+   * The wire representation of the `TakesOut` case of `TurboInput` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace TakesOut {
+    /**
+     * The `TakesOut` case of `TurboInput` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakesOut"
       readonly files: TurboGlob.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `TurboInput` schema.
+   *
+   * @category models
+   */
   export type Encoded = Reads.Encoded | TakesOut.Encoded
 }
 
@@ -203,10 +359,14 @@ const globOf = (glob: string): TurboGlob =>
       : TurboGlob.cases.Local.make({ glob })
 
 /**
+ * An input of a turbo task, read into what it does
+ *
+ * **Details**
+ *
  * An input of a turbo task as `turbo.json` writes it, read into what it does. Every string is an input, so it always
  * decodes.
  *
- * @category schemas
+ * @category models
  */
 export const TurboInputText = S.String.pipe(
   S.decodeTo(S.toType(TurboInput), {
@@ -229,18 +389,21 @@ export const TurboInputText = S.String.pipe(
   }))
 )
 
-/** The decoded value of `TurboInputText`. */
 export type TurboInputText = typeof TurboInputText.Type
 
-/** The encoded value of `TurboInputText`, written out. */
 export declare namespace TurboInputText {
+  /**
+   * The encoded value of `TurboInputText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * The name of the root task a `turbo.json` key names (`//#name`), or nothing for a package's task.
  *
- * @category rules
+ * @category getters
  */
 export const rootTaskOf = (key: string): O.Option<string> =>
   O.map(O.filter(TurboTaskKey.decodeOption(key), TurboTask.guards.Root), ({ name }) => name)
@@ -249,7 +412,7 @@ export const rootTaskOf = (key: string): O.Option<string> =>
  * The name of the task every package that has it runs (`name`, no `//#` and no `#`), or nothing for a root task or one
  * package's.
  *
- * @category rules
+ * @category getters
  */
 export const everyTaskOf = (key: string): O.Option<string> =>
   O.map(O.filter(TurboTaskKey.decodeOption(key), TurboTask.guards.Every), ({ task }) => task)
@@ -257,7 +420,7 @@ export const everyTaskOf = (key: string): O.Option<string> =>
 /**
  * A task's name without where it runs: `//#words:check` and `@beep/repo-cli#words:check` are both `words:check`.
  *
- * @category rules
+ * @category getters
  */
 export const taskNameOf = (key: string): string =>
   O.match(TurboTaskKey.decodeOption(key), {
@@ -272,6 +435,8 @@ export const taskNameOf = (key: string): string =>
 /**
  * Package scripts for extracting and checking documentation in a TypeScript workspace: the model, and every
  * documentation law's findings of the package in one start of the CLI (`doc-findings`).
+ *
+ * @category constants
  */
 export const docPackageScripts = {
   "doc-findings": "beep-cli laws doc-findings",
@@ -279,22 +444,40 @@ export const docPackageScripts = {
   "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs"
 }
 
-/** The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts). */
+/**
+ * The package whose `turbo.json` declares the laws, which left the root (goals/root-scripts).
+ *
+ * @category constants
+ */
 export const lawPackage = "@beep/repo-cli"
 
-/** A workspace documentation ledger check runs in the tooling package after all finding producers. */
+/**
+ * A workspace documentation ledger check runs in the tooling package after all finding producers.
+ *
+ * @category predicates
+ */
 export const isDocLedgerTask = (key: string): boolean => key === `${lawPackage}#doc-ledgers:check`
 
-/** That package's folder, from the root. */
+/**
+ * That package's folder, from the root.
+ *
+ * @category constants
+ */
 export const lawPackageDir = "packages/tooling/tool/cli"
 
 /**
  * The laws a package's `turbo.json` declares: each task its keys name for every package (`name`) that the root's keys
  * do not, so a task that only extends the root's (`test`) is not one. Both are given as the keys are written.
  *
- * @example lawsOf({ root: ["check", "test"], own: ["test", "words:check"] }) // ["words:check"]
+ * **Example** (Selecting package laws absent from the root scripts)
  *
- * @category rules
+ * ```ts
+ * import { lawsOf } from "./Turbo.schema.ts"
+ *
+ * lawsOf({ root: ["check", "test"], own: ["test", "words:check"] }) // => ["words:check"]
+ * ```
+ *
+ * @category getters
  */
 export const lawsOf = (keys: {
   readonly root: ReadonlyArray<string>

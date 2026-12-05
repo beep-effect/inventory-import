@@ -933,6 +933,14 @@ const runCeiling = 16
  * past 4 GiB, and 16 CPUs; turbo starts about the square root of that, and each vitest run shares the rest. A 12-CPU
  * host with 48 GiB gives 3 tasks and 3 workers.
  *
+ * **Example** (Sizing workers from CPU and memory limits)
+ *
+ * ```ts
+ * import { derivedWidths } from "./HostBudget.schema.ts"
+ *
+ * derivedWidths({ cpus: 12, memoryBytes: 48 * 1024 ** 3 }) // => { turbo: 3, vitest: 3 }
+ * ```
+ *
  * @category getters
  */
 export const derivedWidths = (host: { readonly cpus: number; readonly memoryBytes: number }) => {

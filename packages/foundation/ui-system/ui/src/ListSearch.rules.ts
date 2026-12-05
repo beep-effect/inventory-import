@@ -76,7 +76,11 @@ const matchTokens: {
   }
 )
 
-/** Matches each query word against the visible, searchable cells of a held list. */
+/**
+ * Matches each query word against the visible, searchable cells of a held list.
+ *
+ * @category predicates
+ */
 export const everyWord = Object.assign(matchTokens, {
   resolveFilterValue: (value: unknown) => Result.getOrThrowWith(SearchTokens.decodeUnknownResult(value), identity)
 })

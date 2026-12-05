@@ -17,7 +17,15 @@ import { Entry } from "./Entry.value.ts"
 
 const { id, prompt, answeredBy, note, applied } = Entry.fields
 
-/** The fields known when a request finishes. A failed request always gives the person a reason. */
+/**
+ * One newly answered table-assistant request
+ *
+ * **Details**
+ *
+ * The fields known when a request finishes. A failed request always gives the person a reason.
+ *
+ * @category models
+ */
 export const NewEntry = S.TaggedUnion({
   Applied: { id, prompt, answeredBy, note, applied },
   Refused: { id, prompt, answeredBy, note, reason: S.String },
@@ -56,7 +64,11 @@ export declare namespace NewEntry {
     | { readonly _tag: "Failed"; readonly id: string; readonly prompt: string; readonly reason: string }
 }
 
-/** The version 2 record written for a newly answered request. */
+/**
+ * The version 2 record written for a newly answered request.
+ *
+ * @category converting
+ */
 export const savedEntry: (entry: NewEntry) => Entry = NewEntry.match({
   Applied: ({ id, prompt, answeredBy, note, applied }) =>
     Entry.make({ id, prompt, answeredBy, note, applied, outcome: "Applied", reason: O.none() }),

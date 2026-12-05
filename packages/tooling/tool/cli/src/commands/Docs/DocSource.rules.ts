@@ -17,7 +17,10 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
@@ -28,6 +31,24 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
+
+import type {
+  DocAnnotations,
+  DocApi,
+  DocBucket,
+  DocDiagnostic,
+  DocForm,
+  DocLink,
+  DocLinkSymbol,
+  DocModule,
+  DocOverload,
+  DocRange,
+  DocScope,
+  DocSeeTag,
+  DocTwin,
+  DocTwinForm
+} from "@beep/doc-model/DocModel.schema"
+import { DocCategory, DocLinkResolution } from "@beep/doc-model/DocModel.schema"
 
 import { memberOverloads } from "../Laws/DocOverloads.check.ts"
 import type { BlockProblem } from "./DocBlock.rules.ts"
@@ -44,23 +65,6 @@ import {
 } from "./DocFacets.rules.ts"
 import type { WrittenLink } from "./DocLinks.rules.ts"
 import { isUrlTarget, writtenLink, writtenLinks } from "./DocLinks.rules.ts"
-import type {
-  DocAnnotations,
-  DocApi,
-  DocBucket,
-  DocDiagnostic,
-  DocForm,
-  DocLink,
-  DocLinkSymbol,
-  DocModule,
-  DocOverload,
-  DocRange,
-  DocScope,
-  DocSeeTag,
-  DocTwin,
-  DocTwinForm
-} from "./DocModel.schema.ts"
-import { DocCategory, DocLinkResolution } from "./DocModel.schema.ts"
 
 /**
  * What a file is read against: the repository's root, the file from it, its module's import path, whether its
@@ -96,6 +100,8 @@ export interface SourceReading {
  */
 export interface FingerprintSource {
   readonly id: string
+  readonly reviewCategory: boolean
+  readonly categoryMissing: boolean
   readonly alias: O.Option<string>
   readonly file: string
   readonly code: string
@@ -225,19 +231,19 @@ const isLinkNode = (node: ts.Node): node is LinkNode =>
 
 // Every link node of a block, and whether a `@see` tag holds it.
 const linkNodesOf = (doc: ts.JSDoc): ReadonlyArray<FoundLink> => {
-  let found = A.empty<FoundLink>()
+  let found = Chunk.empty<FoundLink>()
   const visit =
     (inSee: boolean) =>
     (node: ts.Node): undefined => {
       if (isLinkNode(node)) {
-        found = A.append(found, { node, inSee })
+        found = Chunk.append(found, { node, inSee })
         return undefined
       }
       ts.forEachChild(node, visit(inSee || ts.isJSDocSeeTag(node)))
       return undefined
     }
   ts.forEachChild(doc, visit(false))
-  return found
+  return Chunk.toReadonlyArray(found)
 }
 
 // The symbol a link's name means, through an import alias to the declaration it names.
@@ -376,68 +382,63 @@ const blockOf =
     ]
     const inFence = (node: LinkNode): boolean =>
       A.some(fences, ([start, end]) => node.pos - doc.pos >= start && node.pos - doc.pos < end)
-    let diagnostics = A.map(reading.problems, (found: BlockProblem) =>
+    const problems = A.map(reading.problems, (found: BlockProblem) =>
       diagnostic(found.code)(found.message)([doc.pos + found.range[0], doc.pos + found.range[1]])
     )
-    const read = A.getSomes(
-      A.map(
-        A.filter(linkNodesOf(doc), (found) => !inFence(found.node)),
-        (found) => {
-          const written = writtenLink(linkSource(Str.slice(found.node.pos, found.node.end)(text)))
-          const range: DocRange.Encoded = [found.node.pos, found.node.end]
-          if (Str.isEmpty(written.target)) {
-            diagnostics = A.append(
-              diagnostics,
-              diagnostic("malformed-link")(`Malformed JSDoc inline link: ${written.raw}`)(range)
-            )
-            return O.none()
+    const links = A.map(
+      A.filter(linkNodesOf(doc), (found) => !inFence(found.node)),
+      (found) => {
+        const written = writtenLink(linkSource(Str.slice(found.node.pos, found.node.end)(text)))
+        const range: DocRange.Encoded = [found.node.pos, found.node.end]
+        if (Str.isEmpty(written.target)) {
+          return {
+            diagnostic: O.some(diagnostic("malformed-link")(`Malformed JSDoc inline link: ${written.raw}`)(range)),
+            link: O.none()
           }
-          if (isUrlTarget(written.target)) {
-            diagnostics = A.append(
-              diagnostics,
-              diagnostic("url-link")(`JSDoc inline link must target a TypeScript symbol: ${written.raw}`)(range)
-            )
-            return O.none()
-          }
-          const symbol = linkSymbol(link)({ node: found.node, target: written.target })
-          if (O.isNone(symbol)) {
-            diagnostics = A.append(
-              diagnostics,
-              diagnostic("unresolved-link")(`Unresolved JSDoc inline link: ${written.raw}`)(range)
-            )
-          }
-          return O.some({ found, read: { written, node: found.node, symbol } })
         }
-      )
+        if (isUrlTarget(written.target)) {
+          return {
+            diagnostic: O.some(
+              diagnostic("url-link")(`JSDoc inline link must target a TypeScript symbol: ${written.raw}`)(range)
+            ),
+            link: O.none()
+          }
+        }
+        const symbol = linkSymbol(link)({ node: found.node, target: written.target })
+        return {
+          diagnostic: O.isNone(symbol)
+            ? O.some(diagnostic("unresolved-link")(`Unresolved JSDoc inline link: ${written.raw}`)(range))
+            : O.none(),
+          link: O.some({ found, read: { written, node: found.node, symbol } })
+        }
+      }
     )
+    const diagnostics = A.appendAll(problems, A.getSomes(A.map(links, (link) => link.diagnostic)))
+    const read = A.getSomes(A.map(links, (link) => link.link))
     const inline = A.map(
       A.filter(read, (entry) => !entry.found.inSee),
       (entry) => docLink(entry.read)
     )
     // A `@see` tag's links are read from its text, then tied in order to the link nodes the checker read in the tags.
     const seeRead = A.filter(read, (entry) => entry.found.inSee)
-    const used = MutableHashSet.empty<number>()
-    const see = A.map(reading.see, (seeText): DocSeeTag.Encoded => ({
-      text: seeText,
-      links: A.getSomes(
-        A.map(
-          A.filter(writtenLinks(seeText), (written) => !isUrlTarget(written.target) && Str.isNonEmpty(written.target)),
-          (written) =>
-            O.map(
-              A.findFirst(
-                seeRead,
-                (entry) =>
-                  linkKey(entry.read.written.raw) === linkKey(written.raw) &&
-                  !MutableHashSet.has(used, entry.read.node.pos)
-              ),
-              (entry) => {
-                MutableHashSet.add(used, entry.read.node.pos)
-                return docLink(entry.read)
-              }
-            )
-        )
+    const [, see] = A.mapAccum(reading.see, HashSet.empty<number>(), (used, seeText) => {
+      const [seen, links] = A.mapAccum(
+        A.filter(writtenLinks(seeText), (written) => !isUrlTarget(written.target) && Str.isNonEmpty(written.target)),
+        used,
+        (used, written) => {
+          const entry = A.findFirst(
+            seeRead,
+            (entry) =>
+              linkKey(entry.read.written.raw) === linkKey(written.raw) && !HashSet.has(used, entry.read.node.pos)
+          )
+          return O.match(entry, {
+            onNone: () => [used, O.none<DocLink.Encoded>()] as const,
+            onSome: (entry) => [HashSet.add(used, entry.read.node.pos), O.some(docLink(entry.read))] as const
+          })
+        }
       )
-    }))
+      return [seen, { text: seeText, links: A.getSomes(links) } satisfies DocSeeTag.Encoded]
+    })
     return { block: { raw, range: [doc.pos, doc.end], reading, see, links: inline }, diagnostics }
   }
 
@@ -711,56 +712,50 @@ const twinFlags = ts.TypeFormatFlags.UseSingleQuotesForStringLiteralType
 // namespace's declarations keep their records, inside the value's name.
 const mergeTwins = (input: {
   readonly apis: ReadonlyArray<DocApi.Encoded>
-  readonly holders: MutableHashMap.MutableHashMap<string, number>
+  readonly holders: HashMap.HashMap<string, number>
   readonly twinCandidates: ReadonlyArray<TwinCandidate>
   readonly checker: ts.TypeChecker
 }): ReadonlyArray<DocApi.Encoded> => {
-  const folded = A.filter(input.twinCandidates, (candidate) => MutableHashMap.has(input.holders, candidate.binding))
+  const folded = A.filter(input.twinCandidates, (candidate) => HashMap.has(input.holders, candidate.binding))
   if (A.isReadonlyArrayEmpty(folded)) return input.apis
-  const dropped = MutableHashSet.fromIterable(A.map(folded, (candidate) => candidate.index))
-  const twinsOf = MutableHashMap.empty<number, ReadonlyArray<DocTwin.Encoded>>()
-  A.forEach(folded, (candidate) =>
-    A.forEach(
-      O.toArray(
-        O.flatMap(MutableHashMap.get(input.holders, candidate.binding), (holder) =>
-          O.map(A.get(input.apis, candidate.index), (record) => ({ holder, record }))
-        )
-      ),
-      ({ holder, record }) => {
-        const twin: DocTwin.Encoded = {
-          form: candidate.form,
-          signature:
-            candidate.form === "Namespace" ||
-            !(ts.isInterfaceDeclaration(candidate.node) || ts.isTypeAliasDeclaration(candidate.node))
-              ? null
-              : input.checker.typeToString(
-                  input.checker.getTypeAtLocation(candidate.node.name),
-                  candidate.node,
-                  twinFlags
-                ),
-          source: {
-            file: record.source.file,
-            path: [...candidate.sourcePath, candidate.name],
-            range: record.source.range
-          },
-          hasBlock: O.isSome(declarationDoc(candidate.node))
+  const dropped = HashSet.fromIterable(A.map(folded, (candidate) => candidate.index))
+  const twins = A.getSomes(
+    A.map(folded, (candidate) =>
+      O.map(
+        O.all({ holder: HashMap.get(input.holders, candidate.binding), record: A.get(input.apis, candidate.index) }),
+        ({ holder, record }) => {
+          const twin: DocTwin.Encoded = {
+            form: candidate.form,
+            signature:
+              candidate.form === "Namespace" ||
+              !(ts.isInterfaceDeclaration(candidate.node) || ts.isTypeAliasDeclaration(candidate.node))
+                ? null
+                : input.checker.typeToString(
+                    input.checker.getTypeAtLocation(candidate.node.name),
+                    candidate.node,
+                    twinFlags
+                  ),
+            source: {
+              file: record.source.file,
+              path: [...candidate.sourcePath, candidate.name],
+              range: record.source.range
+            },
+            hasBlock: O.isSome(declarationDoc(candidate.node))
+          }
+          return { holder, twin }
         }
-        MutableHashMap.set(
-          twinsOf,
-          holder,
-          A.append(
-            O.getOrElse(MutableHashMap.get(twinsOf, holder), () => A.empty<DocTwin.Encoded>()),
-            twin
-          )
-        )
-      }
+      )
     )
   )
+  const twinsOf = R.map(
+    A.groupBy(twins, ({ holder }) => `${holder}`),
+    (twins) => A.map(twins, ({ twin }) => twin)
+  )
   return A.filterMap(input.apis, (api, index) =>
-    MutableHashSet.has(dropped, index)
+    HashSet.has(dropped, index)
       ? Result.failVoid
       : Result.succeed(
-          O.match(MutableHashMap.get(twinsOf, index), { onNone: () => api, onSome: (twins) => ({ ...api, twins }) })
+          O.match(R.get(twinsOf, `${index}`), { onNone: () => api, onSome: (twins) => ({ ...api, twins }) })
         )
   )
 }
@@ -768,23 +763,38 @@ const mergeTwins = (input: {
 // Include the tree's structure as well as its literal tokens. Comments and spacing leave it alone, but a
 // newline that changes automatic semicolon insertion changes the tree, and spaces in a literal stay meaningful.
 const codeText = (node: ts.Node): string => {
-  const parts = A.empty<string>()
   const source = node.getSourceFile()
-  const visit = (child: ts.Node): void => {
-    if (ts.isJSDoc(child) || child.getWidth(source) === 0) return
-    const children = child.getChildren(source)
-    if (A.isReadonlyArrayEmpty(children)) {
-      const token = child.getText(source)
-      parts.push(`${child.kind}:${token.length}:${token}`)
-      return
+  function* parts(): Generator<string> {
+    type Frame = { readonly nodes: Iterator<ts.Node>; readonly close: string }
+    const stack: Array<Frame> = [{ nodes: [node][Symbol.iterator](), close: "" }]
+    let current = stack[0]
+    while (current !== undefined) {
+      const next = current.nodes.next()
+      if (next.done === true) {
+        yield current.close
+        stack.pop()
+        current = stack[stack.length - 1]
+        continue
+      }
+      const child = next.value
+      if (ts.isJSDoc(child) || child.getWidth(source) === 0) continue
+      const children = child.getChildren(source)
+      if (A.isReadonlyArrayEmpty(children)) {
+        const token = child.getText(source)
+        yield `${child.kind}:${token.length}:${token}`
+        continue
+      }
+      yield `${child.kind}(`
+      current = { nodes: children[Symbol.iterator](), close: ")" }
+      stack.push(current)
     }
-    parts.push(`${child.kind}(`)
-    A.forEach(children, visit)
-    parts.push(")")
   }
-  visit(node)
-  return A.join(parts, "")
+  return A.join(A.fromIterable(parts()), "")
 }
+
+const needsCategoryReview = (api: DocApi.Encoded): boolean =>
+  api.scope !== "Member" &&
+  (api.category?.from === "Written" || (api.category === null && (api.form === "Function" || api.form === "Dual")))
 
 /**
  * The records of one source file and what is wrong in its blocks and links, read from its syntax tree and its
@@ -800,7 +810,7 @@ export const readSource = (input: {
   const { context, sourceFile } = input
   const link: LinkContext = { context, sourceFile }
   const make = recordOf(context)
-  let apis = A.empty<DocApi.Encoded>()
+  let apis = Chunk.empty<DocApi.Encoded>()
   const fingerprintSources = MutableHashMap.empty<string, FingerprintSource>()
   const capture = (site: {
     readonly api: DocApi.Encoded
@@ -812,6 +822,8 @@ export const readSource = (input: {
     if (input.captureFingerprints !== true || MutableHashMap.has(fingerprintSources, site.api.id)) return
     MutableHashMap.set(fingerprintSources, site.api.id, {
       id: site.api.id,
+      reviewCategory: needsCategoryReview(site.api),
+      categoryMissing: site.api.category === null,
       alias: site.alias === true ? O.some(site.api.apiName) : O.none(),
       file: context.file,
       code: A.join([site.prefix ?? "", ...A.map(site.code, codeText)], "\u0000"),
@@ -824,33 +836,33 @@ export const readSource = (input: {
       line: sourceFile.getLineAndCharacterOfPosition(site.api.source.range[0]).line + 1
     })
   }
-  let diagnostics = A.empty<DocDiagnostic.Encoded>()
+  let diagnostics = Chunk.empty<DocDiagnostic.Encoded>()
   const blocks = MutableHashMap.empty<number, Block>()
   const read = (doc: O.Option<ts.JSDoc>): O.Option<Block> =>
     O.map(doc, (found) =>
       O.getOrElse(MutableHashMap.get(blocks, found.pos), () => {
         const result = blockOf(link)(found)
-        diagnostics = A.appendAll(diagnostics, result.diagnostics)
+        diagnostics = Chunk.appendAll(diagnostics, Chunk.fromIterable(result.diagnostics))
         MutableHashMap.set(blocks, found.pos, result.block)
         return result.block
       })
     )
   const signatures = MutableHashSet.empty<number>()
-  let signatureLinks = A.empty<DocLink.Encoded>()
+  let signatureLinks = Chunk.empty<DocLink.Encoded>()
   const readSignature = (node: ts.Node): void => {
     if (node.getSourceFile() !== sourceFile || MutableHashSet.has(signatures, node.pos)) return
     MutableHashSet.add(signatures, node.pos)
     const block = read(declarationDoc(node))
     if (O.isSome(block))
-      signatureLinks = A.appendAll(signatureLinks, [
-        ...block.value.links,
-        ...A.flatMap(block.value.see, (see) => see.links)
-      ])
+      signatureLinks = Chunk.appendAll(
+        signatureLinks,
+        Chunk.fromIterable([...block.value.links, ...A.flatMap(block.value.see, (see) => see.links)])
+      )
   }
   // The value of each name a `const` or a class declares, by its record's place, and each type, interface and
   // namespace at the root that may be a twin of one.
-  const holders = MutableHashMap.empty<string, number>()
-  let twinCandidates = A.empty<TwinCandidate>()
+  let holders = HashMap.empty<string, number>()
+  let twinCandidates = Chunk.empty<TwinCandidate>()
   const trackTwin =
     (root: Root) =>
     ({
@@ -861,9 +873,9 @@ export const readSource = (input: {
       readonly sourcePath: ReadonlyArray<string | number>
     }): void => {
       const index = apis.length - 1
-      if (root.twin === "Holds") MutableHashMap.set(holders, binding, index)
+      if (root.twin === "Holds") holders = HashMap.set(holders, binding, index)
       else if (root.twin !== "None") {
-        twinCandidates = A.append(twinCandidates, {
+        twinCandidates = Chunk.append(twinCandidates, {
           index,
           name: root.name,
           binding,
@@ -915,11 +927,15 @@ export const readSource = (input: {
         if (incomplete && O.isSome(of.dual)) {
           const site = of.dual.value
           const at = diagnostic("dual-overload")
-          diagnostics = [
-            ...diagnostics,
-            ...(site.lead === null ? [at(`${site.name}: The dual needs a shared block with a lead`)(site.range)] : []),
-            at(`${site.name}: Declare the data-first and data-last overloads with their blocks`)(site.range)
-          ]
+          diagnostics = Chunk.appendAll(
+            diagnostics,
+            Chunk.fromIterable([
+              ...(site.lead === null
+                ? [at(`${site.name}: The dual needs a shared block with a lead`)(site.range)]
+                : []),
+              at(`${site.name}: Declare the data-first and data-last overloads with their blocks`)(site.range)
+            ])
+          )
         }
         const form: DocForm.Encoded =
           found.form === "Dual" && (incomplete || O.isNone(of.dual)) ? "Function" : found.form
@@ -962,7 +978,7 @@ export const readSource = (input: {
     A.forEach(owner.members, (member, index) => {
       const memberPath = A.append(owner.memberPath, member.name)
       const sourcePath = [...owner.sourcePath, "members", index]
-      apis = A.append(
+      apis = Chunk.append(
         apis,
         make({
           scope: "Member",
@@ -1013,7 +1029,7 @@ export const readSource = (input: {
             facets({ nameNode: root.nameNode, declaration, dual: O.some({ name: root.name, range, lead }) })
         })
       })
-      apis = A.append(apis, api)
+      apis = Chunk.append(apis, api)
       if (input.captureFingerprints === true) {
         const declaration = O.getOrElse(root.declaration, () => root.docHost)
         const local = declaration.getSourceFile() === sourceFile
@@ -1070,9 +1086,9 @@ export const readSource = (input: {
       block,
       facets: { ...noFacets, form: O.some("Namespace") }
     })
-    apis = A.append(apis, api)
+    apis = Chunk.append(apis, api)
     capture({ api, block, code: [namespace.node] })
-    twinCandidates = A.append(twinCandidates, {
+    twinCandidates = Chunk.append(twinCandidates, {
       index: apis.length - 1,
       name: namespace.node.name.text,
       binding: apiName,
@@ -1142,7 +1158,7 @@ export const readSource = (input: {
           block,
           facets: { ...noFacets, form: O.some("Namespace") }
         })
-        apis = A.append(apis, api)
+        apis = Chunk.append(apis, api)
         capture({ api, block, code: [statement] })
         namespaceIndex += 1
         return
@@ -1179,7 +1195,7 @@ export const readSource = (input: {
       return
     }
     if (ts.isEnumDeclaration(statement)) {
-      diagnostics = A.append(diagnostics, diagnostic("enum")("Enums are not allowed")(rangeOf(statement)))
+      diagnostics = Chunk.append(diagnostics, diagnostic("enum")("Enums are not allowed")(rangeOf(statement)))
       return
     }
     if (ts.isFunctionDeclaration(statement) && statement.name !== undefined) {
@@ -1197,9 +1213,14 @@ export const readSource = (input: {
     checker: context.checker,
     readSignature
   })
-  const merged = mergeTwins({ apis, holders, twinCandidates, checker: context.checker })
+  const merged = mergeTwins({
+    apis: Chunk.toReadonlyArray(apis),
+    holders,
+    twinCandidates: Chunk.toReadonlyArray(twinCandidates),
+    checker: context.checker
+  })
   return {
-    module: { ...moduleParts, signatureLinks },
+    module: { ...moduleParts, signatureLinks: Chunk.toReadonlyArray(signatureLinks) },
     apis: merged,
     fingerprintSources:
       input.captureFingerprints === true
@@ -1271,8 +1292,8 @@ const opens =
   }
 
 /**
- * A source file's module: its import path, its package's name followed by the file's path under `src/` without its
- * extension (a folder for an `index`), and whether the package's `exports` open that path onto the file.
+ * A source file's module and whether the package exports it. Prefer the path matching the source stem, then an
+ * exact export alias. An internal module keeps its source stem.
  *
  * @category getters
  */
@@ -1284,8 +1305,20 @@ export const moduleOf = (input: {
   const bare = Str.replace(/\.tsx?$/, "")(input.underSrc)
   const subpath = bare === "index" ? "" : Str.replace(/\/index$/, "")(bare)
   const exportKey = Str.isEmpty(subpath) ? "." : `./${subpath}`
-  const exported = O.exists(exportEntry(input.exports)(exportKey), (entry) =>
-    opens({ target: `./src/${input.underSrc}`, star: entry.star })(entry.value)
-  )
-  return { moduleName: Str.isEmpty(subpath) ? input.packageName : `${input.packageName}/${subpath}`, exported }
+  const target = `./src/${input.underSrc}`
+  const direct = O.exists(exportEntry(input.exports)(exportKey), ({ star, value }) => opens({ target, star })(value))
+  const alias = direct
+    ? O.some(exportKey)
+    : A.findFirst(
+        R.keys(input.exports),
+        (key) =>
+          (key === "." || Str.startsWith("./")(key)) &&
+          !Str.includes("*")(key) &&
+          opens({ target, star: O.none() })(input.exports[key])
+      )
+  const published = O.match(alias, { onNone: () => subpath, onSome: (key) => (key === "." ? "" : Str.slice(2)(key)) })
+  return {
+    moduleName: Str.isEmpty(published) ? input.packageName : `${input.packageName}/${published}`,
+    exported: O.isSome(alias)
+  }
 }

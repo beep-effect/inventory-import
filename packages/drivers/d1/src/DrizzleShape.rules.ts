@@ -4,6 +4,8 @@
  * defaults and primary key; foreign keys with their actions; indexes with their parts, order and collation; unique
  * constraints; checks.
  *
+ * **Details**
+ *
  * The rule not to break: every piece of SQL is written as drizzle-kit writes it into a migration, through the SQLite
  * dialect with no table before a column, so what is compared is what drizzle-kit would make. Drizzle cannot declare a
  * `WITHOUT ROWID` table, so a declared table never is one.
@@ -100,7 +102,7 @@ const declaredRead = (table: SQLiteTable) => {
  * The shape `table` declares, decoded, its lists in their fixed order: what `D1Test.storedShape` reads from a database
  * the migrations built, when the table file declares exactly what is stored.
  *
- * @category rules
+ * @category converting
  */
 export const declaredShape = (table: SQLiteTable): Effect.Effect<StoredTable, S.SchemaError> =>
   Effect.map(StoredTable.decodeUnknownEffect(declaredRead(table)), inOrder)

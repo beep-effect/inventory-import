@@ -23,18 +23,21 @@ import { $I } from "./internal/identity.ts"
 export const MAX_TEXT_UNITS = 536_870_888
 
 /**
- * A 0-based position or count in decoded text.
+ * A 0-based position or count in decoded text, within the length a JavaScript string can have
  *
- * **Example** (A valid index)
+ * **Example** (Accepted and rejected indexes)
  *
  * ```ts
+ * import { strictEqual } from "node:assert/strict"
  * import { CsvIndex } from "@beep/csv/CsvPosition"
  * import * as S from "effect/Schema"
  *
- * S.is(CsvIndex)(12) // => true
+ * strictEqual(S.is(CsvIndex)(0), true)
+ * strictEqual(S.is(CsvIndex)(-1), false)
+ * strictEqual(S.is(CsvIndex)(0.5), false)
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_UNITS })).pipe(
   $I.annotate("CsvIndex", {
@@ -42,40 +45,46 @@ export const CsvIndex = S.Int.check(S.isBetween({ minimum: 0, maximum: MAX_TEXT_
   })
 )
 
-/**
- * Runtime type of {@link CsvIndex}.
- *
- * @category models
- */
 export type CsvIndex = typeof CsvIndex.Type
 
-/** `CsvIndex` on the wire. */
 export declare namespace CsvIndex {
+  /**
+   * `CsvIndex` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
 /**
+ * A 0-based offset into the input bytes
+ *
+ * **Details**
+ *
  * A 0-based offset into the input bytes, for findings about the encoding.
  *
- * @category schemas
+ * @category models
  */
 export const CsvByteOffset = S.Int.check(S.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })).pipe(
   $I.annotate("CsvByteOffset", { description: "A 0-based offset into the input bytes" })
 )
 
-/**
- * Runtime type of {@link CsvByteOffset}.
- *
- * @category models
- */
 export type CsvByteOffset = typeof CsvByteOffset.Type
 
-/** `CsvByteOffset` on the wire. */
 export declare namespace CsvByteOffset {
+  /**
+   * `CsvByteOffset` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
 /**
+ * Where something is in the decoded text
+ *
+ * **Details**
+ *
  * A stretch of the decoded text: where it starts, how long it is, and the 0-based line and character of its start.
  *
  * **Example** (Locate an offset)
@@ -100,7 +109,29 @@ export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique 
 ) {
   /** The span at `offset`, its line and character counted from `text` (`\n`, `\r` and `\r\n` each break a line). */
   static readonly locate: {
+    /**
+     * Data-first. Counting a CRLF as one line break.
+     *
+     * **Example** (Counting a CRLF as one line break)
+     *
+     * ```ts
+     * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+     *
+     * CsvTextSpan.locate("a\r\nb", 3, 1).line // => 1
+     * ```
+     */
     (text: string, offset: number, length: number): CsvTextSpan
+    /**
+     * Data-last. Counting columns from the last line break.
+     *
+     * **Example** (Counting columns from the last line break)
+     *
+     * ```ts
+     * import { CsvTextSpan } from "@beep/csv/CsvPosition"
+     *
+     * CsvTextSpan.locate(3, 1)("a\nbc").character // => 1
+     * ```
+     */
     (offset: number, length: number): (text: string) => CsvTextSpan
   } = dual(3, (text: string, offset: number, length: number): CsvTextSpan => {
     const at = lineCharacterAt(text, offset)
@@ -112,8 +143,12 @@ export class CsvTextSpan extends S.Opaque<CsvTextSpan, { readonly brand: unique 
     `${span.line + 1}:${span.character + 1}`
 }
 
-/** `CsvTextSpan` on the wire. */
 export declare namespace CsvTextSpan {
+  /**
+   * `CsvTextSpan` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly offset: CsvIndex.Encoded
     readonly length: CsvIndex.Encoded
@@ -123,10 +158,14 @@ export declare namespace CsvTextSpan {
 }
 
 /**
+ * How a record ended in the source
+ *
+ * **Details**
+ *
  * How a record ended in the source: a line feed, a carriage return and line feed, a lone carriage return, or the end
  * of the input with no line break after it.
  *
- * @category schemas
+ * @category models
  */
 export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
   $I.annotate("CsvRecordEnd", { description: "How a record ended in the source" }),
@@ -156,14 +195,13 @@ export const CsvRecordEnd = LiteralKit(["Lf", "Crlf", "Cr", "EndOfInput"]).pipe(
   }))
 )
 
-/**
- * Runtime type of {@link CsvRecordEnd}.
- *
- * @category models
- */
 export type CsvRecordEnd = typeof CsvRecordEnd.Type
 
-/** `CsvRecordEnd` on the wire. */
 export declare namespace CsvRecordEnd {
+  /**
+   * `CsvRecordEnd` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Lf" | "Crlf" | "Cr" | "EndOfInput"
 }

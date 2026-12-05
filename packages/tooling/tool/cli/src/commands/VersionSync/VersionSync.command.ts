@@ -22,7 +22,11 @@ const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDefault(false)
 )
 
-/** `version-sync [--write | --dry-run]`: names every place that differs from its source, or rewrites it. */
+/**
+ * `version-sync [--write | --dry-run]`: names every place that differs from its source, or rewrites it.
+ *
+ * @category programs
+ */
 export const versionSyncCommand = Command.make("version-sync", { write, dryRun }, (flags) =>
   Effect.flatMap(versionSync(modeOf(flags)), emit(SyncFinding.syncSentence))
 ).pipe(

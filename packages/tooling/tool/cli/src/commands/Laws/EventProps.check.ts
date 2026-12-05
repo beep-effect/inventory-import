@@ -3,6 +3,8 @@
  * starts `on` tells the caller the component calls it when something happens; a prop that hands the component an atom
  * to write is a value, and is named for that value.
  *
+ * **Details**
+ *
  * The law reads the source of every UI package (`internal/uiPackages.ts`): a package's `src/`, an app's `src/web/`;
  * its tests and the kit's vendored folders are left out. Which props it reads, which types pass, and what it cannot
  * see are in `internal/eventPropsCode.ts`. Each refused prop is one place.
@@ -47,7 +49,11 @@ import { codeFiles, ledgerLawCases, standingFindingFields, unreadFindingCase } f
 import type { UiPackage } from "./internal/uiPackages.ts"
 import { isUiFile, sourceRootOf, uiPackages } from "./internal/uiPackages.ts"
 
-/** The ledger's file, from the root. */
+/**
+ * The ledger's file, from the root.
+ *
+ * @category constants
+ */
 export const eventPropsLedger = ledgerShard("event-props")
 
 /** The standard the law holds, from the root: every sentence points to it. */
@@ -57,7 +63,17 @@ const standard = "docs/standards/building-screens.md"
  * Whether the law reads a file, from the root: a UI file (`isUiFile`, the vendored folders left out) in a package's
  * `src/` or an app's `src/web/`, and not a test.
  *
- * @example eventPropsRead(packages)("packages/review/src/Region/ReviewRegion.component.tsx") // true
+ * **Example** (Checking the event props of a review component)
+ *
+ * ```ts
+ * import { UiPackage } from "./internal/uiPackages.ts"
+ * import { eventPropsRead } from "./EventProps.check.ts"
+ *
+ * const ui = UiPackage.make({ dir: "packages/review/", layer: "review", folder: "packages/review/" })
+ * eventPropsRead([ui])("packages/review/src/Region/ReviewRegion.component.tsx") // => true
+ * ```
+ *
+ * @category predicates
  */
 export const eventPropsRead =
   (packages: ReadonlyArray<UiPackage>) =>
@@ -68,10 +84,14 @@ export const eventPropsRead =
     A.some(packages, (ui) => Str.startsWith(sourceRootOf(ui))(file))
 
 /**
+ * Every prop named on<X> is a function, or a refusal and each one that is not
+ *
+ * **Details**
+ *
  * What `laws event-props` finds: nothing; a refusal and each prop, with what it is; a listed file whose number moved;
  * what the ledger says; and a file it could not read.
  *
- * @category schemas
+ * @category models
  */
 export const EventPropsFinding = S.TaggedUnion({
   Clean: {
@@ -124,19 +144,14 @@ export const EventPropsFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `EventPropsFinding`.
- *
- * @category models
- */
 export type EventPropsFinding = typeof EventPropsFinding.Type
 
-/**
- * The encoded value of `EventPropsFinding`, written out.
- *
- * @category models
- */
 export declare namespace EventPropsFinding {
+  /**
+   * The encoded form accepted by the `EventPropsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly listed: number }
     | { readonly _tag: "Broken" }
@@ -222,7 +237,7 @@ const placesIn = Effect.fn("EventProps.placesIn")(function* (
 /**
  * Reads the source of every UI package, from the repository's root, and holds what it finds to the ledger.
  *
- * @category rules
+ * @category programs
  */
 export const eventProps = Effect.fn("EventProps.eventProps")(function* (): Effect.fn.Return<
   ReadonlyArray<EventPropsFinding>,

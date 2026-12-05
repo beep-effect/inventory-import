@@ -16,6 +16,10 @@ import { Enrollment } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * One enrolled repository and its clones here
+ *
+ * **Details**
+ *
  * One enrolled repository and the folders it is cloned in on this machine; a session started in a clone or in a
  * folder under it (a worktree) belongs to it.
  *
@@ -43,7 +47,7 @@ export declare namespace EnrolledRepository {
 }
 
 /**
- * The machine's enrollment, as its file holds it.
+ * The machine's enrollment, as its file holds it
  *
  * @category models
  */

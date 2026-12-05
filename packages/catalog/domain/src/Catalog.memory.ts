@@ -579,17 +579,22 @@ export const SuggestionStoreMemory: Layer.Layer<SuggestionStore, never, CatalogM
         // The audit line is written whatever is stored; a suggestion only while the import is open, and only where
         // the row and field have none yet.
         const open = isOpen(state, org, write.draft)
-        const made = A.reduce(write.suggestions, A.empty<Suggestion>(), (kept, suggestion) =>
-          open &&
-          !A.some(
-            state.suggestions,
-            (old) =>
-              old.organizationId === org && old.importId === write.draft && where(old.suggestion) === where(suggestion)
-          ) &&
-          !A.some(kept, (other) => where(other) === where(suggestion))
-            ? A.append(kept, suggestion)
-            : kept
-        )
+        const made = open
+          ? A.dedupeWith(
+              A.filter(
+                write.suggestions,
+                (suggestion) =>
+                  !A.some(
+                    state.suggestions,
+                    (old) =>
+                      old.organizationId === org &&
+                      old.importId === write.draft &&
+                      where(old.suggestion) === where(suggestion)
+                  )
+              ),
+              (first: Suggestion, next: Suggestion) => where(first) === where(next)
+            )
+          : []
         return [
           made,
           {

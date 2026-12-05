@@ -107,5 +107,9 @@ const browserStore = Layer.sync(KeyValueStore.KeyValueStore)(() => {
   })
 })
 
-/** The runtime the kept atoms read and write on. */
+/**
+ * The runtime the kept atoms read and write on.
+ *
+ * @category constants
+ */
 export const keptRuntime = Atom.runtime(browserStore)

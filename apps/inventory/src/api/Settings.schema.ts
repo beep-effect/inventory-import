@@ -14,8 +14,16 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { $I } from "../internal/identity.ts"
 
 /**
+ * An address setting: empty is none, anything else a URL
+ *
+ * **Details**
+ *
  * An address setting decoded straight to its Option: empty is none, anything else must be a URL. Read it with
  * `Config.withDefault(O.none())` so an unset setting is none too.
+ *
+ * None, or the address.
+ *
+ * @category models
  */
 export const OptionalUrl = S.Union([
   S.Literal("").pipe(
@@ -35,10 +43,13 @@ export const OptionalUrl = S.Union([
   withStatics((schema) => ({ decodeExit: S.decodeExit(schema) }))
 )
 
-/** The decoded value of `OptionalUrl`: none, or the address. */
 export type OptionalUrl = typeof OptionalUrl.Type
 
-/** The encoded value of `OptionalUrl`, written out: the setting's text. */
 export declare namespace OptionalUrl {
+  /**
+   * The encoded value of `OptionalUrl`, written out: the setting's text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

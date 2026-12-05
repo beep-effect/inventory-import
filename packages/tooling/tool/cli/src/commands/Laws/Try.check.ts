@@ -6,6 +6,8 @@
  * outside one, `Result.try` or `Option.liftThrowable`; for a `finally`, `Effect.ensuring` or
  * `Effect.acquireUseRelease`.
  *
+ * **Details**
+ *
  * What is refused: every `try` statement, with a `catch`, a `finally` or both, nested or not, in a function, a method
  * or an arrow, in every code file git would commit (TypeScript and JavaScript, sources, tests, scripts and the
  * vendored kit alike), and in the code examples of doc comments (an `@example`, or a fenced block of code): an example
@@ -49,6 +51,8 @@ import { TryForm, formField, readTry } from "./internal/tryCode.ts"
  * into a package. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
  * before first paint" (explorations/ideal-architecture/DECISIONS.md, 2026-11-22): the one file allowed a `try`.
  * Anything else git would commit is read, a new folder included.
+ *
+ * @category constants
  */
 export const tryLeftOut: ReadonlyArray<string> = [
   ".agents/",
@@ -63,9 +67,13 @@ const notRead = notReadOf(tryLeftOut)
 const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-try[\w-]*)$/)
 
 /**
+ * No `try` statement is written, or a refusal and each place one is, or why that could not be told
+ *
+ * **Details**
+ *
  * What `laws try` finds: nothing, or a refusal and each `try` statement; and what keeps it from being sure.
  *
- * @category schemas
+ * @category models
  */
 export const TryFinding = S.TaggedUnion({
   ...statementFindings,
@@ -103,36 +111,90 @@ export const TryFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `TryFinding`.
- *
- * @category models
- */
 export type TryFinding = typeof TryFinding.Type
 
-/** The encoded value of `TryFinding`, written out, and each of its cases. */
 export declare namespace TryFinding {
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TryFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TryFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<TryFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `TryFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<TryFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TryFinding` in its serialized form, with `place`, `form`, `inExample`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
@@ -140,22 +202,57 @@ export declare namespace TryFinding {
       readonly inExample: boolean
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Silenced"`.
+   *
+   * @category models
+   */
   export type Silenced = Extract<TryFinding, { readonly _tag: "Silenced" }>
+  /**
+   * The wire representation of the `Silenced` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Silenced {
+    /**
+     * The `Silenced` case of `TryFinding` in its serialized form, with `place`, `directive`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Silenced"
       readonly place: string
       readonly directive: string
     }
   }
+  /**
+   * Narrows `TryFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<TryFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `TryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `TryFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `TryFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Clean.Encoded
     | Refused.Encoded
@@ -179,7 +276,7 @@ const insteadOf: (form: TryForm) => string = TryForm.match({
 /**
  * Reads every code file git would commit, from the repository's root, but what `tryLeftOut` names.
  *
- * @category rules
+ * @category getters
  */
 export const tryStatements = statementLawOf<TryFinding, TryForm>({
   name: "Try.tryStatements",

@@ -120,21 +120,27 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           readonly from: number
         }>
       }): Effect.fn.Return<void, S.SchemaError> {
-        const entries = []
         const where = `evidence/example/${input.machine}/${run}`
-        for (const file of input.files) {
-          const sha256 = yield* digest(file.bytes)
-          yield* Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, file.bytes))
-          entries.push({
-            source,
-            writer,
-            capturedAt,
-            file: file.file,
-            size: file.bytes.length,
-            sha256,
-            cursor: { kind: "Bytes", from: file.from, to: file.from + file.bytes.length }
-          })
-        }
+        const entries = yield* Effect.forEach(
+          input.files,
+          (file) =>
+            digest(file.bytes).pipe(
+              Effect.flatMap((sha256) =>
+                Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, file.bytes)).pipe(
+                  Effect.as({
+                    source,
+                    writer,
+                    capturedAt,
+                    file: file.file,
+                    size: file.bytes.length,
+                    sha256,
+                    cursor: { kind: "Bytes", from: file.from, to: file.from + file.bytes.length } as const
+                  })
+                )
+              )
+            ),
+          { concurrency: 1 }
+        )
         const text = yield* UnknownValue.FromJson.encodeEffect({
           writer,
           createdAt: capturedAt,

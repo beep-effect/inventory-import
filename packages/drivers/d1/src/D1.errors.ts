@@ -17,31 +17,34 @@ import { CheckName, refusedCheck } from "./D1Check.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Encoding a request, running SQL, or decoding its rows
+ *
+ * **Details**
+ *
  * Where a statement failed: encoding its request, running its SQL, or decoding the rows it answered.
  *
- * @category schemas
+ * @category models
  */
 export const D1Stage = LiteralKit(["Encode", "Execute", "Decode"]).pipe(
   $I.annotate("D1Stage", { description: "Encoding a request, running SQL, or decoding its rows" })
 )
 
-/**
- * The decoded value of `D1Stage`.
- *
- * @category models
- */
 export type D1Stage = typeof D1Stage.Type
 
-/**
- * `D1Stage` on the wire.
- *
- * @category models
- */
 export declare namespace D1Stage {
+  /**
+   * Whether preparation, SQL execution or answer decoding failed.
+   *
+   * @category models
+   */
   export type Encoded = "Encode" | "Execute" | "Decode"
 }
 
 /**
+ * One D1 statement could not be encoded, run or decoded
+ *
+ * **Details**
+ *
  * One statement could not be encoded, run or decoded. `statement` is its zero-based position for encode and decode
  * failures. It is 0 for a statement run alone and for batch-wide execute failures, where the adapter has no index.
  * `cause` keeps the underlying error for diagnosis. It can contain bound values. Services log the driver tag
@@ -64,7 +67,39 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
 ) {
   /** Builds a cause mapper for a known stage and statement index. */
   static readonly during: {
+    /**
+     * Data-first. Capture the failure stage and statement together.
+     *
+     * **Example** (Record which statement failed during execution)
+     *
+     * ```ts
+     * import { D1Error } from "@beep/d1/D1Error"
+     *
+     * const failed = D1Error.during("Execute", 2)
+     * const error = failed("Database was unavailable")
+     *
+     * const details = [error.stage, error.statement]
+     * details
+     * // => ["Execute", 2]
+     * ```
+     */
     (stage: D1Stage, statement: number): (cause: unknown) => D1Error
+    /**
+     * Data-last. Capture the statement before its failure stage is known.
+     *
+     * **Example** (Keep the same statement position when decoding fails)
+     *
+     * ```ts
+     * import { D1Error } from "@beep/d1/D1Error"
+     *
+     * const statement = D1Error.during(1)
+     * const error = statement("Decode")("Response did not match the schema")
+     *
+     * const details = [error.stage, error.statement]
+     * details
+     * // => ["Decode", 1]
+     * ```
+     */
     (statement: number): (stage: D1Stage) => (cause: unknown) => D1Error
   } = dual(
     2,
@@ -95,12 +130,12 @@ export class D1Error extends S.TaggedError<D1Error, { readonly brand: unique sym
   static readonly is = S.is(this)
 }
 
-/**
- * `D1Error` on the wire.
- *
- * @category errors
- */
 export declare namespace D1Error {
+  /**
+   * The failed statement's position, stage and cause.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "D1Error"
     readonly stage: D1Stage.Encoded
@@ -110,6 +145,10 @@ export declare namespace D1Error {
 }
 
 /**
+ * A D1 batch answered a different number of statements than it sent
+ *
+ * **Details**
+ *
  * A batch whose binding answered a different number of statements than it was sent: one answer is owed per statement,
  * so this is the adapter breaking its own rule, a defect, never a failure a caller handles. The batch may already
  * have committed, so it is not retried; both counts are kept for the log.
@@ -133,12 +172,12 @@ export class D1BatchMismatch extends S.TaggedError<D1BatchMismatch, { readonly b
   }
 }
 
-/**
- * `D1BatchMismatch` on the wire.
- *
- * @category errors
- */
 export declare namespace D1BatchMismatch {
+  /**
+   * The expected and actual numbers of answers in a D1 batch.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "D1BatchMismatch"
     readonly statements: number
@@ -147,6 +186,10 @@ export declare namespace D1BatchMismatch {
 }
 
 /**
+ * D1 refused a write by one of our named checks
+ *
+ * **Details**
+ *
  * A write D1 refused by one of our named checks (`<table>_<column>_<rule>`, TB-10). Every write is encoded by its
  * schema first, and a check is never stricter than its schema, so a refusal means the two disagree: right code rules
  * it out, and the statement dies with this defect, never a failure a caller handles. Its batch wrote nothing. It keeps
@@ -185,12 +228,12 @@ export class D1CheckRefused extends S.TaggedError<D1CheckRefused, { readonly bra
   static readonly is = S.is(this)
 }
 
-/**
- * `D1CheckRefused` on the wire.
- *
- * @category errors
- */
 export declare namespace D1CheckRefused {
+  /**
+   * The identified table check that refused a database write.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "D1CheckRefused"
     readonly table: string
@@ -207,6 +250,10 @@ export declare namespace D1CheckRefused {
 export const D1BoundValuesLimit = 100
 
 /**
+ * A statement binds more values than D1 takes in one statement
+ *
+ * **Details**
+ *
  * A statement built to bind more values than D1 takes in one statement: refused before it is sent, so nothing of its
  * batch runs. It keeps the two counts, never a value.
  *
@@ -229,12 +276,12 @@ export class D1TooManyValues extends S.TaggedError<D1TooManyValues, { readonly b
   }
 }
 
-/**
- * `D1TooManyValues` on the wire.
- *
- * @category errors
- */
 export declare namespace D1TooManyValues {
+  /**
+   * The statement's bound-value count that exceeds the driver's limit.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "D1TooManyValues"
     readonly values: number
@@ -243,6 +290,10 @@ export declare namespace D1TooManyValues {
 }
 
 /**
+ * A Drizzle-built statement answers a field that is not a column under its own stored name
+ *
+ * **Details**
+ *
  * A query built with Drizzle for our batch whose answer names a field D1 would not answer under that name: a field
  * that is not a column, or a column under another key. The bridge hands `Result` the rows as D1 answers them, keyed
  * by the stored column name and holding the stored value, so such a field would commit the write and then fail to
@@ -266,12 +317,12 @@ export class DrizzleAnswerRefused extends S.TaggedError<DrizzleAnswerRefused, { 
   }
 }
 
-/**
- * `DrizzleAnswerRefused` on the wire.
- *
- * @category errors
- */
 export declare namespace DrizzleAnswerRefused {
+  /**
+   * The schema failure encountered while decoding an answer from Drizzle.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "DrizzleAnswerRefused"
     readonly field: string

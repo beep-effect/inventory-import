@@ -4,6 +4,8 @@
  * deploys production. A fix to a released version lands on `main` first and is cherry-picked onto its branch, then
  * tagged with the next patch. One version, the app's (`apps/inventory/package.json`); the packages are internal.
  *
+ * **Details**
+ *
  * Must not break: a tag is made only on a `release/*` branch whose major and minor are the tag's; a version only goes
  * up; nothing is made on a tree with changes or after a red check; a major or minor release is cut from `main` exactly
  * as the remote holds it; a patch carries only commits whose change `origin/main` already holds, and no merge. "Main"
@@ -66,13 +68,44 @@ import {
 } from "./ReleaseVersion.rules.ts"
 
 // What the test and the command import from this path, which keeps serving them.
-export { comparedOf, notesOf, versionOf } from "./ReleaseVersion.rules.ts"
+/**
+ * Decode a Git cherry comparison or identify the first unrecognized line.
+ *
+ * @category converting
+ */
+export { comparedOf } from "./ReleaseVersion.rules.ts"
 
 /**
+ * Group the release’s commit subjects into release notes.
+ *
+ * @category formatting
+ */
+export { notesOf } from "./ReleaseVersion.rules.ts"
+
+/**
+ * Parse a version with or without the leading tag prefix.
+ *
+ * @category converting
+ */
+export { versionOf } from "./ReleaseVersion.rules.ts"
+
+/**
+ * A commit's full hash
+ *
+ * **Details**
+ *
  * A commit's full hash, as the deploy workflow hands it: forty lowercase hexadecimal digits.
  *
- * @example S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // true
- * @category schemas
+ * **Example** (A commit's full hash)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { CommitSha } from "./Release.task.ts"
+ *
+ * S.is(CommitSha)("0123456789abcdef0123456789abcdef01234567") // => true
+ * ```
+ *
+ * @category models
  */
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
@@ -83,11 +116,14 @@ export const CommitSha = S.String.check(
   }))
 )
 
-/** The decoded value of `CommitSha`. */
 export type CommitSha = typeof CommitSha.Type
 
-/** The encoded value of `CommitSha`, written out. */
 export declare namespace CommitSha {
+  /**
+   * The encoded value of `CommitSha`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -95,24 +131,27 @@ export declare namespace CommitSha {
 const originMain = "refs/remotes/origin/main"
 
 /**
+ * Which part of the version a release moves
+ *
+ * **Details**
+ *
  * Which part of the version a release moves: a major or a minor release cuts a new branch from `main`; a patch is
  * tagged on the release branch it is run on.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep release cut <kind>`)
 export const ReleaseKind = LiteralKit(["major", "minor", "patch"]).pipe(
   $I.annotate("ReleaseKind", { description: "Which part of the version a release moves" })
 )
 
-/**
- * The decoded value of `ReleaseKind`.
- *
- * @category models
- */
 export type ReleaseKind = typeof ReleaseKind.Type
-/** `ReleaseKind` on the wire. */
 export declare namespace ReleaseKind {
+  /**
+   * `ReleaseKind` encodes as `"major"`, `"minor"`, or `"patch"`.
+   *
+   * @category models
+   */
   export type Encoded = "major" | "minor" | "patch"
 }
 
@@ -127,7 +166,17 @@ const byVersion: Order.Order<Version> = Order.combineAll([
  * The next version: a major or a minor release after the highest version anywhere; a patch after the highest on its
  * own branch.
  *
- * @example next({ kind: "minor", from: { major: 0, minor: 6, patch: 1 } }) // { major: 0, minor: 7, patch: 0 }
+ * **Example** (Starting a new minor version at patch zero)
+ *
+ * ```ts
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ * import { next } from "./Release.task.ts"
+ *
+ * const from = computedVersion({ major: 0, minor: 6, patch: 1 })
+ * next({ kind: "minor", from }) // => computedVersion({ major: 0, minor: 7, patch: 0 })
+ * ```
+ *
+ * @category combinators
  */
 export const next = (input: { readonly kind: ReleaseKind; readonly from: Version }): Version =>
   ReleaseKind.match(input.kind, {
@@ -137,9 +186,13 @@ export const next = (input: { readonly kind: ReleaseKind; readonly from: Version
   })
 
 /**
+ * The release made, or why none was
+ *
+ * **Details**
+ *
  * What `release` finds: the release it made, or why it made none.
  *
- * @category schemas
+ * @category models
  */
 export const ReleaseFinding = S.TaggedUnion({
   Released: {
@@ -264,16 +317,25 @@ export const ReleaseFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `ReleaseFinding`.
- *
- * @category models
- */
 export type ReleaseFinding = typeof ReleaseFinding.Type
-/** `ReleaseFinding` on the wire. */
 export declare namespace ReleaseFinding {
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Released"`.
+   *
+   * @category models
+   */
   export type Released = Extract<ReleaseFinding, { readonly _tag: "Released" }>
+  /**
+   * The wire representation of the `Released` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Released {
+    /**
+     * The `Released` case of `ReleaseFinding` in its serialized form, with `branch`, `cut`, `changed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Released"
       readonly tag: string
@@ -282,96 +344,281 @@ export declare namespace ReleaseFinding {
       readonly changed: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Dirty"`. Read the decoded payload from `files`.
+   *
+   * @category models
+   */
   export type Dirty = Extract<ReleaseFinding, { readonly _tag: "Dirty" }>
+  /**
+   * The wire representation of the `Dirty` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Dirty {
+    /**
+     * The `Dirty` case of `ReleaseFinding` in its serialized form, with `files`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Dirty"
       readonly files: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"WrongBranch"`.
+   *
+   * @category models
+   */
   export type WrongBranch = Extract<ReleaseFinding, { readonly _tag: "WrongBranch" }>
+  /**
+   * The wire representation of the `WrongBranch` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongBranch {
+    /**
+     * The `WrongBranch` case of `ReleaseFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongBranch"
       readonly branch: string
       readonly kind: ReleaseKind.Encoded
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotHigher"`.
+   *
+   * @category models
+   */
   export type NotHigher = Extract<ReleaseFinding, { readonly _tag: "NotHigher" }>
+  /**
+   * The wire representation of the `NotHigher` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotHigher {
+    /**
+     * The `NotHigher` case of `ReleaseFinding` in its serialized form, with `version`, `highest`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotHigher"
       readonly version: string
       readonly highest: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NoPatchBase"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type NoPatchBase = Extract<ReleaseFinding, { readonly _tag: "NoPatchBase" }>
+  /**
+   * The wire representation of the `NoPatchBase` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoPatchBase {
+    /**
+     * The `NoPatchBase` case of `ReleaseFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoPatchBase"
       readonly branch: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NothingNew"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NothingNew = Extract<ReleaseFinding, { readonly _tag: "NothingNew" }>
+  /**
+   * The wire representation of the `NothingNew` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NothingNew {
+    /**
+     * The `NothingNew` case of `ReleaseFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NothingNew"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotOnMain"`. Read the decoded payload from `commits`.
+   *
+   * @category models
+   */
   export type NotOnMain = Extract<ReleaseFinding, { readonly _tag: "NotOnMain" }>
+  /**
+   * The wire representation of the `NotOnMain` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOnMain {
+    /**
+     * The `NotOnMain` case of `ReleaseFinding` in its serialized form, with `commits`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOnMain"
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Merged"`. Read the decoded payload from `commits`.
+   *
+   * @category models
+   */
   export type Merged = Extract<ReleaseFinding, { readonly _tag: "Merged" }>
+  /**
+   * The wire representation of the `Merged` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Merged {
+    /**
+     * The `Merged` case of `ReleaseFinding` in its serialized form, with `commits`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Merged"
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"NotOriginMain"`.
+   *
+   * @category models
+   */
   export type NotOriginMain = Extract<ReleaseFinding, { readonly _tag: "NotOriginMain" }>
+  /**
+   * The wire representation of the `NotOriginMain` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOriginMain {
+    /**
+     * The `NotOriginMain` case of `ReleaseFinding` in its serialized form, with `here`, `there`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOriginMain"
       readonly here: string
       readonly there: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"Behind"`.
+   *
+   * @category models
+   */
   export type Behind = Extract<ReleaseFinding, { readonly _tag: "Behind" }>
+  /**
+   * The wire representation of the `Behind` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Behind {
+    /**
+     * The `Behind` case of `ReleaseFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Behind"
       readonly branch: string
       readonly tag: string
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"CheckFailed"`. Read the decoded payload from `code`.
+   *
+   * @category models
+   */
   export type CheckFailed = Extract<ReleaseFinding, { readonly _tag: "CheckFailed" }>
+  /**
+   * The wire representation of the `CheckFailed` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CheckFailed {
+    /**
+     * The `CheckFailed` case of `ReleaseFinding` in its serialized form, with `code`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CheckFailed"
       readonly code: number
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"BaseRefused"`.
+   *
+   * @category models
+   */
   export type BaseRefused = Extract<ReleaseFinding, { readonly _tag: "BaseRefused" }>
+  /**
+   * The wire representation of the `BaseRefused` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BaseRefused {
+    /**
+     * The `BaseRefused` case of `ReleaseFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BaseRefused"
       readonly tag: string
       readonly why: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `ReleaseFinding` to records whose `_tag` is `"GitFailed"`.
+   *
+   * @category models
+   */
   export type GitFailed = Extract<ReleaseFinding, { readonly _tag: "GitFailed" }>
+  /**
+   * The wire representation of the `GitFailed` case of `ReleaseFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace GitFailed {
+    /**
+     * The `GitFailed` case of `ReleaseFinding` in its serialized form, with `step`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "GitFailed"
       readonly step: string
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `ReleaseFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Released.Encoded
     | Dirty.Encoded
@@ -410,7 +657,11 @@ export interface ReleaseCheckShape {
   readonly run: Effect.Effect<number, RepoError>
 }
 
-/** The check a release must pass on its source commit before anything is written. */
+/**
+ * The check a release must pass on its source commit before anything is written.
+ *
+ * @category services
+ */
 export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShape>()($I.id("ReleaseCheck")) {
   /** Runs the full check from the repository root with both streams attached to the terminal. */
   static readonly layer = Layer.effect(
@@ -435,6 +686,10 @@ export class ReleaseCheck extends Context.Service<ReleaseCheck, ReleaseCheckShap
 }
 
 /**
+ * A release that a guard stopped
+ *
+ * **Details**
+ *
  * A release that stopped, with the finding that says why. Each guard fails with one; `release` turns it into what it
  * prints, so nothing after a refused guard runs.
  *
@@ -447,8 +702,12 @@ export class ReleaseStopped extends S.TaggedError<ReleaseStopped, { readonly bra
   { finding: ReleaseFinding.pipe(S.annotateKey({ description: "Why the release stopped" })) },
   { description: "A release that a guard stopped" }
 ) {}
-/** `ReleaseStopped` on the wire. */
 export declare namespace ReleaseStopped {
+  /**
+   * `ReleaseStopped` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ReleaseStopped"
     readonly finding: ReleaseFinding.Encoded
@@ -755,7 +1014,7 @@ const onReleaseBranch: {
  * then writes: the app's version, the lockfile's copy of it and the notes, in one commit that changes nothing else
  * (`release verify` holds that), with an annotated tag on it. Nothing is pushed.
  *
- * @category rules
+ * @category programs
  */
 export const release = Effect.fn("Release.release")(function* (
   kind: ReleaseKind
@@ -834,9 +1093,13 @@ export const release = Effect.fn("Release.release")(function* (
 })
 
 /**
+ * Whether a tag may deploy production
+ *
+ * **Details**
+ *
  * What `release verify` finds about a tag a deploy was started from: that it may deploy production, or why not.
  *
- * @category schemas
+ * @category models
  */
 export const TagFinding = S.TaggedUnion({
   MayDeploy: {
@@ -949,16 +1212,25 @@ export const TagFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `TagFinding`.
- *
- * @category models
- */
 export type TagFinding = typeof TagFinding.Type
-/** `TagFinding` on the wire. */
 export declare namespace TagFinding {
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"MayDeploy"`.
+   *
+   * @category models
+   */
   export type MayDeploy = Extract<TagFinding, { readonly _tag: "MayDeploy" }>
+  /**
+   * The wire representation of the `MayDeploy` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MayDeploy {
+    /**
+     * The `MayDeploy` case of `TagFinding` in its serialized form, with `branch`, `changed`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MayDeploy"
       readonly tag: string
@@ -966,106 +1238,306 @@ export declare namespace TagFinding {
       readonly changed: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NoTag"`.
+   *
+   * @category models
+   */
   export type NoTag = Extract<TagFinding, { readonly _tag: "NoTag" }>
+  /**
+   * The wire representation of the `NoTag` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoTag {
+    /**
+     * The `NoTag` case of `TagFinding` in its serialized form, with `branch`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoTag"
       readonly branch: string
       readonly commit: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"Moved"`.
+   *
+   * @category models
+   */
   export type Moved = Extract<TagFinding, { readonly _tag: "Moved" }>
+  /**
+   * The wire representation of the `Moved` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Moved {
+    /**
+     * The `Moved` case of `TagFinding` in its serialized form, with `branch`, `commit`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Moved"
       readonly branch: string
       readonly commit: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAReleaseBranch"`. Read the decoded payload from `branch`.
+   *
+   * @category models
+   */
   export type NotAReleaseBranch = Extract<TagFinding, { readonly _tag: "NotAReleaseBranch" }>
+  /**
+   * The wire representation of the `NotAReleaseBranch` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAReleaseBranch {
+    /**
+     * The `NotAReleaseBranch` case of `TagFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAReleaseBranch"
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"SeveralTags"`.
+   *
+   * @category models
+   */
   export type SeveralTags = Extract<TagFinding, { readonly _tag: "SeveralTags" }>
+  /**
+   * The wire representation of the `SeveralTags` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SeveralTags {
+    /**
+     * The `SeveralTags` case of `TagFinding` in its serialized form, with `commit`, `tags`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SeveralTags"
       readonly commit: string
       readonly tags: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAVersion"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NotAVersion = Extract<TagFinding, { readonly _tag: "NotAVersion" }>
+  /**
+   * The wire representation of the `NotAVersion` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAVersion {
+    /**
+     * The `NotAVersion` case of `TagFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAVersion"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAnnotated"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type NotAnnotated = Extract<TagFinding, { readonly _tag: "NotAnnotated" }>
+  /**
+   * The wire representation of the `NotAnnotated` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAnnotated {
+    /**
+     * The `NotAnnotated` case of `TagFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAnnotated"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotOnBranch"`.
+   *
+   * @category models
+   */
   export type NotOnBranch = Extract<TagFinding, { readonly _tag: "NotOnBranch" }>
+  /**
+   * The wire representation of the `NotOnBranch` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotOnBranch {
+    /**
+     * The `NotOnBranch` case of `TagFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotOnBranch"
       readonly tag: string
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"OnMain"`. Read the decoded payload from `tag`.
+   *
+   * @category models
+   */
   export type OnMain = Extract<TagFinding, { readonly _tag: "OnMain" }>
+  /**
+   * The wire representation of the `OnMain` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OnMain {
+    /**
+     * The `OnMain` case of `TagFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OnMain"
       readonly tag: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"NotAReleaseCommit"`.
+   *
+   * @category models
+   */
   export type NotAReleaseCommit = Extract<TagFinding, { readonly _tag: "NotAReleaseCommit" }>
+  /**
+   * The wire representation of the `NotAReleaseCommit` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAReleaseCommit {
+    /**
+     * The `NotAReleaseCommit` case of `TagFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAReleaseCommit"
       readonly tag: string
       readonly why: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"OtherLine"`.
+   *
+   * @category models
+   */
   export type OtherLine = Extract<TagFinding, { readonly _tag: "OtherLine" }>
+  /**
+   * The wire representation of the `OtherLine` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace OtherLine {
+    /**
+     * The `OtherLine` case of `TagFinding` in its serialized form, with `branch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "OtherLine"
       readonly tag: string
       readonly branch: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"CarriesMore"`.
+   *
+   * @category models
+   */
   export type CarriesMore = Extract<TagFinding, { readonly _tag: "CarriesMore" }>
+  /**
+   * The wire representation of the `CarriesMore` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CarriesMore {
+    /**
+     * The `CarriesMore` case of `TagFinding` in its serialized form, with `commits`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CarriesMore"
       readonly tag: string
       readonly commits: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"UnderRefused"`.
+   *
+   * @category models
+   */
   export type UnderRefused = Extract<TagFinding, { readonly _tag: "UnderRefused" }>
+  /**
+   * The wire representation of the `UnderRefused` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UnderRefused {
+    /**
+     * The `UnderRefused` case of `TagFinding` in its serialized form, with `before`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UnderRefused"
       readonly tag: string
       readonly before: string
     }
   }
+  /**
+   * Narrows `TagFinding` to records whose `_tag` is `"CannotTell"`.
+   *
+   * @category models
+   */
   export type CannotTell = Extract<TagFinding, { readonly _tag: "CannotTell" }>
+  /**
+   * The wire representation of the `CannotTell` case of `TagFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace CannotTell {
+    /**
+     * The `CannotTell` case of `TagFinding` in its serialized form, with `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "CannotTell"
       readonly tag: string
       readonly said: string
     }
   }
+  /**
+   * The encoded form accepted by the `TagFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | MayDeploy.Encoded
     | NoTag.Encoded
@@ -1364,6 +1836,8 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
  * Whether a tag may deploy production. Every rule `release` holds when it makes a tag is held here again on the
  * tagged commit, against the remote's refs:
  *
+ * **Details**
+ *
  * - it is a version, and annotated;
  * - its commit is on the release branch of its major and minor (`origin/release/<major>.<minor>`) and is not one
  *   `origin/main` holds: a release branch is cut from main, so main's commits are on it too, and a release commit
@@ -1380,7 +1854,7 @@ const judgedTag = Effect.fn("Release.judgedTag")(function* (
  *
  * The deploy job runs `main`'s copy of this, never the tagged commit's (`verifyHead` below is what it calls).
  *
- * @category rules
+ * @category programs
  */
 export const verifyTag = Effect.fn("Release.verifyTag")(function* (
   tag: string
@@ -1402,13 +1876,15 @@ export const verifyTag = Effect.fn("Release.verifyTag")(function* (
  * 2026-11-22, "After CI on the release branch"). The deploy workflow runs this from `main`'s copy of the code, so a
  * release branch cannot bring its own guard:
  *
+ * **Details**
+ *
  * - the branch is `release/<major>.<minor>` and the commit is still its head as the remote holds it (an older
  *   commit's turn has passed: nothing deploys for it);
  * - the commit carries exactly one `v*` tag, a release of that branch's own line. None is not a refusal: fixes
  *   are pushed to a release branch before they are tagged, and nothing deploys until the tag is on the head;
  * - that tag passes `verifyTag`.
  *
- * @category rules
+ * @category programs
  */
 export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   readonly branch: string
@@ -1446,7 +1922,7 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
 /**
  * The tag that may deploy, when the findings say one may.
  *
- * @category rules
+ * @category getters
  */
 export const deployable = (findings: ReadonlyArray<TagFinding>): O.Option<string> =>
   O.map(A.findFirst(findings, TagFinding.guards.MayDeploy), (found) => found.tag)

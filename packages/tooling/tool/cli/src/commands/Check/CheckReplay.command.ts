@@ -17,7 +17,11 @@ import { profileFacts } from "./CheckProfile.command.ts"
 import { ProfileInput, ProfileJob, changeProfile, skipsWork } from "./CheckProfile.schema.ts"
 import { CheckRunsPage, ReplayRow, lastConclusion, replayLines, replaySentence } from "./CheckReplay.schema.ts"
 
-/** Classifies each merged pull request and prints one line a job, then the pull requests to look at. */
+/**
+ * Classifies each merged pull request and prints one line a job, then the pull requests to look at.
+ *
+ * @category programs
+ */
 export const checkReplay = Effect.fn("Check.replay")(function* (): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   const git = Effect.fnUntraced(function* (args: ReadonlyArray<string>): Effect.fn.Return<string, RepoError> {

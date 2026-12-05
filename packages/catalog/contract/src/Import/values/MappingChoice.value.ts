@@ -14,7 +14,15 @@ import { nullAsNone } from "@beep/schema/Wire"
 import { $I } from "../../internal/identity.ts"
 import { Field } from "../../values/Field.value.ts"
 
-/** A column the person chose for a field. `column` none (null on the wire) means none, on purpose. */
+/**
+ * A column the person chose for a field; column null means none, on purpose
+ *
+ * **Details**
+ *
+ * A column the person chose for a field. `column` none (null on the wire) means none, on purpose.
+ *
+ * @category models
+ */
 export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: unique symbol }>()(
   S.Struct({
     field: Field,
@@ -42,8 +50,12 @@ export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: uni
     }))
   )
 }
-/** `MappingChoice` on the wire. */
 export declare namespace MappingChoice {
+  /**
+   * `MappingChoice` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly field: Field.Encoded
     readonly column: number | null

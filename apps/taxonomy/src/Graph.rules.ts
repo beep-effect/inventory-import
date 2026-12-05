@@ -23,7 +23,10 @@ type Edge = {
 
 const isPropertyTarget = Relation.isAnyOf(PropertyTarget.literals)
 
-/** Immediate relationships of the selected class, in their asserted direction. */
+/** Immediate relationships of the selected class, in their asserted direction.
+ *
+ * @category getters
+ */
 export const classEdges = ({ term, terms }: { readonly term: Term; readonly terms: ReadonlyArray<Term> }) => {
   const byId = R.fromEntries(A.map(terms, (entry) => [entry.id, entry] as const))
   const parents = A.filterMap(
@@ -66,11 +69,18 @@ export const classEdges = ({ term, terms }: { readonly term: Term; readonly term
   return { parents, children, properties }
 }
 
-/** Subclass statements go from the child to its direct parent. */
+/** Subclass statements go from the child to its direct parent.
+ *
+ * @category predicates
+ */
 export const isHierarchy = (edge: Edge): edge is Extract<Edge, { readonly kind: "Parent" }> =>
   RelationKind.is.Parent(edge.kind)
 
-/** Pixel dimensions of a node before the diagram is fitted to the viewport. */
+/**
+ * Pixel dimensions of a node before the diagram is fitted to the viewport.
+ *
+ * @category constants
+ */
 export const classNode = { width: 156, height: 54 }
 
 interface Position {
@@ -85,7 +95,10 @@ interface Connection {
   readonly label: Position
 }
 
-/** An SVG coordinate space with hierarchy above and below the selected class. */
+/** An SVG coordinate space with hierarchy above and below the selected class.
+ *
+ * @category converting
+ */
 export const layoutClassGraph = ({
   term,
   parents,

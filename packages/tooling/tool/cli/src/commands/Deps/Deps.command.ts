@@ -20,7 +20,11 @@ const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDefault(false)
 )
 
-/** `deps update [--dry-run]`: moves every dependency that is not held to the registry's newest version. */
+/**
+ * `deps update [--dry-run]`: moves every dependency that is not held to the registry's newest version.
+ *
+ * @category programs
+ */
 export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
   Effect.flatMap(depsUpdate(flags.dryRun ? "DryRun" : "Write", bun), emit(DepsFinding.depsSentence))
 ).pipe(
@@ -36,7 +40,11 @@ export const depsUpdateCommand = Command.make("update", { dryRun }, (flags) =>
   ])
 )
 
-/** `deps lockfile`: bun.lock holds what every package.json asks for, resolved again on a copy and compared. */
+/**
+ * `deps lockfile`: bun.lock holds what every package.json asks for, resolved again on a copy and compared.
+ *
+ * @category programs
+ */
 export const depsLockfileCommand = Command.make("lockfile", {}, () =>
   Effect.flatMap(depsLockfile(), emit(LockfileFinding.lockfileSentence))
 ).pipe(
@@ -49,7 +57,11 @@ export const depsLockfileCommand = Command.make("lockfile", {}, () =>
   example({ does: "Fails when an offline resolve writes a lockfile other than bun.lock" })
 )
 
-/** `deps lint`: syncpack's lint of every package's dependencies. */
+/**
+ * `deps lint`: syncpack's lint of every package's dependencies.
+ *
+ * @category programs
+ */
 export const depsLintCommand = Command.make("lint", {}, () => runTool(tools.depsLint)).pipe(
   Command.withShortDescription(
     "Every shared dependency's version once, in the root's catalog, and none written as a version (syncpack lint)"
@@ -60,7 +72,11 @@ export const depsLintCommand = Command.make("lint", {}, () => runTool(tools.deps
   example({ does: "Checks that every shared dependency's version is written once, in the root's catalog" })
 )
 
-/** `deps outdated`: which dependencies have a newer version; nothing is written. */
+/**
+ * `deps outdated`: which dependencies have a newer version; nothing is written.
+ *
+ * @category programs
+ */
 export const depsOutdatedCommand = Command.make("outdated", {}, () => runTool(tools.depsOutdated)).pipe(
   Command.withShortDescription(
     "Which dependencies have a newer version on the registry (syncpack update --check); nothing is written"
@@ -71,7 +87,11 @@ export const depsOutdatedCommand = Command.make("outdated", {}, () => runTool(to
   example({ does: "Lists the dependencies with a newer version on the registry, and writes nothing" })
 )
 
-/** The `deps` group. */
+/**
+ * The `deps` group.
+ *
+ * @category programs
+ */
 export const depsCommand = Command.make("deps").pipe(
   Command.withDescription("The dependencies of every package"),
   example({ words: "--help", does: "Lists the dependency commands" }),

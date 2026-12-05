@@ -10,6 +10,7 @@ import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 
 import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
@@ -33,7 +34,6 @@ import { RowView } from "./values/RowView.value.ts"
 // The footer
 // ---------------------------------------------------------------------------------------------------------------
 
-/** What the footer's one button is, by what pressing it would do. */
 export type Primary = Data.TaggedEnum<{
   /** Pressing it imports (or, reopened with nothing to add, closes the import). */
   readonly Import: { readonly label: string }
@@ -44,12 +44,19 @@ export type Primary = Data.TaggedEnum<{
   /** Nothing in the file can be imported, and nothing is left to decide: words stand where the button was. */
   readonly Done: { readonly label: string }
 }>
+/**
+ * What the footer's one button is, by what pressing it would do.
+ *
+ * @category constructors
+ */
 export const Primary = Data.taggedEnum<Primary>()
 
 /**
  * The primary button: a verb, the number that will be written, and the noun. A blocker replaces the label. A button
  * that could do nothing is never offered: with decisions open and nothing ready it is idle, and with nothing to
  * import and nothing to decide it gives way to words saying so (`nothingNew` when every row is already there).
+ *
+ * @category getters
  */
 export function primary(input: {
   readonly reader: WordsShape
@@ -131,10 +138,18 @@ export const heldLineFor = (reader: WordsShape) =>
     }
   )
 
-/** Describe the rows held back from Confirm in English. */
+/**
+ * Describe the rows held back from Confirm in English.
+ *
+ * @category formatting
+ */
 export const heldLine = heldLineFor(English.words)
 
-/** The sentence in the confirm step: what will not be written, and why. 25 words at most. */
+/**
+ * The sentence in the confirm step: what will not be written, and why. 25 words at most.
+ *
+ * @category formatting
+ */
 export function confirmLine(input: {
   readonly reader: WordsShape
   readonly counts: Counts
@@ -153,22 +168,24 @@ export function confirmLine(input: {
   )
 }
 
-/** What the caller writes, and what it holds with a reason for each row. */
+/**
+ * What the caller writes, and what it holds with a reason for each row.
+ *
+ * @category getters
+ */
 export function result(input: {
   readonly views: ReadonlyArray<RowView>
   readonly problemKinds: ReadonlyArray<ProblemKind>
   readonly words: ReviewWords
 }): ImportResult {
   const kinds = kindsOf(input.problemKinds)
-  const ready: Array<ReadyRow> = []
-  const held: Array<HeldRow> = []
-  for (const view of input.views) {
+  const [ready, held] = A.partition(input.views, (view) => {
     if (RowView.guards.Ready(view)) {
       const changes = A.filterMap(
         R.toEntries(view.marks),
         Filter.fromPredicateOption(([column, mark]) => changeFromMark(column, mark))
       )
-      ready.push(
+      return Result.succeed(
         ReadyRow.make({
           id: view.row.id,
           line: view.row.line,
@@ -177,17 +194,15 @@ export function result(input: {
           kept: O.contains(view.decided, "Kept")
         })
       )
-    } else {
-      const reason = reasonOf({ view, kinds, words: input.words })
-      held.push(
-        HeldRow.make({
-          id: view.row.id,
-          line: view.row.line,
-          reason,
-          decidedBy: RowView.guards.Out(view) ? "Person" : RowView.guards.Stored(view) ? "Stored" : "Nobody"
-        })
-      )
     }
-  }
+    return Result.fail(
+      HeldRow.make({
+        id: view.row.id,
+        line: view.row.line,
+        reason: reasonOf({ view, kinds, words: input.words }),
+        decidedBy: RowView.guards.Out(view) ? "Person" : RowView.guards.Stored(view) ? "Stored" : "Nobody"
+      })
+    )
+  })
   return ImportResult.make({ ready, held })
 }

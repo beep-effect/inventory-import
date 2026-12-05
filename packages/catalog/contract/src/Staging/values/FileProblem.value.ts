@@ -16,10 +16,18 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * Which way the file is wrong as a whole
+ *
+ * **Details**
+ *
  * The ways a file can be wrong as a whole. `wrongType`: not a .csv or .xlsx, whatever its name says. `empty`: no
  * values, or column names with no rows under them. `noHeaderRow`: no row reads as column names. `tooLarge`: over a
  * limit (bytes, rows, columns, or a cell too long to store). `unreadable`: damaged, cut short, or locked with a
  * password. `incomplete`: part of it did not reach the server whole.
+ *
+ * Which way the file is wrong as a whole.
+ *
+ * @category models
  */
 export const FileProblemKind = LiteralKit([
   "WrongType",
@@ -29,17 +37,26 @@ export const FileProblemKind = LiteralKit([
   "Unreadable",
   "Incomplete"
 ]).pipe($I.annotate("FileProblemKind", { description: "Which way the file is wrong as a whole" }))
-/** The decoded value of `FileProblemKind`: which way the file is wrong as a whole. */
 export type FileProblemKind = typeof FileProblemKind.Type
-/** The encoded value of `FileProblemKind`, written out. */
 export declare namespace FileProblemKind {
+  /**
+   * The encoded value of `FileProblemKind`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "WrongType" | "Empty" | "NoHeaderRow" | "TooLarge" | "Unreadable" | "Incomplete"
 }
 
 /**
+ * A file that cannot be staged, said for the person: what is wrong, and what to do about it
+ *
+ * **Details**
+ *
  * A file that cannot be staged, said for the person: what is wrong, naming the file, and what to do about it. Data,
  * not an error: the reader fails with it in the browser, and a server step answers it as the failure of a
  * `StagingOutcome`.
+ *
+ * @category models
  */
 export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique symbol }>()(
   S.TaggedStruct("FileProblem", {
@@ -56,8 +73,12 @@ export class FileProblem extends S.Opaque<FileProblem, { readonly brand: unique 
   static readonly is = S.is(this)
 }
 
-/** The encoded value of `FileProblem`, written out. */
 export declare namespace FileProblem {
+  /**
+   * The encoded value of `FileProblem`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "FileProblem"
     readonly kind: FileProblemKind.Encoded
@@ -72,17 +93,50 @@ export declare namespace FileProblem {
  * "items", "invoices"); the sentences under it are the problem's own. The word belongs to the screen that asks for
  * the file, never to this file.
  *
- * @example fileProblemTitle("Empty", "invoices") // "This file has no invoices"
- * @example pipe("Empty", fileProblemTitle("items")) // "This file has no items"
+ * **Example** (Naming the missing records in an empty file)
+ *
+ * ```ts
+ * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+ *
+ * fileProblemTitle("Empty", "invoices") // => "This file has no invoices"
+ * ```
+ *
+ * @category formatting
  */
 export const fileProblemTitle: {
+  /**
+   * Data-last. Choose the noun before reading the file problem.
+   *
+   * **Example** (Using the screen’s noun for empty files)
+   *
+   * ```ts
+   * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+   *
+   * fileProblemTitle("items")("Empty") // => "This file has no items"
+   * ```
+   */
   (noun: string): (kind: FileProblemKind) => string
+  /**
+   * Data-first. Read the problem kind and noun together.
+   *
+   * **Example** (Naming a file type failure)
+   *
+   * ```ts
+   * import { fileProblemTitle } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+   *
+   * fileProblemTitle("WrongType", "items") // => "This file is not a spreadsheet"
+   * ```
+   */
   (kind: FileProblemKind, noun: string): string
 } = dual(2, (kind: FileProblemKind, noun: string): string =>
   kind === "Empty" ? `This file has no ${noun}` : fileProblemTitles[kind]
 )
 
-/** The headings with no screen's noun: "rows" stands for what a row is. */
+/**
+ * The headings with no screen's noun: "rows" stands for what a row is.
+ *
+ * @category constants
+ */
 export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
   WrongType: "This file is not a spreadsheet",
   Empty: "This file has no rows",
@@ -92,30 +146,52 @@ export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
   Incomplete: "The file did not arrive whole"
 }
 
-/** Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes. */
+/**
+ * cells: a piece of the file's rows. Headings: its column names and notes
+ *
+ * **Details**
+ *
+ * Which part of a file is too long for one stored value: a piece of its rows, or its column names and notes.
+ *
+ * @category models
+ */
 export const LongPart = LiteralKit(["Cells", "Headings"]).pipe(
   $I.annotate("LongPart", {
     description: "cells: a piece of the file's rows. Headings: its column names and notes"
   })
 )
-/** The decoded value of `LongPart`. */
 export type LongPart = typeof LongPart.Type
-/** The encoded value of `LongPart`, written out. */
 export declare namespace LongPart {
+  /**
+   * The encoded value of `LongPart`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Cells" | "Headings"
 }
 
-/** How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent. */
+/**
+ * missing: a piece did not reach the server. Order: the pieces arrived out of order. Unsent: it could not be sent
+ *
+ * **Details**
+ *
+ * How an upload fails to make the whole file: a piece did not arrive, the pieces came out of order, or it was not sent.
+ *
+ * @category models
+ */
 export const Incompleteness = LiteralKit(["Missing", "Order", "Unsent"]).pipe(
   $I.annotate("Incompleteness", {
     description:
       "missing: a piece did not reach the server. Order: the pieces arrived out of order. Unsent: it could not be sent"
   })
 )
-/** The decoded value of `Incompleteness`. */
 export type Incompleteness = typeof Incompleteness.Type
-/** The encoded value of `Incompleteness`, written out. */
 export declare namespace Incompleteness {
+  /**
+   * The encoded value of `Incompleteness`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Order" | "Unsent"
 }
 
@@ -154,8 +230,17 @@ class UnreadableInput extends S.Opaque<UnreadableInput, { readonly brand: unique
  * Each problem with its words, made in one place so the browser's reader and the server's staging word a kind the
  * same way.
  *
- * @example fileProblem.notASpreadsheet({ fileName: "stock.csv", is: "a PDF" }).problem
- * // '"stock.csv" is not a spreadsheet: it is a PDF.'
+ * **Example** (Identifying a PDF sent with a CSV filename)
+ *
+ * ```ts
+ * import { fileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+ *
+ * const problem = fileProblem.notASpreadsheet({ fileName: "stock.csv", is: "a PDF" })
+ * problem.kind // => "WrongType"
+ * problem.problem // => '"stock.csv" is not a spreadsheet: it is a PDF.'
+ * ```
+ *
+ * @category constructors
  */
 export const fileProblem = {
   /** Neither CSV nor .xlsx: `is` says what it is ("a PDF"), `todo` what to do when choosing again is not enough. */

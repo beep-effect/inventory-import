@@ -19,7 +19,11 @@ import type { Stocking } from "./Stocking.value.ts"
 import type { Uom } from "./Uom.value.ts"
 import type { Vendor } from "./Vendor.value.ts"
 
-/** An item as stored for one organization. */
+/**
+ * An item as stored for one organization
+ *
+ * @category models
+ */
 export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique symbol }>()(
   S.Struct({
     id: ItemId.annotateKey({ description: "The item's id, given when the import created it" }),
@@ -43,8 +47,12 @@ export class StoredItem extends S.Opaque<StoredItem, { readonly brand: unique sy
 
   static readonly encodeEffect = S.encodeEffect(this)
 }
-/** `StoredItem` on the wire. */
 export declare namespace StoredItem {
+  /**
+   * `StoredItem` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly sku: string
@@ -67,5 +75,9 @@ export declare namespace StoredItem {
   }
 }
 
-/** The item itself, without what storing it added (id, who, when, revision): what a file's row is compared with. */
+/**
+ * The item itself, without what storing it added (id, who, when, revision): what a file's row is compared with.
+ *
+ * @category getters
+ */
 export const fieldsOf = StoredItem.fieldsOf

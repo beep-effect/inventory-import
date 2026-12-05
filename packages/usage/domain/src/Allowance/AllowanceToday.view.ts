@@ -1,16 +1,12 @@
 /**
- * How many model calls an organization has taken on the day of its last call, kept per allowance and pushed live to a
- * reader. The organization is the key, never the state (`initial` is one value for every key), and the forty stay
- * the aggregate's. What is left on a given day is not a field and not `computed`: `computed` sees the state only
- * (`@alchemy.run/domain/src/View.ts:277`, kept as the static `computed` at :561), and the view moves only when a call
- * is taken, so after midnight UTC it still holds yesterday's count until the first call of the new day.
- * `leftOn` (`AllowanceLeft.rules.ts`) works it out from the state and today's UTC midnight.
+ * Push an organization's model-call count and the UTC day of its latest call. The organization identifies the view's
+ * key. The state advances only when the next call arrives, so `leftOn` combines the saved count with the reader's clock.
  *
- * Who may read it: every member of the key's organization, viewers included, and nobody else (Benjamin, 2026-11-26:
- * "No screen yet; any member may read"). Before move 6 the member record is the `member` table, read through the
- * kernel's `SessionLookup`: `validate` compares the key with the actor's organization, then asks whether the record
- * still holds the actor (decision 22). The one thing not to break: a filter never grants access, so every read of a
- * key goes through `validate`.
+ * **Details**
+ *
+ * Any current member of the requested organization, including a viewer, may read its count. `validate` checks the
+ * key against the session's organization and asks `SessionLookup` whether the member is still enrolled. A filter does
+ * not grant access.
  *
  * @packageDocumentation
  */
@@ -33,7 +29,15 @@ import { Allowance } from "./Allowance.aggregate.ts"
 import { AllowanceNotFound } from "./Allowance.rejection.ts"
 import { UtcDay } from "./Allowance.state.ts"
 
-/** The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken. */
+/**
+ * The day of an organization's last model call, and how many calls that day took
+ *
+ * **Details**
+ *
+ * The day of the allowance's last call and how many calls it took: no call yet reads day 0 and none taken.
+ *
+ * @category models
+ */
 export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonly brand: unique symbol }>()(
   S.Struct({
     day: UtcDay.pipe(S.annotateKey({ description: "The UTC day of the last call, as days since 1970-01-01" })),
@@ -46,7 +50,45 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
 ) {
   /** Count one call on its event's UTC day. */
   static readonly countCallOn: {
+    /**
+     * Data-first. Apply the new call to a particular state.
+     *
+     * **Example** (Start a new count on the event's next UTC day)
+     *
+     * ```ts
+     * import * as DateTime from "effect/DateTime"
+     *
+     * import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+     *
+     * const day = DateTime.makeUnsafe("2026-12-01T00:00:00Z")
+     * const state = AllowanceTodayState.make({ day, taken: 17 })
+     *
+     * const nextDay = DateTime.makeUnsafe("2026-12-02T00:00:00Z")
+     *
+     *      AllowanceTodayState.countCallOn(state, nextDay).taken
+     *      // => 1
+     * ```
+     */
     (s: AllowanceTodayState, day: UtcDay): AllowanceTodayState
+    /**
+     * Data-last. Set the event's day before applying the update.
+     *
+     * **Example** (Count another call on the same UTC day)
+     *
+     * ```ts
+     * import * as DateTime from "effect/DateTime"
+     *
+     * import { AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+     *
+     * const day = DateTime.makeUnsafe("2026-12-01T00:00:00Z")
+     * const state = AllowanceTodayState.make({ day, taken: 17 })
+     *
+     * const countToday = AllowanceTodayState.countCallOn(day)
+     *
+     *      countToday(state).taken
+     *      // => 18
+     * ```
+     */
     (day: UtcDay): (s: AllowanceTodayState) => AllowanceTodayState
   } = dual(2, (s: AllowanceTodayState, day: UtcDay): AllowanceTodayState =>
     AllowanceTodayState.make(DateTime.Equivalence(day, s.day) ? { day: s.day, taken: s.taken + 1 } : { day, taken: 1 })
@@ -54,15 +96,27 @@ export class AllowanceTodayState extends S.Opaque<AllowanceTodayState, { readonl
 
   static readonly decodeEffect = S.decodeEffect(this)
 }
-/** `AllowanceTodayState` on the wire. */
 export declare namespace AllowanceTodayState {
+  /**
+   * The UTC epoch day and count sent to a viewer of the allowance.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly day: UtcDay.Encoded
     readonly taken: number
   }
 }
 
-/** One organization's count of the day's model calls, as a member's screen follows it. */
+/**
+ * How many of the day's model calls an organization has taken, on the day of its last call
+ *
+ * **Details**
+ *
+ * One organization's count of the day's model calls, as a member's screen follows it.
+ *
+ * @category models
+ */
 export class AllowanceToday extends Domain.View(
   "AllowanceToday",
   {
@@ -89,6 +143,8 @@ export class AllowanceToday extends Domain.View(
  * read and on every change while they watch; so is a member removed since their session was read, at the key's next
  * change, so a page left open receives nothing more (decision 22). The member record is read through the kernel's
  * `SessionLookup`, resolved when the Layer is built, since `validate` may read only what the middleware provides.
+ *
+ * @category layers
  */
 export const AllowanceTodayLive = AllowanceToday.toLayer(
   Effect.gen(function* () {

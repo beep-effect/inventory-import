@@ -6,6 +6,8 @@
  * A hand-written tag names a case as a string the compiler checks only where it narrows. An object built by hand skips what the constructor
  * checks and brands.
  *
+ * **Details**
+ *
  * What is refused: `x._tag === "A"` with any of `===`, `!==`, `==`, `!=`, on either side, through `?.` and brackets;
  * the same through anything the tag flows into: a name it was read or assigned into (`const
  * tag = x._tag`, `const { _tag } = x`, `const { _tag: kind } = x`, `const tag = x._tag ?? ""`, `t = x._tag`), a place
@@ -88,9 +90,13 @@ const ownCode = A.appendAll(
 )
 
 /**
+ * No `_tag` is told apart or built by hand, or a refusal and each place one is
+ *
+ * **Details**
+ *
  * What `laws tags` finds: nothing, or a refusal and each place a `_tag` is told apart or built by hand.
  *
- * @category schemas
+ * @category models
  */
 export const TagsFinding = S.TaggedUnion({
   Clean: {},
@@ -134,57 +140,131 @@ export const TagsFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `TagsFinding`.
- *
- * @category models
- */
 export type TagsFinding = typeof TagsFinding.Type
 
-/** The encoded value of `TagsFinding`, written out, and each of its cases. */
 export declare namespace TagsFinding {
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<TagsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `TagsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<TagsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `TagsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<TagsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `TagsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<TagsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `TagsFinding` in its serialized form, with `place`, `how`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly place: string
       readonly how: HowKind.Encoded
     }
   }
+  /**
+   * Narrows `TagsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<TagsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `TagsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `TagsFinding` in its serialized form, with `place`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly place: string
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `TagsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
 
 /**
  * Reads every file of our own code and every test from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const tags = Effect.fn("Tags.tags")(function* (): Effect.fn.Return<ReadonlyArray<TagsFinding>, RepoError, Repo> {
   const repo = yield* Repo

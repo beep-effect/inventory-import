@@ -15,7 +15,10 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import type { Term } from "@beep/vocabulary/Taxonomy"
 import { TermKind } from "@beep/vocabulary/Taxonomy"
 
-/** The labels for term kinds shown in search and details. */
+/** The labels for term kinds shown in search and details.
+ *
+ * @category formatting
+ */
 export const kindLabel = (kind: TermKind): string =>
   TermKind.match(kind, {
     Class: () => "Class",
@@ -25,7 +28,11 @@ export const kindLabel = (kind: TermKind): string =>
     Concept: () => "Controlled value"
   })
 
-/** Terms in label order, using the identifier as a stable tie-breaker. */
+/**
+ * Terms in label order, using the identifier as a stable tie-breaker.
+ *
+ * @category constants
+ */
 export const TermOrder = {
   byLabel: Order.combine(
     Order.mapInput(Order.String, (term: Term) => term.label),
@@ -41,7 +48,10 @@ const SearchQuery = S.Trim.check(S.isNonEmpty()).pipe(
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
-/** A blank query leaves the tree visible. Otherwise exact aliases and identifiers precede substring matches. */
+/** A blank query leaves the tree visible. Otherwise exact aliases and identifiers precede substring matches.
+ *
+ * @category getters
+ */
 export const searchTerms = ({ terms, query }: { readonly terms: ReadonlyArray<Term>; readonly query: string }) =>
   O.map(SearchQuery.decodeOption(query), (needle) => {
     const literal = Regex.escape(needle)

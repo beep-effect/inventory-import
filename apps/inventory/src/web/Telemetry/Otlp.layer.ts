@@ -91,6 +91,8 @@ const startedIn = Effect.fnUntraced(function* (scope: Scope.Closeable): Effect.f
  * Builds the exporters for the life of the page, plugs them into the browser's runtime, and says so in one line. Their
  * scope is opened by hand and never closed while they run: a page has no moment to close it, and what waits is sent
  * when the page is hidden. If they cannot be started, the scope is closed here, so half of them are not left running.
+ *
+ * @category programs
  */
 export const start = Effect.uninterruptibleMask((restore) =>
   Effect.flatMap(Scope.make(), (scope) =>

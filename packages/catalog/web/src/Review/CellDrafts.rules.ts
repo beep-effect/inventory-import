@@ -39,7 +39,11 @@ const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
 /** A number or text of a parsed cell as the text a field holds; nothing for anything else. */
 const textOf = (value: unknown): string => (P.isNumber(value) || P.isString(value) ? `${value}` : "")
 
-/** A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong). */
+/**
+ * A number as JSON writes it, or the typed text itself when it is no number (the reader then says what is wrong).
+ *
+ * @category converting
+ */
 export const numberOrText = (text: string): number | string => {
   const trimmed = Str.trim(text)
   return Str.isNonEmpty(trimmed) && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
@@ -49,7 +53,15 @@ export const numberOrText = (text: string): number | string => {
  * The dimensions as the brief's JSON text, from the boxes as typed: each box a number when it holds one, and the
  * typed text otherwise, for the reader to say what is wrong with it.
  *
- * @example dimensionsCell({ length: "31.2", width: "41.4", height: "2", unit: "cm" }) // '{"length":31.2,...,"unit":"cm"}'
+ * **Example** (Encoding edited dimensions for the spreadsheet)
+ *
+ * ```ts
+ * import { dimensionsCell } from "@inventory/catalog-web/Review/CellDrafts.rules"
+ *
+ * dimensionsCell({ length: "31.2", width: "41.4", height: "2", unit: "cm" }) // => '{"length":31.2,"width":41.4,"height":2,"unit":"cm"}'
+ * ```
+ *
+ * @category formatting
  */
 export const dimensionsCell = (boxes: DimensionsDraft.Encoded): string =>
   stringify({
@@ -97,7 +109,16 @@ class RecoveredDimensions extends S.Opaque<RecoveredDimensions, { readonly brand
  * Whatever of a dimensions cell can be read: the whole cell when it is JSON, else each measurement found in a cell
  * that was cut off.
  *
- * @example dimensionsDraft('{"length":31.2,"width":41.4,"un') // { length: "31.2", width: "41.4", height: "", unit: "cm" }
+ * **Example** (Recovering measurements from a truncated cell)
+ *
+ * ```ts
+ * import { DimensionsDraft } from "@inventory/catalog-web/Review/values/DimensionsDraft.value"
+ * import { dimensionsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
+ *
+ * dimensionsDraft('{"length":31.2,"width":41.4,"un') // => DimensionsDraft.make({ length: "31.2", width: "41.4", height: "", unit: "cm" })
+ * ```
+ *
+ * @category converting
  */
 export const dimensionsDraft = (text: string): DimensionsDraft =>
   O.match(O.filter(UnknownValue.FromJson.decodeUnknownOption(text), isObject), {
@@ -175,7 +196,18 @@ const vendorFound = (piece: string): VendorDraft =>
  * was cut off, with every field that is there (a value cut short is kept as far as it goes, for the person to finish).
  * At most three, and at most the first marked preferred stays so.
  *
- * @example vendorsDraft('[{"vendor_name":"Keystone Components","vendor_sku":"KE-615') // [{ name: "Keystone Components", sku: "KE-615", ... }]
+ * **Example** (Recovering a partially typed vendor SKU)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
+ *
+ * const vendors = vendorsDraft('[{"vendor_name":"Keystone Components","vendor_sku":"KE-615')
+ * A.map(vendors, ({ name, sku }) => [name, sku])
+ * // => [["Keystone Components", "KE-615"]]
+ * ```
+ *
+ * @category converting
  */
 export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
   const entries: ReadonlyArray<VendorDraft> = O.match(
@@ -202,6 +234,8 @@ export const vendorsDraft = (text: string): ReadonlyArray<VendorDraft> => {
 /**
  * The vendors as the brief's JSON text, from the lines as typed: the name trimmed, an empty SKU or lead time as null,
  * an empty cost left out, and exact numeric digits for an amount (the typed text otherwise, for the reader to refuse).
+ *
+ * @category formatting
  */
 export const vendorsCell = (lines: ReadonlyArray<VendorDraft.Encoded>): string =>
   restoreCostTokens(

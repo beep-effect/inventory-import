@@ -32,7 +32,11 @@ const choicesFor = (input: { readonly head: StagedHead; readonly state: Open; re
     ]
   })
 
-/** Draw the model's columns with the file headings and examples available on the Match step. */
+/**
+ * Draw the model's columns with the file headings and examples available on the Match step.
+ *
+ * @category converting
+ */
 export const modelColumnMapping = (input: {
   readonly state: Open
   readonly head: StagedHead
@@ -42,7 +46,11 @@ export const modelColumnMapping = (input: {
     matchColumns({ table: input.table, choices: choicesFor({ ...input, columns }) })
   )
 
-/** Use the same matching for both the replacement columns and the command's stale-match check. */
+/**
+ * Use the same matching for both the replacement columns and the command's stale-match check.
+ *
+ * @category converting
+ */
 export const modelColumnPick = Effect.fnUntraced(function* (input: {
   readonly importId: ImportId
   readonly state: Open

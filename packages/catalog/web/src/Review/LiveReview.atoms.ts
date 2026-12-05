@@ -9,6 +9,7 @@ import * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -127,12 +128,20 @@ const keptQueue = perKey((id: ImportId) =>
   )
 )
 
-/** The queue must be loaded under this member's tab before it can accept a press. */
+/**
+ * The queue must be loaded under this member's tab before it can accept a press.
+ *
+ * @category constructors
+ */
 export const liveReviewReadyOf = perKey((id: ImportId) =>
   Atom.readable((get) => O.exists(get(queueKey(id)), (key) => O.isSome(get(tabQueueOf(key)))))
 )
 
-/** A pending or refused act must be settled before the displayed review can be confirmed. */
+/**
+ * A pending or refused act must be settled before the displayed review can be confirmed.
+ *
+ * @category constructors
+ */
 export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
 
 /**
@@ -184,7 +193,11 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
     }
   )
 
-/** The decisions drawn in the active Review, including the presses still on this tab. */
+/**
+ * The decisions drawn in the active Review, including the presses still on this tab.
+ *
+ * @category constructors
+ */
 export const liveReviewDecisionsOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     O.map(AsyncResult.value(get(importReviewOf(id))), (read) => shownWith({ read, queue: get(keptQueue(id)) }))
@@ -203,7 +216,11 @@ const settlingIds = (queue: Queue) =>
     HashSet.fromIterable
   )
 
-/** A refused row stays visible with the saved decision and the tab's own side. */
+/**
+ * A refused row stays visible with the saved decision and the tab's own side.
+ *
+ * @category constructors
+ */
 export const liveReviewLinesOf = perKey((id: ImportId) =>
   Atom.readable((get): Readonly<Record<string, LineShown>> => {
     const read = AsyncResult.value(get(importReviewOf(id)))
@@ -211,43 +228,56 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
     const queue = get(keptQueue(id))
     const settling = settlingIds(queue)
     const tab = get(thisTab)
-    return A.reduce(queue, R.empty<string, LineShown>(), (lines, entry) => {
-      const { command } = entry.act
-      if (!ReviewActEntry.isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId))
-        return lines
-      const decision = FlagsText.decodeOption(command.flags)
-      const saved = O.map(
-        A.findFirst(read.value.decisions, (row) => row.row === command.row),
-        (row) => row.decision
-      )
-      const refused = ReviewActEntry.guards.NotSaved(entry)
-        ? O.map(entry.refusal, ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence)
-        : O.none()
-      const overtaken =
-        ReviewActEntry.guards.Held(entry) &&
-        !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
-      const side = Side.make({
-        decision,
-        madeOn: command.madeOn,
-        here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
-        overtaken,
-        refused
+    const shown = A.filterMap(
+      queue,
+      Filter.fromPredicateOption((entry) => {
+        const { command } = entry.act
+        if (!ReviewActEntry.isRefused(entry) || !isRow(command) || HashSet.has(settling, entry.act.commandId))
+          return O.none()
+        const decision = FlagsText.decodeOption(command.flags)
+        const saved = O.map(
+          A.findFirst(read.value.decisions, (row) => row.row === command.row),
+          (row) => row.decision
+        )
+        const refused = ReviewActEntry.guards.NotSaved(entry)
+          ? O.map(
+              entry.refusal,
+              ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence
+            )
+          : O.none()
+        const overtaken =
+          ReviewActEntry.guards.Held(entry) &&
+          !O.exists(entry.refusal, ({ outcome }) => Outcome.is.SentAgainWithout(outcome))
+        const side = Side.make({
+          decision,
+          madeOn: command.madeOn,
+          here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
+          overtaken,
+          refused
+        })
+        return O.some({ row: command.row, side, saved, overtaken })
       })
-      const earlier = O.match(R.get(lines, command.row), { onNone: () => [], onSome: (line) => line.sides })
-      return {
-        ...lines,
-        [command.row]: {
-          sides: A.append(earlier, side),
-          theirs: O.some(saved),
+    )
+    return R.map(
+      A.groupBy(shown, ({ row }) => row),
+      (entries) => {
+        const latest = A.lastNonEmpty(entries)
+        return {
+          sides: A.map(entries, ({ side }) => side),
+          theirs: O.some(latest.saved),
           going: O.none(),
-          since: overtaken
+          since: latest.overtaken
         }
       }
-    })
+    )
   })
 )
 
-/** Refusals that do not have a row to settle stay visible above the review. */
+/**
+ * Refusals that do not have a row to settle stay visible above the review.
+ *
+ * @category constructors
+ */
 export const liveReviewRefusalsOf = perKey((id: ImportId) =>
   Atom.readable((get) =>
     A.getSomes(
@@ -263,7 +293,11 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
   )
 )
 
-/** The model's review state is read-only. The region sends acts through its separate press atoms. */
+/**
+ * The model's review state is read-only. The region sends acts through its separate press atoms.
+ *
+ * @category constructors
+ */
 export const liveReviewStateOf = perKey((id: ImportId) =>
   Atom.writable(
     (get): ReviewState =>
@@ -783,7 +817,11 @@ const dispatch = ({
   )
 }
 
-/** Follow the import's model changes and resume the current tab's persisted queue. */
+/**
+ * Follow the import's model changes and resume the current tab's persisted queue.
+ *
+ * @category constructors
+ */
 export const followLiveReviewOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
@@ -807,7 +845,11 @@ export const followLiveReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Send the region's row and group presses through the model queue. */
+/**
+ * Send the region's row and group presses through the model queue.
+ *
+ * @category constructors
+ */
 export const liveReviewPressOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
@@ -815,7 +857,11 @@ export const liveReviewPressOf = perKey((id: ImportId) =>
   )
 )
 
-/** The Review region reads and invokes history against the model. */
+/**
+ * The Review region reads and invokes history against the model.
+ *
+ * @category constructors
+ */
 export const liveReviewHistoryOf = perKey((id: ImportId) => ({
   stacks: Atom.map(history(id), (answer) =>
     O.match(AsyncResult.value(answer), {
@@ -829,7 +875,11 @@ export const liveReviewHistoryOf = perKey((id: ImportId) => ({
   )
 }))
 
-/** Try the tab's waiting acts again under their saved ids. */
+/**
+ * Try the tab's waiting acts again under their saved ids.
+ *
+ * @category constructors
+ */
 export const retryLiveReviewOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
@@ -837,7 +887,11 @@ export const retryLiveReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Apply one of the explicit choices a person makes for a held row. */
+/**
+ * Apply one of the explicit choices a person makes for a held row.
+ *
+ * @category constructors
+ */
 export const settleLiveReviewOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,
@@ -846,7 +900,11 @@ export const settleLiveReviewOf = perKey((id: ImportId) =>
   )
 )
 
-/** Forget a refused non-row act when the person dismisses its message. */
+/**
+ * Forget a refused non-row act when the person dismisses its message.
+ *
+ * @category constructors
+ */
 export const dismissLiveReviewRefusalOf = perKey((id: ImportId) =>
   Atom.writable(
     () => undefined,

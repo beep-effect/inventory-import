@@ -58,7 +58,15 @@ const GeneratedSettingText = S.Union([
   S.String.check(S.isPattern(/^[a-z]{1,32}@example\.test$/))
 ])
 
-/** Decodes the SIGN_UP setting into its complete admission rule. */
+/**
+ * The SIGN_UP setting decoded into an account admission rule
+ *
+ * **Details**
+ *
+ * Decodes the SIGN_UP setting into its complete admission rule.
+ *
+ * @category models
+ */
 export const SignUpSetting = SignUpCodec.pipe(
   S.decodeTo(
     S.declare(SignUpRule.is, {
@@ -79,9 +87,12 @@ export const SignUpSetting = SignUpCodec.pipe(
   }))
 )
 
-/** The decoded value of `SignUpSetting`: a `SignUpRule`. */
 export type SignUpSetting = typeof SignUpSetting.Type
-/** The encoded value of `SignUpSetting`, written out: the setting's words as it holds them. */
 export declare namespace SignUpSetting {
+  /**
+   * The environment setting's written form before it is decoded to an admission rule.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

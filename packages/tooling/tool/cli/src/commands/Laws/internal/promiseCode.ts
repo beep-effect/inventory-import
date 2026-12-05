@@ -15,6 +15,7 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -32,7 +33,15 @@ import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import { isNode, parsedAs, syntaxNodeTypes } from "./tryCode.ts"
 
-/** What one use of a Promise is. */
+/**
+ * What use of a Promise appeared
+ *
+ * **Details**
+ *
+ * What one use of a Promise is.
+ *
+ * @category models
+ */
 export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type", "Chain", "Run", "Value"]).pipe(
   $I.annotate("PromiseUse", { description: "What use of a Promise appeared" }),
   withStatics((schema) => ({
@@ -50,14 +59,21 @@ export const PromiseUse = LiteralKit(["Async", "Await", "New", "Static", "Type",
     })
   }))
 )
-/** The decoded value of `PromiseUse`. */
 export type PromiseUse = typeof PromiseUse.Type
-/** The encoded value of `PromiseUse`, written out. */
 export declare namespace PromiseUse {
+  /**
+   * The encoded value of `PromiseUse`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Async" | "Await" | "New" | "Static" | "Type" | "Chain" | "Run" | "Value"
 }
 
-/** The scanner's use field carried into rule findings. */
+/**
+ * The scanner's use field carried into rule findings.
+ *
+ * @category getters
+ */
 export const useField = {
   use: PromiseUse.pipe(
     $I.annotate("Use", { description: "What the use of a Promise is" }),
@@ -72,6 +88,11 @@ class PromiseAt extends S.Opaque<PromiseAt, { readonly brand: unique symbol }>()
     ...useField
   }).pipe($I.annotate("PromiseAt", { description: "One occurrence of a Promise use" }))
 ) {}
+/**
+ * One occurrence of a Promise use
+ *
+ * @category models
+ */
 export type { PromiseAt }
 
 /** What reading one file gives: the uses, or where and why the law stopped. */
@@ -83,9 +104,18 @@ const PromiseRead = S.TaggedUnion({
   }
 }).pipe($I.annotate("PromiseRead", { description: "The outcome of scanning a source file for Promise uses" }))
 type PromiseRead = typeof PromiseRead.Type
+/**
+ * The outcome of scanning a source file for Promise uses
+ *
+ * @category models
+ */
 export type { PromiseRead }
 
-/** Identifies whether the scanner read the file or stopped early. */
+/**
+ * Identifies whether the scanner read the file or stopped early.
+ *
+ * @category predicates
+ */
 export const promiseReadIs = PromiseRead.guards
 
 const promiseNames = ["Promise", "PromiseLike"]
@@ -264,7 +294,11 @@ const byLine: Order.Order<PromiseAt> = Order.mapInput(Order.Number, (found: Prom
 /**
  * Every use of a Promise in `source`, or where and why it was not read.
  *
+ * **Details**
+ *
  * For `export const f = async () => 1`, the read case holds one async occurrence on line 1.
+ *
+ * @category converting
  */
 export const readPromises = (input: { readonly file: string; readonly source: string }): PromiseRead => {
   const { file, source } = input
@@ -279,15 +313,20 @@ export const readPromises = (input: { readonly file: string; readonly source: st
   if (O.isNone(whole.program)) return unreadAt({ at: 0, unread: Unread.cases.Unparsed.make({ message: "no program" }) })
   const program = whole.program.value
   const imported = importedNames(program)
-  const found: Array<PromiseAt> = []
-  // Each node once, from a list of its own rather than the stack, as the `try` law walks.
-  const left: Array<Placed> = [{ node: program, within: O.none() }]
-  while (A.isArrayNonEmpty(left)) {
-    const placed = A.lastNonEmpty(left)
-    left.splice(-1, 1)
-    const use = useOf(placed, imported)
-    if (O.isSome(use)) found.push(PromiseAt.make({ line: lineAt(placed.node.start), use: use.value }))
-    for (const next of A.reverse(placedUnder(placed.node))) left.push(next)
+  const walk = function* (): IterableIterator<Placed> {
+    const pending: Array<Placed> = [{ node: program, within: O.none() }]
+    while (A.isArrayNonEmpty(pending)) {
+      const placed = A.lastNonEmpty(pending)
+      pending.pop()
+      yield placed
+      for (const next of A.reverse(placedUnder(placed.node))) pending.push(next)
+    }
   }
+  const found = Iterable.filterMap(
+    walk(),
+    Filter.fromPredicateOption((placed: Placed) =>
+      O.map(useOf(placed, imported), (use) => PromiseAt.make({ line: lineAt(placed.node.start), use }))
+    )
+  )
   return PromiseRead.cases.Read.make({ found: A.sort(found, byLine) })
 }

@@ -14,7 +14,15 @@ import { SheetSummary } from "@inventory/catalog-domain/Reading/values/SheetSumm
 
 import { $I } from "../../internal/identity.ts"
 
-/** A workbook behind the upload, decoded once from the worker's nullable metadata. */
+/**
+ * The sheets in an uploaded workbook and the sheet the reader chose
+ *
+ * **Details**
+ *
+ * A workbook behind the upload, decoded once from the worker's nullable metadata.
+ *
+ * @category models
+ */
 export class WorkbookDetails extends S.Opaque<WorkbookDetails, { readonly brand: unique symbol }>()(
   S.Struct({
     sheets: S.Array(SheetSummary).annotateKey({ description: "Sheets listed by the reader" }),
@@ -26,12 +34,22 @@ export class WorkbookDetails extends S.Opaque<WorkbookDetails, { readonly brand:
   static readonly encodeEffect = S.encodeEffect(this)
 }
 export declare namespace WorkbookDetails {
+  /**
+   * The encoded form accepted by the `WorkbookDetails` schema, with `sheets`, `chosen`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sheets: ReadonlyArray<SheetSummary.Encoded>
     readonly chosen: SheetChoice.Encoded
   }
 }
 
+/**
+ * Workbook metadata, or null on the worker wire for a CSV
+ *
+ * @category models
+ */
 export const ReaderWorkbook = WorkbookDetails.pipe(
   S.OptionFromNullOr,
   $I.annotate("ReaderWorkbook", {
@@ -44,5 +62,10 @@ export const ReaderWorkbook = WorkbookDetails.pipe(
 )
 export type ReaderWorkbook = typeof ReaderWorkbook.Type
 export declare namespace ReaderWorkbook {
+  /**
+   * The encoded form accepted by the `ReaderWorkbook` schema.
+   *
+   * @category models
+   */
   export type Encoded = WorkbookDetails.Encoded | null
 }

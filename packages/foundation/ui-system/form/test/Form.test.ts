@@ -1,7 +1,6 @@
 /**
  * The layer's tests, on the supplier fixture: a form opens from its schema, reads every problem at once, is validated
- * by TanStack Form on its house rule, and puts a refusal back on the box it is about. The item editor's own tests
- * were moved to the catalog (goals/forms, step 6).
+ * by TanStack Form on its house rule, and puts a refusal back on the box it is about. The catalog covers the item editor itself.
  *
  * @packageDocumentation
  */

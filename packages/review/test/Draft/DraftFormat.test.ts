@@ -21,7 +21,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { act } from "@inventory/review/Draft/Act.rules"
 import { fixableBy } from "@inventory/review/Draft/Standing.rules"
 import { Action } from "@inventory/review/Draft/values/Action.value"
-import { toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
+import { DecisionFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
 import { isKept, isLeftOut, kept, leftOut, open, putBack } from "@inventory/review/Draft/values/RowPlace.value"
@@ -146,6 +146,21 @@ describe("the row place", () => {
         const back = yield* ReviewDecisionFromFlags.decodeEffect(encoded)
         expect(back.place).toEqual(place)
       }
+    })
+  )
+
+  it.effect(
+    "restores written false flags and empty columns and writes only the nonempty fields back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const flags = yield* S.decodeEffect(DecisionFlags)({ out: false, kept: true, accepted: [], reverted: ["unit"] })
+      expect(flags).toMatchObject({ out: false, kept: true, accepted: [], reverted: ["unit"], edits: {} })
+      const restored = yield* S.encodeEffect(DecisionFlags)(flags)
+      expect(restored).toEqual({ kept: true, reverted: ["unit"] })
+      const created = yield* S.encodeEffect(DecisionFlags)(DecisionFlags.make({ out: true, accepted: ["name"] }))
+      expect(created).toEqual({
+        out: true,
+        accepted: ["name"]
+      })
     })
   )
 

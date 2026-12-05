@@ -41,7 +41,11 @@ const Facet = S.Trim.pipe(
   }))
 )
 
-/** These schemas transform every typed string; the failure case retains its input without inventing text. */
+/**
+ * These schemas transform every typed string; the failure case retains its input without inventing text.
+ *
+ * @category constants
+ */
 export const ReviewText = {
   comparison: (value: string): string =>
     Result.match(Comparison.decodeResult(value), { onFailure: () => value, onSuccess: identity }),

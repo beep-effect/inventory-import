@@ -27,7 +27,11 @@ type DrawerLoader = Extract<
   { readonly try: unknown }
 >["try"]
 
-/** Fetches the drawer ahead of time and logs a failed speculative load. */
+/**
+ * Fetches the drawer ahead of time and logs a failed speculative load.
+ *
+ * @category programs
+ */
 export const preloadPhoneDrawer = Effect.fn("review.preloadPhoneDrawer")((load: DrawerLoader) =>
   Effect.tryPromise({
     try: load,

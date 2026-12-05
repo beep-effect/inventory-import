@@ -30,7 +30,7 @@ const Manifest = S.fromJsonString(S.Struct({ files: S.Array(S.Struct({ path: S.S
 /**
  * The paths, from the root, of every file a kit manifest holds by its hash.
  *
- * @category rules
+ * @category programs
  */
 export const hashedKitFiles = Effect.fn("kit.hashedKitFiles")(function* (): Effect.fn.Return<
   ReadonlyArray<string>,

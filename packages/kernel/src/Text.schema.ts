@@ -15,10 +15,14 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A name people read. Not unique and can change, so it never decides a permission
+ *
+ * **Details**
+ *
  * A name people read: 1 to 200 characters with at least one that is not a space. Not unique and can change, so it
  * never decides a permission; people are told apart by id.
  *
- * @category schemas
+ * @category models
  */
 export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), S.isPattern(/\S/)).pipe(
   $I.annotate("DisplayName", {
@@ -30,27 +34,26 @@ export const DisplayName = S.String.check(S.isMinLength(1), S.isMaxLength(200), 
   }))
 )
 
-/**
- * The decoded value of `DisplayName`.
- *
- * @category models
- */
 export type DisplayName = typeof DisplayName.Type
 
-/**
- * `DisplayName` on the wire.
- *
- * @category models
- */
 export declare namespace DisplayName {
+  /**
+   * The display name as text before validation.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * What happened and what to do, in words for the person. A screen can show it as it is
+ *
+ * **Details**
+ *
  * A sentence for the person: what happened and what to do. A screen can show it as it is; it never repeats what a
  * request sent.
  *
- * @category schemas
+ * @category models
  */
 export const Sentence = S.String.check(S.isMinLength(1), S.isMaxLength(1000), S.isPattern(/\S/)).pipe(
   $I.annotate("Sentence", {
@@ -58,19 +61,14 @@ export const Sentence = S.String.check(S.isMinLength(1), S.isMaxLength(1000), S.
   })
 )
 
-/**
- * The decoded value of `Sentence`.
- *
- * @category models
- */
 export type Sentence = typeof Sentence.Type
 
-/**
- * `Sentence` on the wire.
- *
- * @category models
- */
 export declare namespace Sentence {
+  /**
+   * The words shown to the person, encoded as text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -111,7 +109,7 @@ const InstantText = S.String.check(
  * Decode an ISO date-time with an explicit zone into `DateTime.Utc`. The normalized year must have four digits.
  * Encoding uses UTC with millisecond precision so the text sorts in time order.
  *
- * @category schemas
+ * @category models
  */
 export const Instant = InstantText.pipe(S.decodeTo(S.DateTimeUtcFromString))
   .check(
@@ -139,18 +137,13 @@ export const Instant = InstantText.pipe(S.decodeTo(S.DateTimeUtcFromString))
     }))
   )
 
-/**
- * The decoded value of `Instant`.
- *
- * @category models
- */
 export type Instant = typeof Instant.Type
 
-/**
- * `Instant` on the wire: its ISO 8601 text.
- *
- * @category models
- */
 export declare namespace Instant {
+  /**
+   * An ISO 8601 instant in UTC, encoded as text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

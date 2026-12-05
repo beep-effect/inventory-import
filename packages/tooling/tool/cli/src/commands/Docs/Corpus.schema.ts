@@ -3,6 +3,8 @@
  * under `docs/`, `goals/`, `explorations/` and the root `decisions/`, its frontmatter parsed as YAML, the links of its
  * body taken outside code and resolved, and the whole a plain graph of documents and the links between them.
  *
+ * **Details**
+ *
  * The one thing not to break: a document keeps its frontmatter as the YAML parser gave it, so a later step decodes it
  * with the schema of the document's type; and an edge is a tagged union, so a link written in a frontmatter field
  * joins the body's links as a case of its own.
@@ -22,36 +24,46 @@ import { $I } from "../../internal/identity.ts"
 import { LinkField } from "./DocumentType.schema.ts"
 
 /**
+ * A path from the repository's root, the root itself written .
+ *
+ * **Details**
+ *
  * A path from the repository's root: never empty, the root itself written `.`.
  *
- * @category schemas
+ * @category models
  */
 export const RootPath = S.NonEmptyString.pipe(
   $I.annotate("RootPath", { description: "A path from the repository's root, the root itself written ." })
 )
 
-/** The decoded value of `RootPath`. */
 export type RootPath = typeof RootPath.Type
 
-/** The encoded value of `RootPath`, written out. */
 export declare namespace RootPath {
+  /**
+   * The encoded value of `RootPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
- * A line of a file, counted from 1 at its top.
+ * A line of a file, counted from 1 at its top
  *
- * @category schemas
+ * @category models
  */
 export const FileLine = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
   $I.annotate("FileLine", { description: "A line of a file, counted from 1 at its top" })
 )
 
-/** The decoded value of `FileLine`. */
 export type FileLine = typeof FileLine.Type
 
-/** The encoded value of `FileLine`, written out. */
 export declare namespace FileLine {
+  /**
+   * The encoded value of `FileLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = number
 }
 
@@ -62,10 +74,14 @@ const anchorKey = S.Option(S.NonEmptyString).pipe(
 )
 
 /**
+ * A folder whose Markdown files are documents of the corpus
+ *
+ * **Details**
+ *
  * A folder the corpus reads: `docs/`, `goals/`, `explorations/` and the root `decisions/`, read as one
  * (explorations/knowledge-format/decisions/2026-12-03-the-folders-are-joined-where-they-are.md).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the names of the repository's document folders
 export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisions"]).pipe(
@@ -75,18 +91,25 @@ export const CorpusFolder = LiteralKit(["docs", "goals", "explorations", "decisi
   }))
 )
 
-/** The decoded value of `CorpusFolder`. */
 export type CorpusFolder = typeof CorpusFolder.Type
 
-/** The encoded value of `CorpusFolder`, written out. */
 export declare namespace CorpusFolder {
+  /**
+   * `CorpusFolder` encodes as `"docs"`, `"goals"`, `"explorations"`, or `"decisions"`.
+   *
+   * @category models
+   */
   export type Encoded = "docs" | "goals" | "explorations" | "decisions"
 }
 
 /**
+ * Nothing, one value or a list, where a mapping was wanted
+ *
+ * **Details**
+ *
  * What a frontmatter block holds when YAML reads it as something other than a mapping: nothing, one value, or a list.
  *
- * @category schemas
+ * @category models
  */
 export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
   $I.annotate("FrontmatterHolds", { description: "Nothing, one value or a list, where a mapping was wanted" }),
@@ -99,20 +122,27 @@ export const FrontmatterHolds = LiteralKit(["Empty", "Scalar", "List"]).pipe(
   }))
 )
 
-/** The decoded value of `FrontmatterHolds`. */
 export type FrontmatterHolds = typeof FrontmatterHolds.Type
 
-/** The encoded value of `FrontmatterHolds`, written out. */
 export declare namespace FrontmatterHolds {
+  /**
+   * The encoded value of `FrontmatterHolds`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Empty" | "Scalar" | "List"
 }
 
 /**
+ * A document's frontmatter as YAML reads it
+ *
+ * **Details**
+ *
  * A document's frontmatter as YAML reads it: none (the file does not open with `---`), a mapping, a block YAML reads as
  * no mapping, or one it cannot read at all (an unclosed block among them). A mapping keeps its values as the parser gave
  * them, for a schema of the document's type to decode, and the line of each top-level key.
  *
- * @category schemas
+ * @category models
  */
 export const Frontmatter = S.TaggedUnion({
   Absent: {},
@@ -139,19 +169,47 @@ export const Frontmatter = S.TaggedUnion({
   }
 }).pipe($I.annotate("CorpusFrontmatter", { description: "A document's frontmatter as YAML reads it" }))
 
-/** The decoded value of `Frontmatter`. */
 export type Frontmatter = typeof Frontmatter.Type
 
-/** `Frontmatter` and each case, written out. */
 export declare namespace Frontmatter {
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"Absent"`.
+   *
+   * @category models
+   */
   export type Absent = Extract<Frontmatter, { readonly _tag: "Absent" }>
+  /**
+   * The wire representation of the `Absent` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Absent {
+    /**
+     * The `Absent` case of `Frontmatter` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Absent"
     }
   }
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"Mapping"`.
+   *
+   * @category models
+   */
   export type Mapping = Extract<Frontmatter, { readonly _tag: "Mapping" }>
+  /**
+   * The wire representation of the `Mapping` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Mapping {
+    /**
+     * The `Mapping` case of `Frontmatter` in its serialized form, with `fields`, `itemLines`, `keys`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Mapping"
       readonly fields: { readonly [key: string]: unknown }
@@ -159,29 +217,68 @@ export declare namespace Frontmatter {
       readonly keys: { readonly [key: string]: number }
     }
   }
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"NotMapping"`.
+   *
+   * @category models
+   */
   export type NotMapping = Extract<Frontmatter, { readonly _tag: "NotMapping" }>
+  /**
+   * The wire representation of the `NotMapping` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotMapping {
+    /**
+     * The `NotMapping` case of `Frontmatter` in its serialized form, with `line`, `holds`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotMapping"
       readonly line: number
       readonly holds: FrontmatterHolds.Encoded
     }
   }
+  /**
+   * Narrows `Frontmatter` to records whose `_tag` is `"Unparsed"`.
+   *
+   * @category models
+   */
   export type Unparsed = Extract<Frontmatter, { readonly _tag: "Unparsed" }>
+  /**
+   * The wire representation of the `Unparsed` case of `Frontmatter` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unparsed {
+    /**
+     * The `Unparsed` case of `Frontmatter` in its serialized form, with `line`, `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unparsed"
       readonly line: number
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `Frontmatter` schema.
+   *
+   * @category models
+   */
   export type Encoded = Absent.Encoded | Mapping.Encoded | NotMapping.Encoded | Unparsed.Encoded
 }
 
 /**
+ * A document's text after its frontmatter, and where it starts
+ *
+ * **Details**
+ *
  * The body of a document: its text after the frontmatter, and the line of the file it starts on.
  *
- * @category schemas
+ * @category models
  */
 export class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -192,8 +289,12 @@ export class Body extends S.Opaque<Body, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Body", { description: "A document's text after its frontmatter, and where it starts" }))
 ) {}
 
-/** The encoded value of `Body`, written out. */
 export declare namespace Body {
+  /**
+   * The encoded value of `Body`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly first: number
     readonly text: string
@@ -201,10 +302,14 @@ export declare namespace Body {
 }
 
 /**
+ * A link's destination as the body writes it
+ *
+ * **Details**
+ *
  * A link as its body writes it: the destination between the parentheses (or the angle brackets of an autolink), and
  * the line it is on.
  *
- * @category schemas
+ * @category models
  */
 export class WrittenLink extends S.Opaque<WrittenLink, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -213,8 +318,12 @@ export class WrittenLink extends S.Opaque<WrittenLink, { readonly brand: unique 
   }).pipe($I.annotate("WrittenLink", { description: "A link's destination as the body writes it" }))
 ) {}
 
-/** The encoded value of `WrittenLink`, written out. */
 export declare namespace WrittenLink {
+  /**
+   * The encoded value of `WrittenLink`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly destination: string
@@ -222,11 +331,15 @@ export declare namespace WrittenLink {
 }
 
 /**
+ * A heading of a body, outside code
+ *
+ * **Details**
+ *
  * A heading as a body writes it, outside code, a quote and a list item: an ATX heading (`#` to `######`) or a setext one
  * (words underlined with `=` or `-`), its level, its words with any closing run of `#` taken off, and the line it starts
  * on. OKF 0.3 reads a reserved file by its headings: an `index.md` has a section under one, a `log.md` a date for each.
  *
- * @category schemas
+ * @category models
  */
 export class WrittenHeading extends S.Opaque<WrittenHeading, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -238,8 +351,12 @@ export class WrittenHeading extends S.Opaque<WrittenHeading, { readonly brand: u
   }).pipe($I.annotate("WrittenHeading", { description: "A heading of a body, outside code" }))
 ) {}
 
-/** The encoded value of `WrittenHeading`, written out. */
 export declare namespace WrittenHeading {
+  /**
+   * The encoded value of `WrittenHeading`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly level: number
@@ -248,10 +365,14 @@ export declare namespace WrittenHeading {
 }
 
 /**
+ * The links and the headings a body writes outside code
+ *
+ * **Details**
+ *
  * What a body writes outside code: every link, each with the line its destination is on, and every heading of the
  * body's own, each with the line it starts on, both in the order written.
  *
- * @category schemas
+ * @category models
  */
 export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -262,8 +383,12 @@ export class ReadBody extends S.Opaque<ReadBody, { readonly brand: unique symbol
   }).pipe($I.annotate("ReadBody", { description: "The links and the headings a body writes outside code" }))
 ) {}
 
-/** The encoded value of `ReadBody`, written out. */
 export declare namespace ReadBody {
+  /**
+   * The encoded value of `ReadBody`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly links: ReadonlyArray<WrittenLink.Encoded>
     readonly headings: ReadonlyArray<WrittenHeading.Encoded>
@@ -271,10 +396,14 @@ export declare namespace ReadBody {
 }
 
 /**
+ * The paths a link may name, and the documents among them
+ *
+ * **Details**
+ *
  * The paths a link may name: every file git would commit and every folder above one, and the documents of the corpus
  * among the files.
  *
- * @category schemas
+ * @category models
  */
 export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -285,8 +414,12 @@ export class KnownPaths extends S.Opaque<KnownPaths, { readonly brand: unique sy
   }).pipe($I.annotate("KnownPaths", { description: "The paths a link may name, and the documents among them" }))
 ) {}
 
-/** The encoded value of `KnownPaths`, written out. */
 export declare namespace KnownPaths {
+  /**
+   * The encoded value of `KnownPaths`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly files: HashSet.HashSet<string>
     readonly documents: HashSet.HashSet<string>
@@ -294,10 +427,14 @@ export declare namespace KnownPaths {
 }
 
 /**
+ * What a link points at, resolved
+ *
+ * **Details**
+ *
  * What a link points at, resolved against the file that holds it: a document of the corpus, another file or folder of
  * the repository, a path where nothing is, or an address outside the repository.
  *
- * @category schemas
+ * @category models
  */
 export const LinkTarget = S.TaggedUnion({
   Document: {
@@ -321,49 +458,116 @@ export const LinkTarget = S.TaggedUnion({
   }
 }).pipe($I.annotate("LinkTarget", { description: "What a link points at, resolved" }))
 
-/** The decoded value of `LinkTarget`. */
 export type LinkTarget = typeof LinkTarget.Type
 
-/** `LinkTarget` and each case, written out. */
 export declare namespace LinkTarget {
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"Document"`.
+   *
+   * @category models
+   */
   export type Document = Extract<LinkTarget, { readonly _tag: "Document" }>
+  /**
+   * The wire representation of the `Document` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Document {
+    /**
+     * The `Document` case of `LinkTarget` in its serialized form, with `path`, `anchor`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Document"
       readonly path: string
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"File"`.
+   *
+   * @category models
+   */
   export type File = Extract<LinkTarget, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `LinkTarget` in its serialized form, with `path`, `anchor`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<LinkTarget, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `LinkTarget` in its serialized form, with `path`, `anchor`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly path: string
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `LinkTarget` to records whose `_tag` is `"External"`. Read the decoded payload from `url`.
+   *
+   * @category models
+   */
   export type External = Extract<LinkTarget, { readonly _tag: "External" }>
+  /**
+   * The wire representation of the `External` case of `LinkTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace External {
+    /**
+     * The `External` case of `LinkTarget` in its serialized form, with `url`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "External"
       readonly url: string
     }
   }
+  /**
+   * The encoded form accepted by the `LinkTarget` schema.
+   *
+   * @category models
+   */
   export type Encoded = Document.Encoded | File.Encoded | Missing.Encoded | External.Encoded
 }
 
 /**
+ * A link of a document's body, resolved
+ *
+ * **Details**
+ *
  * A link of a document's body: where it is written, what it says, and what it points at.
  *
- * @category schemas
+ * @category models
  */
 export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -377,8 +581,12 @@ export class BodyLink extends S.Opaque<BodyLink, { readonly brand: unique symbol
   }).pipe($I.annotate("BodyLink", { description: "A link of a document's body, resolved" }))
 ) {}
 
-/** The encoded value of `BodyLink`, written out. */
 export declare namespace BodyLink {
+  /**
+   * The encoded value of `BodyLink`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly written: string
@@ -387,10 +595,14 @@ export declare namespace BodyLink {
 }
 
 /**
+ * One document of the corpus, read
+ *
+ * **Details**
+ *
  * One document of the corpus: its path, its folder, its `type` when its frontmatter names one in words, its
  * frontmatter, and the links and headings of its body.
  *
- * @category schemas
+ * @category models
  */
 export class Document extends S.Opaque<Document, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -410,8 +622,12 @@ export class Document extends S.Opaque<Document, { readonly brand: unique symbol
   }).pipe($I.annotate("Document", { description: "One document of the corpus, read" }))
 ) {}
 
-/** The encoded value of `Document`, written out. */
 export declare namespace Document {
+  /**
+   * The encoded value of `Document`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly folder: CorpusFolder.Encoded
@@ -423,7 +639,17 @@ export declare namespace Document {
   }
 }
 
-/** The outcome of resolving a written field value against the corpus. */
+/**
+ * The target of a link field or its refusal
+ *
+ * **Details**
+ *
+ * The outcome of resolving a written field value against the corpus.
+ *
+ * Each outcome as written.
+ *
+ * @category models
+ */
 export const FieldTarget = S.TaggedUnion({
   Resolved: {
     path: fileKey,
@@ -436,13 +662,26 @@ export const FieldTarget = S.TaggedUnion({
   Legacy: { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why the frozen value stays a finding" })) }
 }).pipe($I.annotate("FieldTarget", { description: "The target of a link field or its refusal" }))
 
-/** The decoded value of `FieldTarget`. */
 export type FieldTarget = typeof FieldTarget.Type
 
-/** Each outcome as written. */
 export declare namespace FieldTarget {
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Resolved"`.
+   *
+   * @category models
+   */
   export type Resolved = Extract<FieldTarget, { readonly _tag: "Resolved" }>
+  /**
+   * The wire representation of the `Resolved` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Resolved {
+    /**
+     * The `Resolved` case of `FieldTarget` in its serialized form, with `path`, `part`, `line`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Resolved"
       readonly path: string
@@ -450,41 +689,110 @@ export declare namespace FieldTarget {
       readonly line: O.Option<number>
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Missing"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Missing = Extract<FieldTarget, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
       readonly reason: string
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"WrongKind"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type WrongKind = Extract<FieldTarget, { readonly _tag: "WrongKind" }>
+  /**
+   * The wire representation of the `WrongKind` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace WrongKind {
+    /**
+     * The `WrongKind` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "WrongKind"
       readonly reason: string
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Legacy"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Legacy = Extract<FieldTarget, { readonly _tag: "Legacy" }>
+  /**
+   * The wire representation of the `Legacy` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Legacy {
+    /**
+     * The `Legacy` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Legacy"
       readonly reason: string
     }
   }
+  /**
+   * Narrows `FieldTarget` to records whose `_tag` is `"Ambiguous"`. Read the decoded payload from `reason`.
+   *
+   * @category models
+   */
   export type Ambiguous = Extract<FieldTarget, { readonly _tag: "Ambiguous" }>
+  /**
+   * The wire representation of the `Ambiguous` case of `FieldTarget` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ambiguous {
+    /**
+     * The `Ambiguous` case of `FieldTarget` in its serialized form, with `reason`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Ambiguous"
       readonly reason: string
     }
   }
+  /**
+   * The encoded form accepted by the `FieldTarget` schema.
+   *
+   * @category models
+   */
   export type Encoded = Resolved.Encoded | Missing.Encoded | WrongKind.Encoded | Legacy.Encoded | Ambiguous.Encoded
 }
 
 /**
+ * One document pointing at another
+ *
+ * **Details**
+ *
  * A body link between documents or a typed field with its resolution outcome.
  *
- * @category schemas
+ * @category models
  */
 export const Edge = S.TaggedUnion({
   Field: {
@@ -507,13 +815,26 @@ export const Edge = S.TaggedUnion({
   }))
 )
 
-/** The decoded value of `Edge`. */
 export type Edge = typeof Edge.Type
 
-/** `Edge` and each case, written out. */
 export declare namespace Edge {
+  /**
+   * Narrows `Edge` to records whose `_tag` is `"Body"`.
+   *
+   * @category models
+   */
   export type Body = Extract<Edge, { readonly _tag: "Body" }>
+  /**
+   * The wire representation of the `Body` case of `Edge` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Body {
+    /**
+     * The `Body` case of `Edge` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Body"
       readonly from: string
@@ -522,8 +843,23 @@ export declare namespace Edge {
       readonly anchor: O.Option<string>
     }
   }
+  /**
+   * Narrows `Edge` to records whose `_tag` is `"Field"`.
+   *
+   * @category models
+   */
   export type Field = Extract<Edge, { readonly _tag: "Field" }>
+  /**
+   * The wire representation of the `Field` case of `Edge` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Field {
+    /**
+     * The `Field` case of `Edge` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Field"
       readonly from: string
@@ -533,13 +869,22 @@ export declare namespace Edge {
       readonly target: FieldTarget.Encoded
     }
   }
+  /**
+   * The encoded form accepted by the `Edge` schema.
+   *
+   * @category models
+   */
   export type Encoded = Body.Encoded | Field.Encoded
 }
 
 /**
+ * A document of the corpus that could not be read
+ *
+ * **Details**
+ *
  * A document git lists that could not be read (a link to nothing, say, or to a folder): its path and the reason.
  *
- * @category schemas
+ * @category models
  */
 export class UnreadDocument extends S.Opaque<UnreadDocument, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -548,8 +893,12 @@ export class UnreadDocument extends S.Opaque<UnreadDocument, { readonly brand: u
   }).pipe($I.annotate("UnreadDocument", { description: "A document of the corpus that could not be read" }))
 ) {}
 
-/** The encoded value of `UnreadDocument`, written out. */
 export declare namespace UnreadDocument {
+  /**
+   * The encoded value of `UnreadDocument`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly reason: string
@@ -557,10 +906,14 @@ export declare namespace UnreadDocument {
 }
 
 /**
+ * The corpus: its documents and the edges between them
+ *
+ * **Details**
+ *
  * The corpus as a graph: every document by its path, every edge between two of them, and the documents that could not
  * be read. A question of the documents is a function of this value.
  *
- * @category schemas
+ * @category models
  */
 export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -572,8 +925,12 @@ export class DocumentGraph extends S.Opaque<DocumentGraph, { readonly brand: uni
   }).pipe($I.annotate("DocumentGraph", { description: "The corpus: its documents and the edges between them" }))
 ) {}
 
-/** The encoded value of `DocumentGraph`, written out. */
 export declare namespace DocumentGraph {
+  /**
+   * The encoded value of `DocumentGraph`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly documents: HashMap.HashMap<string, Document.Encoded>
     readonly edges: ReadonlyArray<Edge.Encoded>

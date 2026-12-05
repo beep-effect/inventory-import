@@ -113,7 +113,11 @@ class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Shown", { description: "The current display and pending search state of the search box." }))
 ) {}
 
-/** The part of a data table the box works with: the search it holds, and the way to ask it for another. */
+/**
+ * The part of a data table the box works with: the search it holds, and the way to ask it for another.
+ *
+ * @category models
+ */
 export type Searched = {
   readonly atoms: Pick<Table<DataTableFeatures, RowData>["atoms"], "globalFilter">
   readonly setGlobalFilter: Table<DataTableFeatures, RowData>["setGlobalFilter"]
@@ -133,9 +137,58 @@ interface BoxScoped {
   readonly clear: () => void
 }
 
-/** Builds the search controller used by the mounted table search field. */
+/**
+ * Builds the search controller used by the mounted table search field.
+ *
+ * @category constructors
+ */
 export const makeBox: {
+  /**
+   * Data-last. Keeping the typed spelling until Enter submits a trimmed search.
+   *
+   * **Example** (Keeping the typed spelling until Enter submits a trimmed search)
+   *
+   * ```ts
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+   * import { makeBox } from "./TableSearch.runtime.ts"
+   * import { makeTable } from "../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataTableFeatures, data: [], columns: [] })
+   * const registry = AtomRegistry.make()
+   * const box = makeBox(registry)({ table, fieldId: "search" })
+   * registry.mount(box.shown)
+   * box.type("  brass  ")
+   * registry.get(box.shown).draft // => "  brass  "
+   * box.askNow()
+   * registry.get(box.shown).asked // => "brass"
+   * registry.dispose()
+   * ```
+   */
   (registry: AtomRegistry.AtomRegistry): (input: { readonly fieldId: string; readonly table: Searched }) => BoxScoped
+  /**
+   * Data-first. Replacing a pending search when the table changes externally.
+   *
+   * **Example** (Replacing a pending search when the table changes externally)
+   *
+   * ```ts
+   * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   * import { dataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+   * import { makeBox } from "./TableSearch.runtime.ts"
+   * import { makeTable } from "../test/support/Table.twin.ts"
+   *
+   * const table = makeTable({ features: dataTableFeatures, data: [], columns: [] })
+   * const registry = AtomRegistry.make()
+   * const box = makeBox({ table, fieldId: "search" }, registry)
+   * registry.mount(box.shown)
+   * box.type("brass")
+   * registry.get(box.shown).waiting // => true
+   * table.setGlobalFilter("steel")
+   * registry.get(box.shown).draft // => "steel"
+   * registry.get(box.shown).waiting // => false
+   * registry.dispose()
+   * ```
+   */
   (input: { readonly fieldId: string; readonly table: Searched }, registry: AtomRegistry.AtomRegistry): BoxScoped
 } = dual(
   2,

@@ -13,10 +13,14 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * A tier of the check: loop, ci or full
+ *
+ * **Details**
+ *
  * A tier of the check: `loop` (`bun run check`, before every push), `ci` (`bun run beep check run --tier ci`, CI's `rest` job) or
  * `full` (`bun run check:full`, before a release).
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line (`beep check run --tier loop|ci|full`, the root package.json scripts)
 export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
@@ -47,19 +51,14 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
   }))
 )
 
-/**
- * The decoded value of `CheckTier`.
- *
- * @category models
- */
 export type CheckTier = typeof CheckTier.Type
 
-/**
- * `CheckTier` as it is written.
- *
- * @category models
- */
 export declare namespace CheckTier {
+  /**
+   * `CheckTier` encodes as `"loop"`, `"ci"`, or `"full"`.
+   *
+   * @category models
+   */
   export type Encoded = "loop" | "ci" | "full"
 }
 
@@ -113,7 +112,15 @@ export declare namespace RootRun {
  * `bun run beep check proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
  * `bun run beep check proofs --nightly` ran them.
  *
- * @example proofsTasks(false) // ["prove", "verify", "fold", "mutants:sample"]
+ * **Example** (Selecting the proof tasks for a short run)
+ *
+ * ```ts
+ * import { proofsTasks } from "./CheckTier.schema.ts"
+ *
+ * proofsTasks(false) // => ["prove", "verify", "fold", "mutants:sample"]
+ * ```
+ *
+ * @category getters
  */
 export const proofsTasks = (nightly: boolean): ReadonlyArray<string> =>
   nightly ? ["prove", "verify", "fold", "explore", "mutants", "--force"] : ["prove", "verify", "fold", "mutants:sample"]

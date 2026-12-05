@@ -7,6 +7,8 @@
  * `Scratch/ScratchDirectives.rules.ts`). `@ts-expect-error` passes: it says the next line must not compile, and fails
  * as soon as it does, so it is a test of the types, not a check turned off.
  *
+ * **Details**
+ *
  * A rule that has an exception says so where the rule is set, not on the line it lets through: an `overrides` entry
  * of the package's `.oxlintrc.json`, as `@inventory/form` and `@inventory/review` do (the form reads
  * TanStack's store by an override).
@@ -43,17 +45,29 @@ import type { Silencing } from "./internal/directives.ts"
 import { silencings } from "./internal/directives.ts"
 import { codeFiles } from "./internal/listed.ts"
 
-/** The folders the law reads, from the root, each with its closing slash. */
+/**
+ * The folders the law reads, from the root, each with its closing slash.
+ *
+ * @category constants
+ */
 export const silencedRead: ReadonlyArray<string> = ["apps/", "packages/"]
 
-/** The one folder left out, from the root: the components copied from a registry, kept as it wrote them. */
+/**
+ * The one folder left out, from the root: the components copied from a registry, kept as it wrote them.
+ *
+ * @category constants
+ */
 export const silencedLeftOut = "packages/foundation/ui-system/ui/src/components/"
 
 /**
+ * No comment turns a check off in code of ours, or a refusal and each place
+ *
+ * **Details**
+ *
  * What `laws silenced` finds: nothing, with how many files it read; a refusal and each place; or that git could not
  * list the files.
  *
- * @category schemas
+ * @category models
  */
 export const SilencedFinding = S.TaggedUnion({
   Clean: {
@@ -90,19 +104,14 @@ export const SilencedFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `SilencedFinding`.
- *
- * @category models
- */
 export type SilencedFinding = typeof SilencedFinding.Type
 
-/**
- * The encoded value of `SilencedFinding`, written out.
- *
- * @category models
- */
 export declare namespace SilencedFinding {
+  /**
+   * The encoded form accepted by the `SilencedFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean"; readonly read: number }
     | { readonly _tag: "Refused" }
@@ -123,9 +132,15 @@ const byLine: Order.Order<Silencing> = Order.mapInput(Order.Number, (place: Sile
  * Each comment in a file that turns a check off, in the order of its lines: a linter's directive naming any rule or
  * none, `@ts-ignore` and `@ts-nocheck`.
  *
- * @example placesOf({ file: "a.ts", text: "export const a = 1\n" }) // []
+ * **Example** (Recognizing a module with no violations)
  *
- * @category rules
+ * ```ts
+ * import { placesOf } from "./Silenced.check.ts"
+ *
+ * placesOf({ file: "a.ts", text: "export const a = 1\n" }) // => []
+ * ```
+ *
+ * @category getters
  */
 export const placesOf = (input: { readonly file: string; readonly text: string }): ReadonlyArray<Silencing> =>
   A.sort(
@@ -153,7 +168,7 @@ const placesIn = Effect.fn("Silenced.placesIn")(function* (
 /**
  * Reads every code file git would commit under `apps/` and `packages/`, tests included, but the copied components.
  *
- * @category rules
+ * @category programs
  */
 export const silenced = Effect.fn("Silenced.silenced")(function* (): Effect.fn.Return<
   ReadonlyArray<SilencedFinding>,

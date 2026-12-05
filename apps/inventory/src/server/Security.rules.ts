@@ -2,6 +2,8 @@
  * Sets the Worker's API response headers and checks redirect targets.
  * The one thing a reader must not break: keep the API's content policy closed, with a separate policy for its docs.
  *
+ * **Details**
+ *
  * Static files get their headers from public/_headers, with the same cross-origin policies.
  *
  * - An API response is data, never a document, so its content security policy allows nothing at all.
@@ -80,7 +82,11 @@ const sha256Base64 = Effect.fnUntraced(function* (text: string): Effect.fn.Retur
 
 const inlineScripts = /<script>([\s\S]*?)<\/script>/g
 
-/** The API reference page could not be read to hash its scripts: its body failed as it was read. */
+/**
+ * The API reference page could not be read to hash its scripts: its body failed as it was read.
+ *
+ * @category errors
+ */
 export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly brand: unique symbol }>(
   $I.id("UnreadablePage")
 )(
@@ -90,8 +96,12 @@ export class UnreadablePage extends S.TaggedError<UnreadablePage, { readonly bra
   { description: "The API reference page could not be read to hash its scripts: its body failed as it was read." }
 ) {}
 
-/** The encoded form of `UnreadablePage`. */
 export declare namespace UnreadablePage {
+  /**
+   * The encoded form of `UnreadablePage`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "UnreadablePage"
     readonly cause: S.Json
@@ -103,9 +113,47 @@ export declare namespace UnreadablePage {
  * development build serves, gets its own content security policy instead of the API's, from the hashes of its inline
  * scripts (`Digest`). Data-first (`withSecurityHeaders(response, request)`) or piped
  * (`Effect.flatMap(withSecurityHeaders(request))`).
+ *
+ * @category programs
  */
 export const withSecurityHeaders: {
+  /**
+   * Data-last: choose the request before securing its response.
+   *
+   * **Example** (Preventing shared caching of a private response)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { withSecurityHeaders } from "./Security.rules.ts"
+   *
+   * const request = new Request("https://example.org/api/items")
+   * const response = await Effect.runPromise(
+   *   withSecurityHeaders(request)(new Response("private")).pipe(Effect.provide(Digest.layerWebCrypto))
+   * )
+   * response.headers.get("Cache-Control")
+   * // => "no-store"
+   * ```
+   */
   (request: Request): (response: Response) => Effect.Effect<Response, UnreadablePage, Digest.Digest>
+  /**
+   * Data-first: secure the supplied response for its request.
+   *
+   * **Example** (Keeping other origins from framing an API answer)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Digest from "effect/crypto/Digest"
+   * import { withSecurityHeaders } from "./Security.rules.ts"
+   *
+   * const request = new Request("https://example.org/api/items")
+   * const response = await Effect.runPromise(
+   *   withSecurityHeaders(new Response("private"), request).pipe(Effect.provide(Digest.layerWebCrypto))
+   * )
+   * response.headers.get("X-Frame-Options")
+   * // => "DENY"
+   * ```
+   */
   (response: Response, request: Request): Effect.Effect<Response, UnreadablePage, Digest.Digest>
 } = dual(
   2,
@@ -143,13 +191,24 @@ const redirectBase = "https://this.invalid"
  *
  * **Details**
  *
- * Decode a `return to` or `next` value before redirecting. A valid target starts with one slash and resolves
- * on this site's own address. The decoder keeps its path, query and fragment.
+ * A `return to` or `next` value read as a path on this site: it starts with one "/" (not "//" or "/\\", which a
+ * browser reads as another site), and it resolves on this site's own address, kept as its path, query and fragment.
  *
- * @example
- * SafeRedirectPath.decodeOption("/imports/42?tab=review") // O.some("/imports/42?tab=review")
- * SafeRedirectPath.decodeOption("https://elsewhere.example/") // O.none()
- * SafeRedirectPath.decodeOption("//elsewhere.example/") // O.none(): a scheme-relative address is another site
+ * **Example** (Returning to an import on the same site)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { SafeRedirectPath } from "./Security.rules.ts"
+ *
+ * O.getOrNull(SafeRedirectPath.decodeOption("/imports/42?tab=review"))
+ * // => "/imports/42?tab=review"
+ * O.isNone(SafeRedirectPath.decodeOption("https://elsewhere.example/"))
+ * // => true
+ * O.isNone(SafeRedirectPath.decodeOption("//elsewhere.example/"))
+ * // => true
+ * ```
+ *
+ * @category models
  */
 export const SafeRedirectPath = S.String.check(
   S.makeFilter(
@@ -176,10 +235,13 @@ export const SafeRedirectPath = S.String.check(
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
-/** The path {@link SafeRedirectPath} keeps. */
 export type SafeRedirectPath = typeof SafeRedirectPath.Type
 
-/** The text it is read from. */
 export declare namespace SafeRedirectPath {
+  /**
+   * The text it is read from.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

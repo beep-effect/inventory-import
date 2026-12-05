@@ -22,9 +22,13 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 
 /**
+ * How much infra setup does: a test stage in one account, the repository's stack that lets the workflow deploy, or production itself
+ *
+ * **Details**
+ *
  * How much to set up, smallest first.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: typed on the command line as the flags --test-stage, --staging and --production
 export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pipe(
@@ -35,13 +39,22 @@ export const SetupSize = LiteralKit(["test-stage", "staging", "production"]).pip
 )
 export type SetupSize = typeof SetupSize.Type
 export declare namespace SetupSize {
+  /**
+   * `SetupSize` encodes as `"test-stage"`, `"staging"`, or `"production"`.
+   *
+   * @category models
+   */
   export type Encoded = "test-stage" | "staging" | "production"
 }
 
 /**
+ * The account that holds previews and test stages, or the one that holds production
+ *
+ * **Details**
+ *
  * Which of the two Cloudflare accounts a step is about (decision I4).
  *
- * @category schemas
+ * @category models
  */
 export const Role = LiteralKit(["Preview", "Production"]).pipe(
   $I.annotate("Role", {
@@ -63,13 +76,22 @@ export const Role = LiteralKit(["Preview", "Production"]).pipe(
 )
 export type Role = typeof Role.Type
 export declare namespace Role {
+  /**
+   * `Role` encodes as `"Preview"` or `"Production"`.
+   *
+   * @category models
+   */
   export type Encoded = "Preview" | "Production"
 }
 
 /**
+ * The owner's test stage, the repository's settings on GitHub, or the production stage
+ *
+ * **Details**
+ *
  * What one deploy step deploys.
  *
- * @category schemas
+ * @category models
  */
 export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe(
   $I.annotate("Target", {
@@ -78,13 +100,22 @@ export const Target = LiteralKit(["TestStage", "Repository", "Production"]).pipe
 )
 export type Target = typeof Target.Type
 export declare namespace Target {
+  /**
+   * `Target` encodes as `"TestStage"`, `"Repository"`, or `"Production"`.
+   *
+   * @category models
+   */
   export type Encoded = "TestStage" | "Repository" | "Production"
 }
 
 /**
+ * One step of infra setup: what it looks for and what it may start
+ *
+ * **Details**
+ *
  * One step of the setup, in the order `stepsFor` gives them.
  *
- * @category schemas
+ * @category models
  */
 export const Step = S.TaggedUnion({
   PreviewPassword: {},
@@ -109,8 +140,17 @@ export const Step = S.TaggedUnion({
 }).pipe($I.annotate("Step", { description: "One step of infra setup: what it looks for and what it may start" }))
 export type Step = typeof Step.Type
 export declare namespace Step {
-  /** The Profile step: the account an Alchemy profile is for, and what else it must reach. */
+  /**
+   * The Profile step: the account an Alchemy profile is for, and what else it must reach.
+   *
+   * @category models
+   */
   export type Profile = Extract<Step, { readonly _tag: "Profile" }>
+  /**
+   * The encoded form accepted by the `Step` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "PreviewPassword" }
     | { readonly _tag: "Cloudflare"; readonly roles: ReadonlyArray<Role.Encoded> }
@@ -121,9 +161,13 @@ export declare namespace Step {
 }
 
 /**
+ * A provider an Alchemy profile connects to
+ *
+ * **Details**
+ *
  * A provider an Alchemy profile connects to, as `alchemy profile` names it.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: Alchemy's names for a profile's providers (1Password begins with a digit)
 export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
@@ -131,6 +175,11 @@ export const Provider = LiteralKit(["Cloudflare", "GitHub", "1Password"]).pipe(
 )
 export type Provider = typeof Provider.Type
 export declare namespace Provider {
+  /**
+   * `Provider` encodes as `"Cloudflare"`, `"GitHub"`, or `"1Password"`.
+   *
+   * @category models
+   */
   export type Encoded = "Cloudflare" | "GitHub" | "1Password"
 }
 
@@ -152,6 +201,10 @@ class SetupOptions extends S.Opaque<SetupOptions, { readonly brand: unique symbo
 ) {}
 
 /**
+ * An infra setup that stopped before finishing
+ *
+ * **Details**
+ *
  * A setup that stopped, with the sentence that says why and what to do.
  *
  * @category errors
@@ -162,6 +215,11 @@ export class SetupStopped extends S.TaggedError<SetupStopped, { readonly brand: 
   { description: "An infra setup that stopped before finishing" }
 ) {}
 export declare namespace SetupStopped {
+  /**
+   * The encoded form accepted by the `SetupStopped` schema, with `message`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SetupStopped"
     readonly message: string
@@ -177,9 +235,13 @@ class Call extends S.Opaque<Call, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A variable of op.env: no line that is not a comment, a line that is an op:// reference, or a line that is something else
+ *
+ * **Details**
+ *
  * Whether a variable of `op.env` is given, without ever handing back what its line holds.
  *
- * @category schemas
+ * @category models
  */
 export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference"]).pipe(
   $I.annotate("ReferenceState", {
@@ -189,16 +251,25 @@ export const ReferenceState = LiteralKit(["Missing", "Reference", "NotAReference
 )
 export type ReferenceState = typeof ReferenceState.Type
 export declare namespace ReferenceState {
+  /**
+   * `ReferenceState` encodes as `"Missing"`, `"Reference"`, or `"NotAReference"`.
+   *
+   * @category models
+   */
   export type Encoded = "Missing" | "Reference" | "NotAReference"
 }
 
 const takenFrom = S.String.pipe(S.annotateKey({ description: "The file the stack takes the line from" }))
 
 /**
+ * The line a stack takes for a variable, and its file
+ *
+ * **Details**
+ *
  * The line a stack takes for a variable of `op.env` and `op.env.local`, without what it holds: none, an `op://`
  * reference, or a line that is something else, the last two with the file the line is in.
  *
- * @category schemas
+ * @category models
  */
 export const TakenLine = S.TaggedUnion({
   Missing: {},
@@ -220,44 +291,92 @@ export const TakenLine = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `TakenLine`.
- *
- * @category models
- */
 export type TakenLine = typeof TakenLine.Type
 
-/** The cases of `TakenLine` and their encoded values, written out. */
 export declare namespace TakenLine {
+  /**
+   * Narrows `TakenLine` to records whose `_tag` is `"Missing"`.
+   *
+   * @category models
+   */
   export type Missing = Extract<TakenLine, { readonly _tag: "Missing" }>
+  /**
+   * The wire representation of the `Missing` case of `TakenLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Missing {
+    /**
+     * The `Missing` case of `TakenLine` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Missing"
     }
   }
+  /**
+   * Narrows `TakenLine` to records whose `_tag` is `"Reference"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type Reference = Extract<TakenLine, { readonly _tag: "Reference" }>
+  /**
+   * The wire representation of the `Reference` case of `TakenLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Reference {
+    /**
+     * The `Reference` case of `TakenLine` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Reference"
       readonly file: string
     }
   }
+  /**
+   * Narrows `TakenLine` to records whose `_tag` is `"NotAReference"`. Read the decoded payload from `file`.
+   *
+   * @category models
+   */
   export type NotAReference = Extract<TakenLine, { readonly _tag: "NotAReference" }>
+  /**
+   * The wire representation of the `NotAReference` case of `TakenLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotAReference {
+    /**
+     * The `NotAReference` case of `TakenLine` in its serialized form, with `file`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotAReference"
       readonly file: string
     }
   }
+  /**
+   * The encoded form accepted by the `TakenLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = Missing.Encoded | Reference.Encoded | NotAReference.Encoded
 }
 
 const development = "development"
 
 /**
+ * NODE_ENV as Bun reads it
+ *
+ * **Details**
+ *
  * The environment's say in which files Bun loads: `NODE_ENV`, development when it is unset or empty, as Bun reads it.
  *
- * @category schemas
+ * @category models
  */
 export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -272,17 +391,25 @@ export class BunEnv extends S.Opaque<BunEnv, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("BunEnv", { description: "NODE_ENV as Bun reads it" }))
 ) {}
 
-/** The encoded value of `BunEnv`, written out. */
 export declare namespace BunEnv {
+  /**
+   * The encoded value of `BunEnv`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly NODE_ENV?: string
   }
 }
 
 /**
+ * NODE_ENV=test
+ *
+ * **Details**
+ *
  * The one mode Bun loads no `.env.local` for.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: Node's NODE_ENV value
 export const TestMode = S.Literal("test").pipe(
@@ -292,15 +419,22 @@ export const TestMode = S.Literal("test").pipe(
   }))
 )
 
-/** The decoded value of `TestMode`. */
 export type TestMode = typeof TestMode.Type
 
-/** The encoded value of `TestMode`, written out. */
 export declare namespace TestMode {
+  /**
+   * `TestMode` encodes as `"test"`.
+   *
+   * @category models
+   */
   export type Encoded = "test"
 }
 
 /**
+ * One line of an env file
+ *
+ * **Details**
+ *
  * One line of an env file (`op.env`, `op.env.local`): a variable given (`NAME=value`), a variable commented out
  * (`# NAME=…`, the template's line for a reference not filled), or any other line, kept as written.
  *
@@ -323,38 +457,82 @@ export const EnvLine = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `EnvLine`.
- *
- * @category models
- */
 export type EnvLine = typeof EnvLine.Type
 
-/** The cases of `EnvLine` and their encoded values, written out. */
 export declare namespace EnvLine {
+  /**
+   * Narrows `EnvLine` to records whose `_tag` is `"Assignment"`.
+   *
+   * @category models
+   */
   export type Assignment = Extract<EnvLine, { readonly _tag: "Assignment" }>
+  /**
+   * The wire representation of the `Assignment` case of `EnvLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Assignment {
+    /**
+     * The `Assignment` case of `EnvLine` in its serialized form, with `name`, `value`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Assignment"
       readonly name: string
       readonly value: string
     }
   }
+  /**
+   * Narrows `EnvLine` to records whose `_tag` is `"Commented"`.
+   *
+   * @category models
+   */
   export type Commented = Extract<EnvLine, { readonly _tag: "Commented" }>
+  /**
+   * The wire representation of the `Commented` case of `EnvLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Commented {
+    /**
+     * The `Commented` case of `EnvLine` in its serialized form, with `name`, `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Commented"
       readonly name: string
       readonly text: string
     }
   }
+  /**
+   * Narrows `EnvLine` to records whose `_tag` is `"Other"`. Read the decoded payload from `text`.
+   *
+   * @category models
+   */
   export type Other = Extract<EnvLine, { readonly _tag: "Other" }>
+  /**
+   * The wire representation of the `Other` case of `EnvLine` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Other {
+    /**
+     * The `Other` case of `EnvLine` in its serialized form, with `text`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Other"
       readonly text: string
     }
   }
+  /**
+   * The encoded form accepted by the `EnvLine` schema.
+   *
+   * @category models
+   */
   export type Encoded = Assignment.Encoded | Commented.Encoded | Other.Encoded
 }
 
@@ -375,16 +553,34 @@ const envLineOf = (text: string): EnvLine =>
  * An env file's text as its lines, each read; the inverse of `envTextOf`, so a file read and written back is the same
  * text. `EnvFile` decodes through it.
  *
- * @example envLinesOf("A=1\n") // [Assignment { name: "A", value: <redacted> }, Other { text: <redacted> }]
- * @category readers
+ * **Example** (Preserving the trailing empty line in an environment file)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { envLinesOf } from "./InfraSetup.schema.ts"
+ *
+ * const lines = envLinesOf("A=1\n")
+ * A.map(lines, (line) => line._tag) // => ["Assignment", "Other"]
+ * ```
+ *
+ * @category converting
  */
 export const envLinesOf = (text: string): ReadonlyArray<EnvLine> => A.map(Str.split("\n")(text), envLineOf)
 
 /**
  * Env file lines as the file's text: each as written, one a line. `EnvFile` encodes through it.
  *
- * @example envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("1") })]) // "A=1"
- * @category readers
+ * **Example** (Env file lines as the file's text: each as written, one a line)
+ *
+ * ```ts
+ * import * as Redacted from "effect/Redacted"
+ * import { EnvLine } from "./InfraSetup.schema.ts"
+ * import { envTextOf } from "./InfraSetup.schema.ts"
+ *
+ * envTextOf([EnvLine.cases.Assignment.make({ name: "A", value: Redacted.make("1") })]) // => "A=1"
+ * ```
+ *
+ * @category converting
  */
 export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
   A.join(
@@ -400,9 +596,13 @@ export const envTextOf = (lines: ReadonlyArray<EnvLine>): string =>
   )
 
 /**
+ * An env file, line by line
+ *
+ * **Details**
+ *
  * An env file read as its lines and written back the same: read with `envLinesOf`, written with `envTextOf`.
  *
- * @category schemas
+ * @category models
  */
 export const EnvFile = S.String.pipe(
   S.decodeTo(EnvLine.pipe(S.toType, S.Array), {
@@ -412,11 +612,14 @@ export const EnvFile = S.String.pipe(
   $I.annotate("EnvFile", { description: "An env file, line by line" })
 )
 
-/** The decoded value of `EnvFile`. */
 export type EnvFile = typeof EnvFile.Type
 
-/** The encoded value of `EnvFile`, written out. */
 export declare namespace EnvFile {
+  /**
+   * The encoded value of `EnvFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -425,21 +628,30 @@ export declare namespace EnvFile {
  * into `op.env` lines and GitHub variables, so nothing but those digits may pass: a newline, a `/` or a quote in one
  * would add a line or redirect a reference.
  *
- * @category schemas
+ * @category models
  */
 export const CloudflareId = S.String.check(S.isPattern(/^[0-9a-f]{32}$/)).pipe(
   $I.annotate("CloudflareId", { description: "A Cloudflare account's or token's id: 32 lower-case hex digits" })
 )
 export type CloudflareId = typeof CloudflareId.Type
 export declare namespace CloudflareId {
+  /**
+   * The encoded form accepted by the `CloudflareId` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A stage's name, as the stack takes it
+ *
+ * **Details**
+ *
  * A stage's name, as the stack takes it: lower-case letters, digits, `-` and `_`, starting with a letter or a digit.
  * `infra setup`'s test stage and `infra dump` both take it.
  *
- * @category schemas
+ * @category models
  */
 export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pipe(
   $I.annotate("StageName", { description: "A stage's name, as the stack takes it" }),
@@ -449,14 +661,23 @@ export const StageName = S.String.check(S.isPattern(/^[a-z0-9][-_a-z0-9]*$/)).pi
 )
 export type StageName = typeof StageName.Type
 export declare namespace StageName {
+  /**
+   * The encoded form accepted by the `StageName` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A 1Password vault's or item's id: 26 lower-case letters and digits
+ *
+ * **Details**
+ *
  * An id 1Password gives a vault or an item: 26 lower-case letters and digits. A reference this command writes is
  * built from two of them (`op://<vault>/<item>/password`), so nothing else may pass.
  *
- * @category schemas
+ * @category models
  */
 export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
   $I.annotate("OnePasswordId", {
@@ -465,13 +686,22 @@ export const OnePasswordId = S.String.check(S.isPattern(/^[a-z0-9]{26}$/)).pipe(
 )
 export type OnePasswordId = typeof OnePasswordId.Type
 export declare namespace OnePasswordId {
+  /**
+   * The encoded form accepted by the `OnePasswordId` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * One Cloudflare account the logged-in person can use
+ *
+ * **Details**
+ *
  * A Cloudflare account as `cf auth whoami` names it.
  *
- * @category schemas
+ * @category models
  */
 export class Account extends S.Class<Account, { readonly brand: unique symbol }>($I.id("Account"))(
   {
@@ -481,14 +711,27 @@ export class Account extends S.Class<Account, { readonly brand: unique symbol }>
   { description: "One Cloudflare account the logged-in person can use" }
 ) {}
 export declare namespace Account {
+  /**
+   * The encoded form accepted by the `Account` schema, with `id`, `name`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly name: string
   }
 }
 
-/** How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
- * it refused, or words that settle none of them. */
+/**
+ * How a failure of op reads: the app never reached, the app not letting the call through, a reference refused, or none of these said
+ *
+ * **Details**
+ *
+ * How a failure of op reads: the app never reached, the app reached and not letting the call through, a reference
+ * it refused, or words that settle none of them.
+ *
+ * @category models
+ */
 export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", "Unclear"]).pipe(
   $I.annotate("OnePasswordFailure", {
     description:
@@ -497,6 +740,11 @@ export const OnePasswordFailure = LiteralKit(["Unreachable", "Held", "Refused", 
 )
 export type OnePasswordFailure = typeof OnePasswordFailure.Type
 export declare namespace OnePasswordFailure {
+  /**
+   * `OnePasswordFailure` encodes as `"Unreachable"`, `"Held"`, `"Refused"`, or `"Unclear"`.
+   *
+   * @category models
+   */
   export type Encoded = "Unreachable" | "Held" | "Refused" | "Unclear"
 }
 
@@ -515,10 +763,14 @@ class HeldAccounts extends S.Opaque<HeldAccounts, { readonly brand: unique symbo
 ) {}
 
 /**
+ * How the previews' account is known, if it is
+ *
+ * **Details**
+ *
  * The previews' account, as the steps know it: named by a token and an id in the person's own file (no login to it is
  * needed, and cf may have said its workers.dev subdomain), chosen among cf's accounts, or not chosen yet.
  *
- * @category schemas
+ * @category models
  */
 export const PreviewAccount = S.TaggedUnion({
   ByToken: {
@@ -546,38 +798,86 @@ export const PreviewAccount = S.TaggedUnion({
   }))
 )
 
-/** The decoded value of `PreviewAccount`. */
 export type PreviewAccount = typeof PreviewAccount.Type
 
-/** The encoded value of `PreviewAccount` and of each member, written out. */
 export declare namespace PreviewAccount {
+  /**
+   * Narrows `PreviewAccount` to records whose `_tag` is `"ByToken"`. Read the decoded payload from `subdomain`.
+   *
+   * @category models
+   */
   export type ByToken = Extract<PreviewAccount, { readonly _tag: "ByToken" }>
+  /**
+   * The wire representation of the `ByToken` case of `PreviewAccount` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace ByToken {
+    /**
+     * The `ByToken` case of `PreviewAccount` in its serialized form, with `subdomain`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "ByToken"
       readonly subdomain: O.Option<string>
     }
   }
+  /**
+   * Narrows `PreviewAccount` to records whose `_tag` is `"Chosen"`. Read the decoded payload from `account`.
+   *
+   * @category models
+   */
   export type Chosen = Extract<PreviewAccount, { readonly _tag: "Chosen" }>
+  /**
+   * The wire representation of the `Chosen` case of `PreviewAccount` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Chosen {
+    /**
+     * The `Chosen` case of `PreviewAccount` in its serialized form, with `account`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Chosen"
       readonly account: Account.Encoded
     }
   }
+  /**
+   * Narrows `PreviewAccount` to records whose `_tag` is `"Unchosen"`.
+   *
+   * @category models
+   */
   export type Unchosen = Extract<PreviewAccount, { readonly _tag: "Unchosen" }>
+  /**
+   * The wire representation of the `Unchosen` case of `PreviewAccount` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unchosen {
+    /**
+     * The `Unchosen` case of `PreviewAccount` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unchosen"
     }
   }
+  /**
+   * The encoded form accepted by the `PreviewAccount` schema.
+   *
+   * @category models
+   */
   export type Encoded = ByToken.Encoded | Chosen.Encoded | Unchosen.Encoded
 }
 
 /**
- * The state discovered by the setup steps
+ * The previews' account when one was chosen; one named by a token is not among cf's, so it is none here.
  *
- * @category models
+ * @category getters
  */
 export class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -662,9 +962,17 @@ export declare namespace Found {
 
 export type { Call, SetupOptions }
 
-/** Constructs the setup request accepted at the CLI boundary. */
+/**
+ * Constructs the setup request accepted at the CLI boundary.
+ *
+ * @category constructors
+ */
 export const setupOptions = (input: Pick<SetupOptions, Exclude<keyof SetupOptions, "brand">>) =>
   SetupOptions.make(input)
 
-/** Constructs a call at the tool boundary. */
+/**
+ * Constructs a call at the tool boundary.
+ *
+ * @category constructors
+ */
 export const toolCall = (input: Pick<Call, "command" | "args">) => Call.make(input)

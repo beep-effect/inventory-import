@@ -2,6 +2,8 @@
  * One line of the audit trail: who did what, in words a person can read. `Activity` is the stored row;
  * `Activity.json` is what crosses the API.
  *
+ * **Details**
+ *
  * A `Model.Class` takes one type argument, so this class carries no brand (schema rule SF-9's one exception here);
  * its id is branded.
  *
@@ -62,13 +64,21 @@ const activityWords: Readonly<Record<string, string>> = {
   TakeBackFailed: "Take-back failed, nothing was changed"
 }
 
-/** Read an action for the audit trail, with the text of an older or custom action as written. */
+/**
+ * Read an action for the audit trail, with the text of an older or custom action as written.
+ *
+ * @category formatting
+ */
 export const activityActionWord = (action: string): string => {
   const word = R.get(activityWords, action)
   return O.isSome(word) ? word.value : action
 }
 
 /**
+ * One line of the audit trail: who did what, in words a person can read
+ *
+ * **Details**
+ *
  * One line of the audit trail: who did what, in words a person can read. Written by the thing it records, in the same
  * batch; never by a request of its own. The one exception is the line of a confirm or take-back that died on our side
  * ("Import failed, nothing was written"): there is no batch left to write it in, so the import store writes it after,
@@ -78,7 +88,7 @@ export const activityActionWord = (action: string): string => {
  * reaches all six variants: `Activity.json`, the element of the audit trail, carries the same field marks and no
  * class pointer of its own.
  *
- * @category schemas
+ * @category models
  */
 export class Activity extends Model.Class<Activity>($I.id("Activity"))(
   {
@@ -147,9 +157,12 @@ export class Activity extends Model.Class<Activity>($I.id("Activity"))(
   static readonly encodeEffect = S.encodeEffect(this)
 }
 
-/** The audit line as encoded by the Activity read model. */
 export declare namespace Activity {
-  /** The audit entry carried by Confirm and Take Back write commands. */
+  /**
+   * The audit entry carried by Confirm and Take Back write commands.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly organizationId: string

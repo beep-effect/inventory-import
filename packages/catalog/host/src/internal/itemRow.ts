@@ -33,7 +33,11 @@ class StoredColumns extends S.Opaque<StoredColumns, { readonly brand: unique sym
   static readonly is = S.is(this)
 }
 
-/** The stored fields selected by both item readers. */
+/**
+ * The stored fields selected by both item readers.
+ *
+ * @category constants
+ */
 export const itemReadFields = StoredColumns.fields
 
 class StockedRow extends S.Opaque<StockedRow, { readonly brand: unique symbol }>()(
@@ -60,8 +64,14 @@ const GeneratedRow = S.declare<RowValues>(StoredColumns.is, {
 })
 
 /**
+ * An item row as SQLite stores it
+ *
+ * **Details**
+ *
  * An item as SQLite stores it, decoded by both item readers. The compatibility reader accepts the stored columns
  * independently. Generation projects a valid Stocking case to the two columns the table checks together.
+ *
+ * @category models
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
   StoredColumns.pipe(
@@ -76,6 +86,11 @@ export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }
 }
 
 export declare namespace ItemRow {
+  /**
+   * Selected item columns with numeric flags and JSON text for compound values.
+   *
+   * @category models
+   */
   export interface Encoded extends Omit<
     StoredItem.Encoded,
     "stocking" | "lotTracked" | "tags" | "dimensions" | "vendors"
@@ -89,15 +104,25 @@ export declare namespace ItemRow {
   }
 }
 
-/** The item a row holds: its two stocking columns read as one value (the table's CHECK refuses the impossible pair). */
+/**
+ * The item a row holds: its two stocking columns read as one value (the table's CHECK refuses the impossible pair).
+ *
+ * @category converting
+ */
 export const storedItem = (row: ItemRow): StoredItem => {
   const { discontinuedOn, isActive, ...rest } = row
   return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) })
 }
 
 /**
+ * An item row read as the item it holds
+ *
+ * **Details**
+ *
  * An item row read as the item it holds, in one decode: every reader of items takes it as its result. Items are
  * written by their own insert and edit schemas, so this codec does not encode.
+ *
+ * @category models
  */
 export const StoredItemFromRow = ItemRow.pipe(
   S.decodeTo(S.toType(StoredItem), {
@@ -107,10 +132,13 @@ export const StoredItemFromRow = ItemRow.pipe(
   $I.annotate("StoredItemFromRow", { description: "An item row read as the item it holds" })
 )
 
-/** The decoded value of `StoredItemFromRow`. */
 export type StoredItemFromRow = typeof StoredItemFromRow.Type
 
-/** `StoredItemFromRow` as SQLite stores it. */
 export declare namespace StoredItemFromRow {
+  /**
+   * The selected item as SQLite stores it, before the item row is decoded.
+   *
+   * @category models
+   */
   export type Encoded = ItemRow.Encoded
 }

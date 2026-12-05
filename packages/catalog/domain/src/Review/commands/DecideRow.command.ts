@@ -52,6 +52,7 @@ export class DecidedSince extends Domain.Rejection(
     description: "Someone decided the row since the sender last saw it: whose decision is there"
   })
 ) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly is = S.is(this)
 }
 

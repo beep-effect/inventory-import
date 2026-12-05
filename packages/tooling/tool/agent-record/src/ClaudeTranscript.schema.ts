@@ -85,7 +85,11 @@ class ProgressLine extends S.Opaque<ProgressLine, { readonly brand: unique symbo
     }))
   )
 }
-/** Read a child update separately from the conversation's turns. */
+/**
+ * Read a child update separately from the conversation's turns.
+ *
+ * @category converting
+ */
 export const readProgress = (input: string) => ProgressLine.FromJson.decodeOption(input)
 export type { ProgressLine }
 // literal-case: Claude Code writes these transcript roles.
@@ -123,15 +127,40 @@ class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique s
 
   static readonly isAssistant = (line: TranscriptLine) => Role.is.assistant(line.type)
 }
-/** The sender the harness recorded on a transcript line. */
+/**
+ * The sender the harness recorded on a transcript line.
+ *
+ * @category converting
+ */
 export const roleOf = TranscriptLine.role
-/** An assistant message can carry a model call. */
+/**
+ * An assistant message can carry a model call.
+ *
+ * @category predicates
+ */
 export const isAssistant = TranscriptLine.isAssistant
 
+/**
+ * One dated record of a Claude Code transcript
+ *
+ * @category models
+ */
 export type { TranscriptLine }
-/** Read a dated transcript record without retaining unrelated fields. */
+/**
+ * Read a dated transcript record without retaining unrelated fields.
+ *
+ * @category converting
+ */
 export const readTranscriptLine = (input: string) => TranscriptLine.FromJson.decodeOption(input)
-/** A partial usage record leaves the call unread while its tool events remain usable. */
+/**
+ * A partial usage record leaves the call unread while its tool events remain usable.
+ *
+ * @category converting
+ */
 export const readUsage = (input: unknown) => RecordedUsage.decodeUnknownOption(input)
-/** The tool result names the actual agent, whose ID can differ from the tool use ID. */
+/**
+ * The tool result names the actual agent, whose ID can differ from the tool use ID.
+ *
+ * @category converting
+ */
 export const readSpawn = (input: unknown) => SpawnResult.decodeUnknownOption(input)

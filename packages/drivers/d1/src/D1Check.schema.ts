@@ -28,9 +28,13 @@ const Segment = S.String.check(
 )
 
 /**
- * The three parts of a check's name: the table it is on, the column it guards first, and the rule it holds.
+ * The table, the column and the rule a check's name is made of
  *
- * @category schemas
+ * **Details**
+ *
+ * For a check spanning several columns, the column part names the first one guarded.
+ *
+ * @category models
  */
 export class CheckParts extends S.Opaque<CheckParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -40,12 +44,12 @@ export class CheckParts extends S.Opaque<CheckParts, { readonly brand: unique sy
   }).pipe($I.annotate("CheckParts", { description: "The table, the column and the rule a check's name is made of" }))
 ) {}
 
-/**
- * `CheckParts` as data.
- *
- * @category schemas
- */
 export declare namespace CheckParts {
+  /**
+   * The table, guarded column and rule used to construct a check name.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly table: string
     readonly column: string
@@ -58,17 +62,24 @@ const WrittenName = S.TemplateLiteralParser([Segment, "_", Segment, "_", Segment
 type WrittenName = typeof WrittenName.Type
 
 /**
- * A check's name, `<table>_<column>_<rule>`, read into its parts and written back from them.
+ * A check's name, <table>_<column>_<rule>, as its table, column and rule
+ *
+ * **Details**
+ *
+ * The decoder splits SQLite's reported name into its three parts. The encoder joins the parts with underscores.
  *
  * **Example** (The name D1 gives a refused check)
  *
- * ```ts broken
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
  * import { CheckName } from "@beep/d1/D1Check"
  *
- * S.decodeUnknownSync(CheckName)("item_uom_known") // { table: "item", column: "uom", rule: "known" }
+ * const parts = (await Effect.runPromise(S.decodeEffect(CheckName)("item_uom_known")))
+ * ;[parts.table, parts.column, parts.rule] // => ["item", "uom", "known"]
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const CheckName = WrittenName.pipe(
   S.decodeTo(
@@ -87,19 +98,14 @@ export const CheckName = WrittenName.pipe(
   }))
 )
 
-/**
- * The decoded value of `CheckName`: its parts.
- *
- * @category models
- */
 export type CheckName = typeof CheckName.Type
 
-/**
- * `CheckName` as it is written in a migration and in D1's message.
- *
- * @category models
- */
 export declare namespace CheckName {
+  /**
+   * The check name written in migrations and reported by SQLite for a refused check.
+   *
+   * @category models
+   */
   export type Encoded = `${string}_${string}_${string}`
 }
 
@@ -110,7 +116,7 @@ const refusal = /CHECK constraint failed: ([^\s:]+)(?::|$)/
  * The parts of a name, when it is a check's name of ours: how the driver reads a refused check's name, and how the
  * check helper (`misnamedChecks`) reads the names it wrote, so the two read the same form.
  *
- * @category rules
+ * @category converting
  */
 export const checkNameOf: (name: string) => O.Option<CheckName> = CheckName.decodeUnknownOption
 
@@ -148,6 +154,6 @@ const readAt = ({ value, depth }: { readonly value: unknown; readonly depth: num
  * it decodes as a `CheckName`. Anything else is `None`: an unnamed check (D1 gives its expression instead), a name of
  * another form, a `UNIQUE` or a `FOREIGN KEY` failure, an outage. Nothing else of the message is kept.
  *
- * @category rules
+ * @category getters
  */
 export const refusedCheck = (failure: unknown): O.Option<CheckName> => readAt({ value: failure, depth: 0 })

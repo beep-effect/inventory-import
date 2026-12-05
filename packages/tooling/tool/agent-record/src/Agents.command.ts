@@ -98,7 +98,11 @@ const readEnrollment = Effect.fn("agents.readEnrollment")(function* (
   return yield* LocalEnrollment.FromJson.decodeEffect(text).pipe(Effect.mapError(EnrollmentUnreadable.fromError(file)))
 })
 
-/** `agents capture`. */
+/**
+ * `agents capture`.
+ *
+ * @category programs
+ */
 export const agentsCaptureCommand = Command.make(
   "capture",
   {
@@ -584,7 +588,11 @@ const weeklyLoopCommand = Command.make(
   })
 )
 
-/** The agent record's CLI, `bun run beep agents`. */
+/**
+ * The agent record's CLI, `bun run beep agents`.
+ *
+ * @category programs
+ */
 export const agentsCommand = Command.make("agents").pipe(
   Command.withDescription("Enroll a machine, schedule capture and delivery, and rebuild the coding-agent record"),
   example({ words: "--help", does: "Lists the agents commands" }),

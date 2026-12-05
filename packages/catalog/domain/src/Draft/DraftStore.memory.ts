@@ -42,7 +42,6 @@ import type { DecisionStep } from "./values/DecisionStep.value.ts"
 import { latestChange } from "./values/DecisionStep.value.ts"
 import { DraftActivityLine } from "./values/DraftActivityLine.value.ts"
 import { DraftFact } from "./values/DraftFact.value.ts"
-import { DraftMatchActivity } from "./values/DraftMatchActivity.value.ts"
 import { DraftPlace } from "./values/DraftPlace.value.ts"
 import { DraftRead } from "./values/DraftRead.value.ts"
 import { DraftStart } from "./values/DraftStart.value.ts"
@@ -238,11 +237,10 @@ const matchedLines: {
   (state: DraftRowsState, write: DraftWrite): DraftRowsState
 } = dual(2, (state: DraftRowsState, write: DraftWrite): DraftRowsState => {
   const held = O.match(HashMap.get(state.activity, write.importId), { onNone: A.empty, onSome: identity })
-  const fresh = A.reduce(write.matched, A.empty<DraftMatchActivity>(), (kept, line) =>
-    A.some(held, (one) => DraftActivityLine.guards.Match(one) && one.id === line.id) ||
-    A.some(kept, (one) => one.id === line.id)
-      ? kept
-      : A.append(kept, line)
+  if (A.isReadonlyArrayEmpty(write.matched)) return state
+  const fresh = A.filter(
+    A.dedupeWith(write.matched, (one, other) => one.id === other.id),
+    (line) => !A.some(held, (one) => DraftActivityLine.guards.Match(one) && one.id === line.id)
   )
   return A.isReadonlyArrayEmpty(fresh) ? state : { ...state, activity: appended(state.activity, write.importId, fresh) }
 })

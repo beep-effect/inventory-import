@@ -4,4 +4,11 @@
  * @packageDocumentation
  */
 
-export { EnrolledRepository, LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"
+/**
+ * One enrolled repository and its clones here
+ *
+ * @category models
+ */
+export { EnrolledRepository } from "@beep/agent-record-model/LocalEnrollment"
+
+export { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"

@@ -3,6 +3,8 @@
  * its syntax tree: the components the one finder gives (`uiComponentsCode.ts`), held to the names a file of that ending
  * gives them (explorations/module-taxonomy/decisions):
  *
+ * **Details**
+ *
  * - a `.screen.tsx` declares one component, named for its stem (`ItemsPage.screen.tsx` declares `ItemsPage`;
  *   2026-11-29, "a screen file holds one component"). Every other component it declares, exported or not, is a second
  *   one: a capitalised function whatever its body draws (2026-11-30, "every capitalised function at the top of a UI
@@ -65,56 +67,66 @@ import type { UiComponent } from "./uiComponentsCode.ts"
 import { ComponentDeclared, ComponentExport, uiComponentsOf } from "./uiComponentsCode.ts"
 
 /**
+ * The ending of a file the component-names law reads
+ *
+ * **Details**
+ *
  * The two endings the law reads: a screen, which declares one component, and a component file, whose exports start
  * with its stem.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: the file ending it names (`X.screen.tsx`, `X.component.tsx`), cut off a file name as written
 export const NamedFileKind = LiteralKit(["screen", "component"]).pipe(
   $I.annotate("NamedFileKind", { description: "The ending of a file the component-names law reads" })
 )
 
-/**
- * The decoded value of `NamedFileKind`.
- *
- * @category models
- */
 export type NamedFileKind = typeof NamedFileKind.Type
 
-/** The encoded value of `NamedFileKind`, written out. */
 export declare namespace NamedFileKind {
+  /**
+   * `NamedFileKind` encodes as `"screen"` or `"component"`.
+   *
+   * @category models
+   */
   export type Encoded = "screen" | "component"
 }
 
 /**
+ * What is wrong with a component's name, for its file
+ *
+ * **Details**
+ *
  * What is wrong with a component's name: a second component in a screen (a function at its top, `Second`, a constant the
  * screen draws, `Constant`, or a function component declared inside a function of the screen, `Nested`), the screen's
  * one component named otherwise (`Unnamed`), a screen with no component (`Missing`), and a component a component file
  * exports whose name does not start with the file's stem (`Prefix`).
  *
- * @category schemas
+ * @category models
  */
 export const NameFault = LiteralKit(["Second", "Constant", "Nested", "Unnamed", "Missing", "Prefix"]).pipe(
   $I.annotate("NameFault", { description: "What is wrong with a component's name, for its file" })
 )
 
-/**
- * The decoded value of `NameFault`.
- *
- * @category models
- */
 export type NameFault = typeof NameFault.Type
 
-/** The encoded value of `NameFault`, written out. */
 export declare namespace NameFault {
+  /**
+   * The encoded value of `NameFault`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Second" | "Constant" | "Nested" | "Unnamed" | "Missing" | "Prefix"
 }
 
 /**
+ * A file the component-names law reads: its kind and stem
+ *
+ * **Details**
+ *
  * A file the law reads: its ending's kind and its stem.
  *
- * @category schemas
+ * @category models
  */
 export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -125,8 +137,12 @@ export class NamedFile extends S.Opaque<NamedFile, { readonly brand: unique symb
   }).pipe($I.annotate("NamedFile", { description: "A file the component-names law reads: its kind and stem" }))
 ) {}
 
-/** The encoded value of `NamedFile`, written out. */
 export declare namespace NamedFile {
+  /**
+   * The encoded value of `NamedFile`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: NamedFileKind.Encoded
     readonly stem: string
@@ -141,11 +157,26 @@ const namedPartsOf = (file: string): NamedFile.Encoded => {
 }
 
 /**
+ * A screen or component file, read for its kind and stem
+ *
+ * **Details**
+ *
  * A path the component-names law reads, by its ending (`.screen.tsx` or `.component.tsx`, after a name of its own),
  * decoded into its kind and stem. Read one way: a file is not written back from its stem.
  *
- * @example S.decodeOption(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx") // Some({ kind: "screen", stem: "ItemsPage" })
- * @category schemas
+ * **Example** (Reading a screen stem from its source path)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { NamedFilePath } from "./componentNamesCode.ts"
+ *
+ * const file = Result.getOrThrow(S.decodeResult(NamedFilePath)("packages/catalog/web/src/ItemsPage.screen.tsx"))
+ * file.kind // => "screen"
+ * file.stem // => "ItemsPage"
+ * ```
+ *
+ * @category models
  */
 export const NamedFilePath = S.String.check(
   S.isPattern(/(?:^|\/)[^/]+\.(?:screen|component)\.tsx$/, { expected: "a .screen.tsx or .component.tsx file" })
@@ -160,18 +191,17 @@ export const NamedFilePath = S.String.check(
   }))
 )
 
-/** The decoded value of `NamedFilePath`. */
 export type NamedFilePath = typeof NamedFilePath.Type
 
-/** The encoded value of `NamedFilePath`, written out. */
 export declare namespace NamedFilePath {
+  /**
+   * The encoded value of `NamedFilePath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/**
- * One place that breaks the rule, its line from 1: a screen that declares no component at all, or a component whose
- * name is at fault, with that name ("" for a default export with none) and the fault.
- */
 export type ComponentNamesAt = Data.TaggedEnum<{
   readonly Missing: { readonly line: number }
   readonly Named: { readonly line: number; readonly component: string; readonly fault: Exclude<NameFault, "Missing"> }
@@ -180,17 +210,35 @@ export type ComponentNamesAt = Data.TaggedEnum<{
 /**
  * The constructors, guards and match of `ComponentNamesAt`.
  *
+ * **Details**
+ *
+ * One place that breaks the rule, its line from 1: a screen that declares no component at all, or a component whose
+ * name is at fault, with that name ("" for a default export with none) and the fault.
+ *
  * @category models
  */
 export const ComponentNamesAt = Data.taggedEnum<ComponentNamesAt>()
 
-/** What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`). */
+/**
+ * What reading one file gives: the places, by line, or where and why the law stopped (`budget.ts`).
+ *
+ * @category models
+ */
 export type ComponentNamesRead = LawRead<ComponentNamesAt>
 
 /**
  * The kind and stem of a file the law reads, from its path: none for any other file.
  *
- * @example namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // O.some({ kind: "component", stem: "KeptNotices" })
+ * **Example** (The kind and stem of a file the law reads, from its path: none for any other file)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { namedFileOf } from "./componentNamesCode.ts"
+ *
+ * namedFileOf("packages/catalog/web/src/Notices/KeptNotices.component.tsx") // => O.some({ kind: "component", stem: "KeptNotices" })
+ * ```
+ *
+ * @category getters
  */
 export const namedFileOf = (file: string): O.Option<NamedFile> => NamedFilePath.decodeOption(file)
 
@@ -281,7 +329,11 @@ const isWrapperCall = (value: unknown): boolean => {
   return isNamed(name, ["memo", "forwardRef"])
 }
 
-/** A constant bound to `memo(…)` or `forwardRef(…)`: its line, from 1, and its name. */
+/**
+ * A constant bound to `memo(…)` or `forwardRef(…)`: its line, from 1, and its name.
+ *
+ * @category models
+ */
 export interface WrappedAt {
   readonly line: number
   readonly name: string
@@ -291,7 +343,21 @@ export interface WrappedAt {
  * Every constant a tree binds to `memo(…)` or `forwardRef(…)`, whatever it wraps, by line and name: the finder gives
  * one around a component declared elsewhere (`memo(Inner)`) as a drawn `Value`, and this tells it from an alias.
  *
- * @example wrappedIn({ program, source: "function A() { const Kept = memo(Inner); return <Kept /> }" }) // [{ line: 1, name: "Kept" }]
+ * **Example** (Locating a component wrapped inside another function)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { wrappedIn } from "./componentNamesCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "function A() { const Kept = memo(Inner); return <Kept /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * wrappedIn({ program, source }) // => [{ line: 1, name: "Kept" }]
+ * ```
+ *
+ * @category getters
  */
 export const wrappedIn = ({
   program,
@@ -317,7 +383,25 @@ export const wrappedIn = ({
  * of the module is ruled a component, 2026-11-30, "a lazyScreen constant is a second component"), except one bound to
  * `memo(…)` or `forwardRef(…)` (`wrapped`): `memo(Inner)` made inside a draw is a new component on every draw.
  *
- * @example nestedIn({ top: [Items], all: [Items, Row], wrapped: [] }) // [Row]
+ * **Example** (Distinguishing a nested component from the component that draws it)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { uiComponentsOf } from "./uiComponentsCode.ts"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { nestedIn } from "./componentNamesCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "function Items() { function Row() { return <p /> } return <Row /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const top = uiComponentsOf({ program, source })
+ * const all = uiComponentsOf({ program, source, depth: "Any" })
+ * A.map(nestedIn({ top, all, wrapped: [] }), (item) => item.name) // => ["Row"]
+ * ```
+ *
+ * @category getters
  */
 export const nestedIn = ({
   top,
@@ -340,7 +424,25 @@ export const nestedIn = ({
  * What the components of one file break, given its kind and stem, by line: `nested` holds the function components a
  * screen declares inside its functions (`nestedIn`), each a second component; a component file's are not read.
  *
- * @example namesFaultsOf({ kind: "screen", stem: "Items", components: [Items, Row], nested: [] }) // [{ line: …, component: "Row", fault: "Second" }]
+ * **Example** (Finding a second exported component in a screen)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { uiComponentsOf } from "./uiComponentsCode.ts"
+ * import * as O from "effect/Option"
+ * import { parsedAs } from "./tryCode.ts"
+ * import { namesFaultsOf } from "./componentNamesCode.ts"
+ *
+ * const file = "sample.tsx"
+ * const source = "export function Items() { return <p /> }\nexport function Row() { return <i /> }"
+ * const parsed = parsedAs({ file, source })
+ * const program = O.getOrThrow(parsed.program)
+ * const components = uiComponentsOf({ program, source })
+ * const faults = namesFaultsOf({ kind: "screen", stem: "Items", components, nested: [] })
+ * A.map(faults, (item) => item._tag === "Named" ? item.component : "") // => ["Row"]
+ * ```
+ *
+ * @category getters
  */
 export const namesFaultsOf = (input: {
   readonly kind: NamedFileKind
@@ -364,7 +466,18 @@ export const namesFaultsOf = (input: {
  * Every component of a `.screen.tsx` or `.component.tsx` whose name breaks the rule, or where and why the file was not
  * read; a file of any other ending holds none.
  *
- * @example readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" }).found // [{ line: 1, component: "Row", fault: "Prefix" }]
+ * **Example** (Locating a component declaration in source)
+ *
+ * ```ts
+ * import { LawRead } from "./budget.ts"
+ * import { readComponentNames } from "./componentNamesCode.ts"
+ *
+ * const report = readComponentNames({ file: "a/Panel.component.tsx", source: "export function Row() { return <b /> }" })
+ * const findings = LawRead.$is("Read")(report) ? report.found : []
+ * findings // => [{ _tag: "Named", line: 1, component: "Row", fault: "Prefix" }]
+ * ```
+ *
+ * @category converting
  */
 export const readComponentNames = (input: { readonly file: string; readonly source: string }): ComponentNamesRead => {
   const { file, source } = input

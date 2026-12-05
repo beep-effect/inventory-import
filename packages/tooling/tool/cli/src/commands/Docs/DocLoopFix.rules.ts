@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
@@ -14,6 +15,8 @@ import * as Str from "effect/String"
 
 import { parseSync } from "oxc-parser"
 import { ts } from "ts-morph"
+
+import { DocCategory } from "@beep/doc-model/DocModel.schema"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { docGotchas, readBlock } from "./DocBlock.rules.ts"
@@ -44,6 +47,7 @@ export interface ConfirmedCommentEdit {
   readonly kind: LoopComment["kind"]
   readonly evidence: string
   readonly replacement: string
+  readonly requiresCategoryChange?: boolean
 }
 
 const lineEnding = /[\r\n\u2028\u2029]/
@@ -51,7 +55,11 @@ const protectedLine =
   /^\/\/\s*(?:\/|(?:hazard|decision|literal-case):|[@#]|(?:oxlint|eslint|biome|prettier|istanbul|c8|v8)[\s:-])/i
 const gotchasLine = /\*\*Gotchas[^\r\n]*\*\*/i
 const preservedSections = (text: string) => [
-  ...A.map(docGotchas(text), ({ start, end }) => Str.slice(start, end)(text)),
+  // The next tag or closing delimiter contributes its line prefix to the range.
+  // Compare the warning through its last content line, including all internal spacing.
+  ...A.map(docGotchas(text), ({ start, end }) =>
+    Str.replace(/(?:\r?\n[\t ]*\*?[\t ]*)+$/, "")(Str.slice(start, end)(text))
+  ),
   ...A.filter(Str.split("\n")(text), (line) => /^\s*\*?\s*decision:/.test(line))
 ]
 
@@ -68,17 +76,25 @@ const compilerTags = (text: string) => {
   )
 }
 
+interface CodeFrame {
+  readonly children: ReadonlyArray<ts.Node>
+  readonly index: number
+  readonly parent: CodeFrame | undefined
+}
+
 const codeParts = (root: ts.Node): ReadonlyArray<string | number> => {
-  const parts: Array<string | number> = []
-  const visit = (node: ts.Node) => {
-    if (ts.isJSDoc(node)) return
-    parts.push(node.kind)
-    if (ts.isToken(node)) parts.push(node.getText())
-    A.forEach(node.getChildren(), visit)
-    parts.push(-1)
-  }
-  visit(root)
-  return parts
+  const parts = Iterable.unfold<CodeFrame, ReadonlyArray<string | number>>(
+    { children: [root], index: 0, parent: undefined },
+    (frame) => {
+      const node = frame.children[frame.index]
+      if (node === undefined) return frame.parent === undefined ? O.none() : O.some([[-1], frame.parent])
+      const sibling = { ...frame, index: frame.index + 1 }
+      if (ts.isJSDoc(node)) return O.some([[], sibling])
+      const start = ts.isToken(node) ? [node.kind, node.getText()] : [node.kind]
+      return O.some([start, { children: node.getChildren(), index: 0, parent: sibling }])
+    }
+  )
+  return A.fromIterable(Iterable.flatten(parts))
 }
 
 const contextOf = (input: { readonly source: ts.SourceFile; readonly start: number; readonly end: number }) => {
@@ -133,6 +149,14 @@ interface Stretch {
   readonly replacement: string
 }
 
+interface PriorStretch {
+  readonly stretch: Stretch
+  readonly earlier: PriorStretch | undefined
+}
+
+const priorStretches = (last: PriorStretch | undefined) =>
+  Iterable.unfold(last, (next) => (next === undefined ? O.none() : O.some([next.stretch, next.earlier])))
+
 const fromEnd = Order.mapInput(Order.flip(Order.Number), (edit: Stretch) => edit.start)
 
 const spliced = (input: { readonly source: string; readonly stretches: ReadonlyArray<Stretch> }) =>
@@ -166,6 +190,25 @@ const validComment = (input: { readonly comment: LoopComment; readonly after: st
   )
 }
 
+const replacementText = (input: { readonly comment: LoopComment; readonly stretches: ReadonlyArray<Stretch> }) => {
+  const edited = spliced({ source: input.comment.text, stretches: input.stretches })
+  return input.comment.kind === "ProseComment" &&
+    Str.startsWith("//")(edited) &&
+    Str.isEmpty(Str.trim(Str.slice(2)(edited)))
+    ? ""
+    : edited
+}
+
+const resolvesCategory = (input: {
+  readonly before: string
+  readonly after: string
+  readonly edits: ReadonlyArray<ConfirmedCommentEdit>
+}): boolean => {
+  if (!A.some(input.edits, (edit) => edit.requiresCategoryChange === true)) return true
+  const category = readBlock(input.after).tags.category
+  return DocCategory.is(category) && category !== readBlock(input.before).tags.category
+}
+
 const removal = (input: { readonly source: string; readonly comment: LoopComment }): Stretch => {
   const { source, comment } = input
   const prefix = Str.slice(0, comment.start)(source)
@@ -197,37 +240,48 @@ export const fixLoopComments = Effect.fn("Docs.fixLoopComments")(function* (inpu
   const comments = loopComments({ file, source })
   if (O.isNone(comments)) return yield* refuse("Cannot read source comments in this file")
   const groups = A.groupBy(edits, (edit) => `${edit.line}:${edit.kind}:${edit.text}`)
-  const replacements: Array<Stretch> = []
-  for (const group of R.values(groups)) {
-    const target = group[0]
-    const matches = A.filter(
-      comments.value,
-      (comment) => comment.line === target.line && comment.kind === target.kind && comment.text === target.text
-    )
-    if (matches.length !== 1) return yield* refuse(`Invalid or changed comment target at line ${target.line}`)
-    const comment = matches[0]
-    if (comment === undefined) return yield* refuse(`Missing comment target at line ${target.line}`)
-    const stretches: Array<Stretch> = []
-    for (const { evidence, replacement } of group) {
-      const at = Str.indexOf(evidence)(comment.text)
-      if (Str.isEmpty(evidence) || O.isNone(at) || O.isSome(Str.indexOf(evidence, at.value + 1)(comment.text)))
-        return yield* refuse(`Finding evidence at line ${target.line} does not identify one exact place`)
-      const end = at.value + evidence.length
-      if (A.some(stretches, (other) => at.value < other.end && end > other.start))
-        return yield* refuse(`Finding evidence overlaps at line ${target.line}`)
-      if (A.some(docGotchas(comment.text), (span) => at.value < span.end && end > span.start))
-        return yield* refuse(`Finding evidence touches a protected warning at line ${target.line}`)
-      if (replacement === evidence)
-        return yield* refuse(`Replacement leaves the finding at line ${target.line} unchanged`)
-      stretches.push({ start: at.value, end, replacement })
-    }
-    const after = spliced({ source: comment.text, stretches })
-    if (!validComment({ comment, after }))
-      return yield* refuse(`Replacement changes a protected warning or comment boundary at line ${target.line}`)
-    replacements.push(
-      Str.isEmpty(after) ? removal({ source, comment }) : { start: comment.start, end: comment.end, replacement: after }
-    )
-  }
+  const replacements = yield* Effect.forEach(
+    R.values(groups),
+    Effect.fnUntraced(function* (group): Effect.fn.Return<Stretch, RepoError> {
+      const target = group[0]
+      const matches = A.filter(
+        comments.value,
+        (comment) => comment.line === target.line && comment.kind === target.kind && comment.text === target.text
+      )
+      if (matches.length !== 1) return yield* refuse(`Invalid or changed comment target at line ${target.line}`)
+      const comment = matches[0]
+      if (comment === undefined) return yield* refuse(`Missing comment target at line ${target.line}`)
+      const stretches = yield* Effect.reduce(
+        group,
+        (): PriorStretch | undefined => undefined,
+        Effect.fnUntraced(function* (
+          prior,
+          { evidence, replacement }
+        ): Effect.fn.Return<PriorStretch | undefined, RepoError> {
+          const at = Str.indexOf(evidence)(comment.text)
+          if (Str.isEmpty(evidence) || O.isNone(at) || O.isSome(Str.indexOf(evidence, at.value + 1)(comment.text)))
+            return yield* refuse(`Finding evidence at line ${target.line} does not identify one exact place`)
+          const end = at.value + evidence.length
+          if (Iterable.some(priorStretches(prior), (other) => at.value < other.end && end > other.start))
+            return yield* refuse(`Finding evidence overlaps at line ${target.line}`)
+          if (A.some(docGotchas(comment.text), (span) => at.value < span.end && end > span.start))
+            return yield* refuse(`Finding evidence touches a protected warning at line ${target.line}`)
+          if (replacement === evidence)
+            return yield* refuse(`Replacement leaves the finding at line ${target.line} unchanged`)
+          return { stretch: { start: at.value, end, replacement }, earlier: prior }
+        })
+      )
+      const after = replacementText({ comment, stretches: A.fromIterable(priorStretches(stretches)) })
+      if (!validComment({ comment, after }))
+        return yield* refuse(`Replacement changes a protected warning or comment boundary at line ${target.line}`)
+      if (!resolvesCategory({ before: comment.text, after, edits: group }))
+        return yield* refuse(`Replacement leaves the category finding unresolved at line ${target.line}`)
+      return Str.isEmpty(after)
+        ? removal({ source, comment })
+        : { start: comment.start, end: comment.end, replacement: after }
+    }),
+    { concurrency: 1 }
+  )
   const next = spliced({ source, stretches: replacements })
   if (
     O.isNone(loopComments({ file, source: next })) ||

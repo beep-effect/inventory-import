@@ -27,7 +27,11 @@ import {
 } from "./Member.atoms.ts"
 import { $I } from "./internal/identity.ts"
 
-/** The atom's initial value, for `RegistryProvider`'s `initialValues`: the member is read from `from`. */
+/**
+ * The atom's initial value, for `RegistryProvider`'s `initialValues`: the member is read from `from`.
+ *
+ * @category getters
+ */
 export const provideMember = (from: Atom.Atom<O.Option<Member>>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(memberSource, from)
 
@@ -36,6 +40,8 @@ export const provideMember = (from: Atom.Atom<O.Option<Member>>): readonly [Atom
  * because nobody is signed in means the page's idea of who is signed in is out of date. Until the answer comes,
  * `whoIsSignedInAsked` is true and the page stays as it is. The same member: it goes on. Anybody else, or nobody: the
  * page is left for a fresh one.
+ *
+ * @category programs
  */
 export const askWhoIsSignedIn = (registry: AtomRegistry.AtomRegistry): void =>
   registry.refresh(registry.get(memberSource))
@@ -46,6 +52,8 @@ export const askWhoIsSignedIn = (registry: AtomRegistry.AtomRegistry): void =>
  * It asks who is signed in, once (not when it is already being asked), and the refusal stays the read's failure;
  * `answeredFor` leaves the page when the answer is somebody else or nobody. Anything else asks nothing: a lost
  * connection is not a refusal.
+ *
+ * @category programs
  */
 export const refusedForWantOfAMember = <E>(error: E): Effect.Effect<void> =>
   NotSignedIn.is(error)
@@ -63,11 +71,19 @@ const askedOnce = (registry: AtomRegistry.AtomRegistry): void => {
   if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
 }
 
-/** The atom's initial value, for `RegistryProvider`'s `initialValues`: whether it is being asked is read from `from`. */
+/**
+ * The atom's initial value, for `RegistryProvider`'s `initialValues`: whether it is being asked is read from `from`.
+ *
+ * @category getters
+ */
 export const provideWhoIsSignedInAsked = (from: Atom.Atom<boolean>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(whoIsSignedInAskedSource, from)
 
-/** Done once who is signed in is known: at once, or when the session that is being asked (again) has answered. */
+/**
+ * Done once who is signed in is known: at once, or when the session that is being asked (again) has answered.
+ *
+ * @category programs
+ */
 export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
   Effect.callback<void>((resume) => {
     if (!registry.get(whoIsSignedInAsked)) return resume(Effect.void)
@@ -80,9 +96,15 @@ export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.E
   })
 
 /**
+ * A write withheld after the page changed organization
+ *
+ * **Details**
+ *
  * A write was not sent: the person changed organization before it was, and it was made for the one they left. A typed
  * refusal, in the write atoms' failures, never a defect (Benjamin, 2026-11-29, "NotSentElsewhere is a typed refusal,
  * not a defect"): nothing broke, and the person is told what to do.
+ *
+ * @category errors
  */
 export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>(
   $I.id("NotSentElsewhere")
@@ -104,8 +126,12 @@ export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly
   static readonly encodeEffect = S.encodeEffect(this)
   static readonly is = S.is(this)
 }
-/** `NotSentElsewhere` on the wire. */
 export declare namespace NotSentElsewhere {
+  /**
+   * `NotSentElsewhere` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "NotSentElsewhere"
     readonly reason: string
@@ -115,6 +141,8 @@ export declare namespace NotSentElsewhere {
 /**
  * The write not sent, as the person reads it (`sayError` says its `reason`, under "That did not work"): what happened,
  * that nothing changed, and where to do it.
+ *
+ * @category constructors
  */
 export const notSentElsewhere = (): NotSentElsewhere => NotSentElsewhere.make({})
 
@@ -125,6 +153,8 @@ export const notSentElsewhere = (): NotSentElsewhere => NotSentElsewhere.make({}
  * they left, and so does a write the server refused for want of a member once the page is another member's (the HTTP
  * client hands that refusal on after who is signed in is known: `ofThisPage`). Only a request made from an atom knows
  * its registry; any other goes as it is (the review's draft and the upload hold their own).
+ *
+ * @category combinators
  */
 export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<A, E | NotSentElsewhere, R> =>
   Effect.flatMap(
@@ -145,7 +175,11 @@ export const asPressed = <A, E, R>(send: Effect.Effect<A, E, R>): Effect.Effect<
       })
   )
 
-/** Done once the page is the given member's again: a read held for them waits here, and no longer than that. */
+/**
+ * Done once the page is the given member's again: a read held for them waits here, and no longer than that.
+ *
+ * @category programs
+ */
 export const onceBackAs = ({
   key,
   registry
@@ -207,15 +241,23 @@ const asPageMember =
 /**
  * A model read as the page's member asks it (web-03): refused for want of a member, it is asked again as `asPageMember`
  * says; after the person's own switch of organization it waits until the page is theirs again, and is asked then.
+ *
+ * @category combinators
  */
 export const readAsPageMember = asPageMember(onceBackAs)
 
 /**
  * A model command as the page's member sends it (web-03): refused for want of a member, it is sent again as
  * `asPageMember` says; after the person's own switch of organization it is not sent, and says so (`notSentElsewhere`).
+ *
+ * @category combinators
  */
 export const sentAsPageMember = asPageMember(() => Effect.fail(notSentElsewhere()))
 
-/** Ends everything `beforeOwnSwitch` holds, all at once; done when each is. */
+/**
+ * Ends everything `beforeOwnSwitch` holds, all at once; done when each is.
+ *
+ * @category programs
+ */
 export const settledBeforeOwnSwitch = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
   Effect.forEach(registry.get(beforeOwnSwitch), (work) => work, { concurrency: "unbounded", discard: true })

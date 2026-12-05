@@ -3,6 +3,12 @@ type: Decision
 title: "Every failure is said in the app's own words, and a missing code chunk offers Reload"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/access/web/src/Access/AuthWords.rules.ts
+  - packages/kernel/src/Actor.context.ts#requireRole
+  - packages/drivers/better-auth/src/BetterAuthClient.schema.ts#BetterAuthRefused
+  - packages/drivers/better-auth/src/BetterAuthClient.schema.ts#BetterAuthClientNotLoaded
+  - packages/drivers/better-auth/src/BetterAuthClient.service.ts#betterAuthClient
 ---
 
 **Decision:** 12 findings where a failure reaches the person in the wrong words, for example ui file-upload.tsx:512, which shows a thrown Error.message as is (so do the grid's clipboard and row toasts). Better Auth's own text is shown on the sign-in screen (BetterAuthClient.service.ts:34), and a blank one shows nothing (authWords.ts:19). An agent refused for its role gets no next step (Actor.context.ts:55). The search-length refusal names a column 'undefined' (TableView.test.ts:179). An interrupted organization create says 'Something went wrong' (SignIn.screen.tsx:76). After a deploy, a missing code chunk says 'Try again', which cannot work, in four places (Session.atoms.ts:64, ResultStep.screen.tsx:173, ReviewRegion.atoms.ts:624, BetterAuthClient.service.ts:110). One rule? Held by the package quality loop; shortlist round 3 ([shortlist](../goals/package-quality-loop/shortlist.md), "Failure words").

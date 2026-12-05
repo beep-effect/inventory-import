@@ -4,6 +4,8 @@
  * one line, collapse a quoted line, take a path apart, read JSON with comments, a file's frontmatter and a row of a
  * Markdown table. Each of those is a codec here, so a caller decodes and trusts the type after that line.
  *
+ * **Details**
+ *
  * The one thing not to break: each codec reads exactly what the hand code it replaces read (the same entries, the
  * same trimmed cells, the same ending), so a caller moved onto it says the same as before.
  *
@@ -43,9 +45,13 @@ const endedBy =
     )
 
 /**
+ * One line a tool printed, without the white space around it
+ *
+ * **Details**
+ *
  * One line a tool printed, trimmed at both ends: a commit, a path, the reason it gave.
  *
- * @category schemas
+ * @category models
  */
 export const ToolLine = S.Trim.pipe(
   $I.annotate("ToolLine", { description: "One line a tool printed, without the white space around it" }),
@@ -54,19 +60,26 @@ export const ToolLine = S.Trim.pipe(
   }))
 )
 
-/** The decoded value of `ToolLine`. */
 export type ToolLine = typeof ToolLine.Type
 
-/** The encoded value of `ToolLine`, written out. */
 export declare namespace ToolLine {
+  /**
+   * The encoded value of `ToolLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The entries of a tool's answer, each ended by a NUL
+ *
+ * **Details**
+ *
  * The entries of a tool's answer written with `-z`: each ended by a NUL, the empty ones dropped (`git ls-files -z`,
  * `git diff -z`, `git grep -l -z`). Encoded, each entry is ended by a NUL again.
  *
- * @category schemas
+ * @category models
  */
 export const NulEntries = S.String.pipe(
   S.decodeTo(S.Array(S.NonEmptyString), {
@@ -79,19 +92,26 @@ export const NulEntries = S.String.pipe(
   }))
 )
 
-/** The decoded value of `NulEntries`. */
 export type NulEntries = typeof NulEntries.Type
 
-/** The encoded value of `NulEntries`, written out. */
 export declare namespace NulEntries {
+  /**
+   * The encoded value of `NulEntries`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The lines of a tool's answer that hold something
+ *
+ * **Details**
+ *
  * The lines of a tool's answer, the empty ones dropped (`git log`, `git ls-files` without `-z`, `git grep -n`).
  * Encoded, each line is ended by a line break again.
  *
- * @category schemas
+ * @category models
  */
 export const ToolLines = S.String.pipe(
   S.decodeTo(S.Array(S.NonEmptyString), {
@@ -104,11 +124,14 @@ export const ToolLines = S.String.pipe(
   }))
 )
 
-/** The decoded value of `ToolLines`. */
 export type ToolLines = typeof ToolLines.Type
 
-/** The encoded value of `ToolLines`, written out. */
 export declare namespace ToolLines {
+  /**
+   * The encoded value of `ToolLines`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -120,7 +143,7 @@ const unread = (codec: string) => () =>
  * A reader for one of the CLI's total codecs from a tool's text (git's records in `GitAnswer.schema.ts`): it decodes
  * once and names the impossible refusal as the `Undecodable` defect, as `readEntries` does.
  *
- * @category readers
+ * @category converting
  */
 export const readerOf = <A>(reader: {
   readonly codec: S.Codec<A, string>
@@ -133,7 +156,7 @@ export const readerOf = <A>(reader: {
 /**
  * A tool's answer written with `-z`, read through `NulEntries`: its entries, the empty ones dropped.
  *
- * @category readers
+ * @category programs
  */
 export const readEntries = Effect.fn("Text.readEntries")(function* (text: string): Effect.fn.Return<NulEntries> {
   return yield* NulEntries.decodeEffect(text).pipe(Effect.catchTag("SchemaError", unread("NulEntries")))
@@ -142,7 +165,7 @@ export const readEntries = Effect.fn("Text.readEntries")(function* (text: string
 /**
  * A tool's answer read through `ToolLines`: its lines that hold something.
  *
- * @category readers
+ * @category programs
  */
 export const readLines = Effect.fn("Text.readLines")(function* (text: string): Effect.fn.Return<ToolLines> {
   return yield* ToolLines.decodeEffect(text).pipe(Effect.catchTag("SchemaError", unread("ToolLines")))
@@ -151,7 +174,7 @@ export const readLines = Effect.fn("Text.readLines")(function* (text: string): E
 /**
  * One line a tool printed, or the reason it gave on standard error, read through `ToolLine`: trimmed at both ends.
  *
- * @category readers
+ * @category programs
  */
 export const readLine = Effect.fn("Text.readLine")(function* (text: string): Effect.fn.Return<ToolLine> {
   return yield* ToolLine.decodeEffect(text).pipe(Effect.catchTag("SchemaError", unread("ToolLine")))
@@ -161,16 +184,27 @@ export const readLine = Effect.fn("Text.readLine")(function* (text: string): Eff
  * A text on one line: every run of white space, line breaks too, one space, and none at either end. The one home of
  * the rule: `CollapsedLine` decodes through it, and a law that quotes a place of source in pure code calls it.
  *
- * @example collapsedLine("  a\n  b ") // "a b"
- * @category readers
+ * **Example** (Collapsing wrapped prose to a single line)
+ *
+ * ```ts
+ * import { collapsedLine } from "./Text.schema.ts"
+ *
+ * collapsedLine("  a\n  b ") // => "a b"
+ * ```
+ *
+ * @category combinators
  */
 export const collapsedLine = (text: string): string => Str.trim(Str.replace(/\s+/g, " ")(text))
 
 /**
+ * A text on one line, each run of white space one space
+ *
+ * **Details**
+ *
  * A text quoted on one line, through `collapsedLine`: every run of white space, line breaks too, one space, and none
  * at either end. A law quotes a place of source this way; a cut to a length is the sentence's, not the schema's.
  *
- * @category schemas
+ * @category models
  */
 export const CollapsedLine = S.String.pipe(
   S.decodeTo(S.Trimmed, {
@@ -183,38 +217,52 @@ export const CollapsedLine = S.String.pipe(
   }))
 )
 
-/** The decoded value of `CollapsedLine`. */
 export type CollapsedLine = typeof CollapsedLine.Type
 
-/** The encoded value of `CollapsedLine`, written out. */
 export declare namespace CollapsedLine {
+  /**
+   * The encoded value of `CollapsedLine`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The extension of a TypeScript or JavaScript file
+ *
+ * **Details**
+ *
  * The extensions of a code file the laws read.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: file endings, as file names write them
 export const CodeExtension = LiteralKit(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"]).pipe(
   $I.annotate("CodeExtension", { description: "The extension of a TypeScript or JavaScript file" })
 )
 
-/** The decoded value of `CodeExtension`. */
 export type CodeExtension = typeof CodeExtension.Type
 
-/** The encoded value of `CodeExtension`, written out. */
 export declare namespace CodeExtension {
+  /**
+   * The encoded form accepted by the `CodeExtension` schema.
+   *
+   * @category models
+   */
   export type Encoded = "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs"
 }
 
 /**
+ * A repository path taken apart
+ *
+ * **Details**
+ *
  * A path from the repository's root, taken apart: its folder, its name, the stem before its ending and extension,
  * its ending (`view` of `Thing.view.ts`, read before a TypeScript extension only, as `Kinds.endingOf` reads it), its
  * code extension, and whether it is a test.
  *
- * @category schemas
+ * @category models
  */
 export class RepoPathParts extends S.Opaque<RepoPathParts, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -232,8 +280,12 @@ export class RepoPathParts extends S.Opaque<RepoPathParts, { readonly brand: uni
   }).pipe($I.annotate("RepoPathParts", { description: "A repository path taken apart" }))
 ) {}
 
-/** The encoded value of `RepoPathParts`, written out. */
 export declare namespace RepoPathParts {
+  /**
+   * The encoded value of `RepoPathParts`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly path: string
     readonly folder: string
@@ -278,9 +330,13 @@ const partsOf = (path: string): RepoPathParts.Encoded => {
 }
 
 /**
+ * A path from the repository's root, taken apart
+ *
+ * **Details**
+ *
  * A repository path decoded into its parts; encoded, the path as written.
  *
- * @category schemas
+ * @category models
  */
 export const RepoPath = S.String.pipe(
   S.decodeTo(RepoPathParts, {
@@ -293,26 +349,33 @@ export const RepoPath = S.String.pipe(
   }))
 )
 
-/** The decoded value of `RepoPath`. */
 export type RepoPath = typeof RepoPath.Type
 
-/** The encoded value of `RepoPath`, written out. */
 export declare namespace RepoPath {
+  /**
+   * The encoded value of `RepoPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads a path through `RepoPath`, into its parts.
  *
- * @category readers
+ * @category converting
  */
 export const readRepoPath = readerOf({ codec: RepoPath, name: "RepoPath" })
 
 /**
+ * A folder from the repository's root, with its closing slash
+ *
+ * **Details**
+ *
  * A folder from the repository's root, written with its closing slash, so it is used as a prefix of the paths in it:
  * `packages/review` reads as `packages/review/`, and `packages/review/` as itself.
  *
- * @category schemas
+ * @category models
  */
 export const FolderPath = S.String.pipe(
   S.decodeTo(S.String, {
@@ -325,26 +388,33 @@ export const FolderPath = S.String.pipe(
   }))
 )
 
-/** The decoded value of `FolderPath`. */
 export type FolderPath = typeof FolderPath.Type
 
-/** The encoded value of `FolderPath`, written out. */
 export declare namespace FolderPath {
+  /**
+   * The encoded value of `FolderPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Reads a folder through `FolderPath`, with its closing slash.
  *
- * @category readers
+ * @category converting
  */
 export const readFolderPath = readerOf({ codec: FolderPath, name: "FolderPath" })
 
 /**
+ * A TypeScript or JavaScript file, by its name
+ *
+ * **Details**
+ *
  * A TypeScript or JavaScript file, by its name (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`), wherever
  * it is: the files the laws that read code read. Asked with `S.is(CodeFile)`.
  *
- * @category schemas
+ * @category models
  */
 export const CodeFile = S.String.check(
   S.isPattern(/\.[cm]?[jt]sx?$/, { expected: "a TypeScript or JavaScript file" })
@@ -355,18 +425,25 @@ export const CodeFile = S.String.check(
   }))
 )
 
-/** The decoded value of `CodeFile`. */
 export type CodeFile = typeof CodeFile.Type
 
-/** The encoded value of `CodeFile`, written out. */
 export declare namespace CodeFile {
+  /**
+   * The encoded value of `CodeFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A TypeScript file, by its name
+ *
+ * **Details**
+ *
  * A TypeScript file, by its name (`.ts`, `.tsx`, `.mts`, `.cts`). Asked with `S.is(TypeScriptFile)`.
  *
- * @category schemas
+ * @category models
  */
 export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expected: "a TypeScript file" })).pipe(
   $I.annotate("TypeScriptFile", { description: "A TypeScript file, by its name" }),
@@ -375,20 +452,27 @@ export const TypeScriptFile = S.String.check(S.isPattern(/\.[cm]?tsx?$/, { expec
   }))
 )
 
-/** The decoded value of `TypeScriptFile`. */
 export type TypeScriptFile = typeof TypeScriptFile.Type
 
-/** The encoded value of `TypeScriptFile`, written out. */
 export declare namespace TypeScriptFile {
+  /**
+   * The encoded value of `TypeScriptFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A test's file: in a test folder, or a .test or .spec code file
+ *
+ * **Details**
+ *
  * A test's file, as `RepoPath` reads `test`: in a `test`, `tests` or `__tests__` folder at any depth, or a `.test` or
  * `.spec` code file. Two laws read a test their own way and keep it
  * (explorations/ideal-architecture/decisions/2026-12-01-each-cli-law-keeps-its-own-reading-of-a-test-file.md).
  *
- * @category schemas
+ * @category models
  */
 export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test's file" })).pipe(
   $I.annotate("TestFile", { description: "A test's file: in a test folder, or a .test or .spec code file" }),
@@ -397,18 +481,25 @@ export const TestFile = S.String.check(S.makeFilter(inATest, { expected: "a test
   }))
 )
 
-/** The decoded value of `TestFile`. */
 export type TestFile = typeof TestFile.Type
 
-/** The encoded value of `TestFile`, written out. */
 export declare namespace TestFile {
+  /**
+   * The encoded value of `TestFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A tool's configuration file, by its name
+ *
+ * **Details**
+ *
  * A tool's configuration file: `vite.config.ts`, `vitest.config.ts`, `oxlint.config.ts` and the like.
  *
- * @category schemas
+ * @category models
  */
 export const ConfigFile = S.String.check(
   S.isPattern(/(?:^|\/)[^/]+\.config\.[cm]?[jt]s$/, { expected: "a tool's configuration file" })
@@ -419,20 +510,35 @@ export const ConfigFile = S.String.check(
   }))
 )
 
-/** The decoded value of `ConfigFile`. */
 export type ConfigFile = typeof ConfigFile.Type
 
-/** The encoded value of `ConfigFile`, written out. */
 export declare namespace ConfigFile {
+  /**
+   * The encoded value of `ConfigFile`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A path relative to a checkout that stays inside it
+ *
+ * **Details**
+ *
  * A path relative to a checkout that stays inside it: one that neither climbs out (`..`) nor is absolute (`/`).
  *
- * @example S.is(InsideCheckout)("src/a.ts") // true
- * @example S.is(InsideCheckout)("../other/a.ts") // false
- * @category schemas
+ * **Example** (A path relative to a checkout that stays inside it)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { InsideCheckout } from "./Text.schema.ts"
+ *
+ * S.is(InsideCheckout)("src/a.ts") // => true
+ * S.is(InsideCheckout)("../other/a.ts") // => false
+ * ```
+ *
+ * @category models
  */
 export const InsideCheckout = S.String.check(
   S.makeFilter((path: string) => !Str.startsWith("..")(path) && !Str.startsWith("/")(path), {
@@ -445,19 +551,26 @@ export const InsideCheckout = S.String.check(
   }))
 )
 
-/** The decoded value of `InsideCheckout`. */
 export type InsideCheckout = typeof InsideCheckout.Type
 
-/** The encoded value of `InsideCheckout`, written out. */
 export declare namespace InsideCheckout {
+  /**
+   * The encoded value of `InsideCheckout`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * A folder with every file under it, or one file
+ *
+ * **Details**
+ *
  * What one written path of a list covers (the paths a law leaves out, the paths that keep a pattern on purpose): a
  * folder, with every file under it, or one file.
  *
- * @category schemas
+ * @category models
  */
 export const PathCover = S.TaggedUnion({
   Folder: {
@@ -468,33 +581,81 @@ export const PathCover = S.TaggedUnion({
   }
 }).pipe($I.annotate("PathCover", { description: "A folder with every file under it, or one file" }))
 
-/** The decoded value of `PathCover`. */
 export type PathCover = typeof PathCover.Type
 
-/** The encoded value of `PathCover` and of each member, written out. */
 export declare namespace PathCover {
+  /**
+   * Narrows `PathCover` to records whose `_tag` is `"Folder"`. Read the decoded payload from `prefix`.
+   *
+   * @category models
+   */
   export type Folder = Extract<PathCover, { readonly _tag: "Folder" }>
+  /**
+   * The wire representation of the `Folder` case of `PathCover` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Folder {
+    /**
+     * The `Folder` case of `PathCover` in its serialized form, with `prefix`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Folder"
       readonly prefix: string
     }
   }
+  /**
+   * Narrows `PathCover` to records whose `_tag` is `"File"`. Read the decoded payload from `path`.
+   *
+   * @category models
+   */
   export type File = Extract<PathCover, { readonly _tag: "File" }>
+  /**
+   * The wire representation of the `File` case of `PathCover` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace File {
+    /**
+     * The `File` case of `PathCover` in its serialized form, with `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "File"
       readonly path: string
     }
   }
+  /**
+   * The encoded form accepted by the `PathCover` schema.
+   *
+   * @category models
+   */
   export type Encoded = Folder.Encoded | File.Encoded
 }
 
 /**
+ * A written path, read for the folder or file it covers
+ *
+ * **Details**
+ *
  * A path as a list writes it, read for what it covers: a folder by its closing slash, a file by its whole path.
  *
- * @example S.decodeOption(CoverPath)(".agents/") // Some(Folder { prefix: ".agents/" })
- * @category schemas
+ * **Example** (Distinguishing a folder prefix from a single file)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import { CoverPath } from "./Text.schema.ts"
+ *
+ * const cover = await Effect.runPromise(S.decodeEffect(CoverPath)(".agents/"))
+ * cover._tag === "Folder" && cover.prefix
+ * // => ".agents/"
+ * ```
+ *
+ * @category models
  */
 export const CoverPath = S.String.pipe(
   S.decodeTo(PathCover, {
@@ -511,11 +672,14 @@ export const CoverPath = S.String.pipe(
   }))
 )
 
-/** The decoded value of `CoverPath`. */
 export type CoverPath = typeof CoverPath.Type
 
-/** The encoded value of `CoverPath`, written out. */
 export declare namespace CoverPath {
+  /**
+   * The encoded value of `CoverPath`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -523,8 +687,16 @@ export declare namespace CoverPath {
  * Whether `file`, from the root, is covered by the path `written`: under it when it is a folder (its closing slash),
  * the same path when it is a file.
  *
- * @example isCoveredBy(".agents/")(".agents/skills/a.md") // true
- * @example isCoveredBy("a/b.ts")("a/b.ts.bak") // false
+ * **Example** (Recognizing a file beneath an included directory)
+ *
+ * ```ts
+ * import { isCoveredBy } from "./Text.schema.ts"
+ *
+ * isCoveredBy(".agents/")(".agents/skills/a.md") // => true
+ * isCoveredBy("a/b.ts")("a/b.ts.bak") // => false
+ * ```
+ *
+ * @category predicates
  */
 export const isCoveredBy =
   (written: string) =>
@@ -539,7 +711,7 @@ export const isCoveredBy =
  * each comment blanked and each trailing comma dropped (`Sync.rules.ts`), then parsed and decoded through the
  * schema. Plain JSON is JSON with comments, so encoding writes JSON.
  *
- * @category schemas
+ * @category converting
  */
 export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
   S.String.pipe(
@@ -551,9 +723,13 @@ export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
   )
 
 /**
+ * JSON that may hold comments and trailing commas
+ *
+ * **Details**
+ *
  * JSON with comments and trailing commas, read as JSON (`jsoncOf` of any value).
  *
- * @category schemas
+ * @category models
  */
 export const JsoncText = jsoncOf(S.Unknown).pipe(
   $I.annotate("JsoncText", { description: "JSON that may hold comments and trailing commas" }),
@@ -590,7 +766,7 @@ export declare namespace PositiveIntegerText {
  * Decodes JSON, or JSON with comments and trailing commas, through a schema. What does not decode is a sentence
  * naming the file.
  *
- * @category schemas
+ * @category converting
  */
 export const decodeJsonc =
   <Sch extends S.Constraint>(schema: Sch) =>
@@ -601,11 +777,14 @@ export const decodeJsonc =
       )
     )
 
-/** The decoded value of `JsoncText`. */
 export type JsoncText = typeof JsoncText.Type
 
-/** The encoded value of `JsoncText`, written out. */
 export declare namespace JsoncText {
+  /**
+   * The encoded value of `JsoncText`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -635,17 +814,22 @@ const fieldsOf = (text: string): Readonly<Record<string, string>> => {
       O.match({ onNone: () => Result.failVoid, onSome: Result.succeed })
     )
   )
-  return A.reduce(pairs, R.empty<string, string>(), (fields, [name, value]) =>
-    R.has(fields, name) ? fields : R.set(fields, name, value)
+  return R.map(
+    A.groupBy(pairs, ([name]) => name),
+    (group) => A.headNonEmpty(group)[1]
   )
 }
 
 /**
+ * The fields of a Markdown file's frontmatter
+ *
+ * **Details**
+ *
  * The frontmatter of a Markdown file, as the decisions and the documents write it: a block between two `---` lines
  * at the top, one `name: value` a line, a value maybe in quotes. A text with no block, or one never closed, has no
  * fields. Encoded, the block alone, each value in quotes: the body is not the schema's.
  *
- * @category schemas
+ * @category models
  */
 export const Frontmatter = S.String.pipe(
   S.decodeTo(S.Record(S.String, S.String), {
@@ -664,11 +848,14 @@ export const Frontmatter = S.String.pipe(
   }))
 )
 
-/** The decoded value of `Frontmatter`. */
 export type Frontmatter = typeof Frontmatter.Type
 
-/** The encoded value of `Frontmatter`, written out. */
 export declare namespace Frontmatter {
+  /**
+   * The encoded value of `Frontmatter`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -680,10 +867,14 @@ const cellsOf = (line: string): ReadonlyArray<string> => {
 }
 
 /**
+ * The cells of one row of a Markdown table
+ *
+ * **Details**
+ *
  * A row of a Markdown table: a line that starts with `|`, decoded into its cells, each trimmed, a `\|` kept in its
  * cell (`PlanStatus.check.ts`). A line that is no row is refused. Encoded, `| a | b |`.
  *
- * @category schemas
+ * @category models
  */
 export const MarkdownTableRow = S.String.check(
   S.isPattern(/^\s*\|/, { expected: "a row of a Markdown table, which starts with |" })
@@ -698,10 +889,13 @@ export const MarkdownTableRow = S.String.check(
   }))
 )
 
-/** The decoded value of `MarkdownTableRow`. */
 export type MarkdownTableRow = typeof MarkdownTableRow.Type
 
-/** The encoded value of `MarkdownTableRow`, written out. */
 export declare namespace MarkdownTableRow {
+  /**
+   * The encoded value of `MarkdownTableRow`, written out.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

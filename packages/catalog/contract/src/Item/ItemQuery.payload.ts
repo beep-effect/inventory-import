@@ -4,6 +4,8 @@
  * shape is the data table kit's own query (page, page size, sorting, filters, how the filters join), so what the
  * table holds is what the server reads.
  *
+ * **Details**
+ *
  * The one thing not to break: a column is named only by an id from the lists below. The server turns an id into a
  * column through a fixed table and a value into a bound parameter; nothing the browser sends is ever SQL.
  *
@@ -33,6 +35,8 @@ import { Uom, uoms } from "./values/Uom.value.ts"
  * How each column that can be filtered is compared: `text` is searched, `select` is one of a fixed list, and
  * `number` is a number as the person types it; a unit cost is typed in dollars ("12.50"). Active and Lot tracked are
  * a select of two values, "true" and "false", which the screen words Yes and No.
+ *
+ * @category constants
  */
 export const itemFilterVariants = {
   name: "text",
@@ -46,10 +50,18 @@ export const itemFilterVariants = {
   unitCost: "number"
 } as const
 
-/** The page sizes the table offers. The largest is the most rows one answer carries. */
+/**
+ * The page sizes the table offers. The largest is the most rows one answer carries.
+ *
+ * @category constants
+ */
 export const itemPageSizes = [10, 20, 30, 40, 50] as const
 
-/** One page of items, and how many pages and items the same filters give in all. */
+/**
+ * One page of items, and how many pages and items the same filters give in all
+ *
+ * @category models
+ */
 export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol }>()(
   S.Struct({
     data: S.Array(StoredItem).annotateKey({ description: "The items on this page, in the order asked for" }),
@@ -63,8 +75,12 @@ export class ItemPage extends S.Opaque<ItemPage, { readonly brand: unique symbol
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
 }
-/** `ItemPage` on the wire. */
 export declare namespace ItemPage {
+  /**
+   * `ItemPage` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly data: ReadonlyArray<StoredItem.Encoded>
     readonly pageCount: number
@@ -81,7 +97,6 @@ const facetValue: {
   S.String.check(S.isPattern(new RegExp(`^(${A.join(values, "|")})$`))).annotateKey({ description })
 )
 
-// How many items have a value: one at least, since a value no item has is left out.
 const itemCount = S.Int.check(S.isBetween({ minimum: 1, maximum: maxCount })).annotateKey({
   description: "How many items have it: one at least, since a value no item has is left out"
 })
@@ -244,10 +259,18 @@ const CountedFacets = S.declare(
 )
 
 /**
+ * What the filters can offer for this organization's items: each category and unit in use with how many items have it, and the lowest and highest quantity on hand and unit cost
+ *
+ * **Details**
+ *
  * What the filters can offer for this organization's items: each category and unit of measure in use with how many
  * items have it, and the lowest and highest quantity on hand and unit cost (dollars). Counted over all the items, not
  * the filtered ones. Every item has a category, a unit and both switches, so each list adds up to `total`; and a range
  * has both ends exactly when there are items. Facets that say otherwise are refused.
+ *
+ * What the filters can offer for this organization's items.
+ *
+ * @category models
  */
 export const ItemFacets = ItemFacetsWire.pipe(
   S.decodeTo(CountedFacets),
@@ -260,10 +283,13 @@ export const ItemFacets = ItemFacetsWire.pipe(
     is: S.is(schema)
   }))
 )
-/** The decoded value of `ItemFacets`: what the filters can offer for this organization's items. */
 export type ItemFacets = typeof ItemFacets.Type
-/** `ItemFacets` on the wire. */
 export declare namespace ItemFacets {
+  /**
+   * `ItemFacets` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly total: number
     readonly category: ReadonlyArray<{ readonly value: string; readonly count: number }>

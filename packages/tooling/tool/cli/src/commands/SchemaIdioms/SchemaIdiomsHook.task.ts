@@ -34,7 +34,7 @@ import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
  * Environment variable naming the file that remembers which hints a session has already seen;
  * `beep hook schema-idiom` reads it, and names one per checkout when it is not set (`commands/Hook/EditHook.task.ts`).
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_IDIOM_STATE_ENV = "BEEP_SCHEMA_IDIOM_STATE"
 
@@ -42,7 +42,7 @@ export const SCHEMA_IDIOM_STATE_ENV = "BEEP_SCHEMA_IDIOM_STATE"
  * The schema idiom scanner of the idiom hook: name-tell hints of a schema field, keyed by `(field, kind)` and
  * rendered as one advisory message.
  *
- * @category configuration
+ * @category constants
  */
 export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
   id: "schema-idiom",
@@ -66,15 +66,58 @@ export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
  * exactly once in the edited file. With a state file, each hint is shown once per `(session, file, field, kind)` key.
  * The rest of the behaviour is {@link idiomHookOutput}'s.
  *
- * @param self - The raw hook payload.
- * @param statePath - The file that remembers hints already shown, if any.
- * @returns The JSON line to print, or none.
- * @category use-cases
+ * `self` — The raw hook payload.
+ *
+ * `statePath` — The file that remembers hints already shown, if any.
+ *
+ * Returns the JSON line to print, or none.
+ *
+ *
+ * @category programs
  */
 export const schemaIdiomHookOutput: {
+  /**
+   * Data-last. Ignoring an edit outside TypeScript.
+   *
+   * **Example** (Ignoring an edit outside TypeScript)
+   *
+   * ```ts
+   * import { schemaIdiomHookOutput } from "./SchemaIdiomsHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as NodeServices from "@effect/platform-node/NodeServices"
+   *
+   * const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
+   *
+   * const input = '{"tool_name":"Write","session_id":"sample","tool_input":{"file_path":"notes.txt","content":"notes"}}'
+   * const answer = await Effect.runPromise(schemaIdiomHookOutput(O.none())(input).pipe(Effect.provide(services)))
+   * O.isNone(answer) // => true
+   * ```
+   */
   (
     statePath: O.Option<string>
   ): (self: string) => Effect.Effect<O.Option<string>, never, FileSystem.FileSystem | Digest.Digest>
+  /**
+   * Data-first. Ignoring malformed hook input.
+   *
+   * **Example** (Ignoring malformed hook input)
+   *
+   * ```ts
+   * import { schemaIdiomHookOutput } from "./SchemaIdiomsHook.task.ts"
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import * as Layer from "effect/Layer"
+   * import * as Digest from "effect/crypto/Digest"
+   * import * as NodeServices from "@effect/platform-node/NodeServices"
+   *
+   * const services = Layer.merge(NodeServices.layer, Digest.layerWebCrypto)
+   *
+   * const answer = await Effect.runPromise(schemaIdiomHookOutput("invalid", O.none()).pipe(Effect.provide(services)))
+   * O.isNone(answer) // => true
+   * ```
+   */
   (
     self: string,
     statePath: O.Option<string>
@@ -85,7 +128,7 @@ export const schemaIdiomHookOutput: {
  * The hook program: read the payload from stdin and the state file path from {@link SCHEMA_IDIOM_STATE_ENV}, then
  * print the output line when there is one.
  *
- * @category use-cases
+ * @category programs
  */
 export const schemaIdiomHookMain: Effect.Effect<void, never, FileSystem.FileSystem | Stdio.Stdio | Digest.Digest> =
   idiomHookMain([schemaIdiomScanner], SCHEMA_IDIOM_STATE_ENV)

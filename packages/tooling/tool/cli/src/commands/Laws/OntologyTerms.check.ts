@@ -4,6 +4,8 @@
  * the types; none of them sees that a typed helper was bypassed, that a mark sits where no gate looks, or that a
  * module a browser loads imports the vocabulary.
  *
+ * **Details**
+ *
  * The rules, each named by its number in the report:
  *
  * - 1: an export on the enrolment list (`packages/ontology/enrolment.json`) whose declaration carries no helper call,
@@ -57,7 +59,11 @@ import { Unread } from "./internal/budget.ts"
 import { linesOf } from "./internal/lines.ts"
 import { helperNames, makerNames, matchOntologyTermsRead, readOntologyTerms } from "./internal/ontologyTermsCode.ts"
 
-/** The one file that holds the vocabulary's value, and the one folder that may import it. */
+/**
+ * The one file that holds the vocabulary's value, and the one folder that may import it.
+ *
+ * @category constants
+ */
 export const vocabularyModule = "packages/kernel/src/Terms.vocab.ts"
 const ontologyPackage = "packages/ontology/"
 /**
@@ -146,9 +152,13 @@ class TsConfig extends S.Opaque<TsConfig, { readonly brand: unique symbol }>()(
 ) {}
 
 /**
+ * A rule of report 14 section 6.7
+ *
+ * **Details**
+ *
  * A rule of report 14 section 6.7 that refuses a place.
  *
- * @category schemas
+ * @category models
  */
 export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Rule5", "Rule6", "Rule7"]).pipe(
   $I.annotate("OntologyRule", { description: "A rule of report 14 section 6.7" }),
@@ -166,22 +176,25 @@ export const OntologyRule = LiteralKit(["Rule1", "Rule1B", "Rule3", "Rule4", "Ru
   }))
 )
 
-/**
- * The decoded value of `OntologyRule`.
- *
- * @category models
- */
 export type OntologyRule = typeof OntologyRule.Type
 
-/** The encoded value of `OntologyRule`, written out. */
 export declare namespace OntologyRule {
+  /**
+   * The encoded value of `OntologyRule`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule1" | "Rule1B" | "Rule3" | "Rule4" | "Rule5" | "Rule6" | "Rule7"
 }
 
 /**
+ * The marks and the vocabulary are used as the thread's design says, or each place they are not
+ *
+ * **Details**
+ *
  * What `laws ontology-terms` finds: nothing, or a refusal and each place a rule refuses.
  *
- * @category schemas
+ * @category models
  */
 export const OntologyTermsFinding = S.TaggedUnion({
   Clean: {},
@@ -224,36 +237,90 @@ export const OntologyTermsFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `OntologyTermsFinding`.
- *
- * @category models
- */
 export type OntologyTermsFinding = typeof OntologyTermsFinding.Type
 
-/** The encoded value of `OntologyTermsFinding`, written out, and each of its cases. */
 export declare namespace OntologyTermsFinding {
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Clean"`.
+   *
+   * @category models
+   */
   export type Clean = Extract<OntologyTermsFinding, { readonly _tag: "Clean" }>
+  /**
+   * The wire representation of the `Clean` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Clean {
+    /**
+     * The `Clean` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Clean"
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Refused"`.
+   *
+   * @category models
+   */
   export type Refused = Extract<OntologyTermsFinding, { readonly _tag: "Refused" }>
+  /**
+   * The wire representation of the `Refused` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Refused {
+    /**
+     * The `Refused` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Refused"
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Unlisted"`. Read the decoded payload from `why`.
+   *
+   * @category models
+   */
   export type Unlisted = Extract<OntologyTermsFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The wire representation of the `Unlisted` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `OntologyTermsFinding` in its serialized form, with `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unlisted"
       readonly why: string
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"At"`.
+   *
+   * @category models
+   */
   export type At = Extract<OntologyTermsFinding, { readonly _tag: "At" }>
+  /**
+   * The wire representation of the `At` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace At {
+    /**
+     * The `At` case of `OntologyTermsFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "At"
       readonly file: string
@@ -262,8 +329,23 @@ export declare namespace OntologyTermsFinding {
       readonly what: string
     }
   }
+  /**
+   * Narrows `OntologyTermsFinding` to records whose `_tag` is `"Unread"`.
+   *
+   * @category models
+   */
   export type Unread = Extract<OntologyTermsFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `OntologyTermsFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `OntologyTermsFinding` in its serialized form, with `file`, `line`, `why`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly file: string
@@ -271,6 +353,11 @@ export declare namespace OntologyTermsFinding {
       readonly why: string
     }
   }
+  /**
+   * The encoded form accepted by the `OntologyTermsFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unlisted.Encoded | At.Encoded | Unread.Encoded
 }
 
@@ -293,11 +380,10 @@ const at: {
 )
 
 /** Every string a conditional `exports` or `imports` target leads to: a string, or the leaves of an object of conditions. */
-const leaves = (target: unknown): ReadonlyArray<string> => {
-  const found: Array<string> = []
+const leafStrings = function* (target: unknown): Iterable<string> {
   const left: Array<unknown> = [target]
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
-    if (P.isString(next)) found.push(next)
+    if (P.isString(next)) yield next
     else if (A.isArray(next)) left.push(...next)
     // The `types` condition names what the type-check reads, never the file that is loaded.
     else if (P.isObject(next)) {
@@ -309,8 +395,9 @@ const leaves = (target: unknown): ReadonlyArray<string> => {
       )
     }
   }
-  return found
 }
+
+const leaves = (target: unknown): ReadonlyArray<string> => A.fromIterable(leafStrings(target))
 
 /** The targets a map of patterns gives a name: an exact key, or a key with one `*` that the name fills. */
 const targetsOf: {
@@ -374,7 +461,7 @@ const holds: {
 /**
  * Reads every code file git would commit, from the repository's root.
  *
- * @category rules
+ * @category programs
  */
 export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* (): Effect.fn.Return<
   ReadonlyArray<OntologyTermsFinding>,

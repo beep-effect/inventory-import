@@ -3,6 +3,8 @@ type: Decision
 title: "The shared form submit stays one run at a time"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/foundation/ui-system/form/src/Form.runtime.ts
 ---
 
 **Decision:** Finding 10 of `@inventory/form` (row 34, answer 5 of `goals/package-quality-loop`) says each definition

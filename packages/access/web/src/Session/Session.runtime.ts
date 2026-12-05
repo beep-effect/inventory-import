@@ -1,7 +1,6 @@
 /**
- * The session's runtime: what the app tells it once (`configureSession`), the one read of who is signed in
- * (`askSession`), decoded by a module of its own (./SessionDecode.rules.ts) asked for beside the first request, and what
- * a settled answer starts. This module is in the sign-in screen's first download, without the API client or contract.
+ * The session runtime holds the configuration passed to `configureSession`. Each `askSession` starts the request
+ * and loads `decodeSession` together, so the sign-in screen can draw before the contract and decoder arrive.
  *
  * @packageDocumentation
  */
@@ -68,6 +67,8 @@ let setup: SessionSetup = { sessionPath: "/api/v1/identity/session", onSignedIn:
 /**
  * Tells the session where it is asked and what to start for a signed-in member. Called once by the app, as its first
  * module loads. If this browser was signed in last time, the first screen is started at once.
+ *
+ * @category programs
  */
 export const configureSession = (options: SessionSetup): void => {
   setup = options
@@ -77,20 +78,34 @@ export const configureSession = (options: SessionSetup): void => {
 }
 
 /**
+ * The session answer could not be read.
+ *
+ * **Details**
+ *
  * The session answer could not be read (not a 200, or not a session). Said as "Something went wrong" with what to
  * do; a network failure stays the HTTP client's own error, said as "could not be reached".
+ *
+ * @category errors
  */
 export class SessionUnreadable extends S.TaggedError<SessionUnreadable, { readonly brand: unique symbol }>(
   $I.id("SessionUnreadable")
 )("SessionUnreadable", {}, { description: "The session answer could not be read." }) {}
-/** `SessionUnreadable` encoded. */
 export declare namespace SessionUnreadable {
+  /**
+   * The tag that identifies a response the session decoder could not read.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "SessionUnreadable"
   }
 }
 
-/** Why the session is not known: the network, an answer that is not a session, or its decoder's code not loaded. */
+/**
+ * Why the session is not known: the network, an answer that is not a session, or its decoder's code not loaded.
+ *
+ * @category models
+ */
 export type SessionFailure = HttpClientError.HttpClientError | SessionUnreadable | ChunkNotLoaded
 
 /** What a rejected step of the session's read means: the network's error as itself, anything else an unreadable answer. */
@@ -150,6 +165,8 @@ const readSessionBody = (body: ReadableStream<Uint8Array>): Effect.Effect<string
 /**
  * One GET of the session, decoded; remembers whether someone is signed in. Outside this file, for `Session.atoms.ts`
  * only.
+ *
+ * @category programs
  */
 export const askSession = (
   received: (language: Shipped, zone: O.Option<DateTime.TimeZone.Named>) => void
@@ -185,6 +202,8 @@ export const askSession = (
 /**
  * The answer is this page's: starts or drops the first screen, and takes the person back to where their session ended.
  * Outside this file, for `Session.atoms.ts` only.
+ *
+ * @category programs
  */
 export const settled = (answer: SessionState): void => {
   // Not signed in: whatever the hint asked for was asked for the wrong person, and no screen may take it.

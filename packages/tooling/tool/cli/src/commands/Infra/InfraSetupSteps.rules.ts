@@ -38,8 +38,17 @@ import type { Given } from "./Workstation.service.ts"
  * The steps of a run, in order. 1Password comes first where it is needed at all, then Cloudflare, then each size
  * from the smallest: a test stage is deployed before anything is asked about production.
  *
- * @example
- * stepsFor(["test-stage"]) // Cloudflare (Preview), Profile (Preview), StateStore (Preview), Deploy (TestStage)
+ * **Example** (Preparing a test stage in the preview account)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { stepsFor } from "./InfraSetupSteps.rules.ts"
+ *
+ * const steps = stepsFor(["test-stage"])
+ * A.map(steps, (step) => step._tag) // => ["Cloudflare", "Profile", "StateStore", "Deploy"]
+ * ```
+ *
+ * @category getters
  */
 export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> => {
   const test = has(sizes, "test-stage")
@@ -77,8 +86,16 @@ export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> =
  * What a step is about, in a few words naming the account it works in: the heading a run prints above it and the
  * line the map at the start lists it by, so "Step 4 of 8" never stands alone.
  *
- * @example
- * stepTitle(Step.cases.StateStore.make({ role: "Preview" })) // "Alchemy's record of what is deployed, in the previews' account"
+ * **Example** (Describing the preview deployment state store)
+ *
+ * ```ts
+ * import { Step } from "./InfraSetup.schema.ts"
+ * import { stepTitle } from "./InfraSetupSteps.rules.ts"
+ *
+ * stepTitle(Step.cases.StateStore.make({ role: "Preview" })) // => "Alchemy's record of what is deployed, in the previews' account"
+ * ```
+ *
+ * @category formatting
  */
 export const stepTitle: (step: Step) => string = Step.match({
   PreviewPassword: () => "the previews' password, in 1Password",
@@ -100,6 +117,8 @@ export const stepTitle: (step: Step) => string = Step.match({
 /**
  * What each size a run was given reaches, said before anything else. `--staging` is the one whose name misleads:
  * it deploys no staging, it sets up what GitHub holds so the workflow can deploy, and that reaches three accounts.
+ *
+ * @category formatting
  */
 export const sizesSaid = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => [
   ...(has(sizes, "test-stage") ? ["`--test-stage`: a test stage of your own, in the previews' account."] : []),
@@ -114,6 +133,8 @@ export const sizesSaid = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string
 /**
  * The map a run prints before its first step: what its sizes reach, then every step by its title, numbered as the
  * headings are. Nothing is made or deployed without a yes, and the map says so.
+ *
+ * @category formatting
  */
 export const runMap = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> => {
   const steps = stepsFor(sizes)
@@ -126,16 +147,85 @@ export const runMap = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string> =
 
 const alchemy = (...args: ReadonlyArray<string>): Call => toolCall({ command: "bunx", args: ["alchemy", ...args] })
 
+/**
+ * Select the preview or production profile for a setup role.
+ *
+ * @category getters
+ */
 export const profileOf: {
+  /**
+   * Data-last. Selecting the production profile by role.
+   *
+   * **Example** (Selecting the production profile by role)
+   *
+   * ```ts
+   * import { profileOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * profileOf("Production")(options) // => "live"
+   * ```
+   */
   (role: Role): (options: SetupOptions) => string
+  /**
+   * Data-first. Using the isolated profile for previews.
+   *
+   * **Example** (Using the isolated profile for previews)
+   *
+   * ```ts
+   * import { profileOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * profileOf(options, "Preview") // => "sandbox"
+   * ```
+   */
   (options: SetupOptions, role: Role): string
 } = dual(2, (options: SetupOptions, role: Role) =>
   Role.match(role, { Preview: () => options.previewProfile, Production: () => options.productionProfile })
 )
 
-/** The stage a deploy step names. */
+/**
+ * The stage a deploy step names.
+ *
+ * @category getters
+ */
 export const stageOf: {
+  /**
+   * Data-last. Selecting the repository stack’s fixed stage.
+   *
+   * **Example** (Selecting the repository stack’s fixed stage)
+   *
+   * ```ts
+   * import { stageOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * stageOf("Repository")(options) // => "prod"
+   * ```
+   */
   (target: Target): (options: SetupOptions) => string
+  /**
+   * Data-first. Giving a test stage the operator’s name.
+   *
+   * **Example** (Giving a test stage the operator’s name)
+   *
+   * ```ts
+   * import { stageOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * stageOf(options, "TestStage") // => "test_alex"
+   * ```
+   */
   (options: SetupOptions, target: Target): string
 } = dual(2, (options: SetupOptions, target: Target) =>
   Target.match(target, {
@@ -149,10 +239,42 @@ export const stageOf: {
  * The call that plans or deploys one target. A deploy carries `--yes` because the owner has just read this plan
  * and said yes to this command's question about it. The stacks ask 1Password for their secrets themselves
  * (`packages/infra/src/OpReferences.stack.ts`), so no call is wrapped in `op run`.
+ *
+ * @category constructors
  */
 // literal-case: the Alchemy CLI's subcommands plan and deploy
 export const deployCall: {
+  /**
+   * Data-last. Building the approved production deploy arguments.
+   *
+   * **Example** (Building the approved production deploy arguments)
+   *
+   * ```ts
+   * import { deployCall } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * deployCall("Production", "deploy")(options).args // => ["alchemy", "deploy", "--stage", "prod", "--profile", "live", "--yes"]
+   * ```
+   */
   (target: Target, verb: "plan" | "deploy"): (options: SetupOptions) => Call
+  /**
+   * Data-first. Planning a test stage without confirmation flags.
+   *
+   * **Example** (Planning a test stage without confirmation flags)
+   *
+   * ```ts
+   * import { deployCall } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { setupOptions } from "./InfraSetup.schema.ts"
+   *
+   * const options = setupOptions({ sizes: ["test-stage"], dryRun: true, user: "alex", vault: O.none(), previewAccount: O.none(), productionAccount: O.none(), previewProfile: "sandbox", productionProfile: "live", approver: O.none() })
+   *
+   * deployCall(options, "TestStage", "plan").args // => ["alchemy", "plan", "--stage", "test_alex", "--profile", "sandbox"]
+   * ```
+   */
   (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call
 } = dual(3, (options: SetupOptions, target: Target, verb: "plan" | "deploy"): Call => {
   const yes = verb === "deploy" ? ["--yes"] : []
@@ -163,16 +285,62 @@ export const deployCall: {
   })
 })
 
+/**
+ * Render a planned command and its arguments for the operator.
+ *
+ * @category formatting
+ */
 export const shown = (call: Pick<Call, "command" | "args">) => A.join([call.command, ...call.args], " ")
 
-/** The question that names production's account: the one zone of that name that is active, in any account cf sees. */
+/**
+ * The question that names production's account: the one zone of that name that is active, in any account cf sees.
+ *
+ * @category constructors
+ */
 export const zoneCall = toolCall({
   command: "cf",
   args: ["zones", "list", "--name", productionZone, "--status", "active"]
 })
 
+/**
+ * Select the discovered production account or the chosen preview account for a role.
+ *
+ * @category getters
+ */
 export const accountOf: {
+  /**
+   * Data-last. Keeping the production account unset until chosen.
+   *
+   * **Example** (Keeping the production account unset until chosen)
+   *
+   * ```ts
+   * import { accountOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   *
+   * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
+   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   *
+   * O.isNone(accountOf("Production")(found)) // => true
+   * ```
+   */
   (role: Role): (found: Found) => O.Option<Account>
+  /**
+   * Data-first. Reading the named preview account.
+   *
+   * **Example** (Reading the named preview account)
+   *
+   * ```ts
+   * import { accountOf } from "./InfraSetupSteps.rules.ts"
+   * import * as O from "effect/Option"
+   * import { Account, initialFound, PreviewAccount } from "./InfraSetup.schema.ts"
+   *
+   * const account = Account.make({ id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "Preview" })
+   * const found = initialFound({ preview: PreviewAccount.cases.Chosen.make({ account }) })
+   *
+   * O.map(accountOf(found, "Preview"), (chosen) => chosen.name) // => O.some("Preview")
+   * ```
+   */
   (found: Found, role: Role): O.Option<Account>
 } = dual(2, (found: Found, role: Role) =>
   Role.match(role, { Preview: () => PreviewAccount.previewChosen(found.preview), Production: () => found.production })
@@ -183,11 +351,40 @@ export const accountOf: {
  * one (for the previews' account by its token, its workers.dev subdomain) and the id its profile deploys into. Every
  * question that makes something says this, so a yes is always about an account he can tell from his others.
  *
- * @example
- * accountSaid(found, "Preview") // "the previews' account (elpresidank.workers.dev, 29979135c6a99c5286187fac6a73f005)"
+ * @category formatting
  */
 export const accountSaid: {
+  /**
+   * Data-last. Identifying the preview account by its worker subdomain.
+   *
+   * **Example** (Identifying the preview account by its worker subdomain)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { accountSaid } from "./InfraSetupSteps.rules.ts"
+   *
+   * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
+   * const found = initialFound({ preview })
+   * accountSaid("Preview")(found) // => "the previews' account (sample.workers.dev)"
+   * ```
+   */
   (role: Role): (found: Found) => string
+  /**
+   * Data-first. Identifying the preview account by its worker subdomain.
+   *
+   * **Example** (Identifying the preview account by its worker subdomain)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { PreviewAccount, initialFound } from "./InfraSetup.schema.ts"
+   * import { accountSaid } from "./InfraSetupSteps.rules.ts"
+   *
+   * const preview = PreviewAccount.cases.ByToken.make({ subdomain: O.some("sample.workers.dev") })
+   * const found = initialFound({ preview })
+   * accountSaid(found, "Preview") // => "the previews' account (sample.workers.dev)"
+   * ```
+   */
   (found: Found, role: Role): string
 } = dual(2, (found: Found, role: Role): string => {
   const id = Role.match(role, { Preview: () => found.held.preview, Production: () => found.held.production })
@@ -198,7 +395,11 @@ export const accountSaid: {
   return A.isReadonlyArrayNonEmpty(marks) ? `${which} (${A.join(marks, ", ")})` : which
 })
 
-/** Variables a deploy is given beside the references 1Password fills: names, ids and a flag, none of them secret. */
+/**
+ * Variables a deploy is given beside the references 1Password fills: names, ids and a flag, none of them secret.
+ *
+ * @category getters
+ */
 export const givenFor = (input: {
   readonly target: Target
   readonly found: Found
@@ -234,6 +435,8 @@ const givenNames: Readonly<Record<Target, ReadonlyArray<string>>> = {
 /**
  * What `--dry-run` prints for one step: what it looks for, and each command a run may start, word for word. A
  * value only a run can find is named in angle brackets.
+ *
+ * @category formatting
  */
 export const described = (options: SetupOptions): ((step: Step) => ReadonlyArray<string>) =>
   Step.match({
@@ -349,6 +552,8 @@ const missingListsStop = ({
  * The stop a run makes before step 1 on what op.env and op.env.local hold, if it makes one: a line of op.env that is
  * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
  * and staging without them. The run stops with it and the dry run says it, so the two never differ.
+ *
+ * @category getters
  */
 export const filesStop = (input: {
   readonly committed: string
@@ -406,7 +611,11 @@ export const filesStop = (input: {
   return missingListsStop(input)
 }
 
-/** What `--dry-run` prints: every step in order, and that nothing was started. */
+/**
+ * What `--dry-run` prints: every step in order, and that nothing was started.
+ *
+ * @category formatting
+ */
 export const dryRun = (input: {
   readonly options: SetupOptions
   /** Whether his own file names the previews' token: a run then asks cf nothing about that account. */
@@ -462,7 +671,11 @@ const cloudflareWithReferences = (input: {
     ]
   })
 
-/** A call under 1Password with the previews' account and token under cf's names. */
+/**
+ * A call under 1Password with the previews' account and token under cf's names.
+ *
+ * @category converting
+ */
 export const asPreviews = (script: string): Call =>
   cloudflareWithReferences({ script, token: previewTokenName, account: previewAccountIdName })
 
@@ -479,6 +692,8 @@ export const asStaging = (script: string): Call =>
  * asks (`GET /accounts/{id}/workers/subdomain`, in `resolveAccountId`) before it says the account "can't" be
  * accessed whatever the cause. cf has no command for it, so curl asks, under 1Password like the other calls of that
  * account; the token goes to curl on its input through the shell's own printf, never in an argument.
+ *
+ * @category constructors
  */
 export const subdomainCall = toolCall({
   command: "op",

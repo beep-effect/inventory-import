@@ -6,6 +6,8 @@
  * hides what can fail from the type whatever it throws: a caller sees a value, and the failure arrives as a defect
  * nobody named.
  *
+ * **Details**
+ *
  * What is refused: every `throw` statement, in a function, a method, an arrow or at the top of a module, in every code
  * file git would commit (TypeScript and JavaScript, sources, tests, scripts and configuration alike), and in the code
  * examples of doc comments: an example is copied, so one that shows a `throw` teaches it. Also refused:
@@ -39,18 +41,26 @@ import { notReadOf, statementFindings, statementLawOf } from "./internal/stateme
 import { ThrowForm, readThrow, throwHelper } from "./internal/throwCode.ts"
 import { vendoredFolders } from "./internal/uiPackages.ts"
 
-/** The file that holds the one allowed `throw`: the function a test double calls to fail as the platform does. */
+/**
+ * The file that holds the one allowed `throw`: the function a test double calls to fail as the platform does.
+ *
+ * @category constants
+ */
 export const throwHelperFile = "packages/foundation/testing/test-throw/src/throwInTest.ts"
 
 /**
  * The vendored kit's one `throw`: the defect its builders raise when misused while a module is being defined, a misuse
  * no type can refuse. Every other vendored file is read.
+ *
+ * @category constants
  */
 export const kitDefectFile = "packages/foundation/modeling/utils/src/Defect.ts"
 
 /**
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. Anything else git
  * would commit is read, a new folder included.
+ *
+ * @category constants
  */
 export const throwLeftOut: ReadonlyArray<string> = [
   ".agents/",
@@ -76,9 +86,15 @@ const notRead = notReadOf(throwLeftOut)
 const silences = silencedBy(/(?:^|\/)(?:no-restricted-syntax|no-throw[\w-]*|only-throw-error)$/)
 
 /**
+ * No `throw` statement is written, or a refusal and each place one is, or why that could not be told
+ *
+ * **Details**
+ *
  * What `laws throw` finds: nothing, or a refusal and each `throw` statement; and what keeps it from being sure.
  *
- * @category schemas
+ * The encoded side of `ThrowFinding`, written out.
+ *
+ * @category models
  */
 export const ThrowFinding = S.TaggedUnion({
   ...statementFindings,
@@ -121,19 +137,14 @@ export const ThrowFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `ThrowFinding`.
- *
- * @category models
- */
 export type ThrowFinding = typeof ThrowFinding.Type
 
-/**
- * The encoded side of `ThrowFinding`, written out.
- *
- * @category models
- */
 export declare namespace ThrowFinding {
+  /**
+   * The encoded form accepted by the `ThrowFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Clean" }
     | { readonly _tag: "Refused" }
@@ -150,7 +161,7 @@ const instead =
 /**
  * Reads every code file git would commit, from the repository's root, but what `throwLeftOut` names.
  *
- * @category rules
+ * @category getters
  */
 export const throwStatements = statementLawOf<ThrowFinding, ThrowForm>({
   name: "Throw.throwStatements",

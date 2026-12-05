@@ -17,19 +17,35 @@ import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedD
 import type { Sides } from "./values/Side.value.ts"
 import type { RowChanges, State } from "./values/State.value.ts"
 
-/** The rows that are out. */
+/**
+ * The rows that are out.
+ *
+ * @category getters
+ */
 export const flying = (draft: State): Sides =>
   O.match(draft.flight, { onNone: () => ({}), onSome: (flight) => flight.rows })
 
-/** The rows an answer said the server holds, over the picture held. */
+/**
+ * The rows an answer said the server holds, over the picture held.
+ *
+ * @category getters
+ */
 export const landedRows = (draft: State): RowChanges =>
   O.match(draft.landed, { onNone: () => ({}), onSome: (landed) => landed.rows })
 
-/** The revision of the picture held, or 0 before one is. */
+/**
+ * The revision of the picture held, or 0 before one is.
+ *
+ * @category getters
+ */
 export const heldAt = (draft: State): number =>
   O.match(draft.held, { onNone: () => 0, onSome: (held) => held.revision })
 
-/** The decisions of the picture held. */
+/**
+ * The decisions of the picture held.
+ *
+ * @category getters
+ */
 export const heldDecisions = (draft: State): SavedDecisions =>
   O.match(draft.held, { onNone: (): SavedDecisions => ({}), onSome: (held) => held.decisions })
 
@@ -176,6 +192,10 @@ export const hasDecision: {
 
 // -- What the draft holds --------------------------------------------------------------------------------------------
 
-/** True when the draft holds nothing of the person's that the server has not put in a picture the screen has read. */
+/**
+ * True when the draft holds nothing of the person's that the server has not put in a picture the screen has read.
+ *
+ * @category predicates
+ */
 export const isSettled = (draft: State): boolean =>
   O.isNone(draft.landed) && O.isNone(draft.flight) && R.isEmptyReadonlyRecord(draft.unsent)

@@ -61,36 +61,76 @@ const emptyOr =
 const shownOrBlank = <A>(value: O.Option<A>): string =>
   O.match(value, { onNone: () => "", onSome: (held) => `${held}` })
 
-/** What the name box says when it is empty. */
+/**
+ * What the name box says when it is empty.
+ *
+ * @category constants
+ */
 export const nameEmpty = "Name is empty. Every item needs a name."
 
-/** What the name box says of a name longer than an item's may be. */
+/**
+ * What the name box says of a name longer than an item's may be.
+ *
+ * @category constants
+ */
 export const nameTooLong = `Name is longer than ${maxNameLength} characters. Shorten it.`
 
-/** What the description box says of a description longer than an edit may hold: its length and the limit. */
+/**
+ * What the description box says of a description longer than an edit may hold: its length and the limit.
+ *
+ * @category formatting
+ */
 export const descriptionTooLong = (length: number): string =>
   `Description is ${count.format(length)} characters long. It can hold ${count.format(maxDescriptionLength)}: shorten it.`
 
-/** What the unit cost box says of what is not an amount. */
+/**
+ * What the unit cost box says of what is not an amount.
+ *
+ * @category constants
+ */
 export const costUnread =
   "Unit cost is not an amount in dollars with up to 4 decimals. Write it as digits, for example 12.50."
 
-/** What the quantity box says when it is empty: it is never read as 0 (Benjamin, 2026-11-26). */
+/**
+ * What the quantity box says when it is empty: it is never read as 0 (Benjamin, 2026-11-26).
+ *
+ * @category constants
+ */
 export const quantityEmpty = "Quantity on hand is empty. Write it as digits, for example 120, or 0 when there is none."
 
-/** What the quantity box says of what is not a whole number. */
+/**
+ * What the quantity box says of what is not a whole number.
+ *
+ * @category constants
+ */
 export const quantityUnread = "Quantity on hand is not a whole number. Write it as digits, for example 120."
 
-/** What the reorder point box says of what is not a whole number. */
+/**
+ * What the reorder point box says of what is not a whole number.
+ *
+ * @category constants
+ */
 export const reorderUnread = "Reorder point is not a whole number. Write it as digits, or leave it empty."
 
-/** What the first received box says of what is not a date. */
+/**
+ * What the first received box says of what is not a date.
+ *
+ * @category constants
+ */
 export const receivedUnread = "First received is not a date. Write it as year, month and day: 2026-03-04."
 
-/** What the discontinued box says of what is not a date. */
+/**
+ * What the discontinued box says of what is not a date.
+ *
+ * @category constants
+ */
 export const discontinuedUnread = "Discontinued on is not a date. Write it as year, month and day: 2026-03-04."
 
-/** What the Active switch says of an active item with a discontinued date. */
+/**
+ * What the Active switch says of an active item with a discontinued date.
+ *
+ * @category constants
+ */
 export const activeAndDiscontinued =
   "A discontinued item cannot be active. Switch Active off, or clear the discontinued date."
 
@@ -148,7 +188,15 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
   show: O.match({ onNone: () => "", onSome: DateTime.formatIsoDateUtc })
 })
 
-/** The item editor's eleven boxes, each read on its own. */
+/**
+ * The item editor's boxes, each read as the import reads a cell
+ *
+ * **Details**
+ *
+ * The item editor's eleven boxes, each read on its own.
+ *
+ * @category models
+ */
 export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symbol }>()(
   S.Struct({
     name: NameField.annotateKey({ description: "The name, as typed" }),
@@ -173,8 +221,12 @@ export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symb
   static readonly encodeResult = S.encodeResult(this)
 }
 
-/** What the item editor holds as typed: the text of each box and the choices as they are. */
 export declare namespace ItemBoxes {
+  /**
+   * What the item editor holds as typed: the text of each box and the choices as they are.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly category: Category.Encoded
@@ -190,7 +242,15 @@ export declare namespace ItemBoxes {
   }
 }
 
-/** The values an item has after an edit, without the revision it is made on: what the editor's boxes read into. */
+/**
+ * The plain values one item should have after an edit, read from the editor's boxes
+ *
+ * **Details**
+ *
+ * The values an item has after an edit, without the revision it is made on: what the editor's boxes read into.
+ *
+ * @category models
+ */
 export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique symbol }>()(
   ItemEdit.mapFields(Struct.omit(["revision"])).pipe(
     $I.annotate("EditedItem", {
@@ -199,8 +259,12 @@ export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique sy
   )
 ) {}
 
-/** `EditedItem` as it is encoded: the edit on the wire, without its revision. */
 export declare namespace EditedItem {
+  /**
+   * `EditedItem` as it is encoded: the edit on the wire, without its revision.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly description: string | null
@@ -234,6 +298,10 @@ const editValues = {
 /**
  * The item editor's boxes read into an edit, with the active flag and discontinued date combined into stocking
  *
+ * **Details**
+ *
+ * The values the item editor's boxes read into.
+ *
  * @category models
  */
 export const ItemEditForm = ItemBoxes.pipe(
@@ -244,15 +312,22 @@ export const ItemEditForm = ItemBoxes.pipe(
   })
 )
 
-/** The values the item editor's boxes read into. */
 export type ItemEditForm = typeof ItemEditForm.Type
 
-/** What the item editor holds as typed. */
 export declare namespace ItemEditForm {
+  /**
+   * What the item editor holds as typed.
+   *
+   * @category models
+   */
   export type Encoded = ItemBoxes.Encoded
 }
 
-/** The rule over two boxes: read from what was typed, so it is said with the boxes' own problems. */
+/**
+ * The rule over two boxes: read from what was typed, so it is said with the boxes' own problems.
+ *
+ * @category constants
+ */
 export const itemAcross = [
   across<ItemBoxes.Encoded>()("isActive", (typed) =>
     typed.isActive && !isBlank(typed.discontinuedOn) ? O.some(activeAndDiscontinued) : O.none()
@@ -264,7 +339,11 @@ export const itemAcross = [
  * Encoded through the boxes alone, not through the edit's schema, which would also check them: an item an import stored
  * with a description longer than an edit may hold still opens, and its box says so on Save.
  *
- * @example boxesOf(item) // succeeds with unitCost "12.5" for a cost of 12.50
+ * **Details**
+ *
+ * A stored cost of 12.50 opens in its edit box as “12.5”; the box holds the editable digits.
+ *
+ * @category converting
  */
 export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded, S.SchemaError> =>
   ItemBoxes.encodeResult(
@@ -283,13 +362,45 @@ export const encodeBoxesOf = (item: StoredItem): Result.Result<ItemBoxes.Encoded
     })
   )
 
-/** The opening values of a stored item, for use in an Effect. */
+/**
+ * The opening values of a stored item, for use in an Effect.
+ *
+ * @category converting
+ */
 export const boxesOf = (item: StoredItem): Effect.Effect<ItemBoxes.Encoded, S.SchemaError> =>
   Effect.fromResult(encodeBoxesOf(item))
 
-/** Keeps a typed value only where it differs from the encoded value the editor opened with. */
+/**
+ * Keeps a typed value only where it differs from the encoded value the editor opened with.
+ *
+ * @category combinators
+ */
 export const keepChangedBoxes: {
+  /**
+   * Data-last. Refreshing quantity the editor never changed.
+   *
+   * **Example** (Refreshing quantity the editor never changed)
+   *
+   * ```ts
+   * import { keepChangedBoxes, itemEditForm } from "./ItemEdit.form.ts"
+   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "" })
+   *
+   * keepChangedBoxes(opened, { ...opened, quantityOnHand: "8" })(opened).quantityOnHand // => "8"
+   * ```
+   */
   (opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): (typed: ItemBoxes.Encoded) => ItemBoxes.Encoded
+  /**
+   * Data-first. Keeping the name typed before a concurrent save.
+   *
+   * **Example** (Keeping the name typed before a concurrent save)
+   *
+   * ```ts
+   * import { keepChangedBoxes, itemEditForm } from "./ItemEdit.form.ts"
+   * const opened = itemEditForm.blank({ name: "Bolts", category: "Components", uom: "BX", unitCost: "2", quantityOnHand: "5", isActive: true, lotTracked: false, description: "", reorderPoint: "", firstReceivedOn: "", discontinuedOn: "" })
+   *
+   * keepChangedBoxes({ ...opened, name: "Bolts M6" }, opened, { ...opened, name: "Fasteners" }).name // => "Bolts M6"
+   * ```
+   */
   (typed: ItemBoxes.Encoded, opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): ItemBoxes.Encoded
 } = dual(3, (typed: ItemBoxes.Encoded, opened: ItemBoxes.Encoded, latest: ItemBoxes.Encoded): ItemBoxes.Encoded => {
   const keep = <K extends keyof ItemBoxes.Encoded>(box: K): ItemBoxes.Encoded[K] =>
@@ -309,10 +420,22 @@ export const keepChangedBoxes: {
   }
 })
 
-/** What a save of an item can fail with: what the edit endpoint fails with, and a switch of member before it was sent. */
+/**
+ * What a save of an item can fail with: what the edit endpoint fails with, and a switch of member before it was sent.
+ *
+ * @category models
+ */
 export type ItemSaveFailure = Effect.Error<ReturnType<Client["items"]["edit"]>> | NotSentElsewhere
 
-/** What the item editor's Save hands on: the values read, and what was typed, for "Edit again" if it is refused. */
+/**
+ * An edit read from the form and the exact boxes submitted
+ *
+ * **Details**
+ *
+ * What the item editor's Save hands on: the values read, and what was typed, for "Edit again" if it is refused.
+ *
+ * @category models
+ */
 export class ItemSaving extends S.Opaque<ItemSaving, { readonly brand: unique symbol }>()(
   S.Struct({ edited: EditedItem, typed: S.toEncoded(ItemBoxes) }).pipe(
     $I.annotate("ItemSaving", {
@@ -322,6 +445,11 @@ export class ItemSaving extends S.Opaque<ItemSaving, { readonly brand: unique sy
 ) {}
 
 export declare namespace ItemSaving {
+  /**
+   * The encoded form accepted by the `ItemSaving` schema, with `edited`, `typed`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly edited: EditedItem.Encoded
     readonly typed: ItemBoxes.Encoded
@@ -373,5 +501,9 @@ export const itemEditFormFor = (words: WordsShape) => {
   })
 }
 
-/** The item editor form with English field validation. */
+/**
+ * The item editor form with English field validation.
+ *
+ * @category constants
+ */
 export const itemEditForm = itemEditFormFor(English.words)

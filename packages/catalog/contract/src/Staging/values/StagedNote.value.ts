@@ -16,7 +16,11 @@ import { RowNumber, maxRowNumber } from "../../values/RowNumber.value.ts"
  */
 export const maxStagedNoteMessageLength = 4000
 
-/** Something the reader did, skipped or noticed, as the sentence it wrote. */
+/**
+ * Something the reader did, skipped or noticed, as the sentence it wrote
+ *
+ * @category models
+ */
 export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9]{0,39}$/)).annotateKey({
@@ -43,8 +47,12 @@ export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique sy
   static readonly is = S.is(this)
 }
 
-/** The encoded value of `StagedNote`, written out. */
 export declare namespace StagedNote {
+  /**
+   * The encoded value of `StagedNote`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: string
     readonly level: "Info" | "Warning"

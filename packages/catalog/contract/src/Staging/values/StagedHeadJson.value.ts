@@ -18,6 +18,8 @@ import { StagedHead } from "./StagedHead.value.ts"
  * **Details**
  *
  * It reads every note a stored file has, so a file staged before `maxNotes` still opens.
+ *
+ * @category models
  */
 export const StagedHeadJson = S.fromJsonString(StagedHead).pipe(
   $I.annotate("StagedHeadJson", {

@@ -6,8 +6,8 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as MutableHashMap from "effect/MutableHashMap"
-import * as MutableHashSet from "effect/MutableHashSet"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -15,7 +15,7 @@ import * as Struct from "effect/Struct"
 import { RepoError } from "../../Cli.errors.ts"
 import { docGotchas } from "./DocBlock.rules.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
-import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
+import { DocFindingKind, DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
 
 /**
  * Selects the source evidence shared with the documentation lens and its independent verifier.
@@ -23,7 +23,7 @@ import { DocLensReport, DocVerdictReport } from "./DocLoopReview.schema.ts"
  * @category getters
  */
 export const reviewEvidence = (target: DocReviewTarget): DocReviewTarget =>
-  Struct.pick(target, ["id", "file", "line", "kind", "text", "code", "context"])
+  Struct.pick(target, ["id", "file", "line", "kind", "text", "code", "context", "categoryMissing"])
 
 interface Span {
   readonly start: number
@@ -80,25 +80,39 @@ export const validateDocFindings = Effect.fn("DocLoop.validateFindings")(functio
   const { findings } = yield* DocLensReport.decodeUnknownEffect(input.payload, {
     onExcessProperty: "error",
     errors: "all"
-  }).pipe(Effect.mapError((error) => refusal(`The documentation lens returned an invalid report. ${error.message}`)))
-  const targetsById = MutableHashMap.empty<string, DocReviewTarget>()
-  for (const target of input.targets) {
-    if (MutableHashMap.has(targetsById, target.id)) return yield* refusal(`Duplicate review target "${target.id}".`)
-    MutableHashMap.set(targetsById, target.id, target)
-  }
-  const reviewed = MutableHashMap.empty<string, ReadonlyArray<Span>>()
-  const findingIds = MutableHashSet.empty<string>()
-  for (const finding of findings) {
-    if (MutableHashSet.has(findingIds, finding.id)) return yield* refusal(`Duplicate finding "${finding.id}".`)
-    MutableHashSet.add(findingIds, finding.id)
-    const target = MutableHashMap.get(targetsById, finding.targetId)
-    if (O.isNone(target)) return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
-    if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
-    const span = yield* evidenceSpan({ finding, target: target.value })
-    const prior = O.getOrElse(MutableHashMap.get(reviewed, finding.targetId), A.empty<Span>)
-    if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)
-    MutableHashMap.set(reviewed, finding.targetId, A.append(prior, span))
-  }
+  }).pipe(
+    Effect.mapError((error) => refusal(`The documentation lens returned an invalid report. ${error.message}`))
+  )
+  const targetsById = yield* Effect.reduce(input.targets, HashMap.empty<string, DocReviewTarget>, (byId, target) =>
+    HashMap.has(byId, target.id)
+      ? refusal(`Duplicate review target "${target.id}".`)
+      : Effect.succeed(HashMap.set(byId, target.id, target))
+  )
+  yield* Effect.reduce(
+    findings,
+    () => ({ reviewed: HashMap.empty<string, ReadonlyArray<Span>>(), findingIds: HashSet.empty<string>() }),
+    Effect.fnUntraced(function* (
+      { reviewed, findingIds },
+      finding
+    ): Effect.fn.Return<
+      { readonly reviewed: HashMap.HashMap<string, ReadonlyArray<Span>>; readonly findingIds: HashSet.HashSet<string> },
+      RepoError
+    > {
+      if (HashSet.has(findingIds, finding.id)) return yield* refusal(`Duplicate finding "${finding.id}".`)
+      const target = HashMap.get(targetsById, finding.targetId)
+      if (O.isNone(target)) return yield* refusal(`Finding "${finding.id}" names unknown target "${finding.targetId}".`)
+      if (!isDocReviewTarget(target.value)) return yield* refusal(`Finding "${finding.id}" targets a hazard comment.`)
+      if (target.value.categoryOnly === true && !DocFindingKind.is.WrongCategory(finding.kind))
+        return yield* refusal(`Finding "${finding.id}" is outside the target's category review.`)
+      const span = yield* evidenceSpan({ finding, target: target.value })
+      const prior = O.getOrElse(HashMap.get(reviewed, finding.targetId), A.empty<Span>)
+      if (A.some(prior, overlaps(span))) return yield* refusal(`Finding "${finding.id}" overlaps an earlier finding.`)
+      return {
+        reviewed: HashMap.set(reviewed, finding.targetId, A.append(prior, span)),
+        findingIds: HashSet.add(findingIds, finding.id)
+      }
+    })
+  )
   return findings
 })
 
@@ -117,22 +131,21 @@ export const validateDocVerdicts = Effect.fn("DocLoop.validateVerdicts")(functio
   }).pipe(
     Effect.mapError((error) => refusal(`The documentation verifier returned an invalid report. ${error.message}`))
   )
-  const expected = MutableHashSet.fromIterable(A.map(input.findings, (finding) => finding.id))
-  if (MutableHashSet.size(expected) !== input.findings.length) return yield* refusal("The findings have duplicate IDs.")
-  const byFinding = MutableHashMap.empty<string, DocVerdict>()
-  for (const verdict of verdicts) {
-    if (!MutableHashSet.has(expected, verdict.findingId)) {
-      return yield* refusal(`Verdict names unknown finding "${verdict.findingId}".`)
+  const expected = HashSet.fromIterable(A.map(input.findings, (finding) => finding.id))
+  if (HashSet.size(expected) !== input.findings.length) return yield* refusal("The findings have duplicate IDs.")
+  const byFinding = yield* Effect.reduce(verdicts, HashMap.empty<string, DocVerdict>, (byId, verdict) => {
+    if (!HashSet.has(expected, verdict.findingId)) {
+      return refusal(`Verdict names unknown finding "${verdict.findingId}".`)
     }
-    if (MutableHashMap.has(byFinding, verdict.findingId)) {
-      return yield* refusal(`Duplicate verdict for finding "${verdict.findingId}".`)
+    if (HashMap.has(byId, verdict.findingId)) {
+      return refusal(`Duplicate verdict for finding "${verdict.findingId}".`)
     }
-    MutableHashMap.set(byFinding, verdict.findingId, verdict)
-  }
+    return Effect.succeed(HashMap.set(byId, verdict.findingId, verdict))
+  })
   return yield* Effect.forEach(
     input.findings,
     (finding) =>
-      MutableHashMap.get(byFinding, finding.id).pipe(
+      HashMap.get(byFinding, finding.id).pipe(
         Effect.fromOption,
         Effect.mapError(() => refusal(`Missing verdict for finding "${finding.id}".`))
       ),

@@ -18,7 +18,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Where one file's last capture ended.
+ * Where one file's last capture ended
  *
  * @category models
  */
@@ -31,8 +31,12 @@ export class LedgerEntry extends S.Opaque<LedgerEntry, { readonly brand: unique 
   }).pipe($I.annotate("LedgerEntry", { description: "Where one file's last capture ended" }))
 ) {}
 
-/** `LedgerEntry` on the wire. */
 export declare namespace LedgerEntry {
+  /**
+   * The source root and file, their last cursor and the capture time.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly root: string
     readonly file: string
@@ -42,6 +46,10 @@ export declare namespace LedgerEntry {
 }
 
 /**
+ * Where each file's last capture ended
+ *
+ * **Details**
+ *
  * The ledger file: one entry for each file captured.
  *
  * @category models
@@ -65,8 +73,12 @@ export class CaptureLedger extends S.Opaque<CaptureLedger, { readonly brand: uni
     HashMap.fromIterable(A.map(self.entries, (entry) => [keyOf(entry), entry] as const))
 }
 
-/** `CaptureLedger` on the wire. */
 export declare namespace CaptureLedger {
+  /**
+   * The saved positions used to resume evidence capture.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly entries: ReadonlyArray<LedgerEntry.Encoded>
   }
@@ -78,7 +90,7 @@ const keyOf = (entry: { readonly root: string; readonly file: string }): string 
 /**
  * The last capture of one file, if it was captured before.
  *
- * @category combinators
+ * @category getters
  */
 export const lastCapture =
   (index: HashMap.HashMap<string, LedgerEntry>) =>

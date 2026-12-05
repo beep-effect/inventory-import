@@ -90,7 +90,7 @@ const queryFor = (capture: SqliteChanges) => {
 /**
  * Build a reader for an explicitly selected Codex home.
  *
- * @category programs
+ * @category constructors
  */
 export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
   readonly directory: string

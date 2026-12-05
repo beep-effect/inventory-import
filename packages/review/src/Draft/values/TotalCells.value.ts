@@ -5,7 +5,9 @@
  * @packageDocumentation
  */
 
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -65,8 +67,39 @@ export const TotalCells = S.declare<Completed>(
 )
 
 // A fix or edit may name a file-only column absent from the source. Keep its recorded before-value unchanged.
+/**
+ * Read the original text in a column, returning an empty string for a missing cell.
+ *
+ * @category getters
+ */
 export const originText: {
+  /**
+   * Data-last. Reading an absent source column as empty text.
+   *
+   * **Example** (Reading an absent source column as empty text)
+   *
+   * ```ts
+   * import { originText, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * originText("note")(cells) // => ""
+   * ```
+   */
   (column: string): (cells: TotalCells) => string
+  /**
+   * Data-first. Reading the SKU from a completed row.
+   *
+   * **Example** (Reading the SKU from a completed row)
+   *
+   * ```ts
+   * import { originText, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   *
+   * const cells = totalCells([{ id: "sku" }], { sku: "Q-12" })
+   *
+   * originText(cells, "sku") // => "Q-12"
+   * ```
+   */
   (cells: TotalCells, column: string): string
 } = dual(2, TotalCells.textOrEmpty)
 
@@ -84,11 +117,39 @@ export declare namespace TotalCells {
 /**
  * Completes one row at entry and retains extra file keys. Only this constructor grants membership in TotalCells.
  * A null prototype makes unknown reserved names empty while explicitly supplied reserved keys retain their text.
+ *
+ * @category getters
  */
-export const totalCells = dual<
-  (source: Readonly<Record<string, string>>) => (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells,
-  (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>) => TotalCells
->(2, (columns, source) =>
+export const totalCells: {
+  /**
+   * Data-last. Retaining a file column outside the declared layout.
+   *
+   * **Example** (Retaining a file column outside the declared layout)
+   *
+   * ```ts
+   * import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const complete = totalCells({ supplier: "Acme" })
+   * O.getOrNull(TotalCells.text(complete([{ id: "sku" }]), "supplier")) // => "Acme"
+   * ```
+   */
+  (source: Readonly<Record<string, string>>): (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells
+  /**
+   * Data-first. Filling a declared column missing from the file.
+   *
+   * **Example** (Filling a declared column missing from the file)
+   *
+   * ```ts
+   * import { TotalCells, totalCells } from "@inventory/review/Draft/values/TotalCells.value"
+   * import * as O from "effect/Option"
+   *
+   * const row = totalCells([{ id: "unit" }], {})
+   * O.getOrNull(TotalCells.text(row, "unit")) // => ""
+   * ```
+   */
+  (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells
+} = dual(2, (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells =>
   O.match(O.fromUndefinedOr(completedSources.get(source)), {
     onSome: (known) => (known.columns === columns ? known.cells : completeSource(source, columns)),
     onNone: () => completeSource(source, columns)
@@ -101,7 +162,13 @@ const completeSource: {
 } = dual(2, (source: Readonly<Record<string, string>>, columns: ReadonlyArray<{ readonly id: string }>): Completed => {
   const cells = Completed.make(source)
   Object.setPrototypeOf(cells, null)
-  for (const column of columns) if (!R.has<string, string>(cells, column.id)) Object.assign(cells, { [column.id]: "" })
+  const missing = Iterable.filterMap(
+    columns,
+    Filter.fromPredicateOption(({ id }: { readonly id: string }) =>
+      R.has<string, string>(cells, id) ? O.none() : O.some([id, ""] as const)
+    )
+  )
+  Object.assign(cells, R.fromEntries(missing))
   completed.add(cells)
   completedSources.set(source, { columns, cells })
   return cells

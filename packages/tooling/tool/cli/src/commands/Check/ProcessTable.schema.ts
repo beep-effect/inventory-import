@@ -14,8 +14,9 @@
 
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
-import * as MutableHashMap from "effect/MutableHashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -332,22 +333,20 @@ export const treeOf = (input: {
   readonly stats: ReadonlyArray<ProcStat>
   readonly root: number
 }): ReadonlyArray<ProcStat> => {
-  const children = MutableHashMap.empty<number, Array<ProcStat>>()
-  A.forEach(input.stats, (stat) => {
-    const siblings = MutableHashMap.get(children, stat.ppid)
-    if (O.isSome(siblings)) siblings.value.push(stat)
-    else MutableHashMap.set(children, stat.ppid, [stat])
+  const children = A.groupBy(input.stats, (stat) => `${stat.ppid}`)
+  const roots = A.filter(input.stats, (stat) => stat.pid === input.root)
+  const generations = Iterable.unfold({ generation: roots, count: 0 }, ({ generation, count }) => {
+    // A pid is its own child only in a broken table. The bound is checked between whole generations.
+    if (!A.isReadonlyArrayNonEmpty(generation) || count >= input.stats.length) return O.none()
+    return O.some([
+      generation,
+      {
+        generation: A.flatMap(generation, (stat) => O.getOrElse(R.get(children, `${stat.pid}`), A.empty<ProcStat>)),
+        count: count + generation.length
+      }
+    ])
   })
-  const tree: Array<ProcStat> = []
-  let generation = A.filter(input.stats, (stat) => stat.pid === input.root)
-  // A pid is its own child only in a broken table; the walk stops at the size of the table whatever it holds.
-  while (A.isReadonlyArrayNonEmpty(generation) && tree.length < input.stats.length) {
-    tree.push(...generation)
-    generation = A.flatMap(generation, (stat) =>
-      O.getOrElse(MutableHashMap.get(children, stat.pid), (): ReadonlyArray<ProcStat> => [])
-    )
-  }
-  return tree
+  return A.fromIterable(Iterable.flatten(generations))
 }
 
 /**

@@ -25,7 +25,11 @@ import { encodedWriteTask } from "../Laws/Encoded.check.ts"
 import { beepOf, depthOf, hasScreens, moduleDataPathOf, moduleOf, pathFrom, runsOf } from "./CreatePackage.rules.ts"
 import { PackageJson, PackageRuns, PackageTarget } from "./CreatePackage.schema.ts"
 
-/** A file of a new package: its path inside the package's folder, and its text. */
+/**
+ * A file of a new package: its path inside the package's folder, and its text.
+ *
+ * @category models
+ */
 export interface PackageFile {
   readonly path: string
   readonly text: string
@@ -67,7 +71,7 @@ const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>>
  * A new package's `package.json`: the `beep` block of its family, only `./package.json` exported, the scripts
  * `config-sync` derives for what it holds, the identity kit by `workspace:*` and everything else by `catalog:`.
  *
- * @category rules
+ * @category getters
  */
 export const manifestOf = (input: {
   readonly target: PackageTarget
@@ -482,7 +486,7 @@ const smokeTest = (target: PackageTarget): PackageFile => {
  * The files of a new package other than its `package.json`, each by its path inside the package's folder, in the
  * order they are written.
  *
- * @category rules
+ * @category getters
  */
 export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
   const folder = PackageTarget.folderOf(target)

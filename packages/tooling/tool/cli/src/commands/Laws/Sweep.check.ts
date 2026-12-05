@@ -43,6 +43,8 @@ import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
 
 /**
  * The laws the sweep reads. After a law’s ledger is deleted, only the exceptions in its specification apply.
+ *
+ * @category constants
  */
 export const sweptSpecs: ReadonlyArray<ListedSpec> = [
   serviceShapeSpec,
@@ -57,9 +59,9 @@ export const sweptSpecs: ReadonlyArray<ListedSpec> = [
 ]
 
 /**
- * What the sweep's tools find.
+ * What the sweep's tools find
  *
- * @category schemas
+ * @category models
  */
 export const SweepFinding = S.TaggedUnion({
   Place: {
@@ -113,19 +115,14 @@ export const SweepFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `SweepFinding`.
- *
- * @category models
- */
 export type SweepFinding = typeof SweepFinding.Type
 
-/**
- * The encoded value of `SweepFinding`, written out.
- *
- * @category models
- */
 export declare namespace SweepFinding {
+  /**
+   * The encoded form accepted by the `SweepFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Place"; readonly check: string; readonly place: string }
     | {
@@ -184,7 +181,7 @@ const linesOf = Effect.fnUntraced(function* (
 /**
  * `laws places <path>`: every place under `path` that breaks one of the swept laws, its own file excepted or not.
  *
- * @category rules
+ * @category programs
  */
 export const sweepPlaces = Effect.fn("Sweep.places")(function* (
   path: string
@@ -209,7 +206,7 @@ export const sweepPlaces = Effect.fn("Sweep.places")(function* (
 /**
  * `laws lower`: each swept ledger lowered to what the tree holds, never raised; a file that rose is named, not written.
  *
- * @category rules
+ * @category programs
  */
 export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Return<
   ReadonlyArray<SweepFinding>,
@@ -264,7 +261,7 @@ export const sweepLower = Effect.fn("Sweep.lower")(function* (): Effect.fn.Retur
  * in a swept law,
  * with its lines, so an edit is answered while it is fresh. A file at or under its number says nothing.
  *
- * @category rules
+ * @category programs
  */
 export const sweepFiles = Effect.fn("Sweep.files")(function* (
   files: ReadonlyArray<string>

@@ -19,39 +19,64 @@ import { MarkSource } from "../../Draft/values/MarkSource.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { Confidence } from "./Confidence.value.ts"
 
-/** Where an imported value came from: a fix's source, or the person. */
+/**
+ * Where an imported value came from: a fix's source, or the person
+ *
+ * @category models
+ */
 export const ChangeSource = LiteralKit([...MarkSource.literals, "Person"]).pipe(
   $I.annotate("ChangeSource", { description: "Where an imported value came from: a fix's source, or the person" })
 )
 
-/** The decoded value of `ChangeSource`. */
 export type ChangeSource = typeof ChangeSource.Type
-/** The encoded value of `ChangeSource`, written out. */
 export declare namespace ChangeSource {
+  /**
+   * The encoded value of `ChangeSource`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Rule" | "Model" | "Unknown" | "Person"
 }
 
-/** Who put a changed value in force: the person, or a rule by itself. */
+/**
+ * Who put a changed value in force: the person, or a rule
+ *
+ * **Details**
+ *
+ * Who put a changed value in force: the person, or a rule by itself.
+ *
+ * @category models
+ */
 export const ChangeDecider = LiteralKit(["Person", "Rule"]).pipe(
   $I.annotate("ChangeDecider", { description: "Who put a changed value in force: the person, or a rule" })
 )
 
-/** The decoded value of `ChangeDecider`. */
 export type ChangeDecider = typeof ChangeDecider.Type
-/** The encoded value of `ChangeDecider`, written out. */
 export declare namespace ChangeDecider {
+  /**
+   * The encoded value of `ChangeDecider`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Person" | "Rule"
 }
 
-/** How a changed value came into force. */
+/**
+ * How a changed value came into force
+ *
+ * @category models
+ */
 export const ChangeHow = LiteralKit(["AcceptedProposal", "Typed", "AppliedByRule"]).pipe(
   $I.annotate("ChangeHow", { description: "How a changed value came into force" })
 )
 
-/** The decoded value of `ChangeHow`. */
 export type ChangeHow = typeof ChangeHow.Type
-/** The encoded value of `ChangeHow`, written out. */
 export declare namespace ChangeHow {
+  /**
+   * The encoded value of `ChangeHow`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "AcceptedProposal" | "Typed" | "AppliedByRule"
 }
 
@@ -79,12 +104,18 @@ const proposedBy = ChangeSource.pick(MarkSource.literals).pipe(
 const byPerson = ChangeDecider.pick(["Person"]).pipe(S.annotateKey({ description: "The person put it in force" }))
 
 /**
+ * One changed value of an imported row, with who is behind it
+ *
+ * **Details**
+ *
  * One changed value of an imported row, with who is behind it: ready to write as an Activity row. `how` says how it
  * came into force, and each way allows only its own `source` and `decidedBy`: a value the person typed or chose is
  * the person's on both; a proposal the person accepted came from a rule, the model or an unnamed caller and was put
  * in force by the person; a value a rule applied by itself came from where its fix did and was put in force by the
  * rule. `basis` and `confidence` are the fix's `why.basis` and `confidence`, under the names the agent-decisions
  * standard uses. `changeHowWords` gives the sentence a person reads for each `how`.
+ *
+ * @category models
  */
 export const ImportChange = ChangeHow.toTaggedUnion("how")({
   Typed: {
@@ -113,18 +144,37 @@ export const ImportChange = ChangeHow.toTaggedUnion("how")({
   }))
 )
 
-/** The decoded value of `ImportChange`. */
 export type ImportChange = typeof ImportChange.Type
-/** Each case of `ImportChange`, and `ImportChange` as it is encoded. */
 export declare namespace ImportChange {
-  /** A value the person typed or chose. */
+  /**
+   * A value the person typed or chose.
+   *
+   * @category models
+   */
   export type Typed = Extract<ImportChange, { readonly how: "Typed" }>
-  /** A proposal the person accepted. */
+  /**
+   * A proposal the person accepted.
+   *
+   * @category models
+   */
   export type Accepted = Extract<ImportChange, { readonly how: "AcceptedProposal" }>
-  /** A value a rule applied by itself. */
+  /**
+   * A value a rule applied by itself.
+   *
+   * @category models
+   */
   export type Ruled = Extract<ImportChange, { readonly how: "AppliedByRule" }>
+  /**
+   * The encoded form accepted by the `ImportChange` schema.
+   *
+   * @category models
+   */
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded
-  /** What every case encodes beside its `how`, `source` and `decidedBy`. */
+  /**
+   * What every case encodes beside its `how`, `source` and `decidedBy`.
+   *
+   * @category models
+   */
   export interface Common {
     readonly column: ColumnKey.Encoded
     readonly from: string
@@ -132,21 +182,51 @@ export declare namespace ImportChange {
     readonly basis?: string
     readonly confidence: O.Option<Confidence.Encoded>
   }
+  /**
+   * The serialized Typed case of ImportChange, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Typed {
+    /**
+     * The `Typed` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly how: "Typed"
       readonly source: "Person"
       readonly decidedBy: "Person"
     }
   }
+  /**
+   * The serialized Accepted case of ImportChange, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Accepted {
+    /**
+     * The `Accepted` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly how: "AcceptedProposal"
       readonly source: MarkSource.Encoded
       readonly decidedBy: "Person"
     }
   }
+  /**
+   * The serialized Ruled case of ImportChange, available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Ruled {
+    /**
+     * The `Ruled` case of `ImportChange` in its serialized form, with `how`, `source`, `decidedBy`.
+     *
+     * @category models
+     */
     export interface Encoded extends Common {
       readonly how: "AppliedByRule"
       readonly source: MarkSource.Encoded
@@ -155,9 +235,39 @@ export declare namespace ImportChange {
   }
 }
 
-/** The provenance of an applied mark that actually changed its column; none for any other mark. */
+/**
+ * The provenance of an applied mark that actually changed its column; none for any other mark.
+ *
+ * @category converting
+ */
 export const changeFromMark: {
+  /**
+   * Data-first. Recording a changed cell as a manual decision.
+   *
+   * **Example** (Recording a changed cell as a manual decision)
+   *
+   * ```ts
+   * import { changeFromMark } from "@inventory/review/Region/values/ImportChange.value"
+   * import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import * as O from "effect/Option"
+   *
+   * O.map(changeFromMark("unit", typedMark("ea", "EA")), (change) => change.to) // => O.some("EA")
+   * ```
+   */
   (column: string, mark: CellMark): O.Option<ImportChange>
+  /**
+   * Data-last. Omitting manual edits that left the cell unchanged.
+   *
+   * **Example** (Omitting manual edits that left the cell unchanged)
+   *
+   * ```ts
+   * import { changeFromMark } from "@inventory/review/Region/values/ImportChange.value"
+   * import { typedMark } from "@inventory/review/Draft/values/CellMark.value"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(changeFromMark(typedMark("EA", "EA"))("unit")) // => true
+   * ```
+   */
   (mark: CellMark): (column: string) => O.Option<ImportChange>
 } = dual(2, (column: string, mark: CellMark): O.Option<ImportChange> => {
   if (!CellMark.guards.Applied(mark) || mark.from === mark.to) return O.none()

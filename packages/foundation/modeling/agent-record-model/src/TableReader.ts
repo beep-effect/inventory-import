@@ -15,6 +15,10 @@ import { WitnessTable } from "./Witness.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A table, and the days of it to read
+ *
+ * **Details**
+ *
  * A table, and the days of its partitions to read; no days reads them all.
  *
  * @category models
@@ -35,8 +39,12 @@ export class TableRequest extends S.Opaque<TableRequest, { readonly brand: uniqu
   static readonly decodeEffect = S.decodeEffect(TableRequest)
 }
 
-/** `TableRequest` on the wire. */
 export declare namespace TableRequest {
+  /**
+   * `TableRequest` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly table: WitnessTable.Encoded
     readonly from?: string

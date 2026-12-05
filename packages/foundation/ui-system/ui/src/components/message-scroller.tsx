@@ -102,13 +102,58 @@ function MessageScrollerButton({
 }
 
 export {
+  /**
+   * Share scrolling state between a conversation and its navigation controls.
+   *
+   * @category constructors
+   */
   MessageScrollerProvider,
+  /**
+   * Read a conversation in a scrollable region.
+   *
+   * @category constructors
+   */
   MessageScroller,
+  /**
+   * Scroll the visible window over the message history.
+   *
+   * @category constructors
+   */
   MessageScrollerViewport,
+  /**
+   * Lay out the message sequence inside its scrolling viewport.
+   *
+   * @category constructors
+   */
   MessageScrollerContent,
+  /**
+   * Read one message and optionally use it as a scroll anchor.
+   *
+   * @category constructors
+   */
   MessageScrollerItem,
+  /**
+   * Jump to the start or end of the conversation.
+   *
+   * @category constructors
+   */
   MessageScrollerButton,
+  /**
+   * Access the scroller associated with the current message region.
+   *
+   * @category getters
+   */
   useMessageScroller,
+  /**
+   * Observe the scrollable state of the current message region.
+   *
+   * @category getters
+   */
   useMessageScrollerScrollable,
+  /**
+   * Observe visibility within the current message scroller.
+   *
+   * @category getters
+   */
   useMessageScrollerVisibility
 }

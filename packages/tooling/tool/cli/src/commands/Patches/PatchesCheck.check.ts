@@ -1,6 +1,8 @@
 /**
  * `patches check`: every patch to a dependency is one the repository can stand behind (docs/patches.md).
  *
+ * **Details**
+ *
  * - **It says what it is.** Each patch has its header, every field filled, and the test its header names exists and
  *   is no other patch's.
  * - **It is for what is installed.** `bun.lock` holds the resolution the header names. bun only warns about a patch
@@ -53,9 +55,13 @@ import {
 const patch = S.String.pipe(S.annotateKey({ description: "The patch file, from the root" }))
 
 /**
+ * Every patch in order, or each way one is not
+ *
+ * **Details**
+ *
  * What `patches check` finds: every patch in order, or each way one is not.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesCheckFinding = S.TaggedUnion({
   Held: {
@@ -188,70 +194,184 @@ export const PatchesCheckFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `PatchesCheckFinding`.
- *
- * @category models
- */
 export type PatchesCheckFinding = typeof PatchesCheckFinding.Type
 
-/** `PatchesCheckFinding` as it is written, and each of its cases. */
 export declare namespace PatchesCheckFinding {
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Held"`.
+   *
+   * @category models
+   */
   export type Held = Extract<PatchesCheckFinding, { readonly _tag: "Held" }>
+  /**
+   * The wire representation of the `Held` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Held {
+    /**
+     * The `Held` case of `PatchesCheckFinding` in its serialized form, with `patches`, `packages`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Held"
       readonly patches: number
       readonly packages: number
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"BadName"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type BadName = Extract<PatchesCheckFinding, { readonly _tag: "BadName" }>
+  /**
+   * The wire representation of the `BadName` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BadName {
+    /**
+     * The `BadName` case of `PatchesCheckFinding` in its serialized form, with `patch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BadName"
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoHeader"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type NoHeader = Extract<PatchesCheckFinding, { readonly _tag: "NoHeader" }>
+  /**
+   * The wire representation of the `NoHeader` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoHeader {
+    /**
+     * The `NoHeader` case of `PatchesCheckFinding` in its serialized form, with `patch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoHeader"
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"MissingField"`.
+   *
+   * @category models
+   */
   export type MissingField = Extract<PatchesCheckFinding, { readonly _tag: "MissingField" }>
+  /**
+   * The wire representation of the `MissingField` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace MissingField {
+    /**
+     * The `MissingField` case of `PatchesCheckFinding` in its serialized form, with `patch`, `field`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "MissingField"
       readonly patch: string
       readonly field: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoDiff"`. Read the decoded payload from `patch`.
+   *
+   * @category models
+   */
   export type NoDiff = Extract<PatchesCheckFinding, { readonly _tag: "NoDiff" }>
+  /**
+   * The wire representation of the `NoDiff` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoDiff {
+    /**
+     * The `NoDiff` case of `PatchesCheckFinding` in its serialized form, with `patch`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoDiff"
       readonly patch: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"UpstreamUnclear"`.
+   *
+   * @category models
+   */
   export type UpstreamUnclear = Extract<PatchesCheckFinding, { readonly _tag: "UpstreamUnclear" }>
+  /**
+   * The wire representation of the `UpstreamUnclear` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace UpstreamUnclear {
+    /**
+     * The `UpstreamUnclear` case of `PatchesCheckFinding` in its serialized form, with `patch`, `upstream`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "UpstreamUnclear"
       readonly patch: string
       readonly upstream: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NoTest"`.
+   *
+   * @category models
+   */
   export type NoTest = Extract<PatchesCheckFinding, { readonly _tag: "NoTest" }>
+  /**
+   * The wire representation of the `NoTest` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NoTest {
+    /**
+     * The `NoTest` case of `PatchesCheckFinding` in its serialized form, with `patch`, `test`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NoTest"
       readonly patch: string
       readonly test: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"SharedTest"`.
+   *
+   * @category models
+   */
   export type SharedTest = Extract<PatchesCheckFinding, { readonly _tag: "SharedTest" }>
+  /**
+   * The wire representation of the `SharedTest` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace SharedTest {
+    /**
+     * The `SharedTest` case of `PatchesCheckFinding` in its serialized form, with `patch`, `test`, `first`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "SharedTest"
       readonly patch: string
@@ -259,46 +379,136 @@ export declare namespace PatchesCheckFinding {
       readonly first: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Mixed"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type Mixed = Extract<PatchesCheckFinding, { readonly _tag: "Mixed" }>
+  /**
+   * The wire representation of the `Mixed` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Mixed {
+    /**
+     * The `Mixed` case of `PatchesCheckFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Mixed"
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"BuiltDiffers"`.
+   *
+   * @category models
+   */
   export type BuiltDiffers = Extract<PatchesCheckFinding, { readonly _tag: "BuiltDiffers" }>
+  /**
+   * The wire representation of the `BuiltDiffers` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace BuiltDiffers {
+    /**
+     * The `BuiltDiffers` case of `PatchesCheckFinding` in its serialized form, with `built`, `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "BuiltDiffers"
       readonly built: string
       readonly folder: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotRegistered"`.
+   *
+   * @category models
+   */
   export type NotRegistered = Extract<PatchesCheckFinding, { readonly _tag: "NotRegistered" }>
+  /**
+   * The wire representation of the `NotRegistered` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotRegistered {
+    /**
+     * The `NotRegistered` case of `PatchesCheckFinding` in its serialized form, with `key`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotRegistered"
       readonly key: string
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Unexpected"`.
+   *
+   * @category models
+   */
   export type Unexpected = Extract<PatchesCheckFinding, { readonly _tag: "Unexpected" }>
+  /**
+   * The wire representation of the `Unexpected` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unexpected {
+    /**
+     * The `Unexpected` case of `PatchesCheckFinding` in its serialized form, with `key`, `path`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unexpected"
       readonly key: string
       readonly path: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"StrayBuilt"`. Read the decoded payload from `built`.
+   *
+   * @category models
+   */
   export type StrayBuilt = Extract<PatchesCheckFinding, { readonly _tag: "StrayBuilt" }>
+  /**
+   * The wire representation of the `StrayBuilt` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace StrayBuilt {
+    /**
+     * The `StrayBuilt` case of `PatchesCheckFinding` in its serialized form, with `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "StrayBuilt"
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotInstalledVersion"`.
+   *
+   * @category models
+   */
   export type NotInstalledVersion = Extract<PatchesCheckFinding, { readonly _tag: "NotInstalledVersion" }>
+  /**
+   * The wire representation of the `NotInstalledVersion` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotInstalledVersion {
+    /**
+     * The `NotInstalledVersion` case of `PatchesCheckFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotInstalledVersion"
       readonly folder: string
@@ -307,8 +517,23 @@ export declare namespace PatchesCheckFinding {
       readonly holds: ReadonlyArray<string>
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"DoesNotApply"`.
+   *
+   * @category models
+   */
   export type DoesNotApply = Extract<PatchesCheckFinding, { readonly _tag: "DoesNotApply" }>
+  /**
+   * The wire representation of the `DoesNotApply` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace DoesNotApply {
+    /**
+     * The `DoesNotApply` case of `PatchesCheckFinding` in its serialized form, with `patch`, `to`, `said`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "DoesNotApply"
       readonly patch: string
@@ -316,29 +541,79 @@ export declare namespace PatchesCheckFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotInPlace"`.
+   *
+   * @category models
+   */
   export type NotInPlace = Extract<PatchesCheckFinding, { readonly _tag: "NotInPlace" }>
+  /**
+   * The wire representation of the `NotInPlace` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotInPlace {
+    /**
+     * The `NotInPlace` case of `PatchesCheckFinding` in its serialized form, with `name`, `built`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotInPlace"
       readonly name: string
       readonly built: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"NotWaiting"`.
+   *
+   * @category models
+   */
   export type NotWaiting = Extract<PatchesCheckFinding, { readonly _tag: "NotWaiting" }>
+  /**
+   * The wire representation of the `NotWaiting` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace NotWaiting {
+    /**
+     * The `NotWaiting` case of `PatchesCheckFinding` in its serialized form, with `file`, `task`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "NotWaiting"
       readonly file: string
       readonly task: string
     }
   }
+  /**
+   * Narrows `PatchesCheckFinding` to records whose `_tag` is `"Failed"`. Read the decoded payload from `problems`.
+   *
+   * @category models
+   */
   export type Failed = Extract<PatchesCheckFinding, { readonly _tag: "Failed" }>
+  /**
+   * The wire representation of the `Failed` case of `PatchesCheckFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Failed {
+    /**
+     * The `Failed` case of `PatchesCheckFinding` in its serialized form, with `problems`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Failed"
       readonly problems: number
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesCheckFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded =
     | Held.Encoded
     | BadName.Encoded
@@ -451,10 +726,15 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
  * looked up in the root's `turbo.json` by the name it is waited for under, without the `^` of "in the packages
  * this one depends on".
  *
- * @example
- * waits({ transit: ["^transit", "@inventory/patches#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // true
+ * **Example** (Following test prerequisites through a transit task)
  *
- * @category rules
+ * ```ts
+ * import { waits } from "./PatchesCheck.check.ts"
+ *
+ * waits({ transit: ["^transit", "@inventory/patches#patches:installed"], test: ["transit"], prove: [] })(["transit"]) // => true
+ * ```
+ *
+ * @category predicates
  */
 export const waits =
   (root: Readonly<Record<string, ReadonlyArray<string>>>) =>
@@ -536,7 +816,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
  * Checks every patch under the patches workspace against the root's `package.json`, `bun.lock`, the kept files and
  * what is installed.
  *
- * @category rules
+ * @category programs
  */
 export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PatchesCheckFinding>,

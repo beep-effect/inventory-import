@@ -34,15 +34,36 @@ import { $I } from "../../internal/identity.ts"
 import { describeDocument } from "./Document.rules.ts"
 import { apiPrefix } from "./Version.data.ts"
 
+/**
+ * The shared URL prefix for the versioned inventory API.
+ *
+ * @category constants
+ */
 export { apiPrefix } from "./Version.data.ts"
 
-/** The OpenAPI document generated from this contract. Served in development and in production. */
+/**
+ * The OpenAPI document generated from this contract. Served in development and in production.
+ *
+ * @category constants
+ */
 export const openApiPath = `${apiPrefix}/openapi.json` as const
 
-/** The API reference page (Scalar). Served in development only: a production build has no such route. */
+/**
+ * The API reference page (Scalar). Served in development only: a production build has no such route.
+ *
+ * @category constants
+ */
 export const docsPath = `${apiPrefix}/docs` as const
 
-/** One step of the model plan: a provider, the model asked first, and the models that provider falls back to. */
+/**
+ * One provider in the order the server tries them.
+ *
+ * **Details**
+ *
+ * One step of the model plan: a provider, the model asked first, and the models that provider falls back to.
+ *
+ * @category models
+ */
 export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }>()(
   S.Struct({
     provider: AiProvider,
@@ -53,8 +74,12 @@ export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }
   }).pipe($I.annotate("AiRoute", { description: "One provider in the order the server tries them." }))
 ) {}
 
-/** The encoded form of `AiRoute`. */
 export declare namespace AiRoute {
+  /**
+   * The encoded form of `AiRoute`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly provider: AiProvider.Encoded
     readonly model: string
@@ -62,7 +87,15 @@ export declare namespace AiRoute {
   }
 }
 
-/** Whether a language model can be used right now, and in which order the server will try them. */
+/**
+ * What will answer a model call, so nobody waits on a missing key.
+ *
+ * **Details**
+ *
+ * Whether a language model can be used right now, and in which order the server will try them.
+ *
+ * @category models
+ */
 export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     available: S.Boolean.annotateKey({ description: "False with no key, or with AI_ENABLED=false." }),
@@ -83,8 +116,12 @@ export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol
   )
 ) {}
 
-/** The encoded form of `AiStatus`. */
 export declare namespace AiStatus {
+  /**
+   * The encoded form of `AiStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly available: boolean
     readonly provider: AiProvider.Encoded | "None"
@@ -94,7 +131,15 @@ export declare namespace AiStatus {
   }
 }
 
-/** Health of the stack as the current member sees it. The activity count is their organization's only. */
+/**
+ * Whether the database answers and what will answer a model call.
+ *
+ * **Details**
+ *
+ * Health of the stack as the current member sees it. The activity count is their organization's only.
+ *
+ * @category models
+ */
 export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: unique symbol }>()(
   S.Struct({
     database: S.Struct({
@@ -112,8 +157,12 @@ export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: uniqu
   )
 ) {}
 
-/** The encoded form of `SystemStatus`. */
 export declare namespace SystemStatus {
+  /**
+   * The encoded form of `SystemStatus`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly database: { readonly ok: boolean; readonly activityCount: number }
     readonly ai: AiStatus.Encoded
@@ -142,7 +191,15 @@ const ElapsedMilliseconds = S.Natural.annotateKey({
   }))
 )
 
-/** One round trip to the model, timed, so a person can see the key works before relying on it. */
+/**
+ * The model's answer to a short test prompt, and how long it took.
+ *
+ * **Details**
+ *
+ * One round trip to the model, timed, so a person can see the key works before relying on it.
+ *
+ * @category models
+ */
 export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }>()(
   S.Struct({
     model: S.String.annotateKey({ description: "The model that answered." }),
@@ -159,8 +216,12 @@ export class AiCheck extends S.Opaque<AiCheck, { readonly brand: unique symbol }
   static readonly Millis = ElapsedMilliseconds
 }
 
-/** The encoded form of `AiCheck`. */
 export declare namespace AiCheck {
+  /**
+   * The encoded form of `AiCheck`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly model: string
     readonly reply: string
@@ -169,7 +230,11 @@ export declare namespace AiCheck {
   }
 }
 
-/** Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key. */
+/**
+ * Liveness and configuration. Both endpoints name the actor: the count is tenant data and the check spends the key.
+ *
+ * @category models
+ */
 export class SystemApi extends HttpApiGroup.make("system")
   .add(
     HttpApiEndpoint.get("status", "/status", { success: SystemStatus, error: StorageUnavailable })
@@ -197,6 +262,8 @@ export class SystemApi extends HttpApiGroup.make("system")
  * Everything the browser can call. A request that does not match its Schema gets a 400 with a bounded list of
  * validation issues (`errors: "all"`, `RequestValidation`); a write that did not come
  * from this app's own pages is refused first (`SameOrigin`).
+ *
+ * @category models
  */
 export class Api extends HttpApi.make("inventory")
   .add(SystemApi)

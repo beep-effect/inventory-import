@@ -11,7 +11,15 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
-/** A tab's id: the v4 UUID `SecureRandom.uuidV4Unsafe` makes. */
+/**
+ * A tab's id, a v4 UUID, the suffix of the browser locks another tab checks
+ *
+ * **Details**
+ *
+ * A tab's id: the v4 UUID `SecureRandom.uuidV4Unsafe` makes.
+ *
+ * @category models
+ */
 export const TabId = S.String.check(S.isUUID(4)).pipe(
   $I.annotate("TabId", {
     description: "A tab's id, a v4 UUID, the suffix of the browser locks another tab checks"
@@ -20,9 +28,12 @@ export const TabId = S.String.check(S.isUUID(4)).pipe(
     is: S.is(schema)
   }))
 )
-/** The decoded value of `TabId`. */
 export type TabId = typeof TabId.Type
-/** `TabId` as it is stored. */
 export declare namespace TabId {
+  /**
+   * `TabId` as it is stored.
+   *
+   * @category models
+   */
   export type Encoded = string
 }

@@ -10,7 +10,15 @@ import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
 
-/** One newly encountered facet spelling group, before rows have been counted. */
+/**
+ * A new facet group's count
+ *
+ * **Details**
+ *
+ * One newly encountered facet spelling group, before rows have been counted.
+ *
+ * @category models
+ */
 export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique symbol }>()(
   S.Struct({
     n: S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)), S.withDecodingDefaultTypeKey(Effect.succeed(0)))
@@ -18,8 +26,12 @@ export class FacetStart extends S.Opaque<FacetStart, { readonly brand: unique sy
 ) {
   static readonly is = S.is(this)
 }
-/** `FacetStart` as it is encoded. */
 export declare namespace FacetStart {
+  /**
+   * `FacetStart` as it is encoded.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly n?: number
   }

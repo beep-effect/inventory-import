@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -19,46 +20,72 @@ import { resolveIdentifier } from "./FieldLinks.rules.ts"
 import { GoalStatus } from "./FrontmatterValue.schema.ts"
 import { readBody, visibleLines } from "./Markdown.rules.ts"
 
+/**
+ * The history entry for the command that derives a packet’s goal list.
+ *
+ * @category constants
+ */
 export const packetCommandHistory = "goals/documents-graph/history/2026-12-03-step-7-packet-command.md"
+/**
+ * The history entry for the migration to generated packet goal lists.
+ *
+ * @category constants
+ */
 export const packetSweepHistory = "goals/documents-graph/history/2026-12-03-step-7-packet-sweep.md"
 
-/** The stable inverse, computed solely from resolved forward links. */
+/**
+ * The stable inverse, computed solely from resolved forward links.
+ *
+ * @category getters
+ */
 export const packetGoals = (input: { readonly graph: DocumentGraph; readonly identifier: string }) => {
   const { graph, identifier } = input
   const target = resolveIdentifier({ value: identifier, targets: ["Exploration"], byPath: graph.documents })
   if (!FieldTarget.guards.Resolved(target)) return Result.fail(identifier + ": " + target.reason)
-  const uses: Array<{ readonly path: string; readonly status: string }> = []
-  for (const edge of graph.edges) {
-    if (
-      !Edge.guards.Field(edge) ||
-      edge.field !== "from" ||
-      !FieldTarget.guards.Resolved(edge.target) ||
-      edge.target.path !== target.path
-    )
-      continue
-    const source = HashMap.get(graph.documents, edge.from)
-    if (O.isNone(source) || !O.contains(source.value.type, "Goal") || !/^goals\/[^/]+\/SPEC\.md$/.test(edge.from))
-      continue
-    const mapping = source.value.frontmatter
-    if (!Frontmatter.guards.Mapping(mapping) || !GoalStatus.is(mapping.fields.status))
-      return Result.fail(edge.from + ": expected the status of this goal")
-    uses.push({ path: edge.from, status: mapping.fields.status })
-  }
-  return Result.succeed(
+  const fromPacket = Iterable.filter(
+    graph.edges,
+    (edge) =>
+      Edge.guards.Field(edge) &&
+      edge.field === "from" &&
+      FieldTarget.guards.Resolved(edge.target) &&
+      edge.target.path === target.path
+  )
+  const uses = Result.all(
+    Iterable.flatMap(fromPacket, (edge) => {
+      const source = HashMap.get(graph.documents, edge.from)
+      if (O.isNone(source) || !O.contains(source.value.type, "Goal") || !/^goals\/[^/]+\/SPEC\.md$/.test(edge.from))
+        return []
+      const mapping = source.value.frontmatter
+      return [
+        Frontmatter.guards.Mapping(mapping) && GoalStatus.is(mapping.fields.status)
+          ? Result.succeed({ path: edge.from, status: mapping.fields.status })
+          : Result.fail(edge.from + ": expected the status of this goal")
+      ]
+    })
+  )
+  return Result.map(uses, (found) =>
     A.sort(
-      uses,
-      Order.mapInput(Order.String, (one: (typeof uses)[number]) => one.path)
+      found,
+      Order.mapInput(Order.String, (one: (typeof found)[number]) => one.path)
     )
   )
 }
 
-/** A multiline search restricted to the opening YAML mapping. */
+/**
+ * A multiline search restricted to the opening YAML mapping.
+ *
+ * @category getters
+ */
 export const goalsSearch = (packet: string): string =>
   String.raw`\A\x{FEFF}?---\h*\R(?:(?!^---\h*\r?$).*\n)*?^[\x22\x27]?from[\x22\x27]?\h*:\h*[\x22\x27]?` +
   packet +
   String.raw`[\x22\x27]?\h*(?:#[^\r\n]*)?\r?$`
 
-/** Markdown retained in a packet in place of its inverse list. */
+/**
+ * Markdown retained in a packet in place of its inverse list.
+ *
+ * @category formatting
+ */
 export const goalsSentence = (packet: string): string =>
   "List this packet’s goals and their status with `bun run beep docs links " +
   packet +
@@ -69,6 +96,11 @@ export const goalsSentence = (packet: string): string =>
 const cells = (line: string): ReadonlyArray<string> =>
   A.map(Str.split(Str.replace(/^\s*\||\|\s*$/g, "")(line), "|"), Str.trim)
 
+/**
+ * A goal table with its parsed cells and the source interval to replace when rendering it.
+ *
+ * @category models
+ */
 export interface GoalTable {
   readonly first: number
   readonly end: number
@@ -77,52 +109,66 @@ export interface GoalTable {
   readonly raw: string
 }
 
-/** Goal membership tables outside fenced examples, indented code and quoted text. */
+/**
+ * Goal membership tables outside fenced examples, indented code and quoted text.
+ *
+ * @category getters
+ */
 export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
   const body = bodyOf(text)
   const lines = A.map(visibleLines(body.text), (line) => (Str.includes("|")(line) ? line : ""))
   const offset = body.first - 1
   const markdown = readBody(body)
-  const found: Array<GoalTable> = []
-  for (let i = 0; i + 1 < lines.length; i++) {
-    const first = i
-    const header = cells(lines[i] ?? "")
-    const divider = cells(lines[i + 1] ?? "")
-    if (divider.length !== header.length || !A.every(divider, (cell) => /^:?-{3,}:?$/.test(cell))) continue
-    let section = 0
-    for (const heading of markdown.headings) {
-      if (heading.line > offset + first + 1) break
-      if (section >= heading.level) section = 0
-      if (/^goals$/i.test(heading.text)) section = heading.level
-    }
-    const inGoals = section > 0
-    const named = A.some(header, (cell) => /^goals?$/i.test(cell))
-    i += 2
-    while (i < lines.length && Str.isNonEmpty(lines[i] ?? "")) i++
-    const namesSpecs = A.some(
+  const inGoalsSection = (line: number): boolean =>
+    Iterable.reduce(
+      Iterable.takeWhile(markdown.headings, (heading) => heading.line <= line),
+      0,
+      (section, heading) => (/^goals$/i.test(heading.text) ? heading.level : section >= heading.level ? 0 : section)
+    ) > 0
+  const holdsGoalLinks = ({ first, end }: { readonly first: number; readonly end: number }): boolean =>
+    A.some(
       markdown.links,
       (link) =>
-        link.line >= offset + first + 3 &&
-        link.line <= offset + i &&
+        link.line >= first &&
+        link.line <= end &&
         /(?:^|\/)goals\/[a-z0-9-]+\/SPEC\.md(?:#[^ ]*)?$/.test(link.destination)
     )
-    if (!(inGoals && (named || namesSpecs)) && !(named && (namesSpecs || A.contains(header, "Opened from")))) {
-      i--
-      continue
-    }
-    found.push({
-      first: first + offset,
-      end: i + offset,
-      header,
-      rows: A.map(A.take(A.drop(lines, first + 2), i - first - 2), cells),
-      raw: A.join(A.take(A.drop(lines, first), i - first), "\n")
-    })
-    i--
+  const belongsToGoals = ({ header, first, end }: Pick<GoalTable, "header" | "first" | "end">): boolean => {
+    const named = A.some(header, (cell) => /^goals?$/i.test(cell))
+    const links = holdsGoalLinks({ first: first + 2, end })
+    return (inGoalsSection(first) && (named || links)) || (named && (links || A.contains(header, "Opened from")))
   }
-  return found
+  const tableEnd = (start: number): number => {
+    let next = start
+    while (next < lines.length && Str.isNonEmpty(lines[next] ?? "")) next += 1
+    return next
+  }
+  const tables = function* (): Generator<GoalTable> {
+    for (let index = 0; index + 1 < lines.length; index++) {
+      const first = index
+      const header = cells(lines[index] ?? "")
+      const divider = cells(lines[index + 1] ?? "")
+      if (divider.length !== header.length || !A.every(divider, (cell) => /^:?-{3,}:?$/.test(cell))) continue
+      const end = tableEnd(first + 2)
+      index = end - 1
+      if (!belongsToGoals({ header, first: first + offset + 1, end: end + offset })) continue
+      yield {
+        first: first + offset,
+        end: end + offset,
+        header,
+        rows: A.map(A.take(A.drop(lines, first + 2), end - first - 2), cells),
+        raw: A.join(A.take(A.drop(lines, first), end - first), "\n")
+      }
+    }
+  }
+  return A.fromIterable(tables())
 }
 
-/** The repository records behind the original prose-only opening cells. */
+/**
+ * The repository records behind the original prose-only opening cells.
+ *
+ * @category getters
+ */
 export const openingSource: Readonly<Record<string, { readonly fact: string; readonly source: string }>> = {
   "workspace-and-strictness": {
     fact: 'steps 0 to 2; accepted as opened ("packets")',
@@ -160,7 +206,11 @@ export const openingSource: Readonly<Record<string, { readonly fact: string; rea
   }
 }
 
-/** Remove a list without serializing the enclosing YAML or Markdown again. */
+/**
+ * Remove a list without serializing the enclosing YAML or Markdown again.
+ *
+ * @category combinators
+ */
 export const dropGoals = (input: {
   readonly text: string
   readonly mapping: Frontmatter.Mapping

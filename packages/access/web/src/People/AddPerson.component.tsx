@@ -31,6 +31,8 @@ import { roleChoice } from "./People.rules.ts"
  * The dialog that adds a person by the email they signed up with. Not optimistic: only the server knows whose email it
  * is. Its boxes are the Add person form's (`AddPerson.form.ts`), opened blank each time the dialog opens; closing it
  * lets go of an add on its way, as before.
+ *
+ * @category constructors
  */
 export function AddPersonDialog() {
   const [open, setOpen] = useAtom(addOpen)

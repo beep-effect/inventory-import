@@ -14,14 +14,18 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Every attribute key a span of ours may carry (Benjamin, 2026-11-29, "span vocabulary"): OpenTelemetry's name where
- * one exists (`db.*`, `gen_ai.*`, `http.*`, `error.type`), the domain library's own where our span names what its
+ * An attribute key a span may carry: an id, a count, a size or a word from a fixed set, never content
+ *
+ * **Details**
+ *
+ * Use OpenTelemetry's name where one exists (`db.*`, `gen_ai.*`, `http.*`, `error.type`), the domain library's own where our span names what its
  * spans already say (`domain.correlation_id`), and `import.`, `upload.`, `items.`, `auth.` and `app.` otherwise. Row counts use the five outcome words the screens count by: `import.rows.ready`, `.needs_a_decision`,
  * `.cannot_import`, `.left_out` and `.already_there`; a confirm's write counts what it stores, `.created`, `.updated`,
  * `.already_there` and `.not_imported`. A key holds an id, a count, a size or a word from a fixed set,
  * never what a person typed or loaded.
+ * decision: 2026-11-29-span-vocabulary
  *
- * @category schemas
+ * @category models
  */
 // literal-case: OpenTelemetry attribute keys (its semantic conventions, and ours in its dotted snake_case), exported as written
 export const SpanKey = LiteralKit([
@@ -105,19 +109,14 @@ export const SpanKey = LiteralKit([
   })
 )
 
-/**
- * One of the registry's keys.
- *
- * @category models
- */
 export type SpanKey = typeof SpanKey.Type
 
-/**
- * `SpanKey` as it is written: the same word.
- *
- * @category models
- */
 export declare namespace SpanKey {
+  /**
+   * The registered dotted attribute names as written into spans.
+   *
+   * @category models
+   */
   export type Encoded = SpanKey
 }
 
@@ -155,9 +154,13 @@ export declare namespace LogKey {
 }
 
 /**
+ * An attribute value: a string, a finite number or a boolean
+ *
+ * **Details**
+ *
  * An attribute value OTLP keeps typed: a string, a finite number or a boolean.
  *
- * @category schemas
+ * @category models
  */
 export const SpanValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
   $I.annotate("SpanValue", { description: "An attribute value: a string, a finite number or a boolean" }),
@@ -166,19 +169,14 @@ export const SpanValue = S.Union([S.String, S.Finite, S.Boolean]).pipe(
   }))
 )
 
-/**
- * A string, a finite number or a boolean.
- *
- * @category models
- */
 export type SpanValue = typeof SpanValue.Type
 
-/**
- * `SpanValue` as it is written: the same value.
- *
- * @category models
- */
 export declare namespace SpanValue {
+  /**
+   * An OTLP attribute stored as text, a finite number or a boolean.
+   *
+   * @category models
+   */
   export type Encoded = string | number | boolean
 }
 
@@ -198,11 +196,17 @@ export type SpanAttributes = { readonly [K in SpanKey]?: SpanValue }
 export type LogAttributes = { readonly [K in LogKey]?: SpanValue }
 
 /**
- * The keys a metric may be labelled by (Benjamin, 2026-11-29, "metrics, four groups"): each a bounded set of words,
+ * A span key that may label a metric: a bounded set of words, never an id
+ *
+ * **Details**
+ *
+ * Metric labels use bounded sets of words,
  * so the series in an isolate stay few. An organization, an import or a member id is on a span and never here: a
  * test holds that every label is one of `SpanKey` and that none ends `.id`.
  *
- * @category schemas
+ * decision: 2026-11-29-metrics-four-groups
+ *
+ * @category models
  */
 // literal-case: OpenTelemetry attribute keys a metric is labelled by, a subset of SpanKey, exported as written
 export const MetricLabel = LiteralKit([
@@ -224,19 +228,14 @@ export const MetricLabel = LiteralKit([
   })
 )
 
-/**
- * One of the keys a metric may be labelled by.
- *
- * @category models
- */
 export type MetricLabel = typeof MetricLabel.Type
 
-/**
- * `MetricLabel` as it is written: the same word.
- *
- * @category models
- */
 export declare namespace MetricLabel {
+  /**
+   * The bounded label names accepted on a metric.
+   *
+   * @category models
+   */
   export type Encoded = MetricLabel
 }
 
@@ -248,37 +247,42 @@ export declare namespace MetricLabel {
 export type MetricLabels = { readonly [K in MetricLabel]?: string }
 
 /**
+ * The kind of a span: internal, server, client, producer or consumer
+ *
+ * **Details**
+ *
  * The kind of a span, as Effect's tracer writes it (`Tracer.SpanKind`): `server` is the span that serves a request.
  *
- * @category schemas
+ * @category models
  */
 // literal-case: Effect's Tracer.SpanKind (OpenTelemetry's span kinds), which it must equal
 export const SpanKind = LiteralKit(["internal", "server", "client", "producer", "consumer"]).pipe(
   $I.annotate("SpanKind", { description: "The kind of a span: internal, server, client, producer or consumer" })
 )
 
-/**
- * One of the five kinds.
- *
- * @category models
- */
 export type SpanKind = typeof SpanKind.Type
 
-/**
- * `SpanKind` as it is written: the same word.
- *
- * @category models
- */
 export declare namespace SpanKind {
   // literal-case: Effect's Tracer.SpanKind, which it must equal
+  /**
+   * The span-kind literals sent with traced work.
+   *
+   * @category models
+   */
   export type Encoded = "internal" | "server" | "client" | "producer" | "consumer"
 }
 
 /**
- * How a span's work ended, in one word (Benjamin, 2026-11-29, "outcome attribute"): `Ok`; `Refused`, a typed failure
+ * How a span's work ended: Ok, Refused, Defect or Interrupted
+ *
+ * **Details**
+ *
+ * The recorded outcome is `Ok`; `Refused`, a typed failure
  * or an answer the caller counts as one; `Defect`, a bug on our side; `Interrupted`, the caller left.
  *
- * @category schemas
+ * decision: 2026-11-29-outcome-attribute
+ *
+ * @category models
  */
 export const Outcome = LiteralKit(["Ok", "Refused", "Defect", "Interrupted"]).pipe(
   $I.annotate("Outcome", {
@@ -287,18 +291,13 @@ export const Outcome = LiteralKit(["Ok", "Refused", "Defect", "Interrupted"]).pi
   })
 )
 
-/**
- * One of the four endings.
- *
- * @category models
- */
 export type Outcome = typeof Outcome.Type
 
-/**
- * `Outcome` as it is written: the same word.
- *
- * @category models
- */
 export declare namespace Outcome {
+  /**
+   * The recorded outcome labels for a completed span.
+   *
+   * @category models
+   */
   export type Encoded = "Ok" | "Refused" | "Defect" | "Interrupted"
 }

@@ -3,6 +3,8 @@
  * collector never get the failure object, which carries request URLs with import ids; they get words, the error's tag
  * and the trace id.
  *
+ * **Details**
+ *
  * Two parts of the browser's one runtime (`appRuntime`):
  *
  * - `browserReporter` reports defects only, never a typed refusal and never an interrupt (decision "the browser
@@ -40,7 +42,11 @@ import { TraceId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure. */
+/**
+ * The annotation a line names its failure's kind under, by tag: all a deployed console says of the failure.
+ *
+ * @category constants
+ */
 export const errorType = "error.type"
 
 /** What names a failure: its `name`, its own or its class's (an `Error`'s is on its prototype, and read there). */
@@ -65,6 +71,8 @@ class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
  * O.getOrNull(tagOf({ name: "Access/Forbidden" }))
  * // => "Forbidden"
  * ```
+ *
+ * @category getters
  */
 export const tagOf = (error: unknown): O.Option<string> =>
   O.flatMap(Named.decodeUnknownOption(error), ({ name }) => A.last(Str.split(name, "/")))
@@ -110,6 +118,8 @@ const referenceOf = (fiber: Fiber.Fiber<unknown, unknown>): O.Option<TraceId> =>
  * **Details**
  *
  * A warning inside a traced import ends with `Reference` and the trace ID. An untraced warning contains the message alone when the log has no failure.
+ *
+ * @category constants
  */
 export const quietConsole = Logger.make<unknown, void>((options) => {
   if (LogLevel.isLessThan(options.logLevel, "Warn")) return
@@ -133,6 +143,9 @@ export const quietConsole = Logger.make<unknown, void>((options) => {
  * Reports a defect as one Error line on the reporting fiber's own services, so
  * it carries that fiber's trace id as `reference`. The development console can render its cause. The OTLP exporter
  * receives the message, identifiers and failure kind.
+ * Typed refusals and interruptions produce no error report.
+ *
+ * @category constants
  */
 export const browserReporter: ErrorReporter.ErrorReporter = (() => {
   // One line per cause: Effect reports a cause once per reason. Weak, so a cause already written is let go with it;

@@ -4,6 +4,8 @@
  * because their import was removed. Kept in this browser beside the kept rows (`Draft/Draft.atoms.ts`), one record per member
  * and tab, so it is said when that tab loads again and to nobody else.
  *
+ * **Details**
+ *
  * The one thing not to break: a record is written for the tab it is about, under the member whose rows they were, and
  * read only by that tab while that member is signed in on it. A tab that never comes back never reads its record, so
  * they are bounded: whenever one is written, the member's records older than 30 days go, and all but the newest 20; one
@@ -14,7 +16,9 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -46,12 +50,15 @@ const bounding: {
 } = dual(2, (storage: Storage, bound: { readonly of: MemberRef; readonly now: DateTime.Utc }): void => {
   const { now, of } = bound
   const prefix = progressKey({ organizationId: of.organizationId, memberId: of.id, screen: "notices:" })
-  const records: Array<{ readonly key: string; readonly at: DateTime.Utc }> = []
-  for (let index = 0; index < storage.length; index += 1) {
-    const key = storageKey(index)(storage)
-    if (O.isNone(key) || !Str.startsWith(prefix)(key.value)) continue
-    records.push({ key: key.value, at: storageText(key.value)(storage).pipe(NoticesKept.FromJson.readStored, newest) })
-  }
+  const records = Iterable.filterMap(
+    Iterable.takeWhile(Iterable.range(0), (index) => index < storage.length),
+    Filter.fromPredicateOption((index) =>
+      O.map(O.filter(storageKey(index)(storage), Str.startsWith(prefix)), (key) => ({
+        key,
+        at: storageText(key)(storage).pipe(NoticesKept.FromJson.readStored, newest)
+      }))
+    )
+  )
   const newestFirst = A.sort(
     records,
     Order.mapInput(Order.flip(DateTime.Order), (record: { readonly at: DateTime.Utc }) => record.at)
@@ -101,7 +108,11 @@ interface Of {
   readonly fileName: O.Option<string>
 }
 
-/** For a tab another one took the rows of: said there, by import and row, when that tab loads again. */
+/**
+ * For a tab another one took the rows of: said there, by import and row, when that tab loads again.
+ *
+ * @category programs
+ */
 export const leaveTakenUp = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly of: MemberRef
@@ -130,7 +141,11 @@ export const leaveTakenUp = (input: {
   })
 }
 
-/** For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision. */
+/**
+ * For this tab, whose rows of an import removed meanwhile were let go: named here, decision by decision.
+ *
+ * @category programs
+ */
 export const leaveRemoved = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly of: MemberRef

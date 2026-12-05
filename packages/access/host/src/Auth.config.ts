@@ -33,11 +33,15 @@ const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
 )
 
 /**
+ * A deployed stage's own password for its test accounts
+ *
+ * **Details**
+ *
  * A deployed stage's own password for its test accounts: any text but the password written in the repository. That
  * one opens the test accounts on every developer's machine, so a stage given it would open them to anyone who has read
  * the README. Blank stays allowed here: blank is no password at all.
  *
- * @category settings
+ * @category models
  */
 export const StagePassword = S.String.check(
   S.makeFilter((password: string) => password !== testAccountPassword, {
@@ -46,10 +50,13 @@ export const StagePassword = S.String.check(
     expected: "a password other than the one written in the repository"
   })
 ).pipe($I.annotate("StagePassword", { description: "A deployed stage's own password for its test accounts" }))
-/** The decoded value of `StagePassword`. */
 export type StagePassword = typeof StagePassword.Type
-/** The encoded value of `StagePassword`, written out: the password as the setting holds it. */
 export declare namespace StagePassword {
+  /**
+   * The text supplied by the stage sign-in setting before it is redacted in code.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -90,13 +97,19 @@ const OptionalStagePassword = optionalSecret({
   nonBlank: StagePassword.check(nonBlankCheck)
 }).pipe($I.annotate("OptionalStagePassword", { description: "The stage's password, or none for a blank setting" }))
 
-/** Codecs for the optional origin and redacted secrets read from the environment. */
+/**
+ * Codecs for the optional origin and redacted secrets read from the environment.
+ *
+ * @category constants
+ */
 export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword }
 
 /**
  * The sign-in settings. The shortest secret accepted, 32 characters, is `@beep/better-auth`'s rule. `production` is
  * the build's: a production build turns the breached-password check on and the test accounts off unless a variable
  * says otherwise.
+ *
+ * **Details**
  *
  * - `BETTER_AUTH_SECRET`: secret. Signs the session cookies; at least 32 characters (`openssl rand -base64 32`).
  *   Required in production. In development `bun run dev` writes one into `.dev.vars` when there is none.
@@ -115,7 +128,7 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  * - `SIGN_UP`: who may make an account. `open`, `closed`, or the emails that may, separated by commas. Default:
  *   closed in a production build, open in development. A value that is not `open` never opens it.
  *
- * @category settings
+ * @category constructors
  */
 export const authSettings = (build: { readonly production: boolean }) =>
   Config.all({
@@ -134,7 +147,7 @@ export const authSettings = (build: { readonly production: boolean }) =>
 /**
  * The decoded sign-in settings.
  *
- * @category settings
+ * @category models
  */
 export type AuthSettings = Config.Success<ReturnType<typeof authSettings>>
 import { withStatics } from "@beep/schema/SchemaUtils"

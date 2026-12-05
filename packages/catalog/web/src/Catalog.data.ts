@@ -10,6 +10,8 @@
  * The keys the catalog screens cache under. A confirm changes the items, the changed values, the activity and the
  * open imports; an item edit changes the items, the imports that created them (whether they can be taken back) and
  * the activity.
+ *
+ * @category constants
  */
 export const catalogKeys = {
   /** The imports nobody has confirmed yet. Staging, confirming, taking back or removing a file makes it stale. */

@@ -17,26 +17,37 @@ import { CheckFailed } from "./Cli.errors.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Standard output or standard error
+ *
+ * **Details**
+ *
  * Where a line goes: `Out` is standard output, `Err` standard error.
  *
- * @category schemas
+ * @category models
  */
 export const Stream = LiteralKit(["Out", "Err"]).pipe(
   $I.annotate("Stream", { description: "Standard output or standard error" })
 )
 
-/** The decoded value of `Stream`. */
 export type Stream = typeof Stream.Type
 
-/** The encoded value of `Stream`, written out. */
 export declare namespace Stream {
+  /**
+   * The encoded value of `Stream`, written out.
+   *
+   * @category models
+   */
   export type Encoded = "Out" | "Err"
 }
 
 /**
+ * One printed line and the stream it goes to
+ *
+ * **Details**
+ *
  * One printed line (it may hold line breaks: it is one call to print).
  *
- * @category schemas
+ * @category models
  */
 export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I.id("Line"))(
   {
@@ -46,8 +57,12 @@ export class Line extends S.Class<Line, { readonly brand: unique symbol }>($I.id
   { description: "One printed line and the stream it goes to" }
 ) {}
 
-/** The encoded value of `Line`, written out. */
 export declare namespace Line {
+  /**
+   * The encoded value of `Line`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly to: Stream.Encoded
     readonly text: string
@@ -55,9 +70,13 @@ export declare namespace Line {
 }
 
 /**
+ * The lines a rule prints and whether it failed
+ *
+ * **Details**
+ *
  * A rule's findings, rendered: the lines, and whether the rule failed.
  *
- * @category schemas
+ * @category models
  */
 export class Report extends S.Class<Report, { readonly brand: unique symbol }>($I.id("Report"))(
   {
@@ -67,25 +86,37 @@ export class Report extends S.Class<Report, { readonly brand: unique symbol }>($
   { description: "The lines a rule prints and whether it failed" }
 ) {}
 
-/** The encoded value of `Report`, written out. */
 export declare namespace Report {
+  /**
+   * The encoded value of `Report`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly lines: ReadonlyArray<Line.Encoded>
     readonly failed: boolean
   }
 }
 
-/** A line for standard output. */
+/**
+ * A line for standard output.
+ *
+ * @category constructors
+ */
 export const out = (text: string): Line => Line.make({ to: "Out", text })
 
-/** A line for standard error. */
+/**
+ * A line for standard error.
+ *
+ * @category constructors
+ */
 export const err = (text: string): Line => Line.make({ to: "Err", text })
 
 /**
  * The one renderer: a rule's findings as the lines they print, each by the rule's own `sentence`. A rule failed when
  * any of its findings goes to standard error.
  *
- * @category rendering
+ * @category formatting
  */
 export const render =
   <Finding>(sentence: (finding: Finding) => Line) =>
@@ -97,7 +128,7 @@ export const render =
 /**
  * Prints a rule's findings as the script it replaces did, and fails with `CheckFailed` when the rule failed.
  *
- * @category commands
+ * @category programs
  */
 export const emit = <Finding>(sentence: (finding: Finding) => Line) => {
   const toReport = render(sentence)

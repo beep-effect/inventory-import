@@ -10,9 +10,13 @@ import { $I } from "../../internal/identity.ts"
 import { TestAccount } from "./TestAccount.value.ts"
 
 /**
+ * The test accounts to offer and their password.
+ *
+ * **Details**
+ *
  * The test accounts a local copy offers, and the one password they share.
  *
- * @category schemas
+ * @category models
  */
 export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -29,8 +33,12 @@ export class TestAccountsOffer extends S.Opaque<TestAccountsOffer, { readonly br
   static readonly decodeEffect = S.decodeEffect(this)
 }
 
-/** The encoded value of `TestAccountsOffer`, written out. */
 export declare namespace TestAccountsOffer {
+  /**
+   * The test sign-in choices and the shared password for those accounts.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly password: string
     readonly accounts: ReadonlyArray<TestAccount.Encoded>

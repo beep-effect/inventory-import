@@ -4,6 +4,8 @@
  * `BetterAuthClientNotLoaded` when the client itself could not be fetched; a screen writes no Promise. This file is the
  * one place the client's Promises come in.
  *
+ * **Details**
+ *
  * The one thing not to break: Better Auth's client is fetched only when one of these is first run (or `preload` is),
  * never when this module loads, so the first page of an app does not carry it.
  *
@@ -108,6 +110,7 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
   /**
    * Moves the session to another organization the person belongs to; the server checks the membership. Interrupted, its
    * request is aborted, so an abandoned switch does not complete.
+   * decision: 2026-12-01-switching-organization-locks-until-the-session-answers
    */
   readonly setActiveOrganization: (organizationId: string) => Effect.Effect<void, BetterAuthRefused | NotLoaded>
 }
@@ -115,9 +118,17 @@ export interface BetterAuthClient<NotLoaded = BetterAuthClientNotLoaded> {
 /**
  * The client's calls as Effects, on a Better Auth client that `load` fetches when first needed.
  *
- * @example
- * const auth = makeBetterAuthClient(Effect.sync(() => makeBrowserClient({ baseURL: "http://localhost" })))
- * yield* auth.signIn(Credentials.make({ email: "dana@example-works.test", password: typed }))
+ * **Example** (Returning a client-load refusal to the caller)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { makeBetterAuthClient } from "@beep/better-auth/Client"
+ *
+ * const client = makeBetterAuthClient(Effect.fail("Client unavailable"))
+ * const signOutFailure = Effect.flip(client.signOut)
+ * const refusal = await Effect.runPromise(signOutFailure)
+ * refusal // => "Client unavailable"
+ * ```
  *
  * @category constructors
  */
@@ -190,9 +201,6 @@ export const makeBetterAuthClient = <NotLoaded>(
   setActiveOrganization: Effect.fn("BetterAuthClient.setActiveOrganization")(
     function* (organizationId): Effect.fn.Return<void, BetterAuthRefused | NotLoaded> {
       const client = yield* load
-      // Interrupted, the request is aborted: a switch the person abandoned (signed out, or left while it was under
-      // way) must not land after them and move the session (decisions/2026-12-01-switching-organization-locks-until-
-      // the-session-answers.md).
       return yield* asked((signal) => client.organization.setActive({ organizationId, fetchOptions: { signal } }))
     }
   )
@@ -201,8 +209,9 @@ export const makeBetterAuthClient = <NotLoaded>(
 /**
  * Better Auth for the page: at /api/auth on its own origin, its client fetched the first time it is needed. The
  * module system keeps the one copy, so asking again costs nothing.
+ * decision: 2026-12-01-every-failure-in-the-app-s-words-and-a-missing-chunk-offers-reload
  *
- * @category instances
+ * @category constants
  */
 export const betterAuthClient: BetterAuthClient = makeBetterAuthClient(
   Effect.tryPromise({

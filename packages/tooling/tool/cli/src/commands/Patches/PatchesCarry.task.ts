@@ -1,6 +1,8 @@
 /**
  * `patches carry`: what a re-pin does with the patches of a package kept as a file (docs/patches.md).
  *
+ * **Details**
+ *
  * A re-pin gives a kept package another file, whose name carries the new commit. The patches made for the old file
  * are then for a resolution nothing installs: bun warns once and installs the package unpatched. So the re-pin
  * calls this after it has pointed the root's `overrides` at the new files and before it installs:
@@ -36,9 +38,13 @@ const from = S.String.pipe(S.annotateKey({ description: "The kept file the patch
 const to = S.String.pipe(S.annotateKey({ description: "The kept file the package is redirected to now" }))
 
 /**
+ * A package's patches carried to its new kept file
+ *
+ * **Details**
+ *
  * What `patches carry` did with each package's patches: carried them, stopped on one, or had nothing to do.
  *
- * @category schemas
+ * @category models
  */
 export const PatchesCarryFinding = S.TaggedUnion({
   Nothing: {},
@@ -79,23 +85,47 @@ export const PatchesCarryFinding = S.TaggedUnion({
   }))
 )
 
-/**
- * The decoded value of `PatchesCarryFinding`.
- *
- * @category models
- */
 export type PatchesCarryFinding = typeof PatchesCarryFinding.Type
 
-/** `PatchesCarryFinding` as it is written, and each of its cases. */
 export declare namespace PatchesCarryFinding {
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Nothing"`.
+   *
+   * @category models
+   */
   export type Nothing = Extract<PatchesCarryFinding, { readonly _tag: "Nothing" }>
+  /**
+   * The wire representation of the `Nothing` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Nothing {
+    /**
+     * The `Nothing` case of `PatchesCarryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Nothing"
     }
   }
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Carried"`.
+   *
+   * @category models
+   */
   export type Carried = Extract<PatchesCarryFinding, { readonly _tag: "Carried" }>
+  /**
+   * The wire representation of the `Carried` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Carried {
+    /**
+     * The `Carried` case of `PatchesCarryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Carried"
       readonly folder: string
@@ -104,8 +134,23 @@ export declare namespace PatchesCarryFinding {
       readonly to: string
     }
   }
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Stopped"`.
+   *
+   * @category models
+   */
   export type Stopped = Extract<PatchesCarryFinding, { readonly _tag: "Stopped" }>
+  /**
+   * The wire representation of the `Stopped` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Stopped {
+    /**
+     * The `Stopped` case of `PatchesCarryFinding` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Stopped"
       readonly patch: string
@@ -114,13 +159,33 @@ export declare namespace PatchesCarryFinding {
       readonly said: string
     }
   }
+  /**
+   * Narrows `PatchesCarryFinding` to records whose `_tag` is `"Unread"`. Read the decoded payload from `folder`.
+   *
+   * @category models
+   */
   export type Unread = Extract<PatchesCarryFinding, { readonly _tag: "Unread" }>
+  /**
+   * The wire representation of the `Unread` case of `PatchesCarryFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
   export namespace Unread {
+    /**
+     * The `Unread` case of `PatchesCarryFinding` in its serialized form, with `folder`.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Unread"
       readonly folder: string
     }
   }
+  /**
+   * The encoded form accepted by the `PatchesCarryFinding` schema.
+   *
+   * @category models
+   */
   export type Encoded = Nothing.Encoded | Carried.Encoded | Stopped.Encoded | Unread.Encoded
 }
 
@@ -144,7 +209,7 @@ interface Judged {
  * Carries the patches of every kept package whose file has changed, or stops on the first patch that does not
  * apply to the new file. Nothing is written unless every package's patches apply.
  *
- * @category rules
+ * @category programs
  */
 export const patchesCarry = Effect.fn("PatchesCarry.patchesCarry")(function* (): Effect.fn.Return<
   ReadonlyArray<PatchesCarryFinding>,

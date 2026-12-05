@@ -30,6 +30,10 @@ const SidebarPreference = S.String.pipe(
     }))
   )
 
-/** Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled. */
+/**
+ * Whether the sidebar was left open last time. The sidebar writes this cookie itself when it is toggled.
+ *
+ * @category predicates
+ */
 export const sidebarWasOpen = (): boolean =>
   Result.getOrThrowWith(SidebarPreference.decodeResult(document.cookie), identity)

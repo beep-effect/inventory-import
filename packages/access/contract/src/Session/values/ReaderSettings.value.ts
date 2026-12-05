@@ -4,8 +4,10 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -21,7 +23,15 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
-/** The spelling of a named time zone. Some Intl implementations accept numeric offsets too. */
+/**
+ * A named time zone resolved from its bounded IANA spelling
+ *
+ * **Details**
+ *
+ * The spelling of a named time zone. Some Intl implementations accept numeric offsets too.
+ *
+ * @category models
+ */
 export const ZoneName = S.String.check(S.isMaxLength(64))
   .check(S.isPattern(/^[A-Za-z][A-Za-z0-9_+/-]*$/))
   .pipe(
@@ -41,6 +51,11 @@ export const ZoneName = S.String.check(S.isMaxLength(64))
   )
 export type ZoneName = typeof ZoneName.Type
 export declare namespace ZoneName {
+  /**
+   * The time-zone name written as text.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -73,7 +88,15 @@ type ReaderRequestSettings = {
   readonly browserZone: string | undefined
 }
 
-/** The preferences as stored. A null column leaves its choice to the next source. */
+/**
+ * The stored settings used to resolve a reader
+ *
+ * **Details**
+ *
+ * The preferences as stored. A null column leaves its choice to the next source.
+ *
+ * @category models
+ */
 export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: unique symbol }>()(
   S.Struct({
     language: Shipped.pipe(S.annotateKey({ description: "The person's saved language" }), S.OptionFromNullOr),
@@ -102,6 +125,11 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
   static readonly decodeEffect = S.decodeEffect(this)
 }
 export declare namespace ReaderSettings {
+  /**
+   * The selected language, default language and time zone. An unset setting is null.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly language: Shipped.Encoded | null
     readonly defaultLanguage: Shipped.Encoded | null
@@ -141,53 +169,43 @@ const rangePattern =
 /** Bound the ASCII header before splitting or decoding any ranges. */
 const withinLanguageBudget = S.is(S.String.check(S.isMaxLength(1024)))
 const mexicanRange = normalizedRange.decodeOption(readerTags.mexicanSpanish)
+const specificityFor =
+  (shipped: Shipped) =>
+  (tag: string): number => {
+    const target = O.exists(mexicanRange, (range) => tag === range || Str.startsWith(tag, `${range}-`))
+      ? readerTags.mexicanSpanish
+      : Str.split(tag, "-")[0]
+    if (target === shipped) return 2
+    if (shipped === readerTags.mexicanSpanish && tag === readerTags.spanish) return 1
+    return tag === "*" ? 0 : -1
+  }
+
 const negotiated = (header: string | null | undefined): O.Option<Shipped> => {
   if (!withinLanguageBudget(header)) return O.none()
   const parts = Str.split(header, ",")
   if (parts.length > 32) return O.none()
-  const ranges: Array<LanguageRange> = []
-  for (const part of parts) {
-    const match = Str.match(part, rangePattern)
-    if (O.isNone(match)) return O.none()
-    const range = LanguageRange.decodeUnknownOption({
-      tag: match.value[1],
-      ...R.getSomes({ weight: O.fromUndefinedOr(match.value[2]) })
+  const ranges = O.all(
+    Iterable.map(parts, (part) =>
+      O.flatMap(Str.match(part, rangePattern), (match) =>
+        LanguageRange.decodeUnknownOption({
+          tag: match[1],
+          ...R.getSomes({ weight: O.fromUndefinedOr(match[2]) })
+        })
+      )
+    )
+  )
+  if (O.isNone(ranges)) return O.none()
+  return A.reduce(Shipped.literals, { language: O.none<Shipped>(), weight: 0, index: Infinity }, (best, shipped) => {
+    const preference = A.reduce(ranges.value, { specificity: -1, weight: 0, index: 0 }, (current, range, index) => {
+      const specificity = specificityFor(shipped)(range.tag)
+      return specificity > current.specificity ||
+        (specificity >= 0 && specificity === current.specificity && range.weight > current.weight)
+        ? { specificity, weight: range.weight, index }
+        : current
     })
-    if (O.isNone(range)) return O.none()
-    ranges.push(range.value)
-  }
-  let best = O.none<Shipped>()
-  let highest = 0
-  let earliest = Infinity
-  for (const shipped of Shipped.literals) {
-    let specificity = -1
-    let weight = 0
-    let index = 0
-    for (const [position, range] of ranges.entries()) {
-      const tag = range.tag
-      const base = Str.split(tag, "-")[0]
-      const target = O.exists(mexicanRange, (range) => tag === range || Str.startsWith(tag, `${range}-`))
-        ? readerTags.mexicanSpanish
-        : base
-      const match =
-        target === shipped
-          ? 2
-          : shipped === readerTags.mexicanSpanish && tag === readerTags.spanish
-            ? 1
-            : tag === "*"
-              ? 0
-              : -1
-      if (match > specificity || (match >= 0 && match === specificity && range.weight > weight)) {
-        specificity = match
-        weight = range.weight
-        index = position
-      }
-    }
-    if (weight > 0 && (weight > highest || (weight === highest && index < earliest))) {
-      best = O.some(shipped)
-      highest = weight
-      earliest = index
-    }
-  }
-  return best
+    return preference.weight > 0 &&
+      (preference.weight > best.weight || (preference.weight === best.weight && preference.index < best.index))
+      ? { language: O.some(shipped), weight: preference.weight, index: preference.index }
+      : best
+  }).language
 }

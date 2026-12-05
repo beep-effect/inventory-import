@@ -6,7 +6,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -27,7 +26,7 @@ import {
 } from "@beep/agent-record-model/ReplayCandidate"
 
 import type { IngestBindings } from "./bucket.ts"
-import { authorizeCredential } from "./bucket.ts"
+import { authorizeCredential, listKeys } from "./bucket.ts"
 
 const failed = () => HttpApiError.InternalServerError.make({})
 
@@ -63,17 +62,7 @@ export const loopHandlers = (env: IngestBindings) => {
   const listAll = Effect.fn("loop.listAll")(function* (
     prefix: string
   ): Effect.fn.Return<ReadonlyArray<string>, HttpApiError.InternalServerError> {
-    const keys: Array<string> = []
-    let cursor = O.none<string>()
-    do {
-      const page = yield* Effect.tryPromise({
-        try: () => bucket.list({ prefix, ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
-        catch: failed
-      })
-      keys.push(...A.map(page.objects, (object) => object.key))
-      cursor = page.truncated ? O.some(page.cursor) : O.none()
-    } while (O.isSome(cursor))
-    return keys
+    return yield* listKeys({ bucket, prefix })
   })
   return HttpApiBuilder.group(IngestApi, "loop", (handlers) =>
     handlers

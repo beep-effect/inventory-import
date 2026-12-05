@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -27,7 +28,7 @@ import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { choiceOf } from "./Choice.rules.ts"
 import { confirmations } from "./Confirmation.rules.ts"
 import { frozenPath, inventory, irregularSentence } from "./Decisions.check.ts"
-import type { Entry } from "./Decisions.rules.ts"
+import type { DecisionEntry } from "./Decisions.rules.ts"
 import {
   baseName,
   decisionOf,
@@ -41,6 +42,7 @@ import {
   rowEntry,
   slugOf
 } from "./Decisions.rules.ts"
+import type { Linked } from "./Decisions.schema.ts"
 import { ChoiceKey, ChoiceRow, DecisionState, Frozen, MoveFinding, agreementOf, isOffered } from "./Decisions.schema.ts"
 import { freeze, freezeSentence } from "./Freeze.check.ts"
 import { linkedOf, stateOf } from "./Supersession.rules.ts"
@@ -48,9 +50,16 @@ import { linkedOf, stateOf } from "./Supersession.rules.ts"
 /**
  * A packet's decisions folder: `<packet>/decisions`, or the root's own `decisions` when the packet named is it.
  *
- * @example decisionsFolderOf("explorations/knowledge-format") // "explorations/knowledge-format/decisions"
- * @example decisionsFolderOf("decisions") // "decisions"
- * @category rules
+ * **Example** (Locating an exploration’s decision directory)
+ *
+ * ```ts
+ * import { decisionsFolderOf } from "./Decisions.task.ts"
+ *
+ * decisionsFolderOf("explorations/knowledge-format") // => "explorations/knowledge-format/decisions"
+ * decisionsFolderOf("decisions") // => "decisions"
+ * ```
+ *
+ * @category converting
  */
 export const decisionsFolderOf = (packet: string): string => (packet === "decisions" ? packet : `${packet}/decisions`)
 
@@ -58,7 +67,7 @@ export const decisionsFolderOf = (packet: string): string => (packet === "decisi
  * The decisions of the packets named (all of them when none is), a folder at a time: each with its date, its state
  * and its title, oldest first.
  *
- * @category tasks
+ * @category programs
  */
 export const listDecisions = Effect.fn("Decisions.list")(function* (
   packets: ReadonlyArray<string>
@@ -153,7 +162,11 @@ const reportsDelegation = (text: string): boolean => {
   )
 }
 
-/** Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets. */
+/**
+ * Print delegated answers with the decisions that confirm them, including confirmations outside the requested packets.
+ *
+ * @category programs
+ */
 export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* (
   packets: ReadonlyArray<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
@@ -170,19 +183,17 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
   )
   const { byTarget } = confirmations(linked)
   const wanted = wantedFolders(packets)
-  const unconfirmed = A.empty<string>()
-  const confirmed = A.empty<string>()
-  const confirmedLegacy = A.empty<string>()
-  const legacy = A.empty<string>()
   const bodies = R.fromEntries(A.map(files, ({ file, text }) => [file, text] as const))
-  for (const one of linked) {
-    if (
-      !O.contains(one.type, "Decision") ||
-      (A.isReadonlyArrayNonEmpty(packets) && !A.contains(wanted, folderOf(one.file)))
-    )
-      continue
+  const sections = [
+    ["Unconfirmed", "Unconfirmed delegated choices"],
+    ["Confirmed", "Confirmed delegated choices"],
+    ["ConfirmedLegacy", "Confirmed choices without who-chose fields"],
+    ["Legacy", "Cannot tell who chose from fields; legacy evidence of delegation"]
+  ] as const
+  type Section = (typeof sections)[number][0]
+  const witnessesFor = (file: string) => {
     const edges = A.filter(
-      O.getOrElse(R.get(byTarget, one.file), () => []),
+      O.getOrElse(R.get(byTarget, file), () => []),
       (edge) => !A.some(refused, (finding) => finding.file === edge.by)
     )
     const active = A.filter(edges, (edge) => !edge.superseded)
@@ -193,32 +204,43 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
     const previously = A.isReadonlyArrayNonEmpty(former)
       ? `  formerly confirmed by superseded decision ${A.join(former, ", ")}`
       : ""
-    const { choice } = choiceOf(one.fields)
-    if (O.contains(choice.chose, "orchestrator")) {
-      const line = `  ${one.file}  ${typeof one.fields.title === "string" ? one.fields.title : baseName(one.file)}  ${typeof one.fields.date === "string" ? one.fields.date : "(not said)"}  answer: ${O.getOrElse(choice.answer, () => "(not said)")}${witness}${previously}`
-      if (A.isReadonlyArrayNonEmpty(by)) confirmed.push(line)
-      else unconfirmed.push(line)
-    } else if (!A.some(ChoiceKey.literals, (key) => R.has(one.fields, key))) {
-      if (A.isReadonlyArrayNonEmpty(by)) {
-        confirmedLegacy.push(`  ${one.file}${witness}${previously}`)
-        continue
-      }
-      if (A.isReadonlyArrayNonEmpty(former) || O.exists(R.get(bodies, one.file), reportsDelegation))
-        legacy.push(`  ${one.file}${previously}`)
-    }
+    return { by, former, witness, previously }
   }
-  return A.flatten([
-    A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
-    A.map(refused, (finding) => `Skipped confirmation: ${freezeSentence(finding).text}`),
-    [`Unconfirmed delegated choices (${unconfirmed.length}):`],
-    unconfirmed,
-    [`Confirmed delegated choices (${confirmed.length}):`],
-    confirmed,
-    [`Confirmed choices without who-chose fields (${confirmedLegacy.length}):`],
-    confirmedLegacy,
-    [`Cannot tell who chose from fields; legacy evidence of delegation (${legacy.length}):`],
-    legacy
-  ])
+  const inReport = (one: Linked) =>
+    O.contains(one.type, "Decision") && (A.isReadonlyArrayEmpty(packets) || A.contains(wanted, folderOf(one.file)))
+  const titleAndDate = (one: Linked) => {
+    const title = typeof one.fields.title === "string" ? one.fields.title : baseName(one.file)
+    const date = typeof one.fields.date === "string" ? one.fields.date : "(not said)"
+    return `${title}  ${date}`
+  }
+  const grouped = Iterable.groupBy(
+    Iterable.flatMap(
+      Iterable.filter(linked, inReport),
+      (one): ReadonlyArray<{ readonly section: Section; readonly line: string }> => {
+        const { by, former, witness, previously } = witnessesFor(one.file)
+        const { choice } = choiceOf(one.fields)
+        if (O.contains(choice.chose, "orchestrator")) {
+          const line = `  ${one.file}  ${titleAndDate(one)}  answer: ${O.getOrElse(choice.answer, () => "(not said)")}${witness}${previously}`
+          return [{ section: A.isReadonlyArrayNonEmpty(by) ? "Confirmed" : "Unconfirmed", line }]
+        }
+        if (A.some(ChoiceKey.literals, (key) => R.has(one.fields, key))) return []
+        if (A.isReadonlyArrayNonEmpty(by))
+          return [{ section: "ConfirmedLegacy", line: `  ${one.file}${witness}${previously}` }]
+        if (A.isReadonlyArrayNonEmpty(former) || O.exists(R.get(bodies, one.file), reportsDelegation))
+          return [{ section: "Legacy", line: `  ${one.file}${previously}` }]
+        return []
+      }
+    ),
+    (row) => row.section
+  )
+  return [
+    ...A.map(irregular, (path) => `Skipped ${irregularSentence(path)}`),
+    ...A.map(refused, (finding) => `Skipped confirmation: ${freezeSentence(finding).text}`),
+    ...A.flatMap(sections, ([section, heading]) => {
+      const lines = A.map(grouped[section] ?? [], (row) => row.line)
+      return [`${heading} (${lines.length}):`, ...lines]
+    })
+  ]
 })
 
 /**
@@ -227,7 +249,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
  * many it cannot tell, each file listed (a decision without the fields, as every one written before them is); then how
  * many agree. An open decision has no answer yet and is only counted. Agreement is `agreementOf`'s.
  *
- * @category tasks
+ * @category programs
  */
 export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
   packets: ReadonlyArray<string>
@@ -284,7 +306,7 @@ export const listAgainst = Effect.fn("Decisions.listAgainst")(function* (
 /**
  * The line each finding of a move prints.
  *
- * @category rendering
+ * @category formatting
  */
 export const moveSentence: (finding: MoveFinding) => Line = MoveFinding.match({
   Moved: ({ from, to }) => out(`decisions move  ${from}: an entry is now ${to}`),
@@ -320,7 +342,7 @@ const freeName = Effect.fn("Decisions.freeName")(function* (wanted: {
  * Moves what this branch added to each frozen log into files of the folder beside it, word for word, and puts the log
  * back as `base` has it. A log this branch changed in any other way is left alone and named.
  *
- * @category tasks
+ * @category programs
  */
 export const moveDecisions = Effect.fn("Decisions.move")(function* (
   base: string
@@ -370,7 +392,7 @@ export const moveDecisions = Effect.fn("Decisions.move")(function* (
     const type = logEntriesOf(log).type
     const moved = yield* Effect.forEach(
       entries,
-      Effect.fnUntraced(function* (entry: Entry): Effect.fn.Return<MoveFinding, RepoError, Repo> {
+      Effect.fnUntraced(function* (entry: DecisionEntry): Effect.fn.Return<MoveFinding, RepoError, Repo> {
         const date = O.getOrElse(entry.date, () => today)
         const to = yield* freeName({ folder, stem: `${date}-${slugOf(entry.title)}` })
         yield* repo.write(repo.join(repo.root, to), fileText({ entry, date, type }))

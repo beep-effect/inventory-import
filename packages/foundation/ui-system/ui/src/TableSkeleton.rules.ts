@@ -19,7 +19,11 @@ export const frameColumnOf = (input: SkeletonColumn.Encoded) => {
   return { ...R.getSomes({ label }), ...R.getSomes({ width }), ...R.getSomes({ align }) }
 }
 
-/** Columns for a table whose page has not loaded yet, read: the first 240 pixels, the next 120, the last the rest. */
+/**
+ * Columns for a table whose page has not loaded yet, read: the first 240 pixels, the next 120, the last the rest.
+ *
+ * @category constructors
+ */
 export const loadingColumns = (count: number): ReadonlyArray<SkeletonColumn> =>
   count >= 1
     ? A.makeBy(count, (index) =>
@@ -31,6 +35,10 @@ export const loadingColumns = (count: number): ReadonlyArray<SkeletonColumn> =>
       )
     : []
 
-/** Columns for a table whose page has not loaded yet: widths only, as many as such a table usually has. */
+/**
+ * Columns for a table whose page has not loaded yet: widths only, as many as such a table usually has.
+ *
+ * @category converting
+ */
 export const someColumns = (count: number): ReadonlyArray<SkeletonColumn.Encoded> =>
   A.map(loadingColumns(count), (column) => Result.getOrThrowWith(SkeletonColumn.encodeResult(column), identity))

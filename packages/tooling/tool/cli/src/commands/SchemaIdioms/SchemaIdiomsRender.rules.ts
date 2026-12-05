@@ -25,14 +25,14 @@ import { SchemaIdiomsLookupTopic, SchemaIndexEntry, SchemaIndexSlice } from "./S
 /**
  * Directory, relative to the repository root, that holds the generated slices.
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_INDEX_DIRECTORY = ".agents/skills/schema-first-development/references/schema-index"
 
 /**
  * Most hints one message lists before it summarises the rest.
  *
- * @category configuration
+ * @category constants
  */
 export const SCHEMA_IDIOM_HINT_LIMIT = 8
 
@@ -96,8 +96,13 @@ const byKindThenName: Order.Order<SchemaIndexEntry> = Order.combine(
  * Shorten type text for one index line: a single-member object type reads as
  * `has .member`, and text over 60 characters is cut with an ellipsis.
  *
- * @param text - Normalized checker type text.
- * @returns At most 60 characters of text for one index line.
+ * **Details**
+ *
+ * `text` — Normalized checker type text.
+ *
+ * Returns at most 60 characters of text for one index line.
+ *
+ *
  * @category formatting
  */
 export const shortTypeText = (text: string): string => {
@@ -116,8 +121,13 @@ const wireSlice = (encoded: string): O.Option<SchemaIndexSlice> =>
  * The slice an index entry renders into, or none for a combinator outside the
  * schema-taking categories.
  *
- * @param entry - One index entry.
- * @returns The slice that lists it.
+ * **Details**
+ *
+ * `entry` — One index entry.
+ *
+ * Returns the slice that lists it.
+ *
+ *
  * @category formatting
  */
 export const sliceOfEntry = (entry: SchemaIndexEntry): O.Option<SchemaIndexSlice> =>
@@ -208,8 +218,13 @@ const readmeFile: {
  * Render the index into its slice files and a README, in a fixed order with
  * no timestamps or paths.
  *
- * @param index - The extracted index.
- * @returns The eight slices, then `README.md`.
+ * **Details**
+ *
+ * `index` — The extracted index.
+ *
+ * Returns the eight slices, then `README.md`.
+ *
+ *
  * @category formatting
  */
 export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomIndexFile> => {
@@ -232,8 +247,13 @@ export const renderSchemaIndexFiles = (index: SchemaIndex): ReadonlyArray<IdiomI
 /**
  * The slice file a `beep schema-idioms lookup` topic prints.
  *
- * @param topic - A wire type or a role topic.
- * @returns The slice file name inside {@link SCHEMA_INDEX_DIRECTORY}.
+ * **Details**
+ *
+ * `topic` — A wire type or a role topic.
+ *
+ * Returns the slice file name inside {@link SCHEMA_INDEX_DIRECTORY}.
+ *
+ *
  * @category formatting
  */
 export const lookupSliceFile = (topic: SchemaIdiomsLookupTopic): string =>
@@ -267,8 +287,13 @@ const hintLine = (hint: SchemaIdiomHint): string => {
  * {@link SCHEMA_IDIOM_HINT_LIMIT} hint lines, an "and N more" line when
  * capped, and the lookup command for each wire type involved.
  *
- * @param hints - Hints in line order; only the first {@link SCHEMA_IDIOM_HINT_LIMIT} are listed.
- * @returns Newline-joined text: the advisory header, the hint lines and one lookup command per wire type.
+ * **Details**
+ *
+ * `hints` — Hints in line order; only the first {@link SCHEMA_IDIOM_HINT_LIMIT} are listed.
+ *
+ * Returns newline-joined text: the advisory header, the hint lines and one lookup command per wire type.
+ *
+ *
  * @category formatting
  */
 export const renderSchemaIdiomHintMessage = (hints: A.NonEmptyReadonlyArray<SchemaIdiomHint>): string => {
@@ -292,8 +317,13 @@ export const renderSchemaIdiomHintMessage = (hints: A.NonEmptyReadonlyArray<Sche
 /**
  * Render hints as the advisory message, or none when there are no hints.
  *
- * @param hints - Hints in line order.
- * @returns The message of {@link renderSchemaIdiomHintMessage}, or none.
+ * **Details**
+ *
+ * `hints` — Hints in line order.
+ *
+ * Returns the message of {@link renderSchemaIdiomHintMessage}, or none.
+ *
+ *
  * @category formatting
  */
 export const renderSchemaIdiomHints = (hints: ReadonlyArray<SchemaIdiomHint>): O.Option<string> =>

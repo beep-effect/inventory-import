@@ -3,6 +3,8 @@
  * a committed text differs from the projected one; the triples a text holds and the writer was not given, and the
  * other way round; and every statement of a file that is outside what that file may hold.
  *
+ * **Details**
+ *
  * Do not break: gate 3's two lists per file are its own, written here and not taken from the projector's order of
  * predicates, so a predicate or a type the projector starts to write is refused until it is added here on purpose.
  * The lists hold no sameness, no key, no inverse, no characteristic and no restriction: those are the constructs by
@@ -34,14 +36,25 @@ import { ontologyIri, taxonomyIri, term, w3 } from "./Project.rules.ts"
 import { ParsedNode, ParsedTriple } from "./Turtle.rules.ts"
 import { $I } from "./internal/identity.ts"
 
-/** Which of the three generated files a text is: each has its own lists. */
+/**
+ * Which generated file a text is
+ *
+ * **Details**
+ *
+ * Which of the three generated files a text is: each has its own lists.
+ *
+ * @category models
+ */
 export const FileKind = LiteralKit(["Owl", "Skos", "Graph"]).pipe(
   $I.annotate("FileKind", { description: "Which generated file a text is" })
 )
-/** Runtime type of {@link FileKind}. */
 export type FileKind = typeof FileKind.Type
-/** `FileKind` on the wire. */
 export declare namespace FileKind {
+  /**
+   * `FileKind` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Owl" | "Skos" | "Graph"
 }
 
@@ -49,7 +62,15 @@ export declare namespace FileKind {
 // Gate 1, byte-compare
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The first line at which two texts differ, counted from one, with each text's line there. */
+/**
+ * The first line at which two texts differ
+ *
+ * **Details**
+ *
+ * The first line at which two texts differ, counted from one, with each text's line there.
+ *
+ * @category models
+ */
 export class Difference extends S.Opaque<Difference, { readonly brand: unique symbol }>()(
   S.Struct({
     line: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The line's number, from one" })),
@@ -61,8 +82,12 @@ export class Difference extends S.Opaque<Difference, { readonly brand: unique sy
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
 }
-/** `Difference` on the wire. */
 export declare namespace Difference {
+  /**
+   * `Difference` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly line: number
     readonly projected: string
@@ -74,10 +99,34 @@ export declare namespace Difference {
  * Gate 1: none when the committed text is the projected one byte for byte, else the first line that differs. A text
  * that ends without its final newline, or with one more, differs at that line.
  *
- * @example firstDifference(projected, committed) // None when equal
+ * @category getters
  */
 export const firstDifference: {
+  /**
+   * Data-last. Comparing identical texts.
+   *
+   * **Example** (Comparing identical texts)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { firstDifference } from "./Constructs.rules.ts"
+   *
+   * firstDifference("one\ntwo")("one\ntwo") // => O.none()
+   * ```
+   */
   (committed: string): (projected: string) => O.Option<Difference>
+  /**
+   * Data-first. Comparing identical texts.
+   *
+   * **Example** (Comparing identical texts)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import { firstDifference } from "./Constructs.rules.ts"
+   *
+   * firstDifference("one\ntwo", "one\ntwo") // => O.none()
+   * ```
+   */
   (projected: string, committed: string): O.Option<Difference>
 } = dual(2, (projected: string, committed: string): O.Option<Difference> => {
   if (projected === committed) {
@@ -105,10 +154,38 @@ export const firstDifference: {
  * What gate 1 tells the person who changed a term: the file, the first line that differs, and the command that
  * writes the files again.
  *
- * @example differenceSentence("generated/inventory.owl.ttl", difference) // "… differs at line 51 …"
+ * @category formatting
  */
 export const differenceSentence: {
+  /**
+   * Data-last. Reporting the first differing line.
+   *
+   * **Example** (Reporting the first differing line)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import { Difference, differenceSentence } from "./Constructs.rules.ts"
+   *
+   * const difference = Difference.make({ line: 51, committed: "old", projected: "new" })
+   * const report = differenceSentence(difference)("generated/inventory.owl.ttl")
+   * Str.includes("at line 51")(report) // => true
+   * ```
+   */
   (difference: Difference): (path: string) => string
+  /**
+   * Data-first. Reporting the first differing line.
+   *
+   * **Example** (Reporting the first differing line)
+   *
+   * ```ts
+   * import * as Str from "effect/String"
+   * import { Difference, differenceSentence } from "./Constructs.rules.ts"
+   *
+   * const difference = Difference.make({ line: 51, committed: "old", projected: "new" })
+   * const report = differenceSentence("generated/inventory.owl.ttl", difference)
+   * Str.includes("at line 51")(report) // => true
+   * ```
+   */
   (path: string, difference: Difference): string
 } = dual(
   2,
@@ -120,7 +197,15 @@ export const differenceSentence: {
 // Gate 2, re-parse
 // ---------------------------------------------------------------------------------------------------------------
 
-/** How a text read back differs from what the writer was given, each triple as its line. */
+/**
+ * How a text read back differs from what was written
+ *
+ * **Details**
+ *
+ * How a text read back differs from what the writer was given, each triple as its line.
+ *
+ * @category models
+ */
 export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }>()(
   S.Struct({
     missing: S.Array(S.String.annotateKey({ description: "One missing triple as a line" })).pipe(
@@ -131,8 +216,12 @@ export class Reparse extends S.Opaque<Reparse, { readonly brand: unique symbol }
     )
   }).pipe($I.annotate("Reparse", { description: "How a text read back differs from what was written" }))
 ) {}
-/** `Reparse` on the wire. */
 export declare namespace Reparse {
+  /**
+   * `Reparse` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly missing: ReadonlyArray<string>
     readonly extra: ReadonlyArray<string>
@@ -143,10 +232,38 @@ export declare namespace Reparse {
  * Gate 2: the triples a text holds, read back, against the triples the writer was given. Both lists are empty when
  * the round trip holds.
  *
- * @example reparse(given, readBack) // { missing: [], extra: [] }
+ * @category getters
  */
 export const reparse: {
+  /**
+   * Data-last. Checking a successful round trip.
+   *
+   * **Example** (Checking a successful round trip)
+   *
+   * ```ts
+   * import { reparse } from "./Constructs.rules.ts"
+   * import { link } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * const result = reparse([triple])([triple])
+   * result.missing.length + result.extra.length // => 0
+   * ```
+   */
   (readBack: ReadonlyArray<Triple>): (given: ReadonlyArray<Triple>) => Reparse
+  /**
+   * Data-first. Checking a successful round trip.
+   *
+   * **Example** (Checking a successful round trip)
+   *
+   * ```ts
+   * import { reparse } from "./Constructs.rules.ts"
+   * import { link } from "./Graph.schema.ts"
+   *
+   * const triple = link("https://example.org/member", "https://example.org/membershipIn", "https://example.org/tenant")
+   * const result = reparse([triple], [triple])
+   * result.missing.length + result.extra.length // => 0
+   * ```
+   */
   (given: ReadonlyArray<Triple>, readBack: ReadonlyArray<Triple>): Reparse
 } = dual(2, (given: ReadonlyArray<Triple>, readBack: ReadonlyArray<Triple>): Reparse => {
   const written = A.dedupe(A.map(given, Triple.lineOf))
@@ -158,18 +275,37 @@ export const reparse: {
 // Gate 3, forbidden constructs and the namespace guard
 // ---------------------------------------------------------------------------------------------------------------
 
-/** What gate 3 holds a statement to: the predicate list, the type list, the namespace guard, or no blank node. */
+/**
+ * The list or guard of gate 3 a statement is outside
+ *
+ * **Details**
+ *
+ * What gate 3 holds a statement to: the predicate list, the type list, the namespace guard, or no blank node.
+ *
+ * @category models
+ */
 export const ConstructRule = LiteralKit(["Predicate", "Type", "Namespace", "Blank"]).pipe(
   $I.annotate("ConstructRule", { description: "The list or guard of gate 3 a statement is outside" })
 )
-/** Runtime type of {@link ConstructRule}. */
 export type ConstructRule = typeof ConstructRule.Type
-/** `ConstructRule` on the wire. */
 export declare namespace ConstructRule {
+  /**
+   * `ConstructRule` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Predicate" | "Type" | "Namespace" | "Blank"
 }
 
-/** One statement a file may not hold: which list or guard refuses it, and the IRI or node it refuses. */
+/**
+ * One statement a generated file may not hold
+ *
+ * **Details**
+ *
+ * One statement a file may not hold: which list or guard refuses it, and the IRI or node it refuses.
+ *
+ * @category models
+ */
 export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly brand: unique symbol }>()(
   S.Struct({
     rule: ConstructRule.pipe(S.annotateKey({ description: "The list or guard that refuses it" })),
@@ -177,8 +313,12 @@ export class ConstructFinding extends S.Opaque<ConstructFinding, { readonly bran
     detail: S.String.pipe(S.annotateKey({ description: "What is wrong, in one sentence" }))
   }).pipe($I.annotate("ConstructFinding", { description: "One statement a generated file may not hold" }))
 ) {}
-/** `ConstructFinding` on the wire. */
 export declare namespace ConstructFinding {
+  /**
+   * `ConstructFinding` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly rule: ConstructRule.Encoded
     readonly about: string
@@ -186,7 +326,15 @@ export declare namespace ConstructFinding {
   }
 }
 
-/** What gate 3 reads beside the statements: the decoded vocabulary. */
+/**
+ * The parsed file and vocabulary inspected by gate 3
+ *
+ * **Details**
+ *
+ * What gate 3 reads beside the statements: the decoded vocabulary.
+ *
+ * @category models
+ */
 export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: FileKind.pipe(S.annotateKey({ description: "Which generated file is inspected" })),
@@ -198,8 +346,12 @@ export class ConstructInput extends S.Opaque<ConstructInput, { readonly brand: u
     ).pipe(S.annotateKey({ description: "Statements of the parsed file" }))
   }).pipe($I.annotate("ConstructInput", { description: "The parsed file and vocabulary inspected by gate 3" }))
 ) {}
-/** `ConstructInput` on the wire. */
 export declare namespace ConstructInput {
+  /**
+   * `ConstructInput` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: FileKind.Encoded
     readonly vocabulary: Vocabulary.Encoded
@@ -307,7 +459,22 @@ const termsOf = (vocabulary: Vocabulary): ReadonlyArray<string> => [
  * Gate 3: every statement of one file that is outside its predicate list, its type list or the namespace guard, and
  * every blank node. None when the file holds only what it may.
  *
- * @example constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements })) // []
+ * **Example** (Checking the statements in an OWL file)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { threadContext } from "./Thread.rules.ts"
+ * import { ConstructInput, constructFindings } from "./Constructs.rules.ts"
+ * import { generatedFiles } from "./Generated.data.ts"
+ * import { parseTurtle } from "./Turtle.rules.ts"
+ *
+ * const { vocabulary } = await Effect.runPromise(threadContext)
+ * const [owl] = await Effect.runPromise(generatedFiles())
+ * const statements = await Effect.runPromise(parseTurtle(vocabulary.base, owl.text))
+ * constructFindings(ConstructInput.make({ kind: "Owl", vocabulary, statements })).length // => 0
+ * ```
+ *
+ * @category getters
  */
 export const constructFindings = (input: ConstructInput): ReadonlyArray<ConstructFinding> => {
   const { kind, vocabulary, statements } = input

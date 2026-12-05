@@ -1,6 +1,6 @@
 /**
- * The host's own schemas generate only values they accept (docs/standards/schema-first.md, SF-7), and the sign-in
- * rows decode a secret or an email to a `Redacted` and a millisecond count to a moment (SF-2).
+ * The host's schemas generate only values they accept. The sign-in rows also redact secrets and email addresses
+ * and decode millisecond counts to instants.
  *
  * @packageDocumentation
  */

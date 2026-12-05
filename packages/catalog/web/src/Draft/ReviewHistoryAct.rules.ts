@@ -51,11 +51,19 @@ type ActsOptions = NonNullable<Parameters<Client["ImportActs"]["list"]>[1]>
  */
 export const reviewNoticeFromText = (text: string) => O.flatMap(ActionNoticeText.encodeOption(text), decodeActionNotice)
 
-/** The rows a recorded group decision covers, read from the text it was stored as. */
+/**
+ * The rows a recorded group decision covers, read from the text it was stored as.
+ *
+ * @category converting
+ */
 export const decodeGroupRows = (rows: GroupRows.Encoded): Effect.Effect<GroupRows, S.SchemaError> =>
   GroupRows.decodeEffect(rows)
 
-/** An import's recorded acts that match `where`, read page by page as the model pages them. */
+/**
+ * An import's recorded acts that match `where`, read page by page as the model pages them.
+ *
+ * @category converting
+ */
 export const importActs = ({
   client,
   importId,
@@ -145,7 +153,11 @@ const undo = Effect.fnUntraced(function* ({
   return O.some(QueuedReviewAct.make({ commandId, command }))
 })
 
-/** Build a history command with the place the user saw at the press. */
+/**
+ * Build a history command with the place the user saw at the press.
+ *
+ * @category programs
+ */
 export const queueHistoryPress = Effect.fnUntraced(function* (
   input: Input
 ): Effect.fn.Return<O.Option<QueuedReviewAct>, StepsError | RowUnderError | GroupReadError | S.SchemaError> {
@@ -191,7 +203,11 @@ export const queueHistoryPress = Effect.fnUntraced(function* (
   return O.some(QueuedReviewAct.make({ commandId, command }))
 })
 
-/** Read the member's recorded Undo and Redo offers in display order. */
+/**
+ * Read the member's recorded Undo and Redo offers in display order.
+ *
+ * @category programs
+ */
 export const readReviewHistory = (
   input: Pick<Input, "client" | "importId">
 ): Effect.Effect<ReviewHistory, StepsError | GroupReadError | S.SchemaError> =>

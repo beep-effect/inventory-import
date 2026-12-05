@@ -3,6 +3,8 @@
  * state under `~/.codex`, and the clone's git config. Every outside tool detection uses goes through this one
  * service, so a test stands in for all of them.
  *
+ * **Details**
+ *
  * Must not break: nothing here prints, and nothing read here is a Codex thread's `title` or `first_user_message`
  * (its raw prompt): the query selects `id`, `name`, `model` and `source` only. A file that is not there is no
  * answer, not a failure; a tool that fails or answers what does not decode is a `LookupFailed`.
@@ -51,9 +53,18 @@ class T3Lookup extends S.Opaque<T3Lookup, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("T3Lookup", { description: "A request to read a T3 thread" }))
 ) {}
 
+/**
+ * A request to read a T3 thread
+ *
+ * @category models
+ */
 export type { T3Lookup }
 
-/** Build a request with the CLI and thread identifier used by the parent walk. */
+/**
+ * Build a request with the CLI and thread identifier used by the parent walk.
+ *
+ * @category constructors
+ */
 export const t3Lookup = (input: { readonly cli: string; readonly threadId: string }): T3Lookup => T3Lookup.make(input)
 
 /**
@@ -90,7 +101,7 @@ export class SessionSources extends Context.Service<SessionSources, SessionSourc
  * has a row. It selects `id`, `name`, `model` and `source`, never `title` or `first_user_message`. `threadId` is a
  * `SessionKey` (letters, digits, `-` and `_`), so it cannot close the quoted literal.
  *
- * @category queries
+ * @category converting
  */
 export const codexRootQuery = (threadId: SessionKey): string =>
   A.join(

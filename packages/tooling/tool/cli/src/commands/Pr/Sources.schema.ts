@@ -38,6 +38,10 @@ const jsonOption =
     )
 
 /**
+ * A source of a session's title, name or model could not be read
+ *
+ * **Details**
+ *
  * A lookup of one source failed: which, and what it said. Detection says it and goes on.
  *
  * @category errors
@@ -59,12 +63,12 @@ export class LookupFailed extends S.TaggedError<LookupFailed, { readonly brand: 
       LookupFailed.make({ lookup, reason: LookupFailed.reasonLine(cause.message) })
 }
 
-/**
- * `LookupFailed` as it is written.
- *
- * @category models
- */
 export declare namespace LookupFailed {
+  /**
+   * The encoded form accepted by the `LookupFailed` schema, with `lookup`, `reason`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "LookupFailed"
     readonly lookup: string
@@ -73,9 +77,13 @@ export declare namespace LookupFailed {
 }
 
 /**
+ * A T3 thread, as far as provenance reads it
+ *
+ * **Details**
+ *
  * A T3 thread as `t3 thread show <id> --json --messages 0` prints it: its id, title, parent and model.
  *
- * @category schemas
+ * @category models
  */
 export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -89,12 +97,12 @@ export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol
   static readonly encodeOption = S.encodeOption(T3Thread)
 }
 
-/**
- * `T3Thread` as it is written.
- *
- * @category models
- */
 export declare namespace T3Thread {
+  /**
+   * The encoded form accepted by the `T3Thread` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly threadId: string
     readonly title?: string | null
@@ -104,9 +112,13 @@ export declare namespace T3Thread {
 }
 
 /**
+ * The answer of `t3 thread show --json`
+ *
+ * **Details**
+ *
  * What `t3 thread show --json` prints.
  *
- * @category schemas
+ * @category models
  */
 export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: unique symbol }>()(
   // The key is not annotated: `annotateKey` on an `S.Opaque` class rebuilds it as its plain struct, losing the class.
@@ -121,21 +133,25 @@ export class T3ThreadShow extends S.Opaque<T3ThreadShow, { readonly brand: uniqu
   )
 }
 
-/**
- * `T3ThreadShow` as it is written.
- *
- * @category models
- */
 export declare namespace T3ThreadShow {
+  /**
+   * The encoded form accepted by the `T3ThreadShow` schema, with `thread`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly thread: T3Thread.Encoded
   }
 }
 
 /**
+ * A live Claude Code session's index file
+ *
+ * **Details**
+ *
  * A live Claude Code session's index file, `~/.claude/sessions/<pid>.json`.
  *
- * @category schemas
+ * @category models
  */
 export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -152,12 +168,12 @@ export class ClaudeIndex extends S.Opaque<ClaudeIndex, { readonly brand: unique 
   )
 }
 
-/**
- * `ClaudeIndex` as it is written.
- *
- * @category models
- */
 export declare namespace ClaudeIndex {
+  /**
+   * The encoded form accepted by the `ClaudeIndex` schema, with `sessionId`, `name`, `entrypoint`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly sessionId: string
     readonly name?: string | null
@@ -166,9 +182,13 @@ export declare namespace ClaudeIndex {
 }
 
 /**
+ * A Claude Code session's title sidecar
+ *
+ * **Details**
+ *
  * A Claude Code session's title sidecar, `~/.claude/projects/<slug>/<session>/custom-title.json`.
  *
- * @category schemas
+ * @category models
  */
 export class ClaudeCustomTitle extends S.Opaque<ClaudeCustomTitle, { readonly brand: unique symbol }>()(
   S.Struct({ customTitle: S.String.pipe(S.annotateKey({ description: "The title the session was given" })) }).pipe(
@@ -182,21 +202,25 @@ export class ClaudeCustomTitle extends S.Opaque<ClaudeCustomTitle, { readonly br
   )
 }
 
-/**
- * `ClaudeCustomTitle` as it is written.
- *
- * @category models
- */
 export declare namespace ClaudeCustomTitle {
+  /**
+   * The encoded form accepted by the `ClaudeCustomTitle` schema, with `customTitle`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly customTitle: string
   }
 }
 
 /**
+ * A transcript line's kind and model
+ *
+ * **Details**
+ *
  * One line of a Claude Code transcript, as far as its model is read.
  *
- * @category schemas
+ * @category models
  */
 export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -216,12 +240,12 @@ export class ClaudeTranscriptLine extends S.Opaque<ClaudeTranscriptLine, { reado
   )
 }
 
-/**
- * `ClaudeTranscriptLine` as it is written.
- *
- * @category models
- */
 export declare namespace ClaudeTranscriptLine {
+  /**
+   * The encoded form accepted by the `ClaudeTranscriptLine` schema, with `type`, `message`, `model`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: string
     readonly message?: { readonly model?: string | null } | null
@@ -229,10 +253,14 @@ export declare namespace ClaudeTranscriptLine {
 }
 
 /**
+ * A Codex thread's row, without its prompt
+ *
+ * **Details**
+ *
  * A Codex thread at the root of its spawn chain, as `sqlite3 -json` prints the row: its id, name, model and source.
  * Its `title` and `first_user_message` columns hold the raw prompt; they are not selected, and not read if present.
  *
- * @category schemas
+ * @category models
  */
 export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -251,12 +279,12 @@ export class CodexThreadRow extends S.Opaque<CodexThreadRow, { readonly brand: u
   )
 }
 
-/**
- * `CodexThreadRow` as it is written.
- *
- * @category models
- */
 export declare namespace CodexThreadRow {
+  /**
+   * The encoded form accepted by the `CodexThreadRow` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly name?: string | null
@@ -266,9 +294,13 @@ export declare namespace CodexThreadRow {
 }
 
 /**
+ * A line of Codex's session index
+ *
+ * **Details**
+ *
  * One line of `~/.codex/session_index.jsonl`.
  *
- * @category schemas
+ * @category models
  */
 export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -284,12 +316,12 @@ export class CodexIndexLine extends S.Opaque<CodexIndexLine, { readonly brand: u
   )
 }
 
-/**
- * `CodexIndexLine` as it is written.
- *
- * @category models
- */
 export declare namespace CodexIndexLine {
+  /**
+   * The encoded form accepted by the `CodexIndexLine` schema, with `id`, `thread_name`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly id: string
     readonly thread_name?: string | null
@@ -297,9 +329,13 @@ export declare namespace CodexIndexLine {
 }
 
 /**
+ * A pull request, as far as provenance reads it
+ *
+ * **Details**
+ *
  * A pull request as `gh pr list` and `gh pr view` print it with `--json number,url,body,baseRefName,headRefName`.
  *
- * @category schemas
+ * @category models
  */
 export class PullRequest extends S.Opaque<PullRequest, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -323,12 +359,12 @@ export class PullRequest extends S.Opaque<PullRequest, { readonly brand: unique 
   )
 }
 
-/**
- * `PullRequest` as it is written.
- *
- * @category models
- */
 export declare namespace PullRequest {
+  /**
+   * The encoded form accepted by the `PullRequest` schema.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly number: number
     readonly url: string

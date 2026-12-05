@@ -5,6 +5,10 @@
  * every value is read from the text as written (a cost from its digits as a decimal string, never through a float; a
  * date only when it has one reading), never through a guess.
  *
+ * **Details**
+ *
+ * decision: 2026-12-01-item-name-preferred-vendor-and-tags-enforced-on-writes
+ *
  * @packageDocumentation
  */
 
@@ -20,15 +24,25 @@ import { ItemFields } from "./values/ItemFields.value.ts"
 import { Stocking } from "./values/Stocking.value.ts"
 import { Uom } from "./values/Uom.value.ts"
 
-/** The longest description an item may be given by an edit, in characters. */
+/**
+ * The longest description an item may be given by an edit, in characters.
+ *
+ * @category constants
+ */
 export const maxDescriptionLength = 32_767
 
 /**
+ * The plain values one item should have after an edit, and the revision it was made on
+ *
+ * **Details**
+ *
  * What a person sends to change one item by hand: the plain values it should have afterwards, and the revision they
  * saw. The SKU is not among them (it is the item's identity), nor are tags, dimensions and vendors, which only an
  * import writes. An edit made on an older revision is refused instead of overwriting a change the person did not see.
  * What an item cannot be is refused by this schema, as a 400 that names the field: a name of only spaces, a day that
  * is not on the calendar, and (through `Stocking`) discontinued and active at once.
+ *
+ * @category models
  */
 export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -37,8 +51,7 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
       examples: [1],
       messageMissingKey: "Send the revision of the item the change was made on."
     }),
-    // Trimmed before it is checked, so a name typed with spaces round it is stored without them; the length and
-    // not-only-spaces rules are the stored name's (Benjamin, 2026-12-01: "Item edits trim the name").
+    // Trim before checking the stored name’s length and nonblank constraints.
     name: S.String.pipe(
       S.decodeTo(ItemFields.fields.name.check(S.isTrimmed()), SchemaTransformation.trim())
     ).annotateKey({
@@ -86,8 +99,12 @@ export class ItemEdit extends S.Opaque<ItemEdit, { readonly brand: unique symbol
     withStatics((schema) => ({ encodeOption: S.encodeOption(schema) }))
   )
 }
-/** `ItemEdit` on the wire. */
 export declare namespace ItemEdit {
+  /**
+   * `ItemEdit` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly revision: number
     readonly name: string

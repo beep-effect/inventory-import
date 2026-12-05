@@ -16,10 +16,18 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmId } from "../../values/ConfirmId.id.ts"
 
 /**
+ * A confirm of an import, or the take-back of one
+ *
+ * **Details**
+ *
  * One thing that happened to a confirmed import, for its history: a confirm, with what it did, or the take-back of
  * one, with how many of its items it removed, how many items it had replaced it put back as they were, and how many
  * it kept because they had changed since. Every number is
  * read from what the confirm and the take-back stored.
+ *
+ * One thing that happened to a confirmed import, for its history.
+ *
+ * @category models
  */
 export const ImportEvent = S.TaggedUnion({
   Confirmed: {
@@ -57,14 +65,36 @@ export const ImportEvent = S.TaggedUnion({
 )
 /** The decoded value of `ImportEvent`: one thing that happened to a confirmed import, for its history. */
 export type ImportEvent = typeof ImportEvent.Type
-/** `ImportEvent` on the wire. */
 export declare namespace ImportEvent {
-  /** A confirm, with what it did. */
+  /**
+   * A confirm, with what it did.
+   *
+   * @category models
+   */
   export type Confirmed = Extract<ImportEvent, { readonly _tag: "Confirmed" }>
-  /** A take-back of one or more confirms. */
+  /**
+   * A take-back of one or more confirms.
+   *
+   * @category models
+   */
   export type TakenBack = Extract<ImportEvent, { readonly _tag: "TakenBack" }>
+  /**
+   * The encoded form accepted by the `ImportEvent` schema.
+   *
+   * @category models
+   */
   export type Encoded = Confirmed.Encoded | TakenBack.Encoded
+  /**
+   * The recorded counts for a confirmed batch. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace Confirmed {
+    /**
+     * The `Confirmed` case of `ImportEvent` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "Confirmed"
       readonly batchId: string
@@ -76,7 +106,17 @@ export declare namespace ImportEvent {
       readonly notImported: number
     }
   }
+  /**
+   * The counts of removed, restored, and retained items after a take-back. See `Encoded` for the serialized fields.
+   *
+   * @category models
+   */
   export namespace TakenBack {
+    /**
+     * The `TakenBack` case of `ImportEvent` in its serialized form.
+     *
+     * @category models
+     */
     export interface Encoded {
       readonly _tag: "TakenBack"
       readonly batchId: string

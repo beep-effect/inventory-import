@@ -13,9 +13,13 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A caller's text with at least one character that is not a space.
+ * A caller's text with at least one character that is not a space
  *
- * @category schemas
+ * **Details**
+ *
+ * `SaidText` as it is encoded.
+ *
+ * @category models
  */
 export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
   $I.annotate("SaidText", { description: "A caller's text with at least one character that is not a space" }),
@@ -24,25 +28,28 @@ export const SaidText = S.String.check(S.isPattern(/\S/)).pipe(
   }))
 )
 
-/**
- * The decoded value of `SaidText`.
- *
- * @category models
- */
 export type SaidText = typeof SaidText.Type
 
-/**
- * `SaidText` as it is encoded.
- *
- * @category models
- */
 export declare namespace SaidText {
+  /**
+   * The encoded form accepted by the `SaidText` schema.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
  * Whether a caller's text says something; a blank one is read as absent.
  *
- * @example isSaid("  ") // false
+ * **Example** (Whether a caller's text says something; a blank one is read as absent)
+ *
+ * ```ts
+ * import { isSaid } from "@inventory/review/Region/values/SaidText.value"
+ *
+ * isSaid("  ") // => false
+ * ```
+ *
+ * @category predicates
  */
 export const isSaid = SaidText.is

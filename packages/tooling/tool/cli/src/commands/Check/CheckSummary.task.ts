@@ -21,7 +21,11 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CheckFinding, FixLine, TurboLogLine, TurboRun } from "./CheckSummary.schema.ts"
 
-/** The newest turbo run names sort in creation order; only JSON run records count. */
+/**
+ * The newest turbo run names sort in creation order; only JSON run records count.
+ *
+ * @category programs
+ */
 export const checkRuns = Effect.fn("Check.runs")(function* (): Effect.fn.Return<ReadonlyArray<Entry>, RepoError, Repo> {
   const repo = yield* Repo
   const entries = yield* repo.entries(repo.join(repo.root, ".turbo/runs"))
@@ -87,7 +91,11 @@ const rank = Order.mapInput(Num.Order, (text: string): number =>
   })
 )
 
-/** Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs. */
+/**
+ * Reads the newest record, or an explicitly selected fresh record, and gathers failures without reading passing logs.
+ *
+ * @category programs
+ */
 export const checkSummary = Effect.fn("Check.summary")(function* (
   run?: string
 ): Effect.fn.Return<ReadonlyArray<CheckFinding>, RepoError, Repo> {
@@ -177,7 +185,11 @@ const compilerMessage = (text: string): string =>
     ? text + ' If O is Effect Option, add import * as O from "effect/Option".'
     : text
 
-/** Prints the final block with each task's diagnostic lines and the log holding the rest. */
+/**
+ * Prints the final block with each task's diagnostic lines and the log holding the rest.
+ *
+ * @category formatting
+ */
 export const checkSentence = CheckFinding.match({
   NoRun: ({ runs }) => err(`No turbo run summary in ${runs}; run turbo with --summarize`),
   TaskFailed: ({ task, exitCode, error, log, lines, shown }) =>

@@ -6,6 +6,8 @@
  * answered on it, a mark is answered by a `supersedes:`, and `state: superseded` stands exactly where a mark names the
  * whole decision. A value written before the freeze that would be refused now stays only where `legacyValues` names it.
  *
+ * **Details**
+ *
  * The one thing not to break: nothing here reads the disk. The frontmatter is the corpus reader's YAML
  * (`frontmatterOf`), so a list under a key is a list, and the mark is written by editing only the lines of `state:` and
  * `superseded_by:`, every other byte of the file kept.
@@ -48,15 +50,22 @@ import {
 /**
  * A decision file's identifier: its path without `.md`.
  *
- * @example idOf("decisions/2026-11-29-a.md") // "decisions/2026-11-29-a"
- * @category rules
+ * **Example** (A decision file's identifier: its path without .md)
+ *
+ * ```ts
+ * import { idOf } from "./Supersession.rules.ts"
+ *
+ * idOf("decisions/2026-11-29-a.md") // => "decisions/2026-11-29-a"
+ * ```
+ *
+ * @category converting
  */
 export const idOf = (file: string): string => Str.replace(/\.md$/, "")(file)
 
 /**
  * A reference as a link field writes it: `<id>`, or `<id>#<part>`.
  *
- * @category rules
+ * @category converting
  */
 export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">): string =>
   O.match(reference.part, {
@@ -67,7 +76,7 @@ export const entryOf = (reference: Pick<DecisionReference, "decision" | "part">)
 /**
  * Whether a value of a key of a file is one written before the freeze and kept (`Decisions.data.ts`).
  *
- * @category rules
+ * @category predicates
  */
 export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey; readonly value: unknown }): boolean =>
   A.some(legacyValues, (kept) => kept.file === input.file && kept.key === input.key && kept.value === input.value)
@@ -75,7 +84,7 @@ export const isLegacy = (input: { readonly file: string; readonly key: LegacyKey
 /**
  * A schema's words for a value it refused, on one line.
  *
- * @category rules
+ * @category formatting
  */
 export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g, "; ")(error.message)
 
@@ -83,7 +92,7 @@ export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g,
  * The decisions a link field names: none when the key is absent, and the schema's words when its value is no list of
  * decisions named.
  *
- * @category rules
+ * @category getters
  */
 export const referencesOf = (input: {
   readonly fields: { readonly [key: string]: unknown }
@@ -97,7 +106,7 @@ export const referencesOf = (input: {
 /**
  * A decision's `state:` decoded, none when it has none or it is not a state.
  *
- * @category rules
+ * @category getters
  */
 export const stateOf = (fields: { readonly [key: string]: unknown }): O.Option<DecisionState> =>
   O.flatMap(R.get(fields, "state"), DecisionState.decodeUnknownOption)
@@ -109,7 +118,11 @@ const lineOf = (input: { readonly linked: Linked; readonly key: string }): numbe
     O.getOrElse(() => 2)
   )
 
-/** The decision files that read as a YAML mapping, each with its fields. */
+/**
+ * The decision files that read as a YAML mapping, each with its fields.
+ *
+ * @category getters
+ */
 export const linkedOf = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
 ): ReadonlyArray<Linked> =>
@@ -235,16 +248,11 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
     })
   ])
   const wholly = A.filter(claims, (claim) => claim.whole)
-  const next = A.reduce(wholly, HashMap.empty<string, ReadonlyArray<string>>(), (map, claim) =>
-    HashMap.set(
-      map,
-      claim.by,
-      A.append(
-        pipe(
-          HashMap.get(map, claim.by),
-          O.getOrElse(() => A.empty<string>())
-        ),
-        claim.old
+  const next = HashMap.fromIterable(
+    R.toEntries(
+      R.map(
+        A.groupBy(wholly, (claim) => claim.by),
+        (claims) => A.map(claims, (claim) => claim.old)
       )
     )
   )
@@ -281,7 +289,7 @@ const endsOf = (files: ReadonlyArray<{ readonly file: string; readonly text: str
  * each one the old decision's `superseded_by:` does not answer, each mark no `supersedes:` answers, and each `state:`
  * that disagrees with the marks; with the count of entries answered at both ends.
  *
- * @category rules
+ * @category getters
  */
 export const supersession = (
   files: ReadonlyArray<{ readonly file: string; readonly text: string }>
@@ -324,7 +332,7 @@ export const supersession = (
  * decision's `supersedes:` is no list or names no decision, or the named decision is still open, each such entry, and
  * nothing to write.
  *
- * @category rules
+ * @category getters
  */
 export const wantedMarks = (input: {
   readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>
@@ -389,7 +397,7 @@ const quoted = (text: string): string => `"${pipe(text, Str.replaceAll("\\", "\\
  * byte for byte, and a line written ends as the file's lines end (LF or CRLF), so the freeze sees only the mark. None when nothing changes; the reason when the frontmatter cannot be
  * edited.
  *
- * @category rules
+ * @category combinators
  */
 export const markedText = (input: {
   readonly file: string
@@ -439,5 +447,9 @@ export const markedText = (input: {
   return Result.succeed(O.some(A.join(marked, "\n")))
 }
 
-/** The decision a path or an identifier names, as a file from the root: `.md` added when it has none. */
+/**
+ * The decision a path or an identifier names, as a file from the root: `.md` added when it has none.
+ *
+ * @category getters
+ */
 export const decisionFileOf = (named: string): string => (Str.endsWith(".md")(named) ? named : `${named}.md`)

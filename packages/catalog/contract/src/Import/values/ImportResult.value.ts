@@ -18,7 +18,6 @@ import { personName } from "../../internal/described.ts"
 import { $I } from "../../internal/identity.ts"
 import { RowOutcome } from "./RowOutcome.value.ts"
 
-// A count of rows: never negative.
 const RowCount = S.Natural
 
 const resultFields = {
@@ -142,9 +141,15 @@ const CountedResult = S.declare(
 )
 
 /**
+ * What the confirms of an import did with each row of its file
+ *
+ * **Details**
+ *
  * What a confirmed import did, row by row, counted from the stored rows. Kept with the import, so it survives a
  * reload. The five counts are the Result screen's numbers, so they must be the rows of each outcome and add up to the
  * rows of the file (the import rules: "the outcomes add up"); a result that says otherwise is refused, never shown.
+ *
+ * @category models
  */
 export const ImportResult = ImportResultWire.pipe(
   S.decodeTo(CountedResult),
@@ -157,10 +162,13 @@ export const ImportResult = ImportResultWire.pipe(
     is: S.is(schema)
   }))
 )
-/** The decoded value of `ImportResult`: what a confirmed import did, row by row, counted from the stored rows. */
 export type ImportResult = typeof ImportResult.Type
-/** `ImportResult` on the wire. */
 export declare namespace ImportResult {
+  /**
+   * `ImportResult` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly importedBy: string
     readonly importedAt: string

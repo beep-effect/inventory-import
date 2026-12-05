@@ -3,6 +3,8 @@
  * which constructs a generated file may hold; and as a graph, for the hand-written part of a fixture and for the
  * re-parse of what the writer wrote (report 14 sections 4.4, 6.2 and 6.3).
  *
+ * **Details**
+ *
  * Do not break: the parser is used only to read. No file is written through it, so that reading a file back runs
  * other code than writing it did. A text that does not parse is a `TurtleRefused` that carries the parser's own
  * words, the line among them; a blank node read as a graph is refused, never left out.
@@ -27,6 +29,10 @@ import { Iri, IriNode, ObjectNode, Triple } from "./Graph.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A Turtle text that cannot be read.
+ *
+ * **Details**
+ *
  * A Turtle text that cannot be read: it does not parse, or it is asked for as a graph and states something a graph
  * here never has.
  *
@@ -48,8 +54,12 @@ export class TurtleRefused extends S.TaggedError<TurtleRefused, { readonly brand
     TurtleRefused.make({ reason: `the text states something no graph here holds: ${Formatter.format(cause)}` })
   )
 }
-/** `TurtleRefused` on the wire. */
 export declare namespace TurtleRefused {
+  /**
+   * `TurtleRefused` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "TurtleRefused"
     readonly reason: string
@@ -60,15 +70,27 @@ const ParsedKind = LiteralKit([...ObjectNode.discriminants, "Blank"]).pipe(
   $I.annotate("ParsedKind", { description: "A graph node or an unnamed Turtle node" })
 )
 
-/** A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list. */
+/**
+ * A node with no name of its own
+ *
+ * **Details**
+ *
+ * A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list.
+ *
+ * @category models
+ */
 export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Blank"),
     id: S.String.pipe(S.annotateKey({ description: "The parser's label for it, meaningful within one text only" }))
   }).pipe($I.annotate("BlankNode", { description: "A node with no name of its own" }))
 ) {}
-/** `BlankNode` on the wire. */
 export declare namespace BlankNode {
+  /**
+   * `BlankNode` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Blank"
     readonly id: string
@@ -87,7 +109,15 @@ const ParsedSubject = ParsedKind.pick(["Iri", "Blank"])
     $I.annotate("ParsedSubject", { description: "An IRI or blank node in subject position" })
   )
 
-/** An object as a Turtle text states it: one of a graph's three, or a blank node. */
+/**
+ * A subject or an object as a Turtle text states it
+ *
+ * **Details**
+ *
+ * An object as a Turtle text states it: one of a graph's three, or a blank node.
+ *
+ * @category models
+ */
 export const ParsedNode = ParsedKind.mapMembers(() =>
   Tuple.make(
     ...ObjectNode.members,
@@ -97,14 +127,25 @@ export const ParsedNode = ParsedKind.mapMembers(() =>
   S.toTaggedUnion("kind"),
   $I.annotate("ParsedNode", { description: "A subject or an object as a Turtle text states it" })
 )
-/** Runtime type of {@link ParsedNode}. */
 export type ParsedNode = typeof ParsedNode.Type
-/** `ParsedNode` on the wire. */
 export declare namespace ParsedNode {
+  /**
+   * `ParsedNode` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = ObjectNode.Encoded | BlankNode.Encoded
 }
 
-/** One statement of a Turtle text, before anything is refused. */
+/**
+ * One statement of a Turtle text
+ *
+ * **Details**
+ *
+ * One statement of a Turtle text, before anything is refused.
+ *
+ * @category models
+ */
 export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: unique symbol }>()(
   S.Struct({
     subject: ParsedSubject.pipe(S.annotateKey({ description: "What the statement is about: an IRI or a blank node" })),
@@ -121,8 +162,12 @@ export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: uniqu
   static readonly decodeEffect = S.decodeEffect(this)
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
-/** `ParsedTriple` on the wire. */
 export declare namespace ParsedTriple {
+  /**
+   * `ParsedTriple` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly subject: IriNode.Encoded | BlankNode.Encoded
     readonly predicate: Iri.Encoded
@@ -158,10 +203,36 @@ const nodeOf = (term: N3.Quad["object"]): O.Option<ParsedNode.Encoded> => {
  * trailing slash. Each statement is decoded, so a language tag is lowered here. It fails when the text does not
  * parse, with the parser's message, and when a statement is none `ParsedTriple` decodes.
  *
- * @example parseTurtle(vocabulary.base, text) // the statements, blank nodes among them
+ * @category converting
  */
 export const parseTurtle: {
+  /**
+   * Data-last. Parsing Turtle statements that may contain blank nodes.
+   *
+   * **Example** (Parsing Turtle statements that may contain blank nodes)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { parseTurtle } from "./Turtle.rules.ts"
+   *
+   * const statements = await Effect.runPromise(parseTurtle("[] <p> <o> .")("https://example.org"))
+   * statements.length // => 1
+   * ```
+   */
   (text: string): (base: string) => Effect.Effect<ReadonlyArray<ParsedTriple>, TurtleRefused>
+  /**
+   * Data-first. Parsing Turtle statements that may contain blank nodes.
+   *
+   * **Example** (Parsing Turtle statements that may contain blank nodes)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { parseTurtle } from "./Turtle.rules.ts"
+   *
+   * const statements = await Effect.runPromise(parseTurtle("https://example.org", "[] <p> <o> ."))
+   * statements.length // => 1
+   * ```
+   */
   (base: string, text: string): Effect.Effect<ReadonlyArray<ParsedTriple>, TurtleRefused>
 } = dual(
   2,
@@ -195,7 +266,18 @@ export const parseTurtle: {
 /**
  * The statements as a graph, when none of them holds a blank node.
  *
- * @example asGraph(parsed) // Some(triples), or None when the text holds a blank node
+ * **Example** (Refusing a blank subject)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import { asGraph, parseTurtle } from "./Turtle.rules.ts"
+ *
+ * const statements = await Effect.runPromise(parseTurtle("https://example.org", "[] <p> <o> ."))
+ * O.isNone(asGraph(statements)) // => true
+ * ```
+ *
+ * @category converting
  */
 export const asGraph = (parsed: ReadonlyArray<ParsedTriple>): O.Option<ReadonlyArray<Triple>> =>
   O.all(A.map(parsed, ParsedTriple.toTripleOption))
@@ -203,10 +285,36 @@ export const asGraph = (parsed: ReadonlyArray<ParsedTriple>): O.Option<ReadonlyA
 /**
  * The triples a Turtle text states, as a graph. It fails when the text does not parse or holds a blank node.
  *
- * @example readTurtle(vocabulary.base, fixtureText) // the five hand-written triples of CQ-P06
+ * @category converting
  */
 export const readTurtle: {
+  /**
+   * Data-last. Reading one named triple.
+   *
+   * **Example** (Reading one named triple)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { readTurtle } from "./Turtle.rules.ts"
+   *
+   * const graph = await Effect.runPromise(readTurtle("<s> <p> <o> .")("https://example.org"))
+   * graph.length // => 1
+   * ```
+   */
   (text: string): (base: string) => Effect.Effect<ReadonlyArray<Triple>, TurtleRefused>
+  /**
+   * Data-first. Reading one named triple.
+   *
+   * **Example** (Reading one named triple)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import { readTurtle } from "./Turtle.rules.ts"
+   *
+   * const graph = await Effect.runPromise(readTurtle("https://example.org", "<s> <p> <o> ."))
+   * graph.length // => 1
+   * ```
+   */
   (base: string, text: string): Effect.Effect<ReadonlyArray<Triple>, TurtleRefused>
 } = dual(
   2,

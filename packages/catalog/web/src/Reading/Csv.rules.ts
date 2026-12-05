@@ -1,5 +1,5 @@
 /**
- * CSV bytes -> a grid of text cells, with @beep/csv. The upload screen runs this inside its own module worker
+ * CSV bytes -> a grid of text cells, with the CSV reader. The upload screen runs this inside its own module worker
  * (packages/catalog/web/src/Reading/Reader.main.ts). A CSV has no types, so every cell is text or empty; the app
  * decides what "12" or "03/04/2026" means. The reader's findings become the same Notes and problems the person saw
  * before.
@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -32,7 +33,11 @@ import type { ReadProgress } from "./SpreadsheetReader.rules.ts"
 const textCell = (text: string): Cell =>
   Str.isEmpty(text) ? Cell.make({ type: "Empty", text: "" }) : Cell.make({ type: "Text", text })
 
-/** Reads a CSV the person chose into a table. `bytes` are the whole file. */
+/**
+ * Reads a CSV the person chose into a table. `bytes` are the whole file.
+ *
+ * @category programs
+ */
 export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   readonly fileName: string
   readonly bytes: Uint8Array
@@ -68,24 +73,24 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
   const encoding =
     read.source.input === "Bytes" && read.source.encoding.encoding === "windows-1252" ? "windows-1252" : "utf-8"
 
-  const notes: Array<Note> = [...input.notes]
-  if (delimiter !== ",") {
-    notes.push(
+  const delimiterNote = O.map(
+    O.liftPredicate(delimiter, (delimiter) => delimiter !== ","),
+    (delimiter) =>
       Note.make({
         kind: "Delimiter",
         level: "Info",
         message: `Columns are separated by ${CsvDelimiter.delimiterName(delimiter)}.`,
         rows: []
       })
-    )
-  }
-  if (encoding === "windows-1252") {
-    const rows = A.map(
-      A.filter(grid, (row) => A.some(row.cells, (cell) => /[^\x00-\x7f]/.test(cell.text))),
-      (row) => row.rowNumber
-    )
-    notes.push(
-      Note.make({
+  )
+  const encodingNote = O.map(
+    O.liftPredicate(encoding, (encoding) => encoding === "windows-1252"),
+    () => {
+      const rows = A.map(
+        A.filter(grid, (row) => A.some(row.cells, (cell) => /[^\x00-\x7f]/.test(cell.text))),
+        (row) => row.rowNumber
+      )
+      return Note.make({
         kind: "NotUtf8",
         level: "Warning",
         message:
@@ -95,8 +100,8 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
             : `Check accented letters and symbols in ${describeRows(rows)}. Saving as "CSV UTF-8" avoids this.`),
         rows
       })
-    )
-  }
+    }
+  )
   // papaparse reported a closing quote followed by text ("InvalidQuotes"); a quote inside an unquoted field it never
   // reported, so that finding gets no Note yet.
   const stray = A.filterMap(CsvRead.warnings(read), (warning) =>
@@ -104,21 +109,19 @@ export const readCsv = Effect.fn("Spreadsheet.readCsv")(function* (input: {
       ? Result.succeed(warning.finding.record + 1)
       : Result.failVoid
   )
-  if (A.isReadonlyArrayNonEmpty(stray)) {
-    notes.push(
-      Note.make({
-        kind: "StrayQuote",
-        level: "Warning",
-        message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
-        rows: stray
-      })
-    )
-  }
+  const strayNote = O.map(O.liftPredicate(stray, A.isReadonlyArrayNonEmpty), (stray) =>
+    Note.make({
+      kind: "StrayQuote",
+      level: "Warning",
+      message: `${Str.replace(/^r/, "R")(describeRows(stray))} ${stray.length === 1 ? "has" : "have"} a quote (") in an odd place; check how ${stray.length === 1 ? "it was" : "they were"} split into columns.`,
+      rows: stray
+    })
+  )
   return yield* describeCsv({
     fileName: input.fileName,
     delimiter,
     encoding,
     grid: { rows: grid, merges: [], hiddenColumns: [] },
-    notes
+    notes: A.appendAll(input.notes, A.getSomes([delimiterNote, encodingNote, strayNote]))
   })
 })

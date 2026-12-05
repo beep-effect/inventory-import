@@ -4,6 +4,8 @@
  * type's schema: every key the type requires, any key it allows, and no other. A new type is a schema here and the
  * owner's word.
  *
+ * **Details**
+ *
  * Each schema carries what every file of its type carries as required, and what some carry as allowed: the files as
  * they were when the list closed. The keys a later change adds, moves or removes (`from`, an exploration's `goals`)
  * stay allowed where they are used until that change. The union is closed on `type` with `S.toTaggedUnion`, so each
@@ -51,9 +53,13 @@ import {
 } from "./FrontmatterValue.schema.ts"
 
 /**
+ * A document type: the value of a document's `type`
+ *
+ * **Details**
+ *
  * The document types whose schemas the repository checks.
  *
- * @category schemas
+ * @category models
  */
 export const DocumentTypeName = LiteralKit([
   "Decision",
@@ -79,11 +85,14 @@ export const DocumentTypeName = LiteralKit([
   }))
 )
 
-/** The decoded value of `DocumentTypeName`. */
 export type DocumentTypeName = typeof DocumentTypeName.Type
 
-/** The encoded value of `DocumentTypeName`, written out. */
 export declare namespace DocumentTypeName {
+  /**
+   * The encoded value of `DocumentTypeName`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | "Decision"
     | "History"
@@ -110,7 +119,11 @@ const termFile = S.TemplateLiteralParser(["docs/terms/", slug, ".md"]).pipe(
   }))
 )
 
-/** Whether the file has the address a term identifier resolves to. */
+/**
+ * Whether the file has the address a term identifier resolves to.
+ *
+ * @category predicates
+ */
 export const isTermFile = (path: string): boolean => O.isSome(termFile.decodeUnknownOption(path))
 
 const number = S.String.check(S.isPattern(/^(?:0|[1-9]\d*)$/))
@@ -130,10 +143,22 @@ const identifiers = S.TaggedUnion({
   Decision: decisionFields
 })
 
-/** Constructors for the decoded address forms. */
+/**
+ * Constructors for the decoded address forms.
+ *
+ * @category constants
+ */
 export const identifierCases = identifiers.cases
 
-/** The written identifier decoded to its kind and address. */
+/**
+ * A goal, exploration, numbered step, term or decision
+ *
+ * **Details**
+ *
+ * The written identifier decoded to its kind and address.
+ *
+ * @category models
+ */
 export const DocumentIdentifier = S.Union([
   S.TemplateLiteralParser(["terms/", slug]).pipe(
     S.decodeTo(
@@ -191,15 +216,22 @@ export const DocumentIdentifier = S.Union([
   }))
 )
 
-/** The decoded value of `DocumentIdentifier`. */
 export type DocumentIdentifier = typeof DocumentIdentifier.Type
 
-/** The written identifier. */
 export declare namespace DocumentIdentifier {
+  /**
+   * The written identifier.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** Field definitions shared by graph construction and both reports. */
+/**
+ * Field definitions shared by graph construction and both reports.
+ *
+ * @category constants
+ */
 export const linkFields = [
   {
     name: "from",
@@ -275,13 +307,26 @@ export const linkFields = [
   }
 ] as const
 
-/** The frontmatter fields the graph reads. */
+/**
+ * A declared document link field
+ *
+ * **Details**
+ *
+ * The frontmatter fields the graph reads.
+ *
+ * @category models
+ */
 // literal-case: the Markdown frontmatter field names.
 export const LinkField = LiteralKit(A.map(linkFields, (field) => field.name)).pipe(
   $I.annotate("LinkField", { description: "A declared document link field" })
 )
 export type LinkField = typeof LinkField.Type
 export declare namespace LinkField {
+  /**
+   * The encoded form accepted by the `LinkField` schema.
+   *
+   * @category models
+   */
   export type Encoded = (typeof linkFields)[number]["name"]
 }
 
@@ -316,9 +361,13 @@ const reach = Reach.pipe(
 )
 
 /**
+ * The frontmatter of a goal's history file
+ *
+ * **Details**
+ *
  * A lane's record of a goal's step: what it measured, what it left, what waits on whom.
  *
- * @category schemas
+ * @category models
  */
 export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -334,8 +383,12 @@ export class HistoryFrontmatter extends S.Opaque<HistoryFrontmatter, { readonly 
   }).pipe(closedFields, $I.annotate("HistoryFrontmatter", { description: "The frontmatter of a goal's history file" }))
 ) {}
 
-/** The encoded value of `HistoryFrontmatter`, written out. */
 export declare namespace HistoryFrontmatter {
+  /**
+   * The encoded value of `HistoryFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "History"
     readonly title: string
@@ -346,9 +399,13 @@ export declare namespace HistoryFrontmatter {
 }
 
 /**
+ * The frontmatter of a reference page
+ *
+ * **Details**
+ *
  * A page to look things up in: a list, a table, an inventory, a scope.
  *
- * @category schemas
+ * @category models
  */
 export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -361,8 +418,12 @@ export class ReferenceFrontmatter extends S.Opaque<ReferenceFrontmatter, { reado
   }).pipe(closedFields, $I.annotate("ReferenceFrontmatter", { description: "The frontmatter of a reference page" }))
 ) {}
 
-/** The encoded value of `ReferenceFrontmatter`, written out. */
 export declare namespace ReferenceFrontmatter {
+  /**
+   * The encoded value of `ReferenceFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Reference"
     readonly title: string
@@ -374,9 +435,13 @@ export declare namespace ReferenceFrontmatter {
 }
 
 /**
+ * The frontmatter of a research report
+ *
+ * **Details**
+ *
  * A numbered research report of an exploration.
  *
- * @category schemas
+ * @category models
  */
 export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -388,8 +453,12 @@ export class ResearchFrontmatter extends S.Opaque<ResearchFrontmatter, { readonl
   }).pipe(closedFields, $I.annotate("ResearchFrontmatter", { description: "The frontmatter of a research report" }))
 ) {}
 
-/** The encoded value of `ResearchFrontmatter`, written out. */
 export declare namespace ResearchFrontmatter {
+  /**
+   * The encoded value of `ResearchFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Research"
     readonly title: string
@@ -400,9 +469,13 @@ export declare namespace ResearchFrontmatter {
 }
 
 /**
+ * The frontmatter of a goal's plan
+ *
+ * **Details**
+ *
  * A goal's plan: its steps and their status.
  *
- * @category schemas
+ * @category models
  */
 export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -413,8 +486,12 @@ export class PlanFrontmatter extends S.Opaque<PlanFrontmatter, { readonly brand:
   }).pipe(closedFields, $I.annotate("PlanFrontmatter", { description: "The frontmatter of a goal's plan" }))
 ) {}
 
-/** The encoded value of `PlanFrontmatter`, written out. */
 export declare namespace PlanFrontmatter {
+  /**
+   * The encoded value of `PlanFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Plan"
     readonly title: string
@@ -424,9 +501,13 @@ export declare namespace PlanFrontmatter {
 }
 
 /**
+ * The frontmatter of a goal's SPEC
+ *
+ * **Details**
+ *
  * A goal's specification: work with a definition of done, where it stands and where it comes from.
  *
- * @category schemas
+ * @category models
  */
 export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -444,8 +525,12 @@ export class GoalFrontmatter extends S.Opaque<GoalFrontmatter, { readonly brand:
   }).pipe(closedFields, $I.annotate("GoalFrontmatter", { description: "The frontmatter of a goal's SPEC" }))
 ) {}
 
-/** The encoded value of `GoalFrontmatter`, written out. */
 export declare namespace GoalFrontmatter {
+  /**
+   * The encoded value of `GoalFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Goal"
     readonly title: string
@@ -458,9 +543,13 @@ export declare namespace GoalFrontmatter {
 }
 
 /**
+ * The frontmatter of a standard
+ *
+ * **Details**
+ *
  * A standard: the rules of one subject, each with its check.
  *
- * @category schemas
+ * @category models
  */
 export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -475,8 +564,12 @@ export class StandardFrontmatter extends S.Opaque<StandardFrontmatter, { readonl
   }).pipe(closedFields, $I.annotate("StandardFrontmatter", { description: "The frontmatter of a standard" }))
 ) {}
 
-/** The encoded value of `StandardFrontmatter`, written out. */
 export declare namespace StandardFrontmatter {
+  /**
+   * The encoded value of `StandardFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Standard"
     readonly title: string
@@ -490,9 +583,13 @@ export declare namespace StandardFrontmatter {
 }
 
 /**
+ * The frontmatter of an exploration's brief
+ *
+ * **Details**
+ *
  * An exploration's brief: the problem, the appetite, the sketch and the map of goals.
  *
- * @category schemas
+ * @category models
  */
 export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -503,8 +600,12 @@ export class BriefFrontmatter extends S.Opaque<BriefFrontmatter, { readonly bran
   }).pipe(closedFields, $I.annotate("BriefFrontmatter", { description: "The frontmatter of an exploration's brief" }))
 ) {}
 
-/** The encoded value of `BriefFrontmatter`, written out. */
 export declare namespace BriefFrontmatter {
+  /**
+   * The encoded value of `BriefFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Brief"
     readonly title: string
@@ -514,9 +615,13 @@ export declare namespace BriefFrontmatter {
 }
 
 /**
+ * The frontmatter of an exploration's README
+ *
+ * **Details**
+ *
  * An exploration's README: the question, where it stands, how far it is shaped and what comes next.
  *
- * @category schemas
+ * @category models
  */
 export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -537,8 +642,12 @@ export class ExplorationFrontmatter extends S.Opaque<ExplorationFrontmatter, { r
   )
 ) {}
 
-/** The encoded value of `ExplorationFrontmatter`, written out. */
 export declare namespace ExplorationFrontmatter {
+  /**
+   * The encoded value of `ExplorationFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Exploration"
     readonly title: string
@@ -551,9 +660,13 @@ export declare namespace ExplorationFrontmatter {
 }
 
 /**
+ * The frontmatter of an exploration's capture
+ *
+ * **Details**
+ *
  * An exploration's capture: the owner's words, kept as said.
  *
- * @category schemas
+ * @category models
  */
 export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -567,8 +680,12 @@ export class CaptureFrontmatter extends S.Opaque<CaptureFrontmatter, { readonly 
   )
 ) {}
 
-/** The encoded value of `CaptureFrontmatter`, written out. */
 export declare namespace CaptureFrontmatter {
+  /**
+   * The encoded value of `CaptureFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Capture"
     readonly title: string
@@ -578,9 +695,13 @@ export declare namespace CaptureFrontmatter {
 }
 
 /**
+ * The frontmatter of a frozen log of decisions
+ *
+ * **Details**
+ *
  * A frozen log of decisions, written before each decision became a file of its own.
  *
- * @category schemas
+ * @category models
  */
 export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -594,8 +715,12 @@ export class DecisionsFrontmatter extends S.Opaque<DecisionsFrontmatter, { reado
   )
 ) {}
 
-/** The encoded value of `DecisionsFrontmatter`, written out. */
 export declare namespace DecisionsFrontmatter {
+  /**
+   * The encoded value of `DecisionsFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Decisions"
     readonly title: string
@@ -605,9 +730,13 @@ export declare namespace DecisionsFrontmatter {
 }
 
 /**
+ * The frontmatter of a folder's README of type Index
+ *
+ * **Details**
+ *
  * A folder's README that says how its packets are laid out; not the reserved `index.md`, which names no type.
  *
- * @category schemas
+ * @category models
  */
 export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -621,8 +750,12 @@ export class IndexFrontmatter extends S.Opaque<IndexFrontmatter, { readonly bran
   )
 ) {}
 
-/** The encoded value of `IndexFrontmatter`, written out. */
 export declare namespace IndexFrontmatter {
+  /**
+   * The encoded value of `IndexFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Index"
     readonly title: string
@@ -632,9 +765,13 @@ export declare namespace IndexFrontmatter {
 }
 
 /**
+ * The frontmatter of a guide
+ *
+ * **Details**
+ *
  * A page that shows how to do or find something: a walk-through, a playbook, a folder's guide, a lesson.
  *
- * @category schemas
+ * @category models
  */
 export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -654,8 +791,12 @@ export class GuideFrontmatter extends S.Opaque<GuideFrontmatter, { readonly bran
   }).pipe(closedFields, $I.annotate("GuideFrontmatter", { description: "The frontmatter of a guide" }))
 ) {}
 
-/** The encoded value of `GuideFrontmatter`, written out. */
 export declare namespace GuideFrontmatter {
+  /**
+   * The encoded value of `GuideFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Guide"
     readonly title: string
@@ -670,9 +811,13 @@ export declare namespace GuideFrontmatter {
 }
 
 /**
+ * The frontmatter of a note
+ *
+ * **Details**
+ *
  * A note: what to send upstream, or a record kept beside the work.
  *
- * @category schemas
+ * @category models
  */
 export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -685,8 +830,12 @@ export class NoteFrontmatter extends S.Opaque<NoteFrontmatter, { readonly brand:
   }).pipe(closedFields, $I.annotate("NoteFrontmatter", { description: "The frontmatter of a note" }))
 ) {}
 
-/** The encoded value of `NoteFrontmatter`, written out. */
 export declare namespace NoteFrontmatter {
+  /**
+   * The encoded value of `NoteFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Note"
     readonly title: string
@@ -698,9 +847,13 @@ export declare namespace NoteFrontmatter {
 }
 
 /**
+ * The frontmatter of the glossary
+ *
+ * **Details**
+ *
  * The glossary of the trade's words.
  *
- * @category schemas
+ * @category models
  */
 export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -712,8 +865,12 @@ export class GlossaryFrontmatter extends S.Opaque<GlossaryFrontmatter, { readonl
   }).pipe(closedFields, $I.annotate("GlossaryFrontmatter", { description: "The frontmatter of the glossary" }))
 ) {}
 
-/** The encoded value of `GlossaryFrontmatter`, written out. */
 export declare namespace GlossaryFrontmatter {
+  /**
+   * The encoded value of `GlossaryFrontmatter`, written out.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Glossary"
     readonly title: string
@@ -726,9 +883,13 @@ export declare namespace GlossaryFrontmatter {
 const termText = DocumentText.check(S.isPattern(/\S/)).pipe(S.annotate({ expected: "text containing a word" }))
 
 /**
+ * The label, definition and section of a glossary term
+ *
+ * **Details**
+ *
  * A word with its definition and the heading under which the glossary prints it.
  *
- * @category schemas
+ * @category models
  */
 export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -775,8 +936,12 @@ export class TermFrontmatter extends S.Opaque<TermFrontmatter, { readonly brand:
   static readonly encodeEffect = S.encodeEffect(TermFrontmatter)
 }
 
-/** The encoded value of TermFrontmatter. */
 export declare namespace TermFrontmatter {
+  /**
+   * The encoded value of TermFrontmatter.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly type: "Term"
     readonly title: string
@@ -790,9 +955,13 @@ export declare namespace TermFrontmatter {
 }
 
 /**
+ * A document's frontmatter, decoded by the schema of its type
+ *
+ * **Details**
+ *
  * A document's frontmatter decoded by the schema of its `type`: one of the sixteen, closed on `type`.
  *
- * @category schemas
+ * @category models
  */
 export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
   Tuple.make(
@@ -822,11 +991,14 @@ export const DocumentFrontmatter = DocumentTypeName.mapMembers(() =>
   }))
 )
 
-/** The decoded value of `DocumentFrontmatter`. */
 export type DocumentFrontmatter = typeof DocumentFrontmatter.Type
 
-/** The encoded value of `DocumentFrontmatter`, written out. */
 export declare namespace DocumentFrontmatter {
+  /**
+   * The encoded value of `DocumentFrontmatter`, written out.
+   *
+   * @category models
+   */
   export type Encoded =
     | DecisionFrontmatter.Encoded
     | HistoryFrontmatter.Encoded

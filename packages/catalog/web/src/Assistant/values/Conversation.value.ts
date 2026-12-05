@@ -15,7 +15,15 @@ import { $I } from "../../internal/identity.ts"
 import { Entry } from "./Entry.value.ts"
 
 // Version 2 keeps who answered as its case.
-/** Everything kept for one table, including the columns as the assistant left them. */
+/**
+ * The saved conversation and current column visibility
+ *
+ * **Details**
+ *
+ * Everything kept for one table, including the columns as the assistant left them.
+ *
+ * @category models
+ */
 export class Conversation extends S.Opaque<Conversation, { readonly brand: unique symbol }>()(
   S.Struct({
     version: S.tag(2),
@@ -33,6 +41,11 @@ export class Conversation extends S.Opaque<Conversation, { readonly brand: uniqu
   static readonly empty = this.make({})
 }
 export declare namespace Conversation {
+  /**
+   * The encoded form accepted by the `Conversation` schema, with `version`, `entries`, `visibility`.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly version: 2
     readonly entries: ReadonlyArray<Entry.Encoded>

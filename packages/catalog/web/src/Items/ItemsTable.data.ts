@@ -37,6 +37,16 @@ const tableOptions = {
   enableGlobalFilter: true
 } as const
 // The order the server gives when it is asked for none, said out loud so the SKU heading shows it.
+/**
+ * The inventory table configuration with SKU as its initial sort.
+ *
+ * @category constants
+ */
 export const itemsTable = createDataTableConfig({ ...tableOptions, defaultSorting: [{ id: "sku", desc: false }] })
 // While searching, no order chosen means best matches first: no heading claims an order the rows do not have.
+/**
+ * The inventory table configuration that preserves the order of search results.
+ *
+ * @category constants
+ */
 export const searchedTable = createDataTableConfig({ ...tableOptions, defaultSorting: [] })

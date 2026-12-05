@@ -2,6 +2,8 @@
  * Cross-site writes. A browser sends a request to this API whichever page asked for it; without a check, a page on
  * another site could make a visitor's browser write here as them, since the session cookie travels with it.
  *
+ * **Details**
+ *
  * The one thing not to break: a write is taken only when the browser says it comes from this app's own pages. Do not
  * add "same-site" to the list (a sibling subdomain is another origin), and do not move the check after identity.
  *
@@ -90,7 +92,7 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
 }
 
 /**
- * What the cross-site rule reads from one request.
+ * What the cross-site rule reads from one request
  *
  * **Example** (A write from another site)
  *
@@ -103,7 +105,7 @@ class ComparedSource extends S.Opaque<ComparedSource, { readonly brand: unique s
  * ) // false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class RequestSource extends S.Opaque<RequestSource, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -164,12 +166,12 @@ export class RequestSource extends S.Opaque<RequestSource, { readonly brand: uni
   static readonly encodeEffect = S.encodeEffect(this)
 }
 
-/**
- * `RequestSource` on the wire.
- *
- * @category schemas
- */
 export declare namespace RequestSource {
+  /**
+   * The request's method and origin headers before the cross-site check reads them.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly method: string
     readonly fetchSite?: string
@@ -182,7 +184,7 @@ export declare namespace RequestSource {
  * Takes a write only when the browser says it came from this app's own pages; refuses it with `CrossSiteRequest`
  * (403) before identity is read. Applied to the whole API.
  *
- * @category middleware
+ * @category services
  */
 export class SameOrigin extends HttpApiMiddleware.Service<SameOrigin>()($I.id("SameOrigin"), {
   error: CrossSiteRequest

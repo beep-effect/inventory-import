@@ -2,6 +2,10 @@
  * A field that began to read another column at a match, and the column it read before. The one thing not to break: a
  * pick of the column a field already reads is no move.
  *
+ * **Details**
+ *
+ * decision: 2026-11-21-record-only-changed-column-matches
+ *
  * @packageDocumentation
  */
 
@@ -39,17 +43,33 @@ const movesItsField = S.makeFilter(
 )
 
 /**
+ * A field that began to read another column at a match, and the column it read before
+ *
+ * **Details**
+ *
  * A field that began to read another column at a match: the field matched by hand, when its column changed, and any
  * field the match moved off its column (a field read by its heading moves to its next heading match when a person gives
- * that column to another field). A pick of the column a field already reads is no move (Benjamin, 2026-11-21, "Only
- * when it changes"). Stored with the draft, oldest first, never sent to a screen. It is how the server knows, exactly and after
+ * that column to another field). A pick of the column a field already reads is no move. Stored with the draft, oldest first, never sent to a screen. It is how the server knows, exactly and after
  * any number of matches, which column a field read at a past revision: the `was` of the first move after that
  * revision, or the column it reads now when there is none; and when a field last moved, so a decision made before
- * that is not applied (Benjamin, 2026-11-20: "Server refuses, says so", "Refuse if it changes the row").
+ * that is not applied.
  *
- * @example
- * // Unit cost read column 5 ("Cost") until revision 12, when a person matched it to column 7 ("Price").
- * { field: "unitCost", at: 12, was: 5, column: 7 }
+ * **Example** (Moving unit cost from column five to seven at revision twelve)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as S from "effect/Schema"
+ * import * as O from "effect/Option"
+ * import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
+ *
+ * const read = S.decodeEffect(ColumnMove.toWrite)
+ * const move = await Effect.runPromise(read({ field: "unitCost", at: 12, was: 5, column: 7 }))
+ * move.was // => O.some(5)
+ * move.column // => O.some(7)
+ * move.at // => 12
+ * ```
+ *
+ * @category models
  */
 export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -73,16 +93,23 @@ export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique sy
 ) {
   /**
    * A move as a match writes it: the field reads another column than it did, and `knownFrom`, when there, is a
-   * revision before the move. Checked where a move is made, not where one is read, so a draft stored before still opens
-   * (Benjamin, 2026-12-01: "Check new, read old leniently").
+   * revision before the move. Checked where a move is made, not where one is read, so a draft stored before still opens.
+   *
+   * **Details**
+   *
+   * decision: 2026-12-01-stored-import-records-new-writes-checked-old-read-leniently
    */
   static readonly toWrite = ColumnMove.check(movesItsField)
 
   static readonly decodeEffect = S.decodeEffect(this)
   static readonly is = S.is(this)
 }
-/** `ColumnMove` on the wire. */
 export declare namespace ColumnMove {
+  /**
+   * `ColumnMove` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly field: Field.Encoded
     readonly at: number

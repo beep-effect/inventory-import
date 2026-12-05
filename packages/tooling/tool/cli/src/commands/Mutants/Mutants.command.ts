@@ -67,7 +67,11 @@ const said = (finding: MutantsFinding) => {
   return line.to === "Out" ? Console.log(line.text) : Console.error(line.text)
 }
 
-/** `mutants <package> --all | --sample | --only <keys> | --list`, and `mutants patches` for the patches' mutants. */
+/**
+ * `mutants <package> --all | --sample | --only <keys> | --list`, and `mutants patches` for the patches' mutants.
+ *
+ * @category programs
+ */
 export const mutantsCommand = Command.make(
   "mutants",
   { folder, all, sample, list, only, except, jobs, keep, baseline, nice, timeout, proofLimit },

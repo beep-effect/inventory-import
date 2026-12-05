@@ -30,6 +30,11 @@ export const Currency = LiteralKit(["USD"]).pipe(
 )
 export type Currency = typeof Currency.Type
 export declare namespace Currency {
+  /**
+   * The currency codes the money formatter accepts.
+   *
+   * @category models
+   */
   export type Encoded = "USD"
 }
 
@@ -44,6 +49,11 @@ export const PluralCategory = LiteralKit(["zero", "one", "two", "few", "many", "
 )
 export type PluralCategory = typeof PluralCategory.Type
 export declare namespace PluralCategory {
+  /**
+   * The plural category names produced by the reader's locale.
+   *
+   * @category models
+   */
   export type Encoded = "zero" | "one" | "two" | "few" | "many" | "other"
 }
 
@@ -59,9 +69,47 @@ export interface Formatters {
   readonly count: (n: number) => string
   /** An amount of money, with every digit it holds and at least cents. */
   readonly money: {
-    /** Data-last: the currency first, for a pipe. */
+    /**
+     * Data-last. Capture a currency before formatting its amounts.
+     *
+     * **Example** (Format prices in dollars and cents)
+     *
+     * ```ts
+     * import * as BigDecimal from "effect/BigDecimal"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     *
+     *
+     * const dollars = formatters.money("USD")
+     *
+     * dollars(BigDecimal.make(123450n, 2))
+     * // => "$1,234.50"
+     * dollars(BigDecimal.make(2n, 0))
+     * // => "$2.00"
+     * ```
+     */
     (currency: Currency): (amount: BigDecimal.BigDecimal) => string
-    /** Data-first: the amount and its currency. */
+    /**
+     * Data-first. Format the amount with its currency in one call.
+     *
+     * **Example** (Preserve digits beyond cents)
+     *
+     * ```ts
+     * import * as BigDecimal from "effect/BigDecimal"
+     *
+     * import * as English from "@beep/locale/English"
+     * import type { Formatters } from "@beep/locale/Formatters"
+     *
+     * const formatters: Formatters = English.formatters
+     *
+     *
+     * formatters.money(BigDecimal.make(1005n, 3), "USD")
+     * // => "$1.005"
+     * ```
+     */
     (amount: BigDecimal.BigDecimal, currency: Currency): string
   }
   /** The day of an instant, in the reader's time zone. */

@@ -5,6 +5,8 @@
  * record, or a union of literals pointing at a scheme), or a struct field's key annotations. The makers are typed by
  * the vocabulary a caller hands them; the reader returns what it finds as data, and a later gate compares it.
  *
+ * **Details**
+ *
  * Do not break: this package knows no term of any one vocabulary. Every name type is a parameter the caller supplies,
  * and the reader's names are plain CURIE text.
  *
@@ -35,18 +37,27 @@ import { $I } from "./internal/identity.ts"
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * Why a position stands for no term, from the closed list
+ *
+ * **Details**
+ *
  * Why a field or a schema stands for no term (decision 21): it only carries a value across the wire, holds a request's
  * own data, exists for a screen, describes a failure, or is the store's bookkeeping. A position the vocabulary will
  * place later is `Deferred` instead, with the slice that places it (decision 98).
+ *
+ * @category models
  */
 export const NoTermReason = LiteralKit(["Transport", "Request", "Screen", "Error", "Bookkeeping"]).pipe(
   $I.annotate("NoTermReason", { description: "Why a position stands for no term, from the closed list" })
 )
-/** Runtime type of {@link NoTermReason}. */
 export type NoTermReason = typeof NoTermReason.Type
 
-/** `NoTermReason` on the wire. */
 export declare namespace NoTermReason {
+  /**
+   * `NoTermReason` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Transport" | "Request" | "Screen" | "Error" | "Bookkeeping"
 }
 
@@ -58,6 +69,8 @@ export declare namespace NoTermReason {
  * A class, property or scheme pointer: the position stands for the one term it names. The marks are type aliases, not
  * interfaces, so a mark held in a constant is still assignable to Effect's annotation types, which have an index
  * signature an interface never satisfies.
+ *
+ * @category models
  */
 export type TermMark<C extends string> = {
   readonly term: C
@@ -67,15 +80,28 @@ export type TermMark<C extends string> = {
  * Makes the pointer helper of one registry. The caller binds it to a registry of classes, properties or schemes, and
  * a name outside that registry is a type error.
  *
- * @example
- * const aboutClass = pointerFor<typeof LibraryClasses>()
- * S.Struct({ ... }).annotate({ description: "A book", ...aboutClass("lib:Book") })
+ * **Example** (Marking a book with its registered class)
+ *
+ * ```ts
+ * import { pointerFor } from "@beep/vocabulary/Pointer"
+ *
+ * const classes = { lib: { iri: "https://example.org/library/", terms: ["Book"] } } as const
+ * const aboutClass = pointerFor<typeof classes>()
+ * aboutClass("lib:Book").term
+ * // => "lib:Book"
+ * ```
+ *
+ * @category constructors
  */
 export const pointerFor =
   <const V extends VocabShape>() =>
   <const C extends Curie<V>>(term: C): TermMark<C> => ({ term })
 
-/** A concept a lift fixes on the node it makes: one more triple, the node, `property`, the concept. */
+/**
+ * A concept a lift fixes on the node it makes: one more triple, the node, `property`, the concept.
+ *
+ * @category models
+ */
 export interface FixedConcept<P extends string, K extends string> extends FixedConceptRead.Encoded {
   readonly property: P
   readonly concept: K
@@ -84,6 +110,8 @@ export interface FixedConcept<P extends string, K extends string> extends FixedC
 /**
  * A step of a lift that makes a node of class `node`, joined to the node before it by `property`. With `reverse`, the
  * new node is the subject of that triple and the node before it the object.
+ *
+ * @category models
  */
 export interface NodeStep<C extends string, P extends string, K extends string> extends NodeStepRead.Encoded {
   readonly property: P
@@ -94,6 +122,8 @@ export interface NodeStep<C extends string, P extends string, K extends string> 
 /**
  * The last step of a lift: the field's value is the object of `property` on the last node. It makes no node, so it
  * can hold no class, no direction and no fixed concept; a node step in its place is a type error.
+ *
+ * @category models
  */
 export interface ValueStep<P extends string> extends ValueStepRead.Encoded {
   readonly property: P
@@ -102,13 +132,21 @@ export interface ValueStep<P extends string> extends ValueStepRead.Encoded {
   readonly fixed?: never
 }
 
-/** A lift path: node steps, then one value step. */
+/**
+ * A lift path: node steps, then one value step.
+ *
+ * @category models
+ */
 export type LiftPath<C extends string, P extends string, K extends string> = readonly [
   ...ReadonlyArray<NodeStep<C, P, K>>,
   ValueStep<P>
 ]
 
-/** A path mark: the field's value is reached by the lift it names. */
+/**
+ * A path mark: the field's value is reached by the lift it names.
+ *
+ * @category models
+ */
 export type PathMark<Path> = {
   readonly path: Path
 }
@@ -117,25 +155,48 @@ export type PathMark<Path> = {
  * Makes the path helper. The caller supplies the three name types (its class, property and concept CURIEs), so a
  * path naming anything else is a type error, and this package names none of them.
  *
- * @example
- * const aboutPath = pathFor<LibraryClass, LibraryProperty, LibraryConcept>()
- * aboutPath([{ property: "lib:loanOf", reverse: true, node: "lib:Loan" }, { property: "lib:loanStatus" }])
+ * **Example** (Following a reverse loan link to its status)
+ *
+ * ```ts
+ * import { pathFor } from "@beep/vocabulary/Pointer"
+ *
+ * const aboutPath = pathFor<"lib:Loan", "lib:loanOf" | "lib:loanStatus", never>()
+ * const mark = aboutPath([{ property: "lib:loanOf", reverse: true, node: "lib:Loan" }, { property: "lib:loanStatus" }])
+ * mark.path[0].reverse
+ * // => true
+ * mark.path[1].property
+ * // => "lib:loanStatus"
+ * ```
+ *
+ * @category constructors
  */
 export const pathFor =
   <C extends string, P extends string, K extends string>() =>
   <const Path extends LiftPath<C, P, K>>(path: Path): PathMark<Path> => ({ path })
 
-/** A mark that says the position stands for no term, for one of the closed reasons. */
+/**
+ * A mark that says the position stands for no term, for one of the closed reasons.
+ *
+ * @category models
+ */
 export type ClosedNoTermMark = {
   readonly noTerm: Exclude<NoTermRead.Encoded, DeferredNoTermRead.Encoded>
 }
 
-/** A mark that says the vocabulary will place the position in a later slice, which it names. */
+/**
+ * A mark that says the vocabulary will place the position in a later slice, which it names.
+ *
+ * @category models
+ */
 export type DeferredNoTermMark<Slice extends string> = {
   readonly noTerm: Extract<NoTermRead.Encoded, { readonly reason: "Deferred" }> & { readonly slice: Slice }
 }
 
-/** The no-term helper: a closed reason alone, or `Deferred` with the slice that will place the position. */
+/**
+ * The no-term helper: a closed reason alone, or `Deferred` with the slice that will place the position.
+ *
+ * @category models
+ */
 export interface NoTermMaker<Slice extends string> {
   (reason: NoTermReason): ClosedNoTermMark
   // One mark, written as two words: a tuple, so the helper has no second parameter to be piped into.
@@ -146,10 +207,19 @@ export interface NoTermMaker<Slice extends string> {
  * Makes the no-term helper. The caller names the slices a position may be deferred to; any other slice, a slice
  * with a closed reason, or `Deferred` with no slice is a type error.
  *
- * @example
+ * **Example** (Distinguishing a screen from a deferred position)
+ *
+ * ```ts
+ * import { noTermFor } from "@beep/vocabulary/Pointer"
+ *
  * const noTerm = noTermFor<"party">()
- * noTerm("Screen") // { noTerm: { reason: "Screen" } }
- * noTerm("Deferred", "party") // { noTerm: { reason: "Deferred", slice: "party" } }
+ * noTerm("Screen").noTerm.reason
+ * // => "Screen"
+ * noTerm("Deferred", "party").noTerm.slice
+ * // => "party"
+ * ```
+ *
+ * @category constructors
  */
 export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
   // The body writes what it was given and decides nothing: a call the overloads refuse, reached only past the type
@@ -170,7 +240,7 @@ export const noTermFor = <Slice extends string>(): NoTermMaker<Slice> => {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The three keys, declared to Effect's annotations
+// The four keys, declared to Effect's annotations
 // ---------------------------------------------------------------------------------------------------------------
 
 // The keys the makers above put on a schema, declared to Effect's annotations with the types the makers return:
@@ -193,10 +263,27 @@ declare module "effect/Schema" {
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
+ * A CURIE a mark names, prefix:local
+ *
+ * **Details**
+ *
  * A name as a mark writes it, `prefix:local`. The reader checks its shape only; whether the vocabulary has the term
  * is the gate's question.
  *
- * @example "lib:Book"
+ * **Example** (Qualifying a term with its vocabulary prefix)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { MarkedName } from "@beep/vocabulary/Pointer"
+ *
+ * const accepts = S.is(MarkedName)
+ * accepts("lib:Book")
+ * // => true
+ * accepts("Book")
+ * // => false
+ * ```
+ *
+ * @category models
  */
 export const MarkedName = S.String.check(
   S.isPattern(/^[A-Za-z][A-Za-z0-9_-]{0,31}:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/)
@@ -209,28 +296,60 @@ export const MarkedName = S.String.check(
 /** Runtime type of {@link MarkedName}. */
 export type MarkedName = typeof MarkedName.Type
 
-/** `MarkedName` on the wire. */
 export declare namespace MarkedName {
+  /**
+   * `MarkedName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
 /**
+ * The slice that will place a deferred position
+ *
+ * **Details**
+ *
  * The name of the slice a deferred position waits for.
  *
- * @example "party"
+ * **Example** (Naming the slice that will place a position)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { SliceName } from "@beep/vocabulary/Pointer"
+ *
+ * const accepts = S.is(SliceName)
+ * accepts("party")
+ * // => true
+ * accepts("")
+ * // => false
+ * ```
+ *
+ * @category models
  */
 export const SliceName = S.Trimmed.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
   $I.annotate("SliceName", { description: "The slice that will place a deferred position" })
 )
-/** Runtime type of {@link SliceName}. */
 export type SliceName = typeof SliceName.Type
 
-/** `SliceName` on the wire. */
 export declare namespace SliceName {
+  /**
+   * `SliceName` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** A concept fixed on a lift's node, as read. */
+/**
+ * A concept a lift fixes on its node
+ *
+ * **Details**
+ *
+ * A concept fixed on a lift's node, as read.
+ *
+ * @category models
+ */
 export class FixedConceptRead extends S.Opaque<FixedConceptRead, { readonly brand: unique symbol }>()(
   S.Struct({
     property: MarkedName.pipe(S.annotateKey({ description: "The property joining the node to the concept" })),
@@ -238,22 +357,37 @@ export class FixedConceptRead extends S.Opaque<FixedConceptRead, { readonly bran
   }).pipe($I.annotate("FixedConceptRead", { description: "A concept a lift fixes on its node" }))
 ) {}
 
-/** `FixedConceptRead` on the wire. */
 export declare namespace FixedConceptRead {
+  /**
+   * `FixedConceptRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly property: MarkedName.Encoded
     readonly concept: MarkedName.Encoded
   }
 }
 
-/** Which end of a node step's triple the new node is: its object (`Forward`) or its subject (`Reverse`). */
+/**
+ * Whether a node step's new node is the object or the subject
+ *
+ * **Details**
+ *
+ * Which end of a node step's triple the new node is: its object (`Forward`) or its subject (`Reverse`).
+ *
+ * @category models
+ */
 export const Direction = LiteralKit(["Forward", "Reverse"]).pipe(
   $I.annotate("Direction", { description: "Whether a node step's new node is the object or the subject" })
 )
-/** Runtime type of {@link Direction}. */
 export type Direction = typeof Direction.Type
-/** `Direction` on the wire. */
 export declare namespace Direction {
+  /**
+   * `Direction` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = "Forward" | "Reverse"
 }
 
@@ -272,7 +406,15 @@ const DirectionFromReverse = S.Literal(true).pipe(
   })
 )
 
-/** A node step of a lift, as read: a missing `reverse` reads as `Forward`, and a missing `fixed` as no concept. */
+/**
+ * A step of a lift that makes a node
+ *
+ * **Details**
+ *
+ * A node step of a lift, as read: a missing `reverse` reads as `Forward`, and a missing `fixed` as no concept.
+ *
+ * @category models
+ */
 export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: unique symbol }>()(
   S.Struct({
     property: MarkedName.pipe(S.annotateKey({ description: "The property joining the new node to the one before" })),
@@ -297,8 +439,12 @@ export class NodeStepRead extends S.Opaque<NodeStepRead, { readonly brand: uniqu
   static readonly is = S.is(NodeStepRead)
 }
 
-/** `NodeStepRead` on the wire. */
 export declare namespace NodeStepRead {
+  /**
+   * `NodeStepRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly property: MarkedName.Encoded
     readonly node: MarkedName.Encoded
@@ -307,24 +453,42 @@ export declare namespace NodeStepRead {
   }
 }
 
-/** The value step of a lift, as read. */
+/**
+ * The last step of a lift: the field's value
+ *
+ * **Details**
+ *
+ * The value step of a lift, as read.
+ *
+ * @category models
+ */
 export class ValueStepRead extends S.Opaque<ValueStepRead, { readonly brand: unique symbol }>()(
   S.Struct({
     property: MarkedName.pipe(S.annotateKey({ description: "The property whose object is the field's value" }))
   }).pipe($I.annotate("ValueStepRead", { description: "The last step of a lift: the field's value" }))
 ) {}
 
-/** `ValueStepRead` on the wire. */
 export declare namespace ValueStepRead {
+  /**
+   * `ValueStepRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly property: MarkedName.Encoded
   }
 }
 
 /**
+ * Node steps, then one value step
+ *
+ * **Details**
+ *
  * A lift path as read, with zero or more node steps followed by exactly one value step. Direct decoders must pass
  * `onExcessProperty: "error"` to reject node keys on the final value step. {@link readKeyMark} and
  * {@link readSchemaMark} already apply this option.
+ *
+ * @category models
  */
 export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
   NodeStepRead.annotateKey({ description: "A step that makes a node" }).pipe(S.Opaque<NodeStepRead>()),
@@ -340,12 +504,24 @@ export const LiftPathRead = S.TupleWithRest(S.Tuple([]), [
 /** Runtime type of {@link LiftPathRead}. */
 export type LiftPathRead = typeof LiftPathRead.Type
 
-/** `LiftPathRead` on the wire. */
 export declare namespace LiftPathRead {
+  /**
+   * `LiftPathRead` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = readonly [...ReadonlyArray<NodeStepRead.Encoded>, ValueStepRead.Encoded]
 }
 
-/** A lift path read whole: its node steps, then the one value step that gives the field's value. */
+/**
+ * A lift's node steps and its value step
+ *
+ * **Details**
+ *
+ * A lift path read whole: its node steps, then the one value step that gives the field's value.
+ *
+ * @category models
+ */
 export class LiftRoute extends S.Opaque<LiftRoute, { readonly brand: unique symbol }>()(
   S.Struct({
     nodes: S.Array(
@@ -357,8 +533,12 @@ export class LiftRoute extends S.Opaque<LiftRoute, { readonly brand: unique symb
   }).pipe($I.annotate("LiftRoute", { description: "A lift's node steps and its value step" }))
 ) {}
 
-/** `LiftRoute` before the path is split. */
 export declare namespace LiftRoute {
+  /**
+   * `LiftRoute` before the path is split.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly nodes: ReadonlyArray<NodeStepRead.Encoded>
     readonly value: ValueStepRead.Encoded
@@ -366,9 +546,15 @@ export declare namespace LiftRoute {
 }
 
 /**
+ * A lift path read as its node steps and its value step
+ *
+ * **Details**
+ *
  * A lift path as a mark writes it, read as its node steps and its value step. The tuple has decoded each step, so
  * every step before the last is a node step; the last is rebuilt as the value step it decoded as. Direct decoders
  * pass `onExcessProperty: "error"`, as for {@link LiftPathRead}.
+ *
+ * @category models
  */
 export const LiftRouteFromPath = LiftPathRead.pipe(
   S.decodeTo(
@@ -394,10 +580,13 @@ export const LiftRouteFromPath = LiftPathRead.pipe(
     decodeUnknownResult: S.decodeUnknownResult(schema)
   }))
 )
-/** Runtime type of {@link LiftRouteFromPath}. */
 export type LiftRouteFromPath = typeof LiftRouteFromPath.Type
-/** `LiftRouteFromPath` on the wire. */
 export declare namespace LiftRouteFromPath {
+  /**
+   * `LiftRouteFromPath` on the wire.
+   *
+   * @category models
+   */
   export type Encoded = LiftPathRead.Encoded
 }
 
@@ -405,7 +594,15 @@ export declare namespace LiftRouteFromPath {
 // class in `NoTermRead` below, and until it has one the test that decodes every reason fails.
 const NoTermKind = LiteralKit([...NoTermReason.literals, "Deferred"])
 
-/** A no-term mark, as read: the position only carries a value across the wire. */
+/**
+ * No term: the position only carries a value across the wire
+ *
+ * **Details**
+ *
+ * A no-term mark, as read: the position only carries a value across the wire.
+ *
+ * @category models
+ */
 export class TransportNoTermRead extends S.Opaque<TransportNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Transport") }).pipe(
     $I.annotate("TransportNoTermRead", {
@@ -414,70 +611,130 @@ export class TransportNoTermRead extends S.Opaque<TransportNoTermRead, { readonl
   )
 ) {}
 
-/** `TransportNoTermRead` on the wire. */
 export declare namespace TransportNoTermRead {
+  /**
+   * `TransportNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Transport"
   }
 }
 
-/** A no-term mark, as read: the position holds a request's own data. */
+/**
+ * No term: the position holds a request's own data
+ *
+ * **Details**
+ *
+ * A no-term mark, as read: the position holds a request's own data.
+ *
+ * @category models
+ */
 export class RequestNoTermRead extends S.Opaque<RequestNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Request") }).pipe(
     $I.annotate("RequestNoTermRead", { description: "No term: the position holds a request's own data" })
   )
 ) {}
 
-/** `RequestNoTermRead` on the wire. */
 export declare namespace RequestNoTermRead {
+  /**
+   * `RequestNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Request"
   }
 }
 
-/** A no-term mark, as read: the position exists for a screen. */
+/**
+ * No term: the position exists for a screen
+ *
+ * **Details**
+ *
+ * A no-term mark, as read: the position exists for a screen.
+ *
+ * @category models
+ */
 export class ScreenNoTermRead extends S.Opaque<ScreenNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Screen") }).pipe(
     $I.annotate("ScreenNoTermRead", { description: "No term: the position exists for a screen" })
   )
 ) {}
 
-/** `ScreenNoTermRead` on the wire. */
 export declare namespace ScreenNoTermRead {
+  /**
+   * `ScreenNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Screen"
   }
 }
 
-/** A no-term mark, as read: the position describes a failure. */
+/**
+ * No term: the position describes a failure
+ *
+ * **Details**
+ *
+ * A no-term mark, as read: the position describes a failure.
+ *
+ * @category models
+ */
 export class ErrorNoTermRead extends S.Opaque<ErrorNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Error") }).pipe(
     $I.annotate("ErrorNoTermRead", { description: "No term: the position describes a failure" })
   )
 ) {}
 
-/** `ErrorNoTermRead` on the wire. */
 export declare namespace ErrorNoTermRead {
+  /**
+   * `ErrorNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Error"
   }
 }
 
-/** A no-term mark, as read: the position is the store's bookkeeping. */
+/**
+ * No term: the position is the store's bookkeeping
+ *
+ * **Details**
+ *
+ * A no-term mark, as read: the position is the store's bookkeeping.
+ *
+ * @category models
+ */
 export class BookkeepingNoTermRead extends S.Opaque<BookkeepingNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({ reason: S.tag("Bookkeeping") }).pipe(
     $I.annotate("BookkeepingNoTermRead", { description: "No term: the position is the store's bookkeeping" })
   )
 ) {}
 
-/** `BookkeepingNoTermRead` on the wire. */
 export declare namespace BookkeepingNoTermRead {
+  /**
+   * `BookkeepingNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Bookkeeping"
   }
 }
 
-/** A deferred no-term mark, as read: the slice that will place the position. */
+/**
+ * No term yet: a later slice places it
+ *
+ * **Details**
+ *
+ * A deferred no-term mark, as read: the slice that will place the position.
+ *
+ * @category models
+ */
 export class DeferredNoTermRead extends S.Opaque<DeferredNoTermRead, { readonly brand: unique symbol }>()(
   S.Struct({
     reason: S.tag("Deferred"),
@@ -485,8 +742,12 @@ export class DeferredNoTermRead extends S.Opaque<DeferredNoTermRead, { readonly 
   }).pipe($I.annotate("DeferredNoTermRead", { description: "No term yet: a later slice places it" }))
 ) {}
 
-/** `DeferredNoTermRead` on the wire. */
 export declare namespace DeferredNoTermRead {
+  /**
+   * `DeferredNoTermRead` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly reason: "Deferred"
     readonly slice: SliceName.Encoded
@@ -494,9 +755,15 @@ export declare namespace DeferredNoTermRead {
 }
 
 /**
+ * Why a position stands for no term
+ *
+ * **Details**
+ *
  * A no-term mark as read, with five closed reasons and a deferred reason that carries a slice. Direct decoders must
  * pass `onExcessProperty: "error"` to reject a slice on a closed reason. {@link readKeyMark} and
  * {@link readSchemaMark} already apply this option.
+ *
+ * @category models
  */
 export const NoTermRead = NoTermKind.mapMembers(() =>
   Tuple.make(
@@ -519,8 +786,12 @@ export const NoTermRead = NoTermKind.mapMembers(() =>
 /** Runtime type of {@link NoTermRead}. */
 export type NoTermRead = typeof NoTermRead.Type
 
-/** `NoTermRead` on the wire. */
 export declare namespace NoTermRead {
+  /**
+   * `NoTermRead` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | TransportNoTermRead.Encoded
     | RequestNoTermRead.Encoded
@@ -530,16 +801,27 @@ export declare namespace NoTermRead {
     | DeferredNoTermRead.Encoded
 }
 
-/** The three annotation keys a mark is written under. */
+/**
+ * The annotation key a mark is written under
+ *
+ * **Details**
+ *
+ * The three annotation keys a mark is written under.
+ *
+ * @category models
+ */
 // literal-case: the annotation keys a mark is written under ({ term }, { path }, { noTerm }), which it must equal
 export const MarkKey = LiteralKit(["term", "path", "noTerm"]).pipe(
   $I.annotate("MarkKey", { description: "The annotation key a mark is written under" })
 )
-/** Runtime type of {@link MarkKey}. */
 export type MarkKey = typeof MarkKey.Type
 
-/** `MarkKey` on the wire. */
 export declare namespace MarkKey {
+  /**
+   * The annotation property name stored on a schema or field.
+   *
+   * @category models
+   */
   // literal-case: the annotation keys a mark is written under, which it must equal
   export type Encoded = "term" | "path" | "noTerm"
 }
@@ -550,19 +832,39 @@ export declare namespace MarkKey {
 
 const ReadingKind = LiteralKit(["None", "Term", "Path", "NoTerm", "Several", "Malformed"])
 
-/** The position carries none of the three keys. */
+/**
+ * A position with no mark
+ *
+ * **Details**
+ *
+ * The position carries none of the three keys.
+ *
+ * @category models
+ */
 export class Unmarked extends S.Opaque<Unmarked, { readonly brand: unique symbol }>()(
   S.Struct({ kind: S.tag("None") }).pipe($I.annotate("Unmarked", { description: "A position with no mark" }))
 ) {}
 
-/** `Unmarked` on the wire. */
 export declare namespace Unmarked {
+  /**
+   * `Unmarked` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "None"
   }
 }
 
-/** The position points at one term: a class, a property or a scheme; which one is the gate's to say. */
+/**
+ * A position that points at one term
+ *
+ * **Details**
+ *
+ * The position points at one term: a class, a property or a scheme; which one is the gate's to say.
+ *
+ * @category models
+ */
 export class TermReading extends S.Opaque<TermReading, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Term"),
@@ -570,15 +872,27 @@ export class TermReading extends S.Opaque<TermReading, { readonly brand: unique 
   }).pipe($I.annotate("TermReading", { description: "A position that points at one term" }))
 ) {}
 
-/** `TermReading` on the wire. */
 export declare namespace TermReading {
+  /**
+   * `TermReading` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Term"
     readonly term: MarkedName.Encoded
   }
 }
 
-/** The position's value is reached by a lift. */
+/**
+ * A position reached by a lift
+ *
+ * **Details**
+ *
+ * The position's value is reached by a lift.
+ *
+ * @category models
+ */
 export class PathReading extends S.Opaque<PathReading, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Path"),
@@ -586,15 +900,27 @@ export class PathReading extends S.Opaque<PathReading, { readonly brand: unique 
   }).pipe($I.annotate("PathReading", { description: "A position reached by a lift" }))
 ) {}
 
-/** `PathReading` on the wire. */
 export declare namespace PathReading {
+  /**
+   * `PathReading` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Path"
     readonly path: LiftPathRead.Encoded
   }
 }
 
-/** The position stands for no term, and why. */
+/**
+ * A position that stands for no term
+ *
+ * **Details**
+ *
+ * The position stands for no term, and why.
+ *
+ * @category models
+ */
 export class NoTermReading extends S.Opaque<NoTermReading, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("NoTerm"),
@@ -602,8 +928,12 @@ export class NoTermReading extends S.Opaque<NoTermReading, { readonly brand: uni
   }).pipe($I.annotate("NoTermReading", { description: "A position that stands for no term" }))
 ) {}
 
-/** `NoTermReading` on the wire. */
 export declare namespace NoTermReading {
+  /**
+   * `NoTermReading` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "NoTerm"
     readonly noTerm: NoTermRead.Encoded
@@ -616,7 +946,15 @@ const inMarkKeyOrder = (keys: ReadonlyArray<MarkKey>): boolean => {
   return ordered.length === keys.length && A.every(A.zip(ordered, keys), ([wanted, found]) => wanted === found)
 }
 
-/** The position carries more than one of the three keys, which a mark never does. */
+/**
+ * A position with more than one mark
+ *
+ * **Details**
+ *
+ * The position carries more than one of the three keys, which a mark never does.
+ *
+ * @category models
+ */
 export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Several"),
@@ -633,15 +971,27 @@ export class SeveralMarks extends S.Opaque<SeveralMarks, { readonly brand: uniqu
   static readonly is = S.is(SeveralMarks)
 }
 
-/** `SeveralMarks` on the wire. */
 export declare namespace SeveralMarks {
+  /**
+   * `SeveralMarks` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Several"
     readonly keys: ReadonlyArray<MarkKey.Encoded>
   }
 }
 
-/** The position carries one key whose value is not a mark: a name of the wrong shape, a broken path, a bad reason. */
+/**
+ * A position whose one mark is not well formed
+ *
+ * **Details**
+ *
+ * The position carries one key whose value is not a mark: a name of the wrong shape, a broken path, a bad reason.
+ *
+ * @category models
+ */
 export class MalformedMark extends S.Opaque<MalformedMark, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Malformed"),
@@ -650,8 +1000,12 @@ export class MalformedMark extends S.Opaque<MalformedMark, { readonly brand: uni
   }).pipe($I.annotate("MalformedMark", { description: "A position whose one mark is not well formed" }))
 ) {}
 
-/** `MalformedMark` on the wire. */
 export declare namespace MalformedMark {
+  /**
+   * `MalformedMark` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly kind: "Malformed"
     readonly key: MarkKey.Encoded
@@ -659,7 +1013,15 @@ export declare namespace MalformedMark {
   }
 }
 
-/** What the reader found at one position. */
+/**
+ * What one position is marked with
+ *
+ * **Details**
+ *
+ * What the reader found at one position.
+ *
+ * @category models
+ */
 export const MarkReading = ReadingKind.mapMembers(() =>
   Tuple.make(Unmarked, TermReading, PathReading, NoTermReading, SeveralMarks, MalformedMark)
 ).pipe(
@@ -672,8 +1034,12 @@ export const MarkReading = ReadingKind.mapMembers(() =>
 /** Runtime type of {@link MarkReading}. */
 export type MarkReading = typeof MarkReading.Type
 
-/** `MarkReading` on the wire. */
 export declare namespace MarkReading {
+  /**
+   * `MarkReading` on the wire.
+   *
+   * @category models
+   */
   export type Encoded =
     | Unmarked.Encoded
     | TermReading.Encoded
@@ -683,7 +1049,15 @@ export declare namespace MarkReading {
     | MalformedMark.Encoded
 }
 
-/** One field of a record and the mark in its key annotations. */
+/**
+ * A field and its mark
+ *
+ * **Details**
+ *
+ * One field of a record and the mark in its key annotations.
+ *
+ * @category models
+ */
 export class FieldMark extends S.Opaque<FieldMark, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String.pipe(S.annotateKey({ description: "The field's name in the struct" })),
@@ -691,8 +1065,12 @@ export class FieldMark extends S.Opaque<FieldMark, { readonly brand: unique symb
   }).pipe($I.annotate("FieldMark", { description: "A field and its mark" }))
 ) {}
 
-/** `FieldMark` on the wire. */
 export declare namespace FieldMark {
+  /**
+   * `FieldMark` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: string
     readonly mark: MarkReading.Encoded
@@ -700,9 +1078,15 @@ export declare namespace FieldMark {
 }
 
 /**
+ * A schema's mark and its fields' marks
+ *
+ * **Details**
+ *
  * The marks of one schema: its own (from its schema annotations) and, when it is a struct or a class over one, each
  * field's (from the field's key annotations), in declaration order. A schema with no fields, a union of literals
  * say, has none.
+ *
+ * @category models
  */
 export class SchemaMarks extends S.Opaque<SchemaMarks, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -715,8 +1099,12 @@ export class SchemaMarks extends S.Opaque<SchemaMarks, { readonly brand: unique 
   }).pipe($I.annotate("SchemaMarks", { description: "A schema's mark and its fields' marks" }))
 ) {}
 
-/** `SchemaMarks` on the wire. */
 export declare namespace SchemaMarks {
+  /**
+   * `SchemaMarks` on the wire.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly mark: MarkReading.Encoded
     readonly fields?: ReadonlyArray<FieldMark.Encoded>
@@ -785,7 +1173,18 @@ const readStore = (store: S.Annotations.Annotations | undefined): MarkReading =>
  * Reads the mark in a node's schema annotations, where `S.annotate` and `$I.annotate` write it: on the last check
  * when the node has checks, else on the node, as `S.resolveAnnotations` reads them.
  *
- * @example readSchemaMark(Book.ast) // TermReading { term: "lib:Book" }
+ * **Example** (Reading the book class from a schema)
+ *
+ * ```ts
+ * import { readSchemaMark } from "@beep/vocabulary/Pointer"
+ * import * as S from "effect/Schema"
+ *
+ * const reading = readSchemaMark(S.Struct({}).annotate({ term: "lib:Book" }).ast)
+ * reading.kind === "Term" && reading.term
+ * // => "lib:Book"
+ * ```
+ *
+ * @category getters
  */
 export const readSchemaMark = (ast: SchemaAST.AST): MarkReading => readStore(SchemaAST.resolve(ast))
 
@@ -796,7 +1195,19 @@ export const readSchemaMark = (ast: SchemaAST.AST): MarkReading => readStore(Sch
  * `S.OptionFromOptionalKey`. For an option field, put its JSON Schema description on the encoded side before
  * `S.OptionFromOptionalKey` and its pointer mark on the outer field after it.
  *
- * @example readKeyMark(Book.fields.title.ast) // TermReading { term: "lib:title" }
+ * **Example** (Reading a title property from its field)
+ *
+ * ```ts
+ * import { readKeyMark } from "@beep/vocabulary/Pointer"
+ * import * as S from "effect/Schema"
+ *
+ * const book = S.Struct({ title: S.String.annotateKey({ term: "lib:title" }) })
+ * const reading = readKeyMark(book.fields.title.ast)
+ * reading.kind === "Term" && reading.term
+ * // => "lib:title"
+ * ```
+ *
+ * @category getters
  */
 export const readKeyMark = (ast: SchemaAST.AST): MarkReading => readStore(ast.context?.annotations)
 
@@ -813,7 +1224,20 @@ const classConstructorKey = "~constructor"
  * declaration over a struct such as `S.Option(Book)`. A gate that needs a field's node as well as its mark reads the
  * fields here, so it and `readMarks` agree on what a record's fields are.
  *
- * @example O.map(fieldsOf(Book.ast), A.map((field) => field.name)) // Some(["id", "title", ...])
+ * **Example** (Reading book fields in declaration order)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { fieldsOf } from "@beep/vocabulary/Pointer"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ *
+ * const book = S.Struct({ id: S.Int, title: S.String })
+ * A.map(O.getOrThrow(fieldsOf(book.ast)), (field) => field.name)
+ * // => ["id", "title"]
+ * ```
+ *
+ * @category getters
  */
 export const fieldsOf = (ast: SchemaAST.AST): O.Option<ReadonlyArray<SchemaAST.PropertySignature>> => {
   if (SchemaAST.isObjects(ast)) {
@@ -834,8 +1258,23 @@ export const fieldsOf = (ast: SchemaAST.AST): O.Option<ReadonlyArray<SchemaAST.P
  * from its key annotations only, so a field whose schema is itself a marked record reads as unmarked unless the field
  * is marked.
  *
- * @example
- * readMarks(Book.ast) // SchemaMarks { mark: TermReading { term: "lib:Book" }, fields: Some([...]) }
+ * **Example** (Reading the book class and the title property together)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { readMarks } from "@beep/vocabulary/Pointer"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ *
+ * const book = S.Struct({ title: S.String.annotateKey({ term: "lib:title" }) }).annotate({ term: "lib:Book" })
+ * const { mark, fields } = readMarks(book.ast)
+ * mark.kind === "Term" && mark.term
+ * // => "lib:Book"
+ * A.map(O.getOrThrow(fields), ({ mark }) => mark.kind === "Term" && mark.term)
+ * // => ["lib:title"]
+ * ```
+ *
+ * @category getters
  */
 export const readMarks = (ast: SchemaAST.AST): SchemaMarks =>
   SchemaMarks.make({

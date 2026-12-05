@@ -1,7 +1,10 @@
 /**
- * The import's numbers say only what can be (decision 2026-12-01, import counts are natural numbers that add up):
- * counts are never negative, a fixed value sits in a written row, a range over one item has one end, and a take-back's
- * named lists are no longer than their totals. A response that breaks one is refused.
+ * Checks arithmetic relationships in import results. Counts must be nonnegative, fixed values require a written row,
+ * single-item ranges have matching ends and take-back lists fit within their reported totals.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-01-import-counts-are-natural-numbers-that-add-up
  *
  * @packageDocumentation
  */
