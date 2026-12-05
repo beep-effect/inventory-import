@@ -603,7 +603,41 @@ type LedgerScope = Result.Result<
  * @category programs
  */
 export const readLedgerScope: {
+  /**
+   * Data-last. Reporting a repository whose files cannot be listed.
+   *
+   * **Example** (Reporting a repository whose files cannot be listed)
+   *
+   * ```ts
+   * import { readLedgerScope } from "./listed.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree } from "../../../../test/support/tree.ts"
+   * import * as Result from "effect/Result"
+   *
+   * const result = await Effect.runPromise(inTree({}, readLedgerScope(() => true)("ledgers/calls.json")))
+   * Result.isFailure(result) // => true
+   * ```
+   */
   (keep: (file: string) => boolean): (path: string) => Effect.Effect<LedgerScope, RepoError, Repo>
+  /**
+   * Data-first. Listing only selected code files.
+   *
+   * **Example** (Listing only selected code files)
+   *
+   * ```ts
+   * import { readLedgerScope } from "./listed.ts"
+   * import * as Effect from "effect/Effect"
+   * import { inTree, onMain } from "../../../../test/support/tree.ts"
+   * import * as Result from "effect/Result"
+   *
+   * const task = Effect.gen(function* () {
+   *   yield* onMain()
+   *   return yield* readLedgerScope("ledgers/calls.json", (file) => file === "src/a.ts")
+   * })
+   * const result = await Effect.runPromise(inTree({"src/a.ts":"export {}","src/b.ts":"export {}"}, task))
+   * Result.getOrThrow(result).files // => ["src/a.ts"]
+   * ```
+   */
   (path: string, keep: (file: string) => boolean): Effect.Effect<LedgerScope, RepoError, Repo>
 } = dual(
   2,
