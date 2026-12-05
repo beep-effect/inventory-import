@@ -202,7 +202,8 @@ export const liveReviewDecisionsOf = perKey((id: ImportId) =>
 const isRow = QueuedCommand.guards.DecideRow
 
 /** A settlement keeps its alternatives on disk until the receipt releases those exact command ids. */
-const settlingIds = (queue: Queue) => HashSet.fromIterable(A.flatMap(queue, ({ act }) => act.settles ?? []))
+const settlingIds = (queue: Queue) =>
+  HashSet.fromIterable(A.flatMap(queue, ({ act }) => O.getOrElse(act.settles, () => A.empty<RequestId>())))
 
 /** A refused row stays visible with the saved decision and the tab's own side. */
 export const liveReviewLinesOf = perKey((id: ImportId) =>
@@ -227,7 +228,7 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
       const side = Side.make({
         decision,
         madeOn: command.madeOn,
-        here: entry.act.originTab === undefined || O.contains(tab, entry.act.originTab),
+        here: O.match(entry.act.originTab, { onNone: () => true, onSome: (origin) => O.contains(tab, origin) }),
         overtaken: held,
         refused
       })
@@ -445,7 +446,7 @@ const takeUp = Effect.fnUntraced(function* ({
       )
       const adopted = A.map(unseen, (entry) => ({
         ...entry,
-        act: QueuedReviewAct.make({ ...entry.act, originTab: entry.act.originTab ?? other.tab })
+        act: QueuedReviewAct.make({ ...entry.act, originTab: O.orElse(entry.act.originTab, () => O.some(other.tab)) })
       }))
       // Save the command ids here first. If erasing the old entry fails, replaying either copy uses the same ids.
       yield* keep({ key, registry, queue: A.appendAll(own, adopted) })
@@ -600,7 +601,7 @@ const runQueue = apiRuntime.fn<Input>()(
                 queue: A.append(
                   queue,
                   ActWaiting.make({
-                    act: QueuedReviewAct.make({ ...resent, settles: A.map(picked, ({ act }) => act.commandId) })
+                    act: QueuedReviewAct.make({ ...resent, settles: O.some(A.map(picked, ({ act }) => act.commandId)) })
                   })
                 )
               })
@@ -677,8 +678,8 @@ const runQueue = apiRuntime.fn<Input>()(
             const queue = queueIn({ registry, key })
             if (Result.isSuccess(sent)) {
               const acknowledged = acknowledgeAct(queue, act.commandId)
-              if (act.settles === undefined) return keep({ key, registry, queue: acknowledged })
-              const settled = HashSet.fromIterable(act.settles)
+              if (O.isNone(act.settles)) return keep({ key, registry, queue: acknowledged })
+              const settled = HashSet.fromIterable(act.settles.value)
               return keep({
                 key,
                 registry,
@@ -696,7 +697,7 @@ const runQueue = apiRuntime.fn<Input>()(
             const refusal = O.some(refused)
             const kept = (entry: ReviewActEntry) => keep({ key, registry, queue: setEntry({ queue, entry }) })
             const dropped = () => keep({ key, registry, queue: acknowledgeAct(queue, act.commandId) })
-            if (act.settles !== undefined) return dropped()
+            if (O.isSome(act.settles)) return dropped()
             return Outcome.matchOrElse(
               refused.outcome,
               {

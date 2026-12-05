@@ -535,7 +535,13 @@ it.effect(
   })
 )
 
-const installTabStorage = Effect.fnUntraced(function* () {
+type TabStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+
+const installTabStorage = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly writes: ReadonlyArray<string>; readonly storage: TabStorage },
+  never,
+  Scope.Scope
+> {
   const writes: Array<string> = []
   const saved = MutableHashMap.empty<string, string>()
   // The browser's Storage sets the order of its members.
@@ -553,7 +559,7 @@ const installTabStorage = Effect.fnUntraced(function* () {
     removeItem: (key: string) => {
       MutableHashMap.remove(saved, key)
     }
-  } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
+  } satisfies TabStorage
   // A browser without Web Locks, on every Node: Node 26 has `navigator.locks` and Node 22 has none, and with locks
   // the tab's id (`thisTab`) is settled on the page's runtime after `world.drain` has returned.
   yield* Effect.acquireRelease(
@@ -688,18 +694,18 @@ it.effect(
       )
     const before = actions()
     expect(storage.getItem(closedKey)).toBeNull()
-    const keepLocal = A.findFirst(before, (button) => button.label === "Keep this tab's")
-    if (O.isSome(keepLocal)) {
-      registry.set(settleLiveReviewOf(importId), [LinePick.make({ rowId: press.row, keep: keepLocal.value.keep })])
-      yield* Deferred.await(secondRefusal)
-      yield* AtomRegistry.toStream(registry, lines).pipe(
-        Stream.filter((rows) =>
-          O.exists(R.get(rows, press.row), (line) => A.some(line.sides, (side) => O.isSome(side.refused)))
-        ),
-        Stream.take(1),
-        Stream.runDrain
-      )
-    }
+    const keepLocal = yield* Effect.fromOption(
+      A.findFirst(before, (button) => button.label === "Keep this tab's")
+    ).pipe(Effect.orDie)
+    registry.set(settleLiveReviewOf(importId), [LinePick.make({ rowId: press.row, keep: keepLocal.keep })])
+    yield* Deferred.await(secondRefusal)
+    yield* AtomRegistry.toStream(registry, lines).pipe(
+      Stream.filter((rows) =>
+        O.exists(R.get(rows, press.row), (line) => A.some(line.sides, (side) => O.isSome(side.refused)))
+      ),
+      Stream.take(1),
+      Stream.runDrain
+    )
     const kept = yield* restoreReviewQueue({ key, storage: browser }).pipe(
       Effect.flatMap(Effect.fromOption),
       Effect.orDie

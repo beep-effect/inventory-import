@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { RequestId } from "@inventory/kernel/Ids"
@@ -15,12 +16,16 @@ import { QueuedCommand } from "./QueuedCommand.value.ts"
 export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand: unique symbol }>()(
   S.Struct({
     commandId: RequestId,
-    originTab: S.optionalKey(S.String.check(S.isUUID())).annotateKey({
-      description: "The originating tab when a closed tab’s queue is adopted"
-    }),
-    settles: S.optionalKey(S.Array(RequestId)).annotateKey({
-      description: "The held command ids this choice settles once the model accepts it"
-    }),
+    originTab: S.String.check(S.isUUID()).pipe(
+      S.annotateKey({ description: "The originating tab when a closed tab’s queue is adopted" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    settles: S.Array(RequestId).pipe(
+      S.annotateKey({ description: "The held command ids this choice settles once the model accepts it" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     command: QueuedCommand.annotateKey({
       description: "The model command as it was made at the press, including its step and view"
     })
