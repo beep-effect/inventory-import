@@ -291,16 +291,17 @@ describe("RequestSource.allows", () => {
 })
 
 describe("Activity", () => {
-  const row = {
+  // The API's line leaves out an agent, an operator and a reference it does not have; the stored row holds NULL.
+  const line = {
     id: "8f0c4d2e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
     organizationId: "org_prairie",
     actorId: "mem_dana",
     actorName: "Dana Whitfield",
     action: "Imported items",
     detail: "Created 11 items from items.csv",
-    operator: null,
     createdAt: "2026-11-18T09:30:00.000Z"
   }
+  const row = { ...line, operator: null }
   it.effect(
     "reads a stored NULL agent as None and stores None as NULL",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
@@ -359,8 +360,8 @@ describe("Activity", () => {
       assertSome(some.agent, "Assistant")
       const encodedNone = yield* S.encodeEffect(Activity.json)(none)
       const encodedSome = yield* S.encodeEffect(Activity.json)(some)
-      expect(encodedNone).toStrictEqual(row)
-      expect(encodedSome).toStrictEqual({ ...row, agent: "Assistant" })
+      expect(encodedNone).toStrictEqual(line)
+      expect(encodedSome).toStrictEqual({ ...line, agent: "Assistant" })
     })
   )
 
@@ -370,7 +371,7 @@ describe("Activity", () => {
       const decoded = yield* S.decodeEffect(Activity.json)({ ...row, agent: null })
       assertNone(decoded.agent)
       const encoded = yield* S.encodeEffect(Activity.json)(decoded)
-      expect(encoded).toStrictEqual(row)
+      expect(encoded).toStrictEqual(line)
     })
   )
 
