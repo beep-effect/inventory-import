@@ -27,6 +27,7 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { ColumnAt, ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { GroupedAfter } from "@inventory/catalog-domain/Review/Review.rejection"
 import * as DecideGroup from "@inventory/catalog-domain/Review/commands/DecideGroup.command"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
@@ -53,6 +54,9 @@ import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedRevie
 import { ActWaiting } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
+  followLiveReviewOf,
+  liveReviewLinesOf,
+  liveReviewReadyOf,
   liveReviewNotSavedOf,
   liveReviewPressOf,
   liveReviewWaitingOf,
@@ -66,6 +70,7 @@ import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
+import { stage, textFile } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
@@ -670,5 +675,97 @@ it.effect(
     expect(after.progress).toEqual(initial.progress)
     const recorded = yield* sender.ImportActs.list(importId).pipe(Effect.orDie)
     expect(recorded.entries).toHaveLength(2)
+  })
+)
+
+it.effect.each(["rematch", "put-back"] as const)(
+  "settles a waiting row after a colleague's %s without blaming another decision or blocking Import",
+  Effect.fnUntraced(function* (change): Effect.fn.Return<void, never, Scope.Scope> {
+    const { storage } = yield* installTabStorage()
+    const file = yield* stage(textFile("First,Second\nA-1,B-2"))
+    const world = yield* modelWorld({ importId, table: file, owner: ana, members: [ana, dana] })
+    const sender = yield* world.memberAs(ana)
+    const colleague = yield* world.memberAs(dana)
+    const columns = (index: number) =>
+      S.encodeEffect(ColumnsText)({
+        ...fieldColumnsOf([]),
+        sku: ColumnAt.make({ index })
+      }).pipe(Effect.orDie)
+    const first = yield* columns(0)
+    yield* sender.MatchColumn({ importId, columns: first, saw: 0, opening: 0 }).pipe(Effect.orDie)
+    if (change === "put-back") {
+      yield* sender.DecideRow({ ...press, madeOn: 1 }, { commandId: firstId }).pipe(Effect.orDie)
+    }
+    yield* world.drain
+    const before = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    const local = Act.cases.Row.make({
+      type: "Row",
+      step: "waiting-decision",
+      row: press.row,
+      label: "Answer row 2",
+      decision:
+        change === "rematch"
+          ? ReviewDecision.make({ accepted: ["sku"], edits: { name: "Ana's edit" } })
+          : ReviewDecision.make({ place: { kind: "Open" } })
+    })
+    const act = yield* queuePressOnReview({ importId, read: before, commandId: undoId, press: local }).pipe(
+      Effect.orDie
+    )
+    const sent = yield* Deferred.make<void>()
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: {
+        ...sender,
+        DecideRow: (...args: Parameters<typeof sender.DecideRow>) =>
+          sender.DecideRow(...args).pipe(
+            Effect.tap(() => world.drain),
+            Effect.ensuring(Deferred.succeed(sent, undefined))
+          )
+      }
+    })
+    const tab = yield* Effect.fromOption(registry.get(thisTab)).pipe(Effect.orDie)
+    const key = reviewQueueKey({ organizationId, memberId: ana.id, importId, tab })
+    yield* claimReviewAct({ key, queue: [ActWaiting.make({ act })], storage: progressStorage(sharedStorage) }).pipe(
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+
+    if (change === "rematch") {
+      const second = yield* columns(1)
+      yield* colleague.MatchColumn({ importId, columns: second, saw: 1, opening: 0 }).pipe(Effect.orDie)
+    } else {
+      const putBack = yield* queuePressOnReview({
+        importId,
+        read: before,
+        commandId: redoId,
+        press: Act.cases.Row.make({ ...local, step: "colleague-put-back", label: "Put back row 2" })
+      }).pipe(Effect.orDie)
+      yield* sendQueuedReviewAct({ client: colleague, act: putBack }).pipe(Effect.orDie)
+    }
+    yield* world.drain
+
+    // Open the actual Review subscription. It restores this send and reads the new model state.
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(followLiveReviewOf(importId))),
+      (off) => Effect.sync(off)
+    )
+    yield* Deferred.await(sent)
+    yield* AtomRegistry.toStream(registry, liveReviewWaitingOf(importId)).pipe(
+      Stream.filter((n) => n === 0),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    expect(registry.get(liveReviewReadyOf(importId))).toBe(true)
+    expect(registry.get(liveReviewLinesOf(importId))).toEqual({})
+    expect(registry.get(liveReviewNotSavedOf(importId))).toBe(0)
+    expect(storage.getItem(key)).toBeNull()
+    const final = yield* sender.ImportReview({ importId }).pipe(Effect.orDie)
+    if (change === "rematch") {
+      expect(final.decisions).toMatchObject([
+        { row: press.row, by: ana.id, decision: { accepted: [], edits: { name: "Ana's edit" } } }
+      ])
+    } else {
+      expect(A.some(final.decisions, (entry) => entry.decision.place.kind === "LeftOut")).toBe(false)
+    }
   })
 )
