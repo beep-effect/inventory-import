@@ -1,10 +1,10 @@
 /**
- * Which models the model's Worker hosts, and each one's two addresses on it: `/<model>/member` for what a member's page
- * may send, `/<model>/server` for what only the site's Worker sends ("A model's address: `/api/model/<model>/member`",
- * `explorations/alchemy-domain/DECISIONS.md`, "Move 3, second round"). The site's Worker forwards a page's call from
- * `/api/model/<model>/member` to the first, and the web's client sends there. The one thing not to break: the list is
- * closed, so a name that is not hosted reaches no Api, and a model joins by being added here and to the Worker's table
- * of Apis (`Models.host.ts`), which the type-check holds to this list.
+ * Decodes the model and audience segments of a request path. The site forwards member requests to the matching
+ * model’s member API. Server requests use the private service binding. Unknown model names reach neither API.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-address-each-hosted-model
  *
  * @packageDocumentation
  */
@@ -26,7 +26,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * The models the Worker hosts, by the name their addresses carry: the usage model and the catalog's (host-14).
+ * The models the Worker hosts, by the name their addresses carry: the usage and catalog models.
  *
  * @category models
  */
@@ -79,9 +79,7 @@ export declare namespace ApiSegment {
 }
 
 /**
- * Where a member's page reaches `model` on the Worker: `/usage/member`. A live read's address adds the member's id as
- * its last segment (decided by the rule on 2026-11-27, for Benjamin to overrule), so a path under it is the member's
- * too.
+ * Builds the base path for a model’s member API. A live read appends the member ID as a path segment.
  *
  * @category formatting
  */

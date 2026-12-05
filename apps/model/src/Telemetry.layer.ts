@@ -1,24 +1,14 @@
 /**
- * Where the model's Worker sends its own spans, logs and metrics (host-05): the library's (`Domain.send`,
- * `Domain.decide`, `Domain.view`, `domain.commands` and the rest, `@alchemy.run/domain/src/Telemetry.layer.ts`) and the
- * session's, through Alchemy's one OTLP exporter (`layerOtlp` of `alchemy/Telemetry`), which the runtime builds into each
- * event's scope and flushes under `waitUntil` once the answer is sent. Nothing is exported by hand.
- *
- * **Details**
- *
- * Which stages, and where to: the same rule and the same collector as Cloudflare's own traces and logs of the site
- * (Benjamin, 2026-11-26, "Same rule, same collector"): staging and production when their environment names a
- * collector, nothing on a preview, a test stage or a personal one. The site Worker's OTLP exporter uses the same
- * collector selection. The stack reads that rule (`telemetryFor`,
- * `packages/infra/src/StagePlan.rules.ts`) and hands this Worker the collector's base address and its header, never
- * the variables' names, as it hands its bindings (`Bindings.rules.ts`). With none, no exporter is bound and nothing waits on
- * a collector.
+ * Exports model spans, logs and metrics to the collector selected for the site. Alchemy creates the exporter in
+ * the event scope and flushes it after the response under waitUntil. With no collector configured, the Worker
+ * serves requests without waiting for telemetry.
  *
  * **Gotchas**
  *
- * The one thing not to break: a span says whose call it was by ids only. The session middleware puts the member's ids
- * and role on the call's span and on every span inside it (`Session.layer.ts`), never a name or an email; the library adds
- * the instance's id (`domain.id`, `domain.stream`), which for the usage model is the organization's id.
+ * Session spans identify the member and organization by ID and include the role. Names and email addresses must
+ * stay out of span attributes.
+ *
+ * decision: 2026-11-26-model-telemetry-collector
  *
  * @packageDocumentation
  */

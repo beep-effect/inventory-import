@@ -1,22 +1,14 @@
 /**
- * The server half of the usage model's `Session` middleware, and of the catalog's (`CatalogSession`, host-14): who a
- * call acts as, from the one session lookup (the
- * kernel's `SessionLookup`, implemented once in the access context's host: Benjamin, 2026-11-26, "A port in the
- * kernel"), whose Better Auth on this Worker is Alchemy's package (`SignIn.layer.ts`, `sessionsOver`; "Model's Worker only", the same
- * day). Nothing here names how the lookup reads a session, so the site's Worker, which runs the models in memory under
- * plain Vite, puts this same session in front of them over its own lookup (`apps/inventory/src/server/Models.service.ts`).
- * A call is judged on its own headers: the session cookie names the member, and the page's member header, which the
- * site's Worker forwards with it, can only refuse. The verdict's end is set as the call's expiry, so a pushed read is
- * judged again within a minute at most, and never past the session's end ("One minute at most", the same day); a
- * command and a one-off read are judged on every call, so the expiry does nothing for them.
+ * Resolves the actor for usage and catalog requests through the shared session lookup. The cookie identifies the
+ * member. A mismatched page-member header refuses access. Commands and one-off reads check on every call. Live
+ * reads recheck within a minute and expire when the session ends.
  *
  * **Gotchas**
  *
- * The one thing not to break: nothing here names who acts from a header or a payload. The member comes from the
- * session, and every span and log line inside the call carries the member's ids and role, never a name or an email.
- * One header narrows the member and names nobody: on the catalog's server Api alone, which only the site's Worker
- * reaches, the site may name one of the server's own agents acting for the member (`ActingAgent`), and the session
- * then puts that agent's run, as the model declares it, on the member it found (`asCatalogServerCall`).
+ * The private catalog server API can narrow a resolved member to an agent acting on their behalf. No caller
+ * header supplies a member identity. Traces and logs carry IDs and role without names or email addresses.
+ *
+ * decision: 2026-11-26-shared-session-lookup
  *
  * @packageDocumentation
  */
@@ -165,7 +157,7 @@ export const UsageSession = Layer.effect(
 /**
  * `self` run as the member the session on `headers` acts as, for the catalog's model: the same verdict and expiry as
  * `asSessionMember`, the member's ids, name, and role as the catalog's `CurrentActor`, with no agent, since a call to the
- * model's Worker is a person's own (a tool call acting for them is decision 50, open). A call with no session, or from
+ * model's Worker acts for the signed-in person. A call with no session, or from
  * a page opened for somebody else, is refused `NotSignedIn` with the lookup's sentence before `self` runs.
  *
  * @category combinators

@@ -1,17 +1,11 @@
 /**
- * How long a deploy of the model's Worker waits for the views and projections it adds or rebuilds to be filled
- * (host-08): one value, given once to the platform every model of the Worker shares (`ModelWorker.main.ts`), since the
- * library keys the shared platform by it (`@alchemy.run/domain/src/Cloudflare/index.ts`, `layerDurableObjects`). Past
- * it the deploy fails with the library's `BackfillStillRunning`, naming how far each fill has got, while the fill goes
- * on: the next deploy waits on it again from where it is.
+ * Limits how long deployment waits for new or rebuilt model views to fill. All models share one platform and wait
+ * setting. When the wait expires, the platform reports progress and the fill continues. A subsequent deployment
+ * resumes waiting on the same fill.
  *
  * **Details**
  *
- * Thirty minutes, the library's own default, stated so the deploy jobs can be held to it: Benjamin gave the three
- * deploy jobs 45 minutes rather than shorten this wait (2026-11-26, "Deploy jobs to 45 minutes",
- * `explorations/alchemy-domain/DECISIONS.md`), so a job is not cut off before the library says why. The one thing not
- * to break: this stays below every deploy job's `timeout-minutes` less its other steps, which the deploy workflow's
- * test reads from this file (`packages/tooling/tool/cli/test/DeployWorkflow.test.ts`).
+ * decision: 2026-11-26-model-view-backfill-wait
  *
  * @packageDocumentation
  */
