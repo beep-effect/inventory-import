@@ -96,8 +96,7 @@ const cellXml: {
     Date: ({ serial }) => numeric(serial),
     Boolean: ({ value }) => Result.succeed(`${open} t="b">${formula}<v>${value ? "1" : "0"}</v></c>`),
     Error: ({ code }) => Result.succeed(`${open} t="e">${formula}<v>${xmlText(code)}</v></c>`),
-    Unreadable: ({ raw }) =>
-      Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${cellText(raw)}</v></c>`)
+    Unreadable: ({ raw }) => Result.succeed(`${open} t="e">${formula}<v xml:space="preserve">${cellText(raw)}</v></c>`)
   })
 })
 
