@@ -450,6 +450,23 @@ describe("lint:fix's safe fixes", () => {
     )
   )
 
+  it.effect("hands an untracked symbolic link to no fixer, so its target is left as it is", () =>
+    inTree(
+      { ...tools, "kept/marked.ts": marked, "packages/fixed/src/README.md": "fixed\n" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* executable()
+        yield* onMain()
+        yield* repo.run("ln", ["-s", "../../../kept/marked.ts", fixedFile])
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
+        const target = yield* textOf("kept/marked.ts")
+        expect(target).toBe(marked)
+        const called = yield* repo.exists(repo.join(repo.root, "calls.txt"))
+        expect(called).toBe(false)
+      })
+    )
+  )
+
   it.effect("leaves a file outside every law's reach as it is", () =>
     inTree(
       tools,

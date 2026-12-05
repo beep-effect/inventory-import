@@ -11,6 +11,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import type * as Layer from "effect/Layer"
@@ -43,10 +44,31 @@ import { LintFixInput, SafeFixFile, isLinted, lintFixPlan } from "./LintFix.sche
 /** Added, copied, modified, renamed, type-changed, unmerged, unknown or broken: every change that leaves a file. */
 const leavesAFile = "--diff-filter=ACMRTUXB"
 
-/** The files to fix: those changed since HEAD, staged or not, and the untracked ones; or every file git knows. */
+/**
+ * Whether `file`, from the root, is a file a fixer may rewrite: it is there and is not a symbolic link, which a write
+ * would follow to its target, wherever that is.
+ */
+const isAFile = Effect.fn("LintFix.isAFile")(function* (
+  file: string
+): Effect.fn.Return<boolean, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const path = repo.join(repo.root, file)
+  if (!(yield* repo.exists(path))) return false
+  // Reading a path as a link succeeds only for a link.
+  return yield* fs.readLink(path).pipe(
+    Effect.as(false),
+    Effect.orElseSucceed(() => true)
+  )
+})
+
+/**
+ * The files to fix: those changed since HEAD, staged or not, and the untracked ones; or every file git knows. A
+ * symbolic link is never one, as in the pre-commit hook's run.
+ */
 const filesToFix = Effect.fn("LintFix.files")(function* (
   full: boolean
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const reads = full
     ? [["ls-files", "--cached", "--others", "--exclude-standard", "-z"]]
@@ -70,7 +92,7 @@ const filesToFix = Effect.fn("LintFix.files")(function* (
       ""
     )
   )
-  return yield* Effect.filter(listed, (file) => repo.exists(repo.join(repo.root, file)))
+  return yield* Effect.filter(listed, (file) => isAFile(file))
 })
 
 /** Runs one step from the root with the tool's own output on the terminal, and answers its exit code. */
@@ -343,7 +365,7 @@ const leftProblems = (failed: ReadonlyArray<string>): string =>
  * `lint:fix`: the changed files' safe fixes, imports, oxlint fixes and format, or every file's with `--full`; exits 1
  * when any step failed, a file the safe fixes left as it was included. The safe fixes are made from `safeFixes` (the
  * command gives `SafeFixes.layer`), only around their own step: when it cannot be made, that step is a problem and the
- * other fixers still run.
+ * other fixers still run. A symbolic link is handed to no fixer, in either scope.
  *
  * @category programs
  */
@@ -353,7 +375,7 @@ export const lintFix = Effect.fn("Lint.fix")(function* (at: {
 }): Effect.fn.Return<
   void,
   RepoError | CheckFailed | PlatformError.PlatformError,
-  Repo | ChildProcessSpawner.ChildProcessSpawner
+  Repo | FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner
 > {
   const files = yield* filesToFix(at.full)
   if (A.isReadonlyArrayEmpty(files)) return yield* Console.log("lint:fix: no changed files")
