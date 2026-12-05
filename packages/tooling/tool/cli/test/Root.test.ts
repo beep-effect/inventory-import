@@ -95,6 +95,7 @@ const mounted = [
   "patches",
   "pr",
   "purge",
+  "push",
   "quality",
   "release",
   "schema-idioms",

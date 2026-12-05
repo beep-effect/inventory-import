@@ -1,10 +1,11 @@
 {
-  "version": "7",
   "dialect": "sqlite",
-  "id": "207663a6-4649-4689-8dde-54af5dd09a05",
+  "version": "7",
+  "id": "617ee908-cc89-45ce-b5d0-134766c7c7d3",
   "prevIds": [
-    "bef0980c-4d76-4eba-9915-e7e02f83e1f3"
+    "b8dd687b-2f72-46ff-b1d8-7c4ef138ee5e"
   ],
+  "renames": [],
   "ddl": [
     {
       "name": "account",
@@ -6233,6 +6234,186 @@
     },
     {
       "table": "item",
+      "name": "item_id_encoded",
+      "value": "typeof(\"id\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_organizationId_encoded",
+      "value": "typeof(\"organizationId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_sku_encoded",
+      "value": "typeof(\"sku\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_skuKey_encoded",
+      "value": "typeof(\"skuKey\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_name_encoded",
+      "value": "typeof(\"name\") = 'text' AND \"name\" <> '' AND length(\"name\") <= 120",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_description_encoded",
+      "value": "\"description\" IS NULL OR typeof(\"description\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_category_encoded",
+      "value": "typeof(\"category\") = 'text' AND \"category\" IN ('RawMaterials', 'Components', 'FinishedGoods', 'Packaging', 'Supplies')",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_uom_encoded",
+      "value": "typeof(\"uom\") = 'text' AND \"uom\" IN ('EA', 'BX', 'KG', 'M', 'L')",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_unitCost_encoded",
+      "value": "typeof(\"unitCost\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_quantityOnHand_encoded",
+      "value": "typeof(\"quantityOnHand\") = 'integer' AND \"quantityOnHand\" >= 0 AND \"quantityOnHand\" <= 999999999999",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_reorderPoint_encoded",
+      "value": "\"reorderPoint\" IS NULL OR (typeof(\"reorderPoint\") = 'integer' AND \"reorderPoint\" >= 0 AND \"reorderPoint\" <= 999999999999)",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_isActive_encoded",
+      "value": "typeof(\"isActive\") = 'integer' AND \"isActive\" IN (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_lotTracked_encoded",
+      "value": "typeof(\"lotTracked\") = 'integer' AND \"lotTracked\" IN (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_tags_encoded",
+      "value": "typeof(\"tags\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_firstReceivedOn_encoded",
+      "value": "\"firstReceivedOn\" IS NULL OR typeof(\"firstReceivedOn\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_discontinuedOn_encoded",
+      "value": "\"discontinuedOn\" IS NULL OR typeof(\"discontinuedOn\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_dimensions_encoded",
+      "value": "\"dimensions\" IS NULL OR typeof(\"dimensions\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_vendors_encoded",
+      "value": "typeof(\"vendors\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_aisleLabel_encoded",
+      "value": "\"aisleLabel\" IS NULL OR (typeof(\"aisleLabel\") = 'text' AND \"aisleLabel\" <> '' AND length(\"aisleLabel\") <= 40)",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_importId_encoded",
+      "value": "typeof(\"importId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_batchId_encoded",
+      "value": "typeof(\"batchId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_sourceRow_encoded",
+      "value": "typeof(\"sourceRow\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_sourcePart_encoded",
+      "value": "typeof(\"sourcePart\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_createdById_encoded",
+      "value": "typeof(\"createdById\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_createdBy_encoded",
+      "value": "typeof(\"createdBy\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_createdAt_encoded",
+      "value": "typeof(\"createdAt\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_revision_encoded",
+      "value": "typeof(\"revision\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_updatedById_encoded",
+      "value": "\"updatedById\" IS NULL OR typeof(\"updatedById\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_updatedBy_encoded",
+      "value": "\"updatedBy\" IS NULL OR typeof(\"updatedBy\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
+      "name": "item_updatedAt_encoded",
+      "value": "\"updatedAt\" IS NULL OR typeof(\"updatedAt\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "item",
       "name": "item_sku_format",
       "value": "\"sku\" GLOB '[A-Z][A-Z][A-Z]-[0-9][0-9][0-9][0-9]'",
       "entityType": "checks"
@@ -6299,6 +6480,60 @@
     },
     {
       "table": "itemRow",
+      "name": "itemRow_organizationId_encoded",
+      "value": "typeof(\"organizationId\") = 'text' AND \"organizationId\" <> '' AND length(\"organizationId\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_item_encoded",
+      "value": "typeof(\"item\") = 'text' AND \"item\" <> '' AND length(\"item\") <= 129",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_createdBy_encoded",
+      "value": "typeof(\"createdBy\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_importId_encoded",
+      "value": "typeof(\"importId\") = 'text' AND \"importId\" <> '' AND length(\"importId\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_confirm_encoded",
+      "value": "typeof(\"confirm\") = 'text' AND \"confirm\" <> '' AND length(\"confirm\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_sourceRow_encoded",
+      "value": "typeof(\"sourceRow\") = 'integer' AND \"sourceRow\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_sourcePart_encoded",
+      "value": "typeof(\"sourcePart\") = 'integer' AND \"sourcePart\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_fields_encoded",
+      "value": "typeof(\"fields\") = 'text' AND length(\"fields\") <= 600000",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_version_encoded",
+      "value": "typeof(\"version\") = 'text' AND \"version\" <> '' AND length(\"version\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
       "name": "itemRow_sourceRow_count",
       "value": "\"sourceRow\" >= 1",
       "entityType": "checks"
@@ -6311,10 +6546,75 @@
     },
     {
       "table": "itemRowCopy",
+      "name": "itemRowCopy_organizationId_encoded",
+      "value": "typeof(\"organizationId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_item_encoded",
+      "value": "typeof(\"item\") = 'text' AND \"item\" <> '' AND length(\"item\") <= 129",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_stream_encoded",
+      "value": "typeof(\"stream\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_seq_encoded",
+      "value": "typeof(\"seq\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_importId_encoded",
+      "value": "typeof(\"importId\") = 'text' AND \"importId\" <> '' AND length(\"importId\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_confirm_encoded",
+      "value": "typeof(\"confirm\") = 'text' AND \"confirm\" <> '' AND length(\"confirm\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_replacedById_encoded",
+      "value": "typeof(\"replacedById\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_fields_encoded",
+      "value": "typeof(\"fields\") = 'text' AND length(\"fields\") <= 600000",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_version_encoded",
+      "value": "typeof(\"version\") = 'text' AND \"version\" <> '' AND length(\"version\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_replacedBy_encoded",
+      "value": "typeof(\"replacedBy\") = 'text' AND \"replacedBy\" <> '' AND length(\"replacedBy\") <= 64",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_restored_encoded",
+      "value": "typeof(\"restored\") = 'integer' AND \"restored\" IN (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
       "name": "itemRowCopy_restored_bit",
       "value": "\"restored\" IN (0, 1)",
       "entityType": "checks"
     }
-  ],
-  "renames": []
+  ]
 }
