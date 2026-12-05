@@ -248,6 +248,39 @@ describe("request policy", () => {
     expect(Decision.guards.Pass(run({ changes: asset }))).toBe(true)
     expect(Decision.guards.Hold(run({ changes: { ...asset, elapsedSincePreviousActionMs: 50 } }))).toBe(true)
   })
+  it("admits the target's own request headers and refuses routing, override and framing names", () => {
+    const encoded = S.encodeSync(Target)(target)
+    const accepts = (name: string) =>
+      Result.isSuccess(
+        S.decodeUnknownResult(Target)({ ...encoded, capture: { ...encoded.capture, requestHeaders: [name] } })
+      )
+    for (const name of ["x-reader-time-zone", "apollographql-client-name", "x-client-version"])
+      expect(accepts(name)).toBe(true)
+    for (const name of [
+      "x-forwarded-host",
+      "forwarded",
+      "x-http-method-override",
+      "x-original-url",
+      "x-rewrite-url",
+      "host",
+      "cookie",
+      "transfer-encoding",
+      "te",
+      "via",
+      "X-Reader-Time-Zone",
+      "x-a\r\nb"
+    ])
+      expect(accepts(name)).toBe(false)
+  })
+  it("holds only the named API paths when the API host also serves assets", () => {
+    const scoped = Target.make({ ...target, apiPaths: ["/graphql"] })
+    const script = { url: "https://fixture.test/assets/index.js", method: "GET", apiRequestsLastMinute: 2 }
+    expect(Decision.guards.Pass(run({ changes: script, policy: scoped }))).toBe(true)
+    expect(Decision.guards.Hold(run({ changes: script }))).toBe(true)
+    expect(
+      Decision.guards.Hold(run({ changes: { ...document("{items}"), apiRequestsLastMinute: 2 }, policy: scoped }))
+    ).toBe(true)
+  })
   it("rejects source maps, unlisted hosts, support hosts and denied paths", () => {
     for (const url of [
       "https://fixture.test/app.js.map",

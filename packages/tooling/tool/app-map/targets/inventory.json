@@ -2,6 +2,7 @@
   "id": "inventory-local",
   "hosts": ["localhost:5173"],
   "apiHost": "localhost:5173",
+  "apiPaths": ["/api/"],
   "graphqlPaths": [],
   "denyPaths": ["/api/auth"],
   "rules": [
@@ -31,6 +32,7 @@
       "landingSurface": "Inventory workspace"
     },
     "recordHosts": ["localhost:5173"],
+    "requestHeaders": ["x-reader-time-zone", "x-page-member"],
     "denyRoutes": ["/sign-in", "/api/v1/identity/session"],
     "denyDialogs": [],
     "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]

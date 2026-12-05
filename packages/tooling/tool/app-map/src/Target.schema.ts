@@ -13,6 +13,11 @@ const path = text.check(S.isPattern(/^\/(?!\/)/))
 const field = text.check(S.isPattern(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/))
 const positive = S.Int.check(S.isGreaterThan(0))
 const hash = text.check(S.isPattern(/^[a-f0-9]{64}$/))
+const requestHeader = text.check(
+  S.isPattern(
+    /^(?!.*(?:forward|override|original|rewrite|method|real-ip|host|proxy|upgrade|transfer|trailer|keep-alive|connection|expect|cookie))(?!(?:te|via)$)[a-z0-9]+(?:-[a-z0-9]+)*$/
+  )
+)
 const address = S.TaggedUnion({
   Graphql: { field: field.pipe(S.annotateKey({ description: "Unaliased schema field name" })) },
   Http: {
@@ -122,6 +127,10 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
     id: text.pipe(S.annotateKey({ description: "Stable identifier within the target" })),
     hosts: S.NonEmptyArray(text).pipe(S.annotateKey({ description: "Hosts and ports the session may reach" })),
     apiHost: text.pipe(S.annotateKey({ description: "Host subject to the API request budget" })),
+    // A host that also serves the page's scripts and styles would spend the budget on assets without this.
+    apiPaths: S.optionalKey(S.NonEmptyArray(path)).pipe(
+      S.annotateKey({ description: "Path prefixes on the API host that count against the budget; absent counts all" })
+    ),
     graphqlPaths: S.Array(path).pipe(S.annotateKey({ description: "Paths mapped to the saved GraphQL schema" })),
     denyPaths: S.Array(path).pipe(S.annotateKey({ description: "Routes excluded for every request method" })),
     rules: S.Array(
@@ -169,6 +178,10 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         S.Array,
         S.optionalKey,
         S.annotateKey({ description: "Allowed hosts whose network traffic may be recorded after sign-in" })
+      ),
+      // The app's own headers. Names that route, forward, override a method or frame a request stay refused.
+      requestHeaders: S.optionalKey(S.Array(requestHeader)).pipe(
+        S.annotateKey({ description: "Lowercase request headers the target's client sends beyond the standard set" })
       ),
       denyRoutes: S.Array(path).pipe(S.annotateKey({ description: "Routes that may never be recorded" })),
       denyDialogs: S.Array(text).pipe(S.annotateKey({ description: "Dialog selectors excluded from recording" })),
@@ -255,6 +268,7 @@ export declare namespace Target {
     readonly id: string
     readonly hosts: readonly [string, ...ReadonlyArray<string>]
     readonly apiHost: string
+    readonly apiPaths?: readonly [string, ...ReadonlyArray<string>]
     readonly graphqlPaths: ReadonlyArray<string>
     readonly denyPaths: ReadonlyArray<string>
     readonly rules: ReadonlyArray<{
@@ -304,6 +318,7 @@ export declare namespace Target {
         readonly schemaFile?: string
       }
       readonly recordHosts?: ReadonlyArray<string>
+      readonly requestHeaders?: ReadonlyArray<string>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>
       readonly maskFields: ReadonlyArray<string>

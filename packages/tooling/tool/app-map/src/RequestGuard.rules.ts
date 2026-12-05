@@ -185,6 +185,16 @@ const decide = (ctx: RequestContext): Decision => {
   })
 }
 
+/**
+ * Whether a request spends the target's API budget: it reaches the API host and, when the target names API paths,
+ * one of those path prefixes.
+ *
+ * @category predicates
+ */
+export const countsAgainstBudget = (target: Pick<Target, "apiHost" | "apiPaths">, url: URL): boolean =>
+  url.host === target.apiHost &&
+  (target.apiPaths === undefined || A.some(target.apiPaths, (prefix) => Str.startsWith(prefix)(url.pathname)))
+
 /** Apply the target policy to one request. No network or clock access occurs here.
  * @category getters
  */
@@ -205,7 +215,7 @@ export const guard = ({
   if (url === null) return refuse("Invalid URL")
   const decision = decide({ target, records, req, url, schema, allowRecordWrite })
   if (!Decision.guards.Pass(decision)) return decision
-  if (url.host === target.apiHost && req.apiRequestsLastMinute >= target.pace.requestsPerMinute)
+  if (countsAgainstBudget(target, url) && req.apiRequestsLastMinute >= target.pace.requestsPerMinute)
     return Decision.cases.Hold.make({ reason: "API request limit" })
   if (req.elapsedSincePreviousActionMs !== undefined && req.elapsedSincePreviousActionMs < target.pace.actionIntervalMs)
     return Decision.cases.Hold.make({ reason: "Action interval" })

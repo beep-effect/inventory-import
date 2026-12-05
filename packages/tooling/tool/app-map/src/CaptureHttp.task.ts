@@ -95,10 +95,12 @@ const graphQlEndpoint = (target: Target, url: URL | null) =>
 
 const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   request,
-  graphql
+  graphql,
+  targetHeaders
 }: {
   readonly request: Request
   readonly graphql: boolean
+  readonly targetHeaders: ReadonlyArray<string>
 }): Effect.fn.Return<GuardRequest, string> {
   const url = URL.parse(request.url())
   const method = request.method()
@@ -118,7 +120,7 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   for (const { name, value } of pairs) {
     const key = Str.toLowerCase(name)
     if (
-      (!requestHeaders.has(key) && !clientHint.test(key)) ||
+      (!requestHeaders.has(key) && !clientHint.test(key) && !A.contains(targetHeaders, key)) ||
       R.has(headers, key) ||
       /[\r\n\0]/u.test(value) ||
       (key === "host" && value !== url.host) ||
@@ -267,7 +269,9 @@ export const installCaptureHttp = Effect.fn("Map.installCaptureHttp")(function* 
           })
 
     if (stopped) return yield* withheld("Capture session stopped")
-    const captured = yield* Effect.result(captureRequest({ request, graphql }))
+    const captured = yield* Effect.result(
+      captureRequest({ request, graphql, targetHeaders: target.capture.requestHeaders ?? [] })
+    )
     if (Result.isFailure(captured)) return yield* withheld(captured.failure)
     const req = captured.success
     const matched = businessRoute({ target, req })

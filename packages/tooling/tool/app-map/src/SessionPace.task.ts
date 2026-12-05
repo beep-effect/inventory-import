@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Semaphore from "effect/Semaphore"
 
 import { Decision } from "./Guard.rules.ts"
+import { countsAgainstBudget } from "./RequestGuard.rules.ts"
 import type { Target } from "./Target.schema.ts"
 
 const minute = 60_000_000_000n
@@ -26,7 +27,7 @@ export interface SessionPace {
  * @category programs
  */
 export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
-  target: Pick<Target, "pace" | "apiHost">
+  target: Pick<Target, "pace" | "apiHost" | "apiPaths">
 ): Effect.fn.Return<SessionPace> {
   const clock = yield* Clock.Clock
   const actions = yield* Semaphore.make(1)
@@ -37,7 +38,8 @@ export const makeSessionPace = Effect.fn("Map.makeSessionPace")(function* (
     url: string,
     decide: (count: number) => Decision
   ): Effect.fn.Return<Decision> {
-    if (URL.parse(url)?.host !== target.apiHost) return decide(0)
+    const parsed = URL.parse(url)
+    if (parsed === null || !countsAgainstBudget(target, parsed)) return decide(0)
     while (true) {
       // Read the clock, judge and reserve without yielding. Wait outside this section so a refusal can return immediately.
       const now = clock.monotonicTimeNanosUnsafe()
