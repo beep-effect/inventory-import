@@ -173,7 +173,7 @@ a folder already there (a fixed seed draws the same nonce twice) and of a `TMPDI
    folder the `TOOLS` line names, as `TMPDIR`: a tool that binds a socket under `TMPDIR` (Chromium's
    `SingletonSocket`, the slow tests' PostgreSQL) fits there. (Under the lease's `tmp` it did not: see the table.)
 
-## A run killed outright: the guard
+## Initial implementation: a guard started after the workload
 
 The host showed that a preflight whose CLI is killed with `SIGKILL` leaves the running step's processes for two
 minutes and more, and the code says the same of `bun run check`'s turbo. A killed process runs no code, so a second
@@ -265,12 +265,18 @@ Nothing: no test, type check, law, hook or guard against real processes; nor wer
 start-up budgets run first in CI. The guard's tests drive its poll over an in-memory process table, since the test
 clock moves no real reading of `/proc`. The guard's memory and processor time are unmeasured until host step 1.
 
+## The process group is owned at launch
+
+Benjamin chose to hold #1206 until a real launcher-kill test covers a child that forks and is reparented between guard scans. The earlier implementation described above could lose the last observed member of a group. A later process-table read could show the numeric group again without establishing that it was still the same group.
+
+The Linux supervisor leads the group before it starts the command. The command inherits that group. The supervisor's own continued membership gives it a stable target for a group signal, including children it never read from the process table. The real-process regression uses an unrelated process as a control. Passing that regression and measuring the supervisor against the host budget are separate checks.
+
 ## The guard, to show on the host
 
 Run one at a time, under the pinned Node, from this branch merged with `main`; `ps -eo
 pid,ppid,pgid,sid,etimes,rss,time,args` is the reading each time.
 
-1. Start `bun run beep ci preflight HEAD`; while turbo runs, note each guard (`… bin.main.ts guard --owner-pid …`):
+1. Start `bun run beep ci preflight HEAD`; while turbo runs, note each supervisor (`…/Guard/bin.main.ts`):
    its `pgid` equals its own pid, its parent is its owner, its `sid`, and its `rss` and `time` against the budget: at
    most 90 MB resident, 0.5 seconds of processor time to start, and 2 % of one core while watching. `kill -9` the CLI
    (`bin.main.ts ci preflight`). Within a minute no process of the run is left: the step, turbo, its tasks, the
