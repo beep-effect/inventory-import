@@ -17,7 +17,7 @@ own pull request.
 | 0 | Decisions, one round (2026-11-30): a merge queue, decode or prove, close at Alchemy's ceiling ([SPEC](SPEC.md#decisions)) | all | Benjamin | done |
 | 1 | This packet | all | agent | done |
 | 2 | Why `main` fails: each failing job of the 21 failed runs sorted as a flake, a limit under load or two branches that met, in a table here; each flake fixed or its test rewritten ([the table](#step-2-why-main-failed)) | Trunk health, Test depth | agent | done |
-| 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and a pair of pull requests that pass apart and fail together is shown refused; the stack's deploy is his. Waits for the repository's move to an organization and for his goals to be done | Trunk health, Enforcement | agent, then Benjamin | done [hosted refusal](history/2026-12-03-queue-fixture-pair.md) |
+| 3 | The merge queue: `main`'s ruleset in `GitHub.stack.ts` gains it, the workflows run the required checks for the queue's own event, and the live queue refuses a pair of pull requests that pass apart and fail together. | Trunk health, Enforcement | agent under Benjamin's recorded queue decision | done [hosted refusal](history/2026-12-03-queue-fixture-pair.md) |
 | 3b | The check at merge, until the queue: `bun run beep pr merge <n>`, its schemas first, which refuses while `main` or the pull request's own run is red, checks the head merged with the current `main` when `main` has moved since that run, and merges at once; CI names the `main` each pull request's run tested; the hook refuses `gh pr merge` ([the design](#step-3b-the-check-at-merge)) | Trunk health, Enforcement | agent | done |
 | 4 | The reference point: a `beep ci` command a passing push run of `main` calls to move it, its schemas first, a ruleset that refuses deletion and rewrites, and a line in `README.md` and `docs/reference.md` naming it | Trunk health, Fit to purpose | agent, then Benjamin | done [ruleset refusals](history/2026-12-04-reference-ruleset-refusals.md) |
 | 5 | Unchecked values: the rule (decode or prove) written into `docs/standards/schema-first.md`; a law that reads every `disableChecks`, landed with today's 163 places in its ledger; each place where a refusal would come earlier listed first; then the ledger emptied, a package a pull request | Type and schema discipline | agent, Benjamin where a person would see a change | done [evidence](history/2026-12-04-step-5-catalog-web.md) |
@@ -38,8 +38,9 @@ Step 3b needs nothing but step 2's table, and holds until step 3's queue replace
 Step 4 needs `main` to pass. Steps 5 to 12 do not depend on one another. Steps 13 to 15 need step 4, and are last
 because they read everything the others changed.
 
-Not steps, and Benjamin's throughout: merging each pull request, deploying the GitHub stack, a repository setting, a
-change to a rule of a standard, and accepting a line of "Known wrong or missing" as it is.
+Benjamin decides changes to standards and whether to accept a known defect. Step 16 records his later decisions on merge
+and deployment ownership. The portfolio owner coordinates these queue submissions. The GitHub stack deployment remains on
+hold while its plan proposes replacing the repository and other resources ([issue #1157](https://github.com/beep-effect/inventory-import/issues/1157)).
 
 ## Step 2, why `main` failed
 
@@ -107,10 +108,8 @@ GitHub offers a merge queue only in repositories owned by an organization, and `
 Benjamin chose on 2026-11-30 to move the repository into the beep-effect organization, and to leave the admin bypass
 and `main`'s rule until his goals are done
 ([decision](../../explorations/ideal-architecture/decisions/2026-11-30-the-merge-queue-waits-for-the-move-to-beep-effect.md)).
-The move is his. What works before and after it is in: `ci.yml` runs for `merge_group`, and its test says so. The
-queue itself waits.
-
-What changes once he says the move is done:
+Under that decision the queue waited for the move. The following was the pre-move checklist. The hosted receipts below
+record what happened after the move.
 
 - `packages/infra/src/GitHub.stack.ts`: `repository.owner` becomes `beep-effect` (and `repository.repository` if
   the name changes); `main`'s ruleset gains `mergeQueue` (merge method `MERGE`, as `gh pr merge --merge` is today);
