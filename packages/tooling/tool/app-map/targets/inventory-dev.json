@@ -1,0 +1,73 @@
+{
+  "id": "inventory-dev",
+  "hosts": ["localhost:5173"],
+  "apiHost": "localhost:5173",
+  "graphqlPaths": [],
+  "denyPaths": ["/api/auth"],
+  "rules": [
+    {
+      "address": {
+        "_tag": "Http",
+        "method": "DELETE",
+        "route": "/api/v1/imports/:id"
+      },
+      "action": {
+        "_tag": "Delete",
+        "idField": "route.id"
+      },
+      "fields": ["route.id", "body.seen", "body.commandId"],
+      "idFields": ["route.id"]
+    }
+  ],
+  "pace": {
+    "requestsPerMinute": 1200,
+    "actionIntervalMs": 1000
+  },
+  "capture": {
+    "recordHosts": ["localhost:5173"],
+    "denyRoutes": ["/sign-in"],
+    "denyDialogs": [],
+    "maskFields": ["input[type=password]", "input[autocomplete=one-time-code]"]
+  },
+  "components": [
+    {
+      "pattern": "[data-slot]",
+      "name": "data-slot"
+    }
+  ],
+  "secrets": [],
+  "folders": {
+    "raw": "~/data-home/app-map/own-app/raw",
+    "lock": "~/data-home/app-map/own-app/session.lock",
+    "map": "~/data-home/app-map/own-app/map",
+    "records": "~/data-home/app-map/own-app/raw/records.json"
+  },
+  "prefix": "InventoryDev-",
+  "httpCleanup": [
+    {
+      "operations": ["POST /api/v1/imports/uploads/:id/finish"],
+      "origin": "http://localhost:5173",
+      "route": "/api/v1/imports/:id",
+      "id": "id",
+      "name": "fileName",
+      "version": "press.seen",
+      "versionType": "integer",
+      "versionKey": "seen",
+      "commandKey": "commandId",
+      "requires": [
+        {
+          "field": "status",
+          "value": "Open"
+        },
+        {
+          "field": "result",
+          "value": null
+        },
+        {
+          "field": "history",
+          "value": []
+        }
+      ]
+    }
+  ]
+}

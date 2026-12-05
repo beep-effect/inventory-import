@@ -61,3 +61,5 @@ __pycache__/
 # Each package's doc-block examples as tests: written by its `examples:write` task (`bun run beep docs examples --write`)
 # before its type-check and tests, never committed
 **/test/doc-examples/
+# The console logs and snapshots Playwright's test MCP server (`map test --mcp`) writes where it runs: never committed
+.playwright-mcp/
