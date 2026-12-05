@@ -1,5 +1,6 @@
 /**
- * The catalog's value types the table knows: its cost, and its day (through the P1 bridge).
+ * The catalog's value types the table knows: its cost, its day (through the P1 bridge), its category and an item's
+ * dimensions.
  *
  * @packageDocumentation
  */
@@ -9,8 +10,10 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
 
 import { Day } from "../core/Value/Value.model.ts"
 import { ValueType, ValueTypes } from "../table/ValueType.ts"
@@ -65,8 +68,26 @@ export const catalogDayOf: (held: DateTime.Utc) => O.Option<Day> = S.decodeOptio
 export const receivedDayType = ValueType.reading(CatalogDay, { dataType: "Date" })
 
 /**
+ * The catalog's category: one of its fixed codes, matched by its identifier `@inventory/catalog-contract/Category`.
+ * Its codes stay the column's options, so a code it does not list is still a mismatch.
+ *
+ * @category data
+ */
+export const categoryType = ValueType.of(Category, { dataType: "String" })
+
+/**
+ * An item's size, three measurements and their unit, matched by its identifier
+ * `@inventory/catalog-contract/Dimensions`.
+ *
+ * @category data
+ */
+// An `S.Opaque` class is not a `Schema` of its own class (its rebuild is the inner struct's), so the value type reads
+// the struct's decoded shape: three measurements and their unit.
+export const dimensionsType = ValueType.of(Dimensions, { dataType: "Struct" })
+
+/**
  * The value types of the catalog, in one table: what the adapter matches the catalog's fields against.
  *
  * @category data
  */
-export const catalogValueTypes = ValueTypes.make([unitCostType, receivedDayType])
+export const catalogValueTypes = ValueTypes.make([unitCostType, receivedDayType, categoryType, dimensionsType])

@@ -22,9 +22,11 @@ import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
 import type { Presence } from "../core/Property/Property.model.ts"
 import { PropertyDefinition } from "../core/Property/Property.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
+import type { HeldField } from "./Classify.rules.ts"
 import { classify, symbolKey } from "./Classify.rules.ts"
 import type { Derived as DerivedProperties } from "./Derived.ts"
 import { defaultLabel } from "./Label.rules.ts"
+import type { DerivedProperty } from "./TableDefinition.ts"
 import { UntypedField } from "./UntypedField.schema.ts"
 import { ValueTypes } from "./ValueType.ts"
 
@@ -155,11 +157,13 @@ export interface Spec<Properties extends { readonly [name: string]: PropertySpec
 }
 
 // One field of a row: its name decoded as a property's, then its type classified; its words read from its key.
+type ClassifiedField = readonly [PropertyApiName, PropertyDefinition, HeldField]
+
 const field = (
   name: string,
   signature: SchemaAST.PropertySignature,
   valueTypes: ValueTypes
-): Result.Result<readonly [PropertyApiName, PropertyDefinition], A.NonEmptyReadonlyArray<UntypedField>> =>
+): Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>> =>
   O.match(decodePropertyName(name), {
     onNone: () => Result.fail(A.of(UntypedField.make({ path: [name], reason: { _tag: "NotAName", name } }))),
     onSome: (apiName) =>
@@ -174,7 +178,7 @@ const field = (
           presence: SchemaAST.isOptional(signature.type) ? "Optional" : classified.presence,
           options: classified.options
         })
-        return [apiName, definition] as const
+        return [apiName, definition, signature.type] as const
       })
   })
 
@@ -232,16 +236,24 @@ export class Metadata<Row> {
   readonly ordered: ReadonlyArray<PropertyReader<Row, unknown>>
   /** The value types the properties were matched against: their readings, kept for the properties added later. */
   readonly valueTypes: ValueTypes
+  /** The computations applied to the table's rows, in the order they were added. */
+  readonly derived: ReadonlyArray<DerivedProperty>
+  /** The decoded representation of fields whose held shape is declared. */
+  readonly held: Readonly<Record<PropertyApiName, HeldField>>
   private constructor(
     objectType: ObjectType,
     properties: { readonly [K in ColumnName<Row>]: Property<Row, K> },
     ordered: ReadonlyArray<PropertyReader<Row, unknown>>,
-    valueTypes: ValueTypes
+    valueTypes: ValueTypes,
+    derived: ReadonlyArray<DerivedProperty>,
+    held: Readonly<Record<PropertyApiName, HeldField>>
   ) {
     this.objectType = objectType
     this.properties = properties
     this.ordered = ordered
     this.valueTypes = valueTypes
+    this.derived = derived
+    this.held = held
   }
 
   /** Whether a value is a `Metadata` made here. */
@@ -254,7 +266,12 @@ export class Metadata<Row> {
    * `Type` is `Row`, and tests hold it (the names equal the schema's fields; every sample row is drawn). Each also
    * reads its value as the table does, through its value type's reading where it has one (`readingOf`).
    */
-  private static unsafeOf<Row>(objectType: ObjectType, valueTypes: ValueTypes): Metadata<Row> {
+  private static unsafeOf<Row>(
+    objectType: ObjectType,
+    valueTypes: ValueTypes,
+    derived: ReadonlyArray<DerivedProperty> = [],
+    held: Readonly<Record<PropertyApiName, HeldField>> = {}
+  ): Metadata<Row> {
     const read = readingOf(valueTypes)
     const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
       const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
@@ -263,7 +280,7 @@ export class Metadata<Row> {
       return { name, definition, get, value: (row) => O.map(get(row), value), reads: O.isSome(reading) }
     })
     const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
-    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered, valueTypes)
+    return new Metadata<Row>(objectType, properties as unknown as Metadata<Row>["properties"], ordered, valueTypes, derived, held)
   }
 
   /**
@@ -332,7 +349,11 @@ export class Metadata<Row> {
           )
         )
       }),
-      ValueTypes.empty
+      ValueTypes.empty,
+      [],
+      R.fromEntries(A.map(R.toEntries(spec.properties), ([name, property]) =>
+        [PropertyApiName.make(name), property.presence === "Required" ? "Plain" : "Option"] as const
+      ))
     )
   }
 
@@ -361,7 +382,12 @@ export class Metadata<Row> {
     )
     return Metadata.unsafeOf<Row & RowOf<Properties>>(
       ObjectType.make({ ...metadata.objectType, properties: { ...metadata.objectType.properties, ...added } }),
-      metadata.valueTypes
+      metadata.valueTypes,
+      A.appendAll(metadata.derived, derived.entries),
+      {
+        ...metadata.held,
+        ...R.map(added, (property): HeldField => property.presence === "Required" ? "Plain" : "Option")
+      }
     )
   }
 
@@ -390,7 +416,7 @@ export class Metadata<Row> {
     const results = A.flatMap(
       ast.propertySignatures,
       (signature): Array<
-        Result.Result<readonly [PropertyApiName, PropertyDefinition], A.NonEmptyReadonlyArray<UntypedField>>
+        Result.Result<ClassifiedField, A.NonEmptyReadonlyArray<UntypedField>>
       > =>
       P.isSymbol(signature.name)
         ? [symbolKey(signature.name, [])]
@@ -402,7 +428,9 @@ export class Metadata<Row> {
     if (A.isReadonlyArrayNonEmpty(refused)) {
       return Result.fail(refused)
     }
-    const properties = R.fromEntries(A.getSuccesses(results))
+    const fields = A.getSuccesses(results)
+    const properties = R.fromEntries(A.map(fields, ([name, definition]) => [name, definition] as const))
+    const held = R.fromEntries(A.map(fields, ([name, , representation]) => [name, representation] as const))
     const apiName = O.getOrElse(
       O.flatMap(O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)), decodeObjectName),
       () => ObjectTypeApiName.make("Row")
@@ -435,7 +463,7 @@ export class Metadata<Row> {
                   refuse<Row>([options.primaryKey], { _tag: "NotAPrimaryKey", found: definition.dataType.type })
               })
         },
-        onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType, valueTypes))
+        onSome: (objectType) => Result.succeed(Metadata.unsafeOf<Row>(objectType, valueTypes, [], held))
       })
     )
   }

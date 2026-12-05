@@ -2,15 +2,13 @@
  * What the compiler refuses: the judged sketch's usage and its three judges' attacks, on the real modules. Never run;
  * `bun run beep scratch check` type-checks it, and an `@ts-expect-error` whose error is gone fails that check (TS2578).
  *
- * 43 load-bearing `@ts-expect-error` lines: 35 attacks (V = soundness on values, T = on types, E = on effect, A = a
- * screen author, R = reach, F = a reviewer's finding) and 8 of the usage's refusals. A line marked OPEN compiles, and beside it is why it is
+ * 55 load-bearing `@ts-expect-error` lines: 47 attacks (V = soundness on values, T = on types, E = on effect, A = a
+ * screen author, R = reach, F = a reviewer's finding, N = a named cell) and 8 of the usage's refusals. A line marked OPEN compiles, and beside it is why it is
  * left open and what refuses it at run time (`Table.test.ts`). A line marked HOLDS is a control that compiles.
  *
  * @packageDocumentation
  */
 import type * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
-import * as DateTime from "effect/DateTime"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -19,18 +17,25 @@ import * as S from "effect/Schema"
 
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 
 import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
 import type { DecodedValue } from "../core/Value/Value.behavior.ts"
 import { isValue } from "../core/Value/Value.behavior.ts"
 import { catalogValueTypes } from "../kit/CatalogValueTypes.data.ts"
+import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import type { CellValue } from "./CellValue.ts"
-import type { CellProps, Entry, ValueEntry } from "./Kit.ts"
+import type { CellFor, CellProps, Entry, ValueEntry } from "./Kit.ts"
 import { Drawn, Kit } from "./Kit.ts"
 import type { DynamicRow } from "./Metadata.ts"
 import { Metadata } from "./Metadata.ts"
+import type { CellReadingProps } from "./NamedCell.ts"
+import { NamedCell } from "./NamedCell.ts"
 import { Table } from "./Table.ts"
+import { asANumber } from "./FormatChoice.rules.ts"
+import { resolve } from "./Resolve.ts"
+import type { Day } from "../core/Value/Value.model.ts"
+import { Day as CalendarDay } from "../core/Value/Value.model.ts"
 import type { Cents, Sku as SkuValue } from "./Table.fixture.ts"
 import {
   catalogKit,
@@ -50,10 +55,16 @@ declare const metadata: Metadata<ItemRow>
 declare const kit: Kit
 declare const wide: Entry<unknown, PropertyTypeKind>
 declare const intEntry: Entry<number, "Integer">
-declare const previewType: ObjectType
 declare const skuOnly: Metadata<{ readonly sku: SkuValue }>
 declare const someKind: "String" | "Date"
 declare const tableOfSku: Table<ItemRow, readonly ["sku"]>
+declare const dynamic: Metadata<DynamicRow>
+declare const catalogMetadata: Metadata<StoredItem>
+const cellKit = Kit.withCells(experimentKit, {
+  Whole: NamedCell.of(S.Int, Whole),
+  DayText: NamedCell.of(CalendarDay, (props: CellProps<Day>) => props.value),
+  SkuOnly: NamedCell.of(Sku, (props) => props.value)
+})
 declare const namesAsList: A.NonEmptyReadonlyArray<"sku" | "name">
 
 /**
@@ -117,10 +128,10 @@ export const attacks = () => {
   })
 
   const optionalAsPresent = Result.map(itemMetadata, (m) =>
-    Table.of(m, catalogKit)
+    Table.of(m, cellKit)
       .columns("reorderPoint")
       // @ts-expect-error optionalAsPresent: an optional key's cell gets a number when there is one, so a text cell is refused
-      .column("reorderPoint", { cell: Text })
+      .column("reorderPoint", { cell: "Code" })
   )
 
   const omittedKey = Metadata.fromSchema(ItemRow, catalogKit.valueTypes, {
@@ -148,9 +159,7 @@ export const attacks = () => {
   // --- Optional keys -----------------------------------------------------------------------------------------------
 
   // HOLDS V2/T2/E2: an optional key's cell gets a number only when the row has one; an absent one draws Blank.
-  const v2 = Table.of(metadata, kit)
-    .columns("reorderPoint")
-    .column("reorderPoint", { cell: ({ value }) => value.toFixed(0) })
+  const v2 = Table.of(metadata, cellKit).columns("reorderPoint").column("reorderPoint", { cell: "Whole" })
   // @ts-expect-error V2b: the accessor admits absence: it gives Option<number>, never a bare number
   const v2b = (row: ItemRow): number => metadata.properties.reorderPoint.get(row)
 
@@ -303,10 +312,10 @@ export const attacks = () => {
   const f8: Table<ItemRow, readonly ["name"]> = tableOfSku
 
   // @ts-expect-error A3: an override whose cell takes text, on a column of cents (usage's wrongOverride)
-  const a3 = Table.of(metadata, kit).columns("unitCost").column("unitCost", { cell: Text })
+  const a3 = Table.of(metadata, cellKit).columns("unitCost").column("unitCost", { cell: "Code" })
 
   // @ts-expect-error T8: an optional Option field's cell gets a Day, not a number
-  const t8 = Table.of(metadata, kit).columns("firstReceivedOn").column("firstReceivedOn", { cell: Whole })
+  const t8 = Table.of(metadata, cellKit).columns("firstReceivedOn").column("firstReceivedOn", { cell: "Whole" })
 
   // --- Run-time values ---------------------------------------------------------------------------------------------
 
@@ -319,7 +328,7 @@ export const attacks = () => {
   const t12b: DynamicRow = { quantity: { _tag: "String", value: "not a number" } }
 
   // @ts-expect-error E8: a run-time column's override cell receives `unknown`, so it must check before reading
-  const e8 = Table.fromMetadata(previewType, catalogKit).column("quantity", { cell: ({ value }) => value.toFixed(0) })
+  const e8 = resolve(catalogKit, dynamic, "quantity", { cell: ({ value }) => value.toFixed(0) })
 
   // --- The floor ---------------------------------------------------------------------------------------------------
 
@@ -328,16 +337,13 @@ export const attacks = () => {
 
   // --- The real row (reach) ----------------------------------------------------------------------------------------
 
-  // HOLDS R3: the real Opaque StoredItem derives with `stocking` left out by name; an override cell gets the decoded
-  // BigDecimal, and an optional day gets what the row holds (the catalog's midnight UTC instant) with the Option
-  // removed: an override reads the row as held, while the table's own cells read the Day (`PropertyReader.value`).
+  // HOLDS R3: the real Opaque StoredItem derives with stocking omitted and can name its timestamp and text cells.
   const r3 = Result.map(
     Metadata.fromSchema(StoredItem, catalogValueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] }),
-    (m) =>
-      Table.of(m, catalogKit)
-        .columns("sku", "unitCost", "firstReceivedOn", "createdAt")
-        .column("unitCost", { cell: ({ value }) => BigDecimal.format(value) })
-        .column("firstReceivedOn", { cell: ({ value }) => DateTime.formatIsoDateUtc(value) })
+    (m) => Table.of(m, experimentKit)
+      .columns("sku", "unitCost", "firstReceivedOn", "createdAt")
+      .column("sku", { cell: "Code" })
+      .column("createdAt", { cell: "AddedBy" })
   )
   const r4 = Result.map(
     Metadata.fromSchema(StoredItem, catalogValueTypes, { primaryKey: "id", titleProperty: "name", omit: ["stocking"] }),
@@ -357,12 +363,83 @@ export const attacks = () => {
         countedOn: { dataType: "Date", presence: "Optional" }
       }
     }),
-    testFloor
+    cellKit
   )
     .columns("bin", "counted", "countedOn")
-    .column("countedOn", { cell: ({ value }) => value })
+    .column("countedOn", { cell: "DayText" })
+
+  // --- Named cells -------------------------------------------------------------------------------------------------
+
+  // The experiment kit's names, as the compiler reads them: each name and the value its cell draws.
+  type ExperimentCells = (typeof experimentKit)["~cells"]
+
+  // HOLDS N0: a name is offered where every value its column holds is one its cell draws
+  const n0: ReadonlyArray<CellFor<ExperimentCells, string>> = ["Code"]
+  const n0b: CellFor<ExperimentCells, ReadonlyArray<Vendor>> = "VendorNames"
+  const n0c: CellFor<ExperimentCells, ReadonlyArray<string>> = "CommaList"
+
+  // @ts-expect-error N1: a name the kit has not registered
+  const n1: CellFor<ExperimentCells, string> = "Cod"
+
+  // @ts-expect-error N2: CommaList draws a list of texts, never Vendors' list of vendors
+  const n2: CellFor<ExperimentCells, ReadonlyArray<Vendor>> = "CommaList"
+
+  // @ts-expect-error N3: Code draws a text, never a number
+  const n3: CellFor<ExperimentCells, number> = "Code"
+
+  // @ts-expect-error N4: a kit with no cells offers no name
+  const n4: CellFor<(typeof catalogKit)["~cells"], string> = "Code"
+
+  // HOLDS N5: a kit with cells is still a Kit (its names are covariant), so a table takes it
+  const n5: Kit = experimentKit
+
+  // @ts-expect-error N6: a named cell's value type is checked against its cell where it is registered
+  const n6 = NamedCell.of(S.Finite, Text)
+
+  // @ts-expect-error N7: a reading cell receives the fields it declares, typed, and no other
+  const n7 = NamedCell.reading({ by: S.String }, S.String, (props: CellReadingProps<string, { readonly who: string }>) => props.fields.who)
+
+  // @ts-expect-error N8: a named cell cannot be written by hand (a #private brand), so its guard is always its schema's
+  const n8: NamedCell<string> = {
+    schema: S.String,
+    isValue: P.isString,
+    reads: S.Struct({}).ast,
+    element: () => O.none(),
+    words: O.none()
+  }
+
+  const named = Table.of(catalogMetadata, cellKit).columns("name", "sku", "vendors")
+  // @ts-expect-error N9: a builder rejects an unknown registry name at the real call
+  const n9 = named.column("sku", { cell: "Cod" })
+  // @ts-expect-error N10: a builder rejects a list-of-text cell on the Vendors column
+  const n10 = named.column("vendors", { cell: "CommaList" })
+  // @ts-expect-error N11: even a fitting named cell cannot be used beside a format
+  const n11 = named.column("sku", { cell: "Code", format: asANumber })
+  // @ts-expect-error N12: an opening cannot name a column left out by the builder
+  const n12 = named.opening({ quickFacets: ["category"] })
+  // @ts-expect-error N13: sort keys are checked before they are branded by the definition
+  const n13 = named.opening({ order: [{ property: "category", direction: "Asc" }] })
+  // @ts-expect-error N14: a plain string column cannot use the branded SKU's cell
+  const n14 = named.column("name", { cell: "SkuOnly" })
 
   return {
+    n0,
+    n0b,
+    n0c,
+    n1,
+    n2,
+    n3,
+    n4,
+    n5,
+    n6,
+    n7,
+    n8,
+    n9,
+    n10,
+    n11,
+    n12,
+    n13,
+    n14,
     missingTag,
     sumOfText,
     textFilterOnNumber,
