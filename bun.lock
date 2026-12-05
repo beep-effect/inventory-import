@@ -914,6 +914,7 @@
       "dependencies": {
         "@alchemy.run/cloudflare": "2.0.0-beta.88-480c28e",
         "@alchemy.run/domain": "2.0.0-beta.88-480c28e",
+        "@effect/platform-node-shared": "catalog:",
         "alchemy": "2.0.0-beta.88-480c28e",
         "cloudflare": "5.2.0",
         "effect": "catalog:",
@@ -1006,6 +1007,7 @@
         "@beep/redaction": "workspace:*",
         "@beep/system-chrome": "workspace:*",
         "@effect/platform-bun": "catalog:",
+        "@effect/platform-node-shared": "catalog:",
         "@noble/hashes": "catalog:",
         "effect": "catalog:",
         "graphql": "16.11.0",
@@ -1108,6 +1110,7 @@
   ],
   "patchedDependencies": {
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
+    "@effect/platform-node-shared@4.2.0": "packages/patches/platform-node-shared.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch",
     "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-480c28e.tgz": "packages/patches/alchemy-cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-480c28e.tgz": "packages/patches/alchemy-domain.patch",
@@ -1154,6 +1157,7 @@
     "@effect/atom-react": "4.2.0",
     "@effect/platform-bun": "4.2.0",
     "@effect/platform-node": "4.2.0",
+    "@effect/platform-node-shared": "4.2.0",
     "@effect/sql-d1": "4.2.0",
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "4.2.0",
