@@ -2,8 +2,8 @@
  * The one place a failure becomes words for the person: what went wrong and what to do next. The rule this file
  * protects: the screen never shows a status code, a stack, a URL or a provider's own text. Those go to the console,
  * once per failure, for whoever is debugging; the person reads a sentence. Every screen calls `sayError`, so a new
- * kind of failure is worded here once, not in each component. What the app gives it at start (the log, a model's
- * sentences) is `SayError.runtime.ts`'s; a failure drawn as a toast is `Toast.browser.ts`'s.
+ * kind of failure needs wording in only one place. The app installs its reporter and model sentences at startup.
+ * `toastError` presents the same wording in a toast.
  *
  * @packageDocumentation
  */
@@ -516,8 +516,7 @@ const worded =
       Match.when(S.is(KnownFailure), (known) =>
         O.some(
           KnownFailure.match(known, {
-            // Its reason names what was sent; the person needs only what to do, by its cause (Benjamin, 2026-11-29,
-            // "NotSignedIn keeps its tag and gains a cause").
+            // The cause determines what the person can do next. The reason describes the request for diagnostics.
             NotSignedIn: (refused) =>
               said(
                 sayFailure(FailureText.cases.SessionTitle.make({})),
@@ -554,10 +553,7 @@ const worded =
                   ),
                 onSome: (reason) => said(sayFailure(FailureText.cases.BusyTitle.make({})), reason)
               }),
-            // A view had not caught up in time. From a command its events are stored and only the view is behind; from a
-            // read the read is behind. Either way it may have gone through, so it is said as a server error is, never "try
-            // again" (a second press is a new command) and never "nothing was changed". Words of its own are Benjamin's to
-            // give.
+            // A command may already have stored its events. Ask the person to check the result before a second press.
             ConsistencyTimeout: () => behind(reader),
             // The page is older than the server: a chunk of its code is no longer served. Reloading is the fix, and the
             // person presses it (`reloadAction`); the page never reloads by itself.
@@ -599,8 +595,8 @@ const worded =
   }
 
 /**
- * What a cause holds to say, and nothing for an interrupt: the person cancelled or left, and that is not a failure
- * (Benjamin, 2026-11-29). A typed failure is itself. A defect that has words of its own stays itself; any other
+ * What a cause holds to say, and nothing for an interrupt: the person cancelled or left, and that is not a failure.
+ * A typed failure is itself. A defect that has words of its own stays itself; any other
  * travels as one value `sayError` says in the server error's words, since the action may not have gone through.
  * Every screen reads a cause through this, never through `Cause.squash`, which turns an interrupt into an error.
  *
@@ -695,7 +691,7 @@ const serverFailure = (reader: WordsShape): Said =>
   )
 // A read or a write that waited for its view and ran out of time (`ConsistencyTimeout`): from a command it was stored
 // and only the view is behind, from a read nothing was sent, and the error does not say which. So the words are its
-// own (Benjamin, 2026-11-28, "Own words") and, as a server error's, never say to press again before looking.
+// own and, as a server error's, never say to press again before looking.
 const behind = (reader: WordsShape): Said =>
   said(
     reader.say(FailureText.cases.BehindTitle.make({}), failures),
@@ -703,7 +699,7 @@ const behind = (reader: WordsShape): Said =>
   )
 /**
  * The words for a chosen file the browser would not keep, as the Upload step shows them beside the file's name for
- * as long as they are true (Benjamin, 2026-11-29): the one wording, here and in `sayError`.
+ * as long as they are true: the one wording, here and in `sayError`.
  */
 const fileNotKeptFor = (reader: WordsShape): Said =>
   said(
@@ -712,7 +708,7 @@ const fileNotKeptFor = (reader: WordsShape): Said =>
   )
 /**
  * The words for a chunk of the page's code that did not load (`ChunkNotLoaded`): after a deploy the page is older than
- * the server, and a reload carries on (Benjamin, 2026-11-29). Shown with a Reload button (`reloadAction`), which the
+ * the server, and a reload carries on. Shown with a Reload button (`reloadAction`), which the
  * person presses: the page never reloads by itself, so nothing unsaved goes without a word.
  */
 const newerVersionFor = (reader: WordsShape): Said =>
@@ -720,7 +716,7 @@ const newerVersionFor = (reader: WordsShape): Said =>
     reader.say(FailureText.cases.ReloadTitle.make({}), failures),
     reader.say(FailureText.cases.Reload.make({}), failures)
   )
-// The chosen file changed on disk after it was chosen (`FileMoved`): Benjamin's words of 2026-11-29.
+// The chosen file changed on disk after it was chosen (`FileMoved`). Ask the person to choose it again.
 const fileMoved = (reader: WordsShape): Said =>
   said(
     reader.say(FailureText.cases.FileTitle.make({}), failures),
@@ -839,10 +835,10 @@ const RpcReason = S.Union([Socket.SocketErrorReason, RpcClientError.RpcClientDef
 /**
  * What a failure says its request met, when it is a request's: the app's own (`HttpClientError`), or a model's call
  * (`@alchemy.run/domain`'s Api client, over Effect RPC), which fails before its handler answers with the RPC client's
- * error, whose reason says what failed (node_modules/effect/src/rpc/RpcClientError.ts): the HTTP request it was sent
+ * error, whose reason says what failed: the HTTP request it was sent
  * in, kept whole as `cause`; a socket; or the protocol itself (`RpcClientDefect`). A live read that lost its connection
  * for good is a protocol defect too, told from a decoding failure only by its message
- * (node_modules/@alchemy.run/domain/src/Api.ts, `protocolWebSocket`: "Live read <tag> lost its connection"). A
+ * (`protocolWebSocket`: "Live read <tag> lost its connection"). A
  * worker's failure is none of these.
  */
 const metOf = (error: unknown): O.Option<Met> => {
@@ -863,7 +859,7 @@ const metOf = (error: unknown): O.Option<Met> => {
 
 /**
  * The one defect the model's server sends in place of any failure its Api does not declare (a defect, an undeclared
- * error): node_modules/@alchemy.run/domain/src/internal.ts, `internalError`, read whole by its message.
+ * error). The client recognizes the exact message from `internalError`.
  */
 class Undeclared extends S.Opaque<Undeclared, { readonly brand: unique symbol }>()(
   S.Struct({

@@ -47,7 +47,7 @@ import { isTransient } from "./SayError.rules.ts"
 
 /**
  * How long an answer nobody is looking at is kept. A screen opened again within it shows that answer at once, marked
- * waiting, and asks again behind it (Benjamin: "Old rows at once, refreshed behind"); after it, the screen starts from
+ * waiting, and asks again behind it; after it, the screen starts from
  * its skeleton. Five minutes. A sign-out lets every one go at once (`forgetReads`).
  *
  * @category constants
@@ -360,8 +360,8 @@ const heldByQueries: Array<{
 }> = []
 
 /**
- * Lets go of every read held for anyone, at once: on sign-out the previous person's rows leave memory (Benjamin:
- * "Keyed reads, and drop them on sign-out"), and whoever signs in next starts from the skeleton. A switch of
+ * Lets go of every read held for anyone, at once: on sign-out the previous person's rows leave memory, and
+ * whoever signs in next starts from the skeleton. A switch of
  * organization does not call this: the person's queries for the organization they left are kept for `keepUnwatched`
  * (a live read is not: it is closed the moment the page's member changes, `makeHolds`).
  *
@@ -453,8 +453,8 @@ export interface Holds {
  * The holds of a live read made outside `makeApiAtoms` (`watched`, `@inventory/client/Model.runtime`). Unlike a query's, a
  * member's read nobody looks at is kept for `keepUnwatched` only while that member is the page's: the moment the
  * page's member changes (another member, another organization, signed out) its hold ends and `leave` is called for
- * it, so no socket stays open for an account the page left (Benjamin, 2026-11-26: "Member id in the socket's
- * address", "One minute at most"). `leave` is called too when the time runs out. `forgetReads` lets every one go at
+ * it, so no socket stays open for an account the page left. `leave` is called too when the time runs out.
+ * `forgetReads` lets every one go at
  * once and calls `forget`, which lets go of what the read made for each member. `members` names the members it holds
  * a read for, for `heldReadMembers`.
  *

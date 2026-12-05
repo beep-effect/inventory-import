@@ -11,10 +11,9 @@
  *
  * **Details**
  *
- * Not `Atom.optimistic`: measured with two writes in flight (goals/atoms/PLAN.md), it keeps a refused change on screen
- * until the last write has answered, and Benjamin chose "Take it back at once" (explorations/ideal-architecture/
- * DECISIONS.md, "atoms, a refused edit beside another in flight"). Here the screen shows the read's own value with each
- * change still on its way applied on top, in the order they were made; a refused one leaves that list at once.
+ * The screen folds pending edits over the last value it read, in press order. If one edit is refused,
+ * removing it from that list immediately reveals the other pending edits. With overlapping writes,
+ * `Atom.optimistic` keeps the refused edit visible until the final write answers.
  *
  * @packageDocumentation
  */
