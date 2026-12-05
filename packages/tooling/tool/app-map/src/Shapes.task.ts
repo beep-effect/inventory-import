@@ -39,7 +39,7 @@ const isJsonMedia = (mimeType: string) => /\bjson\b/i.test(mimeType)
 const isApiCall = (exchange: HarExchange): boolean => {
   const sent = exchange.request.postData
   const content = exchange.response.content
-  const answered = O.isNone(O.filter(content.text, Str.isNonEmpty)) || isJsonMedia(content.mimeType)
+  const answered = O.isNone(content.text.pipe(O.filter(Str.isNonEmpty))) || isJsonMedia(content.mimeType)
   return answered && (O.isNone(sent) || isJsonMedia(sent.value.mimeType))
 }
 
@@ -136,8 +136,14 @@ export const writeShapes = Effect.fn("Map.writeShapes")(function* (input: {
     const status = exchange.response.status
     const received = status >= 200 && status < 300 ? jsonBody(O.some(exchange.response.content)) : O.none()
     return [
-      ...A.map(A.fromOption(sent), (text): Body => ({ operation, part: "Request", text })),
-      ...A.map(A.fromOption(received), (text): Body => ({ operation, part: "Response", text }))
+      ...sent.pipe(
+        A.fromOption,
+        A.map((text): Body => ({ operation, part: "Request", text }))
+      ),
+      ...received.pipe(
+        A.fromOption,
+        A.map((text): Body => ({ operation, part: "Response", text }))
+      )
     ]
   })
   const groups = R.toEntries(A.groupBy(bodies, (body) => `${body.operation}\n${body.part}`))

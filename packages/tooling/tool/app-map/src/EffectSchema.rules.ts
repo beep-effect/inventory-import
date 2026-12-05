@@ -370,7 +370,13 @@ export const printEffectSchema = Effect.fnUntraced(function* (input: {
     (key) =>
       printNode({ node: definitions[key], walk: { at: below("definitions", key)(""), names, indent: "" } }).pipe(
         Effect.map((expression) =>
-          PrintedDeclaration.make({ name: O.getOrElse(HashMap.get(names, key), () => key), expression })
+          PrintedDeclaration.make({
+            name: names.pipe(
+              HashMap.get(key),
+              O.getOrElse(() => key)
+            ),
+            expression
+          })
         )
       ),
     { concurrency: 1 }

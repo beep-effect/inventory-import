@@ -234,7 +234,10 @@ layer(Layer.merge(NodeServices.layer, ShapeInference.layer))("map shapes on the 
           const path = new URL(request.url).pathname
           if (`${request.method} ${path}` !== shape.operation) return []
           return shape.part === "Request"
-            ? A.fromOption(O.flatMap(request.postData, (data) => data.text))
+            ? request.postData.pipe(
+                O.flatMap((data) => data.text),
+                A.fromOption
+              )
             : A.fromOption(response.content.text)
         })
         expect(bodies.length).toBe(shape.samples)
