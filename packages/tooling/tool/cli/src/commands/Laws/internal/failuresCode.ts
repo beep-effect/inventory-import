@@ -41,11 +41,11 @@ const sourceOffsets = (scan: (program: Node, file: string) => ReadonlyArray<numb
 /** Visit each node in source order after the law has admitted the file. A node can report several offsets. */
 const nodeOffsets = (law: {
   readonly readsFile?: (file: string) => boolean
-  readonly offsets: (node: Node, file: string) => ReadonlyArray<number>
+  readonly offsets: (node: Node) => ReadonlyArray<number>
 }): ListedSpec["offsets"] =>
   sourceOffsets((program, file) => {
     if (law.readsFile !== undefined && !law.readsFile(file)) return []
-    return A.flatMap(nodesOf(program), (node) => law.offsets(node, file))
+    return A.flatMap(nodesOf(program), law.offsets)
   })
 
 /** The member being called, with parentheses and type assertions removed. */
@@ -272,16 +272,18 @@ const MeterHelpers = S.Literal("packages/foundation/primitive/observability/src/
  *
  * @example strayMetrics(program, { file: "packages/x/src/a.ts", source, comments }) // [offset of `Metric.counter`]
  */
-export const strayMetrics = nodeOffsets({
-  offsets: (node, file) => {
+export const strayMetrics = sourceOffsets((program, file) => {
+  const mayMake = S.is(MetricsFile)(file)
+  const mayLabel = S.is(MeterHelpers)(file)
+  return A.flatMap(nodesOf(program), (node) => {
     const member = memberCall(node)
     if (O.isNone(member)) return []
     const callee = member.value
     if (!isNamed(bare(callee["object"]), ["Metric"])) return []
-    const made = isMemberNamed(callee, metricMakers) && !S.is(MetricsFile)(file)
-    const labelled = isMemberNamed(callee, ["withAttributes"]) && !S.is(MeterHelpers)(file)
+    const made = isMemberNamed(callee, metricMakers) && !mayMake
+    const labelled = isMemberNamed(callee, ["withAttributes"]) && !mayLabel
     return made || labelled ? [node.start] : []
-  }
+  })
 })
 
 /** The calls that run a finalizer when their effect ends: where a scope opened by hand is closed. */
