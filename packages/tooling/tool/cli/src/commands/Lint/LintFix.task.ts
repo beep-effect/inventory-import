@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import { pipe } from "effect/Function"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -69,9 +70,10 @@ const runStep = Effect.fn("LintFix.step")(function* (
   const tool = repo.join(repo.root, "node_modules", ".bin", step.tool)
   if (!(yield* repo.exists(tool)))
     return yield* RepoError.make({ path: tool, message: `${step.tool} is not installed. Run \`bun install\`.` })
+  const threadArgs = yield* toolThreadArgs(step)
   const handle = yield* spawner
     .spawn(
-      ChildProcess.make(tool, yield* toolThreadArgs(step), {
+      ChildProcess.make(tool, threadArgs, {
         cwd: repo.root,
         stdin: "ignore",
         stdout: "inherit",
@@ -90,6 +92,32 @@ const runStep = Effect.fn("LintFix.step")(function* (
     )
   )
 }, Effect.scoped)
+
+/** Overlapping suggestions need fresh diagnostics. Stop if a failing pass leaves the inputs unchanged. */
+const fixStep = Effect.fn("LintFix.fixStep")(function* (
+  step: LintFixStep
+): Effect.fn.Return<number, RepoError, Repo | ChildProcessSpawner.ChildProcessSpawner> {
+  if (!A.contains(step.args, "--fix-suggestions")) return yield* runStep(step)
+  const repo = yield* Repo
+  const files = pipe(
+    step.args,
+    A.dropWhile((arg) => arg !== "--"),
+    A.drop(1)
+  )
+  const fingerprint = Effect.fn("LintFix.fingerprint")(function* (): Effect.fn.Return<string, RepoError> {
+    const result = yield* repo.run("git", ["hash-object", "--", ...files])
+    if (result.code !== 0) return yield* RepoError.make({ path: "git hash-object", message: result.stderr })
+    return result.stdout
+  })
+  let previous = yield* fingerprint()
+  while (true) {
+    const code = yield* runStep(step)
+    if (code !== 1) return code
+    const current = yield* fingerprint()
+    if (current === previous) return code
+    previous = current
+  }
+})
 
 /** The label of the imports repair, printed before it runs and named when it left a problem. */
 const importsLabel = "laws imports --write (Effect and path imports)"
@@ -126,7 +154,7 @@ const runFixers = Effect.fn("LintFix.run")(function* (
   const importsLeft = yield* repairImports(input)
   const codes = yield* Effect.forEach(
     plan.steps,
-    (step) => Console.log(`lint:fix: ${step.label}`).pipe(Effect.andThen(runStep(step))),
+    (step) => Console.log(`lint:fix: ${step.label}`).pipe(Effect.andThen(fixStep(step))),
     { concurrency: 1 }
   )
   const failed = A.map(

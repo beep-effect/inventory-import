@@ -106,7 +106,9 @@ describe("the usage model's Apis in process, as one member", () => {
   })
 })
 
-const AsAna = Layer.merge(inProcess(UsageServerApi, ana), inProcess(UsageMemberApi, ana)).pipe(
+const AsAna = UsageServerApi.pipe(
+  inProcess(ana),
+  Layer.merge(inProcess(UsageMemberApi, ana)),
   Layer.provide(Layer.unwrap(usageInMemory))
 )
 

@@ -759,8 +759,8 @@ function DateFilterValue({ filterKey, draft, column, inputId, open, onOpenChange
   const label = column.label
   const startDay = O.filter(A.get(draft.texts, 0), Str.isNonEmpty)
   const endDay = O.filter(A.get(draft.texts, 1), Str.isNonEmpty)
-  const startDate = O.getOrUndefined(O.flatMap(startDay, dateOfDay))
-  const endDate = O.getOrUndefined(O.flatMap(endDay, dateOfDay))
+  const startDate = startDay.pipe(O.flatMap(dateOfDay), O.getOrUndefined)
+  const endDate = endDay.pipe(O.flatMap(dateOfDay), O.getOrUndefined)
   const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale))
 
   return (

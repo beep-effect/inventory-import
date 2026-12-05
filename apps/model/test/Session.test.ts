@@ -296,7 +296,7 @@ layer(anaUntilAMinuteOn)("the catalog model's Session on the one session lookup"
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
       const ran = yield* Ref.make(false)
       const named = Headers.fromInput({ [actingAgentHeader]: "Assistant" })
-      const exit = yield* asCatalogServerCall(Ref.set(ran, true), named).pipe(Effect.exit)
+      const exit = yield* ran.pipe(Ref.set(true), asCatalogServerCall(named), Effect.exit)
       const didRun = yield* Ref.get(ran)
       expect([Exit.hasDies(exit), didRun]).toEqual([true, false])
     })
@@ -317,7 +317,7 @@ layer(nobody)("a refused session", (it) => {
     "runs nothing for a call the lookup refuses",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, void, SessionLookup> {
       const ran = yield* Ref.make(false)
-      const refused = yield* asSessionMember(Ref.set(ran, true), Headers.empty).pipe(Effect.flip)
+      const refused = yield* ran.pipe(Ref.set(true), asSessionMember(Headers.empty), Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
       const didRun = yield* Ref.get(ran)
       expect(didRun).toBe(false)

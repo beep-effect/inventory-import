@@ -532,7 +532,7 @@ const guardContext = (input: {
   readonly direct?: Ref.Ref<ReadonlyArray<FixtureProcess>>
   readonly listed?: Ref.Ref<boolean>
   readonly hidden?: ReadonlyArray<number>
-}) => Layer.build(Layer.merge(tableOver({ ...input, self: 900 }), signalsRecorded(input.sent)))
+}) => tableOver({ ...input, self: 900 }).pipe(Layer.merge(signalsRecorded(input.sent)), Layer.build)
 
 describe("the guard command", () => {
   const cli = Command.runWith(Command.make("beep").pipe(Command.withSubcommands([guardCommand])), {
@@ -920,7 +920,7 @@ const ownerSide = Effect.fnUntraced(function* (input: {
             exit,
             ...(input.statusLine === undefined ? {} : { statusLine: input.statusLine }),
             ...(input.supervisorExit === undefined ? {} : { supervisorExit: input.supervisorExit }),
-            onControl: Effect.asVoid(Deferred.succeed(exit, 0))
+            onControl: exit.pipe(Deferred.succeed(0), Effect.asVoid)
           }),
           Path.layer
         )

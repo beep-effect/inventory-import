@@ -7,6 +7,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -83,7 +84,7 @@ export class Tally extends Domain.Aggregate(
     state: S.Struct({ counted: S.Int }),
     initial: { counted: 0 },
     invariants: {
-      NeverMoreThanTheLimit: (state) => state.counted >= 0 && state.counted <= LIMIT
+      NeverMoreThanTheLimit: (state) => Num.between(state.counted, { minimum: 0, maximum: LIMIT })
     },
     commands: [CountOne],
     keyOf: (command) => command.shelf,

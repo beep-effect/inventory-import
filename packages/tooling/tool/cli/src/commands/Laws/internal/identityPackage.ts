@@ -95,12 +95,12 @@ export const readPackage = (input: {
     unread: A.getSomes(A.map(files, ({ file, read }) => O.map(read.unread, (complaint) => ({ file, complaint }))))
   }
   const counts = A.reduce(read.declarations, HashMap.empty<string, number>(), (counts, declaration) =>
-    O.getOrElse(
-      O.map(
-        O.filter(declaration.name, () => declaration.covered || declaration.naming === "Composer"),
-        (given) => HashMap.modifyAt(counts, Str.capitalize(given), (count) => O.some(1 + O.getOrElse(count, () => 0)))
+    declaration.name.pipe(
+      O.filter(() => declaration.covered || declaration.naming === "Composer"),
+      O.map((given) =>
+        HashMap.modifyAt(counts, Str.capitalize(given), (count) => O.some(1 + O.getOrElse(count, () => 0)))
       ),
-      () => counts
+      O.getOrElse(() => counts)
     )
   )
   const identityFile = A.findFirst(sorted, ({ file }) => file === identityPath)
@@ -135,7 +135,12 @@ export const readPackage = (input: {
   )
   const findings = A.filter(
     read.findings,
-    (hit) => hit.prefixFor === undefined || O.getOrElse(HashMap.get(counts, hit.prefixFor), () => 0) < 2
+    (hit) =>
+      hit.prefixFor === undefined ||
+      counts.pipe(
+        HashMap.get(hit.prefixFor),
+        O.getOrElse(() => 0)
+      ) < 2
   )
   return {
     findings: A.appendAll(

@@ -167,6 +167,30 @@ export const lintFixPlan = (input: LintFixInput): LintFixPlan => {
   const files = A.dedupe(input.files)
   const linted = A.filter(files, isLinted)
   const batches = (some: ReadonlyArray<string>) => (A.isReadonlyArrayEmpty(some) ? [] : A.chunksOf(some, batchSize))
+  const typescript = A.filter(linted, (file) => /\.(?:[cm]?ts|tsx)$/.test(file))
+  const effect = A.map(batches(typescript), (batch) =>
+    LintFixStep.make({
+      label: "Effect pipe suggestions",
+      tool: "oxlint",
+      args: [
+        "--disable-nested-config",
+        "--type-aware",
+        "--fix-suggestions",
+        "-c",
+        ".oxlintrc.effect-fixes.jsonc",
+        "--no-error-on-unmatched-pattern",
+        "--",
+        ...batch
+      ]
+    })
+  )
+  const scratchpad = A.map(batches(A.filter(typescript, Str.startsWith("scratchpad/"))), (batch) =>
+    LintFixStep.make({
+      label: "oxfmt (scratchpad TypeScript)",
+      tool: "oxfmt",
+      args: ["-c", "oxfmt.scratchpad.config.ts", ...batch]
+    })
+  )
   const oxlint = A.flatMap(oxlintFixers, ({ label, flags }) =>
     A.map(batches(linted), (batch) =>
       LintFixStep.make({ label, tool: "oxlint", args: [...flags, "--no-error-on-unmatched-pattern", ...batch] })
@@ -177,7 +201,7 @@ export const lintFixPlan = (input: LintFixInput): LintFixPlan => {
   )
   const count = (n: number) => `${n} file${n === 1 ? "" : "s"}`
   return LintFixPlan.make({
-    steps: [...oxlint, ...oxfmt],
+    steps: [...effect, ...oxlint, ...scratchpad, ...oxfmt],
     sentence: `lint:fix: ${scopeWords(input.scope)}: ${count(files.length)}, ${linted.length} of them linted.`
   })
 }

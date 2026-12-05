@@ -109,7 +109,7 @@ export const exporterFor = (collector: O.Option<Collector>): Layer.Layer<never> 
  *
  * @category layers
  */
-export const ModelTelemetry = Layer.unwrap(Effect.map(ModelWorkerCollector, exporterFor))
+export const ModelTelemetry = ModelWorkerCollector.pipe(Effect.map(exporterFor), Layer.unwrap)
 
 /**
  * The model Worker's logging and error reporting: the one layer the site's Worker installs too

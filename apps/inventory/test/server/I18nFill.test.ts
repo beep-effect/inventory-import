@@ -197,10 +197,11 @@ const namedCatalog = Effect.fnUntraced(function* (input: {
     }
   })
   const capture: AppShape["capture"] = () => Effect.succeed({ stdout: input.catalog + "\0", stderr: "", code: 0 })
-  const app = Layer.effect(
-    App,
-    Effect.map(App, (app) => App.of({ ...app, capture }))
-  ).pipe(Layer.provide(App.inFolder(path.join(root, "apps/inventory"))))
+  const app = App.pipe(
+    Effect.map((app) => App.of({ ...app, capture })),
+    Layer.effect(App),
+    Layer.provide(App.inFolder(path.join(root, "apps/inventory")))
+  )
   return { path: path.join(root, input.catalog), app }
 })
 

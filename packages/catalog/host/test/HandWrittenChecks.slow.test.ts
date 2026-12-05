@@ -91,7 +91,7 @@ const written = Effect.fnUntraced(function* (write: {
         { onNone: () => Effect.failCause(cause), onSome: Effect.succeedSome }
       )
     ),
-    Effect.ensuring(Effect.orDie(Effect.retry(d1.run(remove(id)), { times: 2 })))
+    Effect.ensuring(d1.run(remove(id)).pipe(Effect.retry({ times: 2 }), Effect.orDie))
   )
 })
 

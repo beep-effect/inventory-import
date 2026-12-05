@@ -16,6 +16,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -55,7 +56,7 @@ const mergeFile = Effect.fn("Driver.mergeFile")(function* (input: {
   )
   const merged = yield* repo.run("git", ["merge-file", "-p", "-L", "ours", "-L", "base", "-L", "theirs", ...files])
   yield* Effect.forEach(files, repo.remove, { concurrency: 1, discard: true })
-  if (merged.code < 0 || merged.code > 127)
+  if (!Num.between(merged.code, { minimum: 0, maximum: 127 }))
     return yield* RepoError.make({ path: input.scratch, message: `git merge-file could not merge: ${merged.stderr}` })
   return [merged.stdout, merged.code !== 0] as const
 })

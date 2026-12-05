@@ -6,6 +6,7 @@
  *
  * @packageDocumentation
  */
+import * as Num from "effect/Number";
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as O from "effect/Option"
@@ -214,7 +215,7 @@ const generated = (at: number): EveryTypeRow.Encoded => {
     ...(blank(4) ? {} : { integer: at * 125 - 900 }),
     ...(blank(8) ? {} : { long: BigInt(at) * 1_000_000_007n }),
     ...(blank(9) ? {} : { float: Math.fround(at * 1.1) }),
-    ...(blank(10) ? {} : { double: Math.round((at / 7) * 1e6) / 1e6 }),
+    ...(blank(10) ? {} : { double: Num.round(at / 7, 6) }),
     ...(blank(11) ? {} : { decimal: BigDecimal.fromStringUnsafe(`${at * 3}.${two((at * 17) % 100)}5`) }),
     ...(blank(6) ? {} : { day: `2024-${two((at % 12) + 1)}-${two((at % 28) + 1)}` }),
     ...(blank(7) ? {} : { instant: `2024-${two((at % 12) + 1)}-${two((at % 27) + 1)}T${two(at % 24)}:30:00.000Z` }),

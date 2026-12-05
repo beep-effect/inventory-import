@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import type * as Equivalence from "effect/Equivalence"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -116,12 +117,9 @@ export const cutPlan = ({ text, headings }: { readonly text: string; readonly he
       "\n"
     ),
     tables: A.map(headings, (_, index) =>
-      O.getOrElse(
-        O.map(
-          A.findFirst(tables, ([at]) => at === index),
-          ([, rows]) => rows
-        ),
-        A.empty<string>
+      A.findFirst(tables, ([at]) => at === index).pipe(
+        O.map(([, rows]) => rows),
+        O.getOrElse(A.empty<string>)
       )
     )
   })
@@ -202,7 +200,7 @@ const orderOf = ({ ours, theirs }: { readonly ours: ReadonlyArray<string>; reado
       A.take(theirs, index),
       A.findLast((earlier) => A.contains(order, earlier)),
       O.flatMap((earlier) => A.findFirstIndex(order, (one) => one === earlier)),
-      O.map((at) => at + 1),
+      O.map(Num.increment),
       O.getOrElse(() => 0)
     )
     const past = A.takeWhile(

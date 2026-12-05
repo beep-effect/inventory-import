@@ -18,6 +18,7 @@ import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { GridAt, GridBox, GridKey, GridLine, GridOutline } from "./GridMove.ts"
 import { GridFocus, GridIntent, GridLine as Line } from "./GridMove.ts"
@@ -42,6 +43,16 @@ export const totalsLine = "totals"
  * @category rules
  */
 export const itemLine = (rowKey: string): string => `item:${rowKey}`
+
+const itemPrefix = "item:"
+
+/**
+ * The row's key of an item's line key; none for any other line.
+ *
+ * @category rules
+ */
+export const rowKeyOfLine = (line: string): O.Option<string> =>
+  Str.startsWith(line, itemPrefix) && line.length > itemPrefix.length ? O.some(Str.slice(itemPrefix.length)(line)) : O.none()
 
 /**
  * A group's line key, from its path (each level's key, outermost first).
@@ -137,12 +148,7 @@ export const settle: {
       const line = O.getOrElse(
         A.findFirstIndex(outline.lines, (line) => lineKey(line) === focus.cell.line),
         () =>
-          O.getOrElse(
-            O.map(O.all([firstBody, lastBody]), ([first, last]) =>
-              Num.clamp(focus.line, { minimum: first, maximum: last })
-            ),
-            () => 0
-          )
+          O.all([firstBody, lastBody]).pipe(O.map(([first, last]) => Num.clamp(focus.line, { minimum: first, maximum: last })), O.getOrElse(() => 0))
       )
       return placeOf(outline, line, column)
     }
@@ -201,13 +207,10 @@ export const gridIntent: {
   const page = (direction: -1 | 1): GridIntent => {
     const firstBody = A.findFirstIndex(outline.lines, isBody)
     const lastBody = A.findLastIndex(outline.lines, isBody)
-    return O.getOrElse(
-      O.flatMap(O.all([firstBody, lastBody]), ([first, last]) => {
-        const target = Num.clamp(here.line + direction * outline.page, { minimum: first, maximum: last })
-        return (direction === 1 ? target > here.line : target < here.line) ? O.some(to(target, here.column)) : O.none()
-      }),
-      () => stay
-    )
+    return O.all([firstBody, lastBody]).pipe(O.flatMap(([first, last]) => {
+    const target = Num.clamp(here.line + direction * outline.page, { minimum: first, maximum: last });
+    return (direction === 1 ? target > here.line : target < here.line) ? O.some(to(target, here.column)) : O.none();
+}), O.getOrElse(() => stay))
   }
   switch (key) {
     case "Up":

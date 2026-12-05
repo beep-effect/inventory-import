@@ -463,13 +463,16 @@ export const memoryConfirms = ({
   })
   // As the D1 store: the failed confirm's line, under the press's id, in the organization.
   const confirmFailed: ImportStoreShape["confirmFailed"] = (input) =>
-    Effect.map(Ref.get(ref), (state) =>
-      A.some(
-        state.activity,
-        (line) =>
-          line.organizationId === input.organizationId &&
-          line.id === input.confirm &&
-          line.action === failedAction.Confirm
+    ref.pipe(
+      Ref.get,
+      Effect.map((state) =>
+        A.some(
+          state.activity,
+          (line) =>
+            line.organizationId === input.organizationId &&
+            line.id === input.confirm &&
+            line.action === failedAction.Confirm
+        )
       )
     )
   const history: ImportStoreShape["history"] = dual(2, (self: string, organizationId: OrganizationId) =>

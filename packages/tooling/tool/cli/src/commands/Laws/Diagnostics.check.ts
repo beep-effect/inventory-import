@@ -62,7 +62,10 @@ export const directiveLines = (text: string): ReadonlyArray<number> => {
   const lineAt = linesOf(text)
   // One line for each directive, so two on one line count as two: the ledger counts places, not lines.
   return A.map(A.fromIterable(Str.matchAll(directive)(text)), (found) =>
-    lineAt(O.getOrElse(O.fromUndefinedOr(found.index), () => 0))
+    O.fromUndefinedOr(found.index).pipe(
+      O.getOrElse(() => 0),
+      lineAt
+    )
   )
 }
 

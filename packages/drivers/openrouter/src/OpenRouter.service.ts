@@ -160,7 +160,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
      * const settings = OpenRouterSettings.make({ model, enabled: false })
      * const service = OpenRouter.layer(settings, ModelPolicy.default).pipe(Layer.provide(FetchHttpClient.layer))
      *
-     * Effect.runSync(Effect.map(OpenRouter, (client) => client.status.kind).pipe(Effect.provide(service)))
+     * OpenRouter.pipe(Effect.map(client => client.status.kind), Effect.provide(service), Effect.runSync)
      * // => "Off"
      * ```
      */
@@ -183,7 +183,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
      *
      * const configure = OpenRouter.layer(ModelPolicy.default)
      * const service = configure(OpenRouterSettings.make({ model })).pipe(Layer.provide(FetchHttpClient.layer))
-     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     * const status = OpenRouter.pipe(Effect.map(client => client.status), Effect.provide(service), Effect.runSync)
      *
      * status.kind === "Off" && status.why === "NoKey"
      * // => true
@@ -282,7 +282,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
      * const settings = OpenRouterSettings.make({ model, enabled: false })
      * const service = OpenRouter.layerFetch(settings, ModelPolicy.default)
      *
-     * Effect.runSync(Effect.map(OpenRouter, (client) => client.status.kind).pipe(Effect.provide(service)))
+     * OpenRouter.pipe(Effect.map(client => client.status.kind), Effect.provide(service), Effect.runSync)
      * // => "Off"
      * ```
      */
@@ -303,7 +303,7 @@ export class OpenRouter extends Context.Service<OpenRouter, OpenRouterShape>()($
      *
      * const configure = OpenRouter.layerFetch(ModelPolicy.default)
      * const service = configure(OpenRouterSettings.make({ model }))
-     * const status = Effect.runSync(Effect.map(OpenRouter, (client) => client.status).pipe(Effect.provide(service)))
+     * const status = OpenRouter.pipe(Effect.map(client => client.status), Effect.provide(service), Effect.runSync)
      *
      * status.kind === "Off" && status.why === "NoKey"
      * // => true

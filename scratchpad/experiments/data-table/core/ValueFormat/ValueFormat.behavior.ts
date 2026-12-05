@@ -390,13 +390,10 @@ const formatNumber: {
       ),
       Affix: (format) => Result.map(plain(format.baseFormatOptions), (number) => {
         const side = (source: O.Option<PropertyOrConstant>) =>
-          O.getOrElse(
-            O.flatMap(source, (found) => siblingText(found, context)),
-            () => ""
-          )
+          source.pipe(O.flatMap(found => siblingText(found, context)), O.getOrElse(() => ""))
         return `${side(format.decoration.prefix)}${number}${side(format.decoration.postfix)}`
       }),
-      Duration: (format) => Result.succeed(formatDuration(value, format)),
+      Duration: (format) => value.pipe(formatDuration(format), Result.succeed),
       Scale: (format) => {
         const [places, suffix] = scaleWords[format.scaleType]
         return Result.map(
@@ -481,17 +478,14 @@ const byPattern: {
 const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
 
 const dayMoment = (day: Day): Moment =>
-  O.getOrElse(
-    O.map(O.fromNullishOr(dayPattern.exec(day)), (match) => ({
-      year: match[1] ?? "",
-      month: match[2] ?? "",
-      day: match[3] ?? "",
-      hour: "00",
-      minute: "00",
-      second: "00"
-    })),
-    () => ({ year: day, month: "", day: "", hour: "00", minute: "00", second: "00" })
-  )
+  O.fromNullishOr(dayPattern.exec(day)).pipe(O.map(match => ({
+    year: match[1] ?? "",
+    month: match[2] ?? "",
+    day: match[3] ?? "",
+    hour: "00",
+    minute: "00",
+    second: "00"
+})), O.getOrElse(() => ({ year: day, month: "", day: "", hour: "00", minute: "00", second: "00" })))
 
 // The day at midnight UTC: printed in UTC, a day reads as itself in every zone.
 const dayMillis = (day: string): number => DateTime.toEpochMillis(DateTime.makeUnsafe(`${day}T00:00:00.000Z`))
@@ -541,13 +535,7 @@ const zonedMoment: {
         hourCycle: "h23"
       }).formatToParts(millis)
       const part = (type: Intl.DateTimeFormatPartTypes) =>
-        O.getOrElse(
-          O.map(
-            A.findFirst(parts, (found) => found.type === type),
-            (found) => found.value
-          ),
-          () => ""
-        )
+        A.findFirst(parts, found => found.type === type).pipe(O.map(found => found.value), O.getOrElse(() => ""))
       return {
         year: part("year"),
         month: part("month"),

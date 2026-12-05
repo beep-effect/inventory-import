@@ -11,6 +11,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -100,7 +101,10 @@ describe("private telemetry", () => {
               "-f",
               app.file("telemetry", "compose.yaml")
             ]
-            const calls = A.map(MutableRef.get(ran), (tool) => tool.args)
+            const calls = ran.pipe(
+              MutableRef.get,
+              A.map((tool) => tool.args)
+            )
             expect(calls).toContainEqual([...base, "up", "-d"])
             expect(calls).toContainEqual([...base, "down", "--volumes"])
             expect(calls).toContainEqual(["alias", proxy.name("grafana"), "40001"])
@@ -123,7 +127,7 @@ describe("private telemetry", () => {
             if (!Str.endsWith("/api/health")(A.last(tool.args).pipe(O.getOrElse(() => "")))) return "1"
             expect(tool.args).toContain("\n%{http_code} %header{x-portless}")
             yield* withdrawn
-            const count = MutableRef.updateAndGet(routeProbes, (value) => value + 1)
+            const count = MutableRef.updateAndGet(routeProbes, Num.increment)
             if (count === 1) return "\n502 1"
             return routePort.pipe(MutableRef.get, O.isSome)
               ? "\n200 1"

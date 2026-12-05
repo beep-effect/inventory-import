@@ -276,7 +276,9 @@ const servedIn: {
   ): Served => ({
     serve: (request) =>
       edge.contextEffect.pipe(
-        Effect.flatMap((context) => Effect.provideContext(Effect.flatMap(answer(request), secured(request)), context)),
+        Effect.flatMap((context) =>
+          answer(request).pipe(Effect.flatMap(secured(request)), Effect.provideContext(context))
+        ),
         Effect.catchCause(unanswered)
       ),
     dispose: Effect.all([dispose, edge.disposeEffect], { concurrency: "unbounded", discard: true })

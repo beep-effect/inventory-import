@@ -275,10 +275,11 @@ export const pushRefusal: {
   const plus = A.findFirst(refspecs, Str.startsWith("+"))
   const named = A.isReadonlyArrayNonEmpty(refspecs) ? A.map(refspecs, destination) : [O.none<string>()]
   const target = A.findFirst(named, (name) =>
-    O.flatMap(
-      O.orElse(name, () => branch),
-      keptPushTarget
-    ).pipe(O.map((what) => (O.isNone(name) ? `the checked-out branch, ${what}` : what)))
+    name.pipe(
+      O.orElse(() => branch),
+      O.flatMap(keptPushTarget),
+      O.map((what) => (O.isNone(name) ? `the checked-out branch, ${what}` : what))
+    )
   )
   const said = O.firstSomeOf([
     O.map(forced, (flag) => `a force push (\`${flag}\`)`),

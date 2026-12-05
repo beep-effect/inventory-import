@@ -22,7 +22,8 @@
     "@effect/platform-node-shared": "catalog:",
     "alchemy": "2.0.0-beta.88-480c28e",
     "cloudflare": "5.2.0",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "miniflare": "5.20261201.0-beta"
   },
   "devDependencies": {
     "@beep/schema": "workspace:*",
