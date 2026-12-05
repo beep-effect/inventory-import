@@ -1,4 +1,4 @@
-name: Compare import boundary and event prop law behavior and complexity
+name: Measure review grid rows with the same render cases
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,12 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [6d2f7a1bf1505124b3c289b20324766f6512767b, b86630837e6df9c6ec285e8cf824689596eb665f]
+        source: [de044ea60451ca003f97a8b981bcd7db7c396fee, 50fa46a91ef5017291a88a88dacdda9a31dd3395]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.source }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Use the same corrected problem fixture on both revisions
+        run: git restore --source=50fa46a91ef5017291a88a88dacdda9a31dd3395 -- packages/review/test/Grid/GridRow.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version-file: .tool-versions
@@ -28,13 +31,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
-      - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Boundaries.test.ts test/EventProps.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Laws/Boundaries.check.ts --coverage.include=src/commands/Laws/internal/eventPropsCode.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
-      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
+      - working-directory: packages/review
+        run: bun run test --coverage --coverage.reporter=json --coverage.include=src/Grid/GridRow.component.tsx --coverage.reportsDirectory="$RUNNER_TEMP/grid"
+      - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/grid" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: laws-${{ matrix.source }}
+          name: grid-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
-            ${{ runner.temp }}/laws/coverage-final.json
+            ${{ runner.temp }}/grid/coverage-final.json
