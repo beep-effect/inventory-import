@@ -1,4 +1,4 @@
-name: Compare generated-page staging with real Git index fixtures
+name: Compare infrastructure profile checks on simulated workstations
 on:
   push:
     branches: [fallow-burndown/attribution-replay]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        source: [e9155445d6764e114eaba569524e7168991a1844, 3fadaff4b99dc185a32dcb7050ab7c4946a32852]
+        source: [8f07761fd42adc5226957db0d403599ce151c9d2, f81b7e0971afd5eaf59f76339d9fe2893f238e05]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,12 +29,12 @@ jobs:
       - run: bunx fallow --version
       - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
       - working-directory: packages/tooling/tool/cli
-        run: bun run test test/Conflicts.test.ts test/RegeneratePages.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Conflicts/Regenerate.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
+        run: bun run test test/InfraSetup.test.ts --coverage --coverage.reporter=json --coverage.include=src/commands/Infra/InfraSetupProfile.task.ts --coverage.reportsDirectory="$RUNNER_TEMP/laws"
       - run: bunx fallow health --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/laws" --format json --quiet > "$RUNNER_TEMP/health.json" || test "$?" -eq 1
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: generated-pages-${{ matrix.source }}
+          name: profile-accounts-${{ matrix.source }}
           path: |
             ${{ runner.temp }}/health.json
             ${{ runner.temp }}/laws/coverage-final.json
