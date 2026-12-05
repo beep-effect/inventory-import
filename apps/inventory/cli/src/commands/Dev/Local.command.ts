@@ -25,14 +25,9 @@ export const localCommand = Command.make("local", { service }, ({ service }) =>
     const app = yield* App
     const proxy = yield* localProxy
     const vite = yield* app.installed(".bin/vite")
-    const root = app.file("..", "..")
     switch (service) {
       case "inventory":
-        return yield* proxy.run(
-          service,
-          ["bun", "run", "--cwd", root, "alchemy", "dev", "packages/infra/src/InventoryLocal.stack.ts"],
-          { ALCHEMY_TELEMETRY_DISABLED: "1" }
-        )
+        return yield* proxy.run(service, ["bun", "cli/src/bin.main.ts", "dev", "stack"])
       case "inventory-preview":
         return yield* proxy.run(service, ["bun", "cli/src/bin.main.ts", "build", "preview"])
       case "inventory-vite":

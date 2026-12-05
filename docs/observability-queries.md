@@ -9,13 +9,8 @@ generated: { by: codex/gpt-6.2-sol, at: 2026-12-05T05:12:23Z }
 
 # Diagnose an import in local Grafana
 
-Run `bun run beep app telemetry up` from the repository root. Set
-`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` in `apps/inventory/.dev.vars`, using the port printed by the
-command. Start or restart the local app so the Worker reads the setting. Keep `TELEMETRY_TRACE_SAMPLING_RATE=1` for
-the run. The browser sends its telemetry through the app. Give the browser and collector a few seconds to flush.
+Run `bun run beep app telemetry up` from the checkout. Open the printed Grafana URL and select the **Inventory observability** dashboard. The running Inventory dev stack reloads its Worker bindings when its collector changes. The browser sends telemetry through the app. Give the browser and collector a few seconds to flush. [Compose](../apps/inventory/telemetry/compose.yaml) provisions the dashboard.
 
-Open [Inventory observability](http://localhost:3000/d/inventory-observability/inventory-observability) on the
-Grafana port printed by the command. [Compose](../apps/inventory/telemetry/compose.yaml) provisions the dashboard.
 The dashboard uses `inventory` for the site Worker, `inventory-web` for the browser,
 and `inventory-model` when the local model Worker exports telemetry. Use synthetic imports and keep trace
 references, tenant identifiers and log bodies from real imports out of shared evidence. Recreating or removing

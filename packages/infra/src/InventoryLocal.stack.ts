@@ -29,6 +29,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 
 import * as Alchemy from "alchemy"
 import type { StateService, StateStoreError } from "alchemy/State"
@@ -154,7 +155,14 @@ const devVarsSettings = Effect.flatMap(devVars, (provider) =>
     (name) => Effect.map(secretOf(name).parse(provider), (value) => [name, value] as const),
     { concurrency: 1 }
   )
-).pipe(Effect.map((settings) => R.getSomes(R.fromEntries(settings))))
+).pipe(
+  Effect.flatMap((settings) =>
+    Effect.map(Config.option(Config.Port("INVENTORY_MANAGED_OTLP_PORT")), (port) => ({
+      ...R.getSomes(R.fromEntries(settings)),
+      ...R.getSomes({ OTEL_EXPORTER_OTLP_ENDPOINT: O.map(port, (value) => Redacted.make(`http://127.0.0.1:${value}`)) })
+    }))
+  )
+)
 
 /**
  * The linked worktree this checkout is, as its folder's absolute path: a linked worktree's `.git` is a file naming its
