@@ -97,12 +97,6 @@ export const aiSettings = Config.all({
     Config.withDefault(O.none<Redacted.Redacted<string>>())
   )
 })
-/**
- * The decoded model settings.
- *
- * @category models
- */
-export type AiSettings = Config.Success<typeof aiSettings>
 
 const HeaderValue = S.Trim.check(S.isNonEmpty())
 

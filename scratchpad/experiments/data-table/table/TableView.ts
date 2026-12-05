@@ -177,7 +177,8 @@ const groupedOnce = S.makeFilter(
 
 /**
  * A table's view: its columns in display order, each property at most once, whether the coverage line under the
- * headings is on (off when not said, so the table first reads as today's), the columns its rows are grouped by,
+ * headings is on and whether each heading shows its column's type icon (each off when not said, so the table first
+ * reads as today's), the columns its rows are grouped by,
  * outermost first (none when not said), and the groups that are closed (all open when not said).
  *
  * @category models
@@ -190,6 +191,13 @@ export class TableView extends S.Opaque<TableView, { readonly brand: unique symb
     ),
     coverage: S.Boolean.pipe(
       S.annotateKey({ description: "Whether each heading says how many rows hold a value; off when not said." }),
+      S.withDecodingDefaultTypeKey(Effect.succeed(false)),
+      S.withConstructorDefault(Effect.succeed(false))
+    ),
+    typeIcons: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether each heading shows an icon for its column's data type; off when not said."
+      }),
       S.withDecodingDefaultTypeKey(Effect.succeed(false)),
       S.withConstructorDefault(Effect.succeed(false))
     ),
@@ -221,6 +229,7 @@ export declare namespace TableView {
   export interface Encoded {
     readonly columns: A.NonEmptyReadonlyArray<ColumnView.Encoded>
     readonly coverage?: boolean
+    readonly typeIcons?: boolean
     readonly groupBy?: ReadonlyArray<string>
     readonly closed?: ReadonlyArray<GroupPath.Encoded>
   }
